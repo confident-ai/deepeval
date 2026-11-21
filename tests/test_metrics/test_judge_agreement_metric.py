@@ -257,6 +257,22 @@ def test_metric_accepts_numeric_json_verdicts():
     assert metric.result.labels == ["0", "1"]
 
 
+def test_metric_accepts_boolean_json_verdicts():
+    # Boolean JSON verdicts are coerced to string labels:
+    # [true, false, true] vs [true, false, false] gives kappa 0.4.
+    metric = JudgeAgreementMetric()
+    test_case = LLMTestCase(
+        input="Validate the judge.",
+        actual_output="[true, false, true]",
+        expected_output="[true, false, false]",
+    )
+    score = metric.measure(test_case)
+
+    assert score == pytest.approx(0.4)
+    assert metric.result is not None
+    assert metric.result.labels == ["False", "True"]
+
+
 def test_metric_include_reason_false():
     metric = JudgeAgreementMetric(include_reason=False)
     metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
