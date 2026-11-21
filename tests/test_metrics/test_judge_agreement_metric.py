@@ -215,6 +215,15 @@ def test_metric_perfect_agreement_passes_default_threshold():
     assert metric.is_successful() is True
 
 
+def test_metric_strict_mode_passes_on_perfect_agreement():
+    ratings = ["pass", "fail", "pass"]
+    metric = JudgeAgreementMetric(strict_mode=True)
+    score = metric.measure(make_test_case(ratings, ratings))
+
+    assert score == 1.0
+    assert metric.is_successful() is True
+
+
 def test_metric_strict_mode_zeroes_score_below_perfect():
     metric = JudgeAgreementMetric(strict_mode=True)
     score = metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
