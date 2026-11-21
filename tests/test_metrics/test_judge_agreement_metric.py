@@ -1,0 +1,277 @@
+"""Tests for JudgeAgreementMetric and compute_judge_agreement.
+
+These tests run without any API key: the metric is deterministic.
+The worked example below was computed by hand:
+
+    first:  pass pass fail pass fail fail pass fail pass fail
+    second: pass fail fail pass fail pass pass fail fail fail
+
+Agreements: 7 of 10, so observed agreement is 0.7.
+Label frequencies: first rates 5 pass / 5 fail, second rates
+4 pass / 6 fail, so chance-expected agreement is
+(5/10)(4/10) + (5/10)(6/10) = 0.5, and Cohen's kappa is
+(0.7 - 0.5) / (1 - 0.5) = 0.4.
+Per-label agreement: 'pass' was used by at least one rater on 6
+items and agreed on 3 (0.5); 'fail' on 7 items, agreed on 4 (4/7).
+"""
+
+import json
+
+import pytest
+
+from deepeval.metrics.community import JudgeAgreementMetric
+from deepeval.metrics.community.judge_agreement.judge_agreement import (
+    cohens_kappa,
+    compute_judge_agreement,
+)
+from deepeval.test_case import LLMTestCase
+
+WORKED_FIRST = [
+    "pass",
+    "pass",
+    "fail",
+    "pass",
+    "fail",
+    "fail",
+    "pass",
+    "fail",
+    "pass",
+    "fail",
+]
+WORKED_SECOND = [
+    "pass",
+    "fail",
+    "fail",
+    "pass",
+    "fail",
+    "pass",
+    "pass",
+    "fail",
+    "fail",
+    "fail",
+]
+
+
+def make_test_case(first, second):
+    return LLMTestCase(
+        input="Validate the judge against human verdicts.",
+        actual_output=json.dumps(first),
+        expected_output=json.dumps(second),
+    )
+
+
+def test_worked_example_exact_values():
+    result = compute_judge_agreement(WORKED_FIRST, WORKED_SECOND)
+
+    assert result.num_items == 10
+    assert result.labels == ["fail", "pass"]
+    assert result.observed_agreement == pytest.approx(0.7)
+    assert result.expected_agreement == pytest.approx(0.5)
+    assert result.kappa == pytest.approx(0.4)
+
+    pass_stats = result.per_class_agreement["pass"]
+    assert pass_stats.first_count == 5
+    assert pass_stats.second_count == 4
+    assert pass_stats.agreed_count == 3
+    assert pass_stats.agreement == pytest.approx(0.5)
+
+    fail_stats = result.per_class_agreement["fail"]
+    assert fail_stats.first_count == 5
+    assert fail_stats.second_count == 6
+    assert fail_stats.agreed_count == 4
+    assert fail_stats.agreement == pytest.approx(4 / 7)
+
+
+def test_perfect_agreement():
+    ratings = ["yes", "no", "yes", "yes", "no"]
+    result = compute_judge_agreement(ratings, ratings)
+
+    assert result.observed_agreement == 1.0
+    assert result.kappa == 1.0
+
+
+def test_chance_agreement():
+    # Observed agreement (0.5) equals chance-expected agreement
+    # (0.5), so kappa is 0 even though the raters agree half the
+    # time.
+    first = ["pass", "pass", "fail", "fail"]
+    second = ["pass", "fail", "pass", "fail"]
+    result = compute_judge_agreement(first, second)
+
+    assert result.observed_agreement == pytest.approx(0.5)
+    assert result.expected_agreement == pytest.approx(0.5)
+    assert result.kappa == pytest.approx(0.0)
+
+
+def test_systematic_disagreement():
+    first = ["pass", "pass", "fail", "fail"]
+    second = ["fail", "fail", "pass", "pass"]
+    result = compute_judge_agreement(first, second)
+
+    assert result.observed_agreement == 0.0
+    assert result.kappa == pytest.approx(-1.0)
+
+
+def test_multi_class_labels():
+    first = ["a", "b", "c", "a"]
+    second = ["a", "b", "c", "b"]
+    result = compute_judge_agreement(first, second)
+
+    assert result.labels == ["a", "b", "c"]
+    assert result.observed_agreement == pytest.approx(0.75)
+    assert result.expected_agreement == pytest.approx(0.3125)
+    assert result.kappa == pytest.approx(7 / 11)
+
+
+def test_single_class_edge_case():
+    # Both raters use one label throughout: expected agreement is
+    # 1, kappa is undefined, and the documented convention returns
+    # 1.0 because the raters agree on every item.
+    result = compute_judge_agreement(
+        ["pass", "pass", "pass"], ["pass", "pass", "pass"]
+    )
+
+    assert result.observed_agreement == 1.0
+    assert result.expected_agreement == 1.0
+    assert result.kappa == 1.0
+
+
+def test_opposing_single_labels():
+    # Each rater uses a single label, but never the same one:
+    # observed and chance-expected agreement are both 0.
+    result = compute_judge_agreement(["pass", "pass"], ["fail", "fail"])
+
+    assert result.observed_agreement == 0.0
+    assert result.expected_agreement == 0.0
+    assert result.kappa == 0.0
+
+
+def test_mismatched_lengths_raise():
+    with pytest.raises(ValueError, match="same length"):
+        compute_judge_agreement(["pass"], ["pass", "fail"])
+
+
+def test_empty_inputs_raise():
+    with pytest.raises(ValueError, match="At least one rated item"):
+        compute_judge_agreement([], [])
+
+
+def test_missing_rating_raises():
+    with pytest.raises(ValueError, match="missing"):
+        compute_judge_agreement(["pass", None], ["pass", "fail"])
+
+
+def test_bare_string_ratings_raise():
+    with pytest.raises(ValueError, match="not a single string"):
+        compute_judge_agreement("pass", ["pass"])
+
+
+def test_cohens_kappa_helper():
+    assert cohens_kappa(WORKED_FIRST, WORKED_SECOND) == pytest.approx(0.4)
+
+
+def test_metric_scores_worked_example():
+    metric = JudgeAgreementMetric(threshold=0.6)
+    score = metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert score == pytest.approx(0.4)
+    assert metric.score == pytest.approx(0.4)
+    assert metric.is_successful() is False
+    assert metric.result is not None
+    assert metric.result.kappa == pytest.approx(0.4)
+    assert metric.reason is not None
+    assert "0.400" in metric.reason
+    assert "10 items" in metric.reason
+
+
+def test_metric_passes_at_lower_threshold():
+    metric = JudgeAgreementMetric(threshold=0.3)
+    metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert metric.is_successful() is True
+
+
+def test_metric_perfect_agreement_passes_default_threshold():
+    ratings = ["yes", "no", "yes", "no"]
+    metric = JudgeAgreementMetric()
+    score = metric.measure(make_test_case(ratings, ratings))
+
+    assert score == 1.0
+    assert metric.is_successful() is True
+
+
+def test_metric_strict_mode_zeroes_score_below_perfect():
+    metric = JudgeAgreementMetric(strict_mode=True)
+    score = metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert metric.threshold == 1.0
+    assert score == 0
+    assert metric.is_successful() is False
+
+
+async def test_metric_a_measure_matches_measure():
+    metric = JudgeAgreementMetric(threshold=0.6)
+    score = await metric.a_measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert score == pytest.approx(0.4)
+    assert metric.result is not None
+    assert metric.result.kappa == pytest.approx(0.4)
+
+
+def test_metric_threshold_none_is_score_only():
+    metric = JudgeAgreementMetric(threshold=None)
+    score = metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert score == pytest.approx(0.4)
+    assert metric.is_successful() is None
+
+
+def test_metric_accepts_numeric_json_verdicts():
+    # Non-string JSON verdicts are coerced to string labels:
+    # [1, 0, 1] vs [1, 0, 0] gives kappa 0.4.
+    metric = JudgeAgreementMetric()
+    test_case = LLMTestCase(
+        input="Validate the judge.",
+        actual_output="[1, 0, 1]",
+        expected_output="[1, 0, 0]",
+    )
+    score = metric.measure(test_case)
+
+    assert score == pytest.approx(0.4)
+    assert metric.result is not None
+    assert metric.result.labels == ["0", "1"]
+
+
+def test_metric_include_reason_false():
+    metric = JudgeAgreementMetric(include_reason=False)
+    metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert metric.reason is None
+
+
+def test_metric_verbose_mode_populates_logs():
+    metric = JudgeAgreementMetric(verbose_mode=True)
+    metric.measure(make_test_case(WORKED_FIRST, WORKED_SECOND))
+
+    assert metric.verbose_logs
+    assert "Cohen's kappa" in metric.verbose_logs
+
+
+def test_metric_rejects_non_json_output():
+    metric = JudgeAgreementMetric()
+    test_case = LLMTestCase(
+        input="Validate the judge.",
+        actual_output="pass, fail, pass",
+        expected_output='["pass", "fail", "pass"]',
+    )
+
+    with pytest.raises(ValueError, match="JSON-encoded list"):
+        metric.measure(test_case)
+
+
+def test_metric_rejects_mismatched_verdict_lists():
+    metric = JudgeAgreementMetric()
+    test_case = make_test_case(["pass"], ["pass", "fail"])
+
+    with pytest.raises(ValueError, match="same length"):
+        metric.measure(test_case)
