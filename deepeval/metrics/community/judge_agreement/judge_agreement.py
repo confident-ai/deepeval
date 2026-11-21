@@ -17,10 +17,10 @@ from deepeval.test_case import LLMTestCase, SingleTurnParams
 
 def _validate_ratings(ratings: Sequence, name: str) -> List[str]:
     """Coerce a rating sequence to a list of string labels."""
-    if isinstance(ratings, (str, bytes)):
+    if isinstance(ratings, (str, bytes, dict)):
         raise ValueError(
             f"`{name}` must be a sequence of labels, not a single "
-            "string. Pass one label per rated item."
+            "string or dictionary. Pass one label per rated item."
         )
     labels: List[str] = []
     for rating in ratings:

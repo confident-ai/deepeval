@@ -166,6 +166,11 @@ def test_bare_string_ratings_raise():
         compute_judge_agreement("pass", ["pass"])
 
 
+def test_dict_ratings_raise():
+    with pytest.raises(ValueError, match="dictionary"):
+        compute_judge_agreement({"pass": 1}, ["pass"])
+
+
 def test_nested_dict_rating_raises():
     with pytest.raises(ValueError, match="nested"):
         compute_judge_agreement([{"verdict": "pass"}], [{"verdict": "pass"}])
