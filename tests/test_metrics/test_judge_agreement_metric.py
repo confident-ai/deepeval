@@ -166,6 +166,16 @@ def test_bare_string_ratings_raise():
         compute_judge_agreement("pass", ["pass"])
 
 
+def test_nested_dict_rating_raises():
+    with pytest.raises(ValueError, match="nested"):
+        compute_judge_agreement([{"verdict": "pass"}], [{"verdict": "pass"}])
+
+
+def test_nested_list_rating_raises():
+    with pytest.raises(ValueError, match="nested"):
+        compute_judge_agreement([["pass"]], [["pass"]])
+
+
 def test_cohens_kappa_helper():
     assert cohens_kappa(WORKED_FIRST, WORKED_SECOND) == pytest.approx(0.4)
 
@@ -266,6 +276,18 @@ def test_metric_rejects_non_json_output():
     )
 
     with pytest.raises(ValueError, match="JSON-encoded list"):
+        metric.measure(test_case)
+
+
+def test_metric_rejects_nested_json_verdicts():
+    metric = JudgeAgreementMetric()
+    test_case = LLMTestCase(
+        input="Validate the judge.",
+        actual_output='[{"verdict": "pass"}]',
+        expected_output='[{"verdict": "pass"}]',
+    )
+
+    with pytest.raises(ValueError, match="nested"):
         metric.measure(test_case)
 
 

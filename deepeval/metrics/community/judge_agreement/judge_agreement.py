@@ -29,6 +29,12 @@ def _validate_ratings(ratings: Sequence, name: str) -> List[str]:
                 f"`{name}` contains a missing (None) rating. Every "
                 "item must have a label from both raters."
             )
+        if isinstance(rating, (dict, list)):
+            raise ValueError(
+                f"`{name}` contains a nested "
+                f"{type(rating).__name__} rating. Every rating must "
+                "be a single label (a string, number, or boolean)."
+            )
         labels.append(str(rating))
     return labels
 
