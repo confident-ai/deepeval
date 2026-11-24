@@ -21,8 +21,10 @@ The `JudgeAgreementMetric` does **not** rely on an LLM for evaluation. It compar
 
 To use the `JudgeAgreementMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
 
-- `actual_output`: the first rater's verdicts, as a JSON-encoded list of strings, e.g. `'["pass", "fail", "pass"]'`.
+- `actual_output`: the first rater's verdicts, as a JSON-encoded list, e.g. `'["pass", "fail", "pass"]'`.
 - `expected_output`: the second rater's verdicts over the same items, in the same order and format.
+
+Verdicts may be strings, numbers, or booleans. Numeric verdicts are compared by value, so `1` and `1.0` count as the same verdict. A missing verdict (`null`) or a non-finite one (the `NaN` and `Infinity` tokens Python's JSON encoder emits for non-finite floats) is rejected with an error instead of being scored as a category.
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how the verdicts are used for metric calculation.
 

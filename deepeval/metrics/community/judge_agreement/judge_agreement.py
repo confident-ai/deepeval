@@ -1,5 +1,7 @@
 import json
 import math
+import numbers
+from decimal import Decimal
 from typing import Dict, List, Optional, Sequence
 
 from deepeval.metrics import BaseMetric
@@ -14,28 +16,178 @@ from deepeval.metrics.utils import (
 )
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 
+_COMPOSITE_TYPES = (
+    dict,
+    list,
+    tuple,
+    set,
+    frozenset,
+    bytes,
+    bytearray,
+    memoryview,
+)
+
+
+def _real_is_nonfinite(value) -> bool:
+    """True for a NaN or infinite real value, in its own type.
+
+    The fallback widths are compared in their own type rather
+    than converted through float(): conversion saturates a
+    finite longdouble to infinity and overflows outright on a
+    huge Fraction, so it would both falsely reject finite
+    ratings and escape on them.
+    """
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    if value != value:
+        return True
+    return bool(value == math.inf) or bool(value == -math.inf)
+
+
+def _is_nonfinite_number(rating) -> bool:
+    """True for a NaN or infinite rating in any numeric type.
+
+    The check is scoped by type so legitimate labels are never
+    affected. It covers Python floats (including NumPy float64, a
+    float subclass), Decimal values (whose ``is_finite`` also
+    covers signaling NaN), Python complex values, and the NumPy
+    scalar widths, which register in the stdlib numbers tower.
+    """
+    if isinstance(rating, bool):
+        return False
+    if isinstance(rating, float):
+        return not math.isfinite(rating)
+    if isinstance(rating, Decimal):
+        return not rating.is_finite()
+    if isinstance(rating, complex):
+        return _real_is_nonfinite(rating.real) or _real_is_nonfinite(
+            rating.imag
+        )
+    if isinstance(rating, numbers.Real):
+        return _real_is_nonfinite(rating)
+    if isinstance(rating, numbers.Complex):
+        return _real_is_nonfinite(rating.real) or _real_is_nonfinite(
+            rating.imag
+        )
+    return False
+
+
+def _is_missing_rating(rating) -> bool:
+    """True for a missing sentinel that is not equal to itself.
+
+    Covers the pandas and NumPy missing forms (pd.NA, pd.NaT, and
+    NumPy datetime64 NaT) without importing either library: such a
+    value either compares unequal to itself or its equality has no
+    truth value at all. The scoring below compares ratings with
+    ==, so a rating whose equality is not reflexive could never
+    be scored soundly in any case.
+    """
+    try:
+        # The self-comparison is the test itself: a missing
+        # sentinel is exactly a value not equal to itself, and
+        # any exception out of the comparison means its equality
+        # has no usable truth value either.
+        return bool(rating != rating)  # noqa: PLR0124
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _canonical_label(rating) -> str:
+    """Return the string label a rating is scored under.
+
+    Numbers are labelled by value, so two spellings of the same
+    number (1 and 1.0, -0.0 and 0, Decimal('1E+2') and 100) are
+    one label; integral numbers print without a fractional part.
+    Every other rating keeps the str() spelling it has always
+    had.
+    """
+    if isinstance(rating, bool):
+        return str(rating)
+    if isinstance(rating, int):
+        return str(int(rating))
+    if isinstance(rating, float):
+        if rating.is_integer():
+            return str(int(rating))
+        return str(float(rating))
+    if isinstance(rating, Decimal):
+        if rating == rating.to_integral_value():
+            return str(int(rating))
+        return format(rating.normalize(), "f")
+    if isinstance(rating, numbers.Integral):
+        return str(int(rating))
+    if isinstance(rating, numbers.Real):
+        # int() of an integral real is exact at any magnitude,
+        # and the equality test is carried out in the value's
+        # own type, so no float conversion is involved at all.
+        as_int = int(rating)
+        if rating == as_int:
+            return str(as_int)
+        return str(rating)
+    return str(rating)
+
 
 def _validate_ratings(ratings: Sequence, name: str) -> List[str]:
     """Coerce a rating sequence to a list of string labels."""
-    if isinstance(ratings, (str, bytes, dict)):
+    if isinstance(ratings, (str, bytes, bytearray, memoryview, dict)):
         raise ValueError(
             f"`{name}` must be a sequence of labels, not a single "
             "string or dictionary. Pass one label per rated item."
         )
+    if isinstance(ratings, (set, frozenset)):
+        raise ValueError(
+            f"`{name}` must be an ordered sequence of labels, not "
+            "an unordered set: the ratings are paired by position, "
+            "so their order has to be defined."
+        )
+    try:
+        items = list(ratings)
+    except TypeError as exc:
+        raise ValueError(
+            f"`{name}` must be a sequence of labels. Pass one "
+            "label per rated item."
+        ) from exc
     labels: List[str] = []
-    for rating in ratings:
+    for rating in items:
         if rating is None:
             raise ValueError(
                 f"`{name}` contains a missing (None) rating. Every "
                 "item must have a label from both raters."
             )
-        if isinstance(rating, (dict, list)):
+        if isinstance(rating, _COMPOSITE_TYPES):
             raise ValueError(
                 f"`{name}` contains a nested "
                 f"{type(rating).__name__} rating. Every rating must "
                 "be a single label (a string, number, or boolean)."
             )
-        labels.append(str(rating))
+        if _is_nonfinite_number(rating):
+            raise ValueError(
+                f"`{name}` contains a non-finite (NaN or infinite) "
+                "rating. Every item must have a finite label from "
+                "both raters."
+            )
+        try:
+            hash(rating)
+        except Exception as exc:
+            raise ValueError(
+                f"`{name}` contains an unhashable "
+                f"{type(rating).__name__} rating. Every rating must "
+                "be a single label (a string, number, or boolean)."
+            ) from exc
+        if _is_missing_rating(rating):
+            raise ValueError(
+                f"`{name}` contains a missing rating (a value that "
+                "is not equal to itself, such as NaT or a pandas "
+                "missing value). Every item must have a label from "
+                "both raters."
+            )
+        try:
+            labels.append(_canonical_label(rating))
+        except Exception as exc:
+            raise ValueError(
+                f"`{name}` contains a rating of type "
+                f"{type(rating).__name__} that cannot be converted "
+                "to a label."
+            ) from exc
     return labels
 
 
@@ -59,6 +211,14 @@ def compute_judge_agreement(
     both raters use a single label throughout, expected agreement is
     1 and kappa is undefined; by convention this returns a kappa of
     1.0 when the raters agree on every item.
+
+    Ratings are scored under string labels. Numeric ratings are
+    labelled by value, so 1 and 1.0 are the same verdict; every
+    other rating keeps its str() spelling. A rating that is
+    missing (None, or a value that is not equal to itself, such
+    as NaT), non-finite (NaN or infinite), nested, or unhashable
+    is rejected with a ValueError: a broken verdict is surfaced
+    to the caller, never silently scored as a category.
     """
     first = _validate_ratings(first_ratings, "first_ratings")
     second = _validate_ratings(second_ratings, "second_ratings")

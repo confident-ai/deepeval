@@ -16,6 +16,7 @@ items and agreed on 3 (0.5); 'fail' on 7 items, agreed on 4 (4/7).
 """
 
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -327,3 +328,143 @@ def test_metric_rejects_mismatched_verdict_lists():
 
     with pytest.raises(ValueError, match="same length"):
         metric.measure(test_case)
+
+
+def test_nonfinite_json_verdicts_raise():
+    # Python's json encoder emits the bare tokens NaN, Infinity,
+    # and -Infinity for non-finite floats, and json.loads hands
+    # them back as floats. They used to be scored as the labels
+    # 'nan', 'inf', and '-inf' instead of rejected.
+    for raw in (
+        '[NaN, "pass"]',
+        '[Infinity, "pass"]',
+        '[-Infinity, "pass"]',
+    ):
+        metric = JudgeAgreementMetric()
+        test_case = LLMTestCase(
+            input="Validate the judge.",
+            actual_output=raw,
+            expected_output='["pass", "pass"]',
+        )
+
+        with pytest.raises(ValueError, match="non-finite"):
+            metric.measure(test_case)
+
+
+def test_nonfinite_direct_ratings_raise():
+    # The same non-finite rejection applies to every numeric type
+    # a caller can hand to the helper directly, not only float.
+    for bad in (
+        float("nan"),
+        float("inf"),
+        Decimal("NaN"),
+        Decimal("Infinity"),
+        complex(float("nan"), 0.0),
+    ):
+        with pytest.raises(ValueError, match="non-finite"):
+            compute_judge_agreement([bad, "pass"], ["pass", "pass"])
+
+
+def test_numeric_spellings_score_by_value():
+    # 1.0 and 1 are the same verdict; spelling them differently
+    # used to split them into distinct labels and score kappa 0
+    # where the value pairing gives 0.4.
+    result = compute_judge_agreement([1.0, 2.0, 1.0], [1, 2, 2])
+
+    assert result.labels == ["1", "2"]
+    assert result.kappa == pytest.approx(0.4)
+
+
+def test_numeric_json_spellings_score_by_value():
+    metric = JudgeAgreementMetric()
+    test_case = LLMTestCase(
+        input="Validate the judge.",
+        actual_output="[1.0, 2.0, 1.0]",
+        expected_output="[1, 2, 2]",
+    )
+
+    assert metric.measure(test_case) == pytest.approx(0.4)
+    assert metric.result is not None
+    assert metric.result.labels == ["1", "2"]
+
+
+def test_negative_zero_scores_as_zero():
+    result = compute_judge_agreement([-0.0, 1.0], [0, 1])
+
+    assert result.labels == ["0", "1"]
+    assert result.kappa == 1.0
+
+
+def test_decimal_verdicts_score_by_value():
+    result = compute_judge_agreement(
+        [Decimal("1.0"), Decimal("2.0"), Decimal("1.0")], [1, 2, 2]
+    )
+
+    assert result.labels == ["1", "2"]
+    assert result.kappa == pytest.approx(0.4)
+
+    result = compute_judge_agreement(
+        [Decimal("1.5"), Decimal("2.5")],
+        [Decimal("1.5"), Decimal("2.5")],
+    )
+
+    assert result.labels == ["1.5", "2.5"]
+    assert result.kappa == 1.0
+
+
+def test_unordered_ratings_raise():
+    # A set has no defined order, and the ratings are paired by
+    # position; a set used to be paired in hash order, so the
+    # same inputs could score differently between runs.
+    with pytest.raises(ValueError, match="unordered"):
+        compute_judge_agreement({"pass", "fail"}, {"pass", "fail"})
+
+
+def test_binary_buffer_ratings_raise():
+    # A bytearray iterates as its byte values, not as labels; it
+    # is a single binary value, like the bytes form already
+    # rejected.
+    with pytest.raises(ValueError, match="not a single string"):
+        compute_judge_agreement(bytearray(b"ab"), ["97", "98"])
+
+
+def test_composite_ratings_raise():
+    # Composite values are not single labels; a tuple or a bytes
+    # value used to be stringified into a label instead of
+    # rejected like a nested list or dict.
+    with pytest.raises(ValueError, match="nested"):
+        compute_judge_agreement([("pass", "fail")], [("pass", "fail")])
+    with pytest.raises(ValueError, match="nested"):
+        compute_judge_agreement([b"pass"], ["pass"])
+
+
+def test_non_sequence_ratings_raise():
+    with pytest.raises(ValueError, match="must be a sequence of labels"):
+        compute_judge_agreement(None, ["pass"])
+
+
+def test_missing_sentinel_ratings_raise():
+    # The pandas missing sentinels are not equal to themselves
+    # (pd.NA has no equality truth value at all); they used to be
+    # scored as the labels '<NA>' and 'NaT'.
+    pd = pytest.importorskip("pandas")
+
+    with pytest.raises(ValueError, match="missing"):
+        compute_judge_agreement([pd.NA, "pass"], ["pass", "pass"])
+    with pytest.raises(ValueError, match="missing"):
+        compute_judge_agreement([pd.NaT, "pass"], ["pass", "pass"])
+
+
+def test_numpy_numeric_ratings():
+    np = pytest.importorskip("numpy")
+
+    with pytest.raises(ValueError, match="non-finite"):
+        compute_judge_agreement([np.float32("nan"), "pass"], ["pass", "pass"])
+
+    result = compute_judge_agreement(
+        [np.float32(1.0), np.float32(2.0), np.float32(1.0)],
+        [1, 2, 2],
+    )
+
+    assert result.labels == ["1", "2"]
+    assert result.kappa == pytest.approx(0.4)
