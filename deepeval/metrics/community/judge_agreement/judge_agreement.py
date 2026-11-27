@@ -83,7 +83,7 @@ def _is_missing_rating(rating) -> bool:
     be scored soundly in any case.
     """
     try:
-        # The self-comparison is the test itself: a missing
+        # The comparison with itself is the test: a missing
         # sentinel is exactly a value not equal to itself, and
         # any exception out of the comparison means its equality
         # has no usable truth value either.
@@ -205,7 +205,8 @@ def compute_judge_agreement(
 
     Returns:
         A ``JudgeAgreementResult`` with Cohen's kappa, the observed
-        and chance-expected agreement, and per-label agreement.
+        and agreement expected by chance, and agreement
+        for each label.
 
     Cohen's kappa is ``(observed - expected) / (1 - expected)``. When
     both raters use a single label throughout, expected agreement is
@@ -216,8 +217,8 @@ def compute_judge_agreement(
     labelled by value, so 1 and 1.0 are the same verdict; every
     other rating keeps its str() spelling. A rating that is
     missing (None, or a value that is not equal to itself, such
-    as NaT), non-finite (NaN or infinite), nested, or unhashable
-    is rejected with a ValueError: a broken verdict is surfaced
+    as NaT), not finite (NaN or infinite), nested, or
+    unhashable, is rejected with a ValueError: a broken verdict is surfaced
     to the caller, never silently scored as a category.
     """
     first = _validate_ratings(first_ratings, "first_ratings")
@@ -281,7 +282,7 @@ def cohens_kappa(
 
 
 def _parse_ratings(raw: Optional[str], field: str) -> List[str]:
-    """Parse a JSON-encoded list of verdicts from a test case field."""
+    """Parse a list of verdicts encoded as JSON from a test case."""
     if raw is None:
         raise ValueError(
             f"`{field}` is required: pass a JSON-encoded list of "
@@ -305,13 +306,13 @@ def _parse_ratings(raw: Optional[str], field: str) -> List[str]:
 class JudgeAgreementMetric(BaseMetric):
     """How much do two raters agree, beyond chance?
 
-    Compares two sets of categorical verdicts over the same items —
+    Compares two sets of categorical verdicts over the same items,
     for example, an LLM judge's verdicts against human (gold)
-    verdicts, or two LLM judges against each other — and scores their
+    verdicts, or two LLM judges against each other, and scores their
     agreement with Cohen's kappa:
 
     - ``actual_output``: the first rater's verdicts, as a
-      JSON-encoded list, e.g. ``'["pass", "fail", "pass"]'``.
+      list encoded as JSON, e.g. ``'["pass", "fail", "pass"]'``.
     - ``expected_output``: the second rater's verdicts over the same
       items, in the same order, in the same format.
 
@@ -320,13 +321,14 @@ class JudgeAgreementMetric(BaseMetric):
     frequencies, and negative values mean the raters agree less than
     chance. Unlike raw agreement rate, kappa stays meaningful when
     one label dominates (a judge that always says "pass" can have a
-    high agreement rate but a kappa near 0). The full result —
-    observed agreement, expected agreement, and per-label agreement —
-    is available on ``metric.result`` after measuring.
+    high agreement rate but a kappa near 0). The full result,
+    with observed agreement, expected agreement, and agreement
+    for each label, is available on ``metric.result`` after
+    measuring.
 
     This metric is fully **deterministic** and requires no LLM, so
     it is cheap and reliable to run as a CI gate when validating or
-    re-validating an LLM judge.
+    validating an LLM judge again.
     """
 
     _required_params: List[SingleTurnParams] = [
@@ -410,7 +412,8 @@ class JudgeAgreementMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        # Deterministic metric — no async work to do; reuse sync path.
+        # Deterministic metric: no async work to do; reuse the
+        # sync path.
         return self.measure(
             test_case,
             _show_indicator=_show_indicator,

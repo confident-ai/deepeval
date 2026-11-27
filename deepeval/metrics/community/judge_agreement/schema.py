@@ -42,5 +42,5 @@ class JudgeAgreementResult(BaseModel):
         description="Sorted list of labels used by either rater."
     )
     per_class_agreement: Dict[str, PerClassAgreement] = Field(
-        description="Per-label agreement statistics, keyed by label."
+        description="Agreement statistics for each label, keyed by label."
     )

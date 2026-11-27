@@ -10,21 +10,21 @@ languages: [python]
 The judge agreement metric measures how much two sets of categorical verdicts over the same items agree with each other, corrected for the agreement expected by chance. It is typically used to validate an LLM judge against human (gold) verdicts, or to compare two LLM judges against each other, before trusting the judge's scores.
 
 :::info
-The `JudgeAgreementMetric` is a **community metric**, contributed and maintained by the `deepeval` community. Community metrics are not exported from `deepeval.metrics` — import them explicitly from `deepeval.metrics.community` instead.
+The `JudgeAgreementMetric` is a **community metric**, contributed and maintained by the `deepeval` community. Community metrics are not exported from `deepeval.metrics`; import them explicitly from `deepeval.metrics.community` instead.
 :::
 
 ::::note
-The `JudgeAgreementMetric` does **not** rely on an LLM for evaluation. It compares two verdict lists with Cohen's kappa, so it is deterministic, requires no API key, and has zero token cost — making it well suited as a CI gate for judge validation.
+The `JudgeAgreementMetric` does **not** rely on an LLM for evaluation. It compares two verdict lists with Cohen's kappa, so it is deterministic, requires no API key, and has zero token cost, making it well suited as a CI gate for judge validation.
 ::::
 
 ## Required Arguments
 
 To use the `JudgeAgreementMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
 
-- `actual_output`: the first rater's verdicts, as a JSON-encoded list, e.g. `'["pass", "fail", "pass"]'`.
+- `actual_output`: the first rater's verdicts, as a list encoded as JSON, e.g. `'["pass", "fail", "pass"]'`.
 - `expected_output`: the second rater's verdicts over the same items, in the same order and format.
 
-Verdicts may be strings, numbers, or booleans. Numeric verdicts are compared by value, so `1` and `1.0` count as the same verdict. A missing verdict (`null`) or a non-finite one (the `NaN` and `Infinity` tokens Python's JSON encoder emits for non-finite floats) is rejected with an error instead of being scored as a category.
+Verdicts may be strings, numbers, or booleans. Numeric verdicts are compared by value, so `1` and `1.0` count as the same verdict. A missing verdict (`null`) or one that is not finite (the `NaN` and `Infinity` tokens Python's JSON encoder emits for floats that are not finite) is rejected with an error instead of being scored as a category.
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how the verdicts are used for metric calculation.
 
@@ -63,19 +63,19 @@ test_case = LLMTestCase(
 evaluate(test_cases=[test_case], metrics=[metric])
 ```
 
-In the example above the judge and the humans agree on 7 of 10 items, so the score (Cohen's kappa) is `0.4`, which fails the `0.6` threshold. The full breakdown — observed agreement, chance-expected agreement, and per-label agreement — is available on `metric.result` after measuring.
+In the example above the judge and the humans agree on 7 of 10 items, so the score (Cohen's kappa) is `0.4`, which fails the `0.6` threshold. The full breakdown, with observed agreement, agreement expected by chance, and agreement for each label, is available on `metric.result` after measuring.
 
 There are five optional parameters when creating a `JudgeAgreementMetric`:
 
-- [Optional] `threshold`: a float representing the minimum passing kappa. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.6`.
-- [Optional] `include_reason`: a boolean which when set to `True`, includes a reason summarizing kappa, observed agreement, and the weakest per-label agreement. Defaulted to `True`.
+- [Optional] `threshold`: a float representing the minimum passing kappa. Can also be set to `None` to run the metric in [scores only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.6`.
+- [Optional] `include_reason`: a boolean which when set to `True`, includes a reason summarizing kappa, observed agreement, and the weakest agreement for each label. Defaulted to `True`.
 - [Optional] `strict_mode`: a boolean which when set to `True`, enforces a binary metric score: `0` when kappa is below the threshold (which it also sets to `1`), and the kappa value otherwise. Defaulted to `False`.
 - [Optional] `verbose_mode`: a boolean which when set to `True`, prints the intermediate steps used to calculate said metric to the console. Defaulted to `False`.
 - [Optional] `flaky`: a boolean which when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
 
 ### As a Standalone
 
-You can also run the `JudgeAgreementMetric` on a single test case as a standalone, one-off execution.
+You can also run the `JudgeAgreementMetric` on a single test case as a standalone, single execution.
 
 ```python
 ...
@@ -84,7 +84,7 @@ metric.measure(test_case)
 print(metric.score, metric.reason)
 ```
 
-If you only need the statistic in plain Python, use the standalone helper, which returns a result object with kappa, observed agreement, expected agreement, and per-label agreement:
+If you only need the statistic in plain Python, use the standalone helper, which returns a result object with kappa, observed agreement, expected agreement, and agreement for each label:
 
 ```python
 from deepeval.metrics.community.judge_agreement.judge_agreement import (
@@ -105,6 +105,6 @@ The `JudgeAgreementMetric` score is Cohen's kappa, calculated according to the f
 
 where $p_o$ is the observed agreement (the fraction of items both raters labelled the same) and $p_e$ is the agreement expected by chance given each rater's label frequencies: for each label, the product of the two raters' frequencies for that label, summed over all labels.
 
-A kappa of `1.0` is perfect agreement, `0.0` is exactly the agreement expected by chance, and negative values mean the raters agree less than chance. Unlike the raw agreement rate, kappa stays meaningful when one label dominates: a judge that always says "pass" can reach a high agreement rate against mostly-"pass" gold labels while its kappa stays near `0`.
+A kappa of `1.0` is perfect agreement, `0.0` is exactly the agreement expected by chance, and negative values mean the raters agree less than chance. Unlike the raw agreement rate, kappa stays meaningful when one label dominates: a judge that always says "pass" can reach a high agreement rate against gold labels that are mostly "pass" while its kappa stays near `0`.
 
 When both raters use a single label throughout, expected agreement is `1` and kappa is mathematically undefined; by convention the metric reports `1.0` in that case, since the raters agree on every item. The metric is successful when the score is greater than or equal to the `threshold`.

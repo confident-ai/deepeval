@@ -8,10 +8,10 @@ The worked example below was computed by hand:
 
 Agreements: 7 of 10, so observed agreement is 0.7.
 Label frequencies: first rates 5 pass / 5 fail, second rates
-4 pass / 6 fail, so chance-expected agreement is
+4 pass / 6 fail, so agreement expected by chance is
 (5/10)(4/10) + (5/10)(6/10) = 0.5, and Cohen's kappa is
 (0.7 - 0.5) / (1 - 0.5) = 0.4.
-Per-label agreement: 'pass' was used by at least one rater on 6
+Agreement for each label: 'pass' was used by at least one rater on 6
 items and agreed on 3 (0.5); 'fail' on 7 items, agreed on 4 (4/7).
 """
 
@@ -92,7 +92,7 @@ def test_perfect_agreement():
 
 
 def test_chance_agreement():
-    # Observed agreement (0.5) equals chance-expected agreement
+    # Observed agreement (0.5) equals agreement expected by chance
     # (0.5), so kappa is 0 even though the raters agree half the
     # time.
     first = ["pass", "pass", "fail", "fail"]
@@ -139,7 +139,8 @@ def test_single_class_edge_case():
 
 def test_opposing_single_labels():
     # Each rater uses a single label, but never the same one:
-    # observed and chance-expected agreement are both 0.
+    # observed agreement and agreement expected by chance are
+    # both 0.
     result = compute_judge_agreement(["pass", "pass"], ["fail", "fail"])
 
     assert result.observed_agreement == 0.0
@@ -252,7 +253,8 @@ def test_metric_threshold_none_is_score_only():
 
 
 def test_metric_accepts_numeric_json_verdicts():
-    # Non-string JSON verdicts are coerced to string labels:
+    # JSON verdicts that are not strings are coerced to string
+    # labels:
     # [1, 0, 1] vs [1, 0, 0] gives kappa 0.4.
     metric = JudgeAgreementMetric()
     test_case = LLMTestCase(
@@ -332,8 +334,8 @@ def test_metric_rejects_mismatched_verdict_lists():
 
 def test_nonfinite_json_verdicts_raise():
     # Python's json encoder emits the bare tokens NaN, Infinity,
-    # and -Infinity for non-finite floats, and json.loads hands
-    # them back as floats. They used to be scored as the labels
+    # and -Infinity for floats that are not finite, and
+    # json.loads hands them back as floats. They used to be scored as the labels
     # 'nan', 'inf', and '-inf' instead of rejected.
     for raw in (
         '[NaN, "pass"]',
@@ -352,8 +354,9 @@ def test_nonfinite_json_verdicts_raise():
 
 
 def test_nonfinite_direct_ratings_raise():
-    # The same non-finite rejection applies to every numeric type
-    # a caller can hand to the helper directly, not only float.
+    # The same rejection of values that are not finite applies
+    # to every numeric type a caller can hand to the helper
+    # directly, not only float.
     for bad in (
         float("nan"),
         float("inf"),
