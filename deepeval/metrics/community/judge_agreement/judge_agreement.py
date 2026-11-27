@@ -326,9 +326,8 @@ class JudgeAgreementMetric(BaseMetric):
     for each label, is available on ``metric.result`` after
     measuring.
 
-    This metric is fully **deterministic** and requires no LLM, so
-    it is cheap and reliable to run as a CI gate when validating or
-    validating an LLM judge again.
+    No LLM is involved and repeated runs give the same result,
+    so the metric can gate judge validation in CI at no cost.
     """
 
     _required_params: List[SingleTurnParams] = [
@@ -412,8 +411,8 @@ class JudgeAgreementMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        # Deterministic metric: no async work to do; reuse the
-        # sync path.
+        # The async entry point reuses the sync one, since this
+        # metric has no async work of its own.
         return self.measure(
             test_case,
             _show_indicator=_show_indicator,
