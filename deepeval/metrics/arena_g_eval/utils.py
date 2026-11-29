@@ -10,6 +10,8 @@ from deepeval.test_case import (
     LLMTestCase,
 )
 
+from deepeval.tracing.utils import make_json_serializable
+
 # List of fake names to use for masking contestant names
 FAKE_NAMES = [
     "Alice",
@@ -32,6 +34,8 @@ class FormattedLLMTestCase:
     retrieval_context: Optional[List[str]] = None
     tools_called: Optional[List[ToolCall]] = None
     expected_tools: Optional[List[ToolCall]] = None
+    metadata: Optional[Dict] = None
+    tags: Optional[List[str]] = None
 
     def __repr__(self):
         data = {}
@@ -47,6 +51,11 @@ class FormattedLLMTestCase:
             data["expected_tools"] = [
                 repr(tool) for tool in self.expected_tools
             ]
+
+        if self.metadata is not None:
+            data["metadata"] = make_json_serializable(self.metadata)
+        if self.tags is not None:
+            data["tags"] = self.tags
 
         return json.dumps(data, indent=2)
 
@@ -146,6 +155,16 @@ def construct_formatted_llm_test_case(
         retrieval_context=(
             test_case.retrieval_context
             if SingleTurnParams.RETRIEVAL_CONTEXT in evaluation_params
+            else None
+        ),
+        metadata=(
+            test_case.metadata
+            if SingleTurnParams.METADATA in evaluation_params
+            else None
+        ),
+        tags=(
+            test_case.tags
+            if SingleTurnParams.TAGS in evaluation_params
             else None
         ),
         tools_called=(

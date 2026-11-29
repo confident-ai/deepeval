@@ -1,6 +1,8 @@
+import json
 import os
 import pytest
 from deepeval.metrics import ArenaGEval
+from deepeval.metrics.arena_g_eval.utils import format_arena_test_case
 from deepeval.test_case import (
     LLMTestCase,
     MLLMImage,
@@ -10,16 +12,54 @@ from deepeval.test_case import (
 )
 from deepeval import compare
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("OPENAI_API_KEY") is None
-    or not os.getenv("OPENAI_API_KEY").strip(),
-    reason="OPENAI_API_KEY is not set",
-)
-
 current_dir = os.path.dirname(os.path.abspath(__file__))
 CAR = os.path.join(current_dir, "images/car.png")
 
 
+@pytest.mark.parametrize(
+    "params",
+    [
+        [SingleTurnParams.METADATA],
+        [SingleTurnParams.TAGS],
+        [SingleTurnParams.METADATA, SingleTurnParams.TAGS],
+        [SingleTurnParams.ACTUAL_OUTPUT],
+    ],
+)
+def test_arena_prompt_contains_only_selected_contestant_fields(params):
+    contestants = [
+        Contestant(
+            name=name,
+            test_case=LLMTestCase(
+                input="Recommend a route.",
+                actual_output="Take the train.",
+                metadata=metadata,
+                tags=tags,
+            ),
+        )
+        for name, metadata, tags in [
+            ("baseline", {"route": {"transfers": 2}}, ["express"]),
+            ("candidate", {}, []),
+        ]
+    ]
+    formatted, names = format_arena_test_case(
+        params, ArenaTestCase(contestants=contestants)
+    )
+    entries = json.loads(repr(formatted))["arena_test_cases"]
+    by_name = {
+        names[alias]: json.loads(entry) for alias, entry in entries.items()
+    }
+    for contestant in contestants:
+        assert by_name[contestant.name] == {
+            param.value: getattr(contestant.test_case, param.value)
+            for param in params
+        }
+
+
+@pytest.mark.skipif(
+    os.getenv("OPENAI_API_KEY") is None
+    or not os.getenv("OPENAI_API_KEY").strip(),
+    reason="OPENAI_API_KEY is not set",
+)
 class TestArenaGEval:
     """Tests for answer relevancy metric"""
 
