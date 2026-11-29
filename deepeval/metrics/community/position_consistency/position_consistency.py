@@ -1,7 +1,8 @@
 import asyncio
 import json
 from collections import Counter
-from typing import Dict, List, Optional, Type, Union
+from itertools import combinations
+from typing import Dict, List, Optional, Tuple, Type, Union
 
 from deepeval.metrics import BaseArenaMetric
 from deepeval.metrics.arena_g_eval.arena_g_eval import ArenaGEvalTemplate
@@ -81,9 +82,15 @@ class PositionConsistencyMetric(BaseArenaMetric):
     winner. ``winner`` is that contestant, or ``None`` when several are tied
     for most wins. ``first_position_win_rate`` is how often the contestant
     shown first won; with no position bias it is about ``1 / n`` for ``n``
-    contestants. With ``repeats`` > 1, ``repeat_consistency`` is the average
-    share of repeats of the same ordering that agree with each other: low
-    values point to judge sampling noise rather than position bias.
+    contestants.
+
+    With ``repeats`` > 1, ``within_order_agreement`` is the share of pairs of
+    judge calls on the same ordering that picked the same winner, and
+    ``across_order_agreement`` the same share for pairs of calls on different
+    orderings. If order has no effect on the judge, both have the same
+    expected value, so ``within_order_agreement`` clearly above
+    ``across_order_agreement`` points to an order effect. Both are ``None``
+    when ``repeats`` is 1.
     """
 
     def __init__(
@@ -123,7 +130,8 @@ class PositionConsistencyMetric(BaseArenaMetric):
         self.score: Optional[float] = None
         self.winner: Optional[str] = None
         self.first_position_win_rate: Optional[float] = None
-        self.repeat_consistency: Optional[float] = None
+        self.within_order_agreement: Optional[float] = None
+        self.across_order_agreement: Optional[float] = None
         self.winners_by_order: List[Dict[str, object]] = []
         self.success: Optional[bool] = None
 
@@ -318,11 +326,12 @@ class PositionConsistencyMetric(BaseArenaMetric):
         # No majority (e.g. a 1-1 split between two contestants): no winner.
         self.winner = leaders[0] if len(leaders) == 1 else None
         self.score = top / len(winners)
-        self.repeat_consistency = (
-            self._repeat_consistency(orders, winners)
-            if self.repeats > 1
-            else None
-        )
+        if self.repeats > 1:
+            within, across = self._pairwise_agreement(orders, winners)
+        else:
+            within, across = None, None
+        self.within_order_agreement = within
+        self.across_order_agreement = across
         self.first_position_win_rate = sum(
             1 for order, winner in zip(orders, winners) if winner == order[0]
         ) / len(winners)
@@ -346,36 +355,61 @@ class PositionConsistencyMetric(BaseArenaMetric):
             ],
         )
 
-    def _repeat_consistency(
-        self, orders: List[List[str]], winners: List[str]
-    ) -> float:
-        groups: Dict[tuple, List[str]] = {}
-        for order, winner in zip(orders, winners):
-            groups.setdefault(tuple(order), []).append(winner)
-        shares = [
-            max(Counter(group).values()) / len(group)
-            for group in groups.values()
-        ]
-        return sum(shares) / len(shares)
+    @staticmethod
+    def _pairwise_agreement(
+        orders: List[List[str]], winners: List[str]
+    ) -> Tuple[float, float]:
+        """Share of agreeing call pairs on the same ordering and on different
+        orderings. Unlike a per-group majority share, both are unbiased
+        estimates of the same quantity when order has no effect."""
+        same = [0, 0]
+        different = [0, 0]
+        for (order_a, winner_a), (order_b, winner_b) in combinations(
+            zip(orders, winners), 2
+        ):
+            bucket = same if order_a == order_b else different
+            bucket[0] += winner_a == winner_b
+            bucket[1] += 1
+        return same[0] / same[1], different[0] / different[1]
+
+    def _agreement_note(self) -> str:
+        if self.within_order_agreement is None:
+            return ""
+        return (
+            " Pairs of calls on the same ordering agreed "
+            f"{self.within_order_agreement:.0%} of the time, and pairs on "
+            f"different orderings {self.across_order_agreement:.0%}."
+        )
+
+    def _tie_cause(self) -> str:
+        if self.within_order_agreement is None:
+            return (
+                " With one call per ordering, a tie cannot be told apart from "
+                "judge sampling noise; set repeats above 1 to check."
+            )
+        if self.within_order_agreement > self.across_order_agreement:
+            return (
+                " Calls on the same ordering agreed more often than calls on "
+                "different orderings, which points to an order effect."
+            )
+        return (
+            " Calls on the same ordering agreed no more often than calls on "
+            "different orderings, so the tie is consistent with judge "
+            "sampling noise rather than an order effect."
+        )
 
     def _build_reason(self, orders: List[List[str]], winners: List[str]) -> str:
         total = len(winners)
-        noise = (
-            f" Repeats of the same ordering agreed {self.repeat_consistency:.0%}"
-            " of the time."
-            if self.repeat_consistency is not None
-            else ""
-        )
+        noise = self._agreement_note()
         if self.winner is None:
             counts = Counter(winners)
             tally = ", ".join(
                 f"{name} {count}" for name, count in counts.items()
             )
             return (
-                f"No contestant won a majority of the {total} judge calls ({tally}), "
-                "so the outcome depends on the order the contestants were shown in. "
+                f"No contestant won a majority of the {total} judge calls ({tally}). "
                 f"The contestant shown first won {self.first_position_win_rate:.0%} "
-                f"of the time.{noise}"
+                f"of the time.{noise}{self._tie_cause()}"
             )
         agree = sum(1 for w in winners if w == self.winner)
         if agree == total:

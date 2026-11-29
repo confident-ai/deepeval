@@ -64,12 +64,12 @@ There are two mandatory and eight optional parameters when creating a `PositionC
 - `evaluation_params`: a list of type `SingleTurnParams`. Include only the parameters that are relevant for evaluation.
 - [Optional] `criteria`: a description outlining the specific evaluation aspects for each test case.
 - [Optional] `evaluation_steps`: a list of strings outlining the exact steps the LLM should take for evaluation. If `evaluation_steps` is not provided, they are generated from `criteria`. You can only provide either `evaluation_steps` OR `criteria`, and not both.
-- [Optional] `threshold`: the minimum share of orderings that must agree with the majority winner for the metric to pass. Defaulted to `1.0`, meaning every ordering must pick the same winner.
+- [Optional] `threshold`: the minimum `score`, the share of judge calls that picked the most common winner, for the metric to pass. Defaulted to `1.0`, meaning every judge call must pick the same winner. With `repeats` above `1` this counts every call, not every ordering.
 - [Optional] `model`: a string specifying which of OpenAI's GPT models to use, OR [any custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `async_mode`: a boolean which when set to `True`, runs the orderings concurrently. Defaulted to `True`.
 - [Optional] `verbose_mode`: a boolean which when set to `True`, prints the winner for each ordering to the console. Defaulted to `False`.
 - [Optional] `evaluation_template`: a template class to customize the prompts. Uses the same template as `ArenaGEval`.
-- [Optional] `repeats`: how many times to ask the judge for each ordering. Defaulted to `1`. Set it above `1` to measure how much the judge disagrees with itself on identical prompts, so order effects can be told apart from sampling noise.
+- [Optional] `repeats`: how many times to ask the judge for each ordering. Defaulted to `1`. Set it above `1` to compare how often the judge agrees with itself on the same ordering against how often it agrees across orderings, so order effects can be told apart from sampling noise.
 
 After `measure()`, the metric exposes:
 
@@ -78,7 +78,8 @@ After `measure()`, the metric exposes:
 | `winner` | The contestant picked most often, or `None` when several contestants tie for most wins |
 | `score` | Share of judge calls that picked the most common winner, from `1 / n` to `1.0` |
 | `first_position_win_rate` | Share of judge calls won by the contestant shown first. About `1 / n` for a judge with no position bias |
-| `repeat_consistency` | With `repeats` above `1`, the average share of repeats of the same ordering that agree. `None` otherwise |
+| `within_order_agreement` | With `repeats` above `1`, the share of pairs of judge calls on the same ordering that picked the same winner. `None` otherwise |
+| `across_order_agreement` | With `repeats` above `1`, the same share for pairs of calls on different orderings. `None` otherwise |
 | `winners_by_order` | The order shown and the winner, for each judge call |
 | `reason` | Which calls disagreed, if any |
 
@@ -92,3 +93,9 @@ After `measure()`, the metric exposes:
 <Equation formula="\text{Position Consistency} = \frac{\text{Judge calls that picked the most common winner}}{\text{Total judge calls}}" />
 
 A judge that only looks at the answers scores `1.0`. A judge that always picks the first contestant scores `1 / n`, has no winner and has a `first_position_win_rate` of `1.0`. Averaging `first_position_win_rate` over a dataset is a quick way to check a judge model for position bias before relying on its verdicts.
+
+With `repeats` above `1`, compare `within_order_agreement` with `across_order_agreement`. If the order the contestants are shown in has no effect on the judge and the judge calls are independent, both have the same expected value however random the judge is. `within_order_agreement` clearly above `across_order_agreement` points to an order effect; similar values mean disagreements come from sampling noise. When there is no winner, `reason` reports the tally and only attributes the tie to order when this comparison supports it.
+
+:::note
+Call `measure()` or `a_measure()` on this metric directly. `compare()` builds a new `ArenaGEval` from the metric's fields, so passing a `PositionConsistencyMetric` to it would silently run a plain arena comparison instead.
+:::
