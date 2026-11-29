@@ -8,6 +8,7 @@ contestants from the prompt in the order they were shown and picks one:
 """
 
 import json
+import random
 
 import pytest
 
@@ -262,7 +263,7 @@ class AlternatingJudge(FakeJudge):
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_repeats_measure_judge_noise(async_mode):
+def test_repeats_report_pairwise_agreement(async_mode):
     judge = QualityJudge()
     metric = PositionConsistencyMetric(
         name="Correctness",
@@ -277,11 +278,15 @@ def test_repeats_measure_judge_noise(async_mode):
 
     assert len(winner_prompts(judge)) == 6
     assert metric.score == 1.0
-    assert metric.repeat_consistency == 1.0
-    assert "agreed 100%" in metric.reason
+    assert metric.within_order_agreement == 1.0
+    assert metric.across_order_agreement == 1.0
+    assert "same ordering agreed 100%" in metric.reason
 
 
-def test_noisy_judge_has_low_repeat_consistency():
+def test_noisy_judge_agrees_equally_within_and_across_orderings():
+    # Calls alternate first-shown, last-shown, ... so A-B, A-B, B-A, B-A give
+    # A, B, B, A. Repeats of the same ordering never agree, which is noise,
+    # not an order effect.
     metric = PositionConsistencyMetric(
         name="Correctness",
         evaluation_params=PARAMS,
@@ -293,10 +298,77 @@ def test_noisy_judge_has_low_repeat_consistency():
 
     metric.measure(arena("4 GOOD", "5"))
 
-    assert metric.repeat_consistency == 0.5
+    assert metric.winner is None
+    assert metric.within_order_agreement == 0.0
+    assert metric.across_order_agreement == 0.5
+    assert "consistent with judge sampling noise" in metric.reason
+    assert "points to an order effect" not in metric.reason
 
 
-def test_repeat_consistency_is_none_without_repeats():
+def test_position_biased_judge_with_repeats_points_to_order():
+    metric = PositionConsistencyMetric(
+        name="Correctness",
+        evaluation_params=PARAMS,
+        evaluation_steps=STEPS,
+        model=FirstShownJudge(),
+        repeats=2,
+        async_mode=False,
+    )
+
+    metric.measure(arena("4 GOOD", "5"))
+
+    assert metric.winner is None
+    assert metric.within_order_agreement == 1.0
+    assert metric.across_order_agreement == 0.0
+    assert "points to an order effect" in metric.reason
+
+
+def test_tie_without_repeats_is_not_attributed_to_order():
+    metric = PositionConsistencyMetric(
+        name="Correctness",
+        evaluation_params=PARAMS,
+        evaluation_steps=STEPS,
+        model=FirstShownJudge(),
+        async_mode=False,
+    )
+
+    metric.measure(arena("4 GOOD", "5"))
+
+    assert "depends on the order" not in metric.reason
+    assert "cannot be told apart from judge sampling noise" in metric.reason
+
+
+class CoinJudge(FakeJudge):
+    """Picks a contestant at random, ignoring both content and order."""
+
+    def __init__(self, seed: int):
+        self.rng = random.Random(seed)
+        super().__init__()
+
+    def pick(self, contestants):
+        return self.rng.choice(sorted(contestants))
+
+
+def test_agreement_shares_match_for_a_judge_without_order_effect():
+    within, across = [], []
+    for seed in range(400):
+        metric = PositionConsistencyMetric(
+            name="Correctness",
+            evaluation_params=PARAMS,
+            evaluation_steps=STEPS,
+            model=CoinJudge(seed),
+            repeats=3,
+            async_mode=False,
+        )
+        metric.measure(arena("4 GOOD", "5"))
+        within.append(metric.within_order_agreement)
+        across.append(metric.across_order_agreement)
+
+    assert sum(within) / len(within) == pytest.approx(0.5, abs=0.05)
+    assert sum(across) / len(across) == pytest.approx(0.5, abs=0.05)
+
+
+def test_agreement_is_none_without_repeats():
     metric = PositionConsistencyMetric(
         name="Correctness",
         evaluation_params=PARAMS,
@@ -307,8 +379,9 @@ def test_repeat_consistency_is_none_without_repeats():
 
     metric.measure(arena("4 GOOD", "5"))
 
-    assert metric.repeat_consistency is None
-    assert "Repeats" not in metric.reason
+    assert metric.within_order_agreement is None
+    assert metric.across_order_agreement is None
+    assert "Pairs of calls" not in metric.reason
 
 
 def test_invalid_repeats_rejected():
