@@ -1,0 +1,170 @@
+---
+title: "We Tested 3 Audio Judges on 727 Voice Calls. Only One Was Worth Using."
+description: "We asked Hume's Audio Decisions model and two OpenAI audio models to confirm real problems in voice agent calls. Here's how they compared on accuracy, cost, speed, and how far you can tune them."
+authors: [yekta]
+date: 2026-11-30
+category: research
+---
+
+Read the transcript, and the call looks perfect. The agent greets the caller, confirms the order, answers every question correctly, and says goodbye. Every turn is polite. Every fact is right.
+
+Now listen to it. The caller can hear the agent's own voice bouncing back at them, a half-second behind, for the entire call.
+
+A transcript can't hear that. Neither can an LLM judge that reads one. So while building the voice metrics in DeepEval, I kept coming back to the same question: _can a model that actually listens tell when a call sounds wrong?_
+
+We tested three of them on 727 voice calls. One is a model built for exactly this job. The other two are general audio models we asked to do it. The gap was bigger than I expected.
+
+## TL;DR
+
+- We compared three **audio judges**: Hume's Audio Decisions model, and OpenAI's `gpt-audio` and `gpt-audio-mini`.
+- Each one listened to about 2,400 flagged moments across 727 calls and said whether the problem was real.
+- **Accuracy:** Hume made the right call 83% of the time, against 66% for `gpt-audio` and 54% for `gpt-audio-mini`.
+- **Cost and speed:** Hume was about 9x cheaper per check than `gpt-audio`, and about 2.4x faster.
+- **Tuning:** Hume was the only one whose answer we could tune with a cutoff.
+- **The limit:** no audio judge helped with interruptions, loudness, or pauses. Those are better measured than judged.
+
+## What is an audio judge?
+
+If you've used LLM-as-a-judge, you already know the idea. You hand a model some output and a question, and it gives you a verdict. An audio judge is the same thing, except the input is sound.
+
+You give it a short clip and a question:
+
+> Can the AI agent's own voice be heard echoed back on this caller's line?
+
+And it tells you yes or no, and how sure it is.
+
+In DeepEval, we don't ask a judge to listen to a whole call. Every voice metric starts with a **detector**: plain code, no AI, that measures the recording and flags the moments that look suspicious. The echo detector, for example, looks for the agent's voice showing up on the caller's line a fraction of a second later. The judge then hears about five seconds around each flag and decides whether to keep it. If the judge isn't convinced, the flag is dismissed.
+
+<ImageDisplayer id="charts/research/audio-judges-how-a-judge-fits" caption="A detector finds the moment. The judge confirms it." />
+
+The detector is good at finding candidates. The judge is there to answer the one thing a number can't: _does this actually sound like a problem?_
+
+## A decision model is not an audio LLM
+
+This part matters for reading the results, so I'll be clear about it. The three models we tested are not the same kind of thing.
+
+**Hume's Audio Decisions model is a decision model.** You send it an audio clip and a question, and it returns a probability for each possible answer, a number between 0 and 1.
+
+**OpenAI's `gpt-audio` and `gpt-audio-mini` are general audio models.** They're built to hold a conversation about audio: transcribe it, describe it, talk back. They can act as a judge, but only if you make them. We wrote a prompt that plays them the clip, asks the same question, and tells them to reply with a yes or no and a confidence between 0 and 1.
+
+<ImageDisplayer id="charts/research/audio-judges-decision-model-vs-audio-llm" caption="One model was built to decide. The other two were asked to." />
+
+So we handle the two differently. For `gpt-audio` and `gpt-audio-mini`, we ask the model to just say yes or no, plus how confident it is. Hume's model is a decision model, so we send the clip and the question, and it gives us the probability directly.
+
+## How we tested them
+
+We ran this on **727 voice calls**: 585 real voice agent calls, plus 142 calls where we planted problems on purpose (noise, pitch cracks, speed changes).
+
+We ran DeepEval's voice metrics over every call. Each time a metric flagged a moment, that same five-second clip and that same question went to all three models. That came to about 2,400 checks per model.
+
+Then I put on headphones. I listened to the flagged moments and labelled each one: real problem, or not. We scored the models on 285 of those labelled flags, focusing on the ones where the models disagreed with the detector or with each other. Those are the hard cases.
+
+To count as useful on a metric, a judge had to clear a simple bar:
+
+1. Be more precise than the detector on its own.
+2. Keep at least 90% of the real problems.
+
+In other words: remove false alarms without throwing away the real ones. A judge that dismisses everything is very precise and completely useless.
+
+## Result 1: Hume got it right far more often
+
+On the 285 hand-labelled flags, a judge is correct when it keeps a real problem or dismisses a false flag. Overall accuracy counts both.
+
+| | Hume Audio Decisions | gpt-audio | gpt-audio-mini |
+|---|---|---|---|
+| Overall accuracy | **83%** | 66% | 54% |
+| Real problems kept | **84%** | 70% | 48% |
+| False flags removed | 79% | 46% | **80%** |
+
+The interesting part isn't the headline number. It's _how_ each model was wrong.
+
+`gpt-audio` says yes to almost everything. It keeps most real problems, but it also waves through more than half the false alarms, which is the one thing a judge is supposed to stop.
+
+`gpt-audio-mini` has the opposite problem. It removes false flags as well as Hume does, but it throws out half the real problems along with them.
+
+Hume was the only one that did both jobs: it kept the real problems _and_ removed the false ones.
+
+## Result 2: it was also the cheapest and the fastest
+
+I expected the purpose-built model to win on accuracy. I didn't expect it to win on price.
+
+<ImageDisplayer id="charts/research/audio-judges-cost-and-speed" caption="Cost per check and median response time." />
+
+Running every check in this study through Hume cost 58 cents. The same checks cost \$1.58 on `gpt-audio-mini` and \$5.22 on `gpt-audio`. That makes Hume about 9x cheaper than `gpt-audio`, and still about 3x cheaper than the mini model.
+
+This matters more than it looks. A judge that costs a fraction of a cent and answers in under half a second is one you can afford to run on every flag of every call, not just on a sample.
+
+## Result 3: only one answer could be tuned
+
+Every judge returns a number between 0 and 1, and you pick a cutoff. Below the cutoff, the flag is dismissed. So we tried moving the cutoff and watched what happened to accuracy.
+
+<ImageDisplayer id="charts/research/audio-judges-cutoff" caption="Accuracy at each cutoff. Hume's moves. The other two don't." />
+
+Hume's accuracy responds: 87% at a cutoff of 0.3 or 0.4, 83% at 0.5, and down to 62% at 0.7. That curve is useful. It means you get to choose. If you'd rather keep more real problems and accept a few more false alarms, lower the cutoff. At 0.4, Hume keeps 89% of real problems instead of 84%, and removes just as many false flags.
+
+The two OpenAI models sit on a flat line. 66% and 54%, wherever you put the cutoff.
+
+The reason goes back to what each model is. Hume returns an actual probability. The OpenAI models return a confidence they were asked to write down, and in practice they write down something very close to 0 or 1. There's nothing in between to tune.
+
+<ImageDisplayer id="charts/research/audio-judges-score-spread" caption="Every answer each model gave, grouped by score. The shaded band is 0.2 to 0.8." />
+
+Across about 2,400 answers, neither OpenAI model gave a single score between 0.2 and 0.8. About a fifth of Hume's answers landed there, and that middle range is what a cutoff works on.
+
+## Metric by metric
+
+Averages hide a lot, so here's a sample of the more interesting metrics.
+
+<ImageDisplayer id="charts/research/audio-judges-metric-by-metric" caption="A sample of metrics with the detector alone, with Hume, and with gpt-audio." />
+
+Three results are worth walking through.
+
+**Abrupt Pitch Jump.** This one surprised me. A pitch jump is when the agent's voice suddenly glitches to a different pitch. With strict rules and no judge, the detector found zero real ones across all 727 calls. Loosen the rules and let Hume confirm each candidate, and it found 58, at 95% precision. `gpt-audio` found 43 at 72%, and it kept 965 flags in total, most of which nobody would call a glitch. `gpt-audio-mini` found none.
+
+**Speaking Rate.** Same story, smaller numbers. Zero real problems without a judge. With Hume: 12, at 80% precision. `gpt-audio` found one.
+
+**Failed Response and Abrupt Cut-off.** Here Hume doesn't find new problems. It cleans up the ones the detector already flags. Failed Response marks the moments where the agent stays silent instead of answering, and on its own the detector was right 64% of the time. With Hume confirming, every false flag we labelled was gone: 100% precision. Abrupt Cut-off went from 90% to 97%. The trade-off is that Hume also dismissed about a fifth of the real problems on both, so this is a mode for teams who'd rather see fewer flags and trust every one of them.
+
+`gpt-audio` did find real problems on the first two metrics. But at 72% and 25% precision, it's not a judge I'd put in front of a team who has to act on the flags. That's what the title means.
+
+## Where no audio judge helped
+
+I'd be lying if I said an audio judge fixes everything. On a few metrics, every model made things worse.
+
+<ImageDisplayer id="charts/research/audio-judges-real-problems-kept" caption="The share of real problems the best judge kept on each metric. The dashed line is the 90% bar." />
+
+- **Interruptions.** The most accurate judge dismissed 35% of the real agent interruptions. The other two didn't dismiss anything at all, real or false.
+- **Loudness.** We had 36 real loudness problems. Every model dismissed every one of them.
+- **Pauses.** The best any judge did was keep 42% of the real ones. The worst kept 4%.
+- **Dead stream.** Even the best judge kept only about half.
+
+There's a pattern here. These are all problems of _timing_ and _volume_: who spoke over whom, how loud, how long the silence lasted. You don't need an opinion on those. You need a stopwatch and a level meter, and a detector already has both.
+
+An audio judge earns its place on the questions a measurement can't answer: _does this sound like an echo? Does that sound like a glitch?_ For everything you can measure, measure it.
+
+## A few caveats
+
+- **One pair of ears.** I labelled every flag myself. A second annotator would make the numbers sturdier.
+- **We tested confirmation, not discovery.** Every clip a judge heard was one a detector had already flagged. This tells you how well a judge confirms a problem, not whether it would find one on its own.
+- **Some metrics had few examples.** Background Noise and Pitch Variation had 13 and 7 flags, so read those rows lightly.
+
+## The verdict
+
+For confirming problems in voice calls, Hume's Audio Decisions model was the most accurate, the cheapest, and the fastest of the three. It was also the only one we could tune. A model built to make decisions about audio beat two general models that were asked to. I don't think that should be surprising, but it's nice to have the numbers.
+
+That's why Hume is the audio judge behind **hybrid mode** in DeepEval's voice metrics. It's opt-in, and it takes one argument:
+
+```python
+from deepeval.metrics import EchoMetric
+from deepeval.models import HumeDecisionModel
+
+metric = EchoMetric(
+    eval_mode="hybrid",
+    audio_decision_model=HumeDecisionModel(),  # reads HUME_API_KEY
+)
+```
+
+We're also working on a public benchmark for audio decision models, so you can run this comparison yourself, on more models than three.
+
+If you want the story behind the pitch jump result (how a metric goes from finding nothing to finding 58 real problems), we covered it in the previous post: [How We Use Audio Decision Models to Make Voice Metrics Better](/blog/voice-problems-have-to-be-heard)
+
+And if this was useful, [give DeepEval a star on GitHub](https://github.com/confident-ai/deepeval). ⭐

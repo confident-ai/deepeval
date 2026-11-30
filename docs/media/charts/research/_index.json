@@ -83,6 +83,132 @@
           "content/blog/images/model_resilience.png"
         ]
       }
+    },
+    {
+      "file": "audio-judges-how-a-judge-fits.png",
+      "title": "How an audio judge fits into a voice metric",
+      "alt": "Flow diagram: a call recording goes into an audio check where a detector flags a moment, a 5 second clip is cut around it and a judge decides if it is real; the flag is kept, or dismissed below 0.5",
+      "width": 1920,
+      "height": 654
+    },
+    {
+      "file": "audio-judges-decision-model-vs-audio-llm.png",
+      "title": "Decision model vs general audio model",
+      "alt": "Table comparing Hume Audio Decisions, a decision model that returns a probability for each answer, with gpt-audio and gpt-audio-mini, general audio models that return text we ask to be yes or no plus a confidence",
+      "width": 1920,
+      "height": 492
+    },
+    {
+      "file": "audio-judges-cost-and-speed.png",
+      "title": "Cost and speed of three audio judges",
+      "alt": "Three stat tiles. Hume Audio Decisions: $0.00024 per check, 0.43 s median. gpt-audio-mini: $0.00065, 0.97 s. gpt-audio: $0.0022, 1.03 s",
+      "width": 1920,
+      "height": 402
+    },
+    {
+      "file": "audio-judges-cutoff.png",
+      "title": "Accuracy by cutoff",
+      "alt": "Line chart of accuracy at cutoffs from 0.3 to 0.7. Hume falls from 87% to 62% as the cutoff rises; gpt-audio stays flat at 66% and gpt-audio-mini at 54%",
+      "width": 1920,
+      "height": 772
+    },
+    {
+      "file": "audio-judges-metric-by-metric.png",
+      "title": "Voice metrics with and without an audio judge",
+      "alt": "Table of six voice metrics showing the detector alone, with Hume and with gpt-audio. Hume finds real problems on Abrupt Pitch Jump and Speaking Rate, makes Failed Response and Abrupt Cut-off more precise, no judge helps on Agent Interruption, and Background Noise has nothing to gain",
+      "width": 1920,
+      "height": 628
+    },
+    {
+      "file": "audio-judges-real-problems-kept.png",
+      "title": "Real problems the best judge kept, by metric",
+      "alt": "Bar chart of the share of real problems the best audio judge kept: Loudness 0%, Pauses 42%, Dead Stream 51%, Agent Interruption 65%, against a dashed line at 90%",
+      "width": 1920,
+      "height": 740
+    },
+    {
+      "file": "voice-heard-measured-or-heard.png",
+      "title": "Voice questions a measurement can answer, and ones that need a listener",
+      "alt": "Voice questions a measurement can answer, and ones that need a listener",
+      "width": 1920,
+      "height": 594
+    },
+    {
+      "file": "voice-heard-same-on-paper.png",
+      "title": "Two replies that look the same to a pitch tracker and sound nothing alike",
+      "alt": "Two replies that look the same to a pitch tracker and sound nothing alike",
+      "width": 1920,
+      "height": 820
+    },
+    {
+      "file": "voice-heard-strict-or-loose.png",
+      "title": "Flags raised by a strict rule, a loose rule, and a loose rule with Hume",
+      "alt": "Flags raised by a strict rule, a loose rule, and a loose rule with Hume",
+      "width": 1920,
+      "height": 1160
+    },
+    {
+      "file": "voice-heard-hume-scores.png",
+      "title": "Hume's scores for hand-labelled pitch jump candidates, sorted from lowest to highest",
+      "alt": "Hume's scores for hand-labelled pitch jump candidates, sorted from lowest to highest",
+      "width": 1920,
+      "height": 376
+    },
+    {
+      "file": "voice-heard-hybrid-flow.png",
+      "title": "How hybrid mode works: a loose detector flags candidates and Hume confirms them",
+      "alt": "How hybrid mode works: a loose detector flags candidates and Hume confirms them",
+      "width": 1920,
+      "height": 654
+    },
+    {
+      "file": "voice-heard-what-changed.png",
+      "title": "Before and after results for four voice metrics with hybrid mode",
+      "alt": "Before and after results for four voice metrics with hybrid mode",
+      "width": 1920,
+      "height": 960
+    },
+    {
+      "file": "listened-one-gap.png",
+      "title": "One gap in the agent's audio and three things it can mean",
+      "alt": "One gap in the agent's audio and three things it can mean",
+      "width": 1920,
+      "height": 1120
+    },
+    {
+      "file": "listened-right-tool.png",
+      "title": "The right tool for each kind of voice question",
+      "alt": "The right tool for each kind of voice question",
+      "width": 1920,
+      "height": 876
+    },
+    {
+      "file": "listened-pitch-track.png",
+      "title": "An illustration of a pitch tracker landing an octave too high, and the corrected track",
+      "alt": "An illustration of a pitch tracker landing an octave too high, and the corrected track",
+      "width": 1920,
+      "height": 820
+    },
+    {
+      "file": "listened-sound-or-speech.png",
+      "title": "Three sounds on the caller's line and which ones count as an interruption",
+      "alt": "Three sounds on the caller's line and which ones count as an interruption",
+      "width": 1920,
+      "height": 684
+    },
+    {
+      "file": "listened-planted.png",
+      "title": "Planted problems caught by the detector alone",
+      "alt": "Planted problems caught by the detector alone",
+      "width": 1920,
+      "height": 692
+    },
+    {
+      "file": "audio-judges-score-spread.png",
+      "title": "How each model's answers are spread between 0 and 1",
+      "alt": "How each model's answers are spread between 0 and 1",
+      "width": 1920,
+      "height": 760
     }
   ]
 }

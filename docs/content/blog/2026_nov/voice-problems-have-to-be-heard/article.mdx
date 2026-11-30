@@ -1,0 +1,196 @@
+---
+title: "How We Use Audio Decision Models to Make Voice Metrics Better"
+description: "A pitch tracker can't tell a voice glitch from an excited word. Here's how DeepEval's voice metrics pair deterministic detectors with a model that listens, to catch the problems you can only hear."
+authors: [yekta]
+date: 2026-11-29
+category: research
+---
+
+Here are two replies from two different voice agents.
+
+In the first, the agent's pitch steps up by more than six semitones in a fraction of a second, and lands at the very top of its range. In the second, the agent's pitch steps up by more than six semitones in a fraction of a second, and lands at the very top of its range.
+
+On paper, they are the same event. Same size, same speed, same place in the voice.
+
+Then you put on headphones. In the first reply, the agent just sounds pleased. It's the natural lift you hear when someone gets good news. In the second, the voice cracks in the middle of a word, the kind of glitch that makes a caller pull the phone away from their ear.
+
+One of these is a bug. The other is a personality. And no amount of measuring pitch will tell you which is which.
+
+That's the problem this post is about. While building the voice metrics in DeepEval, I found that voice problems split into two kinds: the ones you can measure, and the ones you have to hear. This is how we handle the second kind.
+
+## TL;DR
+
+- **Some voice problems are numbers.** How long the agent took to reply, how long a silence lasted, how loud it was. A deterministic detector handles these well.
+- **Some are judgements.** Did the voice glitch? Was the pace odd? A measurement can find the candidates, but it can't make the call.
+- **Hybrid mode** in DeepEval pairs the two: a detector finds the moment, and Hume's Audio Decisions model listens to it and decides.
+- **It works.** On 727 voice calls, the pitch glitch metric went from finding 0 real glitches to finding 58, at 95% precision.
+- **It's opt-in**, and it takes one argument.
+
+## What a measurement is good at
+
+Every voice metric in DeepEval starts with a **detector**: plain code, no AI, that measures the recording and flags the moments that look wrong.
+
+For a lot of voice problems, that's all you need, because the problem _is_ a number.
+
+- **Response latency** is a number of seconds between the caller finishing and the agent starting.
+- **A silence** is a gap in the audio that you can time.
+- **Loudness** is a level in decibels.
+
+None of these need a judgement call. They have a right answer, and audio analysis can work it out. That also makes a detector free to run and consistent: the same recording gets the same result every time. So whenever a problem can be measured, we measure it.
+
+<ImageDisplayer id="charts/research/voice-heard-measured-or-heard" caption="Some questions have a number for an answer. Some don't." />
+
+But not every problem is a number.
+
+## Where a measurement runs out
+
+Take the pitch glitch from the introduction. In DeepEval this is the **Abrupt Pitch Jump** metric, and the detector behind it is built on a real fact about human voices: there is a limit to how fast a person can change pitch. A step of six semitones in 40 milliseconds is about 2.5 times faster than a human voice can physically move. So when a pitch tracker sees a step like that, something unusual has happened.
+
+The trouble is that "unusual" covers two very different things.
+
+A text-to-speech voice that glitches will produce that step. So will a perfectly healthy voice that hits a stressed word, starts a new phrase on a high note, or sounds excited. The numbers match. The experience doesn't.
+
+<ImageDisplayer id="charts/research/voice-heard-same-on-paper" caption="Two real replies from our test calls. Identical to the pitch tracker, nothing alike to a listener." />
+
+**Speaking Rate** has the same shape of problem. We measure pace in syllables per second, and on real calls agents speak at about 5 to 8 syllables a second. A reply at 9 might be an agent rushing through a disclaimer. It might also be an agent saying something short and snappy, which is fine. A reply at 4 might be an agent dragging. Or it might be an agent carefully spelling out an email address, which is exactly what you want it to do.
+
+A syllable counter can't tell rushed from brisk. A pitch tracker can't tell a glitch from enthusiasm.
+
+## Every rule has to pick a side
+
+When a measurement can't separate the real problems from the lookalikes, whoever writes the rule has to make a choice.
+
+**You can make the rule strict.** Only flag the most extreme cases, the ones that can't possibly be natural. The metric stays quiet and you never waste anyone's time. But you miss most of the real problems.
+
+**Or you can make the rule loose.** Flag every candidate. You'll catch the real problems, along with a mountain of moments that are perfectly fine. Nobody reads a report with a thousand flags in it.
+
+For pitch jumps, here's what those two choices look like on our 727 test calls:
+
+<ImageDisplayer id="charts/research/voice-heard-strict-or-loose" caption="The same 727 calls under three setups." />
+
+The strict rule raised one flag across all 727 calls, and it wasn't a real glitch. The loose rule raised 1,376. Neither is a metric you can use.
+
+By default, DeepEval's voice metrics are strict on purpose. I'd rather a metric say nothing than cry wolf, because the first time a team chases a flag that turns out to be nothing, they stop trusting the rest.
+
+But strict means leaving real problems on the table. What we really wanted was the third setup: cast the wide net, then have something listen to every candidate and throw out the ones that are fine.
+
+That "something" has to be able to hear.
+
+## Asking a model to listen
+
+For this we use an audio decision model, a model that listens to a clip and answers a question about it. The one we picked is Hume's Audio Decisions model.
+
+A decision model isn't a chat model. It doesn't write a reply. You send it an audio clip and a question, and it returns a probability for each possible answer.
+
+Each check we send has three parts:
+
+- **The clip.** About five seconds of audio around the flagged moment. We send only the agent's side of the line, so the caller's voice isn't part of what gets judged.
+- **One line of context.** "A short clip from a phone call between an AI voice agent and a caller."
+- **The question.** One per metric, answered yes or no.
+
+The question has to be answerable from sound alone, and it has to describe what a person would hear, not what we measured. We already know the pitch stepped up six semitones. What we don't know is how it sounded. So the questions read like something you'd ask a colleague:
+
+- **Abrupt Pitch Jump:** "Does the speaker's voice suddenly jump to a different pitch, as if it glitched or cracked?"
+- **Speaking Rate:** "Is the speaker talking unnaturally fast?" or "Is the speaker talking unnaturally slowly?", depending on which way the flag went.
+- **Abrupt Cut-off:** "Does the speaker's voice cut off abruptly, mid-word or mid-sentence?"
+
+What comes back is a number between 0 and 1. A useful way to read it is as the share of listeners who would say yes. Under 0.5, most people wouldn't call the problem real, so we dismiss the flag.
+
+Here's what that looks like on the two replies from the top of this post. To the pitch tracker they were the same event.
+
+- The reply where the agent just sounded pleased: **0.02**.
+- The reply where the voice cracked: **0.84**.
+
+That wasn't a lucky pair. I listened to 83 of the pitch jump candidates and labelled each one myself. Here they are, lined up from the lowest Hume score to the highest:
+
+<ImageDisplayer id="charts/research/voice-heard-hume-scores" caption="Each bar is one candidate I listened to, sorted by Hume's score. Green means I heard a real pitch jump. Red means I didn't." />
+
+Of the 22 candidates that scored under the cutoff, 16 were ones where I hadn't heard anything wrong. Of the 61 that scored above it, 58 were real. It isn't perfect: six real ones fell just under the line, and three false ones made it over. But the model was answering one plain question about a five second clip, and it agreed with a person wearing headphones most of the time.
+
+There's a limit worth knowing about. The model hears five seconds of one voice and nothing else. It doesn't know what was said earlier in the call or what the caller asked. So it's the right tool for "how did this sound?" and the wrong one for "should the agent have done this?"
+
+_(General audio models like `gpt-audio` can be prompted into answering the same questions, but they aren't decision models, and in our tests they were much less accurate at it. That comparison gets its own post, coming next.)_
+
+## Hybrid mode: rules find it, a model confirms it
+
+Once you have a model that can hear, the design falls out naturally. We call it **hybrid mode**.
+
+<ImageDisplayer id="charts/research/voice-heard-hybrid-flow" caption="The detector does the searching. Hume does the listening." />
+
+Here's what happens to a call:
+
+1. **The detector loosens up.** With a judge behind it, the pitch jump detector stops waiting for extreme cases and flags every sharp step up into the top of the voice's range.
+2. **We cut a clip.** About five seconds of audio around each flag, so the model hears the moment in context and not a whole call.
+3. **Hume answers the question.** Same question every time, and a probability comes back.
+4. **Weak flags are dismissed.** Anything under 0.5 is dropped. Everything else counts.
+
+Two details matter here.
+
+First, the detector and the judge are doing different jobs. The detector is good at searching: it can scan an hour of audio in moments. The judge is good at judging: it can tell you whether one specific moment sounds wrong. Neither is good at the other's job, and hybrid mode doesn't ask them to be.
+
+Second, hybrid mode fails safe. If the Hume request errors out or times out, the flag is kept, not dropped. A second opinion should never be able to hide a problem just because the network had a bad moment.
+
+## Results on 727 calls
+
+We ran hybrid mode on the same 727 calls. Here are four of the metrics it improved.
+
+<ImageDisplayer id="charts/research/voice-heard-what-changed" caption="Four metrics, with the detector alone and then with Hume confirming." />
+
+**Abrupt Pitch Jump.** The loose detector flagged 1,376 moments, and Hume kept 63 of them. When I listened to those, nearly all were real pitch jumps, which puts the metric at 95% precision. Without a judge, the same metric had found no real glitches at all.
+
+Running all 1,376 checks cost about 33 cents, and each one came back in under half a second.
+
+**Speaking Rate.** With a judge to confirm each flag, we could narrow the range we treat as normal and ask Hume whether each reply outside it really sounded too fast or too slow. The metric went from finding no real pace problems to finding 12, at 80% precision.
+
+**Failed Response and Abrupt Cut-off.** These two metrics already did well without a judge, and hybrid mode made them more precise. Failed Response flags the moments where the agent stays silent instead of answering. On its own, 64% of its flags were real. With Hume confirming, that rose to 100%. Abrupt Cut-off rose from 90% to 97%.
+
+The gain on those two comes with a trade-off. Hume also dismissed about a fifth of the real problems, so hybrid mode suits these metrics when you'd rather see fewer flags and be able to trust each one.
+
+## Using it in DeepEval
+
+Hybrid mode is opt-in. By default, every voice metric runs deterministically, with no model calls and no API key.
+
+To turn it on for one metric, pass `eval_mode`:
+
+```python
+from deepeval.metrics import AbruptPitchJumpMetric
+from deepeval.models import HumeDecisionModel
+
+metric = AbruptPitchJumpMetric(
+    eval_mode="hybrid",
+    audio_decision_model=HumeDecisionModel(),  # reads HUME_API_KEY
+)
+```
+
+Or turn it on for every voice metric that supports it, from the CLI:
+
+```bash
+deepeval set-voice-eval-mode hybrid
+```
+
+Fourteen voice metrics support hybrid mode today, including Abrupt Pitch Jump, Speaking Rate, Failed Response, and Abrupt Cut-off. Each one comes with its own question, so there's no prompt for you to write.
+
+Why opt-in? Because it adds a dependency. You need a Hume API key, and every flag becomes a model call. It's a small one, a fraction of a cent, but I'd rather that be your decision than ours.
+
+## When to stick with the measurement
+
+Hybrid mode is not the answer to everything, and it would be easy to oversell it.
+
+If a problem is about _timing_ or _volume_, measure it. How long the agent took to reply, how long a silence lasted, how loud the audio was: these have right answers, and a detector already knows them. In our tests, adding an audio judge to those metrics didn't help. It only gave the metric a chance to talk itself out of problems that were really there.
+
+So the rule of thumb I've landed on is simple. Ask whether a person would need to _listen_ to settle the question.
+
+- "Was that reply too slow to arrive?" You'd look at a timestamp. **Measure it.**
+- "Did that voice just glitch?" You'd have to hear it. **Use a judge.**
+
+## Conclusion
+
+Most voice problems can be turned into a number, and for those a measurement is all you need. For the rest, a number only gets you as far as "something happened here," and someone still has to listen.
+
+Hybrid mode is how we handle that in DeepEval. The detector casts a wide net, and a model that can hear decides what stays in it. It's fast and cheap enough to run on every flag, so a metric can catch more real problems without raising more false alarms.
+
+Some voice problems can't be measured. Now they can be heard.
+
+In the next post, we put Hume head to head with two general audio models on the same 727 calls, and compare them on accuracy, cost, and speed.
+
+And if this was useful, [give DeepEval a star on GitHub](https://github.com/confident-ai/deepeval). ⭐

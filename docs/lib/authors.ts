@@ -44,6 +44,12 @@ export const authors = {
     url: "https://github.com/sid-sredharan",
     imageUrl: "https://github.com/sid-sredharan.png",
   },
+  yekta: {
+    name: "Yekta Kocaoğullar",
+    title: "DeepEval Engineer",
+    url: "https://github.com/ykocaogullar",
+    imageUrl: "https://github.com/ykocaogullar.png",
+  },
 } as const satisfies Record<string, Author>;
 
 export type AuthorId = keyof typeof authors;
