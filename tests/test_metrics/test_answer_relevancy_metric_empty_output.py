@@ -4,9 +4,7 @@ These tests verify that AnswerRelevancyMetric raises MissingTestCaseParamsError
 when actual_output is missing/empty:
   - None (missing param)
   - "" (empty string)
-
-Whitespace-only strings are intentionally not validated because we can't make assumptions
-about the value of the actual_output beyond its existence or emptiness.
+  - whitespace-only strings (normalized to empty by LLMTestCase)
 
 These tests use DummyModel and do not require OPENAI_API_KEY.
 """
@@ -15,7 +13,7 @@ import pytest
 from unittest.mock import patch
 from deepeval.metrics import AnswerRelevancyMetric
 from deepeval.metrics.utils import check_llm_test_case_params
-from deepeval.test_case import LLMTestCase, SingleTurnParams
+from deepeval.test_case import LLMTestCase
 from deepeval.errors import MissingTestCaseParamsError
 from tests.test_core.stubs import DummyModel
 
@@ -54,8 +52,8 @@ def test_answer_relevancy_empty_actual_output_raises_sync():
     assert "cannot be empty" in msg or "actual_output" in msg
 
 
-def test_answer_relevancy_whitespace_actual_output_does_not_raise_validation():
-    """Whitespace-only actual_output should NOT raise MissingTestCaseParamsError."""
+def test_answer_relevancy_whitespace_actual_output_raises_validation():
+    """Whitespace-only actual_output normalizes to empty and is rejected."""
     metric = make_metric(async_mode=False)
     tc = LLMTestCase(
         input="What if these shoes don't fit?", actual_output="   "
@@ -63,12 +61,16 @@ def test_answer_relevancy_whitespace_actual_output_does_not_raise_validation():
 
     # Only validate inputs here. Running the full metric would require a real
     # model that supports generate_with_schema.
-    check_llm_test_case_params(
-        test_case=tc,
-        test_case_params=metric._required_params,
-        input_image_count=None,
-        actual_output_image_count=None,
-        metric=metric,
-        model=metric.model,
-        multimodal=tc.multimodal,
-    )
+    assert tc.actual_output == ""
+    with pytest.raises(
+        MissingTestCaseParamsError, match="actual_output.*cannot be empty"
+    ):
+        check_llm_test_case_params(
+            test_case=tc,
+            test_case_params=metric._required_params,
+            input_image_count=None,
+            actual_output_image_count=None,
+            metric=metric,
+            model=metric.model,
+            multimodal=tc.multimodal,
+        )
