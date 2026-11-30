@@ -3,6 +3,7 @@ import os
 import uuid
 from contextlib import AbstractContextManager
 from rich import print
+from rich.markup import escape
 from typing import Optional, Any
 from deepeval.constants import (
     PYTEST_RUN_TEST_NAME,
@@ -130,5 +131,15 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus):
 def pytest_terminal_summary(terminalreporter, exitstatus, config):
     for report in terminalreporter.getreports("skipped"):
         if report.skipped:
-            reason = report.longreprtext.split("\n")[-1]
-            print(f"Test {report.nodeid} was skipped. Reason: {reason}")
+            # pytest stores a skip as a (path, lineno, "Skipped: <reason>")
+            # tuple, and `longreprtext` is that tuple's repr.
+            if isinstance(report.longrepr, tuple):
+                reason = report.longrepr[2].removeprefix("Skipped: ")
+            else:
+                reason = report.longreprtext.split("\n")[-1]
+            # Node ids and reasons are user text. Unescaped, Rich drops
+            # "[golden0]" as a style tag and raises on "[/INST]".
+            print(
+                f"Test {escape(report.nodeid)} was skipped. "
+                f"Reason: {escape(reason)}"
+            )
