@@ -187,7 +187,7 @@ If the agent made no sound, or the caller never spoke for 1 second or more, the 
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#choose-who-judges-with-eval-modes), each interruption is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** audio around it, to confirm it was really the caller speaking and not noise on their line, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each interruption is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** audio around it, to confirm it was really the caller speaking and not noise on their line, and is asked:
 
 > Is a person speaking in this clip, rather than only background noise, breathing or silence?
 

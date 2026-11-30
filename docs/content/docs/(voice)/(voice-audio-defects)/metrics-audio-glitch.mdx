@@ -61,7 +61,7 @@ There are **TWO** optional parameters specific to the `AudioGlitchMetric`, on to
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to the [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Dead Stream](/docs/metrics-dead-stream) parts. Defaulted to `True`.
 - [Optional] `stt_model`: the speech-to-text model that transcribes the agent's audio around each dead stretch, as a string or a `DeepEvalBaseSTT`. Passed to the [Dead Stream](/docs/metrics-dead-stream) part, where a dead stretch after a finished sentence then isn't counted. Defaulted to `None`, which skips that check.
 
-`model`, `async_mode` and `evaluation_template` are still accepted so older code keeps working, but they're ignored. The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#choose-who-judges-with-eval-modes).
+`model`, `async_mode` and `evaluation_template` are still accepted so older code keeps working, but they're ignored. The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model).
 
 ### As a standalone
 
@@ -240,7 +240,7 @@ A call where three of five agent replies carry a glitch, and one of them has two
       answer: (
         <>
           This metric used to judge every turn with audio, caller and agent
-          alike, and had an LLM write its reason. It now rolls up the
+          alike, and had an LLM write its reason. It now combines the
           single-issue metrics above, judges only the agent's replies, and
           writes a fixed reason without an LLM.
         </>

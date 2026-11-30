@@ -117,3 +117,27 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-fd-muted-foreground);
 }
+
+.labelled {
+  padding-top: 1.6em;
+}
+
+.segment {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 3px 6px;
+  border: none;
+  border-left: 2px solid var(--defect);
+  border-radius: 0 4px 4px 0;
+  color: var(--color-fd-foreground);
+  background: var(--color-fd-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--defect);
+  }
+}

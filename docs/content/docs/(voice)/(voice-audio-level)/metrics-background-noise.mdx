@@ -57,7 +57,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **THREE** optional parameters specific to the `BackgroundNoiseMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `min_snr_db`: an integer for the lowest signal-to-noise ratio, in dB, a reply may have before it counts as noisy. Must be `0` or more. Defaulted to `20`.
-- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each noisy reply is [double-checked by an audio decision model](/docs/metrics-voice-introduction#second-check-with-an-audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each noisy reply is [double-checked by an audio decision model](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
 ### As a standalone
@@ -175,7 +175,7 @@ The default of 20 dB is 5 dB above the +15 dB speech-to-noise ratio that intelli
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#choose-who-judges-with-eval-modes), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
 
 > Is there distracting background noise behind the speaker?
 

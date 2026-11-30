@@ -60,7 +60,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **THREE** optional parameters specific to the `AbruptCutoffMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection) on their channel, so background noise doesn't excuse a cut-off. It's also used to find the [dead streams](#cut-off-criteria) that excuse a stop. Defaulted to `True`.
-- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each cut-off is [double-checked by an audio decision model](/docs/metrics-voice-introduction#second-check-with-an-audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each cut-off is [double-checked by an audio decision model](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
 ### As a standalone
@@ -178,7 +178,7 @@ A stop between two words sounds like a normal ending, so it isn't flagged.
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#choose-who-judges-with-eval-modes), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the agent's audio around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the agent's audio around it and is asked:
 
 <VoiceDiagram
   duration={8}

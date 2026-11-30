@@ -175,7 +175,7 @@ The metric runs these metrics on the call, each with its default limits, reading
 | [User Interruption](/docs/metrics-user-interruption) | The caller cut into it, with a false start or a talk-over |
 | [Response Delay Consistency](/docs/metrics-response-delay-consistency) | Its wait was more than 2 seconds off the agent's typical wait |
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#choose-who-judges-with-eval-modes), `eval_mode` and `audio_decision_model` are passed to the two interruption parts, which [double-check](/docs/metrics-agent-interruption#second-check) each interruption before it counts.
+In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), `eval_mode` and `audio_decision_model` are passed to the two interruption parts, which [double-check](/docs/metrics-agent-interruption#second-check) each interruption before it counts.
 
 ### Combining the parts
 

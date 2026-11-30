@@ -61,7 +61,7 @@ There are **TWO** optional parameters specific to the `AudioIntegrityMetric`, on
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to the [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts. Defaulted to `True`.
 - [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
 
-The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#choose-who-judges-with-eval-modes).
+The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model).
 
 ### As a standalone
 
@@ -265,7 +265,7 @@ A call where four of five agent replies have a problem, and one has two. Each ro
       answer: (
         <>
           This metric used to subtract a weighted severity for each problem and
-          set the score to 0 on several kinds of event. It now rolls up the
+          set the score to 0 on several kinds of event. It now combines the
           single-issue metrics above and scores the share of replies with no
           problem. Only a call with no agent turns, or agent audio that can't
           be decoded, still scores 0.

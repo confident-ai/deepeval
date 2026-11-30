@@ -14,6 +14,8 @@ interface Sample {
   duration: number;
   file: string;
   regions: Region[];
+  /** Named stretches of a joined clip, labelled above the waveform. */
+  segments?: Region[];
   lanes: { label: string; peaks: number[] }[];
 }
 
@@ -39,6 +41,9 @@ const AudioSample: React.FC<AudioSampleProps> = ({ name }) => {
       frame = requestAnimationFrame(tick);
     };
     const onPlay = () => {
+      document.querySelectorAll("audio").forEach((other) => {
+        if (other !== element) other.pause();
+      });
       setPlaying(true);
       frame = requestAnimationFrame(tick);
     };
@@ -60,6 +65,7 @@ const AudioSample: React.FC<AudioSampleProps> = ({ name }) => {
 
   if (!sample) return null;
   const { duration, regions, lanes } = sample;
+  const segments = sample.segments ?? [];
 
   const seek = (to: number, play = true) => {
     const element = audio.current;
@@ -92,7 +98,7 @@ const AudioSample: React.FC<AudioSampleProps> = ({ name }) => {
     regions.some((region) => region.start < to && region.end > from);
 
   return (
-    <figure className={styles.sample}>
+    <figure className={segments.length ? `${styles.sample} ${styles.labelled}` : styles.sample}>
       <audio ref={audio} preload="none" src={`/audio/voice-metrics/${sample.file}`} />
       <div className={styles.player}>
         <button
@@ -129,6 +135,21 @@ const AudioSample: React.FC<AudioSampleProps> = ({ name }) => {
             aria-valuemax={duration}
             aria-valuenow={Number(time.toFixed(1))}
           >
+            {segments.map((segment, index) => (
+              <button
+                key={`segment-${index}`}
+                type="button"
+                className={styles.segment}
+                style={{ left: `${(segment.start / duration) * 100}%` }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  seek(segment.start);
+                }}
+                title={`Play ${segment.label}`}
+              >
+                {segment.label}
+              </button>
+            ))}
             {regions.map((region, index) => (
               <div
                 key={index}
