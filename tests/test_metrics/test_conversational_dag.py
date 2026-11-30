@@ -14,6 +14,7 @@ from deepeval.metrics.conversational_dag import (
     ConversationalNonBinaryJudgementNode,
     ConversationalVerdictNode,
 )
+from deepeval.metrics.conversational_dag.nodes import is_valid_turn_window
 from deepeval.metrics.conversational_g_eval.conversational_g_eval import (
     ConversationalGEvalTemplate,
 )
@@ -827,3 +828,49 @@ def test_task_node_renders_conversation_level_params_once():
     assert text.count("Context:\n['Dr. Lee is in room 4']") == 1
     assert text.count("User Description:\nA patient") == 1
     assert text.count("Chatbot Role:\nA receptionist") == 1
+
+
+@pytest.mark.parametrize("turn_window", [(0, 1), (0, 3), (1, 3), (2, 3)])
+def test_is_valid_turn_window_accepts_valid_bounds(turn_window):
+    turns = [
+        Turn(role="user", content="t0"),
+        Turn(role="assistant", content="t1"),
+        Turn(role="user", content="t2"),
+        Turn(role="assistant", content="t3"),
+    ]
+    assert is_valid_turn_window(turn_window, turns) is True
+
+
+@pytest.mark.parametrize(
+    "turn_window", [(0, 4), (1, 4), (2, 5), (3, 6), (4, 5)]
+)
+def test_is_valid_turn_window_rejects_out_of_bounds_end(turn_window):
+    turns = [
+        Turn(role="user", content="t0"),
+        Turn(role="assistant", content="t1"),
+        Turn(role="user", content="t2"),
+        Turn(role="assistant", content="t3"),
+    ]
+    with pytest.raises(ValueError, match="turn_window"):
+        is_valid_turn_window(turn_window, turns)
+
+
+def test_task_node_resolve_text_rejects_out_of_bounds_turn_window():
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="t0"),
+            Turn(role="assistant", content="t1"),
+            Turn(role="user", content="t2"),
+            Turn(role="assistant", content="t3"),
+        ]
+    )
+    node = ConversationalTaskNode(
+        instructions="Summarize",
+        output_label="Summary",
+        children=[],
+        turn_window=(2, 5),
+        evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+    )
+
+    with pytest.raises(ValueError, match="turn_window"):
+        node._resolve_text(test_case, None, {})
