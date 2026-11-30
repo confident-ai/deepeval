@@ -2,11 +2,11 @@
   "title": "Voice Agents",
   "pages": [
     "metrics-voice-introduction",
-    "(voice-speech-quality)",
     "(voice-audio-defects)",
     "(voice-audio-level)",
     "(voice-prosody)",
-    "(voice-timing)",
-    "(voice-responsiveness)"
+    "(voice-responsiveness)",
+    "(voice-speech-quality)",
+    "(voice-timing)"
   ]
 }
