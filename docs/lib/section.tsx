@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import type { MDXComponents } from "mdx/types";
 import { notFound } from "next/navigation";
-import { Banner } from "fumadocs-ui/components/banner";
+import { AnnouncementBar } from "@/lib/announcement-bar";
+import { MeetupBanner } from "@/lib/announcement";
 import {
   DocsBody,
   DocsDescription,
@@ -16,7 +17,7 @@ import { baseOptions } from "@/lib/layout.shared";
 import { getMDXComponents } from "@/components/mdx";
 import { gitConfig } from "@/lib/shared";
 import { getPageContributors } from "@/lib/contributors";
-import { getPageDescription } from "@/lib/source";
+import { getBetaSectionUrls, getPageDescription } from "@/lib/source";
 import Footer from "@/src/layouts/Footer";
 import NavHeader from "@/src/layouts/NavHeader";
 import TocFooter from "@/src/components/TocFooter";
@@ -28,6 +29,8 @@ import { TocLanguageSync } from "@/components/lang/toc-language-sync";
 import { LanguageScopedDocsLayout } from "@/components/lang/language-scoped-docs-layout";
 import { BetaBadge } from "@/components/beta-mark";
 import { PlainBreadcrumb } from "@/components/plain-breadcrumb";
+import MascotPeek from "@/src/components/MascotPeek";
+import { CAST } from "@/src/components/Mascot/_cast";
 import Link from "next/link";
 
 // Each section's fumadocs-mdx collection resolves to a differently-typed
@@ -119,10 +122,11 @@ export function createSection(config: SectionConfig) {
     const { nav, ...rest } = baseOptions();
     return (
       <>
-        <Banner id="docs-announcement" height="30px">
+        <MeetupBanner />
+        <AnnouncementBar id="docs-announcement" height="30px">
           💥 Introducing JevEval: Jev-as-a-Judge for LLM evaluation.{" "}
           <Link href="/blog/introducing-jev-as-a-judge">Read the post →</Link>
-        </Banner>
+        </AnnouncementBar>
         <LanguageScopedDocsLayout
           {...rest}
           nav={{ ...nav, mode: "top" }}
@@ -164,6 +168,9 @@ export function createSection(config: SectionConfig) {
 
     const MDX = page.data.body;
     const markdownUrl = getMarkdownUrl?.(page);
+    const isBeta =
+      page.data.beta === true ||
+      getBetaSectionUrls(source.getPageTree()).has(page.url);
 
     // Meta strip rendered underneath the TOC (and mirrored into the
     // mobile TOC popover) — "Last updated" + contributor avatars. Kept
@@ -196,11 +203,17 @@ export function createSection(config: SectionConfig) {
       >
         <PageLanguageScope languages={page.data.languages}>
           <TocLanguageSync />
-          <DocsTitle>{page.data.title}</DocsTitle>
+          <DocsTitle>
+            {page.data.peek === true ? (
+              <MascotPeek mascot={CAST.classic}>{page.data.title}</MascotPeek>
+            ) : (
+              page.data.title
+            )}
+          </DocsTitle>
           <DocsDescription className="mb-0 text-[15px] font-light">
             {page.data.description}
           </DocsDescription>
-          {markdownUrl || page.data.beta === true ? (
+          {markdownUrl || isBeta ? (
             // `MarkdownCopyButton` / `ViewOptionsPopover` default to fumadocs'
             // `size="sm"` variant (the smallest they expose). The className
             // overrides here trim padding + icon size one notch smaller so
@@ -210,7 +223,7 @@ export function createSection(config: SectionConfig) {
             // hardcodes `size-3.5` directly on its chevron child — a plain
             // parent selector loses that specificity fight, so we force it.
             <div className="flex flex-row gap-2 items-center mb-4">
-              {page.data.beta === true ? <BetaBadge /> : null}
+              {isBeta ? <BetaBadge /> : null}
               {markdownUrl ? (
                 <>
                   <MarkdownCopyButton
