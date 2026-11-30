@@ -24,7 +24,7 @@ To use the `AudioDropoutMetric`, you'll have to provide a [`ConversationalTestCa
 
 With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), an `Audio.start_time` on each clip is optional, and only used to place events on the call's clock.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -139,11 +139,11 @@ In both cases:
 | Place | Sound on both sides, not at the clip's start or end |
 | Sharp edges | The 5 ms at each edge are at least 25% of the level of the 60 ms beside them |
 
-If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each dropout is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each dropout is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
 
 > Does the speaker's audio suddenly drop out or go silent mid-word, then come back?
 

@@ -24,7 +24,7 @@ To use the `HeldToneMetric`, you'll have to provide a [`ConversationalTestCase`]
 
 With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), an `Audio.start_time` on each clip is optional, and only used to place events on the call's clock.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -161,7 +161,7 @@ and it stands out from the agent's own voice in at least one way:
 
 The agent's typical held sound and usual pitch are learned from all of its clips in the call, so a slow speaker sets their own baseline.
 
-If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 

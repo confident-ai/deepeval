@@ -147,7 +147,7 @@ The first response is the agent's first sound on its channel. The wait depends o
 | --- | --- |
 | Wait | More than `max_wait_seconds`, 3 seconds by default |
 
-The metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped) when the agent makes no sound in the full call audio, or, with per-turn audio, when the call has no timed audio or an audio turn has no `start_time`.
+The metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats) when the agent makes no sound in the full call audio, or, with per-turn audio, when the call has no timed audio or an audio turn has no `start_time`.
 
 :::note
 The default of 3 seconds is a practical allowance for how long a line can stay silent after it connects, not a published norm. It is separate from [Response Latency](/docs/metrics-response-latency)'s 4-second limit, so tune it to your telephony setup.

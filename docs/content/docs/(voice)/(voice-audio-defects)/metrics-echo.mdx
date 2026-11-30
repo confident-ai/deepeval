@@ -22,7 +22,7 @@ The echo metric checks whether **the agent's own voice comes back through the ca
 
 To use the `EchoMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the test case\*: a stereo recording of the whole call, with the caller on one channel and the agent on the other.
 
-The metric needs the stereo [call recording](/docs/metrics-voice-introduction#call-audio), since an echo is only heard on the caller's own channel. Without it the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped). Set `agent_channel="left"` on the test case if the agent is on the left.
+The metric needs the stereo [call recording](/docs/metrics-voice-introduction#full-call-audio), since an echo is only heard on the caller's own channel. Without it the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats). Set `agent_channel="left"` on the test case if the agent is on the left.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
 
@@ -171,11 +171,11 @@ A stretch came back when all of these hold:
 | Not talked over | The caller's line is no more than 9 dB louder than the copy. Any louder, and the caller is talking, so the match is chance or buried under their voice |
 | Speech | With `use_speech_detection`, at least half of the agent's stretch is speech, so a chime or hold tone coming back doesn't count |
 
-These limits come from real phone calls labelled by human reviewers, where leaks came back 0.25 to 1.7 seconds after the agent. Reviewers heard copies down to about 16 dB below the agent, and called ones more than 8 dB quieter on the caller's line "barely there". If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+These limits come from real phone calls labelled by human reviewers, where leaks came back 0.25 to 1.7 seconds after the agent. Reviewers heard copies down to about 16 dB below the agent, and called ones more than 8 dB quieter on the caller's line "barely there". If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each echo is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each echo is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** side of the call around it and is asked:
 
 > Can the AI agent's own voice be heard echoed back on this caller's line?
 

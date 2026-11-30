@@ -24,7 +24,7 @@ To use the `AbruptPitchJumpMetric`, you'll have to provide a [`ConversationalTes
 
 - `audio` on the agent's turns, one clip per reply, or on the test case as a stereo recording of the whole call\*
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -169,7 +169,7 @@ Two tracking slips are not counted:
 - **Octave slips.** Up to 120 ms sitting about an octave off the pitch around it is folded back first, since pitch trackers often lock onto the octave for a moment.
 - **Lone frames.** A step next to a single isolated frame is ignored, since a frame at the edge of a sound is often misread.
 
-If no agent reply has voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no agent reply has voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 

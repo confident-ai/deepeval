@@ -200,9 +200,9 @@ It runs the parts of both composite metrics once each, Silent Reply being in bot
 
 Issues are counted per exchange, exactly as in [Agent Responsiveness](/docs/metrics-agent-responsiveness#counting-exchanges): a caller line and the agent turns after it. An issue in an agent reply counts against the exchange that reply is in. An exchange flagged by two parts counts once.
 
-Abrupt Cut-off times the [call recording](/docs/metrics-voice-introduction#call-audio); the other parts judge each reply on its own. Each cut counts against the agent turn that started last before it. A cut before the first agent turn, such as one in turns left out of the test case, isn't counted. With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), this needs `Audio.start_time` on every turn with audio. Without it, the call recording is ignored and every part reads the turns' own clips.
+Abrupt Cut-off times the [call recording](/docs/metrics-voice-introduction#full-call-audio); the other parts judge each reply on its own. Each cut counts against the agent turn that started last before it. A cut before the first agent turn, such as one in turns left out of the test case, isn't counted. With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), this needs `Audio.start_time` on every turn with audio. Without it, the call recording is ignored and every part reads the turns' own clips.
 
-A part that can't judge the call is left out of the score. If no part can, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped), as for a call with no per-turn audio.
+A part that can't judge the call is left out of the score. If no part can, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats), as for a call with no per-turn audio.
 
 ### Critical failures
 
@@ -291,7 +291,7 @@ Run this alongside a quality metric, such as [`VoiceNaturalnessMetric`](/docs/me
           Through Reprompt, yes: when the call has a likely repeat, it asks a
           Jev decision model whether it's real, in one request per call, so
           the score can differ between runs. Abrupt Cut-off follows the{" "}
-          <a href="/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model">
+          <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
           , so under <code>"hybrid"</code> each cut-off is also checked by an

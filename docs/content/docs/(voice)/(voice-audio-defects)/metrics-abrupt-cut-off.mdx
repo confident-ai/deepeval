@@ -60,7 +60,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **THREE** optional parameters specific to the `AbruptCutoffMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection) on their channel, so background noise doesn't excuse a cut-off. It's also used to find the [dead streams](#cut-off-criteria) that excuse a stop. Defaulted to `True`.
-- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each cut-off is [double-checked by an audio decision model](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each cut-off is [double-checked by an audio decision model](/docs/metrics-voice-introduction#audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
 ### As a standalone
@@ -134,7 +134,7 @@ With per-turn audio instead of a call recording, each agent clip that decodes is
   ]}
 />
 
-Each reply is a [timed reply](/docs/metrics-voice-introduction#what-counts-as-a-reply), so a pause under 1 second doesn't end it: reply 1 above is one reply even though the agent paused mid-way.
+Each reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio), so a pause under 1 second doesn't end it: reply 1 above is one reply even though the agent paused mid-way.
 
 ### Cut-off criteria
 
@@ -170,7 +170,7 @@ Even then, a stop isn't a cut-off when:
 - the text of the agent's reply ends a sentence, with `.`, `?`, `!` or `…`. The reply was said in full, however sharply its last sound stops.
 - a [dead stream](/docs/metrics-dead-stream) starts within 0.3 seconds of the stop. The agent's audio went dead and then carried on, so it's a hole in the reply that Dead Stream judges, not a cut-off.
 
-If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 A stop between two words sounds like a normal ending, so it isn't flagged.
@@ -178,7 +178,7 @@ A stop between two words sounds like a normal ending, so it isn't flagged.
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the agent's audio around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the agent's audio around it and is asked:
 
 <VoiceDiagram
   duration={8}

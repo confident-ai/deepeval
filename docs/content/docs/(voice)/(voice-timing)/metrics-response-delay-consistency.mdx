@@ -154,7 +154,7 @@ The typical wait is the median of all the replies' waits, so one odd reply is fl
 | Shift | More than `max_shift_seconds` from the typical wait, 2 seconds by default, slower or faster |
 | Replies needed | At least 3 timed replies. With fewer, there's no telling which one is off |
 
-With fewer than 3 timed replies, or nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+With fewer than 3 timed replies, or nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 A reply can pass [Response Latency](/docs/metrics-response-latency) and still be flagged here. A 3.8-second wait is under the 4-second latency limit, but stands out after a string of 1-second replies.

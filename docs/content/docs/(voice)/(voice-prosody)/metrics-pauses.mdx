@@ -24,7 +24,7 @@ To use the `PausesMetric`, you'll have to provide a [`ConversationalTestCase`](/
 
 - `audio` on the agent's turns, one clip per reply, or on the test case as a stereo recording of the whole call\*
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -174,7 +174,7 @@ A pause is a silent stretch of at least 200 ms inside the speech span. Shorter g
 
 A reply with both is flagged once, as a long pause.
 
-If no agent reply has enough speech, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no agent reply has enough speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véronis, 2002), and conversation tends to treat about one second of silence as the standard maximum (Jefferson, 1989). The default of 2 seconds sits above both. The default of 50% flags a reply with more silence than speech.
@@ -182,7 +182,7 @@ Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véroni
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
 
 - A long pause: "Does the speaker stop for an unnaturally long time in the middle of what they are saying?"
 - Too much silence: "Is most of this clip silence where the speaker should be talking?"

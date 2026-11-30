@@ -24,7 +24,7 @@ To use the `VolumeVarianceMetric`, you'll have to provide a [`ConversationalTest
 
 - `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -165,7 +165,7 @@ A reply is skipped when it:
 
 The median slope ignores one odd window, so only a steady fade or swell is flagged. Quick ups and downs within a sentence are normal speech and don't count.
 
-If no reply is long enough to follow, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no reply is long enough to follow, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 10 dB is roughly the step at which a voice sounds half, or twice, as loud.

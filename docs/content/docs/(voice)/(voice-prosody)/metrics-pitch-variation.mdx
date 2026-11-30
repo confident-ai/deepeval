@@ -24,7 +24,7 @@ To use the `PitchVariationMetric`, you'll have to provide a [`ConversationalTest
 
 - `audio` on the agent's turns, one clip per reply, or on the test case as a stereo recording of the whole call\*
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -162,7 +162,7 @@ A reply's pitch spread is how far its 40 ms pitches typically sit from the reply
 
 A pitch tracker can briefly lock onto the octave above or below the real pitch. Up to 120 ms sitting about an octave off the pitch around it is folded back first, so it doesn't widen the spread.
 
-If no agent reply has enough voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no agent reply has enough voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 Adults reading aloud vary their pitch by about 2.2 semitones. The default of 1 is flatter than normal speech, and 6 is nearly three times the norm. Expressive TTS voices can run wider, so raise `max_spread_semitones` if a lively voice is flagged as erratic.

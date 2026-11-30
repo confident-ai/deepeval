@@ -24,7 +24,7 @@ To use the `LoudnessMetric`, you'll have to provide a [`ConversationalTestCase`]
 
 - `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -167,7 +167,7 @@ Each reply is cut into 20 ms frames. Its speech level is the 90th percentile of 
 | Too quiet | Speech level below `min_dbfs` (−32 dBFS) |
 | Too loud | Speech level above `max_dbfs` (−6 dBFS) |
 
-If no reply has audible, decodable audio, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no reply has audible, decodable audio, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 Phone test speech sits near −22 dBFS on this scale (ITU-T P.56). −32 dBFS is 10 dB below that, about half as loud. −6 dBFS leaves under 6 dB before the loudest syllables clip.

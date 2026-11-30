@@ -167,7 +167,7 @@ It answers one question: does the next line only say the line again, or check th
 | Answered later | An agent turn comes later in the call. A line never answered at all is left to [Failed Response](/docs/metrics-failed-response) |
 | Really a repeat | The decision model says yes, with a probability of 0.5 or more |
 
-All the likely repeats in a call go to the model in one request. If it returns no answer for one of them, the metric raises an error rather than guess. If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+All the likely repeats in a call go to the model in one request. If it returns no answer for one of them, the metric raises an error rather than guess. If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 

@@ -26,7 +26,7 @@ To use the `AudioIntegrityMetric`, you'll have to provide a [`ConversationalTest
 
 With per-turn audio, stereo `audio` on the test case is also used, but only by the cut-off and silent reply parts. See [Full call audio](#call-audio) below.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -61,7 +61,7 @@ There are **TWO** optional parameters specific to the `AudioIntegrityMetric`, on
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to the [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts. Defaulted to `True`.
 - [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
 
-The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model).
+The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#audio-decision-model).
 
 ### As a standalone
 
@@ -193,7 +193,7 @@ The metric runs five single-issue metrics on the call, each with its default lim
 | [Audio Clipping](/docs/metrics-audio-clipping) | Is distorted from being too loud |
 | [Silent Reply](/docs/metrics-silent-reply) | Has text but no audio, or audio with no audible sound |
 
-A reply counts if any part counted it, and is flagged if any part flagged it. So an agent turn with text and no audio counts, through Silent Reply. A reply flagged by two parts counts once. A part with nothing to judge is left out, and if no part has anything to judge, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+A reply counts if any part counted it, and is flagged if any part flagged it. So an agent turn with text and no audio counts, through Silent Reply. A reply flagged by two parts counts once. A part with nothing to judge is left out, and if no part has anything to judge, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 <VoiceDiagram
   duration={10}

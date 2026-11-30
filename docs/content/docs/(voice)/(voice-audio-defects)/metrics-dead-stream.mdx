@@ -24,7 +24,7 @@ To use the `DeadStreamMetric`, you'll have to provide a [`ConversationalTestCase
 
 With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), give every clip an `Audio.start_time` so a [stream cut](#dead-stream-criteria) can be told apart from a dead stream.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -150,11 +150,11 @@ Exceptions:
 - A dead end of clip is a **stream cut** when the agent's own clip is next on the call, within 15 seconds. When [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) reads per-turn audio, it reports it as a `stream_cut`. This needs `Audio.start_time` on every clip.
 - With an `stt_model`, a dead stretch isn't counted when the agent's last word before it ends a sentence, with `.`, `?` or `!`. The agent paused after a finished sentence, such as to look something up or wait for an answer, rather than its audio dying. The metric transcribes about 4 seconds of the agent's audio before the stretch, and the span from there to 3 seconds after it, to read that word's punctuation. Speech that trails off, ending in `...` or `…`, still counts as unfinished.
 
-If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each dead stretch is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each dead stretch is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
 
 > Does the speaker's audio go completely dead partway through, as if the line dropped?
 

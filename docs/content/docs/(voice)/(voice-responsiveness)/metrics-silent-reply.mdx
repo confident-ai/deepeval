@@ -25,7 +25,7 @@ To use the `SilentReplyMetric`, you'll have to provide a [`ConversationalTestCas
 - `audio` on the agent's turns
 - `content` on the agent's turns, so a reply with text but no audio can be caught
 
-The metric judges each agent reply [on its own](/docs/metrics-voice-introduction#call-audio). The caller's side of the call is only used to tell whether the caller was talking, and by the `stt_model` check.
+The metric judges each agent reply [on its own](/docs/metrics-voice-introduction#full-call-audio). The caller's side of the call is only used to tell whether the caller was talking, and by the `stt_model` check.
 
 A stereo recording on the test case isn't enough on its own: the metric matches each transcript line to its turn's audio, so without per-turn audio it's skipped and says why.
 
@@ -176,11 +176,11 @@ A reply is silent when:
 | No audible sound | Every 20 ms of the clip is below an RMS level of 300, about −41 dBFS |
 | Not heard nearby | Only with an `stt_model`. The call's audio, both channels, from 15 seconds before the clip to 15 seconds after it is transcribed. If at least 60% of the reply's words are heard there, in order, the reply was spoken, just not where it was stamped, so it isn't silent. In order, so common words like "you" and "the" heard around it don't pass for the reply |
 
-A reply that goes quiet only partway through is [Dead Stream](/docs/metrics-dead-stream)'s to report. The level metrics, such as [Loudness](/docs/metrics-loudness), skip inaudible replies and leave them to this metric. If no turn has audio, or no agent turn has text, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+A reply that goes quiet only partway through is [Dead Stream](/docs/metrics-dead-stream)'s to report. The level metrics, such as [Loudness](/docs/metrics-loudness), skip inaudible replies and leave them to this metric. If no turn has audio, or no agent turn has text, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each silent reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply (at least 5 seconds of it) and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each silent reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply (at least 5 seconds of it) and is asked:
 
 > Is the AI agent silent here, saying no words?
 

@@ -24,7 +24,7 @@ To use the `PitchConsistencyMetric`, you'll have to provide a [`ConversationalTe
 
 - `audio` on the agent's turns, one clip per reply, for at least three replies, or on the test case as a stereo recording of the whole call\*
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -150,7 +150,7 @@ The metric reads per-turn audio, one agent clip at a time, or replies cut from s
 
 A reply is scored if it has at least 1 second of voiced speech. The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz, and leaves out stretches that are near silent or have no clear pitch. A reply's pitch is the median of what's left.
 
-It takes at least **3** replies to tell which one is off. With fewer, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+It takes at least **3** replies to tell which one is off. With fewer, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Pitch shift criteria
 

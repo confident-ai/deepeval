@@ -22,7 +22,7 @@ To use the `VoiceConsistencyMetric`, you'll have to provide a [`ConversationalTe
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -149,7 +149,7 @@ A part needs at least 3 replies it can measure to tell which one is off. With fe
 - A reply counts if at least one part judged it.
 - A reply is flagged if at least one part flagged it. Both parts flagging the same reply count once.
 
-If neither part has 3 replies to compare, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If neither part has 3 replies to compare, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 A flagged reply usually means something changed mid-call: a fallback voice after a TTS error, a different model handling one turn, or a hand-off to another agent. The event's `turn` points to where it happened.

@@ -28,7 +28,7 @@ To use the `UnexpectedCallEndMetric`, you'll have to provide a [`ConversationalT
 
 The metric only uses the call's audio to place where the call ended.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -140,7 +140,7 @@ The agent hanging up is only a problem if the call hadn't wrapped up. Above, a h
 | Wrapped up | The caller's last line ends in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", ignoring trailing periods and exclamation marks, or the agent's last line contains the word "bye" or "goodbye". Then the end is normal |
 | Agent hung up | The `metadata` `"Stop reason"` is "The agent ended the call", or `end_reason` is `AGENT_HANGUP`. Unexpected |
 
-A call with none of these, such as a simulation that ran its full number of turns, ended normally. If no turn has audio, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+A call with none of these, such as a simulation that ran its full number of turns, ended normally. If no turn has audio, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 

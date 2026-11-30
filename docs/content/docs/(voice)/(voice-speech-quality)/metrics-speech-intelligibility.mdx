@@ -22,7 +22,7 @@ To use the `SpeechIntelligibilityMetric`, you'll have to provide a [`Conversatio
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -150,7 +150,7 @@ A reply with no audible sound at all isn't flagged here: Loudness and Background
 - A reply is flagged if at least one part flagged it. Two parts flagging the same reply count once.
 - A part that can't judge any reply, such as Background Noise when every reply is under 2 seconds, is left out.
 
-If no part can judge any reply, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no part can judge any reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 
@@ -218,7 +218,7 @@ A call with five agent replies: three clean, one over a noisy line, and one too 
           No. Every part runs locally over the audio, so it has no model or
           token cost. The one exception is the{" "}
           <code>"hybrid"</code>{" "}
-          <a href="/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model">
+          <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
           , set with <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Background Noise

@@ -175,7 +175,7 @@ The metric runs these metrics on the call, each with its default limits, reading
 | [User Interruption](/docs/metrics-user-interruption) | The caller cut into it, with a false start or a talk-over |
 | [Response Delay Consistency](/docs/metrics-response-delay-consistency) | Its wait was more than 2 seconds off the agent's typical wait |
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), `eval_mode` and `audio_decision_model` are passed to the two interruption parts, which [double-check](/docs/metrics-agent-interruption#second-check) each interruption before it counts.
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), `eval_mode` and `audio_decision_model` are passed to the two interruption parts, which [double-check](/docs/metrics-agent-interruption#second-check) each interruption before it counts.
 
 ### Combining the parts
 
@@ -204,7 +204,7 @@ Every part's result is mapped onto the agent's replies:
 - A reply flagged by two parts counts once.
 - The replies judged are every reply any part judged. A part that can't judge the call, such as Response Delay Consistency with fewer than 3 timed replies, is left out.
 
-If no part had anything to judge, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no part had anything to judge, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::caution
 Timings depend on the connector and its end-of-turn detection, so keep the connector fixed when tracking this score over time.

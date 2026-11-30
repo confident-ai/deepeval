@@ -138,7 +138,7 @@ With per-turn audio instead of a call recording, each agent clip that directly f
   ]}
 />
 
-A reply is a [timed reply](/docs/metrics-voice-introduction#what-counts-as-a-reply) that comes after the caller spoke. An opening line the agent speaks before the caller makes any sound answers no one, so it isn't counted. [Time to First Response](/docs/metrics-time-to-first-response) times it instead.
+A reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio) that comes after the caller spoke. An opening line the agent speaks before the caller makes any sound answers no one, so it isn't counted. [Time to First Response](/docs/metrics-time-to-first-response) times it instead.
 
 ### Latency criteria
 
@@ -174,7 +174,7 @@ A reply isn't timed, and is listed under `skipped`, when:
 - with per-turn audio, the caller's or the agent's clip can't be decoded, or
 - with per-turn audio, the two clips touch, speech runs right up to where they meet and there's no `latency_ms`, so no silence can be heard.
 
-If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 People answer each other in about 0.2 seconds, and about 1 second of silence is the usual maximum. A voice agent also has to transcribe, think and speak, so the default allows 4 seconds. On real phone calls labelled by human reviewers, 4 seconds matched their judgement best, while 2 seconds flagged almost every call.

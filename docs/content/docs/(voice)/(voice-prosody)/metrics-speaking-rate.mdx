@@ -27,7 +27,7 @@ To use the `SpeakingRateMetric`, you'll have to provide a [`ConversationalTestCa
 
 Or `audio` on the test case, a stereo recording of the whole call\*. `content` then isn't used, so replies that spell something out are scored too.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -172,7 +172,7 @@ Words are counted from the text, not the audio:
 - Every digit is a word of its own, so a phone number read out digit by digit counts in full: "555-1234" is seven words.
 - A token with neither, such as a lone dash, isn't counted.
 
-If no agent reply has both text and enough speech, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If no agent reply has both text and enough speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 Conversation runs at about 120 to 190 words per minute, and each default leaves a 10 wpm margin. TTS voices often speak faster than people do, so set `max_wpm` to the pace you want from your agent. The rate is an average over the reply, so a rushed phone number inside an otherwise normal reply can be missed.

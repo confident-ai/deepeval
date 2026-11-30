@@ -24,7 +24,7 @@ To use the `AudioClippingMetric`, you'll have to provide a [`ConversationalTestC
 
 With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), an `Audio.start_time` on each clip is optional, and only used to place events on the call's clock.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#call-audio), from its first sound until the caller speaks.
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
 ## Usage
 
@@ -138,7 +138,7 @@ A reply is clipped when:
 | Clipped sample | 32,000 or more, either way from zero, near the 32,767 a 16-bit sample can hold |
 | Share of the clip | More than 0.1% of its samples are clipped |
 
-Reviewers heard clipping when as little as 0.1% of a reply's samples sat near full scale, so light clipping counts. A few clipped samples on one loud syllable don't. If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+Reviewers heard clipping when as little as 0.1% of a reply's samples sat near full scale, so light clipping counts. A few clipped samples on one loud syllable don't. If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 

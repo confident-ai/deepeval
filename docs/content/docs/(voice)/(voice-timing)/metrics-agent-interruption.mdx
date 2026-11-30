@@ -150,7 +150,7 @@ With per-turn audio instead of a call recording, the metric finds the speech ins
   ]}
 />
 
-A start is a [timed reply](/docs/metrics-voice-introduction#what-counts-as-a-reply): the agent starting to speak after at least 1 second of its own silence. The agent's opening line, spoken before the caller made any sound, isn't counted. When the caller opens the call, the agent's first start is checked like any other.
+A start is a [timed reply](/docs/metrics-voice-introduction#full-call-audio): the agent starting to speak after at least 1 second of its own silence. The agent's opening line, spoken before the caller made any sound, isn't counted. When the caller opens the call, the agent's first start is checked like any other.
 
 ### Interruption criteria
 
@@ -186,7 +186,7 @@ A false start isn't counted when the caller had been silent for more than `max_c
 
 When the two start within 0.5 seconds of each other, the moment belongs to this metric. A caller cutting in after the agent has been talking for longer is judged by [User Interruption](/docs/metrics-user-interruption), so the two never flag the same moment.
 
-If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#when-a-metric-is-skipped).
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
 The 0.5-second window, the 1.5-second stop and the 1-second overlap were chosen on human-labelled phone calls, where reviewers also excused an agent that spoke after about 4 seconds of caller silence.
@@ -194,7 +194,7 @@ The 0.5-second window, the 1.5-second stop and the 1-second overlap were chosen 
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#increase-precision-with-an-audio-decision-model), each interruption is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** audio around it, to confirm the caller was really talking when the agent cut in, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each interruption is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** audio around it, to confirm the caller was really talking when the agent cut in, and is asked:
 
 > Is a person speaking in this clip, rather than only background noise, breathing or silence?
 
