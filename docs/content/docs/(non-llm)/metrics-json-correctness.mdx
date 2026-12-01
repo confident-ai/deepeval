@@ -174,7 +174,12 @@ There are **ONE** mandatory and **SIX** optional parameters when creating an `Pr
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`. Only decides the reason for an invalid output: written by an LLM, or under `system_one` the schema validation error itself. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+- <Only id="python">
+    [Optional] `eval_mode`: `deterministic` or `llm`. The score is always computed in code; the eval mode only decides the reason for an invalid output: the schema validation error itself under `deterministic`, with no model called, or written by an LLM under `llm`. Defaulted to `llm`, or to `deterministic` when the configured [eval mode](/docs/evaluation-eval-modes) is `system_one`. `system_one` and `hybrid` are still accepted as deprecated spellings of `deterministic` and `llm`.
+  </Only>
+- <Only id="typescript">
+    [Optional] `evalMode`: `llm`, `hybrid` or `system_one`. Only decides the reason for an invalid output: written by an LLM, or under `system_one` the schema validation error itself. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+  </Only>
 
 :::info
 Unlike other metrics, the `model` is used for generating reason instead of evaluation. It will only be used if the <Term py="actual_output" ts="actualOutput"/> has the wrong schema, **AND** if <Term py="include_reason" ts="includeReason"/> is set to <Term py="True" ts="true"/>.

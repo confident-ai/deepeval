@@ -278,7 +278,7 @@ async def test_code_scored_json_correctness_runs_its_own_measure(is_async):
 
     model = jev()
     json_correctness = JsonCorrectnessMetric(
-        expected_schema=Answer, eval_mode="system_one"
+        expected_schema=Answer, eval_mode="deterministic"
     )
     metrics = [relevancy(model), faithfulness(model), json_correctness]
     tc = make_case(actual_output='{"city": "Paris"}')
