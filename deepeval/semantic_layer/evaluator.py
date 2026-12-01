@@ -37,6 +37,15 @@ EVAL_MODE_DESCRIPTIONS: Dict[EvaluatorEvalMode, str] = {
     EvaluatorEvalMode.DECISION_MODEL: "A decision model picks the label. No LLM is called.",
 }
 
+
+class EvaluatorModel(str, Enum):
+    """A kind of model an eval mode needs configured to run."""
+
+    LLM = "llm"
+    DECISION_MODEL = "decision_model"
+    AUDIO_DECISION_MODEL = "audio_decision_model"
+
+
 _M = EvaluatorEvalMode
 _METRIC_EVAL_MODES: FrozenSet[EvaluatorEvalMode] = frozenset(
     {_M.DETERMINISTIC, _M.LLM, _M.HYBRID, _M.SYSTEM_ONE}
@@ -141,6 +150,10 @@ class EvaluatorInfo(BaseModel):
     eval_mode_notes: Dict[EvaluatorEvalMode, str] = Field(
         default_factory=dict,
         description="How a mode behaves for this evaluator, where the generic description of that mode would be wrong.",
+    )
+    eval_mode_models: Dict[EvaluatorEvalMode, List[EvaluatorModel]] = Field(
+        default_factory=dict,
+        description="The models a mode needs for this evaluator, where the generic rule in required_models would be wrong.",
     )
     score_meaning: Optional[str] = Field(
         default=None,
@@ -267,6 +280,13 @@ def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
         raise ValueError(
             f"{evaluator_class.__name__}: eval_mode_notes for modes it does not support: {stray_notes}."
         )
+    stray_models = [
+        m.value for m in info.eval_mode_models if m not in info.eval_modes
+    ]
+    if stray_models:
+        raise ValueError(
+            f"{evaluator_class.__name__}: eval_mode_models for modes it does not support: {stray_models}."
+        )
     if output is EvaluatorOutput.SCORE and info.score_meaning is None:
         raise ValueError(
             f"{evaluator_class.__name__}: score evaluators need score_meaning."
@@ -301,6 +321,53 @@ def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
         reference_based=bool(_REFERENCE_PARAMS & set(required)),
         labels=labels,
     )
+
+
+def required_models(
+    evaluator_class: Type, eval_mode: EvaluatorEvalMode
+) -> FrozenSet[EvaluatorModel]:
+    """The models that must be configured for ``evaluator_class`` to run in
+    ``eval_mode``. An evaluator's ``eval_mode_models`` overrides the generic
+    rule below."""
+    from deepeval.metrics.voice.base_metric import BaseVoiceMetric
+
+    info: Optional[EvaluatorInfo] = getattr(
+        evaluator_class, "evaluator_info", None
+    )
+    if info is not None and eval_mode in info.eval_mode_models:
+        return frozenset(info.eval_mode_models[eval_mode])
+
+    M = EvaluatorModel
+    if eval_mode is EvaluatorEvalMode.DETERMINISTIC:
+        return frozenset()
+    if eval_mode is EvaluatorEvalMode.LLM:
+        return frozenset({M.LLM})
+    if eval_mode is EvaluatorEvalMode.HYBRID:
+        # Voice: a code detector flags, an audio decision model checks.
+        # Otherwise: the LLM extracts, a decision model decides.
+        if issubclass(evaluator_class, BaseVoiceMetric):
+            return frozenset({M.AUDIO_DECISION_MODEL})
+        return frozenset({M.LLM, M.DECISION_MODEL})
+    return frozenset({M.DECISION_MODEL})  # system_one, decision_model
+
+
+def list_evaluators() -> List[Type]:
+    """Every exported metric and classifier class that has
+    ``evaluator_info``, in name order."""
+    import deepeval.classifiers as classifiers
+    import deepeval.metrics as metrics
+
+    found = {}
+    for module in (metrics, classifiers):
+        for name in getattr(module, "__all__", dir(module)):
+            obj = getattr(module, name, None)
+            # Base classes declare `evaluator_info = None`; skip them.
+            if (
+                isinstance(obj, type)
+                and obj.__dict__.get("evaluator_info") is not None
+            ):
+                found[obj.__name__] = obj
+    return [found[name] for name in sorted(found)]
 
 
 _TOOL_CALLS_SCHEMA: Dict[str, Any] = {

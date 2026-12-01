@@ -14,10 +14,22 @@ agent's trace (an ``LLMTestCase`` with a trace attached), or a single turn
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    FrozenSet,
+    List,
+    Optional,
+    Tuple,
+    Type,
+    Union,
+)
 
 from deepeval.config.settings import get_settings
-from deepeval.errors import MissingTestCaseParamsError
+from deepeval.config.eval_mode import EvalMode, normalize_eval_mode
+from deepeval.config.voice_eval_mode import normalize_voice_eval_mode
+from deepeval.errors import DeepEvalError, MissingTestCaseParamsError
 from deepeval.metrics import BaseConversationalMetric, BaseMetric
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
@@ -25,14 +37,24 @@ from deepeval.metrics.utils import (
     check_llm_test_case_params,
     construct_verbose_logs,
     initialize_model,
+    initialize_system_one_model,
 )
 from deepeval.metrics.utils.generation import accrue_token_usage
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.models import (
+    DeepEvalBaseAudioDecisionModel,
+    DeepEvalBaseLLM,
+    DeepEvalBaseSystemOneModel,
+)
 from deepeval.semantic_layer.evaluator import (
     EvaluatorConcern,
+    EvaluatorDescription,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorModel,
     EvaluatorTarget,
+    describe_evaluator,
+    list_evaluators,
+    required_models,
 )
 from deepeval.test_case import (
     ConversationalTestCase,
@@ -61,6 +83,26 @@ class JudgeTool:
     description: str
     parameters: Dict[str, Any]  # JSON schema of the tool's arguments
     fn: Callable[..., Any]
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    """An evaluator the judge agent can run, and the eval mode it runs in."""
+
+    evaluator_class: Type
+    description: EvaluatorDescription
+    eval_mode: EvaluatorEvalMode
+
+
+# When several eval modes can run, the judge prefers the one the user set
+# globally, then this order: no model first, then the judge's own LLM.
+_MODE_PREFERENCE = [
+    EvaluatorEvalMode.DETERMINISTIC,
+    EvaluatorEvalMode.LLM,
+    EvaluatorEvalMode.HYBRID,
+    EvaluatorEvalMode.SYSTEM_ONE,
+    EvaluatorEvalMode.DECISION_MODEL,
+]
 
 
 @dataclass
@@ -104,6 +146,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         name: str,
         prompt: str,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        decision_model: Optional[Union[str, DeepEvalBaseSystemOneModel]] = None,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         threshold: float = 0.5,
         max_steps: int = 10,
         include_reason: bool = True,
@@ -129,6 +173,19 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         self.verbose_mode = verbose_mode
         self.flaky = flaky
         self.target: Optional[EvaluatorTarget] = None
+
+        # Settled once, here, so every test case and every run offers the
+        # judge agent the same evaluators: an evaluator that cannot run with
+        # the configured models is never offered, rather than failing
+        # whenever the agent happens to pick it.
+        self.decision_model = self._resolve_decision_model(decision_model)
+        self.audio_decision_model = self._resolve_audio_decision_model(
+            audio_decision_model
+        )
+        self.available_models = self._available_models()
+        self.available_evaluators, self.unavailable_evaluators = (
+            self._build_catalog()
+        )
 
     def measure(
         self,
@@ -211,9 +268,10 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     ) -> List[JudgeTool]:
         """Build the tools the judge agent can call: ones that inspect what
         it is judging (the test case fields for a single turn, the turns for
-        a conversation, the spans for a trace), and ones that run deepeval
-        evaluators it picks from their `evaluator_info` descriptions. Makes
-        no model calls. Returns the tools."""
+        a conversation, the spans for a trace), and ones that run the
+        evaluators in `self.available_evaluators`, each in the eval mode its
+        entry gives, described to the agent by its `evaluator_info`. Makes no
+        model calls. Returns the tools."""
         raise NotImplementedError
 
     def _run_agent(
@@ -258,6 +316,123 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     ##############################################
     # Lifecycle
     ##############################################
+
+    @staticmethod
+    def _resolve_decision_model(
+        decision_model: Optional[Union[str, DeepEvalBaseSystemOneModel]],
+    ) -> Optional[DeepEvalBaseSystemOneModel]:
+        """The decision model evaluators may use. One the user passed must
+        work, so its errors are raised; the default is optional, so a
+        missing key just means none is available."""
+        if decision_model is not None:
+            return initialize_system_one_model(
+                decision_model, EvalMode.SYSTEM_ONE
+            )
+        try:
+            return initialize_system_one_model(None, EvalMode.SYSTEM_ONE)
+        except (DeepEvalError, ImportError):
+            return None
+
+    @staticmethod
+    def _resolve_audio_decision_model(
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel],
+    ) -> Optional[DeepEvalBaseAudioDecisionModel]:
+        """The audio decision model voice evaluators may use, on the same
+        terms as `_resolve_decision_model`."""
+        if audio_decision_model is not None:
+            return audio_decision_model
+        from deepeval.metrics.voice.base_metric import (
+            _default_audio_decision_model,
+        )
+
+        try:
+            return _default_audio_decision_model()
+        except (DeepEvalError, ImportError):
+            return None
+
+    def _available_models(self) -> FrozenSet[EvaluatorModel]:
+        # The judge's own LLM is always there: evaluators it runs use it.
+        models = {EvaluatorModel.LLM}
+        if self.decision_model is not None:
+            models.add(EvaluatorModel.DECISION_MODEL)
+        if self.audio_decision_model is not None:
+            models.add(EvaluatorModel.AUDIO_DECISION_MODEL)
+        return frozenset(models)
+
+    def _build_catalog(
+        self,
+    ) -> Tuple[Dict[str, CatalogEntry], Dict[str, str]]:
+        """Every evaluator the judge agent may run, keyed by tool name, with
+        the eval mode it will run in; and every one it may not, with why."""
+        available: Dict[str, CatalogEntry] = {}
+        unavailable: Dict[str, str] = {}
+        for evaluator_class in list_evaluators():
+            if issubclass(evaluator_class, AgentJudge):
+                continue
+            description = describe_evaluator(evaluator_class)
+            mode = self._select_eval_mode(evaluator_class, description)
+            if mode is None:
+                needs = sorted(
+                    {
+                        m.value
+                        for mode in description.info.eval_modes
+                        for m in required_models(evaluator_class, mode)
+                    }
+                    - {m.value for m in self.available_models}
+                )
+                unavailable[description.name] = (
+                    f"needs {' or '.join(needs)}, which is not configured"
+                )
+                continue
+            available[description.name] = CatalogEntry(
+                evaluator_class, description, mode
+            )
+        return available, unavailable
+
+    def _select_eval_mode(
+        self, evaluator_class: Type, description: EvaluatorDescription
+    ) -> Optional[EvaluatorEvalMode]:
+        """The eval mode the judge runs `evaluator_class` in: one the
+        configured models can run, preferring the mode the user set
+        globally, then `_MODE_PREFERENCE`. `None` when no mode can run. The
+        judge passes this mode explicitly, so a global setting the
+        configured models cannot run never breaks an evaluator."""
+        runnable = [
+            mode
+            for mode in description.info.eval_modes
+            if required_models(evaluator_class, mode) <= self.available_models
+        ]
+        if not runnable:
+            return None
+        preferred = self._configured_eval_mode(evaluator_class)
+        if preferred in runnable:
+            return preferred
+        return min(runnable, key=_MODE_PREFERENCE.index)
+
+    @staticmethod
+    def _configured_eval_mode(
+        evaluator_class: Type,
+    ) -> Optional[EvaluatorEvalMode]:
+        """The eval mode the user set globally for this kind of evaluator,
+        if any."""
+        from deepeval.classifiers.base_classifier import BaseClassifier
+        from deepeval.metrics.voice.base_metric import BaseVoiceMetric
+
+        settings = get_settings()
+        if issubclass(evaluator_class, BaseVoiceMetric):
+            mode = normalize_voice_eval_mode(settings.DEEPEVAL_VOICE_EVAL_MODE)
+            return EvaluatorEvalMode(mode.value) if mode else None
+        mode = normalize_eval_mode(settings.DEEPEVAL_EVAL_MODE)
+        if mode is None:
+            return None
+        if issubclass(evaluator_class, BaseClassifier):
+            # Classifiers have no hybrid, and call system_one decision_model.
+            return {
+                EvalMode.LLM: EvaluatorEvalMode.LLM,
+                EvalMode.HYBRID: EvaluatorEvalMode.LLM,
+                EvalMode.SYSTEM_ONE: EvaluatorEvalMode.DECISION_MODEL,
+            }[mode]
+        return EvaluatorEvalMode(mode.value)
 
     @staticmethod
     def _target_of(test_case: AnyTestCase) -> EvaluatorTarget:
@@ -322,6 +497,14 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             steps=[
                 f"Prompt:\n{self.prompt}",
                 f"Judging: {self.target.value if self.target else None}",
+                f"Evaluators available: {len(self.available_evaluators)}",
+                "Evaluators unavailable:\n"
+                + prettify_list(
+                    [
+                        f"{k}: {v}"
+                        for k, v in self.unavailable_evaluators.items()
+                    ]
+                ),
                 f"Tools:\n{prettify_list([t.name for t in tools])}",
                 f"Agent Steps:\n{prettify_list(run.steps)}",
                 f"Score: {self.score}\nReason: {self.reason}",
