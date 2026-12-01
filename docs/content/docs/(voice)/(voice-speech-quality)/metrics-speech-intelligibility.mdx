@@ -80,8 +80,8 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part. 
             "type": "background_noise",
             "turn": 3,
             "timing_source": "turn_timestamps",
-            "description": "Background noise was high (SNR 11 dB)",
-            "estimated_snr_db": 11.4,
+            "description": "Background noise was high (SNR 9 dB)",
+            "estimated_snr_db": 9.0,
             "metric": "Background Noise",
             "offset_seconds": 0.0,
             "duration_seconds": 3.0,
@@ -92,8 +92,8 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part. 
             "type": "too_quiet",
             "turn": 5,
             "timing_source": "turn_timestamps",
-            "description": "Reply was too quiet (-36 dBFS)",
-            "speech_dbfs": -35.7,
+            "description": "Reply was too quiet (-37 dBFS)",
+            "speech_dbfs": -36.5,
             "metric": "Loudness",
             "offset_seconds": 0.0,
             "duration_seconds": 3.0,
@@ -119,7 +119,7 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part. 
 | `skipped` | Replies a part couldn't judge, one entry per part, so a reply can appear more than once |
 | `metrics` | Each part's own score and counts. A part that couldn't judge any reply shows a `score` of `None` and a `reason` instead |
 
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. There's no top-level `timing_source`, as only per-turn audio is read.
+Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. There's no top-level `timing_source`: each event carries its own, so you can tell per-turn audio from replies cut from full call audio.
 
 `eligible_turns` is how many agent replies at least one part judged and `turns_with_events` how many at least one part flagged. The score is the share that weren't flagged.
 
@@ -137,14 +137,14 @@ Each agent turn with audio is one reply. These four parts judge it, each with it
 
 | Part | Flags a reply that | Judges a reply with |
 | --- | --- | --- |
-| [Background Noise](/docs/metrics-background-noise) | has speech under 20 dB above the noise | a clip of 2 seconds or more that isn't silent |
-| [Loudness](/docs/metrics-loudness) | has speech under −32 or over −6 dBFS | a clip that isn't silent |
+| [Background Noise](/docs/metrics-background-noise) | has speech under 18 dB above the noise | a clip of 2 seconds or more that isn't silent |
+| [Loudness](/docs/metrics-loudness) | has speech under −32 or over −10 dBFS | a clip that isn't silent |
 | [Audio Clipping](/docs/metrics-audio-clipping) | is distorted from being too loud | audio that decodes |
 | [Audio Dropout](/docs/metrics-audio-dropout) | cuts out for a moment mid-speech | audio that decodes |
 
 A reply with no audible sound at all isn't flagged here: Loudness and Background Noise skip it. [Silent Reply](/docs/metrics-silent-reply) catches it instead.
 
-### Combining parts
+### Combining the parts
 
 - A reply counts if at least one part judged it.
 - A reply is flagged if at least one part flagged it. Two parts flagging the same reply count once.
@@ -175,8 +175,8 @@ A call with five agent replies: three clean, one over a noisy line, and one too 
 | Agent turn | Judged by | Flagged by |
 | --- | --- | --- |
 | 1 | All 4 parts | None |
-| 3 | All 4 parts | Background Noise (11 dB above the noise) |
-| 5 | All 4 parts | Loudness (−36 dBFS) |
+| 3 | All 4 parts | Background Noise (9 dB above the noise) |
+| 5 | All 4 parts | Loudness (−36.5 dBFS) |
 | 7 | Loudness, Audio Clipping and Audio Dropout, as it's only 1.5 s long | None |
 | 9 | All 4 parts | None |
 | **5 replies** | | **2 flagged → 3/5 = 0.6** |
@@ -215,14 +215,16 @@ A call with five agent replies: three clean, one over a noisy line, and one too 
       question: "Does this metric call an LLM or an external speech model?",
       answer: (
         <>
-          No. Every part runs locally over the audio, so it has no model or
-          token cost. The one exception is the{" "}
+          Not by default. Every part runs locally over the audio, so it has
+          no model or token cost. The one exception is the{" "}
           <code>"hybrid"</code>{" "}
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
           , set with <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Background Noise
-          then has each noisy reply double-checked by an audio decision model.
+          and Audio Dropout then have each reply they flag double-checked by
+          an audio decision model, at one paid request per flagged reply.
+          Loudness and Audio Clipping never call a model.
         </>
       ),
     },
@@ -230,9 +232,10 @@ A call with five agent replies: three clean, one over a noisy line, and one too 
       question: "Does the metric evaluate the caller's audio?",
       answer: (
         <>
-          No. Only the agent's replies are judged. The simulated caller's audio
-          comes from your own TTS model, so scoring it would measure your test
-          harness rather than your agent.
+          No. Only the agent's replies are judged. In a simulated call the
+          caller's audio comes from your own TTS model, and in a recorded call
+          it's the caller's own line, so either way it says nothing about your
+          agent.
         </>
       ),
     },

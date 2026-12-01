@@ -14,7 +14,7 @@ beta: true
   referenceless={true}
 />
 
-The pitch variation metric checks whether your voice agent's pitch **moves naturally within a reply**: not a flat, robotic reading with no rise or fall, and not a voice swinging wildly up and down. It returns the share of agent replies whose pitch varies within range, between 0 and 1.
+The pitch variation metric checks whether your voice agent's pitch **moves naturally within a reply**, rather than a flat, robotic reading with no rise or fall. If you set an upper limit, it also flags a voice swinging wildly up and down. It returns the share of agent replies whose pitch varies within range, between 0 and 1.
 
 <AudioSample name="pitch-variation" />
 
@@ -50,16 +50,16 @@ simulator = ConversationSimulator(
 )
 test_cases = simulator.simulate([golden])
 
-metric = PitchVariationMetric(
-    threshold=0.8, min_spread_semitones=1, max_spread_semitones=6
-)
+metric = PitchVariationMetric(threshold=0.8)
 evaluate(test_cases=test_cases, metrics=[metric])
 ```
 
-There are **TWO** optional parameters specific to the `PitchVariationMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
+There are **FOUR** optional parameters specific to the `PitchVariationMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `min_spread_semitones`: an integer for the least pitch spread, in semitones, a reply may have before it counts as monotone. Must be 0 or more. Defaulted to `1`.
-- [Optional] `max_spread_semitones`: an integer for the most pitch spread, in semitones, a reply may have before it counts as erratic. Must be greater than `min_spread_semitones`. Defaulted to `6`.
+- [Optional] `max_spread_semitones`: an integer for the most pitch spread, in semitones, a reply may have before it counts as erratic. Must be greater than `min_spread_semitones`. Defaulted to `None`, which turns the erratic check off.
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each flagged reply is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
 A value outside these limits raises a `ValueError`.
 
@@ -83,30 +83,19 @@ Each reply with too little or too much pitch movement shows up in `score_breakdo
 ```python
 {
     "eligible_turns": 4,
-    "turns_with_events": 2,
+    "turns_with_events": 1,
     "events": [
         {
             "type": "monotone",
             "turn": 3,
             "timing_source": "turn_timestamps",
             "description": "Reply sounded monotone",
-            "pitch_spread_semitones": 0.1,
+            "pitch_spread_semitones": 0.0,
             "offset_seconds": 0.0,
-            "duration_seconds": 3.0,
-            "start_time": 7.0,
+            "duration_seconds": 5.0,
+            "start_time": 10.5,
             "mark": "whole_reply",
-        },
-        {
-            "type": "erratic",
-            "turn": 5,
-            "timing_source": "turn_timestamps",
-            "description": "Pitch varied erratically",
-            "pitch_spread_semitones": 9.6,
-            "offset_seconds": 0.0,
-            "duration_seconds": 3.0,
-            "start_time": 12.0,
-            "mark": "whole_reply",
-        },
+        }
     ],
     "skipped": [
         {
@@ -119,14 +108,14 @@ Each reply with too little or too much pitch movement shows up in `score_breakdo
 
 | Field | What it means |
 | --- | --- |
-| `type` | Monotone if the pitch barely moved, erratic if it swung too widely |
+| `type` | Monotone if the pitch barely moved, erratic if it swung too widely (only when `max_spread_semitones` is set) |
 | `pitch_spread_semitones` | How widely the reply's pitch moved, in semitones |
 
 Each event covers the whole reply: `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies with under 1 second of voiced speech, or audio that can't be decoded, are listed under `skipped`.
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
-`eligible_turns` is how many agent replies were counted and `turns_with_events` how many were monotone or erratic. The score is the share that were neither.
+`eligible_turns` is how many agent replies were counted and `turns_with_events` how many were flagged. The score is the share that weren't.
 
 ## How Is It Calculated?
 
@@ -157,43 +146,55 @@ A reply's pitch spread is how far its 40 ms pitches typically sit from the reply
 
 | Check | Rule |
 | --- | --- |
-| Monotone | Spread under `min_spread_semitones` (1 by default) |
-| Erratic | Spread over `max_spread_semitones` (6 by default) |
+| Monotone | Spread under `min_spread_semitones` (1 by default), on a reply at least 4 seconds long |
+| Erratic | Spread over `max_spread_semitones`, only when you set one |
 
-A pitch tracker can briefly lock onto the octave above or below the real pitch. Up to 120 ms sitting about an octave off the pitch around it is folded back first, so it doesn't widen the spread.
+A flat reply only starts to sound robotic once it runs a few seconds, so a reply under 4 seconds is never monotone, however flat. It still counts towards the score.
 
 If no agent reply has enough voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-Adults reading aloud vary their pitch by about 2.2 semitones. The default of 1 is flatter than normal speech, and 6 is nearly three times the norm. Expressive TTS voices can run wider, so raise `max_spread_semitones` if a lively voice is flagged as erratic.
+Adults reading aloud vary their pitch by about 2.2 semitones, and the default of 1 is flatter than normal speech. Expressive voices range widely without sounding wrong, so there is no upper limit unless you set one. If you want wide swings flagged, about 6 semitones, nearly three times the norm, is a reasonable place to start.
 :::
+
+### Second check
+
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, at least 5 seconds, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
+
+- Monotone: "Does the speaker sound flat and monotone, like a robot reading?"
+- Erratic: "Does the speaker's pitch swing up and down erratically, in a way that sounds unnatural?"
+
+If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
 
 ### Example call
 
-A call with five agent replies: two sound natural, one is read flat, one swings wildly, and one is too short to judge. Each row is one agent reply and its pitch spread.
+A call with five agent replies: one sounds natural, one is read flat for 5 seconds, one is as flat but only 3 seconds long, one swings widely, and one is too short to judge. Each row is one agent reply and its pitch spread.
 
 <VoiceDiagram
-  duration={24}
+  duration={33}
   lanes={[
-    { label: "Agent", role: "agent", clips: [{ start: 2, end: 5, label: "turn 1" }, { start: 7, end: 10, label: "turn 3" }, { start: 12, end: 15, label: "turn 5" }, { start: 17, end: 20, label: "turn 7" }, { start: 22, end: 24, label: "turn 9" }], sounds: [{ start: 2.1, end: 4.8 }, { start: 7.0, end: 10.0, ending: "flat" }, { start: 12.1, end: 14.8 }, { start: 17.1, end: 19.8 }, { start: 22.05, end: 22.7 }] },
+    { label: "Agent", role: "agent", clips: [{ start: 2.5, end: 7.5, label: "turn 1" }, { start: 10.5, end: 15.5, label: "turn 3" }, { start: 18.5, end: 21.5, label: "turn 5" }, { start: 24.5, end: 28.5, label: "turn 7" }, { start: 31.5, end: 32.3, label: "turn 9" }], sounds: [{ start: 2.6, end: 7.3 }, { start: 10.5, end: 15.5, ending: "flat" }, { start: 18.5, end: 21.5, ending: "flat" }, { start: 24.6, end: 28.3 }, { start: 31.6, end: 32.1 }] },
   ]}
   highlights={[
-    { start: 7.0, end: 10.0, lane: 0 },
-    { start: 12.1, end: 14.8, lane: 0 },
+    { start: 10.5, end: 15.5, lane: 0 },
   ]}
   marks={[
-    { at: 22.4, lane: 0, tone: "skip", label: "skipped" },
+    { at: 20, lane: 0, tone: "ok", label: "flat, under 4 s" },
+    { at: 26.5, lane: 0, tone: "ok", label: "wide, no limit set" },
+    { at: 31.9, lane: 0, tone: "skip", label: "skipped" },
   ]}
 />
 
-| Agent turn | Pitch spread | Flagged? |
-| --- | --- | --- |
-| 1 | 2.4 semitones | No |
-| 3 | 0.1 semitones | **Yes** (`monotone`) |
-| 5 | 9.6 semitones | **Yes** (`erratic`) |
-| 7 | 2.3 semitones | No |
-| 9 | Under 1 s of voiced speech | Skipped |
-| **4 replies** | | **2 flagged → 2/4 = 0.5** |
+| Agent turn | Length | Pitch spread | Flagged? |
+| --- | --- | --- | --- |
+| 1 | 5 s | 2.4 semitones | No |
+| 3 | 5 s | 0.0 semitones | **Yes** (`monotone`) |
+| 5 | 3 s | 0.0 semitones | No, under 4 seconds |
+| 7 | 4 s | 8.9 semitones | No, no upper limit by default |
+| 9 | 0.8 s | Under 1 s of voiced speech | Skipped |
+| **4 replies** | | | **1 flagged → 3/4 = 0.75** |
+
+With `max_spread_semitones=6`, turn 7 is also flagged as `erratic`, and the score drops to 2/4 = 0.5.
 
 ## FAQs
 
@@ -213,8 +214,10 @@ A call with five agent replies: two sound natural, one is read flat, one swings 
       question: "Does this metric call an LLM or an external speech model?",
       answer: (
         <>
-          No. Detection is deterministic and runs locally over the audio, so it
-          has no model or token cost.
+          Not by default. Detection is deterministic and runs locally over the
+          audio, so it has no model or token cost. In the{" "}
+          <code>"hybrid"</code> eval mode, each flagged reply is also checked by
+          an audio decision model, at one paid request per flagged reply.
         </>
       ),
     },

@@ -22,7 +22,7 @@ The echo metric checks whether **the agent's own voice comes back through the ca
 
 To use the `EchoMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the test case\*: a stereo recording of the whole call, with the caller on one channel and the agent on the other.
 
-The metric needs the stereo [call recording](/docs/metrics-voice-introduction#full-call-audio), since an echo is only heard on the caller's own channel. Without it the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats). Set `agent_channel="left"` on the test case if the agent is on the left.
+The metric needs stereo [full call audio](/docs/metrics-voice-introduction#full-call-audio), since an echo is only heard on the caller's own channel. Without it the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats). Set `agent_channel="left"` on the test case if the agent is on the left.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
 
@@ -57,9 +57,17 @@ evaluate(test_cases=test_cases, metrics=[metric])
 A simulated caller never plays the agent's voice back, so simulated calls are expected to pass. For a real call, attach its stereo recording as the test case's `audio`:
 
 ```python
-from deepeval.test_case import Audio, ConversationalTestCase
+from deepeval.test_case import Audio, ConversationalTestCase, Turn
 
-test_case = ConversationalTestCase(turns=turns, audio=Audio(url="call.wav"))
+test_case = ConversationalTestCase(
+    turns=[
+        Turn(role="user", content="Can you look up order 4417?"),
+        Turn(role="assistant", content="Sure, it's out for delivery today."),
+    ],
+    # One stereo file with both sides of the call
+    audio=Audio(url="call.wav"),
+)
+metric.measure(test_case)
 ```
 
 There are **THREE** optional parameters specific to the `EchoMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):

@@ -18,12 +18,9 @@ The voice naturalness metric checks whether your voice agent **sounds like a per
 
 ## Required Arguments
 
-To use the `VoiceNaturalnessMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
+To use the `VoiceNaturalnessMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*.
 
-- `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*
-- `content` on the agent's turns, to measure the speaking rate
-
-Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -83,45 +80,44 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part. 
             "type": "clipping",
             "turn": 3,
             "role": "assistant",
-            "offset_seconds": 1.048,
-            "duration_seconds": 0.155,
-            "start_time": 11.548,
+            "offset_seconds": 0.682,
+            "duration_seconds": 0.414,
+            "start_time": 8.682,
             "mark": "range",
             "timing_source": "turn_timestamps",
             "description": "Audio was clipped",
             "position": "middle",
-            "fraction": 0.014,
+            "fraction": 0.0054,
             "metric": "Audio Clipping",
         },
         {
             "type": "long_pause",
             "turn": 5,
-            "offset_seconds": 1.26,
-            "duration_seconds": 2.74,
-            "start_time": 18.76,
+            "offset_seconds": 2.26,
+            "duration_seconds": 4.26,
+            "start_time": 16.26,
             "mark": "range",
             "timing_source": "turn_timestamps",
-            "description": "Agent paused for 2.7s mid-reply",
-            "longest_pause_ms": 2740,
+            "description": "Agent paused for 4.3s mid-reply",
+            "longest_pause_ms": 4260,
             "metric": "Pauses",
         },
         {
             "type": "too_fast",
             "turn": 3,
             "timing_source": "turn_timestamps",
-            "description": "Agent spoke too fast (239 wpm)",
-            "speech_rate_wpm": 239,
+            "description": "Agent spoke too fast (10.4 syllables a second)",
+            "syllables_per_second": 10.4,
             "metric": "Speaking Rate",
             "offset_seconds": 0.0,
-            "duration_seconds": 3.0,
-            "start_time": 10.5,
+            "duration_seconds": 2.664,
+            "start_time": 8.0,
             "mark": "whole_reply",
         },
     ],
     "skipped": [
         {"turn": 7, "error": "Reply has under 2 seconds of speech."},
         {"turn": 7, "error": "Reply is under 2 seconds, too short to measure its noise."},
-        {"turn": 7, "error": "Reply has no text or under 2 seconds of speech."},
         {"turn": 7, "error": "Reply has under 1s of voiced speech to follow its pitch."},
     ],
     "metrics": {
@@ -139,10 +135,10 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part. 
 | Field | What it means |
 | --- | --- |
 | `metric` | The part that raised the event. That part's page explains the event's other fields |
-| `skipped` | Replies a part couldn't judge, one entry per part, so a reply can appear more than once |
+| `skipped` | Replies a part couldn't judge, one entry per reason, so a reply can appear more than once. Parts that skip a reply for the same reason share one entry, as Pauses and Speaking Rate do for turn 7 |
 | `metrics` | Each part's own score and counts. A part that couldn't judge any reply shows a `score` of `None` and a `reason` instead |
 
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. There's no top-level `timing_source`, as only per-turn audio is read.
+Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. There's no top-level `timing_source`: each event carries its own, so you can tell per-turn audio from replies cut from full call audio.
 
 `eligible_turns` is how many agent replies at least one part judged and `turns_with_events` how many at least one part flagged. The score is the share that weren't flagged.
 
@@ -163,12 +159,12 @@ Each agent turn with audio is one reply. These seven parts judge it, each with i
 | [Audio Clipping](/docs/metrics-audio-clipping) | is distorted from being too loud | audio that decodes |
 | [Audio Dropout](/docs/metrics-audio-dropout) | cuts out for a moment mid-speech | audio that decodes |
 | [Audio Loop](/docs/metrics-audio-loop) | repeats the same chunk of audio | audio that decodes |
-| [Pauses](/docs/metrics-pauses) | pauses over 2 seconds, or is over 50% silence | 2 seconds of speech or more |
-| [Background Noise](/docs/metrics-background-noise) | has speech under 20 dB above the noise | a clip of 2 seconds or more that isn't silent |
-| [Speaking Rate](/docs/metrics-speaking-rate) | is under 110 or over 200 words per minute | text and 2 seconds of speech or more |
-| [Pitch Variation](/docs/metrics-pitch-variation) | moves its pitch under 1 or over 6 semitones | 1 second of voiced speech or more |
+| [Pauses](/docs/metrics-pauses) | pauses over 4 seconds, or is over 50% silence | 2 seconds of speech or more |
+| [Background Noise](/docs/metrics-background-noise) | has speech under 18 dB above the noise | a clip of 2 seconds or more that isn't silent |
+| [Speaking Rate](/docs/metrics-speaking-rate) | is under 3.5 or over 10 syllables a second, measured from the audio | 2 seconds of speech or more, unless its text spells something out letter by letter |
+| [Pitch Variation](/docs/metrics-pitch-variation) | is 4 seconds or longer and moves its pitch under 1 semitone, so it sounds monotone | 1 second of voiced speech or more |
 
-### Combining parts
+### Combining the parts
 
 - A reply counts if at least one part judged it.
 - A reply is flagged if at least one part flagged it. Two parts flagging the same reply count once.
@@ -181,27 +177,27 @@ If no part can judge any reply, the metric is [skipped](/docs/metrics-voice-intr
 A call with four agent replies: one clean, one clipped and rushed, one with a long pause, and one too short for most parts. Each row is one reply, the parts that judged it and the ones that flagged it.
 
 <VoiceDiagram
-  duration={27}
+  duration={29}
   lanes={[
-    { label: "Agent", role: "agent", clips: [{ start: 3.5, end: 6.5, label: "turn 1" }, { start: 10.5, end: 13.5, label: "turn 3" }, { start: 17.5, end: 23.0, label: "turn 5" }, { start: 24.5, end: 26.0 }], sounds: [{ start: 3.6, end: 6.3 }, { start: 10.6, end: 13.3 }, { start: 17.6, end: 18.76 }, { start: 18.76, end: 21.5, silent: true }, { start: 21.5, end: 22.8 }, { start: 24.6, end: 25.8 }] },
+    { label: "Agent", role: "agent", clips: [{ start: 0, end: 6.9, label: "turn 1" }, { start: 8.0, end: 10.66, label: "turn 3" }, { start: 14.0, end: 23.54, label: "turn 5" }, { start: 27.0, end: 28.5 }], sounds: [{ start: 0.1, end: 6.7 }, { start: 8.1, end: 10.5 }, { start: 14.1, end: 16.26 }, { start: 16.26, end: 20.52, silent: true }, { start: 20.52, end: 23.4 }, { start: 27.1, end: 28.4 }] },
   ]}
   marks={[
-    { at: 5.0, lane: 0, tone: "ok", label: "clean" },
-    { at: 11.6, lane: 0, tone: "bad", label: "clipped, rushed" },
-    { at: 20.1, lane: 0, tone: "bad", label: "long pause" },
-    { at: 25.2, lane: 0, tone: "skip", label: "too short" },
+    { at: 3.4, lane: 0, tone: "ok", label: "clean" },
+    { at: 8.9, lane: 0, tone: "bad", label: "clipped, rushed" },
+    { at: 18.4, lane: 0, tone: "bad", label: "long pause" },
+    { at: 27.75, lane: 0, tone: "skip", label: "too short" },
   ]}
   highlights={[
-    { start: 10.6, end: 13.3, lane: 0 },
-    { start: 18.76, end: 21.5, lane: 0 },
+    { start: 8.0, end: 10.66, lane: 0 },
+    { start: 16.26, end: 20.52, lane: 0 },
   ]}
 />
 
 | Agent turn | Judged by | Flagged by |
 | --- | --- | --- |
 | 1 | All 7 parts | None |
-| 3 | All 7 parts | Audio Clipping, Speaking Rate (239 wpm) |
-| 5 | All 7 parts | Pauses (2.7 s pause) |
+| 3 | All 7 parts | Audio Clipping, Speaking Rate (10.4 syllables a second) |
+| 5 | All 7 parts | Pauses (4.3 s pause) |
 | 7 | Audio Clipping, Audio Dropout and Audio Loop, as it's only 1.5 s long | None |
 | **4 replies** | | **2 flagged → 2/4 = 0.5** |
 
@@ -227,8 +223,8 @@ A call with four agent replies: one clean, one clipped and rushed, one with a lo
         <>
           No. It's a set of acoustic checks, not a human rating. It's best for
           catching regressions such as clipping, dropouts, repeated audio, long
-          pauses, background noise, rushed or dragging speech, or a flat or
-          swinging pitch.
+          pauses, background noise, rushed or dragging speech, or a flat
+          pitch.
         </>
       ),
     },
@@ -236,14 +232,17 @@ A call with four agent replies: one clean, one clipped and rushed, one with a lo
       question: "Does this metric call an LLM or an external speech model?",
       answer: (
         <>
-          No. Every part runs locally over the audio, so it has no model or
-          token cost. The one exception is the{" "}
+          Not by default. Every part runs locally over the audio, so it has
+          no model or token cost. The one exception is the{" "}
           <code>"hybrid"</code>{" "}
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
-          , set with <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Background Noise
-          then has each noisy reply double-checked by an audio decision model.
+          , set with <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Audio Dropout,
+          Pauses, Background Noise, Speaking Rate and Pitch Variation then
+          have each reply they flag double-checked by an audio decision model,
+          at one paid request per flagged reply. Audio Clipping and Audio Loop
+          never call a model.
         </>
       ),
     },

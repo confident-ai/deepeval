@@ -28,7 +28,7 @@ To use the `UnexpectedCallEndMetric`, you'll have to provide a [`ConversationalT
 
 The metric only uses the call's audio to place where the call ended.
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
+\* [Full call audio](/docs/metrics-voice-introduction#full-call-audio) has to be a 16-bit stereo WAV, with the caller and agent on separate channels, and is only used when no turn has audio. The call's end is then placed at the end of the recording.
 
 ## Usage
 
@@ -100,8 +100,9 @@ A call that ended badly shows up in `score_breakdown` as one event. Here is what
 | Field | What it means |
 | --- | --- |
 | `end_reason` | Agent ended call when the simulator recorded the agent hanging up. Otherwise the test case's own `end_reason`, such as `ERROR` |
-| `turn` | The call's last turn, counting from 0 |
-| `start_time` | Where the call's last timed audio ends, in seconds into the call. Missing when no turn has an `Audio.start_time` |
+| `turn` | The call's last turn, counting from 0. Missing with full call audio only |
+| `reply_start` | Full call audio only, in place of `turn`. Where the agent's last reply on the recording starts, in seconds into the call |
+| `start_time` | Where the call's last timed audio ends, or the end of the recording with full call audio only, in seconds into the call. Missing when no turn has an `Audio.start_time` |
 | `duration_seconds` | Always 0: the end is a single moment |
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
@@ -140,7 +141,7 @@ The agent hanging up is only a problem if the call hadn't wrapped up. Above, a h
 | Wrapped up | The caller's last line ends in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", ignoring trailing periods and exclamation marks, or the agent's last line contains the word "bye" or "goodbye". Then the end is normal |
 | Agent hung up | The `metadata` `"Stop reason"` is "The agent ended the call", or `end_reason` is `AGENT_HANGUP`. Unexpected |
 
-A call with none of these, such as a simulation that ran its full number of turns, ended normally. If no turn has audio, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+A call with none of these, such as a simulation that ran its full number of turns, ended normally. If neither the turns nor the test case have audio, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 

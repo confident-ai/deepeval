@@ -50,13 +50,13 @@ simulator = ConversationSimulator(
 )
 test_cases = simulator.simulate([golden])
 
-metric = PausesMetric(threshold=0.8, max_pause_ms=2000, max_pause_percent=50)
+metric = PausesMetric(threshold=0.8)
 evaluate(test_cases=test_cases, metrics=[metric])
 ```
 
 There are **FOUR** optional parameters specific to the `PausesMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `max_pause_ms`: an integer for the longest pause, in milliseconds, allowed inside a reply. Must be greater than 0. Defaulted to `2000`.
+- [Optional] `max_pause_ms`: an integer for the longest pause, in milliseconds, allowed inside a reply. Must be greater than 0. Defaulted to `4000`.
 - [Optional] `max_pause_percent`: an integer for the largest share of a reply's speech span, in percent, that may be pauses. Must be from 1 to 100. Defaulted to `50`.
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each flagged reply is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
@@ -88,23 +88,23 @@ Each reply with a long pause or too much silence shows up in `score_breakdown`. 
         {
             "type": "long_pause",
             "turn": 3,
-            "offset_seconds": 1.26,
-            "duration_seconds": 2.74,
-            "start_time": 9.26,
-            "mark": "range",
             "timing_source": "turn_timestamps",
-            "description": "Agent paused for 2.7s mid-reply",
-            "longest_pause_ms": 2740,
+            "description": "Agent paused for 4.7s mid-reply",
+            "longest_pause_ms": 4740,
+            "offset_seconds": 1.26,
+            "duration_seconds": 4.74,
+            "start_time": 10.76,
+            "mark": "range",
         },
         {
             "type": "too_much_silence",
             "turn": 5,
             "timing_source": "turn_timestamps",
-            "description": "Reply was 66% silence",
-            "pause_fraction": 0.66,
+            "description": "Reply was 68% silence",
+            "pause_fraction": 0.68,
             "offset_seconds": 0.0,
-            "duration_seconds": 6.8,
-            "start_time": 16.0,
+            "duration_seconds": 7.2,
+            "start_time": 21.0,
             "mark": "whole_reply",
         },
     ],
@@ -154,14 +154,14 @@ Only the speech span is checked. Silence before the agent starts is response tim
 <VoiceDiagram
   duration={8}
   lanes={[
-    { label: "Agent", role: "agent", clips: [{ start: 0.2, end: 7.8, label: "turn 1" }], sounds: [{ start: 0.4, end: 1.6 }, { start: 1.75, end: 2.6 }, { start: 2.6, end: 5.2, silent: true }, { start: 5.2, end: 7.4 }] },
+    { label: "Agent", role: "agent", clips: [{ start: 0.2, end: 7.8, label: "turn 1" }], sounds: [{ start: 0.4, end: 1.6 }, { start: 1.75, end: 2.4 }, { start: 2.4, end: 6.7, silent: true }, { start: 6.7, end: 7.6 }] },
   ]}
   highlights={[
-    { start: 2.6, end: 5.2, lane: 0 },
+    { start: 2.4, end: 6.7, lane: 0 },
   ]}
   marks={[
     { at: 1.68, lane: 0, tone: "ok", label: "too brief" },
-    { at: 3.9, lane: 0, tone: "bad", label: "long pause" },
+    { at: 4.55, lane: 0, tone: "bad", label: "long pause" },
   ]}
 />
 
@@ -169,7 +169,7 @@ A pause is a silent stretch of at least 200 ms inside the speech span. Shorter g
 
 | Check | Rule |
 | --- | --- |
-| Long pause | Its longest pause is over `max_pause_ms` (2000 by default) |
+| Long pause | Its longest pause is over `max_pause_ms` (4000 by default) |
 | Too much silence | Its pauses add up to over `max_pause_percent` (50 by default) of the speech span |
 
 A reply with both is flagged once, as a long pause.
@@ -177,12 +177,12 @@ A reply with both is flagged once, as a long pause.
 If no agent reply has enough speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véronis, 2002), and conversation tends to treat about one second of silence as the standard maximum (Jefferson, 1989). The default of 2 seconds sits above both. The default of 50% flags a reply with more silence than speech.
+Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véronis, 2002). A pause under 4 seconds still reads as the agent thinking, so the default only flags one a caller would wonder about. The default of 50% flags a reply with more silence than speech.
 :::
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip: about 5 seconds around a long pause, or the whole reply, at least 5 seconds, for too much silence. It is asked:
 
 - A long pause: "Does the speaker stop for an unnaturally long time in the middle of what they are saying?"
 - Too much silence: "Is most of this clip silence where the speaker should be talking?"
@@ -191,32 +191,32 @@ If the model judges "no" more likely than "yes", the reply is dismissed and does
 
 ### Example call
 
-A call with five agent replies: one stops for almost 3 seconds mid-reply, one is broken up by many shorter pauses, and one is too short to judge. Each row is one agent reply, its longest pause and how much of it was pauses.
+A call with five agent replies: one stops for almost 5 seconds mid-reply, one is broken up by many shorter pauses, and one is too short to judge. Each row is one agent reply, its longest pause and how much of it was pauses.
 
 <VoiceDiagram
-  duration={32}
+  duration={39}
   lanes={[
-    { label: "Agent", role: "agent", clips: [{ start: 2, end: 6, label: "turn 1" }, { start: 8, end: 13.5, label: "turn 3" }, { start: 16, end: 22.8, label: "turn 5" }, { start: 25, end: 28, label: "turn 7" }, { start: 30, end: 32, label: "turn 9" }], sounds: [{ start: 2.1, end: 5.8 }, { start: 8.1, end: 9.26 }, { start: 9.26, end: 12.0, silent: true }, { start: 12.0, end: 13.3 }, { start: 16.0, end: 16.25 }, { start: 16.85, end: 17.1 }, { start: 17.7, end: 17.95 }, { start: 18.55, end: 18.8 }, { start: 19.4, end: 19.65 }, { start: 20.25, end: 20.5 }, { start: 21.1, end: 21.35 }, { start: 21.95, end: 22.2 }, { start: 25.1, end: 27.8 }, { start: 30.1, end: 31.3 }] },
+    { label: "Agent", role: "agent", clips: [{ start: 2.5, end: 6.5, label: "turn 1" }, { start: 9.5, end: 18.0, label: "turn 3" }, { start: 21.0, end: 28.2, label: "turn 5" }, { start: 31.2, end: 34.2, label: "turn 7" }, { start: 37.2, end: 38.7, label: "turn 9" }], sounds: [{ start: 2.6, end: 6.3 }, { start: 9.6, end: 10.76 }, { start: 10.76, end: 15.5, silent: true }, { start: 15.5, end: 17.76 }, { start: 21.0, end: 21.3 }, { start: 21.9, end: 22.2 }, { start: 22.8, end: 23.1 }, { start: 23.7, end: 24.0 }, { start: 24.6, end: 24.9 }, { start: 25.5, end: 25.8 }, { start: 26.4, end: 26.7 }, { start: 27.3, end: 27.6 }, { start: 31.3, end: 34.0 }, { start: 37.3, end: 38.5 }] },
   ]}
   highlights={[
-    { start: 9.26, end: 12.0, lane: 0 },
-    { start: 16.0, end: 22.2, lane: 0 },
+    { start: 10.76, end: 15.5, lane: 0 },
+    { start: 21.0, end: 27.6, lane: 0 },
   ]}
   marks={[
-    { at: 30.7, lane: 0, tone: "skip", label: "skipped" },
+    { at: 37.9, lane: 0, tone: "skip", label: "skipped" },
   ]}
 />
 
 | Agent turn | Longest pause | Share of pauses | Flagged? |
 | --- | --- | --- | --- |
 | 1 | 240 ms | 45% | No |
-| 3 | 2740 ms | 70% | **Yes** (`long_pause`) |
-| 5 | 600 ms | 66% | **Yes** (`too_much_silence`) |
+| 3 | 4740 ms | 75% | **Yes** (`long_pause`) |
+| 5 | 640 ms | 68% | **Yes** (`too_much_silence`) |
 | 7 | 240 ms | 43% | No |
 | 9 | Under 2 s of speech | | Skipped |
 | **4 replies** | | | **2 flagged → 2/4 = 0.5** |
 
-Turn 3 is over both limits, but it is flagged once, as a long pause.
+Turn 3 is over both limits, but it is flagged once, as a long pause. Turns 1 and 7 sound natural even at over 40% pauses: the 240 ms gaps between syllables count as pauses too, and none of them is long.
 
 ## FAQs
 

@@ -22,10 +22,10 @@ Callers cutting in often is a sign that the agent's replies run long or miss wha
 
 To use the `UserInterruptionMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with audio on at least one of:
 
-- `audio` on the test case, a stereo recording of the whole call\*
+- `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
 - `audio` on the caller's and agent's turns, each with a `start_time`
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
+\* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
 
@@ -78,7 +78,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each caller line that cut into the agent shows up in `score_breakdown`. Here is what the two calls in the [example call](#example-call) return:
+Each caller line that cut into the agent shows up in `score_breakdown`. Here is the breakdown for the [example call](#example-call) below:
 
 ```python
 {
@@ -122,7 +122,7 @@ Each caller line that cut into the agent shows up in `score_breakdown`. Here is 
 | `start_time` | Where both started talking at once |
 | `duration_seconds` | How long both talked at once |
 
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. With per-turn audio, events carry `turn`, the index of the caller turn, instead of `caller_start`.
 
 `eligible_turns` is how many caller lines were checked and `turns_with_events` how many cut into the agent. The score is the share that didn't.
 

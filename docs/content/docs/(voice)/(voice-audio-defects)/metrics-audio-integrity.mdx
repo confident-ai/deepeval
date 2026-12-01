@@ -14,7 +14,7 @@ beta: true
   referenceless={true}
 />
 
-The audio integrity metric checks whether your voice agent's audio **arrived intact**: no reply cut off, looping, dropping out, clipped or silent. It rolls five single-issue metrics into one score, the share of agent replies none of them flagged, between 0 and 1.
+The audio integrity metric checks whether your voice agent's audio **arrived intact**: no reply cut off, looping, dropping out, clipped or silent. It's a composite metric: it runs five single-issue metrics and returns the share of agent replies none of them flagged, between 0 and 1.
 
 :::note
 This is a pipeline health check, not a quality judgment. It catches the failures that make a call unusable, not whether the agent sounded good.
@@ -22,9 +22,9 @@ This is a pipeline health check, not a quality judgment. It catches the failures
 
 ## Required Arguments
 
-To use the `AudioIntegrityMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*, and `content` on them so a reply with no audio can be counted.
+To use the `AudioIntegrityMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*. Each agent turn also needs its `content`, so a reply with text but no audio can be counted.
 
-With per-turn audio, stereo `audio` on the test case is also used, but only by the cut-off and silent reply parts. See [Full call audio](#call-audio) below.
+With per-turn audio, stereo `audio` on the test case is also used, but only by the cut-off and silent reply parts, and only when every turn with audio has an `Audio.start_time`. See [Full call audio](#full-call-audio) below.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -58,10 +58,10 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **TWO** optional parameters specific to the `AudioIntegrityMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to the [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to every part. The [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts use it to tell whether the caller was talking, and with full call audio only, every part uses it to find where each agent reply ends. Defaulted to `True`.
 - [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
 
-The metric doesn't take `eval_mode`. Its Abrupt Cut-off part follows the configured [voice eval mode](/docs/metrics-voice-introduction#audio-decision-model).
+The metric doesn't take `eval_mode` or `audio_decision_model`. Its [Abrupt Cut-off](/docs/metrics-abrupt-cut-off#second-check), [Audio Dropout](/docs/metrics-audio-dropout#second-check) and [Silent Reply](/docs/metrics-silent-reply#second-check) parts follow the configured [voice eval mode](/docs/metrics-voice-introduction#audio-decision-model), set with `DEEPEVAL_VOICE_EVAL_MODE`. In `"hybrid"`, each problem they find is double-checked by `HumeDecisionModel()` before it counts. Audio Loop and Audio Clipping are always deterministic.
 
 ### As a standalone
 
@@ -152,6 +152,7 @@ See [Events](#events) for what `score_breakdown` contains.
 | --- | --- |
 | `metric` | Which part raised the event |
 | `metrics` | Each part's own score and counts, or a `score` of None and a `reason` when that part had nothing to judge |
+| `dismissed_events` | How many problems the audio decision model dismissed, across all parts. Only present in `"hybrid"` mode, when it dismissed any |
 
 Each event is unchanged from the part that raised it, so its other fields are explained on that part's page.
 
@@ -224,7 +225,11 @@ Nothing else sets the score to 0. A reply with no audio is one flagged reply, co
 
 ### Full call audio
 
-Audio Loop, Audio Dropout, Audio Clipping and Silent Reply read per-turn audio, or replies cut from stereo full call audio when no turn has audio. Silent Reply also uses stereo full call audio, when the test case has it, to tell whether the caller was talking and for its `stt_model` check. Abrupt Cut-off reads stereo full call audio when the test case has it. Each cut-off it finds there counts against the agent turn that started last before the stop, so every audio turn needs an `Audio.start_time`. Without one on every turn, Abrupt Cut-off reads per-turn audio too. A cut before the test case's first agent turn is dropped, and a stop where the caller [barged in](/docs/conversation-simulator-voice-interruptions) isn't a cut-off.
+Audio Loop, Audio Dropout, Audio Clipping and Silent Reply read per-turn audio, or replies cut from stereo full call audio when no turn has audio.
+
+When the test case has both per-turn audio and stereo full call audio, the full call audio is used too. Silent Reply uses it to tell whether the caller was talking and for its `stt_model` check. Abrupt Cut-off reads its cut-offs from it, and each one counts against the agent turn that started last before the stop. A cut before the test case's first agent turn is dropped, and a stop where the caller [barged in](/docs/conversation-simulator-voice-interruptions) isn't a cut-off.
+
+This needs an `Audio.start_time` on every turn with audio. If any is missing, no part uses the full call audio, and every part reads per-turn audio only.
 
 ### Example call
 
@@ -298,12 +303,14 @@ A call where four of five agent replies have a problem, and one has two. Each ro
       question: "Does this metric call an LLM or an external speech model?",
       answer: (
         <>
-          No LLM. Every part runs locally over the audio. With full call audio and{" "}
-          <code>use_speech_detection</code> on, the cut-off part runs the small
-          Silero VAD model locally over the caller's channel, so there's no
-          token cost. With an <code>stt_model</code>, the silent reply part
-          transcribes the call around each silent reply, and the cost is added
-          to <code>evaluation_cost</code>.
+          No LLM. By default every part runs locally over the audio. With{" "}
+          <code>use_speech_detection</code> on, the small Silero VAD model runs
+          locally to hear when the caller speaks, so there's no token cost.
+          With an <code>stt_model</code>, the silent reply part transcribes the
+          call around each silent reply. In the <code>"hybrid"</code> eval
+          mode, the cut-off, dropout and silent reply parts also send each
+          problem they find to an audio decision model, at one paid request
+          per problem. Both costs are added to <code>evaluation_cost</code>.
         </>
       ),
     },

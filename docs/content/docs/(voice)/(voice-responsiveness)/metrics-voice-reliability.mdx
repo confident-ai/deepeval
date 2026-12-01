@@ -28,7 +28,7 @@ To use the `VoiceReliabilityMetric`, you'll have to provide a [`ConversationalTe
 - `content` on each turn
 - `audio` on the turns, with `Audio.start_time` set so caller turns can be timed
 - `metadata` saying how the call ended, for [Unexpected Call End](/docs/metrics-unexpected-call-end#required-arguments)
-- optionally, `audio` on the test case, a stereo recording of the whole call\*, for the [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) check
+- optionally, `audio` on the test case, a stereo recording of the whole call\*. [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) times cut-offs on it when every turn with audio has an `Audio.start_time`, and reads the turns' own clips otherwise
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
 
@@ -202,7 +202,7 @@ Issues are counted per exchange, exactly as in [Agent Responsiveness](/docs/metr
 
 Abrupt Cut-off times the [call recording](/docs/metrics-voice-introduction#full-call-audio); the other parts judge each reply on its own. Each cut counts against the agent turn that started last before it. A cut before the first agent turn, such as one in turns left out of the test case, isn't counted. With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), this needs `Audio.start_time` on every turn with audio. Without it, the call recording is ignored and every part reads the turns' own clips.
 
-A part that can't judge the call is left out of the score. If no part can, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats), as for a call with no per-turn audio.
+A part that can't judge the call is left out of the score. If no part can, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats), as for a call with no audio at all. With full call audio only, Failed Response, Silent Reply and Reprompt are left out, since they need per-turn audio, and the other parts still run.
 
 ### Critical failures
 
@@ -290,13 +290,15 @@ Run this alongside a quality metric, such as [`VoiceNaturalnessMetric`](/docs/me
         <>
           Through Reprompt, yes: when the call has a likely repeat, it asks a
           Jev decision model whether it's real, in one request per call, so
-          the score can differ between runs. Abrupt Cut-off follows the{" "}
+          the score can differ between runs. Failed Response, Silent Reply,
+          Abrupt Cut-off and Audio Dropout follow the{" "}
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
-          , so under <code>"hybrid"</code> each cut-off is also checked by an
-          audio decision model. The other parts are deterministic and run
-          locally.
+          , set with <code>DEEPEVAL_VOICE_EVAL_MODE</code>, so under{" "}
+          <code>"hybrid"</code> each problem they flag is also checked by an
+          audio decision model, at one paid request each. Otherwise the parts
+          are deterministic and run locally.
         </>
       ),
     },

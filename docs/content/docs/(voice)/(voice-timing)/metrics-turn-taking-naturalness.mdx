@@ -14,18 +14,18 @@ beta: true
   referenceless={true}
 />
 
-The turn-taking naturalness metric measures the **rhythm of the call**: how long the agent made the caller wait, whether it waited about as long each time, and whether either side talked over the other. It runs four single-issue timing metrics and returns the share of agent replies none of them flagged, between 0 and 1.
+The turn-taking naturalness metric measures the **rhythm of the call**: how long the agent made the caller wait, whether it waited about as long each time, and whether either side talked over the other. It's a composite metric: it runs four single-issue timing metrics as its parts and returns the share of agent replies none of them flagged, between 0 and 1.
 
 ## Required Arguments
 
 To use the `TurnTakingNaturalnessMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with audio on at least one of:
 
-- `audio` on the test case, a stereo recording of the whole call\*
+- `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
 - `audio` on the caller's and agent's turns, each with a `start_time`
 
 Agent turns can also carry `latency_ms`, used with per-turn audio as in [Response Latency](/docs/metrics-response-latency).
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
+\* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
 
@@ -59,9 +59,11 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **THREE** optional parameters specific to the `TurnTakingNaturalnessMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts someone as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to all four parts. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller. With per-turn audio it's also used to find the agent's speech. Passed to all four parts. Defaulted to `True`.
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. Passed to the two interruption parts, which in `"hybrid"` [double-check each interruption](/docs/metrics-agent-interruption#second-check) with an audio decision model before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode, passed to the two interruption parts. Defaulted to `HumeDecisionModel()`.
+
+The parts' limits are fixed at their defaults: a 4-second wait for Response Latency, a 2-second shift for Response Delay Consistency and 4 seconds of caller silence for Agent Interruption. To change a limit, run that metric on its own.
 
 ### As a standalone
 
@@ -78,7 +80,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Every event the four parts raise shows up in `score_breakdown`, tagged with the part that raised it. Here is what the two calls in the [example call](#example-call) return:
+Every event the four parts raise shows up in `score_breakdown`, tagged with the part that raised it. Here is the breakdown for the [example call](#example-call) below:
 
 ```python
 {
@@ -149,10 +151,10 @@ Every event the four parts raise shows up in `score_breakdown`, tagged with the 
 | Field | What it means |
 | --- | --- |
 | `metric` | Which part raised the event. The part's own page explains its other fields |
-| `metrics` | Each part's own score and counts, counted the part's own way |
+| `metrics` | Each part's score and counts, counted per agent reply, so they can differ from running the part on its own |
 | `skipped` | Everything any part couldn't time, without repeats |
 
-A part that couldn't judge the call shows `{"score": None, "reason": ...}` under `metrics`. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events).
+A part that couldn't judge the call shows `{"score": None, "reason": ...}` under `metrics`. In the example, the caller's opening line comes before any agent reply, so it isn't counted here: User Interruption shows 4 lines and 0.75, while `UserInterruptionMetric` on its own counts all 5 lines and scores 0.8. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events). With per-turn audio, events carry `turn`, the index of the turn, instead of `reply_start` or `caller_start`.
 
 `eligible_turns` is how many agent replies were judged and `turns_with_events` how many had at least one issue. The score is the share that had none.
 

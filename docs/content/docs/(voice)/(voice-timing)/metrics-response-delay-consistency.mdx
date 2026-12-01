@@ -22,12 +22,12 @@ The response delay consistency metric checks whether your voice agent **takes ab
 
 To use the `ResponseDelayConsistencyMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with audio on at least one of:
 
-- `audio` on the test case, a stereo recording of the whole call\*
+- `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
 - `audio` on the caller's and agent's turns, each with a `start_time`
 
 Agent turns can also carry `latency_ms`, used with per-turn audio the same way as in [Response Latency](/docs/metrics-response-latency).
 
-\* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
+\* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
 
@@ -62,7 +62,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **TWO** optional parameters specific to the `ResponseDelayConsistencyMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `max_shift_seconds`: an integer for how far, in seconds, a reply's wait may be from the agent's typical wait, slower or faster. Must be greater than 0. Defaulted to `2`.
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts someone as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise doesn't shorten or stretch a wait. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller and doesn't shorten or stretch a wait. With per-turn audio it's also used to find the agent's speech. Defaulted to `True`.
 
 ### As a standalone
 
@@ -79,7 +79,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each reply whose wait broke from the usual shows up in `score_breakdown`. Here is what the two calls in the [example call](#example-call) return:
+Each reply whose wait broke from the usual shows up in `score_breakdown`. Here is the breakdown for the [example call](#example-call) below:
 
 ```python
 {
@@ -111,7 +111,7 @@ Each reply whose wait broke from the usual shows up in `score_breakdown`. Here i
 | `start_time` | Where the wait begins: when the caller stopped talking |
 | `duration_seconds` | How long the wait lasted, the same as `response_delay_seconds` |
 
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. Replies that couldn't be timed are listed under `skipped` with the reason.
+Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. Replies that couldn't be timed are listed under `skipped` with the reason. With per-turn audio, events and `skipped` entries carry `turn`, the index of the agent turn, instead of `reply_start`.
 
 `eligible_turns` is how many agent replies were timed and `turns_with_events` how many broke from the usual wait. The score is the share that didn't.
 
@@ -121,7 +121,7 @@ The `ResponseDelayConsistencyMetric` score is calculated according to the follow
 
 <Equation formula="\text{Response Delay Consistency} = \frac{\text{Number of Agent Replies Close to the Typical Wait}}{\text{Total Number of Timed Agent Replies}}" />
 
-With per-turn audio instead of a call recording, the waits are measured the same way, from the speech heard inside each clip, placed on the call's clock by its `Audio.start_time`. Events name the agent turn instead of a time in the call.
+With per-turn audio instead of a call recording, the waits are measured the same way, from the speech heard inside each clip, placed on the call's clock by its `Audio.start_time`. When an agent turn has `latency_ms`, that is the wait instead. Events name the agent turn instead of a time in the call.
 
 ### Counting agent replies
 

@@ -251,9 +251,10 @@ A short call where one reply was never played and another was played as silence.
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's turns are checked. The caller's audio comes from
-          your own TTS model, so silence there is a problem with the test
-          harness, not the agent.
+          No. Only the agent's turns are checked. In a simulated call the
+          caller's audio comes from your own TTS model, and in a recorded call
+          it's the caller's own line, so silence there says nothing about the
+          agent.
         </>
       ),
     },
