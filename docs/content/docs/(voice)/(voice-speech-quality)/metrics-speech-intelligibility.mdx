@@ -52,7 +52,12 @@ metric = SpeechIntelligibilityMetric(threshold=0.7)
 evaluate(test_cases=test_cases, metrics=[metric])
 ```
 
-The `SpeechIntelligibilityMetric` takes only the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics). Its parts always run with their default limits. To change a limit, run that part on its own.
+There are **TWO** optional parameters specific to the `SpeechIntelligibilityMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
+
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. Passed to the Background Noise and Audio Dropout parts, which in `"hybrid"` [double-check each problem](/docs/metrics-voice-introduction#audio-decision-model) with an audio decision model before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode, passed to the same parts. Defaulted to `HumeDecisionModel()`.
+
+Its parts always run with their default limits. To change a limit, run that part on its own.
 
 ### As a standalone
 
@@ -221,7 +226,7 @@ A call with five agent replies: three clean, one over a noisy line, and one too 
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
-          , set with <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Background Noise
+          , set with <code>eval_mode</code> or <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Background Noise
           and Audio Dropout then have each reply they flag double-checked by
           an audio decision model, at one paid request per flagged reply.
           Loudness and Audio Clipping never call a model.

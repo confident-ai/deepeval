@@ -182,14 +182,12 @@ Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véroni
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio. For a long pause, that's the pause itself, widened to 5 seconds when it's shorter, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip. For too much silence, it's the whole reply, from that turn's own clip. It is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio. For a long pause, that's the pause itself, widened to 5 seconds when it's shorter, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip. For too much silence, it's the whole reply, from that turn's own clip, or from the reply cut from [full call audio](/docs/metrics-voice-introduction#full-call-audio) when no turn has audio. It is asked:
 
 - A long pause: "Does the speaker stop for an unnaturally long time in the middle of what they are saying?"
 - Too much silence: "Is most of this clip silence where the speaker should be talking?"
 
 If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
-
-With full call audio and no per-turn audio, there is no clip to send for too much silence, so those replies aren't double-checked and stay flagged.
 
 ### Example call
 

@@ -176,14 +176,14 @@ On real calls, the middle 90% of agent replies are spoken at 5.1 to 7.7 syllable
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric also flags replies within 1.5 syllables a second of either limit (under 5 or over 8.5 by default), since the syllable count alone can't tell those from normal speech. Each flagged reply is then double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric also flags replies within 1.5 syllables a second of either limit (under 5 or over 8.5 by default), since the syllable count alone can't tell those from normal speech. Each flagged reply is then double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, or from the reply cut from [full call audio](/docs/metrics-voice-introduction#full-call-audio) when no turn has audio, and is asked:
 
 - Too slow: "Is the speaker talking unnaturally slowly?"
 - Too fast: "Is the speaker talking unnaturally fast?"
 
 If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
 
-With full call audio and no per-turn audio, there is no clip to send, so flagged replies aren't double-checked and stay flagged, including the ones only the wider band flagged. Use per-turn audio with `hybrid`, or keep Speaking Rate in `deterministic`.
+If the model can't be reached, a reply only the wider band flagged doesn't count, and a reply outside the limits still does.
 
 ### Example call
 

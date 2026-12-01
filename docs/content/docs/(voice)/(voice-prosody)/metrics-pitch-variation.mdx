@@ -159,14 +159,12 @@ Adults reading aloud vary their pitch by about 2.2 semitones, so the default of 
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, or from the reply cut from [full call audio](/docs/metrics-voice-introduction#full-call-audio) when no turn has audio, and is asked:
 
 - Monotone: "Does the speaker sound flat and monotone, like a robot reading?"
 - Erratic: "Does the speaker's pitch swing up and down erratically, in a way that sounds unnatural?"
 
 If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
-
-With full call audio and no per-turn audio, there is no clip to send, so flagged replies aren't double-checked and stay flagged.
 
 ### Example call
 

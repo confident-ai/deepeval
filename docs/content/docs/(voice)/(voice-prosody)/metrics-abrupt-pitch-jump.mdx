@@ -170,7 +170,7 @@ In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model)
 
 > Does the speaker's voice suddenly jump to a different pitch, as if it glitched or cracked?
 
-If the model judges "no" more likely than "yes", the candidate is dismissed and doesn't count against the score. Candidates the model keeps are reported with the description "Pitch jumped abruptly" and no `pitch_hz`.
+If the model judges "no" more likely than "yes", the candidate is dismissed and doesn't count against the score. Candidates the model keeps are reported with the description "Pitch jumped abruptly" and no `pitch_hz`. If the model can't be reached, only candidates the rules above would flag still count.
 
 ### Example call
 

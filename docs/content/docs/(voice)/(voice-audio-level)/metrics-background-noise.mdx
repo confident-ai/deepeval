@@ -171,11 +171,11 @@ The default of 18 dB is 3 dB above the +15 dB speech-to-noise ratio that intelli
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from the turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, or from the reply cut from [full call audio](/docs/metrics-voice-introduction#full-call-audio) when no turn has audio, and is asked:
 
 > Is there distracting background noise behind the speaker?
 
-If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score. With only [full call audio](/docs/metrics-voice-introduction#full-call-audio) there's no turn clip to send, so noisy replies aren't double-checked and all of them count.
+If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
 
 ### Example call
 
