@@ -23,9 +23,43 @@ First things first, DeepEval exists because of everyone who opened issues, revie
 - 3669
 */}
 
+## December
+
+December's release brings major enhancements to voice metrics, introducing comprehensive tools for evaluating audio quality, timing, and responsiveness in conversational interactions. Users benefit from more granular and accurate analysis, including the ability to mark exact event locations and leverage hybrid evaluation modes with external audio decision models. Documentation has been expanded and clarified, especially around handling stereo call recordings and integrating decision models. Several bug fixes and improvements to metric precision ensure more reliable and actionable voice quality assessments.
+
+### New Feature
+
+#### v4.3.7
+- Add a comprehensive set of voice metrics to evaluate single audio issues such as audio defects, audio level, prosody, timing, and responsiveness. Users can now assess specific aspects like audio glitches, loudness consistency, pitch variation, response latency, and more, enabling detailed analysis of voice interactions. These metrics are organized for easier import and use, and include new tests for volume variance and other audio quality factors. ([#3712](https://github.com/confident-ai/deepeval/pull/3712)) {/* pr:3712 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Rolls up compound voice metrics from individual issue metrics, providing clearer aggregation and reporting of multiple voice-related issues in a single metric. Adds a new Reprompt metric to better capture scenarios where a reprompt is required. Improves the structure and clarity of voice metric results, making it easier to interpret and act on voice quality assessments. ([#3723](https://github.com/confident-ai/deepeval/pull/3723)) {/* pr:3723 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Mark the exact location or range on the call where each voice metric event occurred, and add descriptive text to each event for clearer analysis. This improves the interpretability of voice defect metrics such as abrupt cutoffs, clipping, audio dropouts, loops, dead streams, echoes, response latency, unexpected call ends, and user interruptions. ([#3737](https://github.com/confident-ai/deepeval/pull/3737)) {/* pr:3737 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Add support for a hybrid voice evaluation mode where flagged voice metric events are double-checked by an audio decision model, such as Hume. Users can now choose between deterministic (default, no model calls) and hybrid modes using the CLI or environment variable. The hybrid mode requires a Hume API key and provides an extra layer of validation for voice-related metrics. ([#3750](https://github.com/confident-ai/deepeval/pull/3750)) {/* pr:3750 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Improve voice metrics to detect and analyze speech within each turn's audio for segmented calls, providing more accurate measurement of agent responsiveness. The system now prioritizes using the provider's reply latency for timing, resulting in more precise evaluation of response times and user experience. ([#3755](https://github.com/confident-ai/deepeval/pull/3755)) {/* pr:3755 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Score per-reply voice metrics directly from a single stereo call recording, enabling more granular analysis of agent replies without requiring individual turn audio. This improves support for evaluating voice quality and defects in scenarios where only a stereo recording is available. ([#3819](https://github.com/confident-ai/deepeval/pull/3819)) {/* pr:3819 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Add hybrid evaluation mode to Audio Dropout, Dead Stream, Pauses, Silent Reply, and Failed Response voice metrics, enabling a secondary audio decision model check for improved accuracy. Each metric now supports event-specific questions and settings for eval_mode and audio_decision_model, similar to Echo. When hybrid mode is enabled, related roll-up metrics also use the audio decision model and require an API key. Deterministic mode remains the default. ([#3821](https://github.com/confident-ai/deepeval/pull/3821)) {/* pr:3821 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Add structured metric descriptors that provide detailed information about each metric, including what it measures and when to use it. Introduce helpers to combine these descriptors with required parameters and export tool definitions. Apply these improvements to the RAG metrics for clearer usage and integration. ([#3840](https://github.com/confident-ai/deepeval/pull/3840)) {/* pr:3840 */} ([Jeffrey Ip](https://github.com/penguine-ip))
+
+
+### Improvement
+
+#### v4.3.7
+- Add comprehensive documentation for voice metrics, consolidating all related information into a single location. Improve handling of calls with only full stereo recordings by assigning audio segments to turns, enabling accurate scoring even without per-turn clips. Set `record_call` to default to `True` in voice configuration, ensuring simulated calls include full recordings for better metric evaluation. Mono full call audio now logs a warning instead of being ignored. Introduce a new VoiceDiagam. ([#3769](https://github.com/confident-ai/deepeval/pull/3769)) {/* pr:3769 */} ([Kritin Vongthongsri](https://github.com/kritinv))
+- Improve the precision of voice metrics by refining the detection of abrupt cut-offs and related audio defects using a labelled set of real calls. The updated logic better distinguishes between genuine abrupt cut-offs and cases where the agent's reply was completed or resumed, reducing false positives. Adjustments to volume drift detection and audio clipping thresholds further enhance the accuracy of audio quality assessments. ([#3792](https://github.com/confident-ai/deepeval/pull/3792)) {/* pr:3792 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+- Add a Decision Models section to the Integrations tab, featuring TypeSafe AI and OpenAI Decisions. TypeSafe AI is moved from Evaluation Models, with redirects and updated links. OpenAI Decisions now has its own page, separated from the OpenAI evaluation model content. The Integrations overview includes a new Decision Models card, and all new or moved documentation pages follow the standard template for consistency. ([#3795](https://github.com/confident-ai/deepeval/pull/3795)) {/* pr:3795 */} ([Kritin Vongthongsri](https://github.com/kritinv))
+- Improve documentation for voice audio metrics to describe how scoring works when using a single stereo call recording. Clarify that metrics can operate on either per-turn audio or a stereo recording of the entire call, with agent and caller on separate channels. Add details on how agent replies are identified and scored from the stereo call audio, and update explanations for relevant metrics. ([#3820](https://github.com/confident-ai/deepeval/pull/3820)) {/* pr:3820 */} ([Yekta Kocaoğullar](https://github.com/ykocaogullar))
+
+
+### Bug Fix
+
+#### v4.3.7
+- Fix a bug where voice metrics failed to evaluate due to misinterpreting their eval_mode as a Jev mode. Voice metrics now correctly bypass Jev mode checks, ensuring that evaluate and assert_test work as expected for conversational test cases. Additional tests confirm that voice metrics are handled properly regardless of the DEEPEVAL_EVAL_MODE setting. ([#3770](https://github.com/confident-ai/deepeval/pull/3770)) {/* pr:3770 */} ([Kritin Vongthongsri](https://github.com/kritinv))
+- Fixes issues caused by renaming `call_recording_path` to `audio` in conversational test cases. Ensures that setting call recordings via `model_copy` or simulator correctly sets `voice` to True and maintains compatibility with older code using `call_recording_path`, issuing a deprecation warning. Updates documentation to reference `audio` instead of the deprecated field. ([#3771](https://github.com/confident-ai/deepeval/pull/3771)) {/* pr:3771 */} ([Kritin Vongthongsri](https://github.com/kritinv))
+
+
+
 ## November
 
-November's release focused on expanding voice simulation capabilities, introducing new connectors and more accurate turn-taking logic, as well as enhancing support for OpenAI and Anthropic models. The update brings improved classification workflows, robust error handling, and more flexible metadata and context management across APIs. Community engagement was strengthened with a new events page and improved contributor features, while documentation and testing saw significant clarity and reliability improvements. Numerous bug fixes addressed edge cases in voice, evaluation, and integration logic, resulting in a more stable and feature-rich experience for users.
+November's release brings major enhancements to both model integration and voice simulation capabilities. The new OpenAIDecisionModel enables seamless decision task workflows with OpenAI’s API, while expanded voice support introduces keypad input, new connectors, and more accurate turn-taking and interruption handling. Community engagement is strengthened with a dedicated events page and improved contributor features, alongside comprehensive documentation updates. Numerous bug fixes and performance improvements ensure greater reliability, especially in conversational evaluation, audio analysis, and classifier workflows.
 
 ### New Feature
 
@@ -97,7 +131,7 @@ November's release focused on expanding voice simulation capabilities, introduci
 
 ## October
 
-October's release focused on expanding support for audio and voice workflows, introducing new metrics for transcription accuracy and audio glitch detection, and enabling audio input across evaluation models. The handling of expectations in datasets was improved, with better import, export, and lifecycle management. Documentation saw significant enhancements in clarity, SEO, and usability, including a reorganized blog, updated guides, and a new setup wizard for streamlined onboarding. Additional improvements included more precise test run tracking, clearer error handling, and refined user journey attribution, all contributing to a more robust and user-friendly developer experience.
+October saw major enhancements to the developer tool, with a focus on audio and multimodal evaluation capabilities. The release introduced a streamlined setup wizard accessible from the command line, improved error handling for prompt size limits, and expanded support for voice input and audio-based metrics, including transcription accuracy and glitch detection. Documentation was significantly refined for clarity, organization, and SEO, while new features improved dataset management, expectation handling, and user journey tracking. These updates collectively make the tool more robust, user-friendly, and versatile for evaluating both text and audio workflows.
 
 ### New Feature
 
@@ -154,7 +188,7 @@ October's release focused on expanding support for audio and voice workflows, in
 
 ## September
 
-September's release introduces significant enhancements across API flexibility, voice simulation, and agent interoperability. Users can now update and delete golden test cases more easily, configure multiple speech providers, and record full conversation audio in simulations. The addition of agent discovery endpoints and WebRTC integration expands compatibility with AI platforms, while new storage options and improved changelog tooling streamline workflows. Privacy and trace data handling have been strengthened, and experimental support for TypeSafe AI's System One model enables advanced metric routing for early adopters.
+September's release brings significant enhancements across voice simulation, agent interoperability, and test management. Users can now attach structured metadata to personas, record stereo conversation audio, and configure advanced background noise and speech provider options. The addition of a custom WebRTC connector and agent discovery endpoints expands integration possibilities, while new metrics and experimental routing to TypeSafe AI's System One model enable more comprehensive and flexible evaluation workflows. Improvements to storage, privacy, and documentation further streamline the developer experience and ensure robust, reliable simulations.
 
 ### New Feature
 
@@ -214,7 +248,7 @@ September's release introduces significant enhancements across API flexibility, 
 
 ## August
 
-August brought significant improvements to the developer tool, focusing on enhanced evaluation workflows, expanded TypeScript support, and better onboarding experiences. Key metrics were updated to align with standard scoring conventions, and new features such as voice conversation simulations and component-level evaluations were introduced. The release also addressed numerous usability and reliability issues, including improved authentication options, more robust trace handling, and clearer documentation. These updates collectively provide users with greater flexibility, accuracy, and control in building and evaluating AI applications.
+August brought significant improvements to the developer tool, focusing on enhanced evaluation workflows, expanded TypeScript support, and greater flexibility in authentication and data management. Key metrics were updated to align with standard scoring conventions, and new features such as voice conversation simulation and component-level evaluations were introduced. The onboarding experience was streamlined with a setup wizard and dynamic server-driven questionnaires, while numerous bug fixes and documentation updates improved reliability and clarity. These updates collectively provide a more robust, user-friendly, and extensible platform for evaluating and developing AI applications.
 
 ### Breaking Change
 
@@ -340,7 +374,7 @@ July's release focused on enhancing reliability, safety, and evaluation capabili
 
 ## June
 
-June's release brings major enhancements to both Python and TypeScript interfaces, expanding support for new evaluation models, including Gemini 3 and Claude Opus 4-8, with improved multimodal and structured output capabilities. The update introduces dataset versioning, comprehensive token and cost tracking, and more flexible context generation across multiple files, enabling richer evaluation scenarios and better reproducibility. Governance checks and official baseline designation are now available in the CLI, while numerous documentation improvements and bug fixes ensure a smoother user experience and more reliable integrations. Project organization and test workflows have also been overha
+June saw major enhancements to the developer tool, with expanded support for new evaluation models including Gemini 3 and Claude Opus 4-8, as well as improved multimodal and structured output capabilities. The release introduced dataset versioning, more flexible context generation across multiple files, and comprehensive token and cost tracking for evaluations. The TypeScript SDK and CLI gained new features for governance checks and metric support, while project organization and documentation were significantly improved for clarity and maintainability. Numerous bug fixes addressed issues in integrations, cost calculations, and metric reliability, ensuring a smoother and more robust user and,
 
 ### New Feature
 
@@ -410,7 +444,7 @@ June's release brings major enhancements to both Python and TypeScript interface
 
 ## May
 
-May's release brings significant enhancements to multimodal tracing, enabling seamless analysis of workflows involving images and PDFs. The conversation simulator now supports flexible simulation graphs, offering advanced control over conversation flows and improved extensibility. Integrations have expanded to include Google ADK and Strands, with robust OpenTelemetry-based tracing and comprehensive documentation updates. Prompt optimization algorithms have been streamlined for efficiency, and new features such as a CLI trace inspector and improved evaluation reporting enhance usability. Numerous fixes and test improvements ensure greater reliability, traceability, and performance across the
+May's release brings significant enhancements to multimodal tracing, enabling seamless analysis of workflows involving images and PDFs. The conversation simulator now supports flexible simulation graphs, offering advanced control over conversation flows and improved extensibility. Integrations have expanded to include Google ADK and Strands, with robust OpenTelemetry-based tracing and comprehensive documentation updates. Prompt optimization algorithms have been streamlined for efficiency, and new features like the CLI inspect command and improved evaluation reporting enhance usability. Numerous fixes and expanded test coverage ensure greater reliability, while support for Apple Silicon and a
 
 ### New Feature
 
@@ -464,7 +498,7 @@ May's release brings significant enhancements to multimodal tracing, enabling se
 
 ## April
 
-April's release focused on streamlining configuration and improving model support, with legacy options removed and new features added for both OpenAI and Anthropic models, including multimodal and structured output capabilities. The documentation site was overhauled for better usability, and tracing was enhanced with new guides, expanded metadata, and improved integration across workflows. The release also introduced a powerful `generate` CLI for synthetic goldens, prompt branch management, and a skills-compatible `deepeval` integration, while addressing numerous bugs and refining test infrastructure for more reliable and insightful evaluation.
+April's release focused on streamlining configuration and improving model support, with legacy options removed and new features added for both OpenAI and Anthropic models, including multimodal and structured output capabilities. The documentation site was overhauled for better usability, and tracing was enhanced with new guides, expanded metadata, and improved integration across workflows. The release also introduced a powerful `generate` CLI command for synthetic goldens, prompt branch management, and a skills-compatible `deepeval` integration. Numerous bug fixes addressed issues in tracing, schema handling, and CSV round-tripping, while CI and test coverage were expanded to ensure greater,
 
 ### Breaking Change
 
@@ -542,7 +576,7 @@ April's release focused on streamlining configuration and improving model suppor
 
 ## March
 
-March brought major improvements to observability and integration, with AgentCore and OpenInference now supporting robust OpenTelemetry instrumentation, span classification, and trace export via OTLP. Enhanced configuration options and clearer error handling make it easier to connect with a variety of providers, including Amazon Bedrock and Azure OpenAI, while new documentation and test coverage help users adopt these features confidently. Numerous bug fixes address trace reliability, async evaluation, memory leaks, and provider-specific quirks, resulting in more stable and accurate metrics across diverse workflows. Code formatting and validation improvements further streamline development,,
+March brought major improvements to observability and integration, with AgentCore and OpenInference now supporting robust OpenTelemetry instrumentation, span classification, and trace export via OTLP. Enhanced configuration options and clearer error handling make it easier to connect with a variety of providers and backends, including improved support for Amazon Bedrock and Azure OpenAI. Numerous bug fixes addressed trace reliability, async evaluation, memory leaks, and test case management, resulting in more stable and accurate metrics across workflows. Documentation updates and code formatting refinements round out a release focused on reliability, extensibility, and developer experience.
 
 ### New Feature
 
@@ -600,7 +634,7 @@ March brought major improvements to observability and integration, with AgentCor
 
 ## February
 
-February's release focused on enhancing tool and prompt support, with improvements to schema handling and prompt versioning that make it easier to manage and call tools programmatically. Dependency management was streamlined by removing unnecessary packages and improving compatibility across platforms. Several bug fixes addressed issues in tracing, prompt metadata, and documentation, while new features like AU data region support and more robust Windows cleanup further improved usability and reliability. Overall, this month brought greater consistency, flexibility, and stability to the developer experience.
+February's release focused on enhancing tool and prompt support, with improvements to schema handling and prompt versioning that make it easier to manage and call tools programmatically. Dependency management was streamlined by removing unnecessary packages and improving compatibility across platforms. Several bug fixes addressed issues in tracing, prompt metadata, and documentation, while new features like AU data region support and more robust Windows cleanup further broadened the tool's usability. Overall, this update delivers a more reliable and flexible experience for developers working with prompts, tools, and integrations.
 
 ### New Feature
 
@@ -657,7 +691,7 @@ February's release focused on enhancing tool and prompt support, with improvemen
 
 ## January
 
-January saw major improvements in model integration, authentication, and developer experience. The release introduced OpenRouter support with flexible model APIs, enhanced Azure OpenAI authentication, and explicit control over Vertex AI and Gemini clients. Changelog generation and documentation were overhauled for clarity and consistency, while tracing and metric collection became more robust across LangChain, LangGraph, and Pydantic AI integrations. Numerous bug fixes addressed edge cases in evaluation, tracing, and API routing, resulting in a more reliable and user-friendly toolset.
+January saw major improvements in model integration, authentication, and developer experience. The release introduced OpenRouter support with flexible model APIs, enhanced Azure OpenAI authentication, and explicit control over Vertex AI and Gemini clients. Changelog generation and documentation were overhauled for clarity and consistency, while tracing and metric integrations with LangChain, LangGraph, and Pydantic AI became more robust and deterministic. Numerous bug fixes addressed edge cases in evaluation, tracing, and API routing, resulting in a more reliable and user-friendly toolset.
 
 ### New Feature
 
