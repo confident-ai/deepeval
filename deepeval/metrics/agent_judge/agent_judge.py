@@ -1,5 +1,11 @@
-"""Agent-as-a-judge: an AI agent with tools judges a test case against
-criteria you write.
+"""Agent-as-a-judge: you say in plain words what you want evaluated, and an
+AI agent works out how to evaluate it.
+
+It is a higher-level way to evaluate than picking metrics yourself: the
+prompt can be as short as "evaluate whether retrieval is good enough", and
+the judge agent decides which parts of the test case to inspect and which
+deepeval evaluators to run, using the descriptions in
+``deepeval.semantic_layer.evaluator``.
 
 One class judges every kind of test case. It looks at what it was given and
 judges it accordingly: a conversation (``ConversationalTestCase``), an AI
@@ -74,14 +80,14 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     # single-turn test case is judged on its fields.
     requires_trace = True
     evaluator_info = EvaluatorInfo(
-        summary="Measures how well a test case meets criteria you write, by having an AI agent investigate it with tools over several steps before it gives a verdict. It judges whatever it is given: an AI agent's trace, a conversation, or a single input and output.",
+        summary="Measures whatever you describe in a plain-language prompt, such as whether retrieval is good enough, by having an AI agent decide how to evaluate it: which parts of the test case to inspect and which deepeval evaluators to run, before it gives a verdict. It judges whatever it is given: an AI agent's trace, a conversation, or a single input and output.",
         use_when=[
-            "Checking the criteria takes investigation a single read cannot do, such as following a long trace step by step or cross-checking several turns against each other.",
-            "You want one judge for traces, conversations and single turns alike, against your own criteria.",
+            "You can say what you want evaluated but not which evaluators, fields or settings would check it.",
+            "The check needs investigation a single read cannot do, such as following a long trace step by step or combining several evaluators' results.",
         ],
         avoid_when=[
-            "One LLM judgment is enough; use g_eval for a single turn or trace, or conversational_g_eval for a conversation. Both are cheaper and faster.",
-            "A built-in evaluator already covers what you want to check, such as task_completion or tool_correctness.",
+            "You already know which evaluator checks what you want, such as faithfulness or task_completion; use it directly, which is cheaper and repeatable.",
+            "You have exact criteria and one LLM judgment is enough; use g_eval for a single turn or trace, or conversational_g_eval for a conversation.",
         ],
         concern=EvaluatorConcern.GENERAL_PURPOSE,
         targets=[
@@ -90,13 +96,13 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             EvaluatorTarget.SINGLE_TURN,
         ],
         eval_modes=[EvaluatorEvalMode.LLM],
-        score_meaning="1 means the judge agent found the test case fully meets your criteria; 0 means it does not meet them at all.",
+        score_meaning="1 means the judge agent found the test case fully meets what the prompt asks for; 0 means it does not meet it at all.",
     )
 
     def __init__(
         self,
         name: str,
-        criteria: str,
+        prompt: str,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
         threshold: float = 0.5,
         max_steps: int = 10,
@@ -106,13 +112,13 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         verbose_mode: bool = False,
         flaky: bool = False,
     ):
-        if not criteria or not criteria.strip():
-            raise ValueError("criteria cannot be empty.")
+        if not prompt or not prompt.strip():
+            raise ValueError("prompt cannot be empty.")
         if max_steps < 1:
             raise ValueError("max_steps must be at least 1.")
 
         self.name = name
-        self.criteria = criteria
+        self.prompt = prompt
         self.model, self.using_native_model = initialize_model(model)
         self.evaluation_model = self.model.get_model_name()
         self.threshold = 1 if strict_mode else threshold
@@ -203,10 +209,11 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     def _build_tools(
         self, test_case: AnyTestCase, target: EvaluatorTarget
     ) -> List[JudgeTool]:
-        """Build the tools the judge agent can call to inspect what it is
-        judging: the test case fields for a single turn, the turns for a
-        conversation, the spans for a trace. Makes no model calls. Returns
-        the tools."""
+        """Build the tools the judge agent can call: ones that inspect what
+        it is judging (the test case fields for a single turn, the turns for
+        a conversation, the spans for a trace), and ones that run deepeval
+        evaluators it picks from their `evaluator_info` descriptions. Makes
+        no model calls. Returns the tools."""
         raise NotImplementedError
 
     def _run_agent(
@@ -215,11 +222,14 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         target: EvaluatorTarget,
         tools: List[JudgeTool],
     ) -> AgentJudgeRun:
-        """Run the judge agent loop against `self.criteria`: each step the
-        model either calls one of `tools` or gives its final verdict, for at
-        most `self.max_steps` steps. `target` says what kind of test case it
-        is judging. Returns the verdict, a log line per step, and the cost
-        of every model call (empty for non-native models)."""
+        """Run the judge agent loop on `self.prompt`: the agent decides how
+        to evaluate what the prompt asks for, and each step either calls one
+        of `tools` (inspecting the test case or running an evaluator) or
+        gives its final verdict, for at most `self.max_steps` steps.
+        `target` says what kind of test case it is judging. Returns the
+        verdict, a log line per step, and the cost of every model call,
+        including calls made by evaluators it ran (empty for non-native
+        models)."""
         raise NotImplementedError
 
     async def _a_run_agent(
@@ -310,7 +320,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         return construct_verbose_logs(
             self,
             steps=[
-                f"Criteria:\n{self.criteria}",
+                f"Prompt:\n{self.prompt}",
                 f"Judging: {self.target.value if self.target else None}",
                 f"Tools:\n{prettify_list([t.name for t in tools])}",
                 f"Agent Steps:\n{prettify_list(run.steps)}",
