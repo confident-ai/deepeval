@@ -26,7 +26,7 @@ from deepeval.cli.main import app
 from deepeval.config.settings import Settings
 
 GITHUB_URL = "https://github.com/acme/support-bot.git"
-BRANCH = "deepeval/link-ci"
+BRANCH = link_ci_command_module.DEFAULT_BRANCH_NAME
 
 runner = CliRunner()
 
@@ -129,7 +129,7 @@ def test_pushes_a_branch_with_the_workflow_and_the_uncommitted_test_file_and_lea
     assert len(_git(repo.work, "worktree", "list").splitlines()) == 1
 
     assert (
-        "https://github.com/acme/support-bot/compare/main...deepeval/link-ci?expand=1"
+        f"https://github.com/acme/support-bot/compare/main...{BRANCH}?expand=1"
         in result.output
     )
     assert "Add CONFIDENT_API_KEY, OPENAI_API_KEY as repository secrets" in (

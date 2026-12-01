@@ -411,7 +411,7 @@ deepeval link-ci
 
 It reuses the path and options of your last `deepeval test run` there, or you can pass a path: `deepeval link-ci tests/`. Then it:
 
-1. Opens a pull request from a `deepeval/link-ci` branch that adds `.github/workflows/deepeval.yml`. The workflow runs on every pull request and every push to your default branch, installs your dependencies the way your project does (`uv`, Poetry, `requirements.txt`, or plain `pip`), and runs the same `deepeval test run` command. If your test file isn't on the default branch yet, it offers to add it to the pull request.
+1. Opens a pull request from a `deepeval/link-ci-cd` branch that adds `.github/workflows/deepeval.yml`. The workflow runs on every pull request and every push to your default branch, installs your dependencies the way your project does (`uv`, Poetry, `requirements.txt`, or plain `pip`), and runs the same `deepeval test run` command. If your test file isn't on the default branch yet, it offers to add it to the pull request.
 2. Sets `CONFIDENT_API_KEY` and the LLM judge keys you have set locally (such as `OPENAI_API_KEY`) as repository secrets, after asking. This needs the [GitHub CLI](https://cli.github.com), logged in. Without it, `deepeval link-ci` prints the compare link for the pull request and the secrets to add yourself.
 
 Everything runs with your own `git` and `gh` login, and your working tree and current branch are left as they are. No GitHub token is sent to Confident AI. Pass `--yes` to accept every prompt, or `--branch` to open the pull request from a different branch.
