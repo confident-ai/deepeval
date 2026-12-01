@@ -28,6 +28,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -59,6 +60,7 @@ class AnswerRelevancyMetric(BaseMetric):
             "You are judging the retrieved chunks, not the answer; use contextual_relevancy.",
         ],
         category=EvaluatorCategory.RAG,
+        targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

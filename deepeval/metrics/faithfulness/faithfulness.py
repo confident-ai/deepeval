@@ -7,6 +7,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.utils import (
     get_or_create_event_loop,
@@ -85,6 +86,7 @@ class FaithfulnessMetric(BaseMetric):
             "You are judging whether the right documents were retrieved; use contextual_precision, contextual_recall or contextual_relevancy.",
         ],
         category=EvaluatorCategory.RAG,
+        targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

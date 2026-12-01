@@ -2,7 +2,7 @@
 
 An evaluator is a metric (returns a score) or a classifier (returns a label).
 Each evaluator class sets ``evaluator_info``. Facts the class already holds
-(score vs label, required test case fields, labels, whether it needs a trace)
+(score vs label, required test case fields, labels)
 are read from the class by ``describe_evaluator`` instead of being repeated.
 """
 
@@ -49,6 +49,21 @@ _CLASSIFIER_EVAL_MODES: FrozenSet[EvaluatorEvalMode] = frozenset(
 )
 
 
+class EvaluatorTarget(str, Enum):
+    """What an evaluator judges."""
+
+    SINGLE_TURN = "single_turn"
+    MULTI_TURN = "multi_turn"
+    TRAJECTORY = "trajectory"
+
+
+TARGET_DESCRIPTIONS: Dict[EvaluatorTarget, str] = {
+    EvaluatorTarget.SINGLE_TURN: "One input and its output.",
+    EvaluatorTarget.MULTI_TURN: "A whole conversation.",
+    EvaluatorTarget.TRAJECTORY: "An AI agent's full trace: its steps, tool calls and reasoning.",
+}
+
+
 class EvaluatorCategory(str, Enum):
     # Mirrors the metric and classifier groups in the docs sidebar.
     AGENTIC = "agentic"
@@ -83,6 +98,11 @@ class EvaluatorInfo(BaseModel):
         description="Situations where it is not, naming the evaluator to use instead.",
     )
     category: EvaluatorCategory
+    targets: Optional[List[EvaluatorTarget]] = Field(
+        default=None,
+        min_length=1,
+        description="What it judges. Required for metrics; classifiers judge any target, so they leave it unset.",
+    )
     eval_modes: List[EvaluatorEvalMode] = Field(
         min_length=1,
         description="The eval modes it supports, default first.",
@@ -112,11 +132,9 @@ class EvaluatorDescription(BaseModel):
     class_name: str
     output: EvaluatorOutput
     info: EvaluatorInfo
-    single_turn: bool
-    multi_turn: bool
+    targets: List[EvaluatorTarget]
     required_params: List[str]
     reference_based: bool
-    requires_trace: bool
     labels: Optional[List[LabelDescription]] = None
 
 
@@ -128,9 +146,39 @@ def _tool_name(class_name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", stem).lower()
 
 
+def _check_targets(
+    evaluator_class: Type, info: "EvaluatorInfo", is_classifier: bool
+) -> List[EvaluatorTarget]:
+    """``info.targets``, checked against what the class itself says."""
+    from deepeval.metrics.base_metric import BaseConversationalMetric
+
+    name = evaluator_class.__name__
+    if is_classifier:
+        if info.targets is not None:
+            raise ValueError(
+                f"{name}: classifiers judge any target; leave targets unset."
+            )
+        return list(EvaluatorTarget)
+    if info.targets is None:
+        raise ValueError(f"{name}: metrics need targets.")
+
+    if issubclass(evaluator_class, BaseConversationalMetric):
+        expected = EvaluatorTarget.MULTI_TURN
+    # Some metrics make requires_trace a property of the instance; only a
+    # plain class-level flag can be read without building one.
+    elif getattr(evaluator_class, "requires_trace", False) is True:
+        expected = EvaluatorTarget.TRAJECTORY
+    else:
+        expected = EvaluatorTarget.SINGLE_TURN
+    if info.targets != [expected]:
+        raise ValueError(
+            f"{name}: targets should be [{expected.value}] for this class."
+        )
+    return list(info.targets)
+
+
 def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
     from deepeval.classifiers.base_classifier import BaseClassifier
-    from deepeval.metrics.base_metric import BaseConversationalMetric
 
     info: Optional[EvaluatorInfo] = getattr(
         evaluator_class, "evaluator_info", None
@@ -177,25 +225,16 @@ def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
             for l in default_labels
         ]
 
-    # Classifiers label single-turn test cases and conversations alike.
-    multi_turn = is_classifier or issubclass(
-        evaluator_class, BaseConversationalMetric
-    )
-    single_turn = is_classifier or not multi_turn
+    targets = _check_targets(evaluator_class, info, is_classifier)
 
     return EvaluatorDescription(
         name=_tool_name(evaluator_class.__name__),
         class_name=evaluator_class.__name__,
         output=output,
         info=info,
-        single_turn=single_turn,
-        multi_turn=multi_turn,
+        targets=targets,
         required_params=required,
         reference_based=bool(_REFERENCE_PARAMS & set(required)),
-        # Some evaluators make this a property of the instance; only a plain
-        # class-level flag can be read without building one.
-        requires_trace=getattr(evaluator_class, "requires_trace", False)
-        is True,
         labels=labels,
     )
 
@@ -238,9 +277,9 @@ _CLASSIFIER_FIELDS = [
 def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
     """A single-turn tool definition (name, description, input_schema)."""
     d = describe_evaluator(evaluator_class)
-    if not d.single_turn or d.requires_trace:
+    if EvaluatorTarget.SINGLE_TURN not in d.targets:
         raise NotImplementedError(
-            f"{d.class_name}: only single-turn, trace-free evaluators are supported."
+            f"{d.class_name}: only single-turn evaluators are supported."
         )
 
     lines = [d.info.summary, "", "Use when:"]
@@ -256,6 +295,11 @@ def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
     else:
         lines += ["", "Returns one of these labels:"]
         lines += [f"- {l.name}: {l.description}" for l in d.labels]
+
+    # The tool takes one input and its output, so that is what it evaluates
+    # even when the evaluator could also judge a conversation or trace.
+    single = EvaluatorTarget.SINGLE_TURN
+    lines += ["", f"Evaluates: {single.value}: {TARGET_DESCRIPTIONS[single]}"]
 
     lines += ["", "Eval modes (the first is the default):"]
     lines += [

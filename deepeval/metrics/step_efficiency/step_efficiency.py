@@ -25,6 +25,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -60,6 +61,7 @@ class StepEfficiencyMetric(BaseMetric):
             "You want to know whether the task was completed at all; use task_completion.",
         ],
         category=EvaluatorCategory.AGENTIC,
+        targets=[EvaluatorTarget.TRAJECTORY],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

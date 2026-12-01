@@ -29,6 +29,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -67,6 +68,7 @@ class TaskCompletionMetric(BaseMetric):
             "You want to check the tools it called against a list of expected tools; use tool_correctness.",
         ],
         category=EvaluatorCategory.AGENTIC,
+        targets=[EvaluatorTarget.TRAJECTORY],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

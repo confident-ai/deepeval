@@ -29,6 +29,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -66,6 +67,7 @@ class ArgumentCorrectnessMetric(BaseMetric):
             "You have the expected tool calls and want an exact comparison; use tool_correctness.",
         ],
         category=EvaluatorCategory.AGENTIC,
+        targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

@@ -34,6 +34,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -105,6 +106,7 @@ class ContextualRelevancyMetric(BaseMetric):
             "You are judging the generated answer; use answer_relevancy or faithfulness.",
         ],
         category=EvaluatorCategory.RAG,
+        targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

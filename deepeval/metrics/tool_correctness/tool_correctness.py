@@ -29,6 +29,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.metrics.tool_correctness.schema import ToolSelectionScore
 from deepeval.templates import make_template_class
@@ -62,6 +63,7 @@ class ToolCorrectnessMetric(BaseMetric):
             "You have no expected_tools; use argument_correctness for the arguments or task_completion for the outcome.",
         ],
         category=EvaluatorCategory.AGENTIC,
+        targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

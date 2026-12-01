@@ -32,6 +32,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.retrieval_context_display import id_retrieval_context
@@ -78,6 +79,7 @@ class ContextualPrecisionMetric(BaseMetric):
             "You care whether everything needed was retrieved, not its order; use contextual_recall.",
         ],
         category=EvaluatorCategory.RAG,
+        targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

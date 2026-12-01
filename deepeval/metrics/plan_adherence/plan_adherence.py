@@ -29,6 +29,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorCategory,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -69,6 +70,7 @@ class PlanAdherenceMetric(BaseMetric):
             "The agent does not state a plan, so it scores 1 by default; use task_completion or step_efficiency.",
         ],
         category=EvaluatorCategory.AGENTIC,
+        targets=[EvaluatorTarget.TRAJECTORY],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,
