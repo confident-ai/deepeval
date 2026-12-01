@@ -203,15 +203,23 @@ def _check_targets(
     targets = list(info.targets)
     if len(set(targets)) != len(targets):
         raise ValueError(f"{name}: targets repeat.")
-    if issubclass(evaluator_class, BaseConversationalMetric):
+    from deepeval.metrics.base_metric import BaseMetric
+
+    conversational = issubclass(evaluator_class, BaseConversationalMetric)
+    single = issubclass(evaluator_class, BaseMetric)
+    if EvaluatorTarget.MULTI_TURN in targets and not conversational:
+        raise ValueError(
+            f"{name}: only conversational metrics target multi_turn."
+        )
+    if not single:
         if targets != [EvaluatorTarget.MULTI_TURN]:
             raise ValueError(
                 f"{name}: conversational metrics target multi_turn only."
             )
         return targets
-    if EvaluatorTarget.MULTI_TURN in targets:
+    if conversational and EvaluatorTarget.MULTI_TURN not in targets:
         raise ValueError(
-            f"{name}: only conversational metrics target multi_turn."
+            f"{name}: a metric on both bases must target multi_turn too."
         )
     # The trace is attached only to metrics that set requires_trace. Some
     # metrics make it a property of the instance, which cannot be read
