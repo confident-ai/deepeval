@@ -115,9 +115,9 @@ class FaithfulnessMetric(BaseMetric):
         verbose_mode: bool = False,
         truths_extraction_limit: Optional[int] = None,
         penalize_ambiguous_claims: bool = False,
-        no_claims_score: float = 1.0,
         flaky: bool = False,
         evaluation_template: Type[FaithfulnessTemplate] = FaithfulnessTemplate,
+        no_claims_score: float = 1.0,
     ):
         self.threshold = 1 if strict_mode else threshold
         self.eval_mode = resolve_eval_mode(eval_mode)

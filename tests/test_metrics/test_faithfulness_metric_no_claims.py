@@ -75,10 +75,16 @@ def _test_case() -> LLMTestCase:
     )
 
 
+def _metric(**kwargs):
+    # eval_mode is pinned so a DEEPEVAL_EVAL_MODE set in the environment
+    # can't route these offline tests to a live model.
+    return FaithfulnessMetric(eval_mode="llm", **kwargs)
+
+
 @pytest.mark.parametrize("async_mode", [False, True])
 def test_no_claims_reason_says_nothing_was_checked(async_mode):
     model = _StubLLM(claims=[])
-    metric = FaithfulnessMetric(model=model, async_mode=async_mode)
+    metric = _metric(model=model, async_mode=async_mode)
     metric.measure(_test_case())
 
     assert metric.score == 1.0
@@ -87,7 +93,7 @@ def test_no_claims_reason_says_nothing_was_checked(async_mode):
 
 
 def test_no_claims_score_is_configurable():
-    metric = FaithfulnessMetric(
+    metric = _metric(
         model=_StubLLM(claims=[]), async_mode=False, no_claims_score=0.0
     )
     metric.measure(_test_case())
@@ -98,7 +104,7 @@ def test_no_claims_score_is_configurable():
 
 
 def test_no_claims_score_async():
-    metric = FaithfulnessMetric(model=_StubLLM(claims=[]), no_claims_score=0.0)
+    metric = _metric(model=_StubLLM(claims=[]), no_claims_score=0.0)
     asyncio.run(metric.a_measure(_test_case(), _show_indicator=False))
 
     assert metric.score == 0.0
@@ -107,18 +113,14 @@ def test_no_claims_score_async():
 
 def test_no_claims_score_does_not_touch_checked_claims():
     model = _StubLLM(claims=["Refunds last 90 days."])
-    metric = FaithfulnessMetric(
-        model=model, async_mode=False, no_claims_score=0.0
-    )
+    metric = _metric(model=model, async_mode=False, no_claims_score=0.0)
     metric.measure(_test_case())
 
     assert metric.score == 0.0
     assert metric.reason == "written by the judge"
 
     model = _StubLLM(claims=["Refunds last 90 days."])
-    metric = FaithfulnessMetric(
-        model=model, async_mode=False, no_claims_score=1.0
-    )
+    metric = _metric(model=model, async_mode=False, no_claims_score=1.0)
     metric.measure(_test_case())
 
     assert metric.score == 0.0
@@ -127,4 +129,43 @@ def test_no_claims_score_does_not_touch_checked_claims():
 @pytest.mark.parametrize("bad", [-0.1, 1.5])
 def test_no_claims_score_must_be_a_score(bad):
     with pytest.raises(ValueError, match="no_claims_score"):
-        FaithfulnessMetric(model=_StubLLM(claims=[]), no_claims_score=bad)
+        _metric(model=_StubLLM(claims=[]), no_claims_score=bad)
+
+
+def test_positional_arguments_keep_their_meaning():
+    metric = FaithfulnessMetric(
+        0.5,
+        _StubLLM(claims=[]),
+        None,
+        "llm",
+        True,
+        False,
+        False,
+        False,
+        None,
+        False,
+        True,
+    )
+    assert metric.flaky is True
+    assert metric.no_claims_score == 1.0
+
+
+def test_cache_tells_no_claims_scores_apart():
+    from deepeval.test_run.cache import Cache, MetricConfiguration
+
+    cached = Cache.create_metric_configuration(
+        _metric(model=_StubLLM(claims=[]))
+    )
+    assert Cache.same_metric_configs(_metric(model=_StubLLM(claims=[])), cached)
+    assert not Cache.same_metric_configs(
+        _metric(model=_StubLLM(claims=[]), no_claims_score=0.0), cached
+    )
+    # An entry cached before the setting existed was scored with 1.0.
+    older = MetricConfiguration(
+        **cached.model_dump(exclude={"no_claims_score"})
+    )
+    assert older.no_claims_score is None
+    assert Cache.same_metric_configs(_metric(model=_StubLLM(claims=[])), older)
+    assert not Cache.same_metric_configs(
+        _metric(model=_StubLLM(claims=[]), no_claims_score=0.0), older
+    )
