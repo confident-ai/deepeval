@@ -28,7 +28,7 @@ from deepeval.test_case import (
     RetrievedContextData,
 )
 from deepeval.metrics import BaseMetric
-from deepeval.metrics.metric_info import MetricCategory, MetricInfo
+from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -63,7 +63,7 @@ class ContextualPrecisionMetric(BaseMetric):
         SingleTurnParams.RETRIEVAL_CONTEXT,
         SingleTurnParams.EXPECTED_OUTPUT,
     ]
-    metric_info = MetricInfo(
+    evaluator_info = EvaluatorInfo(
         summary="Measures whether the retrieval_context nodes relevant to the input are ranked above irrelevant ones, using the expected_output to judge relevance.",
         use_when=[
             "Evaluating the ranking of a retriever or re-ranker.",
@@ -73,7 +73,7 @@ class ContextualPrecisionMetric(BaseMetric):
             "You have no expected_output; use contextual_relevancy.",
             "You care whether everything needed was retrieved, not its order; use contextual_recall.",
         ],
-        category=MetricCategory.RAG,
+        category=EvaluatorCategory.RAG,
         uses_llm=True,
         score_meaning="1 means every relevant node is ranked above every irrelevant one; lower scores mean relevant nodes sit further down.",
     )

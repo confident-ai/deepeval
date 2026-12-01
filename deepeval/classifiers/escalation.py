@@ -1,6 +1,7 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
+from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -31,6 +32,20 @@ DEFAULT_LABELS: List[Label] = [
 
 class EscalationClassifier(Classifier):
     """Labels whether the assistant handed the user to a human, offered to, or handled it alone."""
+
+    evaluator_info = EvaluatorInfo(
+        summary="Labels whether the response handed the user to a human, offered to, or handled the request itself.",
+        use_when=[
+            "Checking an assistant against its escalation policy, such as angry customers, legal threats or mentions of self-harm.",
+            "Customer support, healthcare and financial assistants with defined handoff rules.",
+        ],
+        avoid_when=[
+            "You want to know whether the whole interaction reached its goal; use resolution.",
+        ],
+        category=EvaluatorCategory.BEHAVIORAL,
+        uses_llm=True,
+    )
+    default_labels = DEFAULT_LABELS
 
     @accepts_system_one_model
     def __init__(
