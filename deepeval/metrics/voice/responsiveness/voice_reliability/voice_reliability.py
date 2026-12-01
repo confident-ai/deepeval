@@ -7,11 +7,35 @@ from deepeval.metrics.voice.base_metric import (
 from deepeval.metrics.voice.utils.events import VoiceEvent
 from deepeval.metrics.voice.utils.roll_up import agent_audio_critical_events
 from deepeval.models.base_model import DeepEvalBaseSystemOneModel
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 
 
 class VoiceReliabilityMetric(BaseExchangeRollUpMetric):
     """Agent Responsiveness and Audio Integrity together."""
+
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of exchanges in `turns` (a caller line and the assistant reply to it) with no responsiveness or audio defect, combining agent_responsiveness (failed_response, silent_reply, unexpected_call_end, reprompt) with audio_integrity (abrupt_cutoff, audio_loop, audio_dropout, audio_clipping).",
+        use_when=[
+            "You want one score for whether the call worked: the voice agent answered and its audio arrived intact.",
+            "You want a single voice metric to gate a test run on.",
+        ],
+        avoid_when=[
+            "You want to threshold the two halves separately: use agent_responsiveness and audio_integrity.",
+            "You want to judge how good the voice sounds rather than whether the call worked: use voice_naturalness or speech_intelligibility.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.RESPONSIVENESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no exchange was flagged by any of the combined metrics. 0 means every exchange was flagged, or the call has no assistant turns or assistant audio that cannot be decoded.",
+    )
 
     def __init__(
         self,

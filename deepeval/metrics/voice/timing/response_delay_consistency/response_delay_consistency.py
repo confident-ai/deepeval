@@ -13,9 +13,33 @@ from deepeval.metrics.voice.utils.defects import (
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import RANGE, VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class ResponseDelayConsistencyMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how steady the agent's reply delay is, as the share of agent replies whose wait after the caller stopped is within max_shift_seconds (2 by default) of the call's median wait.",
+        use_when=[
+            "Detecting replies that come much slower or faster than the agent's usual delay on the same call.",
+            "Checking that the agent applies its end-of-turn timeout evenly through a call with several timed replies.",
+        ],
+        avoid_when=[
+            "You are checking replies against a fixed time limit rather than against each other; use response_latency.",
+            "You want one score for all turn-taking problems; use turn_taking_naturalness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.TIMING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means every reply's delay was close to the call's typical delay; 0 means every reply was off by more than the limit.",
+    )
+
     # A reply 2 s slower or faster than usual is as noticeable as a long
     # wait.
     def __init__(

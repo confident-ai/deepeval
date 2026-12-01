@@ -3,6 +3,13 @@ import asyncio
 import itertools
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -68,6 +75,26 @@ class TurnContextualPrecisionMetric(BaseConversationalMetric):
         MultiTurnParams.RETRIEVAL_CONTEXT,
         MultiTurnParams.EXPECTED_OUTCOME,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the `retrieval_context` nodes useful for reaching the `expected_outcome` are ranked above the irrelevant ones in each interaction in `turns`, averaged over the conversation.",
+        use_when=[
+            "You are tuning the reranker or ordering of a RAG chatbot's retriever across a conversation.",
+            "Your test case has an `expected_outcome` and a `retrieval_context` on the assistant turns.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use contextual_precision.",
+            "You have no `expected_outcome`; use turn_contextual_relevancy.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the relevant nodes were ranked above the irrelevant ones in every interaction; 0 means the relevant nodes were ranked last or none were retrieved.",
+    )
 
     def __init__(
         self,

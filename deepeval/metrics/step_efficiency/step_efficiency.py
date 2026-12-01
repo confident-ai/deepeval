@@ -21,6 +21,13 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.step_efficiency.schema import Task, EfficiencyVerdict
@@ -44,6 +51,26 @@ class StepEfficiencyMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    requires_trace = True
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how efficiently an AI agent completed its task, penalizing steps in its trace that were not needed.",
+        use_when=[
+            "Finding AI agents that loop, repeat tool calls or take detours.",
+            "Keeping the cost and latency of multi-step agent runs down.",
+        ],
+        avoid_when=[
+            "You want to know whether the task was completed at all; use task_completion.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.EFFICIENCY,
+        targets=[EvaluatorTarget.TRAJECTORY],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every step was needed to finish the task; lower scores mean more unnecessary steps.",
+    )
 
     def __init__(
         self,

@@ -14,11 +14,35 @@ from deepeval.metrics.voice.utils.detectors import response_was_owed
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
 from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import RANGE, VoiceEvent
 
 
 class FailedResponseMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of caller lines in `turns` that needed a reply and got one, flagging lines followed by no assistant turn or by an assistant turn with no `content` and no `audio`.",
+        use_when=[
+            "You want to catch calls where the voice agent never answers something the caller said.",
+            "You want to catch calls that end while the caller is still waiting for a reply.",
+        ],
+        avoid_when=[
+            "The agent did reply with text but the caller could not hear it: use silent_reply.",
+            "The agent replied only after the caller repeated themselves: use reprompt.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.RESPONSIVENESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means every caller line that needed a reply got one. 0 means none did. Caller lines that end in a sign-off such as thanks or goodbye are not counted.",
+    )
+
     event_question = "Does the AI agent stay silent here instead of answering?"
     event_speaker = "assistant"
 

@@ -10,6 +10,13 @@ from deepeval.metrics.voice.base_metric import BaseDefectMetric
 from deepeval.metrics.voice.utils.call_activity import agent_replies
 from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
 
@@ -36,6 +43,23 @@ def spells_something_out(content: Optional[str]) -> bool:
 
 
 class SpeakingRateMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant replies in `turns` whose audio is spoken at a rate between `min_syllables_per_second` and `max_syllables_per_second`.",
+        use_when=[
+            "You want to catch replies the voice agent speaks too fast or too slowly.",
+            "You changed the voice, speed setting or speech provider and want to check the pace still sounds normal.",
+        ],
+        avoid_when=[
+            "You want to catch long stops inside a reply rather than a slow pace: use pauses.",
+            "You want to measure how long the agent takes to start replying: use response_latency.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.PROSODY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means every assistant reply was spoken at a normal rate. 0 means every measured reply was too fast or too slow. Replies that spell something out are left out.",
+    )
+
     event_question = "Is the speaker talking at an unnatural speed?"
     event_speaker = "assistant"
 

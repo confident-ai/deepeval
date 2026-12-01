@@ -17,6 +17,13 @@ from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 def agent_had_the_floor(start: CallerStart) -> bool:
@@ -58,6 +65,23 @@ CALLER_DESCRIPTIONS = {
 
 
 class UserInterruptionMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how often the caller interrupts the agent, as the share of caller turns that did not start while the agent had been speaking for more than 0.5 seconds and then either stop quickly or overlap the agent for 1 second or more.",
+        use_when=[
+            "Checking whether callers cut in on the agent, which suggests replies that run too long or an agent that does not yield.",
+            "Testing barge-in handling on calls whose turns carry timed audio or that have a stereo call recording.",
+        ],
+        avoid_when=[
+            "You are checking whether the agent interrupts the caller; use agent_interruption.",
+            "You want one score for all turn-taking problems; use turn_taking_naturalness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.TIMING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means the caller never interrupted the agent; 0 means every caller turn interrupted the agent.",
+    )
+
     event_question = "Is a person speaking in this clip, rather than only background noise, breathing or silence?"
     event_speaker = "user"
 

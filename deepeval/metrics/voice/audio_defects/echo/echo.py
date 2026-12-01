@@ -25,6 +25,13 @@ from deepeval.metrics.voice.utils.events import (
     VoiceEvent,
     on_call,
 )
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 DEFECT_LABEL = "an echo"
 # A chime or hold tone coming back is not the agent's voice echoing.
@@ -38,6 +45,23 @@ def _is_speech(samples, sample_rate: int) -> bool:
 
 
 class EchoMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies that do not come back as an echo on the caller's channel, using the stereo call recording in the test case's `audio` with `agent_channel` marking the agent's side.",
+        use_when=[
+            "Finding calls where the agent's own voice leaks back through the caller's line.",
+            "Explaining why a voice agent interrupts itself or reacts to its own speech.",
+        ],
+        avoid_when=[
+            "The test case has only per-turn audio and no stereo call recording, so there is nothing to compare: use audio_integrity for defects in the agent's own audio.",
+            "The unwanted sound is noise behind the agent's voice, not a copy of it: use background_noise.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no agent reply of one second or longer echoed back on the caller's channel; 0 means every such reply did. No score is given without a stereo call recording.",
+    )
+
     event_question = "Can the AI agent's own voice be heard echoed back on this caller's line?"
     event_speaker = "user"
 

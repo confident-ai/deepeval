@@ -3,6 +3,13 @@ import asyncio
 import itertools
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -77,6 +84,26 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         MultiTurnParams.RETRIEVAL_CONTEXT,
         MultiTurnParams.EXPECTED_OUTCOME,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of statements in the `expected_outcome` that can be attributed to the `retrieval_context` of each interaction in `turns`, averaged over the conversation.",
+        use_when=[
+            "You want to know whether a RAG chatbot's retriever fetched everything needed to reach the expected outcome.",
+            "Your test case has an `expected_outcome` and a `retrieval_context` on the assistant turns.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use contextual_recall.",
+            "You have no `expected_outcome`; use turn_contextual_relevancy.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the retrieved text supported everything in the expected outcome in every interaction; 0 means it supported none of it.",
+    )
 
     def __init__(
         self,

@@ -2,6 +2,12 @@ import asyncio
 from typing import Optional, Union, List, Type
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.base_metric import Verdict, YES_NO
 from deepeval.metrics.utils import (
     prepare_measure,
@@ -42,6 +48,25 @@ ConversationCompletenessTemplate = make_template_class(
 
 class ConversationCompletenessMetric(BaseConversationalMetric):
     _required_test_case_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the user's intentions, extracted from the user messages in `turns`, that the assistant satisfied by the end of the conversation.",
+        use_when=[
+            "You want to know whether a chatbot met everything the user asked for across a whole conversation.",
+            "You need a stand-in for user satisfaction and have no expected outcome to compare against.",
+        ],
+        avoid_when=[
+            "You want each assistant reply checked for relevance to the messages before it; use turn_relevancy.",
+            "You are evaluating a single input and output from an AI agent; use task_completion.",
+        ],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every user intention was satisfied; 0 means none were.",
+    )
 
     def __init__(
         self,

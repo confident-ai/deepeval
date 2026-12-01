@@ -25,6 +25,13 @@ from deepeval.models.speech_selection import initialize_stt_model
 from deepeval.test_case import Audio, ConversationalTestCase
 from deepeval.voice.connectors.audio_utils import pcm16_to_wav_bytes
 from deepeval.metrics.voice.utils.events import VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 # The agent going quiet while the caller talks is the agent listening, even
 # when all the caller says is "yes".
@@ -74,6 +81,23 @@ def _ends_a_sentence(word: str) -> bool:
 
 
 class DeadStreamMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies with no hole where the audio goes completely dead partway through and then carries on, read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "Finding voice agent replies where the stream drops to dead silence mid-reply and then resumes.",
+            "Telling a broken stream apart from natural pauses in the agent's speech.",
+        ],
+        avoid_when=[
+            "The audio stops and does not come back: use abrupt_cutoff.",
+            "The gaps are short dropouts well under half a second: use audio_dropout.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no agent reply had a dead stretch; 0 means every agent reply did. Stretches where the caller is talking are not counted, since the agent is listening.",
+    )
+
     event_question = "Does the speaker's audio go completely dead partway through, as if the line dropped?"
     event_speaker = "assistant"
 

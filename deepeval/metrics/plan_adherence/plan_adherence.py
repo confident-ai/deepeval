@@ -25,6 +25,13 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.step_efficiency.schema import Task
@@ -52,6 +59,27 @@ class PlanAdherenceMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    requires_trace = True
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how closely an AI agent's execution steps followed the plan it stated in its trace.",
+        use_when=[
+            "Evaluating AI agents that write a plan and then carry it out.",
+            "Catching agents that drift from or skip parts of their own plan.",
+        ],
+        avoid_when=[
+            "You want to judge the plan itself; use plan_quality.",
+            "The agent does not state a plan, so it scores 1 by default; use task_completion or step_efficiency.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.PLANNING,
+        targets=[EvaluatorTarget.TRAJECTORY],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the agent followed its plan, or no plan was stated; 0 means it ignored the plan.",
+    )
 
     def __init__(
         self,

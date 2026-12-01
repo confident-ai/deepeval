@@ -11,6 +11,13 @@ from deepeval.metrics.voice.utils.call_activity import (
 )
 from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.analysis import (
     PITCH_FRAME_MS,
@@ -26,6 +33,23 @@ PITCH_FRAME_SECONDS = PITCH_FRAME_MS / 1000
 
 
 class AbruptPitchJumpMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant replies in `turns` whose audio has no sudden pitch jump above the voice's usual range, the kind that sounds like a glitch or a voice crack.",
+        use_when=[
+            "You want to catch synthesized speech that glitches or cracks to a much higher pitch mid-reply.",
+            "You are comparing voices or speech settings for pitch artifacts.",
+        ],
+        avoid_when=[
+            "You want to know whether a reply sounds flat or swings in pitch overall: use pitch_variation.",
+            "You want to know whether the voice's pitch level changed from one reply to the next: use pitch_consistency.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.PROSODY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no assistant reply had an abrupt pitch jump. 0 means every assistant reply with voiced speech had one.",
+    )
+
     event_question = (
         "Does the speaker's voice suddenly jump to a different pitch, as if "
         "it glitched or cracked?"
