@@ -43,6 +43,10 @@ from deepeval.metrics.faithfulness.schema import (
 )
 from deepeval.templates import make_template_class
 
+# Shown instead of an LLM-written reason when the output has no claims, as in
+# TurnFaithfulnessMetric.
+NO_CLAIMS_REASON = "<no claims to verify>"
+
 
 def _faithfulness_truths_limit_phrase(extraction_limit: Optional[int]) -> str:
     if extraction_limit is None:
@@ -111,6 +115,7 @@ class FaithfulnessMetric(BaseMetric):
         verbose_mode: bool = False,
         truths_extraction_limit: Optional[int] = None,
         penalize_ambiguous_claims: bool = False,
+        no_claims_score: float = 1.0,
         flaky: bool = False,
         evaluation_template: Type[FaithfulnessTemplate] = FaithfulnessTemplate,
     ):
@@ -131,6 +136,9 @@ class FaithfulnessMetric(BaseMetric):
         self.verbose_mode = verbose_mode
         self.flaky = flaky
         self.penalize_ambiguous_claims = penalize_ambiguous_claims
+        if not 0 <= no_claims_score <= 1:
+            raise ValueError("no_claims_score must be between 0 and 1.")
+        self.no_claims_score = no_claims_score
 
         self.truths_extraction_limit = truths_extraction_limit
         if self.truths_extraction_limit is not None:
@@ -228,6 +236,8 @@ class FaithfulnessMetric(BaseMetric):
     async def _a_generate_reason(self, multimodal: bool) -> str:
         if self.include_reason is False:
             return None
+        if len(self.claims) == 0:
+            return NO_CLAIMS_REASON
 
         contradictions = []
         for verdict in self.verdicts:
@@ -257,6 +267,8 @@ class FaithfulnessMetric(BaseMetric):
     def _generate_reason(self, multimodal: bool) -> str:
         if self.include_reason is False:
             return None
+        if len(self.claims) == 0:
+            return NO_CLAIMS_REASON
 
         contradictions = []
         for verdict in self.verdicts:
@@ -433,6 +445,10 @@ class FaithfulnessMetric(BaseMetric):
         )
 
     def _calculate_score(self) -> float:
+        if len(self.claims) == 0:
+            # Nothing in the output was checked against the retrieval context.
+            score = self.no_claims_score
+            return 0 if self.strict_mode and score < self.threshold else score
         passing = (
             (Verdict.YES,)
             if self.penalize_ambiguous_claims
