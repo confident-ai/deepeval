@@ -188,10 +188,8 @@ export class ConversationToolCorrectnessMetric extends BaseConversationalMetric 
   }
 }
 
-function assistantToolCalls(turns: Turn[], skip?: Set<number>): ToolCall[] {
-  return turns.flatMap((turn, index) =>
-    turn.role === "assistant" && !skip?.has(index)
-      ? (turn.toolsCalled ?? [])
-      : [],
+function assistantToolCalls(turns: Turn[]): ToolCall[] {
+  return turns.flatMap((turn) =>
+    turn.role === "assistant" ? (turn.toolsCalled ?? []) : [],
   );
 }
