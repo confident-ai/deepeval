@@ -47,6 +47,7 @@ class LoudnessMetric(BaseDefectMetric):
         verbose_mode: bool = False,
         min_dbfs: int = -32,
         max_dbfs: int = -10,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if min_dbfs >= max_dbfs:
@@ -60,6 +61,7 @@ class LoudnessMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self.min_dbfs = min_dbfs
         self.max_dbfs = max_dbfs
 

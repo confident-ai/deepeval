@@ -59,6 +59,7 @@ class PausesMetric(BaseDefectMetric):
         max_pause_percent: int = 50,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if max_pause_ms <= 0:
@@ -72,6 +73,7 @@ class PausesMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.max_pause_ms = max_pause_ms
         self.max_pause_percent = max_pause_percent

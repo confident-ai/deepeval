@@ -48,6 +48,7 @@ class LoudnessConsistencyMetric(BaseDefectMetric):
         strict_mode: bool = False,
         verbose_mode: bool = False,
         max_shift_db: int = 7,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if max_shift_db <= 0:
@@ -59,6 +60,7 @@ class LoudnessConsistencyMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self.max_shift_db = max_shift_db
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:

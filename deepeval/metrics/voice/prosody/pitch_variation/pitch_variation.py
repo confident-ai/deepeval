@@ -22,7 +22,6 @@ from deepeval.semantic_layer.evaluator import (
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
 
-
 MONOTONE_MIN_SECONDS = 4.0
 EVENT_QUESTIONS = {
     "monotone": "Does the speaker sound flat and monotone, like a robot reading?",
@@ -66,6 +65,7 @@ class PitchVariationMetric(BaseDefectMetric):
         max_spread_semitones: Optional[int] = None,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if min_spread_semitones < 0:
@@ -84,6 +84,7 @@ class PitchVariationMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.min_spread_semitones = min_spread_semitones
         self.max_spread_semitones = max_spread_semitones

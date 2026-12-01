@@ -65,6 +65,7 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
         verbose_mode: bool = False,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         super().__init__(
@@ -74,7 +75,9 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
+        self._certain_jumps = set()
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
         replies = agent_replies(test_case, self.use_speech_detection)
@@ -88,6 +91,7 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
         ]
         eligible_turns = []
         defects = []
+        self._certain_jumps = set()
         for turn, reply in measurements.items():
             if not reply.voiced_pitch_frames:
                 skipped.append(
@@ -103,14 +107,33 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
                 # a listener can tell them apart: with an audio decision
                 # model, each step up into the top of the voice's range is a
                 # moment for it to hear.
-                defects.extend(
-                    self._jump(replies, turn, at, "Pitch jumped abruptly")
+                certain = [
+                    at
                     for at, landing_hz in zip(
-                        reply.pitch_step_times, reply.pitch_step_landings_hz
+                        reply.pitch_jump_times, reply.pitch_jump_landings_hz
                     )
-                    if landing_hz
-                    >= percentile(voiced, PITCH_STEP_RANGE_PERCENTILE)
-                )
+                    if semitones(
+                        landing_hz,
+                        percentile(voiced, PITCH_RANGE_TOP_PERCENTILE),
+                    )
+                    >= PITCH_JUMP_ABOVE_RANGE_SEMITONES
+                ]
+                for at, landing_hz in zip(
+                    reply.pitch_step_times, reply.pitch_step_landings_hz
+                ):
+                    if landing_hz < percentile(
+                        voiced, PITCH_STEP_RANGE_PERCENTILE
+                    ):
+                        continue
+                    jump = self._jump(
+                        replies, turn, at, "Pitch jumped abruptly"
+                    )
+                    defects.append(jump)
+                    if any(
+                        abs(at - sure) <= PITCH_FRAME_SECONDS
+                        for sure in certain
+                    ):
+                        self._certain_jumps.add(id(jump))
                 continue
             for at, landing_hz in zip(
                 reply.pitch_jump_times, reply.pitch_jump_landings_hz
@@ -139,6 +162,11 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
             no_eligible_reason="No assistant reply had voiced speech to "
             "follow its pitch.",
         )
+
+    def _counts_unheard(self, event: VoiceEvent) -> bool:
+        # A step flagged only for the model to hear doesn't count unheard;
+        # one the pitch rule alone would flag still does.
+        return id(event) in self._certain_jumps
 
     @staticmethod
     def _jump(

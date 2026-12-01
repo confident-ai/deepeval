@@ -37,6 +37,7 @@ from deepeval.metrics.voice.utils.defects import (
 )
 from deepeval.test_case import Audio, ConversationalTestCase, Turn
 from deepeval.voice.connectors import audio_utils
+from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     RATE,
     agent_speech,
@@ -46,6 +47,7 @@ from tests.test_metrics.helpers import (
     speech_like,
     stereo_recording,
     with_gain,
+    with_noise,
 )
 
 TRANSCRIPT = [
@@ -413,3 +415,48 @@ def test_agent_responsiveness_scores_from_the_parts_that_can_run(tmp_path):
         metric.score_breakdown["metrics"]["Failed Response"]["reason"]
         == TURN_AUDIO_NEEDED_REASON
     )
+
+
+def _noisy_call(tmp_path):
+    return _call(
+        tmp_path,
+        replies=[
+            (
+                start,
+                (
+                    with_noise(speech_like(3.0, base_hz=230.0, seed=index), -30)
+                    if index == 1
+                    else speech_like(3.0, base_hz=230.0, seed=index)
+                ),
+            )
+            for index, start in enumerate(REPLY_STARTS)
+        ],
+    )
+
+
+def test_a_whole_reply_problem_on_a_recording_alone_is_heard(tmp_path):
+    model = FakeAudioDecisionModel(probability=0.1)
+    metric = _measure(
+        BackgroundNoiseMetric(eval_mode="hybrid", audio_decision_model=model),
+        _noisy_call(tmp_path),
+    )
+
+    assert len(model.clips) == 1
+    assert metric.score == 1.0
+    assert metric.score_breakdown["dismissed_events"] == 1
+
+
+def test_an_event_with_no_audio_to_hear_is_kept_and_logged(
+    tmp_path, monkeypatch, caplog
+):
+    model = FakeAudioDecisionModel(probability=0.1)
+    metric = BackgroundNoiseMetric(
+        eval_mode="hybrid", audio_decision_model=model
+    )
+    monkeypatch.setattr(metric, "_event_clip", lambda *args: None)
+    with caplog.at_level("WARNING"):
+        _measure(metric, _noisy_call(tmp_path))
+
+    assert model.clips == []
+    assert len(metric.score_breakdown["events"]) == 1
+    assert "not double-checked" in caplog.text

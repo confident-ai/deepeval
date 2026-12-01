@@ -46,19 +46,19 @@ class VoiceNaturalnessMetric(BaseRollUpMetric):
         systems=[EvaluatorSystem.VOICE],
         concern=EvaluatorConcern.SPEECH_QUALITY,
         targets=[EvaluatorTarget.MULTI_TURN],
-        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
         score_meaning="1 means no agent reply had any of the audio or prosody problems; 0 means every agent reply had at least one.",
     )
 
     def _parts(self) -> List[BaseDefectMetric]:
         return [
             AudioClippingMetric(),
-            AudioDropoutMetric(),
+            AudioDropoutMetric(**self._hybrid_options()),
             AudioLoopMetric(),
-            PausesMetric(),
-            BackgroundNoiseMetric(),
-            SpeakingRateMetric(),
-            PitchVariationMetric(),
+            PausesMetric(**self._hybrid_options()),
+            BackgroundNoiseMetric(**self._hybrid_options()),
+            SpeakingRateMetric(**self._hybrid_options()),
+            PitchVariationMetric(**self._hybrid_options()),
         ]
 
     @property

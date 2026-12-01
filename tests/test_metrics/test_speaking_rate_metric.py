@@ -168,3 +168,21 @@ def test_an_ordinary_pace_is_never_sent_to_the_decision_model():
         == []
     )
     assert model.clips == []
+
+
+def test_a_slightly_slow_reply_the_model_could_not_hear_does_not_count():
+    model = FakeAudioDecisionModel(error=RuntimeError("down"))
+    assert (
+        _events(
+            syllables(4.5, 4.0), eval_mode="hybrid", audio_decision_model=model
+        )
+        == []
+    )
+
+
+def test_a_too_slow_reply_the_model_could_not_hear_still_counts():
+    model = FakeAudioDecisionModel(error=RuntimeError("down"))
+    [event] = _events(
+        syllables(2.5, 4.0), eval_mode="hybrid", audio_decision_model=model
+    )
+    assert event["type"] == "too_slow"
