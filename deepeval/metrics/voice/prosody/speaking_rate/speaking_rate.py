@@ -77,6 +77,7 @@ class SpeakingRateMetric(BaseDefectMetric):
         max_syllables_per_second: float = 10.0,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if min_syllables_per_second < 0:
@@ -93,6 +94,7 @@ class SpeakingRateMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.min_syllables_per_second = min_syllables_per_second
         self.max_syllables_per_second = max_syllables_per_second
@@ -158,6 +160,16 @@ class SpeakingRateMetric(BaseDefectMetric):
 
     def _event_question(self, event: VoiceEvent) -> Optional[str]:
         return EVENT_QUESTIONS[event.type]
+
+    def _counts_unheard(self, event: VoiceEvent) -> bool:
+        # A reply flagged only for being near a limit was for the model to
+        # judge; unheard, it stays inside the limits and doesn't count.
+        rate = event.get("syllables_per_second")
+        return rate is None or not (
+            self.min_syllables_per_second
+            <= rate
+            <= self.max_syllables_per_second
+        )
 
     @property
     def __name__(self):

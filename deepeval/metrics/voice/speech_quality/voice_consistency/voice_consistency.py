@@ -37,6 +37,8 @@ class VoiceConsistencyMetric(BaseRollUpMetric):
         score_meaning="1 means no agent reply shifted in pitch or loudness from the call's typical reply; 0 means every agent reply did.",
     )
 
+    has_hybrid_parts = False
+
     def _parts(self) -> List[BaseDefectMetric]:
         return [PitchConsistencyMetric(), LoudnessConsistencyMetric()]
 

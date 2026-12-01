@@ -1,0 +1,245 @@
+---
+id: metrics-volume-variance
+title: Volume Variance
+sidebar_label: Volume Variance
+languages: [python]
+beta: true
+---
+
+<MetricTagsDisplayer
+  voice={true}
+  multiTurn={true}
+  chatbot={true}
+  usesLLMs={false}
+  referenceless={true}
+/>
+
+The volume variance metric checks whether your voice agent's volume **drifts within a reply**, like a sentence that starts loud and fades to a mumble, or one that swells as it goes. It returns the share of agent replies that hold a steady volume, between 0 and 1.
+
+<AudioSample name="volume-variance" />
+
+## Required Arguments
+
+To use the `VolumeVarianceMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*.
+
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
+
+## Usage
+
+The `VolumeVarianceMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
+
+```python
+from deepeval import evaluate
+from deepeval.dataset import ConversationalGolden
+from deepeval.metrics import VolumeVarianceMetric
+from deepeval.simulator import ConversationSimulator
+from deepeval.voice import ElevenLabsConnector, VoiceConfig
+
+
+golden = ConversationalGolden(
+    scenario="The user asks the agent to look up an order by its number.",
+    expected_outcome="The agent reads back the order status.",
+)
+
+simulator = ConversationSimulator(
+    voice_config=VoiceConfig(
+        connector=ElevenLabsConnector(agent_id="your-agent-id"),
+    )
+)
+test_cases = simulator.simulate([golden])
+
+metric = VolumeVarianceMetric(threshold=0.8)
+evaluate(test_cases=test_cases, metrics=[metric])
+```
+
+There is **ONE** optional parameter specific to the `VolumeVarianceMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
+
+- [Optional] `max_drift_db`: an integer for how far, in dB, a reply's volume may rise or fall from its start to its end. Must be greater than `0`. Defaulted to `15`.
+
+### As a standalone
+
+You can also run the `VolumeVarianceMetric` on a single test case as a standalone, one-off execution:
+
+```python
+metric.measure(test_cases[0])
+
+print(metric.score, metric.reason)
+print(metric.score_breakdown)
+```
+
+See [Events](#events) for what `score_breakdown` contains.
+
+## Events
+
+Each reply whose volume drifted shows up in `score_breakdown` as one event. Here is what the [example call](#example-call) returns:
+
+```python
+{
+    "eligible_turns": 3,
+    "turns_with_events": 1,
+    "events": [
+        {
+            "type": "volume_drift",
+            "turn": 3,
+            "timing_source": "turn_timestamps",
+            "description": "Volume faded 17 dB during the reply",
+            "drift_db": -17.2,
+            "offset_seconds": 0.0,
+            "duration_seconds": 7.0,
+            "start_time": 12.5,
+            "mark": "whole_reply",
+        }
+    ],
+    "skipped": [
+        {
+            "turn": 5,
+            "error": "Reply has under 6 seconds of speech to follow.",
+        }
+    ],
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `drift_db` | How much the volume changed across the reply, in dB. Negative for a fade, positive for a swell |
+
+Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies that are too short, silent or can't be decoded are listed under `skipped`. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+
+`eligible_turns` is how many agent replies were counted and `turns_with_events` how many drifted. The score is the share that didn't.
+
+## How Is It Calculated?
+
+The `VolumeVarianceMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Volume Variance} = \frac{\text{Number of Agent Replies Without a Volume Drift}}{\text{Total Number of Agent Replies}}" />
+
+### Which replies are scored
+
+<VoiceDiagram
+  duration={8}
+  lanes={[
+    { label: "Agent", role: "agent", sounds: [{ start: 0.1, end: 0.9 }, { start: 1.1, end: 1.9 }, { start: 2.1, end: 2.25 }, { start: 3.1, end: 3.9 }, { start: 4.1, end: 4.9 }, { start: 5.1, end: 5.9 }, { start: 6.1, end: 6.9 }, { start: 7.1, end: 7.6 }] },
+  ]}
+  brackets={[
+    { start: 0, end: 1, lane: 0, label: "w1" },
+    { start: 1, end: 2, lane: 0, label: "w2" },
+    { start: 2, end: 3, lane: 0, tone: "skip", label: "little speech" },
+    { start: 3, end: 4, lane: 0, label: "w3" },
+    { start: 4, end: 5, lane: 0, label: "w4" },
+    { start: 5, end: 6, lane: 0, label: "w5" },
+    { start: 6, end: 7, lane: 0, label: "w6" },
+    { start: 7, end: 8, lane: 0, tone: "skip", label: "under 1 s" },
+  ]}
+/>
+
+Each reply is cut into 1-second windows. A window is kept when it holds at least 0.3 seconds of speech (15 frames of 20 ms at about −41 dBFS or louder). Windows with less, such as the tail of a word, are left out, as is a last window under 1 second.
+
+A reply is skipped when it:
+
+- has fewer than 6 windows kept, since a steady drift needs several seconds to tell apart from normal rises and falls, or
+- has no audible sound at all, which [Silent Reply](/docs/metrics-silent-reply) reports instead.
+
+### Drift criteria
+
+<VoiceDiagram
+  duration={5}
+  lanes={[
+    { label: "Steady", role: "agent", sounds: [{ start: 0.1, end: 4.9, level: 0.7 }] },
+    { label: "Fading", role: "agent", sounds: [{ start: 0.1, end: 1.0, level: 0.9 }, { start: 1.0, end: 2.0, level: 0.6 }, { start: 2.0, end: 3.0, level: 0.4 }, { start: 3.0, end: 4.0, level: 0.25 }, { start: 4.0, end: 4.9, level: 0.15 }] },
+  ]}
+  highlights={[
+    { start: 0.1, end: 4.9, lane: 1 },
+  ]}
+  marks={[
+    { at: 2.5, lane: 0, tone: "ok", label: "steady" },
+    { at: 2.5, lane: 1, tone: "bad", label: "fades" },
+  ]}
+/>
+
+| Check | Rule |
+| --- | --- |
+| Window level | The median of the window's 5 loudest 20 ms frames, so pauses don't pull it down |
+| Steady trend | The window levels keep moving one way: their rank correlation with time is 0.8 or more, up or down. If not, the drift is 0 |
+| Drift | The trend from the first kept window to the last, using the median slope between every pair of windows |
+| Drifted | The drift is more than `max_drift_db` (15 dB) either way |
+
+Because of the trend check, a reply that dips and comes back, or rises and falls with the sentence, has no drift, however large the dip. Only a fade or swell that keeps going is measured, and the median slope stops one odd window from tilting it.
+
+If no reply is long enough to follow, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+
+:::note
+A 10 dB change makes a voice sound roughly half, or twice, as loud. The default of 15 dB is more than that, so only a fade or swell a listener can't miss is flagged.
+:::
+
+### Example call
+
+A call where one agent reply fades steadily, one dips in the middle and comes back, and one is too short to follow.
+
+<VoiceDiagram
+  duration={36}
+  lanes={[
+    { label: "Agent", role: "agent", clips: [{ start: 2.5, end: 9.5, label: "turn 1" }, { start: 12.5, end: 19.5, label: "turn 3" }, { start: 22.5, end: 25.5, label: "turn 5" }, { start: 28.5, end: 35.5, label: "turn 7" }], sounds: [{ start: 2.6, end: 9.3, level: 0.7 }, { start: 12.6, end: 14.9, level: 0.9 }, { start: 14.9, end: 17.2, level: 0.5 }, { start: 17.2, end: 19.3, level: 0.2 }, { start: 22.6, end: 25.3, level: 0.7 }, { start: 28.6, end: 31.0, level: 0.7 }, { start: 31.0, end: 33.0, level: 0.2 }, { start: 33.0, end: 35.3, level: 0.7 }] },
+  ]}
+  highlights={[
+    { start: 12.6, end: 19.3, lane: 0 },
+  ]}
+  marks={[
+    { at: 24, lane: 0, tone: "skip", label: "too short" },
+    { at: 32, lane: 0, tone: "ok", label: "dips, comes back" },
+  ]}
+/>
+
+| Agent turn | Drift | Drifted? |
+| --- | --- | --- |
+| 1 | 0.0 dB | No |
+| 3 | −17.2 dB | **Yes** |
+| 5 | Under 6 windows | Skipped |
+| 7 | 0.0 dB, no steady trend | No |
+| **3 replies** | | **1 drifted → 2/3 = 0.67** |
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "How is this different from Loudness?",
+      answer: (
+        <>
+          <a href="/docs/metrics-loudness">LoudnessMetric</a> checks whether a
+          reply's overall level is in range. This metric checks whether the
+          level holds steady within the reply, so a reply can pass one and fail
+          the other.
+        </>
+      ),
+    },
+    {
+      question: "How is this different from Loudness Consistency?",
+      answer: (
+        <>
+          <a href="/docs/metrics-loudness-consistency">
+            LoudnessConsistencyMetric
+          </a>{" "}
+          compares whole replies with each other. This metric looks inside one
+          reply at a time.
+        </>
+      ),
+    },
+    {
+      question: "Does this metric call an LLM or an external speech model?",
+      answer: (
+        <>
+          No. Detection is deterministic and runs locally over the audio, so it
+          has no model or token cost.
+        </>
+      ),
+    },
+    {
+      question: "Does it check the caller's audio too?",
+      answer: (
+        <>
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
+        </>
+      ),
+    },
+  ]}
+/>

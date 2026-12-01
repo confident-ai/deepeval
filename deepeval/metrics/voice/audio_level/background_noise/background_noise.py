@@ -54,6 +54,7 @@ class BackgroundNoiseMetric(BaseDefectMetric):
         min_snr_db: int = 18,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if min_snr_db < 0:
@@ -65,6 +66,7 @@ class BackgroundNoiseMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.min_snr_db = min_snr_db
 
