@@ -119,14 +119,24 @@ These voice metrics accept an `audio_decision_model` and an `eval_mode`:
 
 | Metric | Class | Question asked about each flagged clip |
 | --- | --- | --- |
-| Abrupt Cut-off | `AbruptCutoffMetric` | Does the speaker's voice cut off abruptly, mid-word or mid-sentence? |
-| Echo | `EchoMetric` | Can the AI agent's own voice be heard echoed back on this caller's line? |
-| Background Noise | `BackgroundNoiseMetric` | Is there distracting background noise behind the speaker? |
-| Agent Interruption | `AgentInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
-| User Interruption | `UserInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
+| [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) | `AbruptCutoffMetric` | Does the speaker's voice cut off abruptly, mid-word or mid-sentence? |
+| [Audio Dropout](/docs/metrics-audio-dropout) | `AudioDropoutMetric` | Does the speaker's audio suddenly drop out or go silent mid-word, then come back? |
+| [Dead Stream](/docs/metrics-dead-stream) | `DeadStreamMetric` | Does the speaker's audio go completely dead partway through, as if the line dropped? |
+| [Echo](/docs/metrics-echo) | `EchoMetric` | Can the AI agent's own voice be heard echoed back on this caller's line? |
+| [Background Noise](/docs/metrics-background-noise) | `BackgroundNoiseMetric` | Is there distracting background noise behind the speaker? |
+| [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) | `AbruptPitchJumpMetric` | Does the speaker's voice suddenly jump to a different pitch, as if it glitched or cracked? |
+| [Pauses](/docs/metrics-pauses) | `PausesMetric` | Does the speaker stop for an unnaturally long time in the middle of what they are saying?<br />Is most of this clip silence where the speaker should be talking? |
+| [Pitch Variation](/docs/metrics-pitch-variation) | `PitchVariationMetric` | Does the speaker sound flat and monotone, like a robot reading?<br />Does the speaker's pitch swing up and down erratically, in a way that sounds unnatural? |
+| [Speaking Rate](/docs/metrics-speaking-rate) | `SpeakingRateMetric` | Is the speaker talking unnaturally slowly?<br />Is the speaker talking unnaturally fast? |
+| [Failed Response](/docs/metrics-failed-response) | `FailedResponseMetric` | Does the AI agent stay silent here instead of answering? |
+| [Silent Reply](/docs/metrics-silent-reply) | `SilentReplyMetric` | Is the AI agent silent here, saying no words? |
+| [Agent Interruption](/docs/metrics-agent-interruption) | `AgentInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
+| [User Interruption](/docs/metrics-user-interruption) | `UserInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
 | [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) | `TurnTakingNaturalnessMetric` | Passes the model to its Agent Interruption and User Interruption checks |
 
-For each flagged event, `deepeval` cuts a 5-second clip around it and asks the question above. Events the model gives less than a 50% yes are dropped before scoring. A clip that can't be cut, or a check that fails, keeps the event, so an API error never makes a metric more lenient.
+For each flagged event, `deepeval` cuts a clip of at least 5 seconds around it, or the whole reply for an event judged on a whole reply, and asks the question above. Events the model gives less than a 50% yes are dropped before scoring. A clip that can't be cut, or a check that fails, keeps the event, so an API error never makes a metric more lenient. [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) also send borderline replies to the model, so in `hybrid` they can flag a reply the deterministic check would pass.
+
+Composite metrics that include any of these, such as [Voice Naturalness](/docs/metrics-voice-naturalness), follow `DEEPEVAL_VOICE_EVAL_MODE` for those parts.
 
 ### Available Hume Models
 
