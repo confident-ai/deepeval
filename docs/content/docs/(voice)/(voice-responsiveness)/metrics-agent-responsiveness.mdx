@@ -15,7 +15,7 @@ beta: true
   referenceless={true}
 />
 
-The agent responsiveness metric checks whether your voice agent **answered when it was spoken to**. It runs four single-issue voice metrics, for replies that never came, replies the caller couldn't hear, calls that ended badly and lines the caller had to repeat, and returns the share of exchanges none of them flagged, between 0 and 1.
+The agent responsiveness metric checks whether your voice agent **answered when it was spoken to**. It runs four single-issue voice metrics, which catch replies that never came, replies the caller couldn't hear, calls that ended badly and lines the caller had to repeat. It returns the share of exchanges none of them flagged, between 0 and 1.
 
 ## Required Arguments
 
@@ -25,7 +25,7 @@ To use the `AgentResponsivenessMetric`, you'll have to provide a [`Conversationa
 - `audio` on the turns, with `Audio.start_time` set so caller turns can be timed
 - `metadata` saying how the call ended, for [Unexpected Call End](/docs/metrics-unexpected-call-end#required-arguments)
 
-The metric judges each agent reply on its [own clip](/docs/metrics-voice-introduction#per-turn-audio). The caller's turns are timed to join them into lines and group the call into exchanges, which [Failed Response](/docs/metrics-failed-response) and [Reprompt](/docs/metrics-reprompt) also do. [Silent Reply](/docs/metrics-silent-reply) uses the caller's audio to tell whether the caller was talking, and for its `stt_model` check.
+The metric judges each agent reply on its [own clip](/docs/metrics-voice-introduction#per-turn-audio). The caller's turns are timed to join them into lines and group the call into exchanges, as [Failed Response](/docs/metrics-failed-response) and [Reprompt](/docs/metrics-reprompt) also do. [Silent Reply](/docs/metrics-silent-reply) uses the caller's audio to tell whether the caller was talking, and for its `stt_model` check.
 
 ## Usage
 
@@ -59,7 +59,7 @@ There are **THREE** optional parameters specific to the `AgentResponsivenessMetr
 
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, finds where the speech is inside each turn's clip with [speech detection](/docs/metrics-voice-introduction#speech-detection). It is passed to [Failed Response](/docs/metrics-failed-response), [Silent Reply](/docs/metrics-silent-reply) and [Reprompt](/docs/metrics-reprompt), and also decides which caller turns join into one exchange. Defaulted to `True`.
 - [Optional] `system_one_model`: the Jev model [Reprompt](/docs/metrics-reprompt#reprompt-criteria) uses to decide whether each likely repeat is real, as a string or a `DeepEvalBaseSystemOneModel`. Defaulted to <DefaultSystemOneModel />.
-- [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
+- [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to [Silent Reply](/docs/metrics-silent-reply), where a silent reply whose words are heard nearby isn't counted. Defaulted to `None`, which skips that check.
 
 ### As a standalone
 
@@ -76,7 +76,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Every part's events show up in `score_breakdown`, along with each part's own result. Here is what the [example call](#example-call) returns:
+Every event a part raised shows up in `score_breakdown`, tagged with that part, along with each part's own result. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -130,13 +130,13 @@ Every part's events show up in `score_breakdown`, along with each part's own res
 | --- | --- |
 | `eligible_turns` | How many exchanges were judged |
 | `turns_with_events` | How many exchanges had at least one issue |
-| `metric` | On each event. The part that raised it. The part's own page explains its other fields |
+| `metric` | The part that raised the event. That part's page explains the event's other fields |
 | `skipped` | The turns any part couldn't judge, such as agent audio that won't decode |
-| `metrics` | Each part's own score and counts, counted the part's own way. A part that couldn't judge the call shows a score of `None` and its reason |
+| `metrics` | Each part's own score and counts, counted the part's own way. A part that couldn't judge the call shows a `score` of `None` and a `reason` instead |
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
-The score is the share of exchanges with no issue. The reason names the parts, as in "2 of 5 exchanges had an issue: Failed Response (1), Unexpected Call End (1), Reprompt (1)."
+The reason names the parts that raised issues, as in "2 of 5 exchanges had an issue: Failed Response (1), Unexpected Call End (1), Reprompt (1)."
 
 ## How Is It Calculated?
 
@@ -144,7 +144,7 @@ The `AgentResponsivenessMetric` score is calculated according to the following e
 
 <Equation formula="\text{Agent Responsiveness} = \frac{\text{Number of Exchanges Without an Issue}}{\text{Total Number of Exchanges}}" />
 
-It runs these four metrics on the call, each with its default settings apart from the two parameters above:
+It runs these four metrics on the call, each with its default settings apart from the parameters above:
 
 | Part | Flags | Counted against |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ An exchange is one caller line and the agent turns after it, up to the next call
 
 ### Combining the parts
 
-Each part's flagged items are counted against an exchange, as in the table above. An exchange flagged by two parts counts once: an agent that hangs up on a question fails both Failed Response and Unexpected Call End, and costs one exchange.
+Each issue a part flags is counted against an exchange, as in the table above. An exchange flagged by two parts counts once: an agent that hangs up on a question fails both Failed Response and Unexpected Call End, and costs one exchange.
 
 A part that can't judge the call is left out of the score. If neither the turns nor the test case have usable audio, every part is skipped, and so is this metric, with the reason "The call has no audio to evaluate." With only stereo full call audio, replies are cut from it first. There is no critical failure that zeroes the score: agent audio that won't decode is listed under `skipped`.
 

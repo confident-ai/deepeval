@@ -20,14 +20,14 @@ The time to first response metric checks whether your voice agent **greets the c
 
 ## Required Arguments
 
-To use the `TimeToFirstResponseMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with audio on at least one of:
+To use the `TimeToFirstResponseMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with at least one of:
 
 - `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
 - `audio` on the turns, each with a `start_time`
 
 \* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
-Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
+See [How Is It Calculated](#how-is-it-calculated) for how each is used.
 
 ## Usage
 
@@ -60,7 +60,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **TWO** optional parameters specific to the `TimeToFirstResponseMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `max_wait_seconds`: an integer for the longest wait, in seconds, before the agent's first response. Must be greater than 0. Defaulted to `3`.
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts someone as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller's first words. It's never used on the agent's side, where any sound counts as the first response. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which, when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller's first words. On the agent's side, any sound counts as the first response. Defaulted to `True`.
 
 ### As a standalone
 
@@ -77,7 +77,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-A slow first response shows up in `score_breakdown`. Here is the breakdown for the [example call](#example-call) below:
+A slow first response shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -109,7 +109,7 @@ A slow first response shows up in `score_breakdown`. Here is the breakdown for t
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. With per-turn audio, the event carries `turn`, the index of the greeting's turn, instead of `reply_start`.
 
-`eligible_turns` is 1, the agent's first response, and `turns_with_events` is 1 when it was slow. The score is 0 when it was and 1 when it wasn't.
+`eligible_turns` is always 1, the agent's first response, and `turns_with_events` is 1 when it was slow, which makes the score 0.
 
 ## How Is It Calculated?
 
@@ -117,7 +117,7 @@ The `TimeToFirstResponseMetric` score is calculated according to the following e
 
 <Equation formula="\text{Time to First Response} = \begin{cases} 1 & \text{if the first response starts within the wait limit} \\ 0 & \text{otherwise} \end{cases}" />
 
-With per-turn audio instead of a call recording, the first response is the agent's first sound in any of its clips, placed on the call's clock by its `Audio.start_time`. The event names the greeting's turn instead of a time in the call.
+With per-turn audio instead of full call audio, the first response is the agent's first sound in any of its clips, placed on the call's clock by its `Audio.start_time`. The event names the greeting's turn instead of a time in the call.
 
 ### Finding the first response
 
@@ -138,8 +138,8 @@ With per-turn audio instead of a call recording, the first response is the agent
 The first response is the agent's first sound on its channel. The wait depends on who spoke first:
 
 - **The agent speaks first:** from the start of the full call audio to the agent's first sound.
-- **The caller speaks first, within `max_wait_seconds`:** from the end of the caller's first words to the agent's first sound, or 0 if the agent starts before those words end. Pauses under 0.5 seconds stay inside the first words, as above.
-- **The caller speaks first, but only after more than `max_wait_seconds`:** the caller sat in silence waiting for a greeting that never came. The wait runs from the start of the full call audio to the caller's first words, so it's always too long.
+- **The caller speaks first, within `max_wait_seconds`:** from the end of the caller's first words to the agent's first sound, or 0 if the agent starts before those words end. Pauses under 0.5 seconds don't end the first words, as in the diagram above.
+- **The caller speaks first, but only after more than `max_wait_seconds`:** the caller waited in silence for a greeting that never came. The wait runs from the start of the full call audio to the caller's first words, so it's always too long.
 
 ### Wait criteria
 
@@ -150,7 +150,7 @@ The first response is the agent's first sound on its channel. The wait depends o
 The metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats) when the agent makes no sound in the full call audio, or, with per-turn audio, when the call has no timed audio, an audio turn has no `start_time`, or the caller speaks first, since the agent then wasn't expected to greet.
 
 :::note
-The default of 3 seconds is a practical allowance for how long a line can stay silent after it connects, not a published norm. It is separate from [Response Latency](/docs/metrics-response-latency)'s 4-second limit, so tune it to your telephony setup.
+The default of 3 seconds is a practical allowance for how long a line can stay silent after it connects, not a published norm. It is separate from [Response Latency](/docs/metrics-response-latency)'s 4-second limit. Tune it to your telephony setup.
 :::
 
 ### Example call
@@ -191,8 +191,8 @@ A call with a slow start, where the caller says hello first.
           With per-turn audio, a caller who speaks first means the agent wasn't
           expected to greet, so there's nothing to time.{" "}
           <a href="/docs/metrics-response-latency">ResponseLatencyMetric</a>{" "}
-          times the agent's answer. With full call audio, the wait is timed from the
-          end of the caller's first words instead, as long as they spoke within{" "}
+          times the agent's answer instead. With full call audio, the wait is
+          timed from the end of the caller's first words instead, as long as they spoke within{" "}
           <code>max_wait_seconds</code> of the call connecting.
         </>
       ),

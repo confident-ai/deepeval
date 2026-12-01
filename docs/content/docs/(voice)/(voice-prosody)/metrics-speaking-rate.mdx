@@ -24,7 +24,7 @@ To use the `SpeakingRateMetric`, you'll have to provide a [`ConversationalTestCa
 
 - `audio` on the agent's turns, one clip per reply, or on the test case as a stereo recording of the whole call\*
 
-The rate is counted from the audio alone. With per-turn audio, each turn's `content` is also read, only to [skip replies that spell something out](#which-replies-are-scored).
+The rate is counted from the audio alone. With per-turn audio, each turn's `content` is read too, but only to [skip replies that spell something out](#which-replies-are-scored).
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -149,7 +149,7 @@ The metric reads per-turn audio, one agent clip at a time, or replies cut from s
   ]}
 />
 
-A reply is scored if it has at least 2 seconds of speaking time. Speaking time runs from the first to the last moment the clip is louder than silence (about −41 dBFS), less any pause of 200 ms or more inside it, so an agent that stops to look something up isn't counted as talking slowly.
+A reply is scored if it has at least 2 seconds of speaking time. Speaking time runs from the first to the last moment the clip is louder than silence (about −41 dBFS), minus any pause of 200 ms or more inside it. That way an agent that stops to look something up isn't counted as talking slowly.
 
 With per-turn audio, a reply is also skipped when its `content` spells something out, since a name or a code read letter by letter is slow on purpose. That is:
 
@@ -157,7 +157,7 @@ With per-turn audio, a reply is also skipped when its `content` spells something
 - a letter given by a word, such as "B as in Boy", or
 - a code of 6 or more characters with a digit in it, such as "SH5216742".
 
-With [full call audio](/docs/metrics-voice-introduction#full-call-audio) and no per-turn audio, the turns' text can't be matched to the replies heard, so no reply is skipped for this.
+With [full call audio](/docs/metrics-voice-introduction#full-call-audio) and no per-turn audio, the turns' text can't be matched to the replies heard, so this check is off.
 
 ### Rate criteria
 
@@ -171,12 +171,12 @@ Syllables are counted from the audio, not the text: each rise in the reply's lou
 If no agent reply has enough speaking time, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-Agents on real calls speak at 5.1 to 7.7 syllables a second for the middle 90% of replies. The defaults sit beyond the slowest and fastest 1 reply in 1,000, so only a pace a caller would clearly notice is flagged. The rate is an average over the reply, so a rushed phrase inside an otherwise normal reply can be missed.
+On real calls, the middle 90% of agent replies are spoken at 5.1 to 7.7 syllables a second. The defaults sit beyond the slowest and fastest 1 reply in 1,000, so only a pace a caller would clearly notice is flagged. The rate is an average over the reply, so a rushed phrase inside an otherwise normal reply can be missed.
 :::
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric also flags replies within 1.5 syllables a second of either limit, under 5 or over 8.5 by default, since the syllable count alone can't tell them from normal speech. Each flagged reply is then double-checked before it counts. The audio decision model hears the **agent's** whole reply, at least 5 seconds, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric also flags replies within 1.5 syllables a second of either limit (under 5 or over 8.5 by default), since the syllable count alone can't tell those from normal speech. Each flagged reply is then double-checked before it counts. The audio decision model hears the **agent's** whole reply, at least 5 seconds, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
 
 - Too slow: "Is the speaker talking unnaturally slowly?"
 - Too fast: "Is the speaker talking unnaturally fast?"
@@ -185,7 +185,7 @@ If the model judges "no" more likely than "yes", the reply is dismissed and does
 
 ### Example call
 
-A call with six agent replies, one of which spells out a booking reference and one of which is too short. Each row is one agent reply and its rate.
+A call with six agent replies: one spells out a booking reference and one is too short. Each row is one agent reply and its rate.
 
 <VoiceDiagram
   duration={42}

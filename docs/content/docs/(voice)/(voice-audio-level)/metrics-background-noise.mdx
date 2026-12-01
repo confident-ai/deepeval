@@ -20,9 +20,7 @@ The background noise metric checks whether your voice agent's speech has **a con
 
 ## Required Arguments
 
-To use the `BackgroundNoiseMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
-
-- `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*
+To use the `BackgroundNoiseMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -56,8 +54,8 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **THREE** optional parameters specific to the `BackgroundNoiseMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `min_snr_db`: an integer for the lowest signal-to-noise ratio, in dB, a reply may have before it counts as noisy. Must be `0` or more. Defaulted to `18`.
-- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each noisy reply is [double-checked by an audio decision model](/docs/metrics-voice-introduction#audio-decision-model) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `min_snr_db`: an integer for the lowest signal-to-noise ratio (SNR: how far the speech sits above the noise), in dB, a reply may have before it counts as noisy. Must be `0` or more. Defaulted to `18`.
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each noisy reply is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
 ### As a standalone
@@ -75,7 +73,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each noisy reply shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
+Each noisy reply shows up in `score_breakdown` as one event. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -107,9 +105,7 @@ Each noisy reply shows up in `score_breakdown`. Here is what the [example call](
 | --- | --- |
 | `estimated_snr_db` | How far the reply's speech sits above its background noise, in dB |
 
-Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies that are too short, silent or can't be decoded are listed under `skipped`.
-
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies that are too short, silent or can't be decoded are listed under `skipped`. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
 `eligible_turns` is how many agent replies were counted and `turns_with_events` how many were noisy. The score is the share that weren't.
 
@@ -159,7 +155,7 @@ Speech should sit far above the noise in its pauses. A noisy reply has a raised 
   ]}
 />
 
-Each reply is cut into 20 ms frames, and a reply is noisy when:
+Each reply is cut into 20 ms frames and measured like this:
 
 | Check | Rule |
 | --- | --- |
@@ -175,7 +171,7 @@ The default of 18 dB is 3 dB above the +15 dB speech-to-noise ratio that intelli
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from the agent's channel of the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply and is asked the question below. It takes the reply from the agent's channel of the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip:
 
 > Is there distracting background noise behind the speaker?
 
@@ -183,7 +179,7 @@ If the model judges "no" more likely than "yes", the reply is dismissed and does
 
 ### Example call
 
-A call where one agent reply has a loud hiss behind it and one is too short to measure. Each row is one agent reply, its signal-to-noise ratio and whether that counts as noisy.
+A call where one agent reply has a loud hiss behind it and one is too short to measure.
 
 <VoiceDiagram
   duration={22}
@@ -211,7 +207,7 @@ A call where one agent reply has a loud hiss behind it and one is too short to m
 <FAQs
   qas={[
     {
-      question: "How is this different from speech intelligibility?",
+      question: "How is this different from Speech Intelligibility?",
       answer: (
         <>
           <a href="/docs/metrics-speech-intelligibility">
@@ -219,8 +215,7 @@ A call where one agent reply has a loud hiss behind it and one is too short to m
           </a>{" "}
           runs this metric together with loudness, clipping and dropouts, and
           scores the share of replies none of them flagged. This metric reports
-          noise alone, so you can see whether it is the reason a call sounded
-          bad.
+          noise alone, so you can see whether noise is why a call sounded bad.
         </>
       ),
     },

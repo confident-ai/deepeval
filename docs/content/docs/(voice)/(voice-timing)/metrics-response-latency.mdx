@@ -14,13 +14,13 @@ beta: true
   referenceless={true}
 />
 
-The response latency metric checks whether your voice agent **answers without a long wait**: the caller finishes speaking and doesn't sit in silence before the agent starts its reply. It returns the share of agent replies that started in time, between 0 and 1.
+The response latency metric checks whether your voice agent **answers without a long wait**, rather than leaving the caller in silence after they finish speaking. It returns the share of agent replies that started in time, between 0 and 1.
 
 <AudioSample name="response-latency" />
 
 ## Required Arguments
 
-To use the `ResponseLatencyMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with audio on at least one of:
+To use the `ResponseLatencyMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with at least one of:
 
 - `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
 - `audio` on the caller's and agent's turns, each with a `start_time`
@@ -29,7 +29,7 @@ Agent turns can also carry `latency_ms`, the response latency your connector rec
 
 \* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
-Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
+See [How Is It Calculated](#how-is-it-calculated) for how each is used.
 
 ## Usage
 
@@ -62,7 +62,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **TWO** optional parameters specific to the `ResponseLatencyMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `max_latency_seconds`: an integer for the longest wait, in seconds, between the caller finishing and the agent starting to speak. Must be greater than 0. Defaulted to `4`.
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller and doesn't shorten or stretch a wait. With per-turn audio it's also used to find the agent's speech. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which, when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller and doesn't shorten or stretch a wait. With per-turn audio it's also used to find the agent's speech. Defaulted to `True`.
 
 ### As a standalone
 
@@ -79,7 +79,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each slow reply shows up in `score_breakdown`. Here is the breakdown for the [example call](#example-call) below:
+Each slow reply shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -121,7 +121,7 @@ The `ResponseLatencyMetric` score is calculated according to the following equat
 
 <Equation formula="\text{Response Latency} = \frac{\text{Number of Agent Replies Within the Wait Limit}}{\text{Total Number of Timed Agent Replies}}" />
 
-With per-turn audio instead of a call recording, each agent clip that directly follows a caller clip is one reply, and the wait is measured from the speech heard inside each clip, placed on the call's clock by its `Audio.start_time`. When an agent turn has `latency_ms`, that is the wait instead. Events name the agent turn instead of a time in the call.
+With per-turn audio instead of full call audio, each agent clip that directly follows a caller clip is one reply, and the speech heard inside each clip is placed on the call's clock by its `Audio.start_time`. Events name the agent turn instead of a time in the call.
 
 ### Counting agent replies
 
@@ -138,7 +138,7 @@ With per-turn audio instead of a call recording, each agent clip that directly f
   ]}
 />
 
-A reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio) that comes after the caller spoke. An opening line the agent speaks before the caller makes any sound answers no one, so it isn't counted. [Time to First Response](/docs/metrics-time-to-first-response) times it instead.
+A reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio) that comes after the caller spoke. An opening line spoken before the caller makes any sound answers no one, so it isn't counted. [Time to First Response](/docs/metrics-time-to-first-response) times it instead.
 
 ### Latency criteria
 
@@ -159,7 +159,7 @@ The wait runs from where the caller's speech ends to where the agent's speech st
   ]}
 />
 
-With full call audio, the wait is the silence between the two channels, from the caller's last sound to the agent's first sound, and `latency_ms` on the turns is ignored. With per-turn audio, an agent turn's `latency_ms` is the wait when it has one, and the silence heard between the clips is used otherwise.
+With full call audio, that is the silence between the two channels, and `latency_ms` on the turns is ignored. With per-turn audio, an agent turn's `latency_ms` is the wait when it has one; otherwise the silence heard between the clips is used.
 
 A reply is slow when:
 
@@ -172,12 +172,12 @@ A reply isn't timed, and is listed under `skipped`, when:
 
 - the agent started more than 0.5 seconds before the caller finished, which [Agent Interruption](/docs/metrics-agent-interruption) judges instead,
 - with per-turn audio, the caller's or the agent's clip can't be decoded, or
-- with per-turn audio, the two clips touch, speech runs right up to where they meet and there's no `latency_ms`, so no silence can be heard.
+- with per-turn audio, the two clips touch with speech right up to where they meet, and there's no `latency_ms`, so no silence can be heard.
 
 If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-People answer each other in about 0.2 seconds, and about 1 second of silence is the usual maximum. A voice agent also has to transcribe, think and speak, so the default allows 4 seconds. On real phone calls labelled by human reviewers, 4 seconds matched their judgement best, while 2 seconds flagged almost every call.
+People answer each other in about 0.2 seconds, and rarely leave more than about 1 second of silence. A voice agent also has to transcribe, think and speak, so the default allows 4 seconds. On real phone calls labelled by human reviewers, 4 seconds matched their judgement best, while 2 seconds flagged almost every call.
 :::
 
 ### Example call

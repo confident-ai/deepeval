@@ -124,17 +124,17 @@ A dropout is a short gap where the sound falls away in the middle of speech. A p
   ]}
 />
 
-Every dropout holds a near-zero gap that passes all of these:
+A dropout is a near-zero gap that passes all of these checks:
 
 | Check | Rule |
 | --- | --- |
-| Length | 150 to 480 ms, just under Dead Stream's 0.5 seconds. Listeners didn't hear shorter gaps mid-word, or didn't mind them |
+| Length | 150 to 480 ms, just under Dead Stream's 0.5 seconds. Listeners didn't notice or mind shorter gaps mid-word |
 | Place | Sound on both sides, not at the clip's start or end |
 | Sharp edges | The 5 ms at each edge are at least 25% of the level of the 60 ms beside them |
 
-When the clip's pauses have background noise, the gap also has to fall to 10% or less of the clip's typical pause noise. When its pauses are near-silent, as with clean TTS, the checks above are enough.
+When the clip's pauses have background noise, the gap must also fall to 10% or less of the clip's typical pause noise. When its pauses are near-silent, as with clean TTS, the checks above are enough.
 
-The closure before a "p", "t" or "k" and the hiss of an "s" dip under the pause noise too. They fade in and out, so they fail the sharp-edges check.
+The brief silence before a "p", "t" or "k" and the hiss of an "s" also dip under the pause noise, but they fade in and out, so they fail the sharp-edges check.
 
 If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
@@ -148,7 +148,7 @@ If the model judges "no" more likely than "yes", the dropout is dismissed and do
 
 ### Example call
 
-A call where the agent's audio drops out in one of four replies. Each row is one agent reply and whether it had a dropout.
+A call where the agent's audio drops out in one of four replies.
 
 <VoiceDiagram
   duration={21}
@@ -177,7 +177,7 @@ A call where the agent's audio drops out in one of four replies. Each row is one
 <FAQs
   qas={[
     {
-      question: "How does this differ from audio integrity?",
+      question: "How is this different from Audio Integrity?",
       answer: (
         <>
           <a href="/docs/metrics-audio-integrity">AudioIntegrityMetric</a> is a
@@ -187,7 +187,7 @@ A call where the agent's audio drops out in one of four replies. Each row is one
       ),
     },
     {
-      question: "How is a dropout different from a dead stream?",
+      question: "How is this different from Dead Stream?",
       answer: (
         <>
           A dropout is a gap of 150 to 480 ms.{" "}
@@ -208,7 +208,7 @@ A call where the agent's audio drops out in one of four replies. Each row is one
       ),
     },
     {
-      question: "Does it check the caller's audio for dropouts too?",
+      question: "Does it check the caller's audio too?",
       answer: (
         <>
           No. Only the agent's replies are scored. The caller's audio comes from

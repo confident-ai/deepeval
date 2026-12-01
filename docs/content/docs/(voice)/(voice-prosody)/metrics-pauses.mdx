@@ -145,9 +145,9 @@ The metric reads per-turn audio, one agent clip at a time, or replies cut from s
   ]}
 />
 
-A reply is scored if its speech spans at least 2 seconds. The speech span runs from the first to the last 20 ms of the clip louder than silence (about −41 dBFS). On clips of 2 seconds or more, sound within 6 dB of the clip's background noise also counts as silence, so a pause is still found when the line is never truly quiet.
+The speech span runs from the first to the last 20 ms of the clip that is louder than silence (about −41 dBFS). A reply is scored if its speech span is at least 2 seconds. On clips of 2 seconds or more, sound within 6 dB of the clip's background noise also counts as silence, so pauses are still found on a line that is never truly quiet.
 
-Only the speech span is checked. Silence before the agent starts is response time, not a pause.
+Only the speech span is checked: silence before the agent starts is response time, not a pause.
 
 ### Pause criteria
 
@@ -165,7 +165,7 @@ Only the speech span is checked. Silence before the agent starts is response tim
   ]}
 />
 
-A pause is a silent stretch of at least 200 ms inside the speech span. Shorter gaps are part of saying words. A reply is flagged if:
+A pause is a silent stretch of at least 200 ms inside the speech span. Shorter gaps are just part of saying words. A reply is flagged if:
 
 | Check | Rule |
 | --- | --- |
@@ -177,12 +177,12 @@ A reply with both is flagged once, as a long pause.
 If no agent reply has enough speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véronis, 2002). A pause under 4 seconds still reads as the agent thinking, so the default only flags one a caller would wonder about. The default of 50% flags a reply with more silence than speech.
+Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véronis, 2002). A pause under 4 seconds still sounds like the agent thinking, so the default only flags one a caller would wonder about. The 50% default flags a reply with more silence than speech.
 :::
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip: about 5 seconds around a long pause, or the whole reply, at least 5 seconds, for too much silence. It is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip: about 5 seconds around a long pause, or the whole reply (at least 5 seconds) for too much silence. It is asked:
 
 - A long pause: "Does the speaker stop for an unnaturally long time in the middle of what they are saying?"
 - Too much silence: "Is most of this clip silence where the speaker should be talking?"
@@ -216,7 +216,7 @@ A call with five agent replies: one stops for almost 5 seconds mid-reply, one is
 | 9 | Under 2 s of speech | | Skipped |
 | **4 replies** | | | **2 flagged → 2/4 = 0.5** |
 
-Turn 3 is over both limits, but it is flagged once, as a long pause. Turns 1 and 7 sound natural even at over 40% pauses: the 240 ms gaps between syllables count as pauses too, and none of them is long.
+Turn 3 is over both limits but is flagged once, as a long pause. Turns 1 and 7 sound natural even at over 40% pauses: the 240 ms gaps between syllables count as pauses too, and none is long.
 
 ## FAQs
 

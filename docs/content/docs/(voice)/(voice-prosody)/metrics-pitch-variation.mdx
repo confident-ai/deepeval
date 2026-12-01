@@ -14,7 +14,7 @@ beta: true
   referenceless={true}
 />
 
-The pitch variation metric checks whether your voice agent's pitch **moves naturally within a reply**, rather than a flat, robotic reading with no rise or fall. If you set an upper limit, it also flags a voice swinging wildly up and down. It returns the share of agent replies whose pitch varies within range, between 0 and 1.
+The pitch variation metric checks whether your voice agent's pitch **moves naturally within a reply**, rather than sounding flat and robotic. If you set an upper limit, it also flags a voice that swings wildly up and down. It returns the share of agent replies whose pitch varies within range, between 0 and 1.
 
 <AudioSample name="pitch-variation" />
 
@@ -138,23 +138,23 @@ The metric reads per-turn audio, one agent clip at a time, or replies cut from s
   ]}
 />
 
-A reply is scored if it has at least 1 second of voiced speech. The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz. Stretches that are near silent, or have no clear pitch (such as "s" or "f" sounds), are left out. What's left is the voiced speech.
+The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz, and leaves out stretches that are near silent or have no clear pitch (such as "s" or "f" sounds). What's left is the voiced speech. A reply is scored if it has at least 1 second of it.
 
 ### Pitch spread criteria
 
-A reply's pitch spread is how far its 40 ms pitches typically sit from the reply's median pitch, in semitones. It is based on a median, so a single cracked word doesn't move it. Cracks are judged by [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) instead.
+A reply's pitch spread is how far its 40 ms pitches typically sit from the reply's median pitch, in semitones. Because it uses a median, a single cracked word doesn't move it. Cracks are judged by [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) instead.
 
 | Check | Rule |
 | --- | --- |
 | Monotone | Spread under `min_spread_semitones` (1 by default), on a reply at least 4 seconds long |
 | Erratic | Spread over `max_spread_semitones`, only when you set one |
 
-A flat reply only starts to sound robotic once it runs a few seconds, so a reply under 4 seconds is never monotone, however flat. It still counts towards the score.
+A flat reply only sounds robotic once it runs a few seconds, so a shorter one is never flagged as monotone. It still counts towards the score.
 
 If no agent reply has enough voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-Adults reading aloud vary their pitch by about 2.2 semitones, and the default of 1 is flatter than normal speech. Expressive voices range widely without sounding wrong, so there is no upper limit unless you set one. If you want wide swings flagged, about 6 semitones, nearly three times the norm, is a reasonable place to start.
+Adults reading aloud vary their pitch by about 2.2 semitones, so the default of 1 is flatter than normal speech. Expressive voices range widely without sounding wrong, so there is no upper limit unless you set one. To flag wide swings, start at about 6 semitones, nearly three times the norm.
 :::
 
 ### Second check

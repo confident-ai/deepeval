@@ -141,7 +141,7 @@ A voice holding a vowel wobbles and drifts in pitch. A stuck tone doesn't.
   ]}
 />
 
-A stretch is a held tone when it is one steady pitch:
+A stretch is a held tone when it holds one steady pitch:
 
 | Check | Rule |
 | --- | --- |
@@ -159,13 +159,13 @@ and it stands out from the agent's own voice in at least one way:
 | Too high | At least 1.3 times the agent's usual pitch |
 | Long outright | At least 2.5 seconds |
 
-The agent's typical held sound and usual pitch are learned from all of its clips in the call, so a slow speaker sets their own baseline.
+The agent's typical held sound and usual pitch come from all of its clips in the call, so a slow speaker sets their own baseline.
 
 If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 
-A call where the agent holds a vowel in one reply and plays a steady beep in another. Each row is one agent reply and whether it had a held tone.
+A call where the agent holds a vowel in one reply and plays a steady beep in another.
 
 <VoiceDiagram
   duration={23}
@@ -223,7 +223,7 @@ A call where the agent holds a vowel in one reply and plays a steady beep in ano
       ),
     },
     {
-      question: "Does it check the caller's audio for held tones too?",
+      question: "Does it check the caller's audio too?",
       answer: (
         <>
           No. Only the agent's replies are scored. The caller's audio comes from

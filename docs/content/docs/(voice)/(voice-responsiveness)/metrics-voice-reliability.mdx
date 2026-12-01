@@ -18,7 +18,7 @@ beta: true
 The voice reliability metric is the **operational summary** of a call: did the agent answer, and did its audio arrive intact? It runs every part of [Agent Responsiveness](/docs/metrics-agent-responsiveness) and [Audio Integrity](/docs/metrics-audio-integrity) together, and returns the share of exchanges none of them flagged, between 0 and 1.
 
 :::note
-Use this as the one number to gate a CI run on. It answers "did the call work?" rather than "was the call good?". Quality lives in [Voice Naturalness](/docs/metrics-voice-naturalness), [Speech Intelligibility](/docs/metrics-speech-intelligibility) and your usual multi-turn metrics.
+Use this as the one number to gate a CI run on. It answers "did the call work?", not "was the call good?". For quality, use [Voice Naturalness](/docs/metrics-voice-naturalness), [Speech Intelligibility](/docs/metrics-speech-intelligibility) and your usual multi-turn metrics.
 :::
 
 ## Required Arguments
@@ -28,7 +28,7 @@ To use the `VoiceReliabilityMetric`, you'll have to provide a [`ConversationalTe
 - `content` on each turn
 - `audio` on the turns, with `Audio.start_time` set so caller turns can be timed
 - `metadata` saying how the call ended, for [Unexpected Call End](/docs/metrics-unexpected-call-end#required-arguments)
-- optionally, `audio` on the test case, a stereo recording of the whole call\*. [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) times cut-offs on it when every turn with audio has an `Audio.start_time`, and reads the turns' own clips otherwise
+- optionally, `audio` on the test case, a stereo recording of the whole call\*, which [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) can use to time cut-offs
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
 
@@ -82,7 +82,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Every part's events show up in `score_breakdown`, along with each part's own result. Here is what the [example call](#example-call) returns:
+Every event a part raised shows up in `score_breakdown`, tagged with that part, along with each part's own result. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -154,9 +154,9 @@ Every part's events show up in `score_breakdown`, along with each part's own res
 | --- | --- |
 | `eligible_turns` | How many exchanges were judged |
 | `turns_with_events` | How many exchanges had at least one issue |
-| `metric` | On each event. The part that raised it. The part's own page explains its other fields |
+| `metric` | The part that raised the event. That part's page explains the event's other fields |
 | `skipped` | The turns any part couldn't judge |
-| `metrics` | Each part's own score and counts, counted the part's own way. A part that couldn't judge the call shows a score of `None` |
+| `metrics` | Each part's own score and counts, counted the part's own way. A part that couldn't judge the call shows a `score` of `None` |
 
 When the call has no agent turns, or an agent turn's audio can't be decoded, the breakdown is a critical failure instead:
 
@@ -175,7 +175,7 @@ When the call has no agent turns, or an agent turn's audio can't be decoded, the
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
-The score is the share of exchanges with no issue. The reason names the parts, as in "3 of 5 exchanges had an issue: Failed Response (1), Unexpected Call End (1), Reprompt (1), Audio Clipping (1)."
+The reason names the parts that raised issues, as in "3 of 5 exchanges had an issue: Failed Response (1), Unexpected Call End (1), Reprompt (1), Audio Clipping (1)."
 
 ## How Is It Calculated?
 
@@ -183,7 +183,7 @@ The `VoiceReliabilityMetric` score is calculated according to the following equa
 
 <Equation formula="\text{Voice Reliability} = \frac{\text{Number of Exchanges Without an Issue}}{\text{Total Number of Exchanges}}" />
 
-It runs the parts of both composite metrics once each, Silent Reply being in both:
+It runs every part of both composite metrics once, including Silent Reply, which is in both:
 
 | Part | From | Flags |
 | --- | --- | --- |
@@ -198,9 +198,9 @@ It runs the parts of both composite metrics once each, Silent Reply being in bot
 
 ### Combining the parts
 
-Issues are counted per exchange, exactly as in [Agent Responsiveness](/docs/metrics-agent-responsiveness#counting-exchanges): a caller line and the agent turns after it. An issue in an agent reply counts against the exchange that reply is in. An exchange flagged by two parts counts once.
+Issues are counted per exchange, as in [Agent Responsiveness](/docs/metrics-agent-responsiveness#counting-exchanges): a caller line and the agent turns after it. An issue in an agent reply counts against the exchange that reply is in. An exchange flagged by two parts counts once.
 
-Abrupt Cut-off times the [call recording](/docs/metrics-voice-introduction#full-call-audio); the other parts judge each reply on its own. Each cut counts against the agent turn that started last before it. A cut before the first agent turn, such as one in turns left out of the test case, isn't counted. With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), this needs `Audio.start_time` on every turn with audio. Without it, the call recording is ignored and every part reads the turns' own clips.
+Abrupt Cut-off times cut-offs on the [call recording](/docs/metrics-voice-introduction#full-call-audio), while the other parts judge each reply on its own. Each cut counts against the agent turn that started last before it. A cut before the first agent turn, such as one in turns left out of the test case, isn't counted. With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio), this needs `Audio.start_time` on every turn with audio. Without it, the call recording is ignored and every part reads the turns' own clips.
 
 A part that can't judge the call is left out of the score. If no part can, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats), as for a call with no audio at all. With full call audio only, Failed Response, Silent Reply and Reprompt are left out, since they need per-turn audio, and the other parts still run.
 
@@ -254,7 +254,7 @@ The same call as in [Agent Responsiveness](/docs/metrics-agent-responsiveness#ex
 | **5 exchanges** | | | **3 with an issue → 2/5 = 0.4** |
 
 :::tip
-Run this alongside a quality metric, such as [`VoiceNaturalnessMetric`](/docs/metrics-voice-naturalness) or [`SpeechIntelligibilityMetric`](/docs/metrics-speech-intelligibility). A score of 1 here means every exchange got a reply with usable audio. It says nothing about whether those replies were helpful, natural or correct.
+A score of 1 here means every exchange got a reply with usable audio, not that the replies were helpful, natural or correct. Run it alongside a quality metric, such as [`VoiceNaturalnessMetric`](/docs/metrics-voice-naturalness) or [`SpeechIntelligibilityMetric`](/docs/metrics-speech-intelligibility).
 :::
 
 ## FAQs

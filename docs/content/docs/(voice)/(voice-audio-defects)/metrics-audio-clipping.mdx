@@ -115,7 +115,7 @@ The `AudioClippingMetric` score is calculated according to the following equatio
 
 ### Clipping criteria
 
-Audio that's too loud hits the top of what a 16-bit sample can hold, and gets flattened there.
+Audio that's too loud hits the top of what a 16-bit sample can hold, called full scale, and gets flattened there.
 
 <VoiceDiagram
   duration={8}
@@ -135,14 +135,16 @@ A reply is clipped when:
 
 | Check | Rule |
 | --- | --- |
-| Clipped sample | 32,000 or more, either way from zero, near the 32,767 a 16-bit sample can hold |
+| Clipped sample | 32,000 or more either way from zero, near the 32,767 maximum |
 | Share of the clip | More than 0.1% of its samples are clipped |
 
-Reviewers heard clipping when as little as 0.1% of a reply's samples sat near full scale, so light clipping counts. A few clipped samples on one loud syllable don't. If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+Reviewers heard clipping when as little as 0.1% of a reply's samples sat near full scale, so light clipping counts, but a few clipped samples on one loud syllable don't.
+
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 
-A call where one of four agent replies is pushed far past full volume. Each row is one agent reply and whether it was clipped.
+A call where one of four agent replies is pushed far past full volume.
 
 <VoiceDiagram
   duration={20}
@@ -170,7 +172,7 @@ A call where one of four agent replies is pushed far past full volume. Each row 
 <FAQs
   qas={[
     {
-      question: "How does this differ from audio glitch and audio integrity?",
+      question: "How is this different from Audio Glitch and Audio Integrity?",
       answer: (
         <>
           Both <a href="/docs/metrics-audio-glitch">AudioGlitchMetric</a> and{" "}
@@ -199,7 +201,7 @@ A call where one of four agent replies is pushed far past full volume. Each row 
       ),
     },
     {
-      question: "Does it check the caller's audio for clipping too?",
+      question: "Does it check the caller's audio too?",
       answer: (
         <>
           No. Only the agent's replies are scored. The caller's audio comes from

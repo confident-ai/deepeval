@@ -22,7 +22,7 @@ The pitch consistency metric checks whether your voice agent **keeps the same vo
 
 To use the `PitchConsistencyMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
 
-- `audio` on the agent's turns, one clip per reply, for at least three replies, or on the test case as a stereo recording of the whole call\*
+- `audio` on the agent's turns, one clip per reply, for at least 3 replies, or on the test case as a stereo recording of the whole call\*
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -148,20 +148,20 @@ The metric reads per-turn audio, one agent clip at a time, or replies cut from s
   ]}
 />
 
-A reply is scored if it has at least 3 seconds of voiced speech, since that is how long a voice's base pitch takes to settle. The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz, and leaves out stretches that are near silent or have no clear pitch.
+The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz, and leaves out stretches that are near silent or have no clear pitch (such as "s" or "f" sounds). What's left is the voiced speech. A reply is scored if it has at least 3 seconds of it, since that is how long a voice's base pitch takes to settle.
 
-It takes at least **3** replies to tell which one is off. With fewer, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+It takes at least 3 scored replies to tell which one is off. With fewer, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Pitch shift criteria
 
-Each reply is judged on its **base pitch**: the low end its voice keeps returning to between the words it stresses. That moves far less from reply to reply than the middle of the voice does, so a stressed word or a question doesn't make a reply look off.
+Each reply is judged on its **base pitch**: the low end its voice keeps returning to between the words it stresses. It moves far less from reply to reply than the middle of the voice, so a stressed word or a question doesn't make a reply look off.
 
 | Check | Rule |
 | --- | --- |
 | Base pitch | The 10th percentile of the reply's 40 ms pitches |
 | Check reading | The 20th percentile, read the same way, since a few creaky frames can drag the very lowest pitch down on their own |
 | Typical pitch | The median base pitch across all counted replies, so one odd reply is flagged on its own instead of pulling the typical pitch towards it |
-| Shift | How far the reply sits from the typical pitch, by both readings. It only counts as far as they agree: if they point in opposite directions it is 0, otherwise the smaller of the two |
+| Shift | How far the reply sits from the typical pitch, by both readings. Only the part they agree on counts: 0 if they point in opposite directions, otherwise the smaller of the two |
 | Pitch shift | A shift of more than `max_shift_semitones` (3 by default) above or below |
 
 :::note
@@ -170,7 +170,7 @@ Differences under about 3 semitones don't matter to listeners in conversation ('
 
 ### Example call
 
-A call with six agent replies of 7 seconds each, except the last: most have a base pitch near 200 Hz, one is clearly deeper, one clearly higher, and one is too short to judge. Each row is one agent reply, its base pitch and how far that is from the typical 201.9 Hz.
+A call with six agent replies, all 7 seconds long except the last: most have a base pitch near 200 Hz, one is clearly deeper, one clearly higher, and the last is too short to judge. Each row is one agent reply, its base pitch and how far that is from the typical 201.9 Hz.
 
 <VoiceDiagram
   duration={56}

@@ -14,10 +14,10 @@ beta: true
   referenceless={true}
 />
 
-The audio integrity metric checks whether your voice agent's audio **arrived intact**: no reply cut off, looping, dropping out, clipped or silent. It's a composite metric: it runs five single-issue metrics and returns the share of agent replies none of them flagged, between 0 and 1.
+The audio integrity metric checks whether your voice agent's audio **arrived intact**: no reply cut off, looping, dropping out, clipped or silent. It's a composite metric that runs five single-issue metrics and returns the share of agent replies none of them flagged, between 0 and 1.
 
 :::note
-This is a pipeline health check, not a quality judgment. It catches the failures that make a call unusable, not whether the agent sounded good.
+This is a pipeline health check, not a quality judgment. It catches failures that make a call unusable, not whether the agent sounded good.
 :::
 
 ## Required Arguments
@@ -58,7 +58,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **TWO** optional parameters specific to the `AudioIntegrityMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). Passed to every part. The [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts use it to tell whether the caller was talking, and with full call audio only, every part uses it to find where each agent reply ends. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). It's passed to every part. The [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts use it to tell whether the caller was talking, and with full call audio only, every part uses it to find where each agent reply ends. Defaulted to `True`.
 - [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
 
 The metric doesn't take `eval_mode` or `audio_decision_model`. Its [Abrupt Cut-off](/docs/metrics-abrupt-cut-off#second-check), [Audio Dropout](/docs/metrics-audio-dropout#second-check) and [Silent Reply](/docs/metrics-silent-reply#second-check) parts follow the configured [voice eval mode](/docs/metrics-voice-introduction#audio-decision-model), set with `DEEPEVAL_VOICE_EVAL_MODE`. In `"hybrid"`, each problem they find is double-checked by `HumeDecisionModel()` before it counts. Audio Loop and Audio Clipping are always deterministic.
@@ -151,12 +151,12 @@ See [Events](#events) for what `score_breakdown` contains.
 | Field | What it means |
 | --- | --- |
 | `metric` | Which part raised the event |
-| `metrics` | Each part's own score and counts, or a `score` of None and a `reason` when that part had nothing to judge |
+| `metrics` | Each part's own score and counts, or a `score` of `None` and a `reason` when that part had nothing to judge |
 | `dismissed_events` | How many problems the audio decision model dismissed, across all parts. Only present in `"hybrid"` mode, when it dismissed any |
 
-Each event is unchanged from the part that raised it, so its other fields are explained on that part's page.
+Each event is passed through unchanged from the part that raised it, so its other fields are explained on that part's page.
 
-When the call has no agent turns, or an agent turn's audio can't be decoded, the breakdown is a critical failure instead, and the score is 0:
+When the call has no agent turns, or an agent turn's audio can't be decoded, the breakdown is a [critical failure](#critical-failures) instead, and the score is 0:
 
 ```python
 {
@@ -169,7 +169,7 @@ When the call has no agent turns, or an agent turn's audio can't be decoded, the
 
 | Field | What it means |
 | --- | --- |
-| `critical_failure` | Always True. The parts weren't run |
+| `critical_failure` | Always `True`. The parts weren't run |
 | `reason` | Why the turn's audio couldn't be decoded |
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), where it has a place on the call.
@@ -194,7 +194,7 @@ The metric runs five single-issue metrics on the call, each with its default lim
 | [Audio Clipping](/docs/metrics-audio-clipping) | Is distorted from being too loud |
 | [Silent Reply](/docs/metrics-silent-reply) | Has text but no audio, or audio with no audible sound |
 
-A reply counts if any part counted it, and is flagged if any part flagged it. So an agent turn with text and no audio counts, through Silent Reply. A reply flagged by two parts counts once. A part with nothing to judge is left out, and if no part has anything to judge, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+A reply counts if any part counted it, and is flagged if any part flagged it, so an agent turn with text and no audio counts through Silent Reply. A reply flagged by two parts counts once. A part with nothing to judge is left out, and if no part has anything to judge, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 <VoiceDiagram
   duration={10}
@@ -233,7 +233,7 @@ This needs an `Audio.start_time` on every turn with audio. If any is missing, no
 
 ### Example call
 
-A call where four of five agent replies have a problem, and one has two. Each row is one agent reply and the parts that flagged it.
+A call where four of five agent replies have a problem, and one has two.
 
 <VoiceDiagram
   duration={24}
@@ -289,13 +289,13 @@ A call where four of five agent replies have a problem, and one has two. Each ro
       ),
     },
     {
-      question: "How does this differ from voice reliability?",
+      question: "How is this different from Voice Reliability?",
       answer: (
         <>
           <a href="/docs/metrics-voice-reliability">VoiceReliabilityMetric</a>{" "}
-          runs these same parts together with{" "}
-          <a href="/docs/metrics-agent-responsiveness">agent responsiveness</a>
-          's, and counts per exchange rather than per reply.
+          runs these same parts plus those of{" "}
+          <a href="/docs/metrics-agent-responsiveness">agent responsiveness</a>,
+          and counts per exchange rather than per reply.
         </>
       ),
     },

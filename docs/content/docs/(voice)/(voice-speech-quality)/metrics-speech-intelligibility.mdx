@@ -20,9 +20,9 @@ The speech intelligibility metric checks whether your voice agent is **easy to h
 
 To use the `SpeechIntelligibilityMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*.
 
-Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
-
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
 
 ## Usage
 
@@ -69,7 +69,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Every event a part raised shows up in `score_breakdown`, tagged with that part. Here is what the [example call](#example-call) returns:
+Every event a part raised shows up in `score_breakdown`, tagged with that part, along with each part's own result. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -129,11 +129,11 @@ The `SpeechIntelligibilityMetric` score is calculated according to the following
 
 <Equation formula="\text{Speech Intelligibility} = \frac{\text{Number of Agent Replies No Part Flagged}}{\text{Total Number of Agent Replies Judged}}" />
 
-The metric reads each agent turn's own clip, or replies cut from stereo full call audio when no turn has audio. The caller's turns are ignored.
+Only the agent's replies are judged. The caller's turns are ignored.
 
 ### Parts
 
-Each agent turn with audio is one reply. These four parts judge it, each with its default limits:
+Each agent turn with audio is one reply. These four parts judge it at their default limits:
 
 | Part | Flags a reply that | Judges a reply with |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ Each agent turn with audio is one reply. These four parts judge it, each with it
 | [Audio Clipping](/docs/metrics-audio-clipping) | is distorted from being too loud | audio that decodes |
 | [Audio Dropout](/docs/metrics-audio-dropout) | cuts out for a moment mid-speech | audio that decodes |
 
-A reply with no audible sound at all isn't flagged here: Loudness and Background Noise skip it. [Silent Reply](/docs/metrics-silent-reply) catches it instead.
+A reply with no audible sound at all isn't flagged here, since Loudness and Background Noise skip it. [Silent Reply](/docs/metrics-silent-reply) catches it instead.
 
 ### Combining the parts
 
@@ -154,7 +154,7 @@ If no part can judge any reply, the metric is [skipped](/docs/metrics-voice-intr
 
 ### Example call
 
-A call with five agent replies: three clean, one over a noisy line, and one too quiet. Each row is one reply, the parts that judged it and the ones that flagged it.
+A call with five agent replies: three clean, one over a noisy line, and one too quiet. Each row is one reply, the parts that judged it and the parts that flagged it.
 
 <VoiceDiagram
   duration={35}

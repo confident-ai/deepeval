@@ -20,11 +20,9 @@ The echo metric checks whether **the agent's own voice comes back through the ca
 
 ## Required Arguments
 
-To use the `EchoMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the test case\*: a stereo recording of the whole call, with the caller on one channel and the agent on the other.
+To use the `EchoMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the test case: a stereo recording of the whole call, with the caller and agent on separate channels.
 
-The metric needs stereo [full call audio](/docs/metrics-voice-introduction#full-call-audio), since an echo is only heard on the caller's own channel. Without it the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats). Set `agent_channel="left"` on the test case if the agent is on the left.
-
-\* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
+This [full call audio](/docs/metrics-voice-introduction#full-call-audio) is required, since an echo is only heard on the caller's own channel. Without it the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats). Mono full call audio is ignored, because the two voices can't be told apart. Set `agent_channel="left"` on the test case if the agent is on the left.
 
 ## Usage
 
@@ -91,7 +89,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each stretch of agent speech that came back shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
+Each stretch of agent speech that came back shows up in `score_breakdown` as one event. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -147,11 +145,11 @@ The `EchoMetric` score is calculated according to the following equation:
   ]}
 />
 
-Each stretch of agent sound on the full call audio is checked on its own, not each reply. A gap under 0.3 seconds doesn't split a stretch, so a reply with longer pauses can be several stretches. Only stretches of 1 second or more are counted, since a shorter one is too little to match reliably.
+The metric checks each stretch of agent sound on the full call audio, not each reply. A gap under 0.3 seconds doesn't split a stretch, so a reply with longer pauses can be several stretches. Only stretches of 1 second or more are counted, since a shorter one is too little to match reliably.
 
 ### Echo criteria
 
-For each stretch, the metric looks for the same sound on the caller's channel, up to 1.75 seconds later. It compares only the timing of the two signals, so the phone line and the room changing the sound doesn't matter.
+For each stretch, the metric looks for the same sound on the caller's channel, up to 1.75 seconds later. It compares only the timing of the two signals, so it doesn't matter how the phone line or the room changes the sound.
 
 <VoiceDiagram
   duration={6}
@@ -176,10 +174,12 @@ A stretch came back when all of these hold:
 | Stands out | The match is at least 12 times stronger than the typical match, so noise that happens to line up doesn't count. A stretch under 2 seconds needs 30 times, since a short match is noisier |
 | Loud enough | The copy is no more than 17 dB below the agent, in the speech band |
 | Line loud enough | The caller's line, where the copy is heard, is no more than 8 dB quieter than the agent |
-| Not talked over | The caller's line is no more than 9 dB louder than the copy. Any louder, and the caller is talking, so the match is chance or buried under their voice |
+| Not talked over | The caller's line is no more than 9 dB louder than the copy. Any louder means the caller is talking, so the match is chance or buried under their voice |
 | Speech | With `use_speech_detection`, at least half of the agent's stretch is speech, so a chime or hold tone coming back doesn't count |
 
-These limits come from real phone calls labelled by human reviewers, where leaks came back 0.25 to 1.7 seconds after the agent. Reviewers heard copies down to about 16 dB below the agent, and called ones more than 8 dB quieter on the caller's line "barely there". If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+These limits come from real phone calls labelled by human reviewers, where leaks came back 0.25 to 1.7 seconds after the agent. Reviewers heard copies down to about 16 dB below the agent, and called copies on a caller's line more than 8 dB quieter "barely there".
+
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
@@ -191,7 +191,7 @@ If the model judges "no" more likely than "yes", the echo is dismissed and doesn
 
 ### Example call
 
-A call where the agent's voice leaks back through the caller's speaker during one reply. Each row is one stretch of agent sound and whether it came back.
+A call where the agent's voice leaks back through the caller's speaker during one reply.
 
 <VoiceDiagram
   duration={17}
@@ -244,7 +244,7 @@ A call where the agent's voice leaks back through the caller's speaker during on
       ),
     },
     {
-      question: "How is this different from audio loop?",
+      question: "How is this different from Audio Loop?",
       answer: (
         <>
           <a href="/docs/metrics-audio-loop">AudioLoopMetric</a> catches the

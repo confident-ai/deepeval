@@ -14,20 +14,20 @@ beta: true
   referenceless={true}
 />
 
-The agent interruption metric checks whether your voice agent **starts speaking into the caller**: either a false start, where it starts as the caller speaks and backs off, or talking over the caller. It returns the share of the agent's starts that interrupted no one, between 0 and 1.
+The agent interruption metric checks whether your voice agent **starts speaking over the caller**: either a false start, where it starts as the caller speaks and then backs off, or a talk-over, where it keeps going. It returns the share of the agent's starts that interrupted no one, between 0 and 1.
 
 <AudioSample name="agent-interruption" />
 
 ## Required Arguments
 
-To use the `AgentInterruptionMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with audio on at least one of:
+To use the `AgentInterruptionMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with at least one of:
 
 - `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
 - `audio` on the caller's and agent's turns, each with a `start_time`
 
 \* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
-Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how each is used.
+See [How Is It Calculated](#how-is-it-calculated) for how each is used.
 
 ## Usage
 
@@ -59,8 +59,8 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **FOUR** optional parameters specific to the `AgentInterruptionMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `max_caller_silence_seconds`: an integer. When the caller starts speaking just after the agent, the false start isn't counted if the caller had been silent for longer than this beforehand, since after a long silence the agent is expected to fill it. It never excuses a talk-over, or an agent that starts while the caller is already talking. Must be greater than 0. Defaulted to `4`.
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller. With per-turn audio it's also used to find the agent's speech. Defaulted to `True`.
+- [Optional] `max_caller_silence_seconds`: an integer for how long, in seconds, the caller must have been silent before a [collision](#interruption-criteria) is excused instead of counted as a false start, since after a long silence the agent is expected to fill it. Must be greater than 0. Defaulted to `4`.
+- [Optional] `use_speech_detection`: a boolean which, when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for the caller. With per-turn audio it's also used to find the agent's speech. Defaulted to `True`.
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each interruption is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
@@ -79,7 +79,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each start where the agent interrupted shows up in `score_breakdown`. Here is the breakdown for the [example call](#example-call) below:
+Each start where the agent interrupted shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -133,7 +133,7 @@ The `AgentInterruptionMetric` score is calculated according to the following equ
 
 <Equation formula="\text{Agent Interruption} = \frac{\text{Number of Agent Starts Without an Interruption}}{\text{Total Number of Agent Starts}}" />
 
-With per-turn audio instead of a call recording, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`, then finds starts the same way. Events name the agent turn instead of a time in the call.
+With per-turn audio instead of full call audio, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`, then finds starts the same way. Events name the agent turn instead of a time in the call.
 
 ### Counting agent starts
 
@@ -182,9 +182,9 @@ An agent start is an interruption when it's a **false start** or a **talk-over**
 | Backs off | The agent stops within 1.5 seconds |
 | Talks over | 1 second or more of caller sound during the agent's stretch |
 
-A collision, where the caller starts within 0.5 seconds after the agent, isn't counted as a false start when the caller had been silent for more than `max_caller_silence_seconds`, 4 seconds by default, before that. After a long silence the agent is expected to fill it. This never excuses a talk-over, or an agent that starts while the caller is already talking.
+A collision isn't counted as a false start when the caller had been silent for more than `max_caller_silence_seconds` (4 seconds by default) before it, since the agent is expected to fill a long silence. This never excuses a talk-over, or an agent that starts while the caller is already talking.
 
-When the two start within 0.5 seconds of each other, the moment belongs to this metric. A caller cutting in after the agent has been talking for longer is judged by [User Interruption](/docs/metrics-user-interruption), so the two never flag the same moment.
+When the two start within 0.5 seconds of each other, the moment belongs to this metric. A caller cutting in once the agent has been talking for longer is judged by [User Interruption](/docs/metrics-user-interruption), so the two never flag the same moment.
 
 If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
@@ -239,7 +239,7 @@ A call where the agent sometimes starts over the caller. Each row is one agent s
       question: "What if my turn timestamps are inaccurate?",
       answer: (
         <>
-          Attach the stereo call recording as the test case's{" "}
+          Attach stereo full call audio as the test case's{" "}
           <code>audio</code> and the metric ignores the turn timestamps. With
           per-turn audio, silence at the edges of a clip is fine, since the metric
           listens for the speech inside it. A wrong <code>start_time</code>{" "}

@@ -20,9 +20,7 @@ The volume variance metric checks whether your voice agent's volume **drifts wit
 
 ## Required Arguments
 
-To use the `VolumeVarianceMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
-
-- `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*
+To use the `VolumeVarianceMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -73,7 +71,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each reply whose volume drifted shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
+Each reply whose volume drifted shows up in `score_breakdown` as one event. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -105,9 +103,7 @@ Each reply whose volume drifted shows up in `score_breakdown`. Here is what the 
 | --- | --- |
 | `drift_db` | How much the volume changed across the reply, in dB. Negative for a fade, positive for a swell |
 
-Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies that are too short, silent or can't be decoded are listed under `skipped`.
-
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies that are too short, silent or can't be decoded are listed under `skipped`. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
 `eligible_turns` is how many agent replies were counted and `turns_with_events` how many drifted. The score is the share that didn't.
 
@@ -136,7 +132,7 @@ The `VolumeVarianceMetric` score is calculated according to the following equati
   ]}
 />
 
-Each reply is cut into 1-second windows. A window is kept when it holds at least 0.3 seconds of speech (15 frames of 20 ms at about −41 dBFS or louder). A window with less, such as the tail of a word, and a last window under 1 second, are left out.
+Each reply is cut into 1-second windows. A window is kept when it holds at least 0.3 seconds of speech (15 frames of 20 ms at about −41 dBFS or louder). Windows with less, such as the tail of a word, are left out, as is a last window under 1 second.
 
 A reply is skipped when it:
 
@@ -167,17 +163,17 @@ A reply is skipped when it:
 | Drift | The trend from the first kept window to the last, using the median slope between every pair of windows |
 | Drifted | The drift is more than `max_drift_db` (15 dB) either way |
 
-The trend check means a reply that dips and comes back, or rises and falls with the sentence, has no drift at all, however large the dip. Only a fade or swell that keeps going is measured, and the median slope stops one odd window from tilting it.
+Because of the trend check, a reply that dips and comes back, or rises and falls with the sentence, has no drift, however large the dip. Only a fade or swell that keeps going is measured, and the median slope stops one odd window from tilting it.
 
 If no reply is long enough to follow, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 :::note
-10 dB is roughly the step at which a voice sounds half, or twice, as loud. The default of 15 dB asks for more than that, so only a fade or swell a listener can't miss is flagged.
+A 10 dB change makes a voice sound roughly half, or twice, as loud. The default of 15 dB is more than that, so only a fade or swell a listener can't miss is flagged.
 :::
 
 ### Example call
 
-A call where one agent reply fades steadily, one dips in the middle and comes back, and one is too short to follow. Each row is one agent reply, its drift and whether that counts.
+A call where one agent reply fades steadily, one dips in the middle and comes back, and one is too short to follow.
 
 <VoiceDiagram
   duration={36}
@@ -206,7 +202,7 @@ A call where one agent reply fades steadily, one dips in the middle and comes ba
 <FAQs
   qas={[
     {
-      question: "How is this different from loudness?",
+      question: "How is this different from Loudness?",
       answer: (
         <>
           <a href="/docs/metrics-loudness">LoudnessMetric</a> checks whether a
@@ -217,7 +213,7 @@ A call where one agent reply fades steadily, one dips in the middle and comes ba
       ),
     },
     {
-      question: "How is this different from loudness consistency?",
+      question: "How is this different from Loudness Consistency?",
       answer: (
         <>
           <a href="/docs/metrics-loudness-consistency">

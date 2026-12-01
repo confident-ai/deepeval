@@ -20,9 +20,7 @@ The loudness metric checks whether your voice agent **speaks too quietly or too 
 
 ## Required Arguments
 
-To use the `LoudnessMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
-
-- `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*
+To use the `LoudnessMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the agent's turns, or on the test case as a stereo recording of the whole call\*.
 
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
 
@@ -56,8 +54,8 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **TWO** optional parameters specific to the `LoudnessMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `min_dbfs`: an integer for the quietest speech level, in dBFS, a reply may have. Must be lower than `max_dbfs`. Defaulted to `-32`.
-- [Optional] `max_dbfs`: an integer for the loudest speech level, in dBFS, a reply may have. Must be `0` or lower. Defaulted to `-10`.
+- [Optional] `min_dbfs`: an integer for the quietest speech level a reply may have, in dBFS (decibels relative to full scale, where 0 is the loudest a digital sample can be). Must be lower than `max_dbfs`. Defaulted to `-32`.
+- [Optional] `max_dbfs`: an integer for the loudest speech level a reply may have, in dBFS. Must be `0` or lower. Defaulted to `-10`.
 
 ### As a standalone
 
@@ -74,7 +72,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Each reply that was too quiet or too loud shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
+Each reply that was too quiet or too loud shows up in `score_breakdown` as one event. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -113,9 +111,7 @@ Each reply that was too quiet or too loud shows up in `score_breakdown`. Here is
 | `type` | Too quiet or too loud |
 | `speech_dbfs` | The reply's speech level, in dBFS |
 
-Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies with under 1 second of speech, including silent ones, and replies that can't be decoded are listed under `skipped`.
-
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+Each event covers the whole reply, so `offset_seconds` is 0 and `duration_seconds` is the clip's length. Replies with under 1 second of speech, including silent ones, and replies that can't be decoded are listed under `skipped`. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
 `eligible_turns` is how many agent replies were counted and `turns_with_events` how many were out of range. The score is the share that weren't.
 
@@ -139,7 +135,7 @@ The `LoudnessMetric` score is calculated according to the following equation:
   ]}
 />
 
-A reply is scored if its speech spans at least 1 second, from the first to the last 20 ms frame louder than silence (about −41 dBFS). A reply with less, such as a lone "mm-hm", is too brief for its level to mean much, and one with no audible sound at all is left to [Silent Reply](/docs/metrics-silent-reply).
+A reply is scored if its speech spans at least 1 second, from the first to the last 20 ms frame louder than silence (about −41 dBFS). A shorter reply, such as a lone "mm-hm", is too brief for its level to mean much. A reply with no audible sound at all is left to [Silent Reply](/docs/metrics-silent-reply).
 
 ### Loudness criteria
 
@@ -175,7 +171,7 @@ Phone test speech sits near −22 dBFS on this scale (ITU-T P.56). −32 dBFS is
 
 ### Example call
 
-A call where one agent reply is far too quiet and one is far too loud. Each row is one agent reply, its speech level and whether that's out of range.
+A call where one agent reply is far too quiet and one is far too loud.
 
 <VoiceDiagram
   duration={24}
@@ -201,7 +197,7 @@ A call where one agent reply is far too quiet and one is far too loud. Each row 
 <FAQs
   qas={[
     {
-      question: "How is this different from speech intelligibility?",
+      question: "How is this different from Speech Intelligibility?",
       answer: (
         <>
           <a href="/docs/metrics-speech-intelligibility">
@@ -209,8 +205,8 @@ A call where one agent reply is far too quiet and one is far too loud. Each row 
           </a>{" "}
           runs this metric together with background noise, clipping and
           dropouts, and scores the share of replies none of them flagged. This
-          metric reports loudness alone, and tells you whether the speech was
-          too quiet or too loud.
+          metric reports loudness alone, including whether the speech was too
+          quiet or too loud.
         </>
       ),
     },

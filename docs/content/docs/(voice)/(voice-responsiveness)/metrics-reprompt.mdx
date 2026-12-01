@@ -15,7 +15,7 @@ beta: true
   referenceless={true}
 />
 
-The reprompt metric checks whether the caller **had to speak again before your voice agent replied**, as in "Can you check my order?" followed by "Hello? Are you there?". It finds likely repeats from the call's timing, then asks a decision model whether each one really is a repeat. It returns the share of caller lines the agent answered without being prompted again, between 0 and 1.
+The reprompt metric checks whether the caller **had to speak again before your voice agent replied**, as in "Can you check my order?" followed by "Hello? Are you there?". It finds likely repeats from the call's timing, then asks a decision model whether each one is real. It returns the share of caller lines the agent answered without being prompted again, between 0 and 1.
 
 ## Required Arguments
 
@@ -24,7 +24,7 @@ To use the `RepromptMetric`, you'll have to provide a [`ConversationalTestCase`]
 - `content` on each turn, which the decision model reads
 - `audio` on the turns, with `Audio.start_time` set so the wait before a repeat can be measured. A line whose wait can't be measured is never flagged
 
-A stereo recording on the test case isn't enough on its own: the metric matches each transcript line to its turn's audio, so without per-turn audio it's skipped and says why.
+A stereo recording on the test case isn't enough: the metric matches each transcript line to its turn's audio, so without [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio) it's skipped and says why.
 
 ## Usage
 
@@ -56,7 +56,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **TWO** optional parameters specific to the `RepromptMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `system_one_model`: the [Jev decision model](/integrations/models/typesafe-ai) that decides whether each likely repeat is real, as a string or a `DeepEvalBaseSystemOneModel`. Reprompt has no `eval_mode` and ignores both eval mode settings: the model is always used, but only when the call has a likely repeat. It is built the first time it's needed, so creating the metric needs no TypeSafe AI key. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `system_one_model`: the [Jev decision model](/integrations/models/typesafe-ai) that decides whether each likely repeat is real, as a string or a `DeepEvalBaseSystemOneModel`. Reprompt has no `eval_mode` and ignores both eval mode settings: it always uses the model, but only when the call has a likely repeat. The model is built the first time it's needed, so creating the metric needs no TypeSafe AI key. Defaulted to <DefaultSystemOneModel />.
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, finds where the speech is inside each turn's clip with [speech detection](/docs/metrics-voice-introduction#speech-detection), so silence or noise at a clip's edges isn't counted as speaking. It decides which caller turns join into one line, and how long the caller waited. Defaulted to `True`.
 
 ### As a standalone
@@ -113,7 +113,7 @@ The `RepromptMetric` score is calculated according to the following equation:
 
 <Equation formula="\text{Reprompt} = \frac{\text{Number of Caller Lines Answered Without a Repeat}}{\text{Total Number of Caller Lines That Needed a Reply}}" />
 
-The metric only uses the audio to time the caller's turns. It never judges how they sound.
+The audio is only used to time the caller's turns, never to judge how they sound.
 
 ### Counting caller lines
 
@@ -129,7 +129,7 @@ The metric only uses the audio to time the caller's turns. It never judges how t
   ]}
 />
 
-Caller turns in a row are one line when the next one's speech starts less than 1 second after the previous one's speech ends, as with turns 0 and 1 above. A transcriber splitting a sentence isn't the caller speaking again. The metric listens inside each clip for where the speech starts and stops. A turn without an `Audio.start_time` can't be timed, so it is always a line of its own. Lines that close the call, ending in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", aren't counted.
+A transcriber often splits one sentence into several turns, which isn't the caller speaking again. Caller turns in a row are one line when the next one's speech starts less than 1 second after the previous one's speech ends, as with turns 0 and 1 above. The metric listens inside each clip for where the speech starts and stops. A turn without an `Audio.start_time` can't be timed, so it is always a line of its own. Lines that close the call, ending in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", aren't counted.
 
 ### Reprompt criteria
 
@@ -150,28 +150,28 @@ Caller turns in a row are one line when the next one's speech starts less than 1
   ]}
 />
 
-A caller line is a likely repeat when the caller's very next turn starts a new line, and the agent replies later in the call. Each likely repeat then goes to a decision model, which reads:
+A caller line is a likely repeat when the caller's very next turn starts a new line and the agent replies later in the call. Each likely repeat then goes to a decision model, which reads:
 
 - the agent's line before it,
 - the caller's line,
 - how long the caller waited, and
 - what the caller said next.
 
-It answers one question: does the next line only say the line again, or check that someone is still there, without adding anything new? If yes, the line counts as repeated. A caller who adds something new isn't repeating, even when they start by saying the line again: more detail, the rest of an unfinished sentence, a different answer, thanks or a goodbye. Nor is a caller who says something unrelated or talks to someone else.
+It answers one question: does the next line only repeat the line, or check that someone is still there, without adding anything new? If yes, the line counts as repeated. A caller who adds something new isn't repeating, even if they start by saying the line again: more detail, the rest of an unfinished sentence, a different answer, thanks or a goodbye. Nor is a caller who says something unrelated or talks to someone else.
 
 | Check | Rule |
 | --- | --- |
 | Waited | At least 2.5 seconds of silence from the end of the line's speech to the start of the next line's. A shorter pause is the caller still talking. Both turns need an `Audio.start_time`, or the wait isn't known and the line isn't flagged |
 | Not just a greeting | When the next line is only a greeting, such as "hi", "hello", "hey" or "hello there", the wait must be at least 4 seconds |
-| Not an echo | Neither the line nor the next line is mostly the agent's own words. When a line has 3 or more words and at least 80% of them are in the agent's line before it, it is the agent's voice echoing on the caller's line |
+| Not an echo | Neither the line nor the next line is mostly the agent's own words. A line with 3 or more words, at least 80% of them in the agent's line before it, is the agent's voice echoing on the caller's line |
 | Answered later | An agent turn comes later in the call. A line never answered at all is left to [Failed Response](/docs/metrics-failed-response) |
 | Really a repeat | The decision model says yes, with a probability of 0.5 or more |
 
-All the likely repeats in a call go to the model in one request. If it returns no answer for one of them, the metric raises an error rather than guess. If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+All the likely repeats in a call go to the model in one request. If it returns no answer for one of them, the metric raises an error instead of guessing. If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Example call
 
-The caller speaks again three times before the agent replies, but only once because they were kept waiting. Each row is one caller line and whether the caller had to repeat it.
+The caller speaks again three times before the agent replies, but only one of those is because they were kept waiting. Each row is one caller line and whether the caller had to repeat it.
 
 <VoiceDiagram
   duration={40}

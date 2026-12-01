@@ -14,7 +14,7 @@ beta: true
   referenceless={true}
 />
 
-The failed response metric checks whether your voice agent **answered every caller line that needed an answer**, rather than letting the call end, or replying with nothing, after the caller spoke. It returns the share of caller lines that got a reply, between 0 and 1.
+The failed response metric checks whether your voice agent **answered every caller line that needed an answer**, instead of replying with nothing or letting the call end. It returns the share of caller lines that got a reply, between 0 and 1.
 
 <AudioSample name="failed-response" />
 
@@ -25,7 +25,7 @@ To use the `FailedResponseMetric`, you'll have to provide a [`ConversationalTest
 - `content` on each turn, to tell which caller lines needed a reply
 - `audio` on the turns, with `Audio.start_time` set so caller turns can be placed on the call's clock
 
-A stereo recording on the test case isn't enough on its own: the metric matches each transcript line to its turn's audio, so without per-turn audio it's skipped and says why.
+A stereo recording on the test case isn't enough: the metric matches each transcript line to its turn's audio, so without [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio) it's skipped and says why.
 
 ## Usage
 
@@ -109,9 +109,9 @@ Each caller line that went unanswered shows up in `score_breakdown`. Here is wha
 
 | Field | What it means |
 | --- | --- |
-| `type` | Call ended without reply if no agent turn came after the line, empty reply if the agent's next turn had no text and no audio |
+| `type` | `call_ended_without_reply` if no agent turn came after the line, `empty_reply` if the agent's next turn had no text and no audio |
 | `turn` | The caller line's first turn, counting from 0. Unlike most voice metrics, this is a caller turn |
-| `reply_turn` | Empty replies only. The agent turn that was empty |
+| `reply_turn` | `empty_reply` only. The agent turn that was empty |
 | `start_time` | Where the caller line's speech ends, in seconds into the call |
 | `duration_seconds` | The silence after it: up to where the next turn's speech starts, or to the end of the call's last audio |
 
@@ -127,7 +127,7 @@ The `FailedResponseMetric` score is calculated according to the following equati
 
 <Equation formula="\text{Failed Response} = \frac{\text{Number of Caller Lines Answered}}{\text{Total Number of Caller Lines That Needed a Reply}}" />
 
-The metric only uses the audio to time the caller's turns. It never judges how they sound.
+The audio is only used to time the caller's turns, never to judge how they sound.
 
 ### Counting caller lines
 
@@ -171,7 +171,7 @@ Several caller lines in a row share the agent's next reply, so if the call ends 
 | Closes the call | The text of the line's last turn ends in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", ignoring trailing periods and exclamation marks |
 | Answered | Any agent turn after the line, with text or audio |
 
-A reply only has to exist. Whether it could be heard is [Silent Reply](/docs/metrics-silent-reply)'s job, and how long it took is [Response Latency](/docs/metrics-response-latency)'s. If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+A reply only has to exist. Whether it could be heard is checked by [Silent Reply](/docs/metrics-silent-reply), and how long it took by [Response Latency](/docs/metrics-response-latency). If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
@@ -179,11 +179,11 @@ In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model)
 
 > Does the AI agent stay silent here instead of answering?
 
-If the model judges "no" more likely than "yes", the line is dismissed and doesn't count against the score. Without stereo full call audio there's usually no agent audio around the line to hear, so the line stays.
+If the model judges "no" more likely than "yes", the line is dismissed and doesn't count against the score. Without stereo full call audio there's usually no agent audio around the line to hear, so the line still counts.
 
 ### Example call
 
-A caller asks about an order, but the agent sends one empty reply and the call ends before its last answer. Each row is one caller line and whether the agent answered it.
+A caller asks about an order, but the agent sends one empty reply, and the call ends before the agent answers the last line. Each row is one caller line and whether the agent answered it.
 
 <VoiceDiagram
   duration={24}

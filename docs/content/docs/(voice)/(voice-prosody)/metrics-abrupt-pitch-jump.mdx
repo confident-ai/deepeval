@@ -59,7 +59,7 @@ There are **TWO** optional parameters specific to the `AbruptPitchJumpMetric`, o
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each candidate jump is [heard by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
-The jump limits themselves are fixed, since a crack is a defect rather than a matter of taste.
+The jump limits are fixed, since a crack is a defect, not a matter of taste.
 
 ### As a standalone
 
@@ -132,7 +132,7 @@ The metric reads per-turn audio, one agent clip at a time, or replies cut from s
   ]}
 />
 
-A reply is scored if any of it is voiced. The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz. Stretches that are near silent, or have no clear pitch (such as "s" or "f" sounds), are left out.
+The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz, and leaves out stretches that are near silent or have no clear pitch (such as "s" or "f" sounds). What's left is the voiced speech. A reply is scored if it has any.
 
 ### Pitch jump criteria
 
@@ -150,7 +150,7 @@ A reply is scored if any of it is voiced. The metric tracks the pitch of every 4
   ]}
 />
 
-A jump is a step in pitch from one 40 ms frame straight to the next:
+A jump is a step in pitch from one 40 ms frame to the very next one:
 
 | Check | Rule |
 | --- | --- |
@@ -160,13 +160,13 @@ A jump is a step in pitch from one 40 ms frame straight to the next:
 | No gap | The two frames are back to back, with no unvoiced frame between |
 | Above the usual range | The pitch it lands on is at least 1 semitone above the top of the voice's usual range: the pitch the agent's voice stays under 95% of the time, across all its replies on the call |
 
-A 6-semitone step in 40 ms is 150 semitones a second, about 2.5 times the fastest pitch change a speaker can make on purpose. The last check means only a step up out of the voice's range counts: inside the range, a step is how the voice normally moves, and a step down, such as the crack coming back, never lands above it.
+A 6-semitone step in 40 ms is 150 semitones a second, about 2.5 times the fastest pitch change a speaker can make on purpose. The last check keeps only steps up and out of the voice's range. Inside the range, a step is how the voice normally moves, and a step down, such as the crack coming back, never lands above the range.
 
 If no agent reply has voiced speech, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric listens more widely and lets the audio decision model decide. A stressed word steps up just like a crack does, and only a listener can tell them apart, so instead of the rules above, every step up of 6 semitones or more that holds for 120 ms and lands in the top tenth of the voice's range is a candidate. The model hears about 5 seconds of the **agent's** audio around each one, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric casts a wider net and lets the audio decision model decide. A stressed word steps up just like a crack does, and only a listener can tell them apart. So instead of the rules above, every step up of 6 semitones or more that holds for 120 ms and lands in the top tenth of the voice's range is a candidate. The model hears about 5 seconds of the **agent's** audio around each one, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
 
 > Does the speaker's voice suddenly jump to a different pitch, as if it glitched or cracked?
 
@@ -174,7 +174,7 @@ If the model judges "no" more likely than "yes", the candidate is dismissed and 
 
 ### Example call
 
-A call with five agent replies: one cracks up for 400 ms, one drops down for 400 ms, and one is silent. Each row is one agent reply and whether it had a jump.
+A call with five agent replies: one cracks up for 400 ms, one dips down for 400 ms, and one is silent. Each row is one agent reply and whether it had a jump.
 
 <VoiceDiagram
   duration={29}

@@ -14,15 +14,15 @@ beta: true
   referenceless={true}
 />
 
-The voice consistency metric checks whether your voice agent **sounds like the same speaker all call**. It compares the agent's replies with each other for pitch and loudness, and returns the share of replies that stay close to the agent's typical voice, between 0 and 1.
+The voice consistency metric checks whether your voice agent **sounds like the same speaker all call**. It compares the agent's replies with each other on pitch and loudness, and returns the share of replies that stay close to the agent's typical voice, between 0 and 1.
 
 ## Required Arguments
 
 To use the `VoiceConsistencyMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on at least three of the agent's turns, or on the test case as a stereo recording of the whole call\*.
 
-Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
-
 \* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how it's used.
 
 ## Usage
 
@@ -69,7 +69,7 @@ See [Events](#events) for what `score_breakdown` contains.
 
 ## Events
 
-Every reply that stood out shows up in `score_breakdown`, tagged with the part that flagged it. Here is what the [example call](#example-call) returns:
+Every event a part raised shows up in `score_breakdown`, tagged with that part, along with each part's own result. Here is what the [example call](#example-call) returns:
 
 ```python
 {
@@ -131,11 +131,11 @@ The `VoiceConsistencyMetric` score is calculated according to the following equa
 
 <Equation formula="\text{Voice Consistency} = \frac{\text{Number of Agent Replies No Part Flagged}}{\text{Total Number of Agent Replies Judged}}" />
 
-The metric reads each agent turn's own clip, or replies cut from stereo full call audio when no turn has audio. The caller's turns are ignored.
+Only the agent's replies are judged. The caller's turns are ignored.
 
 ### Parts
 
-Each agent turn with audio is one reply. Each part works out the agent's typical reply, the median over the replies it can measure, and flags a reply that is too far from it:
+Each agent turn with audio is one reply. Each part works out the agent's typical reply, the median over the replies it can measure, and flags replies too far from it:
 
 | Part | Flags a reply that is | Judges a reply with |
 | --- | --- | --- |
@@ -157,7 +157,7 @@ A flagged reply usually means something changed mid-call: a fallback voice after
 
 ### Example call
 
-A call with four agent replies, where one reply is much louder and another much higher in pitch. Each row is one reply, how it compares with the agent's typical reply and whether it was flagged.
+A call with four agent replies, where one is much louder and another much higher in pitch. Each row is one reply, how it compares with the agent's typical reply and whether it was flagged.
 
 <VoiceDiagram
   duration={64}

@@ -14,7 +14,7 @@ beta: true
   referenceless={true}
 />
 
-The unexpected call end metric checks whether your voice agent's call **ended properly**: not with the agent hanging up mid-conversation, and not with an error or a timeout. It returns 1 when the call ended normally and 0 when it did not.
+The unexpected call end metric checks whether your voice agent's call **ended properly**, not with the agent hanging up mid-conversation or with an error or timeout. It returns 1 when the call ended normally and 0 when it did not.
 
 <AudioSample name="unexpected-call-end" />
 
@@ -26,7 +26,7 @@ To use the `UnexpectedCallEndMetric`, you'll have to provide a [`ConversationalT
 - `metadata` saying how the call ended, as the [`ConversationSimulator`](/docs/conversation-simulator-voice-mode) records it under `"Stop reason"`, or as your platform records it under `"end_reason"`
 - `audio` on at least one turn, or on the test case as a stereo recording of the whole call\*, so it is a voice call
 
-The metric only uses the call's audio to place where the call ended.
+The audio is only used to place where the call ended.
 
 \* [Full call audio](/docs/metrics-voice-introduction#full-call-audio) has to be a 16-bit stereo WAV, with the caller and agent on separate channels, and is only used when no turn has audio. The call's end is then placed at the end of the recording.
 
@@ -99,15 +99,15 @@ A call that ended badly shows up in `score_breakdown` as one event. Here is what
 
 | Field | What it means |
 | --- | --- |
-| `end_reason` | Agent ended call when the simulator recorded the agent hanging up. Otherwise the test case's own `end_reason`, such as `ERROR` |
+| `end_reason` | `agent_ended_call` when the simulator recorded the agent hanging up. Otherwise the test case's own `end_reason`, such as `ERROR` |
 | `turn` | The call's last turn, counting from 0. Missing with full call audio only |
 | `reply_start` | Full call audio only, in place of `turn`. Where the agent's last reply on the recording starts, in seconds into the call |
-| `start_time` | Where the call's last timed audio ends, or the end of the recording with full call audio only, in seconds into the call. Missing when no turn has an `Audio.start_time` |
+| `start_time` | Where the call's last timed audio ends, in seconds into the call. With full call audio only, the end of the recording. Missing when no turn has an `Audio.start_time` |
 | `duration_seconds` | Always 0: the end is a single moment |
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
-`eligible_turns` is always 1, the call, and `turns_with_events` is 1 when it ended badly. The score is 0 if it did and 1 if it didn't.
+`eligible_turns` is always 1, the call, and `turns_with_events` is 1 when it ended badly.
 
 ## How Is It Calculated?
 
@@ -133,7 +133,7 @@ Each test case is one call, so there is one thing to judge: how it ended.
   ]}
 />
 
-The agent hanging up is only a problem if the call hadn't wrapped up. Above, a hang-up right after the question would be unexpected, while one after the caller's goodbye is normal. The checks run in this order:
+The agent hanging up is only a problem if the call hadn't wrapped up. Above, a hang-up right after the question is unexpected, while one after the caller's goodbye is normal. The checks run in this order:
 
 | Check | Rule |
 | --- | --- |
@@ -145,7 +145,7 @@ A call with none of these, such as a simulation that ran its full number of turn
 
 ### Example call
 
-The caller asks a question and the agent hangs up instead of answering. The table walks through the checks for this one call.
+The caller asks a question and the agent hangs up instead of answering. Each row is one check and how this call fares on it.
 
 <VoiceDiagram
   duration={12}

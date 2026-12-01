@@ -56,7 +56,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **THREE** optional parameters specific to the `AbruptCutoffMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection) on their channel, so background noise doesn't excuse a cut-off. It's also used to find the [dead streams](#cut-off-criteria) that excuse a stop. Defaulted to `True`.
+- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection) on their channel, so background noise doesn't excuse a cut-off. It also helps find the [dead streams](#cut-off-criteria) that excuse a stop. Defaulted to `True`.
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each cut-off is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
 
@@ -105,7 +105,7 @@ Each reply that was cut off shows up in `score_breakdown` as one event. Here is 
 | `start_time` | Where the 20 ms checked before the stop begins |
 | `duration_seconds` | Always 0.02: the 20 ms that were checked |
 
-With [per-turn audio](#per-turn-audio), events name the turn and where in its clip the cut happened instead. A cut at the end of a clip has `type` `"abrupt_cutoff"`. A [stream cut](#per-turn-audio) has `type` `"stream_cut"`, as in this call where the agent's turn 1 stops mid-word and turn 2 picks up 0.5 seconds later:
+With [per-turn audio](#per-turn-audio), events name the turn and where in its clip the cut happened. A cut at the end of a clip has `type` `"abrupt_cutoff"`, and a [stream cut](#per-turn-audio) has `type` `"stream_cut"`. In this call, the agent's turn 1 stops mid-word and turn 2 picks up 0.5 seconds later:
 
 ```python
 {
@@ -166,7 +166,7 @@ The `AbruptCutoffMetric` score is calculated according to the following equation
   ]}
 />
 
-With full call audio, each reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio), so a pause under 1 second doesn't end it: reply 1 above is one reply even though the agent paused mid-way. With [per-turn audio](#per-turn-audio), each agent clip that decodes is one reply. A reply counts as cut off at most once, however many times its sound stops.
+With full call audio, each reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio), so a pause under 1 second doesn't end it: reply 1 above is one reply even though the agent paused mid-way. With [per-turn audio](#per-turn-audio), each agent clip that decodes is one reply. A reply counts as cut off at most once.
 
 ### Cut-off criteria
 
@@ -184,7 +184,7 @@ A finished reply fades out. A cut one stops at near full volume.
   ]}
 />
 
-Only the stop at the very end of each reply, within 0.05 seconds of it, is checked. A stop mid-reply is not. The reply is flagged if that stop is a cut-off, except when:
+Only the stop at the very end of each reply, within 0.05 seconds of it, is checked, not stops mid-reply. The reply is flagged if that stop is a cut-off, except when:
 
 - the caller made 0.2 seconds or more of sound from 1 second before it to 0.2 seconds after, or
 - the full call audio ends within 0.05 seconds, which [Unexpected Call End](/docs/metrics-unexpected-call-end) judges instead.
@@ -200,7 +200,7 @@ A stop is a cut-off when the last 20 ms of sound before it are:
 Even then, a stop isn't a cut-off when:
 
 - the text of the agent's reply ends a sentence, with `.`, `?`, `!` or `…`. The reply was said in full, however sharply its last sound stops.
-- a [dead stream](/docs/metrics-dead-stream) starts within 0.3 seconds of the stop. The agent's audio went dead and then carried on, so it's a hole in the reply that Dead Stream judges, not a cut-off.
+- a [dead stream](/docs/metrics-dead-stream) starts within 0.3 seconds of the stop. The agent's audio went dead and then carried on, so it's a hole in the reply for Dead Stream to judge.
 
 If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
@@ -210,7 +210,7 @@ A stop between two words sounds like a normal ending, so it isn't flagged.
 
 ### Per-turn audio
 
-Without full call audio, only the end of each agent clip is checked, with the same level rules. The rest differs:
+Without full call audio, only the end of each agent clip is checked, with the same level rules. Otherwise:
 
 - The caller check and the end-of-call check need full call audio, so they don't apply. Instead, a clip with `interrupted=True` is never flagged.
 - The text checked for a finished sentence is the turn's own `content`.
@@ -219,7 +219,11 @@ Without full call audio, only the end of each agent clip is checked, with the sa
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the agent's audio around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+
+> Does the speaker's voice cut off abruptly, mid-word or mid-sentence?
+
+If the model judges "no" more likely than "yes", the cut-off is dismissed and doesn't count against the score.
 
 <VoiceDiagram
   duration={8}
@@ -228,16 +232,12 @@ In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model)
   ]}
   windows={[{ start: 1.7, end: 6.7, lanes: [0], tone: "info" }]}
   marks={[{ at: 4.2, lane: 0, tone: "bad", label: "cut-off" }]}
-  caption="The shaded 5 seconds around the cut-off is the clip the model hears."
+  caption="The model hears the shaded 5 seconds around the cut-off."
 />
-
-> Does the speaker's voice cut off abruptly, mid-word or mid-sentence?
-
-If the model judges "no" more likely than "yes", the cut-off is dismissed and doesn't count against the score.
 
 ### Example call
 
-A short call where the agent sometimes stops mid-word. Each row is one agent reply, how it ended and whether that counts as a cut-off.
+A short call where the agent sometimes stops mid-word.
 
 <VoiceDiagram
   duration={14}
@@ -273,13 +273,13 @@ A short call where the agent sometimes stops mid-word. Each row is one agent rep
           <a href="/docs/conversation-simulator-voice-interruptions">barge-in</a>{" "}
           stops the agent mid-word on purpose. With per-turn audio, those turns
           carry <code>interrupted=True</code> and count as clean replies. With
-          full call audio, the caller is heard speaking up, so the stop is excused
-          the same way.
+          full call audio, the caller is heard speaking up, which excuses the
+          stop too.
         </>
       ),
     },
     {
-      question: "How is this different from a dead stream?",
+      question: "How is this different from Dead Stream?",
       answer: (
         <>
           It depends on where the audio picks back up. When a clip stops and
@@ -304,13 +304,13 @@ A short call where the agent sometimes stops mid-word. Each row is one agent rep
       ),
     },
     {
-      question: "Does it check the caller's audio for cut-offs too?",
+      question: "Does it check the caller's audio too?",
       answer: (
         <>
           No. Only the agent's replies are scored. The caller's audio comes from
           your own TTS model, so a cut-off there is a problem with the test
-          harness, not the agent. With full call audio, the caller's channel is only
-          used to tell whether the caller spoke up when the agent stopped.
+          harness, not the agent. With full call audio, the caller's channel is
+          only used to tell whether the caller spoke up when the agent stopped.
         </>
       ),
     },
