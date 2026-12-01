@@ -18,6 +18,14 @@ class EvaluatorOutput(str, Enum):
     CATEGORICAL = "categorical"
 
 
+# TODO: more work is needed here. These values duplicate the eval mode types
+# in `deepeval/config/eval_mode.py` (`EvalMode`, `ClassifierEvalModeName`,
+# `CodeScoredEvalMode`) and `deepeval/config/voice_eval_mode.py`
+# (`VoiceEvalMode`), and the per-family sets below (`_METRIC_EVAL_MODES`,
+# `_VOICE_EVAL_MODES`, `_CLASSIFIER_EVAL_MODES`) are hard-coded copies of
+# what those types allow. A mode added there is rejected here until this file
+# is updated by hand. The combined enum should live with those types and the
+# per-family sets should be built from them.
 class EvaluatorEvalMode(str, Enum):
     """The values an evaluator's ``eval_mode`` argument accepts, across the
     LLM-judged metric, classifier and voice families."""
