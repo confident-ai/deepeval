@@ -170,3 +170,7 @@ def find_authenticated_gh(repository: GitHubRepository) -> Optional[str]:
         return None
     status = run_gh(gh, ["auth", "status", "--hostname", repository.host])
     return gh if status.returncode == 0 else None
+
+
+def login_gh(gh: str, host: str) -> None:
+    subprocess.run([gh, "auth", "login", "--hostname", host], check=False)

@@ -16,6 +16,10 @@ from deepeval.cli.link_ci.invocation import (
     save_test_run_args,
 )
 from deepeval.cli.link_ci.workflow import (
+    EVAL_GATE_ACTION,
+    EVAL_GATE_ENTRYPOINT,
+    EVAL_GATE_ENTRYPOINT_PATH,
+    EVAL_GATE_WORKFLOW_PATH,
     WORKFLOW_PATH,
     PackageManager,
     WorkflowConfig,
@@ -24,9 +28,13 @@ from deepeval.cli.link_ci.workflow import (
 )
 from deepeval.cli.main import app
 from deepeval.config.settings import Settings
+from deepeval.confident.api import Api, Endpoints, HttpMethods
+from deepeval.confident.types import ConfidentApiError
 
 GITHUB_URL = "https://github.com/acme/support-bot.git"
-BRANCH = "deepeval/link-ci"
+REPO_ID = 4242
+CI_CD_PAGE = "https://app.confident-ai.com/project/p1/ci-cd/4242"
+BRANCH = link_ci_command_module.DEFAULT_BRANCH_NAME
 
 runner = CliRunner()
 
@@ -40,6 +48,7 @@ def _git(cwd: Path, *args: str) -> str:
 @pytest.fixture(autouse=True)
 def _never_call_the_real_gh(monkeypatch):
     monkeypatch.setattr(link_ci_git, "find_gh", lambda: None)
+    monkeypatch.setattr(link_ci_command_module, "find_gh", lambda: None)
     monkeypatch.setattr(
         link_ci_command_module, "find_authenticated_gh", lambda _: None
     )
@@ -97,11 +106,12 @@ class FakeGh:
 
     def __call__(self, gh, args, input=None):
         self.calls.append(SimpleNamespace(args=args, input=input))
-        stdout = (
-            "https://github.com/acme/support-bot/pull/1\n"
-            if args[:2] == ["pr", "create"]
-            else ""
-        )
+        if args[:2] == ["pr", "create"]:
+            stdout = "https://github.com/acme/support-bot/pull/1\n"
+        elif args[0] == "api":
+            stdout = f"{REPO_ID}\n"
+        else:
+            stdout = ""
         return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr="")
 
 
@@ -129,7 +139,7 @@ def test_pushes_a_branch_with_the_workflow_and_the_uncommitted_test_file_and_lea
     assert len(_git(repo.work, "worktree", "list").splitlines()) == 1
 
     assert (
-        "https://github.com/acme/support-bot/compare/main...deepeval/link-ci?expand=1"
+        f"https://github.com/acme/support-bot/compare/main...{BRANCH}?expand=1"
         in result.output
     )
     assert "Add CONFIDENT_API_KEY, OPENAI_API_KEY as repository secrets" in (
@@ -511,3 +521,295 @@ def test_test_run_without_an_upload_does_not_link(
     runner.invoke(app, ["test", "run", "test_example.py"])
 
     assert test_run_command.link.calls == []
+
+
+class FakeRegistration:
+    def __init__(self, repo, error: Optional[Exception] = None):
+        self.repo = repo
+        self.error = error
+        self.calls: List[SimpleNamespace] = []
+
+    def __call__(self, method, endpoint, body=None, **kwargs):
+        self.calls.append(
+            SimpleNamespace(
+                method=method,
+                endpoint=endpoint,
+                body=body,
+                branch_pushed=_remote_file(
+                    self.repo, BRANCH, EVAL_GATE_WORKFLOW_PATH
+                )
+                is not None,
+            )
+        )
+        if self.error:
+            raise self.error
+        return {"id": "repository-1"}, CI_CD_PAGE
+
+
+@pytest.fixture
+def eval_gate(repo, monkeypatch):
+    monkeypatch.setenv("CONFIDENT_API_KEY", "confident-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
+    monkeypatch.delenv("CONFIDENT_BASE_URL", raising=False)
+    fake_gh = FakeGh()
+    registration = FakeRegistration(repo)
+    monkeypatch.setattr(
+        link_ci_command_module, "find_authenticated_gh", lambda _: "gh"
+    )
+    monkeypatch.setattr(link_ci_command_module, "run_gh", fake_gh)
+    monkeypatch.setattr(Api, "send_request", registration)
+    return SimpleNamespace(gh=fake_gh, registration=registration)
+
+
+EVAL_GATE_ARGS = [
+    "link-ci",
+    "--dataset",
+    "support-goldens",
+    "--metric-collection",
+    "Support quality",
+    "--yes",
+]
+
+
+def test_eval_gate_registers_the_repository_then_pushes_the_workflow_and_the_run_stub(
+    repo, eval_gate
+):
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    [registration] = eval_gate.registration.calls
+    assert registration.method is HttpMethods.POST
+    assert registration.endpoint is Endpoints.EVAL_GATE_REPOSITORIES_ENDPOINT
+    assert registration.body == {
+        "repoId": REPO_ID,
+        "owner": "acme",
+        "name": "support-bot",
+        "defaultBranch": "main",
+        "datasetAlias": "support-goldens",
+        "metricCollection": "Support quality",
+    }
+    assert registration.branch_pushed is False
+
+    workflow = _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH)
+    assert f"uses: {EVAL_GATE_ACTION}" in workflow
+    assert 'dataset_alias: "support-goldens"' in workflow
+    assert 'dataset_version: "latest"' in workflow
+    assert "confident_api_key: ${{ secrets.CONFIDENT_API_KEY }}" in workflow
+    assert "OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}" in workflow
+    assert "      CONFIDENT_API_KEY:" not in workflow
+    assert (
+        _remote_file(repo, BRANCH, EVAL_GATE_ENTRYPOINT_PATH)
+        == EVAL_GATE_ENTRYPOINT
+    )
+    assert _remote_file(repo, BRANCH, WORKFLOW_PATH) is None
+
+    assert [call.args[:2] for call in eval_gate.gh.calls] == [
+        ["api", "repos/acme/support-bot"],
+        ["secret", "set"],
+        ["secret", "set"],
+        ["pr", "create"],
+    ]
+    pr_args = eval_gate.gh.calls[-1].args
+    assert (
+        pr_args[pr_args.index("--title") + 1]
+        == link_ci_command_module.EVAL_GATE_COMMIT_MESSAGE
+    )
+    assert "Opened pull request #1" in result.output
+    assert CI_CD_PAGE in result.output
+    assert "run(input)" in result.output
+
+
+def test_eval_gate_workflow_is_valid_yaml_that_runs_the_action_last(
+    repo, eval_gate
+):
+    yaml = pytest.importorskip("yaml")
+
+    runner.invoke(app, [*EVAL_GATE_ARGS, "--dataset-version", "ci-main"])
+
+    workflow = yaml.safe_load(
+        _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH)
+    )
+    job = workflow["jobs"]["eval-gate"]
+    assert workflow[True]["push"]["branches"] == ["main"]
+    assert job["steps"][-1]["uses"] == EVAL_GATE_ACTION
+    assert job["steps"][-1]["with"]["dataset_version"] == "ci-main"
+    assert job["steps"][-1]["with"]["base_url"].startswith("https://")
+    assert eval_gate.registration.calls[0].body["datasetVersion"] == "ci-main"
+
+
+def test_eval_gate_pushes_nothing_when_confident_ai_rejects_the_settings(
+    repo, eval_gate
+):
+    eval_gate.registration.error = ConfidentApiError(
+        'Dataset "support-goldens" was not found in this project.'
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 1
+    assert 'Dataset "support-goldens" was not found in this project.' in (
+        result.output
+    )
+    assert _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH) is None
+
+
+def test_eval_gate_pushes_a_local_confident_eval_as_it_is(repo, eval_gate):
+    (repo.work / EVAL_GATE_ENTRYPOINT_PATH).write_text(
+        "def run(input):\n    return input\n"
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert _remote_file(repo, BRANCH, EVAL_GATE_ENTRYPOINT_PATH) == (
+        "def run(input):\n    return input\n"
+    )
+    assert "Implement" not in result.output
+
+
+def test_eval_gate_already_on_the_default_branch_only_updates_the_settings(
+    repo, eval_gate
+):
+    workflow = repo.work / EVAL_GATE_WORKFLOW_PATH
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("name: Confident PR Eval Gate\n")
+    _git(repo.work, "add", ".github")
+    _git(repo.work, "commit", "-m", "gate")
+    _git(repo.work, "push")
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert len(eval_gate.registration.calls) == 1
+    assert "already runs Confident AI's eval gate" in result.output
+    assert CI_CD_PAGE in result.output
+    assert _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH) is None
+
+
+def test_eval_gate_refuses_a_localhost_api_ci_cant_reach(
+    repo, eval_gate, monkeypatch
+):
+    monkeypatch.setenv("CONFIDENT_BASE_URL", "http://localhost:4000")
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 1
+    assert "GitHub Actions can't reach" in result.output
+    assert eval_gate.registration.calls == []
+
+
+def test_eval_gate_needs_a_confident_api_key(repo, eval_gate, monkeypatch):
+    monkeypatch.delenv("CONFIDENT_API_KEY")
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 1
+    assert "deepeval login" in result.output
+    assert eval_gate.registration.calls == []
+
+
+def test_eval_gate_without_gh_explains_how_to_install_it(
+    repo, eval_gate, monkeypatch
+):
+    monkeypatch.setattr(
+        link_ci_command_module, "find_authenticated_gh", lambda _: None
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 1
+    assert "https://cli.github.com" in result.output
+    assert eval_gate.registration.calls == []
+
+
+@pytest.fixture
+def gh_logged_out(eval_gate, monkeypatch):
+    logins = []
+    monkeypatch.setattr(
+        link_ci_command_module, "find_authenticated_gh", lambda _: None
+    )
+    monkeypatch.setattr(link_ci_command_module, "find_gh", lambda: "gh")
+    monkeypatch.setattr(
+        link_ci_command_module, "_is_interactive_terminal", lambda: True
+    )
+    monkeypatch.setattr(
+        link_ci_command_module,
+        "login_gh",
+        lambda gh, host: logins.append(host),
+    )
+    return logins
+
+
+def test_eval_gate_errors_when_the_gh_login_is_declined(
+    repo, eval_gate, gh_logged_out, monkeypatch
+):
+    monkeypatch.setattr(
+        link_ci_command_module, "prompt_confirm", lambda message: False
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS[:-1])
+
+    assert result.exit_code == 1
+    assert "gh auth login --hostname github.com" in result.output
+    assert gh_logged_out == []
+    assert eval_gate.registration.calls == []
+
+
+def test_eval_gate_logs_in_to_gh_when_asked_and_carries_on(
+    repo, eval_gate, gh_logged_out, monkeypatch
+):
+    monkeypatch.setattr(
+        link_ci_command_module, "prompt_confirm", lambda message: True
+    )
+    monkeypatch.setattr(
+        link_ci_command_module,
+        "find_authenticated_gh",
+        lambda _: "gh" if gh_logged_out else None,
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS[:-1])
+
+    assert result.exit_code == 0, result.output
+    assert gh_logged_out == ["github.com"]
+    assert len(eval_gate.registration.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        (
+            ["link-ci", "--dataset-version", "ci-main"],
+            "Pass --dataset too",
+        ),
+        (
+            ["link-ci", "tests/test_example.py", "--dataset", "goldens"],
+            "not both",
+        ),
+    ],
+)
+def test_eval_gate_rejects_conflicting_options(repo, eval_gate, args, message):
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 1
+    assert message in result.output
+    assert eval_gate.registration.calls == []
+
+
+def test_unit_tests_without_gh_point_to_installing_it(repo):
+    _write_test_file(repo)
+
+    result = runner.invoke(app, ["link-ci", "tests/test_example.py", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert "Install the GitHub CLI (https://cli.github.com)" in result.output
+
+
+def test_unit_tests_never_send_ci_to_a_localhost_backend(repo, monkeypatch):
+    _write_test_file(repo)
+    monkeypatch.setenv("CONFIDENT_BASE_URL", "http://127.0.0.1:4000")
+
+    result = runner.invoke(app, ["link-ci", "tests/test_example.py", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert "CONFIDENT_BASE_URL" not in _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert "GitHub Actions can't reach" in result.output

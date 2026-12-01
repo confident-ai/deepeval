@@ -7,9 +7,31 @@ import sys
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 WORKFLOW_PATH = ".github/workflows/deepeval.yml"
+EVAL_GATE_WORKFLOW_PATH = ".github/workflows/confident-eval-gate.yml"
+EVAL_GATE_ENTRYPOINT_PATH = "confident_eval.py"
+EVAL_GATE_ACTION = "confident-ai/confident-actions/actions/eval-gate@v1"
+EVAL_GATE_CHECK_NAME = "Confident PR Eval Gate"
+
+EVAL_GATE_ENTRYPOINT = """# Keep this file at the repository root and keep the function named `run` \u2014
+# Confident's runner imports it as `from confident_eval import run`.
+def run(input):
+    \"\"\"Return your LLM app's output for a single input, as a string.
+
+    Confident calls this once for every item it gates each PR on \u2014 the goldens
+    in your pinned dataset and/or the adversarial attacks in your frozen attack suite \u2014
+    scores the outputs, and gates the PR on regressions vs. your base branch.
+
+    - `input` is one dataset input or one attack prompt (always a string for attacks);
+      run() must take exactly this one argument.
+    - Return your app's output as a string. Returning None (or not returning)
+      is scored against the text "None", not a real answer.
+    \"\"\"
+    # TODO: call your application and return its output as a string
+    raise NotImplementedError("Implement run() to call your app")
+"""
 
 
 class PackageManager(Enum):
@@ -138,5 +160,106 @@ def build_workflow(config: WorkflowConfig) -> str:
         "          "
         + _run_prefix(config.package_manager)
         + shlex.join(["deepeval", "test", "run", *config.test_run_args]),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+@dataclass(frozen=True)
+class EvalGateWorkflowConfig:
+    default_branch: str
+    python_version: str
+    package_manager: PackageManager
+    base_url: str
+    secret_names: List[str]
+    working_directory: str = ""
+    env: Dict[str, str] = field(default_factory=dict)
+    dataset_alias: Optional[str] = None
+    dataset_version: Optional[str] = None
+
+
+def _eval_gate_install_steps(config: EvalGateWorkflowConfig) -> List[str]:
+    manager = config.package_manager
+    working_directory = (
+        [f"        working-directory: {json.dumps(config.working_directory)}"]
+        if config.working_directory
+        else []
+    )
+    if manager is PackageManager.UV:
+        return [
+            "      - uses: astral-sh/setup-uv@v5",
+            "      - name: Install dependencies",
+            *working_directory,
+            "        run: |",
+            "          uv sync",
+            '          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"',
+        ]
+    if manager is PackageManager.POETRY:
+        return [
+            "      - name: Install dependencies",
+            *working_directory,
+            "        run: |",
+            "          pipx install poetry",
+            "          poetry config virtualenvs.in-project true",
+            "          poetry install",
+            '          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"',
+        ]
+    if manager is PackageManager.PIP_REQUIREMENTS:
+        return [
+            "      - name: Install dependencies",
+            *working_directory,
+            "        run: pip install -r requirements.txt",
+        ]
+    return [
+        "      # Install your app's dependencies here, so `run()` in",
+        "      # confident_eval.py can import your app.",
+    ]
+
+
+def build_eval_gate_workflow(config: EvalGateWorkflowConfig) -> str:
+    env_lines = [
+        f"      {name}: ${{{{ secrets.{name} }}}}"
+        for name in config.secret_names
+    ] + [
+        f"      {name}: {json.dumps(value)}"
+        for name, value in sorted(config.env.items())
+    ]
+    action_inputs = [f"          base_url: {json.dumps(config.base_url)}"]
+    if config.dataset_alias:
+        action_inputs += [
+            f"          dataset_alias: {json.dumps(config.dataset_alias)}",
+            "          dataset_version: "
+            + json.dumps(config.dataset_version or "latest"),
+        ]
+    action_inputs.append(
+        "          confident_api_key: ${{ secrets.CONFIDENT_API_KEY }}"
+    )
+    lines = [
+        f"name: {EVAL_GATE_CHECK_NAME}",
+        "",
+        "on:",
+        "  pull_request:",
+        "  push:",
+        f"    branches: [{json.dumps(config.default_branch)}]",
+        "",
+        "permissions:",
+        "  contents: read",
+        "",
+        "jobs:",
+        "  eval-gate:",
+        "    runs-on: ubuntu-latest",
+    ]
+    if env_lines:
+        lines += ["    env:", *env_lines]
+    lines += [
+        "    steps:",
+        "      - uses: actions/checkout@v4",
+        "      - uses: actions/setup-python@v5",
+        "        with:",
+        f"          python-version: {json.dumps(config.python_version)}",
+        *_eval_gate_install_steps(config),
+        f"      - name: {EVAL_GATE_CHECK_NAME}",
+        f"        uses: {EVAL_GATE_ACTION}",
+        "        with:",
+        *action_inputs,
     ]
     return "\n".join(lines) + "\n"

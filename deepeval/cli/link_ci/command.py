@@ -1,6 +1,9 @@
-"""`deepeval link-ci`: open a pull request that runs `deepeval test run` with
-GitHub Actions on every pull request, so each run is linked to the repository
-on Confident AI's CI/CD page."""
+"""`deepeval link-ci`: open a pull request that adds a GitHub Actions workflow
+linked to the repository on Confident AI's CI/CD page. By default the workflow
+runs `deepeval test run` on every pull request; with `--dataset` or
+`--metric-collection` it runs Confident AI's eval gate, which scores your app
+on a dataset with a metric collection and compares it to the default
+branch."""
 
 import shlex
 import shutil
@@ -8,7 +11,8 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Union
+from typing import Dict, List, Optional, Sequence, Tuple, Union
+from urllib.parse import urlsplit
 
 import typer
 from rich.console import Console
@@ -23,38 +27,61 @@ from deepeval.cli.link_ci.git import (
     exists_on_ref,
     find_authenticated_gh,
     find_default_branch,
+    find_gh,
     find_github_repository,
     find_repository_root,
     find_workflows_on_ref_containing,
+    login_gh,
     remote_branch_exists,
     run_gh,
     run_git,
 )
 from deepeval.cli.link_ci.invocation import load_test_run_args
 from deepeval.cli.link_ci.workflow import (
+    EVAL_GATE_ACTION,
+    EVAL_GATE_ENTRYPOINT,
+    EVAL_GATE_ENTRYPOINT_PATH,
+    EVAL_GATE_WORKFLOW_PATH,
     WORKFLOW_PATH,
+    EvalGateWorkflowConfig,
     WorkflowConfig,
+    build_eval_gate_workflow,
     build_workflow,
     detect_package_manager,
     detect_python_version,
     requirements_mention_deepeval,
 )
 from deepeval.config.settings import get_settings
+from deepeval.confident.api import (
+    Api,
+    Endpoints,
+    HttpMethods,
+    get_base_api_url,
+    get_confident_api_key,
+)
 from deepeval.utils import is_in_ci_env
 
 LINK_CI_HELP = (
     "Open a pull request that runs your last `deepeval test run` with GitHub "
     "Actions on every pull request and push to the default branch. Each run "
-    "is linked to the repository on Confident AI's CI/CD page. Uses your own "
-    "git and GitHub CLI (`gh`) login; no GitHub token is sent to Confident AI."
+    "is linked to the repository on Confident AI's CI/CD page. With "
+    "`--dataset` or `--metric-collection`, the pull request adds Confident "
+    "AI's eval gate instead, which scores your app on a dataset with a metric "
+    "collection on every pull request. Uses your own git and GitHub CLI "
+    "(`gh`) login; no GitHub token is sent to Confident AI."
 )
 
 DEFAULT_BRANCH_NAME = "deepeval/link-ci-cd"
 COMMIT_MESSAGE = "Run deepeval tests on every pull request"
+EVAL_GATE_COMMIT_MESSAGE = "Gate pull requests on Confident AI evals"
 CONFIDENT_API_KEY_SECRET = "CONFIDENT_API_KEY"
 DEFAULT_JUDGE_SECRET = "OPENAI_API_KEY"
-FORWARDED_SETTINGS = ("CONFIDENT_BASE_URL", "CONFIDENT_REGION")
+CONFIDENT_BASE_URL_SETTING = "CONFIDENT_BASE_URL"
+FORWARDED_SETTINGS = (CONFIDENT_BASE_URL_SETTING, "CONFIDENT_REGION")
 TEST_RUN_COMMAND = "deepeval test run"
+EVAL_GATE_ACTION_NAME = EVAL_GATE_ACTION.split("@", 1)[0]
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "::1"})
+GH_INSTALL_URL = "https://cli.github.com"
 
 DONE = "[rgb(5,245,141)]✓[/rgb(5,245,141)]"
 WARNING = "[bold yellow]⚠[/bold yellow]"
@@ -65,9 +92,27 @@ error_console = Console(stderr=True, highlight=False, emoji=False)
 
 
 @dataclass(frozen=True)
+class RepositoryContext:
+    root: Path
+    repository: GitHubRepository
+    default_branch: str
+
+    @property
+    def default_ref(self) -> str:
+        return f"origin/{self.default_branch}"
+
+
+@dataclass(frozen=True)
 class ExistingWorkflow:
     path: str
     default_branch: str
+
+
+@dataclass(frozen=True)
+class EvalGateOptions:
+    dataset_alias: Optional[str]
+    dataset_version: Optional[str]
+    metric_collection: Optional[str]
 
 
 @dataclass(frozen=True)
@@ -75,11 +120,17 @@ class LinkCiPlan:
     root: Path
     repository: GitHubRepository
     default_branch: str
+    heading: str
+    summary: List[Tuple[str, str]]
+    workflow_path: str
     workflow: str
-    test_run_args: List[str]
-    test_files: List[str]
+    generated_files: Dict[str, str]
+    local_files: List[str]
     secret_names: List[str]
     secret_values: Dict[str, str]
+    commit_message: str
+    pull_request_body: str
+    warnings: List[str]
 
 
 def _local_api_keys() -> Dict[str, str]:
@@ -101,14 +152,32 @@ def _local_api_keys() -> Dict[str, str]:
     return keys
 
 
-def _forwarded_env() -> Dict[str, str]:
+def _is_local_url(url: str) -> bool:
+    try:
+        host = urlsplit(url).hostname
+    except ValueError:
+        return False
+    return host is not None and host.lower() in LOCAL_HOSTS
+
+
+def _forwarded_env() -> Tuple[Dict[str, str], List[str]]:
     settings = get_settings()
     env: Dict[str, str] = {}
+    warnings: List[str] = []
     for name in FORWARDED_SETTINGS:
         value = getattr(settings, name, None)
-        if value:
-            env[name] = str(value)
-    return env
+        if not value:
+            continue
+        if name == CONFIDENT_BASE_URL_SETTING and _is_local_url(str(value)):
+            warnings.append(
+                f"{name} is {value}, which GitHub Actions can't reach, so the "
+                "workflow leaves it out and CI uploads to Confident AI's "
+                f"hosted backend. Set {name} to a URL CI can reach to use "
+                "your own backend."
+            )
+            continue
+        env[name] = str(value)
+    return env, warnings
 
 
 def _secret_names(local_keys: Dict[str, str]) -> List[str]:
@@ -118,16 +187,22 @@ def _secret_names(local_keys: Dict[str, str]) -> List[str]:
     return [CONFIDENT_API_KEY_SECRET, *(judge_keys or [DEFAULT_JUDGE_SECRET])]
 
 
-def _uncommitted_test_files(
-    root: Path, cwd: Path, default_ref: str, test_path: str
+def _secret_values(
+    local_keys: Dict[str, str], secret_names: List[str]
+) -> Dict[str, str]:
+    return {
+        name: local_keys[name] for name in secret_names if name in local_keys
+    }
+
+
+def _uncommitted_files(
+    root: Path, cwd: Path, default_ref: str, path: str
 ) -> List[str]:
-    absolute = (cwd / test_path).resolve()
+    absolute = (cwd / path).resolve()
     try:
         relative = absolute.relative_to(root).as_posix()
     except ValueError as e:
-        raise LinkCiError(
-            f"{test_path} is outside the repository at {root}."
-        ) from e
+        raise LinkCiError(f"{path} is outside the repository at {root}.") from e
     if exists_on_ref(root, default_ref, relative):
         return []
     if absolute.is_file():
@@ -146,9 +221,15 @@ def _uncommitted_test_files(
     return [line for line in listed.splitlines() if line]
 
 
-def _plan(
-    cwd: Path, test_file_or_directory: Optional[str], branch: str
-) -> Union[LinkCiPlan, ExistingWorkflow]:
+def _working_directory(cwd: Path, root: Path) -> str:
+    return (
+        ""
+        if cwd.resolve() == root
+        else cwd.resolve().relative_to(root).as_posix()
+    )
+
+
+def _find_repository(cwd: Path) -> RepositoryContext:
     root = find_repository_root(cwd)
     if root is None:
         raise LinkCiError(
@@ -160,7 +241,25 @@ def _plan(
             "The `origin` remote of this repository isn't on GitHub. "
             "`deepeval link-ci` only sets up GitHub Actions for now."
         )
+    default_branch = find_default_branch(root)
+    run_git(["fetch", "origin", default_branch], root)
+    return RepositoryContext(
+        root=root, repository=repository, default_branch=default_branch
+    )
 
+
+def _assert_branch_available(context: RepositoryContext, branch: str) -> None:
+    if remote_branch_exists(context.root, branch):
+        raise LinkCiError(
+            f"The branch {branch} already exists on origin. Merge or delete "
+            "its pull request, or pass another name with --branch."
+        )
+
+
+def _plan(
+    cwd: Path, test_file_or_directory: Optional[str], branch: str
+) -> Union[LinkCiPlan, ExistingWorkflow]:
+    context = _find_repository(cwd)
     test_run_args = (
         [test_file_or_directory]
         if test_file_or_directory
@@ -176,58 +275,158 @@ def _plan(
     if not (cwd / test_path).exists():
         raise LinkCiError(f"{test_path} doesn't exist in {cwd}.")
 
-    default_branch = find_default_branch(root)
-    run_git(["fetch", "origin", default_branch], root)
-    default_ref = f"origin/{default_branch}"
+    root = context.root
+    default_branch = context.default_branch
     existing_workflows = find_workflows_on_ref_containing(
-        root, default_ref, TEST_RUN_COMMAND
+        root, context.default_ref, TEST_RUN_COMMAND
     )
-    if exists_on_ref(root, default_ref, WORKFLOW_PATH):
+    if exists_on_ref(root, context.default_ref, WORKFLOW_PATH):
         existing_workflows = [WORKFLOW_PATH]
     if existing_workflows:
         return ExistingWorkflow(
             path=existing_workflows[0], default_branch=default_branch
         )
-    if remote_branch_exists(root, branch):
-        raise LinkCiError(
-            f"The branch {branch} already exists on origin. Merge or delete "
-            "its pull request, or pass another name with --branch."
-        )
+    _assert_branch_available(context, branch)
 
     local_keys = _local_api_keys()
     secret_names = _secret_names(local_keys)
-    working_directory = (
-        ""
-        if cwd.resolve() == root
-        else cwd.resolve().relative_to(root).as_posix()
-    )
-    package_manager = detect_package_manager(cwd)
+    env, warnings = _forwarded_env()
+    command = shlex.join(["deepeval", "test", "run", *test_run_args])
     workflow = build_workflow(
         WorkflowConfig(
             default_branch=default_branch,
             python_version=detect_python_version(cwd, root),
-            package_manager=package_manager,
+            package_manager=detect_package_manager(cwd),
             test_run_args=test_run_args,
             secret_names=secret_names,
-            working_directory=working_directory,
-            env=_forwarded_env(),
+            working_directory=_working_directory(cwd, root),
+            env=env,
             requirements_mention_deepeval=requirements_mention_deepeval(cwd),
         )
     )
     return LinkCiPlan(
         root=root,
-        repository=repository,
+        repository=context.repository,
         default_branch=default_branch,
+        heading="Setting up GitHub Actions for",
+        summary=[
+            ("Runs", f"[bold cyan]{escape(command)}[/]"),
+            (
+                "On",
+                f"every pull request into {escape(default_branch)} and every "
+                f"push to {escape(default_branch)}",
+            ),
+            ("Workflow", escape(WORKFLOW_PATH)),
+            ("Secrets", escape(", ".join(secret_names))),
+        ],
+        workflow_path=WORKFLOW_PATH,
         workflow=workflow,
-        test_run_args=test_run_args,
-        test_files=_uncommitted_test_files(root, cwd, default_ref, test_path),
+        generated_files={},
+        local_files=_uncommitted_files(
+            root, cwd, context.default_ref, test_path
+        ),
         secret_names=secret_names,
-        secret_values={
-            name: local_keys[name]
-            for name in secret_names
-            if name in local_keys
-        },
+        secret_values=_secret_values(local_keys, secret_names),
+        commit_message=COMMIT_MESSAGE,
+        pull_request_body=_pull_request_body(command, default_branch),
+        warnings=warnings,
     )
+
+
+def _find_eval_gate_workflow(context: RepositoryContext) -> Optional[str]:
+    if exists_on_ref(
+        context.root, context.default_ref, EVAL_GATE_WORKFLOW_PATH
+    ):
+        return EVAL_GATE_WORKFLOW_PATH
+    workflows = find_workflows_on_ref_containing(
+        context.root, context.default_ref, EVAL_GATE_ACTION_NAME
+    )
+    return workflows[0] if workflows else None
+
+
+def _plan_eval_gate(
+    cwd: Path, context: RepositoryContext, options: EvalGateOptions
+) -> LinkCiPlan:
+    root = context.root
+    default_branch = context.default_branch
+    local_keys = _local_api_keys()
+    secret_names = _secret_names(local_keys)
+    env, warnings = _forwarded_env()
+    workflow = build_eval_gate_workflow(
+        EvalGateWorkflowConfig(
+            default_branch=default_branch,
+            python_version=detect_python_version(cwd, root),
+            package_manager=detect_package_manager(cwd),
+            base_url=get_base_api_url(),
+            secret_names=[
+                name
+                for name in secret_names
+                if name != CONFIDENT_API_KEY_SECRET
+            ],
+            working_directory=_working_directory(cwd, root),
+            env=env,
+            dataset_alias=options.dataset_alias,
+            dataset_version=options.dataset_version,
+        )
+    )
+    entrypoint_on_default_branch = exists_on_ref(
+        root, context.default_ref, EVAL_GATE_ENTRYPOINT_PATH
+    )
+    entrypoint_is_local = (root / EVAL_GATE_ENTRYPOINT_PATH).is_file()
+    generated_files = (
+        {}
+        if entrypoint_on_default_branch or entrypoint_is_local
+        else {EVAL_GATE_ENTRYPOINT_PATH: EVAL_GATE_ENTRYPOINT}
+    )
+    local_files = (
+        [EVAL_GATE_ENTRYPOINT_PATH]
+        if entrypoint_is_local and not entrypoint_on_default_branch
+        else []
+    )
+    return LinkCiPlan(
+        root=root,
+        repository=context.repository,
+        default_branch=default_branch,
+        heading="Setting up Confident AI's eval gate for",
+        summary=[
+            ("Dataset", _dataset_label(options)),
+            (
+                "Metric collection",
+                (
+                    escape(options.metric_collection)
+                    if options.metric_collection
+                    else "[dim]choose it on the CI/CD page[/]"
+                ),
+            ),
+            (
+                "On",
+                f"every pull request into {escape(default_branch)}, scored "
+                f"against the latest run on {escape(default_branch)}",
+            ),
+            ("Workflow", escape(EVAL_GATE_WORKFLOW_PATH)),
+            ("Secrets", escape(", ".join(secret_names))),
+        ],
+        workflow_path=EVAL_GATE_WORKFLOW_PATH,
+        workflow=workflow,
+        generated_files=generated_files,
+        local_files=local_files,
+        secret_names=secret_names,
+        secret_values=_secret_values(local_keys, secret_names),
+        commit_message=EVAL_GATE_COMMIT_MESSAGE,
+        pull_request_body=_eval_gate_pull_request_body(default_branch),
+        warnings=warnings,
+    )
+
+
+def _dataset_label(options: EvalGateOptions) -> str:
+    if not options.dataset_alias:
+        return "[dim]choose it on the CI/CD page[/]"
+    version = (
+        f" [dim]({escape(options.dataset_version)})[/]"
+        if options.dataset_version
+        else " [dim](latest version)[/]"
+    )
+    return escape(options.dataset_alias) + version
 
 
 def _confirm(message: str, yes: bool) -> bool:
@@ -244,10 +443,6 @@ def _link(url: str) -> str:
     return f"[link={url}]{escape(url)}[/link]"
 
 
-def _test_run_command(plan: LinkCiPlan) -> str:
-    return shlex.join(["deepeval", "test", "run", *plan.test_run_args])
-
-
 def _status(message: str):
     return console.status(
         message, spinner="dots", spinner_style=CONFIDENT_PURPLE
@@ -255,39 +450,34 @@ def _status(message: str):
 
 
 def _print_plan(plan: LinkCiPlan) -> None:
-    default_branch = plan.default_branch
     console.print(
-        "\n🔗 Setting up GitHub Actions for "
+        f"\n🔗 {plan.heading} "
         f"[bold]{escape(plan.repository.full_name)}[/bold]\n"
     )
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="dim")
     grid.add_column()
-    grid.add_row("Runs", f"[bold cyan]{escape(_test_run_command(plan))}[/]")
-    grid.add_row(
-        "On",
-        f"every pull request into {escape(default_branch)} and every push "
-        f"to {escape(default_branch)}",
-    )
-    grid.add_row("Workflow", escape(WORKFLOW_PATH))
-    grid.add_row("Secrets", escape(", ".join(plan.secret_names)))
+    for label, value in plan.summary:
+        grid.add_row(label, value)
     console.print(Padding(grid, (0, 0, 0, len(INDENT)), expand=False))
     console.print()
+    for warning in plan.warnings:
+        console.print(f"{WARNING} {escape(warning)}", soft_wrap=True)
 
 
-def _confirm_test_files(plan: LinkCiPlan, yes: bool) -> List[str]:
-    test_files = plan.test_files
-    if not test_files:
+def _confirm_local_files(plan: LinkCiPlan, yes: bool) -> List[str]:
+    local_files = plan.local_files
+    if not local_files:
         return []
-    files = _join(test_files)
-    one = len(test_files) == 1
+    files = _join(local_files)
+    one = len(local_files) == 1
     pronoun = "it" if one else "them"
     if _confirm(
         f"{files} {'is' if one else 'are'} not on {plan.default_branch} yet, "
         f"so CI can't run {pronoun}. Add {pronoun} to the pull request?",
         yes,
     ):
-        return test_files
+        return local_files
     console.print(
         f"{WARNING} Leaving {escape(files)} out. CI fails until "
         f"{pronoun} {'is' if one else 'are'} on "
@@ -295,6 +485,92 @@ def _confirm_test_files(plan: LinkCiPlan, yes: bool) -> List[str]:
         soft_wrap=True,
     )
     return []
+
+
+def _resolve_gh(
+    repository: GitHubRepository, yes: bool, required: bool
+) -> Optional[str]:
+    gh = find_authenticated_gh(repository)
+    if gh:
+        return gh
+    installed = find_gh()
+    if installed is None:
+        if required:
+            raise LinkCiError(
+                "Connecting a dataset or metric collection needs the GitHub "
+                f"CLI to look up {repository.full_name}. Install it from "
+                f"{GH_INSTALL_URL}, run `gh auth login`, then run this again."
+            )
+        console.print(
+            f"» Install the GitHub CLI ({GH_INSTALL_URL}) and run "
+            "`gh auth login` to let link-ci set your secrets and open the "
+            "pull request itself.",
+            soft_wrap=True,
+        )
+        return None
+    if (
+        not yes
+        and _is_interactive_terminal()
+        and prompt_confirm(
+            f"The GitHub CLI isn't logged in to {repository.host}. Log in now?"
+        )
+    ):
+        login_gh(installed, repository.host)
+        gh = find_authenticated_gh(repository)
+        if gh:
+            return gh
+    if required:
+        raise LinkCiError(
+            "Log in to the GitHub CLI with "
+            f"`gh auth login --hostname {repository.host}`, then run this "
+            "again. Connecting a dataset or metric collection uses it to "
+            f"look up {repository.full_name}."
+        )
+    return None
+
+
+def _find_repository_id(gh: str, repository: GitHubRepository) -> int:
+    args = ["api", f"repos/{repository.full_name}", "--jq", ".id"]
+    if repository.host != "github.com":
+        args += ["--hostname", repository.host]
+    result = run_gh(gh, args)
+    repository_id = result.stdout.strip()
+    if result.returncode != 0 or not repository_id.isdigit():
+        detail = (result.stderr or result.stdout).strip()
+        raise LinkCiError(
+            f"Couldn't look up {repository.full_name} on {repository.host} "
+            f"with gh: {detail}"
+        )
+    return int(repository_id)
+
+
+def _register_repository(
+    context: RepositoryContext, repository_id: int, options: EvalGateOptions
+) -> Optional[str]:
+    repository = context.repository
+    body = {
+        "repoId": repository_id,
+        "owner": repository.owner,
+        "name": repository.name,
+        "defaultBranch": context.default_branch,
+    }
+    if options.dataset_alias:
+        body["datasetAlias"] = options.dataset_alias
+    if options.dataset_version:
+        body["datasetVersion"] = options.dataset_version
+    if options.metric_collection:
+        body["metricCollection"] = options.metric_collection
+    try:
+        _, link = Api().send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.EVAL_GATE_REPOSITORIES_ENDPOINT,
+            body=body,
+        )
+    except Exception as e:
+        raise LinkCiError(
+            f"Confident AI couldn't connect {repository.full_name}: {e}"
+        ) from e
+    return link
 
 
 def _share_secrets(gh: Optional[str], plan: LinkCiPlan, yes: bool) -> List[str]:
@@ -336,9 +612,9 @@ def _open_pull_request(gh: str, plan: LinkCiPlan, branch: str) -> Optional[str]:
             "--head",
             branch,
             "--title",
-            COMMIT_MESSAGE,
+            plan.commit_message,
             "--body",
-            _pull_request_body(plan),
+            plan.pull_request_body,
         ],
     )
     if result.returncode != 0:
@@ -364,7 +640,11 @@ def _set_secrets(gh: str, plan: LinkCiPlan) -> List[str]:
     return failed
 
 
-def _push_branch(plan: LinkCiPlan, branch: str, test_files: List[str]) -> None:
+def _pushed_files(plan: LinkCiPlan, local_files: List[str]) -> List[str]:
+    return [plan.workflow_path, *plan.generated_files, *local_files]
+
+
+def _push_branch(plan: LinkCiPlan, branch: str, local_files: List[str]) -> None:
     parent = Path(tempfile.mkdtemp(prefix="deepeval-link-ci-"))
     worktree = parent / "worktree"
     created = False
@@ -381,15 +661,17 @@ def _push_branch(plan: LinkCiPlan, branch: str, test_files: List[str]) -> None:
             plan.root,
         )
         created = True
-        workflow_file = worktree / WORKFLOW_PATH
-        workflow_file.parent.mkdir(parents=True, exist_ok=True)
-        workflow_file.write_text(plan.workflow, encoding="utf-8")
-        for relative in test_files:
+        generated = {plan.workflow_path: plan.workflow, **plan.generated_files}
+        for relative, content in generated.items():
+            destination = worktree / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(content, encoding="utf-8")
+        for relative in local_files:
             destination = worktree / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(plan.root / relative, destination)
-        run_git(["add", "--", WORKFLOW_PATH, *test_files], worktree)
-        run_git(["commit", "-m", COMMIT_MESSAGE], worktree)
+        run_git(["add", "--", *_pushed_files(plan, local_files)], worktree)
+        run_git(["commit", "-m", plan.commit_message], worktree)
         run_git(["push", "--set-upstream", "origin", branch], worktree)
     finally:
         if created:
@@ -403,12 +685,11 @@ def _push_branch(plan: LinkCiPlan, branch: str, test_files: List[str]) -> None:
         shutil.rmtree(parent, ignore_errors=True)
 
 
-def _pull_request_body(plan: LinkCiPlan) -> str:
-    command = _test_run_command(plan)
+def _pull_request_body(command: str, default_branch: str) -> str:
     return "\n".join(
         [
             f"Runs `{command}` with GitHub Actions on every pull request and "
-            f"on every push to `{plan.default_branch}`. A failing test fails "
+            f"on every push to `{default_branch}`. A failing test fails "
             "the check, and each run is listed under this repository on "
             "Confident AI's CI/CD page.",
             "",
@@ -426,63 +707,37 @@ def _pull_request_body(plan: LinkCiPlan) -> str:
     )
 
 
-def link_ci_command(
-    test_file_or_directory: Optional[str] = typer.Argument(
-        None,
-        help="The tests to run in CI. Defaults to the tests of your last "
-        "`deepeval test run` in this directory, with the same options.",
-    ),
-    yes: bool = typer.Option(
-        False,
-        "--yes",
-        "-y",
-        help="Answer yes to every prompt: include uncommitted test files and "
-        "set repository secrets with gh.",
-    ),
-    branch: str = typer.Option(
-        DEFAULT_BRANCH_NAME,
-        "--branch",
-        help="The branch to open the pull request from.",
-    ),
-) -> None:
-    cwd = Path.cwd()
-    try:
-        with _status("Checking your repository..."):
-            plan = _plan(cwd, test_file_or_directory, branch)
-        if isinstance(plan, ExistingWorkflow):
-            console.print(
-                f"{DONE} {escape(plan.path)} on "
-                f"{escape(plan.default_branch)} already runs "
-                f"[bold cyan]{TEST_RUN_COMMAND}[/bold cyan] in GitHub "
-                "Actions, so there's nothing to set up.",
-                soft_wrap=True,
-            )
-            return
+def _eval_gate_pull_request_body(default_branch: str) -> str:
+    return "\n".join(
+        [
+            f"Adds Confident AI's eval gate (`{EVAL_GATE_WORKFLOW_PATH}`). "
+            f"On every pull request into `{default_branch}` it calls `run(input)` "
+            f"in `{EVAL_GATE_ENTRYPOINT_PATH}` for each golden in the "
+            "repository's dataset, Confident AI scores the outputs with the "
+            "repository's metric collection, and the pull request is compared "
+            f"against the latest run on `{default_branch}`. Every push to "
+            f"`{default_branch}` refreshes that baseline, and each run is "
+            "listed under this repository on Confident AI's CI/CD page.",
+            "",
+            "Before merging:",
+            f"- Implement `run(input)` in `{EVAL_GATE_ENTRYPOINT_PATH}` so it "
+            "calls your app and returns its output as a string.",
+            "- Add the keys your app needs as repository secrets and to the "
+            "job's `env`.",
+            "- Check that the install step installs your app's dependencies.",
+            "",
+            "Pull requests from forks don't get repository secrets, so the "
+            "gate can't run on them.",
+        ]
+    )
 
-        _print_plan(plan)
-        test_files = _confirm_test_files(plan, yes)
-        gh = find_authenticated_gh(plan.repository)
-        missing_secrets = _share_secrets(gh, plan, yes)
 
-        with _status(f"Pushing {escape(branch)}..."):
-            _push_branch(plan, branch, test_files)
-        console.print(
-            f"{DONE} Pushed {escape(_join([WORKFLOW_PATH, *test_files]))} "
-            f"to {escape(branch)}",
-            soft_wrap=True,
-        )
-
-        pull_request_url = None
-        if gh:
-            with _status("Opening the pull request..."):
-                pull_request_url = _open_pull_request(gh, plan, branch)
-    except LinkCiError as e:
-        error_console.print(f"❌ {escape(str(e))}", soft_wrap=True)
-        raise typer.Exit(code=1)
-    except typer.Abort:
-        console.print("\nCancelled. Nothing was pushed.")
-        raise typer.Exit(code=1)
-
+def _print_pull_request(
+    plan: LinkCiPlan,
+    branch: str,
+    pull_request_url: Optional[str],
+    missing_secrets: List[str],
+) -> str:
     if pull_request_url:
         console.print(
             f"{DONE} Opened {_pull_request_label(pull_request_url)}",
@@ -495,21 +750,230 @@ def link_ci_command(
             f"{INDENT}{_link(plan.repository.secrets_url)}",
             soft_wrap=True,
         )
-    next_step, url = (
-        ("merge the pull request", pull_request_url)
-        if pull_request_url
-        else (
-            "open the pull request and merge it",
-            plan.repository.compare_url(plan.default_branch, branch),
+    if pull_request_url:
+        return (
+            "\n🎉 One step to go: merge the pull request.\n"
+            f"{INDENT}{_link(pull_request_url)}\n"
         )
+    compare_url = plan.repository.compare_url(plan.default_branch, branch)
+    return (
+        "\n🎉 One step to go: open the pull request and merge it.\n"
+        f"{INDENT}{_link(compare_url)}\n"
     )
+
+
+def _push_and_open_pull_request(
+    plan: LinkCiPlan, gh: Optional[str], branch: str, local_files: List[str]
+) -> Optional[str]:
+    with _status(f"Pushing {escape(branch)}..."):
+        _push_branch(plan, branch, local_files)
     console.print(
-        f"\n🎉 One step to go: {next_step}.\n"
-        f"{INDENT}{_link(url)}\n"
-        f"{INDENT}Then every pull request runs your tests, and each run "
-        "shows on Confident AI's CI/CD page.",
+        f"{DONE} Pushed {escape(_join(_pushed_files(plan, local_files)))} "
+        f"to {escape(branch)}",
         soft_wrap=True,
     )
+    if gh is None:
+        return None
+    with _status("Opening the pull request..."):
+        return _open_pull_request(gh, plan, branch)
+
+
+def _link_unit_tests(
+    cwd: Path, test_file_or_directory: Optional[str], yes: bool, branch: str
+) -> None:
+    with _status("Checking your repository..."):
+        plan = _plan(cwd, test_file_or_directory, branch)
+    if isinstance(plan, ExistingWorkflow):
+        console.print(
+            f"{DONE} {escape(plan.path)} on "
+            f"{escape(plan.default_branch)} already runs "
+            f"[bold cyan]{TEST_RUN_COMMAND}[/bold cyan] in GitHub "
+            "Actions, so there's nothing to set up.",
+            soft_wrap=True,
+        )
+        return
+
+    _print_plan(plan)
+    local_files = _confirm_local_files(plan, yes)
+    gh = _resolve_gh(plan.repository, yes, required=False)
+    missing_secrets = _share_secrets(gh, plan, yes)
+    pull_request_url = _push_and_open_pull_request(
+        plan, gh, branch, local_files
+    )
+    closing = _print_pull_request(
+        plan, branch, pull_request_url, missing_secrets
+    )
+    console.print(
+        f"{closing}{INDENT}Then every pull request runs your tests, and each "
+        "run shows on Confident AI's CI/CD page.",
+        soft_wrap=True,
+    )
+
+
+def _assert_eval_gate_ready(options: EvalGateOptions) -> None:
+    if options.dataset_version and not options.dataset_alias:
+        raise LinkCiError(
+            "--dataset-version pins a version of the dataset you pass with "
+            "--dataset. Pass --dataset too."
+        )
+    if not get_confident_api_key():
+        raise LinkCiError(
+            "Log in to Confident AI first with `deepeval login`, so link-ci "
+            "can connect this repository to your project."
+        )
+    base_url = get_base_api_url()
+    if _is_local_url(base_url):
+        raise LinkCiError(
+            f"Confident AI's API is {base_url} here, which GitHub Actions "
+            f"can't reach. Set {CONFIDENT_BASE_URL_SETTING} to a URL CI can "
+            "reach (for example a tunnel to your local backend) and run this "
+            "again."
+        )
+
+
+def _print_ci_cd_page(link: Optional[str]) -> None:
+    if link:
+        console.print(f"{INDENT}{_link(link)}", soft_wrap=True)
+
+
+def _link_eval_gate(
+    cwd: Path, options: EvalGateOptions, yes: bool, branch: str
+) -> None:
+    _assert_eval_gate_ready(options)
+    with _status("Checking your repository..."):
+        context = _find_repository(cwd)
+    repository = context.repository
+    gh = _resolve_gh(repository, yes, required=True)
+    with _status(
+        f"Connecting {escape(repository.full_name)} to Confident AI..."
+    ):
+        link = _register_repository(
+            context, _find_repository_id(gh, repository), options
+        )
+    console.print(
+        f"{DONE} Connected {escape(repository.full_name)} to Confident AI",
+        soft_wrap=True,
+    )
+
+    existing_workflow = _find_eval_gate_workflow(context)
+    if existing_workflow:
+        console.print(
+            f"{DONE} {escape(existing_workflow)} on "
+            f"{escape(context.default_branch)} already runs Confident AI's "
+            "eval gate, so there's nothing to push. Its settings are on "
+            "Confident AI's CI/CD page:",
+            soft_wrap=True,
+        )
+        _print_ci_cd_page(link)
+        return
+    _assert_branch_available(context, branch)
+
+    plan = _plan_eval_gate(cwd, context, options)
+    _print_plan(plan)
+    local_files = _confirm_local_files(plan, yes)
+    missing_secrets = _share_secrets(gh, plan, yes)
+    pull_request_url = _push_and_open_pull_request(
+        plan, gh, branch, local_files
+    )
+    closing = _print_pull_request(
+        plan, branch, pull_request_url, missing_secrets
+    )
+    default_branch = escape(context.default_branch)
+    console.print(
+        f"{closing}{INDENT}Then every pull request is scored on your dataset "
+        f"against the latest run on {default_branch}. The first push to "
+        f"{default_branch} sets that baseline.",
+        soft_wrap=True,
+    )
+    if EVAL_GATE_ENTRYPOINT_PATH in plan.generated_files:
+        console.print(
+            f"» Implement [bold cyan]run(input)[/] in "
+            f"{EVAL_GATE_ENTRYPOINT_PATH} so it calls your app.",
+            soft_wrap=True,
+        )
+    unset = [
+        label
+        for label, value in (
+            ("a dataset", options.dataset_alias),
+            ("a metric collection", options.metric_collection),
+        )
+        if not value
+    ]
+    if unset:
+        console.print(
+            f"{WARNING} Choose {_join(unset)} for this repository on "
+            "Confident AI's CI/CD page, or the gate has nothing to run:",
+            soft_wrap=True,
+        )
+    else:
+        console.print(
+            "» Change the dataset, metric collection or tolerance on "
+            "Confident AI's CI/CD page:",
+            soft_wrap=True,
+        )
+    _print_ci_cd_page(link)
+
+
+def link_ci_command(
+    test_file_or_directory: Optional[str] = typer.Argument(
+        None,
+        help="The tests to run in CI. Defaults to the tests of your last "
+        "`deepeval test run` in this directory, with the same options.",
+    ),
+    dataset: Optional[str] = typer.Option(
+        None,
+        "--dataset",
+        help="Add Confident AI's eval gate instead of `deepeval test run`: "
+        "every pull request runs `run(input)` in confident_eval.py on this "
+        "dataset's goldens (its alias). Needs the GitHub CLI.",
+    ),
+    dataset_version: Optional[str] = typer.Option(
+        None,
+        "--dataset-version",
+        help="The version of --dataset to gate on. Defaults to the latest.",
+    ),
+    metric_collection: Optional[str] = typer.Option(
+        None,
+        "--metric-collection",
+        help="The metric collection Confident AI scores each pull request "
+        "with. Implies the eval gate, like --dataset.",
+    ),
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        "-y",
+        help="Answer yes to every prompt: include uncommitted files and set "
+        "repository secrets with gh.",
+    ),
+    branch: str = typer.Option(
+        DEFAULT_BRANCH_NAME,
+        "--branch",
+        help="The branch to open the pull request from.",
+    ),
+) -> None:
+    cwd = Path.cwd()
+    options = EvalGateOptions(
+        dataset_alias=dataset,
+        dataset_version=dataset_version,
+        metric_collection=metric_collection,
+    )
+    eval_gate = bool(dataset or dataset_version or metric_collection)
+    try:
+        if eval_gate and test_file_or_directory:
+            raise LinkCiError(
+                "Pass either the tests to run or --dataset/--metric-collection, "
+                "not both."
+            )
+        if eval_gate:
+            _link_eval_gate(cwd, options, yes, branch)
+        else:
+            _link_unit_tests(cwd, test_file_or_directory, yes, branch)
+    except LinkCiError as e:
+        error_console.print(f"❌ {escape(str(e))}", soft_wrap=True)
+        raise typer.Exit(code=1)
+    except typer.Abort:
+        console.print("\nCancelled. Nothing was pushed.")
+        raise typer.Exit(code=1)
 
 
 def _is_interactive_terminal() -> bool:
