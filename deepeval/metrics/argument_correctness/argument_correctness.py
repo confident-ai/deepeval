@@ -26,9 +26,10 @@ from deepeval.test_case import (
 )
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
@@ -66,7 +67,8 @@ class ArgumentCorrectnessMetric(BaseMetric):
         avoid_when=[
             "You have the expected tool calls and want an exact comparison; use tool_correctness.",
         ],
-        category=EvaluatorCategory.AGENTIC,
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
         targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,

@@ -26,9 +26,10 @@ from deepeval.test_case import (
 )
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.metrics.tool_correctness.schema import ToolSelectionScore
@@ -62,13 +63,19 @@ class ToolCorrectnessMetric(BaseMetric):
         avoid_when=[
             "You have no expected_tools; use argument_correctness for the arguments or task_completion for the outcome.",
         ],
-        category=EvaluatorCategory.AGENTIC,
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
         targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,
             EvaluatorEvalMode.SYSTEM_ONE,
         ],
+        eval_mode_notes={
+            EvaluatorEvalMode.LLM: "Code compares tools_called with expected_tools; when available_tools is given, an LLM also scores the tool selection.",
+            EvaluatorEvalMode.HYBRID: "Code compares tools_called with expected_tools; when available_tools is given, a decision model scores the tool selection, falling back to the LLM if it fails.",
+            EvaluatorEvalMode.SYSTEM_ONE: "Code compares tools_called with expected_tools; when available_tools is given, a decision model scores the tool selection. No LLM is called.",
+        },
         score_meaning="1 means every tool called matches the expected tools; 0 means none do. With available_tools, the score is the lower of this and the tool selection score.",
     )
 

@@ -2,7 +2,7 @@ from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
 )
@@ -46,7 +46,7 @@ class EscalationClassifier(Classifier):
         avoid_when=[
             "You want to know whether the whole interaction reached its goal; use resolution.",
         ],
-        category=EvaluatorCategory.BEHAVIORAL,
+        concern=EvaluatorConcern.BEHAVIOR,
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.DECISION_MODEL,

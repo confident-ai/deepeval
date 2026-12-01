@@ -2,6 +2,12 @@ import asyncio
 
 from typing import Optional, List, Union, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -45,6 +51,25 @@ class PromptAlignmentMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output follows the instructions listed in the `prompt_instructions` argument, as the share of those instructions that are followed given the input.",
+        use_when=[
+            "Checking that responses obey the rules in your prompt template, such as language, length or style rules.",
+            "Comparing prompt versions by how reliably their instructions are followed.",
+        ],
+        avoid_when=[
+            "You want to check a persona or character rather than a list of instructions; use role_violation.",
+            "The only instruction is an output structure that code can check; use json_correctness or pattern_match.",
+        ],
+        concern=EvaluatorConcern.INSTRUCTION_FOLLOWING,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every instruction in prompt_instructions is followed in the actual_output; 0 means none is.",
+    )
 
     def __init__(
         self,

@@ -31,9 +31,10 @@ from deepeval.test_case import (
 )
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
@@ -105,7 +106,8 @@ class ContextualRelevancyMetric(BaseMetric):
             "You need to know whether everything required was retrieved; use contextual_recall.",
             "You are judging the generated answer; use answer_relevancy or faithfulness.",
         ],
-        category=EvaluatorCategory.RAG,
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
         targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,

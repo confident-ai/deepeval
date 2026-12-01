@@ -4,9 +4,10 @@ import asyncio
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.utils import (
@@ -85,7 +86,8 @@ class FaithfulnessMetric(BaseMetric):
             "There is no retrieval_context, only fixed context given to the model; use hallucination.",
             "You are judging whether the right documents were retrieved; use contextual_precision, contextual_recall or contextual_relevancy.",
         ],
-        category=EvaluatorCategory.RAG,
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.GROUNDING,
         targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,

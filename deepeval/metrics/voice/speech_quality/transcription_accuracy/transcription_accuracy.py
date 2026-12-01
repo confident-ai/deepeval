@@ -46,6 +46,13 @@ from deepeval.models import (
     OpenAISTTModel,
 )
 from deepeval.models.speech_selection import initialize_stt_model
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.templates import make_template_class
 from deepeval.test_case import (
     Audio,
@@ -265,6 +272,26 @@ class TranscriptionAccuracyMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.PROVIDER_TRANSCRIPT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the voice agent's speech-to-text heard the caller correctly, as the share of exchanges where the provider_transcript on the assistant turn matches what the caller said in the user turns' content; with compare_against='audio' it re-transcribes each turn's audio and compares that with the transcript.",
+        use_when=[
+            "The agent answers sensibly but answers the wrong question, and you need to know whether it misheard the caller.",
+            "Auditing the transcript of a simulated or recorded call against what was actually spoken.",
+        ],
+        avoid_when=[
+            "You are judging how the agent's own speech sounds, not what it heard; use speech_intelligibility.",
+            "You are judging whether the reply addresses what the caller said; use turn_relevancy.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.CORRECTNESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every compared exchange was transcribed faithfully; 0 means every one was mistranscribed.",
+    )
 
     def __init__(
         self,

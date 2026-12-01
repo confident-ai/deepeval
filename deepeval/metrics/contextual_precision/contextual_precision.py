@@ -29,9 +29,10 @@ from deepeval.test_case import (
 )
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
@@ -78,7 +79,8 @@ class ContextualPrecisionMetric(BaseMetric):
             "You have no expected_output; use contextual_relevancy.",
             "You care whether everything needed was retrieved, not its order; use contextual_recall.",
         ],
-        category=EvaluatorCategory.RAG,
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
         targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,

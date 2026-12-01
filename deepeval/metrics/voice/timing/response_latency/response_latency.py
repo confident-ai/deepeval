@@ -9,9 +9,33 @@ from deepeval.metrics.voice.utils.defects import DefectShare
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import RANGE, VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class ResponseLatencyMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how quickly the agent replies, as the share of agent replies that started within max_latency_seconds (4 by default) after the caller stopped speaking.",
+        use_when=[
+            "Checking that the caller is not left waiting in silence before the agent's replies.",
+            "Enforcing a reply time limit on calls whose turns carry timed audio or that have a stereo call recording.",
+        ],
+        avoid_when=[
+            "You are timing only the agent's greeting at the start of the call; use time_to_first_response.",
+            "You are checking whether reply delays vary within a call rather than exceed a limit; use response_delay_consistency.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.TIMING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means every agent reply started within the limit; 0 means every agent reply took longer than the limit.",
+    )
+
     # Voice agents need time to transcribe, think and speak; on human-labelled
     # phone calls, 4 s matched reviewers best (2 s flagged almost every call).
     def __init__(

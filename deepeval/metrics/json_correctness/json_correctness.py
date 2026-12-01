@@ -1,6 +1,12 @@
 from typing import List, Optional, Union, Type
 from pydantic import BaseModel, ValidationError
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.test_case import (
     LLMTestCase,
     SingleTurnParams,
@@ -32,6 +38,28 @@ class JsonCorrectnessMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output is valid JSON that fits the schema given in the `expected_schema` argument, by validating it in code.",
+        use_when=[
+            "The application must return structured output that downstream code parses.",
+            "Checking that required fields are present and have the right types.",
+        ],
+        avoid_when=[
+            "The format is not JSON and a regular expression can describe it; use pattern_match.",
+            "You want to check that the values are right, not just the structure; use exact_match or g_eval.",
+        ],
+        concern=EvaluatorConcern.FORMAT,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        eval_mode_notes={
+            EvaluatorEvalMode.LLM: "The score is computed in code; an LLM writes the reason when the output fails.",
+            EvaluatorEvalMode.SYSTEM_ONE: "The score is computed in code; the reason is the validation error itself. No LLM is called.",
+        },
+        score_meaning="The score is binary and computed in code: 1 means the actual_output loads into the expected schema, 0 means it does not.",
+    )
 
     def __init__(
         self,

@@ -23,6 +23,13 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.goal_accuracy.schema import (
@@ -58,6 +65,26 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well an AI agent achieved each goal the user stated in `turns` and how well it planned and followed its plan, averaging a goal score and a plan score over the interactions.",
+        use_when=[
+            "You want to know whether an AI agent reached the user's goals over a multi-turn conversation.",
+            "You also want the agent's planning and its adherence to the plan reflected in the score.",
+        ],
+        avoid_when=[
+            "You are evaluating a single run or trace of an AI agent rather than a conversation; use task_completion.",
+            "You only care about which tools were chosen and with what arguments; use tool_use.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every goal was fully achieved with a clear plan that was followed; 0 means no goal was achieved and there was no usable plan.",
+    )
 
     def __init__(
         self,

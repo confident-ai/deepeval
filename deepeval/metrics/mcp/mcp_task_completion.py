@@ -2,6 +2,13 @@ import asyncio
 from typing import Optional, Union, List, Type
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.utils import (
     prepare_measure,
@@ -47,6 +54,27 @@ class MCPTaskCompletionMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well an AI agent that uses MCP servers accomplished what the user asked, by splitting the turns into user tasks with the MCP tools, resources and prompts called for each, and averaging how well each task was satisfied.",
+        use_when=[
+            "End-to-end evaluation of whether an MCP-based AI agent got the user's tasks done across a conversation.",
+            "The test case has mcp_servers and turns that record the MCP tools, resources and prompts called.",
+        ],
+        avoid_when=[
+            "You want to know whether the agent picked the right MCP primitives and arguments, not whether the task was done; use multi_turn_mcp_use.",
+            "The agent does not use MCP servers; use conversation_completeness, or task_completion for a single run.",
+        ],
+        systems=[EvaluatorSystem.MCP],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every user task in the conversation was fully satisfied; 0 means none was. It is the mean of the per-task scores.",
+    )
+
     _requires_mcp_servers = True
 
     def __init__(

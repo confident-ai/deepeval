@@ -2,7 +2,7 @@ from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
 )
@@ -47,7 +47,7 @@ class ResolutionClassifier(Classifier):
             "You want a 0 to 1 score for how fully the user's intentions were met; use conversation_completeness.",
             "You only care whether the user was handed to a human; use escalation.",
         ],
-        category=EvaluatorCategory.BEHAVIORAL,
+        concern=EvaluatorConcern.TASK_SUCCESS,
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.DECISION_MODEL,

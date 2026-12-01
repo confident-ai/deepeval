@@ -25,7 +25,7 @@ from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams, MLLMImage
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
     EvaluatorTarget,
@@ -59,7 +59,7 @@ class AnswerRelevancyMetric(BaseMetric):
             "You need to know whether the answer agrees with retrieved documents; use faithfulness.",
             "You are judging the retrieved chunks, not the answer; use contextual_relevancy.",
         ],
-        category=EvaluatorCategory.RAG,
+        concern=EvaluatorConcern.RELEVANCE,
         targets=[EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,

@@ -26,9 +26,10 @@ from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
@@ -69,7 +70,8 @@ class PlanQualityMetric(BaseMetric):
             "You want to know whether the agent followed its plan; use plan_adherence.",
             "The agent does not state a plan, so it scores 1 by default; use task_completion or step_efficiency.",
         ],
-        category=EvaluatorCategory.AGENTIC,
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.PLANNING,
         targets=[EvaluatorTarget.TRAJECTORY],
         eval_modes=[
             EvaluatorEvalMode.LLM,

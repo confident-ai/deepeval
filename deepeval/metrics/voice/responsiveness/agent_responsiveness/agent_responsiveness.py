@@ -16,6 +16,13 @@ from deepeval.metrics.voice.responsiveness.silent_reply.silent_reply import (
 from deepeval.metrics.voice.responsiveness.unexpected_call_end.unexpected_call_end import (
     UnexpectedCallEndMetric,
 )
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models.base_model import (
     DeepEvalBaseSTT,
     DeepEvalBaseSystemOneModel,
@@ -24,6 +31,23 @@ from deepeval.models.speech_selection import initialize_stt_model
 
 
 class AgentResponsivenessMetric(BaseExchangeRollUpMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of exchanges in `turns` (a caller line and the assistant reply to it) with no responsiveness failure, combining failed_response, silent_reply, unexpected_call_end and reprompt.",
+        use_when=[
+            "You want one score for whether the voice agent answered every time it was spoken to.",
+            "You want to gate a run on unanswered callers, silent replies, repeated caller lines and calls that ended early, without thresholding each one.",
+        ],
+        avoid_when=[
+            "You need to threshold or track one failure on its own: use failed_response, silent_reply, unexpected_call_end or reprompt.",
+            "You want to measure how fast the agent replies rather than whether it replies: use response_latency.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.RESPONSIVENESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no exchange was flagged by any of the combined metrics. 0 means every exchange was flagged by at least one.",
+    )
+
     def __init__(
         self,
         *,

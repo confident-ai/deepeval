@@ -26,9 +26,10 @@ from deepeval.test_case import (
 )
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
@@ -61,14 +62,15 @@ class TaskCompletionMetric(BaseMetric):
         summary="Measures how well an AI agent accomplished its task, by extracting the task and outcome from its trace and judging how closely the outcome matches the task.",
         use_when=[
             "End-to-end evaluation of whether an AI agent did what it was asked.",
-            "You have a trace of the agent's run, or its input and final output.",
+            "You have a trace of the agent's run. It also works on just the input and final output.",
         ],
         avoid_when=[
             "You want to know whether the agent took unnecessary steps; use step_efficiency.",
             "You want to check the tools it called against a list of expected tools; use tool_correctness.",
         ],
-        category=EvaluatorCategory.AGENTIC,
-        targets=[EvaluatorTarget.TRAJECTORY],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        targets=[EvaluatorTarget.TRAJECTORY, EvaluatorTarget.SINGLE_TURN],
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.HYBRID,

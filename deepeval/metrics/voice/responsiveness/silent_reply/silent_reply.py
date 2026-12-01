@@ -24,6 +24,13 @@ from deepeval.models.base_model import (
     DeepEvalBaseSTT,
 )
 from deepeval.models.speech_selection import initialize_stt_model
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import Audio, ConversationalTestCase
 from deepeval.voice.connectors.audio_utils import pcm16_to_wav_bytes
 from deepeval.metrics.voice.utils.events import VoiceEvent
@@ -45,6 +52,23 @@ REPLY_HEARD_MIN_WORD_SHARE = 0.6
 
 
 class SilentReplyMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant turns in `turns` with text `content` whose `audio` holds audible speech, flagging turns with no audio or with audio that is silent.",
+        use_when=[
+            "You want to catch replies the voice agent generated as text but the caller never heard.",
+            "You suspect speech synthesis or audio delivery fails on some replies.",
+        ],
+        avoid_when=[
+            "The agent produced no reply at all, not even text: use failed_response.",
+            "The reply is audible but part of it goes missing: use audio_dropout or abrupt_cutoff.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.RESPONSIVENESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means every assistant turn with text was audible. 0 means none was.",
+    )
+
     event_question = "Is the AI agent silent here, saying no words?"
     event_speaker = "assistant"
 

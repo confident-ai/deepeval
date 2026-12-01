@@ -31,6 +31,13 @@ from deepeval.metrics.voice.utils.events import (
     on_call,
     placed,
 )
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 # The cut is judged on the last 20 ms before the sound stops.
 CUT_EDGE_SECONDS = EDGE_MS / 1000
@@ -160,6 +167,23 @@ def _recording_share(
 
 
 class AbruptCutoffMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies whose audio does not stop abruptly before the reply was said in full, read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "Finding voice agent replies that are cut off mid-word or mid-sentence by the speech or streaming pipeline.",
+            "Checking that replies still play to the end after a change to text-to-speech or transport.",
+        ],
+        avoid_when=[
+            "The agent's audio goes dead and then carries on: use dead_stream.",
+            "The call itself ends while the agent is still talking: use unexpected_call_end.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no agent reply was cut off abruptly; 0 means every agent reply was. Replies that stop because the caller spoke up, or whose text ends a sentence, are not counted as cut off.",
+    )
+
     event_question = (
         "Does the speaker's voice cut off abruptly, mid-word or mid-sentence?"
     )

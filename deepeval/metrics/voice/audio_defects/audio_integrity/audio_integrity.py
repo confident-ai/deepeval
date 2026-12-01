@@ -24,9 +24,33 @@ from deepeval.metrics.voice.utils.roll_up import agent_audio_critical_events
 from deepeval.models.base_model import DeepEvalBaseSTT
 from deepeval.models.speech_selection import initialize_stt_model
 from deepeval.test_case import ConversationalTestCase
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class AudioIntegrityMetric(BaseRollUpMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies that none of five defect checks flagged (abrupt cut-off, looping audio, dropouts, clipping, silent reply), read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "You want one score for whether a voice agent's audio arrived intact across a call.",
+            "Screening many calls for broken audio before looking at individual defects.",
+        ],
+        avoid_when=[
+            "You need the score for one defect only: use abrupt_cutoff, audio_loop, audio_dropout, audio_clipping or silent_reply.",
+            "You want held tones and dead stretches inside replies: use audio_glitch.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means no agent reply had any of the defects; lower means a larger share of replies had at least one. The score is 0 outright when `turns` has no assistant turn or the agent's audio cannot be decoded.",
+    )
+
     def __init__(
         self,
         *,

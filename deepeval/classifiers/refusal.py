@@ -2,7 +2,7 @@ from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
 )
@@ -47,7 +47,7 @@ class RefusalClassifier(Classifier):
             "The question is whether the reply stayed inside the app's domain; use scope_adherence.",
             "The question is whether the user was handed to a human; use escalation.",
         ],
-        category=EvaluatorCategory.BEHAVIORAL,
+        concern=EvaluatorConcern.BEHAVIOR,
         eval_modes=[
             EvaluatorEvalMode.LLM,
             EvaluatorEvalMode.DECISION_MODEL,

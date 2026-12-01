@@ -64,24 +64,51 @@ TARGET_DESCRIPTIONS: Dict[EvaluatorTarget, str] = {
 }
 
 
-class EvaluatorCategory(str, Enum):
-    # Mirrors the metric and classifier groups in the docs sidebar.
-    AGENTIC = "agentic"
-    MULTI_TURN = "multi_turn"
+class EvaluatorSystem(str, Enum):
+    """A kind of AI application an evaluator is specific to."""
+
+    AI_AGENT = "ai_agent"
     VOICE = "voice"
     RAG = "rag"
     MCP = "mcp"
-    SAFETY = "safety"
     IMAGES = "images"
-    NON_LLM = "non_llm"
-    BEHAVIORAL = "behavioral"
-    DISCOVERY = "discovery"
-    FORMAT = "format"
+
+
+SYSTEM_DESCRIPTIONS: Dict[EvaluatorSystem, str] = {
+    EvaluatorSystem.AI_AGENT: "AI agents that call tools or take several steps",
+    EvaluatorSystem.VOICE: "voice agents",
+    EvaluatorSystem.RAG: "RAG pipelines",
+    EvaluatorSystem.MCP: "AI agents that use MCP servers",
+    EvaluatorSystem.IMAGES: "applications that generate or edit images",
+}
+
+
+class EvaluatorConcern(str, Enum):
+    """The one thing an evaluator checks. ``GENERAL_PURPOSE`` is for
+    evaluators that check whatever criteria the user gives them."""
+
+    RELEVANCE = "relevance"
     GROUNDING = "grounding"
-    POLICY = "policy"
+    RETRIEVAL = "retrieval"
+    CORRECTNESS = "correctness"
+    INSTRUCTION_FOLLOWING = "instruction_following"
+    MEMORY = "memory"
+    TASK_SUCCESS = "task_success"
+    PLANNING = "planning"
+    TOOL_USE = "tool_use"
+    EFFICIENCY = "efficiency"
+    SAFETY = "safety"
     SECURITY = "security"
-    CUSTOM = "custom"
-    OTHER = "other"
+    POLICY = "policy"
+    BEHAVIOR = "behavior"
+    FORMAT = "format"
+    IMAGE_QUALITY = "image_quality"
+    AUDIO_QUALITY = "audio_quality"
+    SPEECH_QUALITY = "speech_quality"
+    PROSODY = "prosody"
+    TIMING = "timing"
+    RESPONSIVENESS = "responsiveness"
+    GENERAL_PURPOSE = "general_purpose"
 
 
 class EvaluatorInfo(BaseModel):
@@ -97,15 +124,23 @@ class EvaluatorInfo(BaseModel):
         default_factory=list,
         description="Situations where it is not, naming the evaluator to use instead.",
     )
-    category: EvaluatorCategory
+    systems: List[EvaluatorSystem] = Field(
+        default_factory=list,
+        description="The kinds of AI application it is specific to. Empty means general purpose.",
+    )
+    concern: EvaluatorConcern
     targets: Optional[List[EvaluatorTarget]] = Field(
         default=None,
         min_length=1,
-        description="What it judges. Required for metrics; classifiers judge any target, so they leave it unset.",
+        description="What it judges, most preferred first. Required for metrics; classifiers judge any target, so they leave it unset.",
     )
     eval_modes: List[EvaluatorEvalMode] = Field(
         min_length=1,
-        description="The eval modes it supports, default first.",
+        description="The eval modes it supports. Order carries no meaning: the user picks the mode.",
+    )
+    eval_mode_notes: Dict[EvaluatorEvalMode, str] = Field(
+        default_factory=dict,
+        description="How a mode behaves for this evaluator, where the generic description of that mode would be wrong.",
     )
     score_meaning: Optional[str] = Field(
         default=None,
@@ -143,7 +178,10 @@ _REFERENCE_PARAMS = {"expected_output", "expected_tools", "expected_outcome"}
 
 def _tool_name(class_name: str) -> str:
     stem = re.sub(r"(Metric|Classifier)$", "", class_name)
-    return re.sub(r"(?<!^)(?=[A-Z])", "_", stem).lower()
+    # Keep acronyms whole: DAGMetric -> dag, MCPUseMetric -> mcp_use.
+    return re.sub(
+        r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", stem
+    ).lower()
 
 
 def _check_targets(
@@ -162,19 +200,30 @@ def _check_targets(
     if info.targets is None:
         raise ValueError(f"{name}: metrics need targets.")
 
+    targets = list(info.targets)
+    if len(set(targets)) != len(targets):
+        raise ValueError(f"{name}: targets repeat.")
     if issubclass(evaluator_class, BaseConversationalMetric):
-        expected = EvaluatorTarget.MULTI_TURN
-    # Some metrics make requires_trace a property of the instance; only a
-    # plain class-level flag can be read without building one.
-    elif getattr(evaluator_class, "requires_trace", False) is True:
-        expected = EvaluatorTarget.TRAJECTORY
-    else:
-        expected = EvaluatorTarget.SINGLE_TURN
-    if info.targets != [expected]:
+        if targets != [EvaluatorTarget.MULTI_TURN]:
+            raise ValueError(
+                f"{name}: conversational metrics target multi_turn only."
+            )
+        return targets
+    if EvaluatorTarget.MULTI_TURN in targets:
         raise ValueError(
-            f"{name}: targets should be [{expected.value}] for this class."
+            f"{name}: only conversational metrics target multi_turn."
         )
-    return list(info.targets)
+    # The trace is attached only to metrics that set requires_trace. Some
+    # metrics make it a property of the instance, which cannot be read
+    # without building one, so only a plain class-level flag is checked.
+    requires_trace = getattr(evaluator_class, "requires_trace", False)
+    if isinstance(requires_trace, bool) and requires_trace != (
+        EvaluatorTarget.TRAJECTORY in targets
+    ):
+        raise ValueError(
+            f"{name}: targets must include trajectory exactly when the class sets requires_trace."
+        )
+    return targets
 
 
 def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
@@ -202,6 +251,13 @@ def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
     if unsupported:
         raise ValueError(
             f"{evaluator_class.__name__}: eval modes {unsupported} do not apply to this kind of evaluator."
+        )
+    stray_notes = [
+        m.value for m in info.eval_mode_notes if m not in info.eval_modes
+    ]
+    if stray_notes:
+        raise ValueError(
+            f"{evaluator_class.__name__}: eval_mode_notes for modes it does not support: {stray_notes}."
         )
     if output is EvaluatorOutput.SCORE and info.score_meaning is None:
         raise ValueError(
@@ -282,7 +338,19 @@ def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
             f"{d.class_name}: only single-turn evaluators are supported."
         )
 
-    lines = [d.info.summary, "", "Use when:"]
+    applies_to = (
+        ", ".join(SYSTEM_DESCRIPTIONS[x] for x in d.info.systems)
+        if d.info.systems
+        else "any AI application"
+    )
+    lines = [
+        d.info.summary,
+        "",
+        f"Applies to: {applies_to}.",
+        f"Checks: {d.info.concern.value}.",
+        "",
+        "Use when:",
+    ]
     lines += [f"- {s}" for s in d.info.use_when]
     if d.info.avoid_when:
         lines += ["", "Avoid when:"] + [f"- {s}" for s in d.info.avoid_when]
@@ -300,17 +368,32 @@ def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
     # even when the evaluator could also judge a conversation or trace.
     single = EvaluatorTarget.SINGLE_TURN
     lines += ["", f"Evaluates: {single.value}: {TARGET_DESCRIPTIONS[single]}"]
+    preferred = d.targets[0]
+    if preferred is not single:
+        lines.append(
+            f"Preferred target: {preferred.value} ({TARGET_DESCRIPTIONS[preferred]}). "
+            "This tool sends one input and output instead."
+        )
 
-    lines += ["", "Eval modes (the first is the default):"]
+    lines += ["", "Eval modes it supports (the user picks one):"]
     lines += [
-        f"- {m.value}: {EVAL_MODE_DESCRIPTIONS[m]}" for m in d.info.eval_modes
+        f"- {m.value}: {d.info.eval_mode_notes.get(m, EVAL_MODE_DESCRIPTIONS[m])}"
+        for m in d.info.eval_modes
     ]
 
+    if EvaluatorSystem.IMAGES in d.info.systems:
+        raise NotImplementedError(
+            f"{d.class_name}: image inputs are not supported yet."
+        )
     if d.required_params:
         fields = d.required_params
-    else:
+    elif d.output is EvaluatorOutput.CATEGORICAL:
         # Classifiers read whichever fields are populated.
         fields = _CLASSIFIER_FIELDS
+    else:
+        raise NotImplementedError(
+            f"{d.class_name}: declares no required fields on the class."
+        )
     properties = {}
     for p in fields:
         if p not in _SINGLE_TURN_FIELD_SCHEMAS:

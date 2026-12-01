@@ -22,9 +22,10 @@ from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
-    EvaluatorCategory,
+    EvaluatorConcern,
     EvaluatorEvalMode,
     EvaluatorInfo,
+    EvaluatorSystem,
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
@@ -60,7 +61,8 @@ class StepEfficiencyMetric(BaseMetric):
         avoid_when=[
             "You want to know whether the task was completed at all; use task_completion.",
         ],
-        category=EvaluatorCategory.AGENTIC,
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.EFFICIENCY,
         targets=[EvaluatorTarget.TRAJECTORY],
         eval_modes=[
             EvaluatorEvalMode.LLM,
