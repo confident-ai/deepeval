@@ -30,7 +30,7 @@ from deepeval.test_case import (
     SingleTurnParams,
 )
 from deepeval.metrics import BaseMetric
-from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.contextual_relevancy.schema import (

@@ -28,7 +28,7 @@ from deepeval.test_case import (
     RetrievedContextData,
 )
 from deepeval.metrics import BaseMetric
-from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator

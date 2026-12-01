@@ -3,7 +3,7 @@ import asyncio
 
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
-from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,

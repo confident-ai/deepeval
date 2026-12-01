@@ -24,7 +24,7 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams, MLLMImage
 from deepeval.metrics import BaseMetric
-from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.answer_relevancy.schema import (

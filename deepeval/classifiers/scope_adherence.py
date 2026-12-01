@@ -1,7 +1,7 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
-from deepeval.evaluator_info import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
