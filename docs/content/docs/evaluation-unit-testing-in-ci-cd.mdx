@@ -411,12 +411,27 @@ deepeval link-ci
 
 It reuses the path and options of your last `deepeval test run` there, or you can pass a path: `deepeval link-ci tests/`. Then it:
 
-1. Opens a pull request from a `deepeval/link-ci` branch that adds `.github/workflows/deepeval.yml`. The workflow runs on every pull request and every push to your default branch, installs your dependencies the way your project does (`uv`, Poetry, `requirements.txt`, or plain `pip`), and runs the same `deepeval test run` command. If your test file isn't on the default branch yet, it offers to add it to the pull request.
-2. Sets `CONFIDENT_API_KEY` and the LLM judge keys you have set locally (such as `OPENAI_API_KEY`) as repository secrets, after asking. This needs the [GitHub CLI](https://cli.github.com), logged in. Without it, `deepeval link-ci` prints the compare link for the pull request and the secrets to add yourself.
+1. Opens a pull request from a `deepeval/link-ci-cd` branch that adds `.github/workflows/deepeval.yml`. The workflow runs on every pull request and every push to your default branch, installs your dependencies the way your project does (`uv`, Poetry, `requirements.txt`, or plain `pip`), and runs the same `deepeval test run` command. If your test file isn't on the default branch yet, it offers to add it to the pull request.
+2. Sets `CONFIDENT_API_KEY` and the LLM judge keys you have set locally (such as `OPENAI_API_KEY`) as repository secrets, after asking. This needs the [GitHub CLI](https://cli.github.com), logged in; if `gh` is installed but logged out, `deepeval link-ci` offers to run `gh auth login`. Without it, `deepeval link-ci` prints the compare link for the pull request and the secrets to add yourself.
 
 Everything runs with your own `git` and `gh` login, and your working tree and current branch are left as they are. No GitHub token is sent to Confident AI. Pass `--yes` to accept every prompt, or `--branch` to open the pull request from a different branch.
 
 Add any other keys your app needs to the repository secrets and to the workflow's `env`. Pull requests from forks don't receive repository secrets, so their runs aren't uploaded to Confident AI.
+
+### Gate Pull Requests on a Dataset
+
+To score every pull request on a dataset with a metric collection on Confident AI, instead of running a test file, pass them to `deepeval link-ci`:
+
+```bash
+deepeval link-ci --dataset my-dataset --metric-collection "My Metrics"
+```
+
+It connects the repository to your Confident AI project, so its dataset, metric collection and tolerance can be changed later on the CI/CD page, and then opens a pull request that adds:
+
+- `.github/workflows/confident-eval-gate.yml`, which runs Confident AI's eval gate on every pull request and every push to your default branch.
+- `confident_eval.py` at the repository root, with a `run(input)` function to fill in. The gate calls it once per golden; return your app's output as a string. If you already have a `confident_eval.py`, it's used as it is.
+
+Each pull request is scored against the latest run on your default branch, so the first push to the default branch sets the baseline, and each run is listed under the repository on the CI/CD page. Use `--dataset-version` to pin a dataset version. This mode needs the GitHub CLI, logged in, to look up the repository, and `CONFIDENT_BASE_URL` (if you set it) must be reachable from GitHub Actions.
 
 </Only>
 
