@@ -1,7 +1,11 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
-from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -44,7 +48,10 @@ class RefusalClassifier(Classifier):
             "The question is whether the user was handed to a human; use escalation.",
         ],
         category=EvaluatorCategory.BEHAVIORAL,
-        uses_llm=True,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.DECISION_MODEL,
+        ],
     )
     default_labels = DEFAULT_LABELS
 

@@ -28,7 +28,11 @@ from deepeval.test_case import (
     SingleTurnParams,
 )
 from deepeval.metrics import BaseMetric
-from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -89,7 +93,11 @@ class ContextualRecallMetric(BaseMetric):
             "You care about the order of retrieved nodes; use contextual_precision.",
         ],
         category=EvaluatorCategory.RAG,
-        uses_llm=True,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
         score_meaning="1 means everything in the expected_output is supported by the retrieval_context; 0 means none of it is.",
     )
 

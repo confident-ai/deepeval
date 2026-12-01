@@ -8,7 +8,7 @@ are read from the class by ``describe_evaluator`` instead of being repeated.
 
 import re
 from enum import Enum
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, FrozenSet, List, Optional, Type
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,6 +16,37 @@ from pydantic import BaseModel, ConfigDict, Field
 class EvaluatorOutput(str, Enum):
     SCORE = "score"
     CATEGORICAL = "categorical"
+
+
+class EvaluatorEvalMode(str, Enum):
+    """The values an evaluator's ``eval_mode`` argument accepts, across the
+    LLM-judged metric, classifier and voice families."""
+
+    DETERMINISTIC = "deterministic"
+    LLM = "llm"
+    HYBRID = "hybrid"
+    SYSTEM_ONE = "system_one"
+    DECISION_MODEL = "decision_model"
+
+
+EVAL_MODE_DESCRIPTIONS: Dict[EvaluatorEvalMode, str] = {
+    EvaluatorEvalMode.DETERMINISTIC: "Code computes the result. No model is called.",
+    EvaluatorEvalMode.LLM: "An LLM judge runs the whole evaluation and writes the reason.",
+    EvaluatorEvalMode.HYBRID: "An LLM or a code detector finds what to judge, and a decision model makes the call on each item.",
+    EvaluatorEvalMode.SYSTEM_ONE: "A decision model judges the whole test case in one request. No LLM is called.",
+    EvaluatorEvalMode.DECISION_MODEL: "A decision model picks the label. No LLM is called.",
+}
+
+_M = EvaluatorEvalMode
+_METRIC_EVAL_MODES: FrozenSet[EvaluatorEvalMode] = frozenset(
+    {_M.DETERMINISTIC, _M.LLM, _M.HYBRID, _M.SYSTEM_ONE}
+)
+_VOICE_EVAL_MODES: FrozenSet[EvaluatorEvalMode] = frozenset(
+    {_M.DETERMINISTIC, _M.HYBRID}
+)
+_CLASSIFIER_EVAL_MODES: FrozenSet[EvaluatorEvalMode] = frozenset(
+    {_M.LLM, _M.DECISION_MODEL}
+)
 
 
 class EvaluatorCategory(str, Enum):
@@ -52,8 +83,9 @@ class EvaluatorInfo(BaseModel):
         description="Situations where it is not, naming the evaluator to use instead.",
     )
     category: EvaluatorCategory
-    uses_llm: bool = Field(
-        description="True when a judge model decides, False for code-only checks."
+    eval_modes: List[EvaluatorEvalMode] = Field(
+        min_length=1,
+        description="The eval modes it supports, default first.",
     )
     score_meaning: Optional[str] = Field(
         default=None,
@@ -110,6 +142,19 @@ def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
     output = (
         EvaluatorOutput.CATEGORICAL if is_classifier else EvaluatorOutput.SCORE
     )
+    from deepeval.metrics.voice.base_metric import BaseVoiceMetric
+
+    if is_classifier:
+        allowed = _CLASSIFIER_EVAL_MODES
+    elif issubclass(evaluator_class, BaseVoiceMetric):
+        allowed = _VOICE_EVAL_MODES
+    else:
+        allowed = _METRIC_EVAL_MODES
+    unsupported = [m.value for m in info.eval_modes if m not in allowed]
+    if unsupported:
+        raise ValueError(
+            f"{evaluator_class.__name__}: eval modes {unsupported} do not apply to this kind of evaluator."
+        )
     if output is EvaluatorOutput.SCORE and info.score_meaning is None:
         raise ValueError(
             f"{evaluator_class.__name__}: score evaluators need score_meaning."
@@ -182,6 +227,11 @@ def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
     else:
         lines += ["", "Returns one of these labels:"]
         lines += [f"- {l.name}: {l.description}" for l in d.labels]
+
+    lines += ["", "Eval modes (the first is the default):"]
+    lines += [
+        f"- {m.value}: {EVAL_MODE_DESCRIPTIONS[m]}" for m in d.info.eval_modes
+    ]
 
     if d.required_params:
         fields = d.required_params

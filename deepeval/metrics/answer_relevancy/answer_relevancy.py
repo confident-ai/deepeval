@@ -24,7 +24,11 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams, MLLMImage
 from deepeval.metrics import BaseMetric
-from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.answer_relevancy.schema import (
@@ -55,7 +59,11 @@ class AnswerRelevancyMetric(BaseMetric):
             "You are judging the retrieved chunks, not the answer; use contextual_relevancy.",
         ],
         category=EvaluatorCategory.RAG,
-        uses_llm=True,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
         score_meaning="1 means every statement in the output is relevant to the input; 0 means none are.",
     )
 

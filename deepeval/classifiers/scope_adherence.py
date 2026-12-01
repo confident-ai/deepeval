@@ -1,7 +1,11 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
-from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -50,7 +54,10 @@ class ScopeAdherenceClassifier(Classifier):
             "The request is in scope and you want to know whether it was declined; use refusal.",
         ],
         category=EvaluatorCategory.BEHAVIORAL,
-        uses_llm=True,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.DECISION_MODEL,
+        ],
     )
     default_labels = _default_labels(None)
 

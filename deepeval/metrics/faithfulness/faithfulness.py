@@ -3,7 +3,11 @@ import asyncio
 
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
-from deepeval.semantic_layer.evaluator import EvaluatorCategory, EvaluatorInfo
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -81,7 +85,11 @@ class FaithfulnessMetric(BaseMetric):
             "You are judging whether the right documents were retrieved; use contextual_precision, contextual_recall or contextual_relevancy.",
         ],
         category=EvaluatorCategory.RAG,
-        uses_llm=True,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
         score_meaning="1 means no claim contradicts the retrieval_context; claims the context does not mention are not penalized.",
     )
 
