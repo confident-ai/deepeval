@@ -192,10 +192,28 @@ def describe_evaluator(evaluator_class: Type) -> EvaluatorDescription:
         multi_turn=multi_turn,
         required_params=required,
         reference_based=bool(_REFERENCE_PARAMS & set(required)),
-        requires_trace=bool(getattr(evaluator_class, "requires_trace", False)),
+        # Some evaluators make this a property of the instance; only a plain
+        # class-level flag can be read without building one.
+        requires_trace=getattr(evaluator_class, "requires_trace", False)
+        is True,
         labels=labels,
     )
 
+
+_TOOL_CALLS_SCHEMA: Dict[str, Any] = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "input_parameters": {"type": "object"},
+            "output": {},
+            "description": {"type": "string"},
+            "reasoning": {"type": "string"},
+        },
+        "required": ["name"],
+    },
+}
 
 _SINGLE_TURN_FIELD_SCHEMAS: Dict[str, Dict[str, Any]] = {
     "input": {"type": "string"},
@@ -203,7 +221,18 @@ _SINGLE_TURN_FIELD_SCHEMAS: Dict[str, Dict[str, Any]] = {
     "expected_output": {"type": "string"},
     "context": {"type": "array", "items": {"type": "string"}},
     "retrieval_context": {"type": "array", "items": {"type": "string"}},
+    "tools_called": _TOOL_CALLS_SCHEMA,
+    "expected_tools": _TOOL_CALLS_SCHEMA,
 }
+
+# Fields a classifier's tool offers when it declares no required fields.
+_CLASSIFIER_FIELDS = [
+    "input",
+    "actual_output",
+    "expected_output",
+    "context",
+    "retrieval_context",
+]
 
 
 def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
@@ -237,7 +266,7 @@ def to_tool_definition(evaluator_class: Type) -> Dict[str, Any]:
         fields = d.required_params
     else:
         # Classifiers read whichever fields are populated.
-        fields = list(_SINGLE_TURN_FIELD_SCHEMAS)
+        fields = _CLASSIFIER_FIELDS
     properties = {}
     for p in fields:
         if p not in _SINGLE_TURN_FIELD_SCHEMAS:

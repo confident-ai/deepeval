@@ -25,6 +25,11 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.step_efficiency.schema import Task
@@ -52,6 +57,25 @@ class PlanQualityMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    requires_trace = True
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well suited the plan an AI agent stated in its trace is to completing the task.",
+        use_when=[
+            "Evaluating AI agents that reason or write a plan before acting.",
+            "Checking whether a plan is complete and logical, separately from how it was carried out.",
+        ],
+        avoid_when=[
+            "You want to know whether the agent followed its plan; use plan_adherence.",
+            "The agent does not state a plan, so it scores 1 by default; use task_completion or step_efficiency.",
+        ],
+        category=EvaluatorCategory.AGENTIC,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the plan is well suited to the task, or no plan was stated; 0 means the plan cannot accomplish it.",
+    )
 
     def __init__(
         self,

@@ -25,6 +25,11 @@ from deepeval.test_case import (
     ToolCall,
 )
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorCategory,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.metrics.tool_correctness.schema import ToolSelectionScore
 from deepeval.templates import make_template_class
 
@@ -47,6 +52,23 @@ class ToolCorrectnessMetric(BaseMetric):
         SingleTurnParams.TOOLS_CALLED,
         SingleTurnParams.EXPECTED_TOOLS,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether an AI agent called the expected tools by comparing tools_called with expected_tools in code, and, when available_tools is given, uses a model to judge whether its tool choice was the best available.",
+        use_when=[
+            "You know which tools the AI agent should have called.",
+            "Regression testing tool selection, optionally including call order, input parameters or outputs.",
+        ],
+        avoid_when=[
+            "You have no expected_tools; use argument_correctness for the arguments or task_completion for the outcome.",
+        ],
+        category=EvaluatorCategory.AGENTIC,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every tool called matches the expected tools; 0 means none do. With available_tools, the score is the lower of this and the tool selection score.",
+    )
 
     def __init__(
         self,
