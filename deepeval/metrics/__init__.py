@@ -46,6 +46,7 @@ from .conversation_tool_correctness.conversation_tool_correctness import (
 from .goal_accuracy.goal_accuracy import GoalAccuracyMetric
 from .argument_correctness.argument_correctness import ArgumentCorrectnessMetric
 from .agent_loop_detection.agent_loop_detection import AgentLoopDetectionMetric
+from .cost_efficiency.cost_efficiency import CostEfficiencyMetric
 from .mcp.mcp_task_completion import MCPTaskCompletionMetric
 from .mcp.multi_turn_mcp_use_metric import MultiTurnMCPUseMetric
 from .mcp_use_metric.mcp_use_metric import MCPUseMetric
@@ -171,6 +172,7 @@ __all__ = [
     "ConversationToolCorrectnessMetric",
     "GoalAccuracyMetric",
     "AgentLoopDetectionMetric",
+    "CostEfficiencyMetric",
     # Conversational metrics
     "TurnRelevancyMetric",
     "ConversationCompletenessMetric",
