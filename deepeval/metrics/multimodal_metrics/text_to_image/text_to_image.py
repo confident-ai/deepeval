@@ -4,6 +4,13 @@ import math
 import textwrap
 
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import SingleTurnParams, LLMTestCase, MLLMImage
 from deepeval.utils import (
     get_or_create_event_loop,
@@ -31,6 +38,23 @@ TextToImageTemplate = make_template_class("TextToImageMetric")
 
 
 class TextToImageMetric(BaseMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the quality of a generated image, by judging whether the image in actual_output matches the text prompt in input (semantic consistency) and whether it looks natural and free of artifacts (perceptual quality).",
+        use_when=[
+            "Evaluating an image generation model, where input is a text prompt with no images and actual_output holds exactly one generated image.",
+            "You want one score that drops when the image misses the prompt or has visible artifacts.",
+        ],
+        avoid_when=[
+            "The model edited an existing image following an instruction; use image_editing.",
+            "You are judging images embedded in a text answer; use image_coherence or image_helpfulness.",
+        ],
+        systems=[EvaluatorSystem.IMAGES],
+        concern=EvaluatorConcern.IMAGE_QUALITY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.LLM],
+        score_meaning="1 means the image matches the prompt and looks natural with no artifacts; 0 means it fails on either. It is the square root of the lowest semantic consistency score times the lowest perceptual quality score, scaled to 0-1.",
+    )
+
     def __init__(
         self,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,

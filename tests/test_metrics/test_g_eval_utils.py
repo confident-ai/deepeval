@@ -22,6 +22,7 @@ from deepeval.test_case import (
     ConversationalTestCase,
     LLMTestCase,
     SingleTurnParams,
+    ToolCall,
     Turn,
     MultiTurnParams,
 )
@@ -233,6 +234,40 @@ def test_conversational_geval_accepts_metadata_and_tags():
     assert payload["evaluationParams"] == ["metadata", "tags"]
 
 
+def test_conversational_geval_reads_expected_tools():
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="Book me a flight to Tokyo."),
+            Turn(role="assistant", content="Booked."),
+        ],
+        expected_tools=[ToolCall(name="book_flight", turn=1)],
+    )
+
+    non_turn_text = construct_non_turns_test_case_string(
+        [MultiTurnParams.EXPECTED_TOOLS], test_case
+    )
+    turn_dict = convert_turn_to_dict(
+        test_case.turns[1],
+        [MultiTurnParams.CONTENT, MultiTurnParams.EXPECTED_TOOLS],
+    )
+    payload = construct_geval_upload_payload(
+        name="conversational-expected-tools-test",
+        evaluation_params=[MultiTurnParams.EXPECTED_TOOLS],
+        g_eval_api_params=CONVERSATIONAL_G_EVAL_API_PARAMS,
+        criteria="criteria",
+        multi_turn=True,
+    )
+
+    assert "Expected Tools" in non_turn_text
+    assert "book_flight" in non_turn_text
+    assert "turn=1" in non_turn_text
+    assert "expected_tools" not in turn_dict
+    assert payload["evaluationParams"] == ["expectedTools"]
+    assert construct_geval_pull_evaluation_params(
+        ["expectedTools"], multi_turn=True
+    ) == [MultiTurnParams.EXPECTED_TOOLS]
+
+
 def test_conversational_geval_uploads_and_pulls_audio():
     evaluation_params = [
         MultiTurnParams.ROLE,
@@ -281,4 +316,73 @@ def test_conversational_geval_requires_tags_when_selected():
             test_case,
             [MultiTurnParams.TAGS],
             DummyConversationalMetric(),
+        )
+
+
+def test_conversational_geval_accepts_context_user_description_and_chatbot_role():
+    evaluation_params = [
+        MultiTurnParams.CONTEXT,
+        MultiTurnParams.USER_DESCRIPTION,
+        MultiTurnParams.CHATBOT_ROLE,
+    ]
+    test_case = ConversationalTestCase(
+        turns=[Turn(role="user", content="hello")],
+        context=["refund policy"],
+        user_description="frustrated customer",
+        chatbot_role="support agent",
+    )
+
+    check_conversational_test_case_params(
+        test_case, evaluation_params, DummyConversationalMetric()
+    )
+    non_turn_text = construct_non_turns_test_case_string(
+        evaluation_params, test_case
+    )
+    turn_dict = convert_turn_to_dict(test_case.turns[0], evaluation_params)
+    payload = construct_geval_upload_payload(
+        name="conversational-context-test",
+        evaluation_params=evaluation_params,
+        g_eval_api_params=CONVERSATIONAL_G_EVAL_API_PARAMS,
+        criteria="criteria",
+        multi_turn=True,
+    )
+
+    assert "Context" in non_turn_text
+    assert "refund policy" in non_turn_text
+    assert "User Description" in non_turn_text
+    assert "frustrated customer" in non_turn_text
+    assert "Chatbot Role" in non_turn_text
+    assert "support agent" in non_turn_text
+    assert turn_dict == {}
+    assert payload["evaluationParams"] == [
+        "context",
+        "userDescription",
+        "chatbotRole",
+    ]
+    assert (
+        construct_geval_pull_evaluation_params(
+            payload["evaluationParams"], multi_turn=True
+        )
+        == evaluation_params
+    )
+
+
+@pytest.mark.parametrize(
+    "param",
+    [
+        MultiTurnParams.CONTEXT,
+        MultiTurnParams.USER_DESCRIPTION,
+        MultiTurnParams.CHATBOT_ROLE,
+    ],
+)
+def test_conversational_geval_requires_conversation_fields_when_selected(
+    param,
+):
+    test_case = ConversationalTestCase(
+        turns=[Turn(role="user", content="hello")],
+    )
+
+    with pytest.raises(MissingTestCaseParamsError):
+        check_conversational_test_case_params(
+            test_case, [param], DummyConversationalMetric()
         )

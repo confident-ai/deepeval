@@ -6,6 +6,12 @@ from rich.console import Console
 from typing import Dict, Optional, List, Tuple, Union, Type
 from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.test_case import (
     LLMTestCase,
     SingleTurnParams,
@@ -52,6 +58,22 @@ GEvalTemplate = make_template_class("GEval")
 
 
 class GEval(BaseMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well a test case meets criteria you write, by having an LLM judge score the test case fields listed in evaluation_params (or the trace when none are listed) against the criteria or evaluation_steps.",
+        use_when=[
+            "No built-in evaluator covers what you want to check, and you can state it as criteria or evaluation steps in plain language.",
+            "The judgement is subjective or holistic, such as correctness against expected_output, tone or coherence.",
+        ],
+        avoid_when=[
+            "Your criteria are conditional rules or gates with fixed scores for each outcome; use dag.",
+            "You are judging a whole conversation; use conversational_g_eval.",
+        ],
+        concern=EvaluatorConcern.GENERAL_PURPOSE,
+        targets=[EvaluatorTarget.SINGLE_TURN, EvaluatorTarget.TRAJECTORY],
+        eval_modes=[EvaluatorEvalMode.LLM],
+        score_meaning="1 means the test case fully meets your criteria; 0 means it does not meet them at all. With a rubric, the score is the judge's rubric score rescaled to 0-1.",
+    )
+
     def __init__(
         self,
         name: str,

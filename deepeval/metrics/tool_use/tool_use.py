@@ -26,6 +26,13 @@ from deepeval.test_case import (
     Turn,
 )
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.tool_use.schema import (
@@ -62,6 +69,29 @@ class ToolUseMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether an AI agent picked suitable tools from `available_tools` and passed correct arguments in the `tools_called` of each interaction in `turns`.",
+        use_when=[
+            "You want an AI agent's tool choices and arguments judged across a conversation without writing expected tools.",
+            "You can supply the list of tools the agent had available.",
+        ],
+        avoid_when=[
+            "You have `expected_tools` and want an exact comparison in code; use conversation_tool_correctness.",
+            "You are evaluating a single input and output; use tool_correctness or argument_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        eval_mode_notes={
+            EvaluatorEvalMode.SYSTEM_ONE: "A decision model judges the whole conversation in one request, and the score is the average of its tool selection and argument answers rather than the lower of the two. No LLM is called.",
+        },
+        score_meaning="The score is the lower of the tool selection score and the argument correctness score. 1 means the right tools were called with correct arguments throughout; 0 means the tool choices or the arguments were wrong.",
+    )
 
     def __init__(
         self,

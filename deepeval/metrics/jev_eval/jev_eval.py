@@ -16,6 +16,12 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 
 from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
     accrue_token_usage,
@@ -45,6 +51,22 @@ from .utils import (
 
 
 class JevEval(BaseMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures a test case as the weighted mean of the answers a decision model gives to yes/no, score and choice questions you write about the fields listed in evaluation_params (or about the trace when none are listed).",
+        use_when=[
+            "You already know the exact questions you want decided and can write each one as a yes/no, score or choice question.",
+            "You want the same test case to get the same score and reason on every run, with no LLM judge involved.",
+        ],
+        avoid_when=[
+            "You only have one-line criteria and want an LLM judge to work out the evaluation steps; use g_eval.",
+            "You are judging a whole conversation; use conversational_jev_eval.",
+        ],
+        concern=EvaluatorConcern.GENERAL_PURPOSE,
+        targets=[EvaluatorTarget.SINGLE_TURN, EvaluatorTarget.TRAJECTORY],
+        eval_modes=[EvaluatorEvalMode.SYSTEM_ONE],
+        score_meaning="1 means every applicable question got its best possible answer; 0 means every one got its worst. In between it is the weighted mean of the answers.",
+    )
+
     def __init__(
         self,
         name: str,

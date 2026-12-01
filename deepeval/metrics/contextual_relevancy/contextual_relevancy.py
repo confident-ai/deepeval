@@ -30,6 +30,13 @@ from deepeval.test_case import (
     SingleTurnParams,
 )
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.contextual_relevancy.schema import (
@@ -89,6 +96,26 @@ class ContextualRelevancyMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.RETRIEVAL_CONTEXT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how much of the retrieval_context is relevant to the input, as the share of its statements that are.",
+        use_when=[
+            "Checking a retriever for noise, such as chunks unrelated to the question.",
+            "You have no expected_output to compare against.",
+        ],
+        avoid_when=[
+            "You need to know whether everything required was retrieved; use contextual_recall.",
+            "You are judging the generated answer; use answer_relevancy or faithfulness.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every statement in the retrieval_context is relevant to the input; 0 means none are.",
+    )
 
     def __init__(
         self,
