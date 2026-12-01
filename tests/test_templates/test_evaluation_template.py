@@ -33,6 +33,10 @@ BUNDLE = json.loads(
 )
 BUNDLE_KEYS = sorted(k for k in BUNDLE if not k.startswith("_"))
 METRIC_KEYS = [k for k in BUNDLE_KEYS if k not in DAG_NODE_TEMPLATE_CLASSES]
+# Metrics whose prompts are bundled but which are not exported from
+# `deepeval.metrics` yet, so the public-API checks below skip them.
+UNEXPORTED_METRICS = {"AgentJudge"}
+PUBLIC_METRIC_KEYS = [k for k in METRIC_KEYS if k not in UNEXPORTED_METRICS]
 
 
 @pytest.fixture(autouse=True)
@@ -210,7 +214,7 @@ class TestNamingRule:
             DAG_NODE_TEMPLATE_CLASSES
         )
 
-    @pytest.mark.parametrize("key", METRIC_KEYS)
+    @pytest.mark.parametrize("key", PUBLIC_METRIC_KEYS)
     def test_metric_exports_its_template_class(self, key):
         import deepeval.metrics
 
@@ -225,7 +229,7 @@ class TestNamingRule:
         assert template._template_class == key
         assert name in package.__all__
 
-    @pytest.mark.parametrize("key", METRIC_KEYS)
+    @pytest.mark.parametrize("key", PUBLIC_METRIC_KEYS)
     def test_metric_defaults_evaluation_template_to_its_own_shim(self, key):
         import deepeval.metrics
 
