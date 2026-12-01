@@ -10,7 +10,7 @@ beta: true
 
 ## Quick Summary
 
-All voice metrics on `deepeval` are **deterministic** by default, measuring the audio directly so they're fast, free, and repeatable. Some also use a model where it makes their judgement more accurate ([see which](#using-voice-models-for-precision)).
+All voice metrics on `deepeval` are **deterministic** by default, measuring the audio directly so they're fast, free, and repeatable. Some also use a model where it makes their judgement more accurate ([see which](#using-voice-models-to-enhance-accuracy)).
 
 Voice metrics score the **audio** of a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases#conversational-test-case), not just its transcript. What the agent **said** is still judged by regular multi-turn metrics such as [Turn Relevancy](/docs/metrics-turn-relevancy), while voice metrics cover how it **sounded** and **when** it happened.
 
@@ -37,8 +37,8 @@ Audio defect metrics catch faults in the agent's audio itself, the kind a caller
 
 **Composite metrics:**
 
-- [Audio Glitch](/docs/metrics-audio-glitch) — combines Held Tone, Dead Stream, Abrupt Cut-off and Audio Clipping into one score.
-- [Audio Integrity](/docs/metrics-audio-integrity) — combines Abrupt Cut-off, Audio Loop, Audio Dropout, Audio Clipping and Silent Reply into one score.
+- [Audio Glitch](/docs/metrics-audio-glitch) — any glitch in the agent's audio stream.
+- [Audio Integrity](/docs/metrics-audio-integrity) — whether every reply's audio arrived whole.
 
 </Tab>
 <Tab value="Audio Level">
@@ -85,8 +85,8 @@ Responsiveness metrics check whether the caller actually got an answer they coul
 
 **Composite metrics:**
 
-- [Agent Responsiveness](/docs/metrics-agent-responsiveness) — combines Failed Response, Silent Reply, Unexpected Call End and Reprompt into one score.
-- [Voice Reliability](/docs/metrics-voice-reliability) — combines everything in Agent Responsiveness and Audio Integrity into one score.
+- [Agent Responsiveness](/docs/metrics-agent-responsiveness) — whether every caller line got an answer.
+- [Voice Reliability](/docs/metrics-voice-reliability) — Agent Responsiveness and Audio Integrity in one score.
 
 </Tab>
 <Tab value="Speech Quality">
@@ -99,8 +99,8 @@ Speech quality metrics judge the agent's voice as a whole, and whether the agent
 
 **Composite metrics:**
 
-- [Voice Naturalness](/docs/metrics-voice-naturalness) — combines Audio Clipping, Audio Dropout, Audio Loop, Pauses, Background Noise, Speaking Rate and Pitch Variation into one score.
-- [Speech Intelligibility](/docs/metrics-speech-intelligibility) — combines Background Noise, Loudness, Audio Clipping and Audio Dropout into one score.
+- [Voice Naturalness](/docs/metrics-voice-naturalness) — how natural the agent sounds overall.
+- [Speech Intelligibility](/docs/metrics-speech-intelligibility) — how easy the agent is to understand.
 - [Voice Consistency](/docs/metrics-voice-consistency) — combines Pitch Consistency and Loudness Consistency into one score.
 
 </Tab>
@@ -120,7 +120,7 @@ Timing metrics evaluate **when** each side spoke, reading both sides of the call
 
 **Composite metrics:**
 
-- [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) — combines Response Latency, Response Delay Consistency, Agent Interruption and User Interruption into one score.
+- [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) — how naturally the agent takes turns.
 
 </Tab>
 <Tab value="Custom">
@@ -174,7 +174,7 @@ Apart from the variety of metrics offered, `deepeval`'s voice metrics are a step
 - Provide a reason for every score computed
 
 :::info
-To see which model each metric uses, and how it makes the metric more accurate, see [Using Voice Models for Precision](#using-voice-models-for-precision).
+To see which model each metric uses, and how it makes the metric more accurate, see [Using Voice Models to Enhance Accuracy](#using-voice-models-to-enhance-accuracy).
 :::
 
 ## Create Your Own Voice Metric
@@ -203,7 +203,7 @@ Each turn's `Turn.audio` clip is attached to the judge in turn order, so this ne
 A custom voice metric is only as good as its judge's hearing, and general audio models miss short or subtle problems. For anything the built-in voice metrics cover, use those instead, since each is tuned for its own problem.
 :::
 
-## Using Voice Models for Precision
+## Using Voice Models to Enhance Accuracy
 
 Voice metrics are deterministic by default, measuring the audio directly. On top of that, some use a model where it makes their judgement more accurate, picked for what each metric judges:
 
@@ -247,7 +247,25 @@ In `hybrid` eval mode, an audio decision model double-checks each problem a metr
 
 Set it with `eval_mode` on a metric that supports it, or for every voice metric with [`DEEPEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#deepeval-voice-eval-mode).
 
-In hybrid mode, the model hears the audio around each problem and answers one yes/no question. That's at least 5 seconds around the spot or stretch where it happened, or the whole reply for a problem judged on a whole reply, from the stereo full call audio when there is one, otherwise from the turn's own clip. Only these metrics support it, and each asks its own question, about the side of the call it hears:
+In hybrid mode, the model hears the audio around each problem and answers one yes/no question. That's at least 5 seconds around the spot or stretch where it happened, or the whole reply for a problem judged on a whole reply, from the stereo full call audio when there is one, otherwise from the turn's own clip:
+
+<VoiceDiagram
+  duration={14}
+  lanes={[
+    { label: "Agent", role: "agent", sounds: [{ start: 0.5, end: 3.5, ending: "cut" }, { start: 5.5, end: 13.5 }] },
+  ]}
+  windows={[
+    { start: 1, end: 6, lanes: [0], tone: "bad" },
+    { start: 8, end: 13, lanes: [0], tone: "skip" },
+  ]}
+  marks={[
+    { at: 3.5, lane: 0, tone: "bad", label: "cut-off: kept" },
+    { at: 10.5, lane: 0, tone: "skip", label: "dropout: dismissed" },
+  ]}
+  caption="Two problems found: the model hears the shaded 5 seconds around each. It confirms the cut-off, so that one counts. It hears no dropout, so that false alarm is dismissed."
+/>
+
+Only these metrics support it, and each asks its own question, about the side of the call it hears:
 
 | Metric | Hears | Question |
 | --- | --- | --- |
@@ -392,7 +410,9 @@ Some also take `use_speech_detection`, `eval_mode`, `audio_decision_model` and `
 
 ### Score Breakdown
 
-After `measure()`, `metric.score_breakdown` shows how the score was reached:
+A score on its own doesn't tell you much: 0.6 looks the same whether 3 of 5 replies were fine or 30 of 50, and replies that couldn't be checked don't show in it at all. The score breakdown shows how the score was reached: what was counted, how many had the problem, and what was skipped and why. That way you can tell how much to trust a score, and tell a real failure apart from audio that couldn't be measured.
+
+After `measure()`, read it from `metric.score_breakdown`:
 
 | Field | What it means |
 | --- | --- |
@@ -406,7 +426,9 @@ For most metrics the score is the share of counted items without the problem: `(
 
 ### Events
 
-Each event is one problem, placed on the call. Read them from the metric after `measure()`:
+Knowing a call failed isn't enough to fix it: you need to know what went wrong and where. Each event is one problem, such as a reply cut off or a 5-second wait, placed at the exact moment it happened on the call. Instead of listening to the whole recording to find it, you can jump straight to that moment, hear it, and see which reply it was in.
+
+Read them from the metric after `measure()`:
 
 ```python
 metric.measure(test_case)
