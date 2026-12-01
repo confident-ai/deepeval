@@ -75,7 +75,7 @@ export class ConversationToolCorrectnessMetric extends BaseConversationalMetric 
       if (unpinned.length > 0 || pinned.size === 0) {
         checks.push([
           pinned.size > 0 ? "Rest of the conversation" : "Conversation",
-          assistantToolCalls(testCase.turns, new Set(pinned.keys())),
+          this.toolsLeftForAnyTurn(testCase.turns, pinned),
           unpinned,
         ]);
       }
@@ -105,6 +105,45 @@ export class ConversationToolCorrectnessMetric extends BaseConversationalMetric 
     } finally {
       this.stopProgress();
     }
+  }
+
+  /**
+   * Every assistant call except the one each pinned tool takes as its best
+   * match, so an unpinned tool can be met on any turn, pinned ones included,
+   * without one call counting for both.
+   */
+  private toolsLeftForAnyTurn(
+    turns: Turn[],
+    pinned: Map<number, ToolCall[]>,
+  ): ToolCall[] {
+    const options = {
+      evaluationParams: this.evaluationParams,
+      shouldExactMatch: this.shouldExactMatch,
+      shouldConsiderOrdering: this.shouldConsiderOrdering,
+    };
+    const left: ToolCall[] = [];
+    turns.forEach((turn, index) => {
+      if (turn.role !== "assistant") return;
+      const calls = [...(turn.toolsCalled ?? [])];
+      for (const expected of pinned.get(index) ?? []) {
+        let bestIndex = -1;
+        let bestScore = 0;
+        calls.forEach((call, i) => {
+          const score = ToolCorrectnessMetric.matchToolCall(
+            expected,
+            call,
+            options,
+          );
+          if (score > bestScore) {
+            bestScore = score;
+            bestIndex = i;
+          }
+        });
+        if (bestIndex >= 0) calls.splice(bestIndex, 1);
+      }
+      left.push(...calls);
+    });
+    return left;
   }
 
   private pinnedTools(
