@@ -92,7 +92,7 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part, 
             "type": "too_quiet",
             "turn": 5,
             "timing_source": "turn_timestamps",
-            "description": "Reply was too quiet (-37 dBFS)",
+            "description": "Reply was too quiet (-36 dBFS)",
             "speech_dbfs": -36.5,
             "metric": "Loudness",
             "offset_seconds": 0.0,
@@ -138,7 +138,7 @@ Each agent turn with audio is one reply. These four parts judge it at their defa
 | Part | Flags a reply that | Judges a reply with |
 | --- | --- | --- |
 | [Background Noise](/docs/metrics-background-noise) | has speech under 18 dB above the noise | a clip of 2 seconds or more that isn't silent |
-| [Loudness](/docs/metrics-loudness) | has speech under −32 or over −10 dBFS | a clip that isn't silent |
+| [Loudness](/docs/metrics-loudness) | has speech under −32 or over −10 dBFS | a clip with at least 1 second of speech |
 | [Audio Clipping](/docs/metrics-audio-clipping) | is distorted from being too loud | audio that decodes |
 | [Audio Dropout](/docs/metrics-audio-dropout) | cuts out for a moment mid-speech | audio that decodes |
 

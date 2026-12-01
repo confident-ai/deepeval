@@ -113,14 +113,14 @@ A dropout is a short gap where the sound falls away in the middle of speech. A p
 <VoiceDiagram
   duration={6}
   lanes={[
-    { label: "Agent", role: "agent", sounds: [{ start: 0.3, end: 1.6 }, { start: 1.6, end: 1.85, level: 0.08, ending: "flat" }, { start: 1.85, end: 3.4 }, { start: 3.4, end: 3.5, silent: true }, { start: 3.5, end: 5.6 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 0.3, end: 1.6 }, { start: 1.6, end: 1.85, level: 0.08, ending: "flat" }, { start: 1.85, end: 3.4 }, { start: 3.4, end: 3.65, silent: true }, { start: 3.65, end: 5.6 }] },
   ]}
   highlights={[
-    { start: 3.4, end: 3.5, lane: 0 },
+    { start: 3.4, end: 3.65, lane: 0 },
   ]}
   marks={[
     { at: 1.72, lane: 0, tone: "ok", label: "pause" },
-    { at: 3.45, lane: 0, tone: "bad", label: "dropout" },
+    { at: 3.52, lane: 0, tone: "bad", label: "dropout" },
   ]}
 />
 
@@ -211,9 +211,7 @@ A call where the agent's audio drops out in one of four replies.
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes from
-          your own TTS model, so a dropout there is a problem with the test
-          harness, not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

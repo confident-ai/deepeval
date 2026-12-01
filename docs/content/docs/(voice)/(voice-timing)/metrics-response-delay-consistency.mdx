@@ -121,7 +121,7 @@ The `ResponseDelayConsistencyMetric` score is calculated according to the follow
 
 <Equation formula="\text{Response Delay Consistency} = \frac{\text{Number of Agent Replies Close to the Typical Wait}}{\text{Total Number of Timed Agent Replies}}" />
 
-With per-turn audio instead of full call audio, events name the agent turn instead of a time in the call.
+With per-turn audio instead of full call audio, events carry the agent turn's index, `turn`, instead of `reply_start`.
 
 ### Counting agent replies
 

@@ -190,9 +190,7 @@ A call where one of four agent replies gets stuck on a quarter-second syllable.
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes from
-          your own TTS model, so a loop there is a problem with the test
-          harness, not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

@@ -53,7 +53,7 @@ deepeval set-voice-eval-mode deterministic
 
 :::tip[Persisting settings]
 You can persist CLI settings with the optional `--save` flag.
-See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+See [CLI -> Persistence & Secrets](/docs/command-line-interface#persistence--secrets).
 :::
 
 ### In Code
@@ -77,7 +77,7 @@ echo = EchoMetric(
 There are **ZERO** mandatory and **THREE** optional parameters when creating an `OpenAIAudioDecisionModel`:
 
 - [Optional] `model`: A string specifying the name of the OpenAI audio model to use. Defaulted to `gpt-audio`.
-- [Optional] `api_key`: A string specifying your OpenAI API key. Defaults to `OPENAI_API_KEY` if not passed; raises an error at runtime if neither is set.
+- [Optional] `api_key`: A string specifying your OpenAI API key. Defaults to `OPENAI_API_KEY` if not passed; raises an error when the model is created if neither is set.
 - [Optional] `base_url`: A string specifying a custom endpoint to reach the OpenAI API through.
 
 :::note
@@ -130,9 +130,9 @@ These voice metrics accept an `audio_decision_model` and an `eval_mode`:
 | [User Interruption](/docs/metrics-user-interruption) | `UserInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
 | [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) | `TurnTakingNaturalnessMetric` | Passes the model to its Agent Interruption and User Interruption checks |
 
-For each flagged event, `deepeval` cuts a clip of at least 5 seconds around it, or the whole reply for an event judged on a whole reply, and asks the question above. Events the model gives less than a 50% yes are dropped before scoring. A clip that can't be cut, or a check that fails, keeps the event, so an API error never makes a metric more lenient. [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) also send borderline replies to the model, so in `hybrid` they can flag a reply the deterministic check would pass.
+For each flagged event, `deepeval` cuts a clip of at least 5 seconds around it, or the whole reply for an event judged on a whole reply, and asks the question above. Events the model gives less than a 50% yes are dropped before scoring. A clip that can't be cut, or a check that fails, keeps the event, so an API error never makes a metric more lenient. An event judged on a whole reply (Background Noise, Pitch Variation, Speaking Rate, Silent Reply, and too much silence in Pauses) is cut from that turn's own `audio`, so with only a stereo recording on the test case it can't be cut and is kept. [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) also send borderline replies to the model, so in `hybrid` they can flag a reply the deterministic check would pass.
 
-Composite metrics that include any of these, such as [Voice Naturalness](/docs/metrics-voice-naturalness), follow `DEEPEVAL_VOICE_EVAL_MODE` for those parts.
+Composite metrics that include any of these, such as [Voice Naturalness](/docs/metrics-voice-naturalness), follow `DEEPEVAL_VOICE_EVAL_MODE` for those parts. Apart from Turn-Taking Naturalness they take no `audio_decision_model`, so those parts always use [Hume](/integrations/audio-decision-models/hume) and need `HUME_API_KEY`. Without it, the composite metric raises an error when it is measured.
 
 ### Available OpenAI Audio Models
 
@@ -140,3 +140,5 @@ Composite metrics that include any of these, such as [Voice Naturalness](/docs/m
 - `gpt-audio-1.5`
 - `gpt-audio-2025-08-28`
 - `gpt-audio-mini`
+- `gpt-audio-mini-2025-10-06`
+- `gpt-audio-mini-2025-12-15`

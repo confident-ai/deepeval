@@ -121,7 +121,7 @@ The `ResponseLatencyMetric` score is calculated according to the following equat
 
 <Equation formula="\text{Response Latency} = \frac{\text{Number of Agent Replies Within the Wait Limit}}{\text{Total Number of Timed Agent Replies}}" />
 
-With per-turn audio instead of full call audio, each agent clip that directly follows a caller clip is one reply, and the speech heard inside each clip is placed on the call's clock by its `Audio.start_time`. Events name the agent turn instead of a time in the call.
+With per-turn audio instead of full call audio, each agent clip that directly follows a caller clip is one reply, and the speech heard inside each clip is placed on the call's clock by its `Audio.start_time`. Events carry the agent turn's index, `turn`, instead of `reply_start`.
 
 ### Counting agent replies
 
@@ -145,10 +145,10 @@ A reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio) tha
 The wait runs from where the caller's speech ends to where the agent's speech starts.
 
 <VoiceDiagram
-  duration={12}
+  duration={14}
   lanes={[
     { label: "Caller", role: "caller", sounds: [{ start: 0.4, end: 2.4 }, { start: 5.2, end: 7.2 }] },
-    { label: "Agent", role: "agent", sounds: [{ start: 3.2, end: 4.8 }, { start: 11.8, end: 12 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 3.2, end: 4.8 }, { start: 11.8, end: 13.4 }] },
   ]}
   brackets={[
     { start: 2.4, end: 3.2, lane: 1, tone: "ok", label: "0.8 s" },

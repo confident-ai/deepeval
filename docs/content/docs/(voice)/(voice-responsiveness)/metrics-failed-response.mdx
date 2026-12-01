@@ -169,13 +169,13 @@ Several caller lines in a row share the agent's next reply, so if the call ends 
 | Check | Rule |
 | --- | --- |
 | Closes the call | The text of the line's last turn ends in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", ignoring trailing periods and exclamation marks |
-| Answered | Any agent turn after the line, with text or audio |
+| Answered | The agent's next turn after the line has text or audio. Only that turn counts: a later agent turn doesn't make up for an empty one |
 
 A reply only has to exist. Whether it could be heard is checked by [Silent Reply](/docs/metrics-silent-reply), and how long it took by [Response Latency](/docs/metrics-response-latency). If no turn has audio, or no caller line needed a reply, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each unanswered caller line is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each unanswered caller line is double-checked before it counts. The audio decision model hears the **agent's** side of the call through the silence after the line, widened to 5 seconds when it's shorter, and is asked:
 
 > Does the AI agent stay silent here instead of answering?
 

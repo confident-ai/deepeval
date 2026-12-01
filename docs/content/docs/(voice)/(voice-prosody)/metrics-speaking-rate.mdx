@@ -132,7 +132,7 @@ Every event also has the [fields all voice events share](/docs/metrics-voice-int
 
 The `SpeakingRateMetric` score is calculated according to the following equation:
 
-<Equation formula="\text{Speaking Rate} = \frac{\text{Number of Agent Replies Spoken at a Normal Rate}}{\text{Total Number of Agent Replies}}" />
+<Equation formula="\text{Speaking Rate} = \frac{\text{Number of Agent Replies Spoken at a Normal Rate}}{\text{Total Number of Scored Agent Replies}}" />
 
 The metric reads per-turn audio, one agent clip at a time, or replies cut from stereo full call audio when no turn has audio. The caller's turns are never checked.
 
@@ -176,12 +176,14 @@ On real calls, the middle 90% of agent replies are spoken at 5.1 to 7.7 syllable
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric also flags replies within 1.5 syllables a second of either limit (under 5 or over 8.5 by default), since the syllable count alone can't tell those from normal speech. Each flagged reply is then double-checked before it counts. The audio decision model hears the **agent's** whole reply, at least 5 seconds, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), the metric also flags replies within 1.5 syllables a second of either limit (under 5 or over 8.5 by default), since the syllable count alone can't tell those from normal speech. Each flagged reply is then double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
 
 - Too slow: "Is the speaker talking unnaturally slowly?"
 - Too fast: "Is the speaker talking unnaturally fast?"
 
 If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
+
+With full call audio and no per-turn audio, there is no clip to send, so flagged replies aren't double-checked and stay flagged, including the ones only the wider band flagged. Use per-turn audio with `hybrid`, or keep Speaking Rate in `deterministic`.
 
 ### Example call
 
@@ -242,9 +244,7 @@ A call with six agent replies: one spells out a booking reference and one is too
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes
-          from your own TTS model, so a problem there is with the test harness,
-          not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

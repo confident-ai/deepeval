@@ -230,9 +230,7 @@ A call where the agent's stream goes dead mid-reply once, and drops at the end o
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes from
-          your own TTS model, so a dead stream there is a problem with the test
-          harness, not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

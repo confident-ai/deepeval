@@ -132,7 +132,7 @@ The `UserInterruptionMetric` score is calculated according to the following equa
 
 <Equation formula="\text{User Interruption} = \frac{\text{Number of Caller Lines Without an Interruption}}{\text{Total Number of Caller Lines}}" />
 
-With per-turn audio instead of full call audio, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`, then finds overlaps the same way. Events name the caller turn instead of a time in the call.
+With per-turn audio instead of full call audio, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`, then finds overlaps the same way. Events carry the caller turn's index, `turn`, instead of `caller_start`.
 
 ### Counting caller lines
 

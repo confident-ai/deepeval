@@ -129,7 +129,7 @@ Every event also has the [fields all voice events share](/docs/metrics-voice-int
 
 The `PitchConsistencyMetric` score is calculated according to the following equation:
 
-<Equation formula="\text{Pitch Consistency} = \frac{\text{Number of Agent Replies Near the Typical Pitch}}{\text{Total Number of Agent Replies}}" />
+<Equation formula="\text{Pitch Consistency} = \frac{\text{Number of Agent Replies Near the Typical Pitch}}{\text{Total Number of Scored Agent Replies}}" />
 
 The metric reads per-turn audio, one agent clip at a time, or replies cut from stereo full call audio when no turn has audio. The caller's turns are never checked.
 
@@ -225,9 +225,7 @@ A call with six agent replies, all 7 seconds long except the last: most have a b
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes
-          from your own TTS model, so a problem there is with the test harness,
-          not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

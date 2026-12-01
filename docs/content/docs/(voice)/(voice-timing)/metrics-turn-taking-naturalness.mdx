@@ -151,7 +151,7 @@ Every event the four parts raise shows up in `score_breakdown`, tagged with the 
 | Field | What it means |
 | --- | --- |
 | `metric` | Which part raised the event. The part's own page explains its other fields |
-| `metrics` | Each part's score and counts, counted per agent reply, so they can differ from running the part on its own |
+| `metrics` | Each part's score and counts, leaving out anything that maps to no agent reply, so they can differ from running the part on its own |
 | `skipped` | Everything any part couldn't time, without repeats |
 
 A part that couldn't judge the call shows `{"score": None, "reason": ...}` under `metrics`. In the example, the caller's opening line comes before any agent reply, so it isn't counted here: User Interruption shows 4 lines and 0.75, while `UserInterruptionMetric` on its own counts all 5 lines and scores 0.8.
@@ -166,7 +166,7 @@ The `TurnTakingNaturalnessMetric` score is calculated according to the following
 
 <Equation formula="\text{Turn-Taking Naturalness} = \frac{\text{Number of Agent Replies No Part Flagged}}{\text{Total Number of Agent Replies Judged}}" />
 
-With per-turn audio instead of full call audio, waits and overlaps are measured from the speech heard inside each clip, placed on the call's clock by its `Audio.start_time`. Events name turns instead of times in the call, and an agent turn that follows another agent turn isn't timed as a reply.
+With per-turn audio instead of full call audio, waits and overlaps are measured from the speech heard inside each clip, placed on the call's clock by its `Audio.start_time`. Events carry `turn` instead of `reply_start` or `caller_start`, and an agent turn that follows another agent turn isn't timed as a reply.
 
 ### The four parts
 

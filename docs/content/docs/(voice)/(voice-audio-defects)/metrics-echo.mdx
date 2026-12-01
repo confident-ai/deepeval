@@ -26,7 +26,7 @@ This [full call audio](/docs/metrics-voice-introduction#full-call-audio) is requ
 
 ## Usage
 
-The `EchoMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode), which records the full call by default:
+The `EchoMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode) with `record_call=True`, which records the full call:
 
 ```python
 from deepeval import evaluate
@@ -44,6 +44,7 @@ golden = ConversationalGolden(
 simulator = ConversationSimulator(
     voice_config=VoiceConfig(
         connector=ElevenLabsConnector(agent_id="your-agent-id"),
+        record_call=True,
     )
 )
 test_cases = simulator.simulate([golden])
@@ -183,7 +184,7 @@ If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introdu
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each echo is double-checked before it counts. The audio decision model hears about 5 seconds of the **caller's** side of the call around it and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each echo is double-checked before it counts. The audio decision model hears the **caller's** side of the call where the copy was heard, the whole stretch and at least 5 seconds, and is asked:
 
 > Can the AI agent's own voice be heard echoed back on this caller's line?
 

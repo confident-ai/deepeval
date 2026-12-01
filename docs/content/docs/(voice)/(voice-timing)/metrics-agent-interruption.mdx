@@ -133,7 +133,7 @@ The `AgentInterruptionMetric` score is calculated according to the following equ
 
 <Equation formula="\text{Agent Interruption} = \frac{\text{Number of Agent Starts Without an Interruption}}{\text{Total Number of Agent Starts}}" />
 
-With per-turn audio instead of full call audio, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`, then finds starts the same way. Events name the agent turn instead of a time in the call.
+With per-turn audio instead of full call audio, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`, then finds starts the same way. Events carry the agent turn's index, `turn`, instead of `reply_start`.
 
 ### Counting agent starts
 

@@ -171,11 +171,11 @@ The default of 18 dB is 3 dB above the +15 dB speech-to-noise ratio that intelli
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply and is asked the question below. It takes the reply from the agent's channel of the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each noisy reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from the turn's own clip, and is asked:
 
 > Is there distracting background noise behind the speaker?
 
-If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
+If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score. With only [full call audio](/docs/metrics-voice-introduction#full-call-audio) there's no turn clip to send, so noisy replies aren't double-checked and all of them count.
 
 ### Example call
 
@@ -244,9 +244,7 @@ A call where one agent reply has a loud hiss behind it and one is too short to m
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes from
-          your own TTS model, so noise there is a problem with the test harness,
-          not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

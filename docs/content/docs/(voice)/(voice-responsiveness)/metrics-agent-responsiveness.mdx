@@ -25,7 +25,7 @@ To use the `AgentResponsivenessMetric`, you'll have to provide a [`Conversationa
 - `audio` on the turns, with `Audio.start_time` set so caller turns can be timed
 - `metadata` saying how the call ended, for [Unexpected Call End](/docs/metrics-unexpected-call-end#required-arguments)
 
-The metric judges each agent reply on its [own clip](/docs/metrics-voice-introduction#per-turn-audio). The caller's turns are timed to join them into lines and group the call into exchanges, as [Failed Response](/docs/metrics-failed-response) and [Reprompt](/docs/metrics-reprompt) also do. [Silent Reply](/docs/metrics-silent-reply) uses the caller's audio to tell whether the caller was talking, and for its `stt_model` check.
+The metric judges each agent reply on its [own clip](/docs/metrics-voice-introduction#per-turn-audio). The caller's turns are timed to join them into lines and group the call into exchanges, as [Failed Response](/docs/metrics-failed-response) and [Reprompt](/docs/metrics-reprompt) also do. [Silent Reply](/docs/metrics-silent-reply) uses the caller's audio to tell whether the caller was talking, and its `stt_model` check listens to a stereo recording of the whole call on the test case's `audio`.
 
 ## Usage
 
@@ -174,7 +174,7 @@ An exchange is one caller line and the agent turns after it, up to the next call
 
 Each issue a part flags is counted against an exchange, as in the table above. An exchange flagged by two parts counts once: an agent that hangs up on a question fails both Failed Response and Unexpected Call End, and costs one exchange.
 
-A part that can't judge the call is left out of the score. If neither the turns nor the test case have usable audio, every part is skipped, and so is this metric, with the reason "The call has no audio to evaluate." With only stereo full call audio, replies are cut from it first. There is no critical failure that zeroes the score: agent audio that won't decode is listed under `skipped`.
+A part that can't judge the call is left out of the score. If neither the turns nor the test case have usable audio, every part is skipped, and so is this metric, with the reason "The call has no audio to evaluate." With only stereo full call audio, Failed Response, Silent Reply and Reprompt are left out, since they need per-turn audio, and only Unexpected Call End is scored. There is no critical failure that zeroes the score: agent audio that won't decode is listed under `skipped`.
 
 ### Example call
 

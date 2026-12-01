@@ -121,7 +121,7 @@ Every event also has the [fields all voice events share](/docs/metrics-voice-int
 
 The `PitchVariationMetric` score is calculated according to the following equation:
 
-<Equation formula="\text{Pitch Variation} = \frac{\text{Number of Agent Replies With a Pitch Spread in Range}}{\text{Total Number of Agent Replies}}" />
+<Equation formula="\text{Pitch Variation} = \frac{\text{Number of Agent Replies With a Pitch Spread in Range}}{\text{Total Number of Scored Agent Replies}}" />
 
 The metric reads per-turn audio, one agent clip at a time, or replies cut from stereo full call audio when no turn has audio. The caller's turns are never checked.
 
@@ -159,12 +159,14 @@ Adults reading aloud vary their pitch by about 2.2 semitones, so the default of 
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, at least 5 seconds, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip, and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
 
 - Monotone: "Does the speaker sound flat and monotone, like a robot reading?"
 - Erratic: "Does the speaker's pitch swing up and down erratically, in a way that sounds unnatural?"
 
 If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
+
+With full call audio and no per-turn audio, there is no clip to send, so flagged replies aren't double-checked and stay flagged.
 
 ### Example call
 
@@ -225,9 +227,7 @@ With `max_spread_semitones=6`, turn 7 is also flagged as `erratic`, and the scor
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes
-          from your own TTS model, so a problem there is with the test harness,
-          not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

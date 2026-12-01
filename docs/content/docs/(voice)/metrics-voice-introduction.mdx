@@ -205,11 +205,11 @@ Some voice metrics also use a model where it makes their judgement more accurate
 
 | Model | Used by | What it does |
 | --- | --- | --- |
-| <span style={{ whiteSpace: "nowrap" }}>[Speech detection model](#speech-detection)</span> | Every metric except Transcription Accuracy | Without it, any sound counts as someone talking, so a cough can look like the agent answering, or hold music like a reply the caller could hear. Silero VAD only counts sound it hears as speech, so timings and silences are measured from real speech. On by default, and runs locally |
+| <span style={{ whiteSpace: "nowrap" }}>[Speech detection model](#speech-detection)</span> | Every metric except Transcription Accuracy | Without it, any sound counts as someone talking, so a cough can look like the caller interrupting, or background noise like the caller still speaking. Silero VAD only counts sound it hears as speech, so timings and silences are measured from real speech. On by default, and runs locally |
 | <span style={{ whiteSpace: "nowrap" }}>[Audio decision model](#audio-decision-model)</span> | Abrupt Cut-off, Audio Dropout, Dead Stream, Echo, Background Noise, Abrupt Pitch Jump, Pauses, Pitch Variation, Speaking Rate, Failed Response, Silent Reply, Agent Interruption, User Interruption | Hume, or an OpenAI audio model such as `gpt-audio`, listens to each problem found and dismisses the ones that aren't real. Only in `hybrid` eval mode |
 | <span style={{ whiteSpace: "nowrap" }}>[Decision model](/integrations/decision-models/typesafe-ai)</span> | Reprompt, Transcription Accuracy | Jev, which answers yes/no questions with calibrated probabilities, such as whether the caller really repeated themselves |
 | <span style={{ whiteSpace: "nowrap" }}>[LLM](/docs/metrics-introduction#configure-llm-judges)</span> | Transcription Accuracy | Judges whether the agent heard the caller correctly. Set `use_llm=False` to use word error rate instead |
-| <span style={{ whiteSpace: "nowrap" }}>[Speech-to-text](/integrations/stt/openai)</span> | Dead Stream, Silent Reply, Transcription Accuracy | Re-transcribes audio to check what can actually be heard. Only when you pass an `stt_model` |
+| <span style={{ whiteSpace: "nowrap" }}>[Speech-to-text](/integrations/stt/openai)</span> | Dead Stream, Silent Reply, Transcription Accuracy | Re-transcribes audio to check what can actually be heard. Dead Stream and Silent Reply only use it when you pass an `stt_model`; Transcription Accuracy uses it with `compare_against="audio"` |
 
 ### Speech Detection
 
@@ -280,10 +280,10 @@ These are the metrics that support it, each asking its own question about the si
 | <span style={{ whiteSpace: "nowrap" }}>[User Interruption](/docs/metrics-user-interruption#second-check)</span> | Caller | "Is a person speaking in this clip, rather than only background noise, breathing or silence?" |
 
 - **Dismissed.** If the model judges the problem more likely not real than real, it doesn't count against the score and is left out of `events`. `dismissed_events` in the breakdown, and the reason, say how many were dismissed.
-- **Kept.** If no clip can be cut, or the model fails, the problem stays and a warning is logged.
-- **Models.** [`HumeDecisionModel()`](/integrations/audio-decision-models/hume) (reads `HUME_API_KEY`) is used unless you pass `audio_decision_model`. [`OpenAIAudioDecisionModel()`](/integrations/audio-decision-models/openai) with `gpt-audio` or `gpt-audio-mini` (reads `OPENAI_API_KEY`) also works. A missing key fails when the metric is created.
+- **Kept.** If no clip can be cut, the problem stays without being double-checked. [Supported Audio Formats](#supported-audio-formats) says when that happens. If the model fails, the problem stays and a warning is logged.
+- **Models.** [`HumeDecisionModel()`](/integrations/audio-decision-models/hume) (reads `HUME_API_KEY`) is used unless you pass `audio_decision_model`. [`OpenAIAudioDecisionModel()`](/integrations/audio-decision-models/openai) with `gpt-audio` or `gpt-audio-mini` (reads `OPENAI_API_KEY`) also works. A missing key fails when the metric is created, or when it is measured for a composite metric.
 
-[Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) is the one composite metric that takes `eval_mode`, and passes it to its interruption parts. Other composite metrics, such as [Voice Naturalness](/docs/metrics-voice-naturalness), follow `DEEPEVAL_VOICE_EVAL_MODE` for any of these parts they include. Other voice metrics ignore it.
+[Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) is the one composite metric that takes `eval_mode`, and passes it to its interruption parts. Other composite metrics, such as [Voice Naturalness](/docs/metrics-voice-naturalness), follow `DEEPEVAL_VOICE_EVAL_MODE` for any of these parts they include. They take no `audio_decision_model`, so those parts always use Hume and need `HUME_API_KEY`. Other voice metrics ignore it.
 
 ## Supported Audio Formats
 
@@ -322,7 +322,7 @@ Each metric supports these formats:
 | [Reprompt](/docs/metrics-reprompt) | ✗ | ✓ |
 | [Agent Responsiveness](/docs/metrics-agent-responsiveness) | Partly\* | ✓ |
 | [Voice Reliability](/docs/metrics-voice-reliability) | Partly\* | ✓ |
-| [Transcription Accuracy](/docs/metrics-transcription-accuracy) | ✗ | ✓ |
+| [Transcription Accuracy](/docs/metrics-transcription-accuracy) | ✗ | ✓† |
 | [Voice Naturalness](/docs/metrics-voice-naturalness) | ✓ | ✓ |
 | [Speech Intelligibility](/docs/metrics-speech-intelligibility) | ✓ | ✓ |
 | [Voice Consistency](/docs/metrics-voice-consistency) | ✓ | ✓ |
@@ -335,7 +335,11 @@ Each metric supports these formats:
 
 \* With full call audio only, these composite metrics leave out [Failed Response](/docs/metrics-failed-response), [Silent Reply](/docs/metrics-silent-reply) and [Reprompt](/docs/metrics-reprompt), which need per-turn audio, and score the rest.
 
+† By default Transcription Accuracy reads no audio, only each agent turn's `provider_transcript`, so it runs with either format or none. It needs per-turn audio with `compare_against="audio"`.
+
 With both, the timing metrics use the full call audio, since it has both sides of the call on one clock, while metrics that judge how a reply sounds use each turn's own clip. `timing_source` in the results says which was used: `"call_recording"` or `"turn_timestamps"`.
+
+In `hybrid` eval mode, a problem placed at a moment or a range is heard from the full call audio when there is one, otherwise from the turn's clip. A problem judged on a whole reply (Background Noise, Pitch Variation, Speaking Rate, Silent Reply, and too much silence in Pauses) is only heard from per-turn audio, so with full call audio only it isn't double-checked and still counts.
 
 Some audio can't be fully evaluated:
 
@@ -345,7 +349,7 @@ Some audio can't be fully evaluated:
 | A mono recording, with no per-turn audio | Nothing, since the caller and the agent can't be told apart |
 | No audio | Nothing |
 
-A metric that can't be evaluated is skipped rather than scored, and its reason says why.
+A metric that can't be evaluated is skipped rather than scored, and its reason says why. [Transcription Accuracy](/docs/metrics-transcription-accuracy) is the exception: it raises a `MissingTestCaseParamsError` instead.
 
 ### Full Call Audio
 
@@ -369,19 +373,19 @@ test_case = ConversationalTestCase(
 <VoiceDiagram
   duration={10}
   lanes={[
-    { label: "Caller (left)", role: "caller", clips: [{ start: 0.15, end: 2.55, label: "turn 1" }, { start: 5.85, end: 7.95, label: "turn 3" }], sounds: [{ start: 0.3, end: 2.4 }, { start: 6.0, end: 7.8 }] },
-    { label: "Agent (right)", role: "agent", clips: [{ start: 2.85, end: 5.55, label: "turn 2" }, { start: 8.15, end: 9.95, label: "turn 4" }], sounds: [{ start: 3.0, end: 5.4 }, { start: 8.3, end: 9.8 }] },
+    { label: "Caller (left)", role: "caller", clips: [{ start: 0.15, end: 2.55, label: "turn 0" }, { start: 5.85, end: 7.95, label: "turn 2" }], sounds: [{ start: 0.3, end: 2.4 }, { start: 6.0, end: 7.8 }] },
+    { label: "Agent (right)", role: "agent", clips: [{ start: 2.85, end: 5.55, label: "turn 1" }, { start: 8.15, end: 9.95, label: "turn 3" }], sounds: [{ start: 3.0, end: 5.4 }, { start: 8.3, end: 9.8 }] },
   ]}
 />
 
-Both channels share one clock, so metrics that time the call, such as [Response Latency](/docs/metrics-response-latency) and the interruption metrics, see exactly when each side spoke and when they talked over each other. Metrics that judge how a reply sounds cut each agent reply from the agent's channel, from its first sound until the caller speaks, so a pause mid-reply stays inside it and an "mm-hm" from the caller never splits it. Their events say where the reply starts, in `reply_start`.
+Both channels share one clock, so metrics that time the call, such as [Response Latency](/docs/metrics-response-latency) and the interruption metrics, see exactly when each side spoke and when they talked over each other. Metrics that judge how a reply sounds cut each agent reply from the agent's channel, from its first sound until the caller speaks, so a pause mid-reply stays inside it and the caller talking over the agent never splits it. Their events say where the reply starts, in `reply_start`.
 
 Metrics that time the call, such as [Response Latency](/docs/metrics-response-latency), the interruption metrics and [Abrupt Cut-off](/docs/metrics-abrupt-cut-off), count a **timed reply** each time the agent starts speaking after at least 1 second of its own silence. They count from the sound rather than the transcript, since a transcriber can split one reply across several turns:
 
 <VoiceDiagram
   duration={10}
   lanes={[
-    { label: "Agent", role: "agent", clips: [{ start: 0.5, end: 4.0, label: "turn 1" }, { start: 5.5, end: 9.5, label: "turn 3" }], sounds: [{ start: 0.7, end: 3.8 }, { start: 5.7, end: 9.3 }] },
+    { label: "Agent", role: "agent", clips: [{ start: 0.5, end: 4.0, label: "turn 0" }, { start: 5.5, end: 9.5, label: "turn 2" }], sounds: [{ start: 0.7, end: 3.8 }, { start: 5.7, end: 9.3 }] },
   ]}
   brackets={[
     { start: 0.5, end: 4.0, lane: 0, label: "reply 1" },
@@ -467,7 +471,7 @@ Read them from the metric after `measure()`:
 metric.measure(test_case)
 
 for event in metric.score_breakdown["events"]:
-    print(event["type"], event.get("start_time"), event["description"])
+    print(event["type"], event.get("start_time"), event.get("description"))
 ```
 
 When you run metrics through `evaluate()`, the results don't include `score_breakdown`. The breakdown only appears as text in each metric's `verbose_logs`, so call `measure()` when you need the events as data.
@@ -509,8 +513,8 @@ class VoiceEvent(BaseModel):
     mark: Optional[str] = None               # "moment", "range" or "whole_reply", as above
     timing_source: Optional[str] = None      # "call_recording" or "turn_timestamps"
     turn: Optional[int] = None               # Per-turn audio only: which turn it's in, counting from 0
-    role: Optional[str] = None               # Per-turn audio only: whose turn it is, on metrics that report it
-    offset_seconds: Optional[float] = None   # Per-turn audio only: seconds from the start of that turn's clip
+    role: Optional[str] = None               # Whose audio it is, on metrics that report it
+    offset_seconds: Optional[float] = None   # Seconds from the start of that turn's clip, or of the reply with full call audio
 ```
 
 In `score_breakdown["events"]` each event is a dict, with fields that are `None` left out. Events about a reply heard on the call recording also carry `reply_start`, where that reply starts in seconds from the start of the call, and each metric's page lists the extra fields its own events carry.

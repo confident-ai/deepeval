@@ -156,7 +156,7 @@ Every event a part raised shows up in `score_breakdown`, tagged with that part, 
 | `turns_with_events` | How many exchanges had at least one issue |
 | `metric` | The part that raised the event. That part's page explains the event's other fields |
 | `skipped` | The turns any part couldn't judge |
-| `metrics` | Each part's own score and counts, counted the part's own way. A part that couldn't judge the call shows a `score` of `None` |
+| `metrics` | Each part's own score and counts, counted the part's own way. A part that couldn't judge the call shows a `score` of `None` and a `reason` saying why |
 
 When the call has no agent turns, or an agent turn's audio can't be decoded, the breakdown is a critical failure instead:
 
@@ -173,7 +173,7 @@ When the call has no agent turns, or an agent turn's audio can't be decoded, the
 }
 ```
 
-Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+Other than critical failures, every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
 
 The reason names the parts that raised issues, as in "3 of 5 exchanges had an issue: Failed Response (1), Unexpected Call End (1), Reprompt (1), Audio Clipping (1)."
 

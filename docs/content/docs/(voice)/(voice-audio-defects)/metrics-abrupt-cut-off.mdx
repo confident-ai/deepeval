@@ -199,7 +199,7 @@ A stop is a cut-off when the last 20 ms of sound before it are:
 
 Even then, a stop isn't a cut-off when:
 
-- the text of the agent's reply ends a sentence, with `.`, `?`, `!` or `…`. The reply was said in full, however sharply its last sound stops.
+- the text of the agent's reply ends a sentence, with `.`, `?`, `!` or `…`. The reply was said in full, however sharply its last sound stops. With full call audio, the text is that of the agent turn whose clip the stop falls in, so this only applies when the turns also have audio with an `Audio.start_time`. With full call audio alone it isn't checked.
 - a [dead stream](/docs/metrics-dead-stream) starts within 0.3 seconds of the stop. The agent's audio went dead and then carried on, so it's a hole in the reply for Dead Stream to judge.
 
 If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
@@ -307,9 +307,7 @@ A short call where the agent sometimes stops mid-word.
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes from
-          your own TTS model, so a cut-off there is a problem with the test
-          harness, not the agent. With full call audio, the caller's channel is
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent. With full call audio, the caller's channel is
           only used to tell whether the caller spoke up when the agent stopped.
         </>
       ),

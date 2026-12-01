@@ -15,7 +15,7 @@ beta: true
   referenceless={true}
 />
 
-The transcription accuracy metric checks whether your voice agent's **own speech-to-text heard the caller correctly**, as in the caller saying "Kavanagh" and the agent hearing "Cavanaugh". It returns the share of caller lines the agent heard faithfully, between 0 and 1. For a recorded call with no scripted caller, it can instead re-transcribe each turn's audio and check the call's transcript against it, for the caller and the agent.
+The transcription accuracy metric checks whether your voice agent's **own speech-to-text heard the caller correctly**, as in the caller saying "Kavanagh" and the agent hearing "Cavanaugh". It returns the share of exchanges the agent heard faithfully, between 0 and 1, where an exchange is an agent turn's transcript of the caller speech before it. For a recorded call with no scripted caller, it can instead re-transcribe each turn's audio and check the call's transcript against it, for the caller and the agent.
 
 :::note
 Use this metric when an agent answers sensibly but answers the wrong question. If the caller says one thing and the agent hears another, every reply after it can be coherent and wrong, and the transcript alone won't tell you why.
@@ -77,7 +77,7 @@ test_case = ConversationalTestCase(
         ),
         Turn(
             role="user",
-            content="",
+            content="Yes, January works for me.",
             audio=Audio(url="./turn-1.wav", start_time=18.4),
         ),
     ]
@@ -259,7 +259,7 @@ If there's no exchange to judge, the metric raises a `MissingTestCaseParamsError
 - no turn has a `provider_transcript`, or none follows something the caller said, with `compare_against="content"`
 - no turn has `audio`, with `compare_against="audio"`
 
-The `"system_one"` eval mode is the exception for the first case: it doesn't raise, and sends Jev an empty list of exchanges instead.
+The `"system_one"` eval mode is the exception when turns have a `provider_transcript` but none follows something the caller said: it doesn't raise, and sends Jev an empty list of exchanges instead.
 
 ### Mishearing criteria
 

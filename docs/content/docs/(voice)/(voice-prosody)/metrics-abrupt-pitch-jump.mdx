@@ -115,7 +115,7 @@ Every event also has the [fields all voice events share](/docs/metrics-voice-int
 
 The `AbruptPitchJumpMetric` score is calculated according to the following equation:
 
-<Equation formula="\text{Abrupt Pitch Jump} = \frac{\text{Number of Agent Replies Without a Pitch Jump}}{\text{Total Number of Agent Replies}}" />
+<Equation formula="\text{Abrupt Pitch Jump} = \frac{\text{Number of Agent Replies Without a Pitch Jump}}{\text{Total Number of Scored Agent Replies}}" />
 
 The metric reads per-turn audio, one agent clip at a time, or replies cut from stereo full call audio when no turn has audio. The caller's turns are never checked. A reply counts as having a jump at most once, however many it has.
 
@@ -154,7 +154,7 @@ A jump is a step in pitch from one 40 ms frame to the very next one:
 
 | Check | Rule |
 | --- | --- |
-| Step size | 6 semitones or more |
+| Step size | 6 semitones or more, between the steady pitch before and the steady pitch after |
 | Steady before | At least 5 frames (200 ms), each within 3 semitones of the one before |
 | Steady after | At least 5 frames, the same way |
 | No gap | The two frames are back to back, with no unvoiced frame between |
@@ -242,9 +242,7 @@ A call with five agent replies: one cracks up for 400 ms, one dips down for 400 
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes
-          from your own TTS model, so a problem there is with the test harness,
-          not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

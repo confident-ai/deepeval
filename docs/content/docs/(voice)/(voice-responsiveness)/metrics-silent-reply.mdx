@@ -25,7 +25,7 @@ To use the `SilentReplyMetric`, you'll have to provide a [`ConversationalTestCas
 - `audio` on the agent's turns
 - `content` on the agent's turns, so a reply with text but no audio can be caught
 
-The metric judges each agent reply [on its own](/docs/metrics-voice-introduction#full-call-audio). The caller's audio is only used to tell whether the caller was talking, and by the `stt_model` check.
+The metric judges each agent reply [on its own](/docs/metrics-voice-introduction#per-turn-audio). The caller's audio is only used to tell whether the caller was talking, and by the `stt_model` check.
 
 A stereo recording on the test case isn't enough: the metric matches each transcript line to its turn's audio, so without [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio) it's skipped and says why.
 
@@ -178,11 +178,11 @@ A reply that goes quiet only partway through is reported by [Dead Stream](/docs/
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each silent reply is double-checked before it counts. The audio decision model hears the **agent's** whole reply (at least 5 seconds of it) and is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each silent reply that has a clip is double-checked before it counts. The audio decision model hears the **agent's** whole reply, from that turn's own clip, and is asked:
 
 > Is the AI agent silent here, saying no words?
 
-If the model judges "no" more likely than "yes", the silent reply is dismissed and doesn't count against the score.
+If the model judges "no" more likely than "yes", the silent reply is dismissed and doesn't count against the score. A `no_audio` reply has no clip to hear, so it always counts.
 
 ### Example call
 

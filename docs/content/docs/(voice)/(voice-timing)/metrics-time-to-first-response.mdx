@@ -23,11 +23,11 @@ The time to first response metric checks whether your voice agent **greets the c
 To use the `TimeToFirstResponseMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with at least one of:
 
 - `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
-- `audio` on the turns, each with a `start_time`
+- `audio` on the turns, each with a `start_time` in seconds since the call connected
 
 \* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
 
-See [How Is It Calculated](#how-is-it-calculated) for how each is used.
+When the test case has full call audio, it's used and the turns' audio is ignored. See [How Is It Calculated](#how-is-it-calculated) for how each is used.
 
 ## Usage
 
@@ -104,7 +104,7 @@ A slow first response shows up in `score_breakdown`. Here is what the [example c
 | --- | --- |
 | `reply_start` | When the agent first made sound, in seconds into the call |
 | `first_response_seconds` | How long the wait was |
-| `start_time` | Where the wait begins: the start of the call, or the end of the caller's first words |
+| `start_time` | Where the wait begins: the start of the call, or the end of the caller's first words. Always 0 with per-turn audio |
 | `duration_seconds` | How long the wait lasted, the same as `first_response_seconds` |
 
 Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. With per-turn audio, the event carries `turn`, the index of the greeting's turn, instead of `reply_start`.
@@ -117,7 +117,7 @@ The `TimeToFirstResponseMetric` score is calculated according to the following e
 
 <Equation formula="\text{Time to First Response} = \begin{cases} 1 & \text{if the first response starts within the wait limit} \\ 0 & \text{otherwise} \end{cases}" />
 
-With per-turn audio instead of full call audio, the first response is the agent's first sound in any of its clips, placed on the call's clock by its `Audio.start_time`. The event names the greeting's turn instead of a time in the call.
+With per-turn audio instead of full call audio, the first response is the agent's first sound in any of its clips, placed on the call's clock by its `Audio.start_time`. The wait always runs from 0 on that clock, which is taken as the moment the call connected, to that first sound, so an agent clip with `start_time=4.0` that starts with sound is a 4-second wait. Who spoke first doesn't move the start of the wait: if the caller's speech starts before the agent's first sound, the metric is skipped instead. The event carries the greeting's turn, `turn`, instead of `reply_start`.
 
 ### Finding the first response
 
@@ -135,7 +135,7 @@ With per-turn audio instead of full call audio, the first response is the agent'
   ]}
 />
 
-The first response is the agent's first sound on its channel. The wait depends on who spoke first:
+With full call audio, the first response is the agent's first sound on its channel, and the wait depends on who spoke first:
 
 - **The agent speaks first:** from the start of the full call audio to the agent's first sound.
 - **The caller speaks first, within `max_wait_seconds`:** from the end of the caller's first words to the agent's first sound, or 0 if the agent starts before those words end. Pauses under 0.5 seconds don't end the first words, as in the diagram above.

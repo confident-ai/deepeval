@@ -128,7 +128,7 @@ Every event also has the [fields all voice events share](/docs/metrics-voice-int
 
 The `PausesMetric` score is calculated according to the following equation:
 
-<Equation formula="\text{Pauses} = \frac{\text{Number of Agent Replies With Natural Pauses}}{\text{Total Number of Agent Replies}}" />
+<Equation formula="\text{Pauses} = \frac{\text{Number of Agent Replies With Natural Pauses}}{\text{Total Number of Scored Agent Replies}}" />
 
 The metric reads per-turn audio, one agent clip at a time, or replies cut from stereo full call audio when no turn has audio. The caller's turns are never checked.
 
@@ -182,12 +182,14 @@ Long pauses in spontaneous speech cluster around 1.5 seconds (Campione & Véroni
 
 ### Second check
 
-In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip: about 5 seconds around a long pause, or the whole reply (at least 5 seconds) for too much silence. It is asked:
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each flagged reply is double-checked before it counts. The audio decision model hears the **agent's** audio. For a long pause, that's the pause itself, widened to 5 seconds when it's shorter, from the [full call audio](/docs/metrics-voice-introduction#full-call-audio) when there is one, otherwise from the turn's own clip. For too much silence, it's the whole reply, from that turn's own clip. It is asked:
 
 - A long pause: "Does the speaker stop for an unnaturally long time in the middle of what they are saying?"
 - Too much silence: "Is most of this clip silence where the speaker should be talking?"
 
 If the model judges "no" more likely than "yes", the reply is dismissed and doesn't count against the score.
+
+With full call audio and no per-turn audio, there is no clip to send for too much silence, so those replies aren't double-checked and stay flagged.
 
 ### Example call
 
@@ -249,9 +251,7 @@ Turn 3 is over both limits but is flagged once, as a long pause. Turns 1 and 7 s
       question: "Does it check the caller's audio too?",
       answer: (
         <>
-          No. Only the agent's replies are scored. The caller's audio comes
-          from your own TTS model, so a problem there is with the test harness,
-          not the agent.
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
         </>
       ),
     },

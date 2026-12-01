@@ -225,7 +225,7 @@ Nothing else sets the score to 0. A reply with no audio is one flagged reply, co
 
 ### Full call audio
 
-Audio Loop, Audio Dropout, Audio Clipping and Silent Reply read per-turn audio, or replies cut from stereo full call audio when no turn has audio.
+Audio Loop, Audio Dropout and Audio Clipping read per-turn audio, or replies cut from stereo full call audio when no turn has audio. Silent Reply needs per-turn audio, so with full call audio alone it's left out and the other four parts are scored.
 
 When the test case has both per-turn audio and stereo full call audio, the full call audio is used too. Silent Reply uses it to tell whether the caller was talking and for its `stt_model` check. Abrupt Cut-off reads its cut-offs from it, and each one counts against the agent turn that started last before the stop. A cut before the test case's first agent turn is dropped, and a stop where the caller [barged in](/docs/conversation-simulator-voice-interruptions) isn't a cut-off.
 
