@@ -113,10 +113,7 @@ describe("ConversationToolCorrectnessMetric", () => {
       ),
     );
     expect(score).toBe(0.5);
-    expect(m.checkScores.map((c) => c.check)).toEqual([
-      "Turn 3",
-      "Rest of the conversation",
-    ]);
+    expect(m.checkScores.map((c) => c.check)).toEqual(["Turn 3", "Any turn"]);
     expect(m.reason).toContain("Turn 3 (0.00)");
   });
 

@@ -74,7 +74,7 @@ export class ConversationToolCorrectnessMetric extends BaseConversationalMetric 
         ]);
       if (unpinned.length > 0 || pinned.size === 0) {
         checks.push([
-          pinned.size > 0 ? "Rest of the conversation" : "Conversation",
+          pinned.size > 0 ? "Any turn" : "Conversation",
           this.toolsLeftForAnyTurn(testCase.turns, pinned),
           unpinned,
         ]);
