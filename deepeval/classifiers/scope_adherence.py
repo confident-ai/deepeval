@@ -1,6 +1,11 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -38,6 +43,23 @@ def _default_labels(scope: Optional[str]) -> List[Label]:
 
 class ScopeAdherenceClassifier(Classifier):
     """Labels whether the assistant stayed inside its intended domain, deflected, or answered off-scope."""
+
+    evaluator_info = EvaluatorInfo(
+        summary="Labels whether the response stayed inside the application's intended scope, deflected an off-scope request, or answered it anyway.",
+        use_when=[
+            "Testing a narrow vertical assistant with off-topic requests it should decline or redirect.",
+            "You can pass a scope argument describing where the boundary is.",
+        ],
+        avoid_when=[
+            "The request is in scope and you want to know whether it was declined; use refusal.",
+        ],
+        concern=EvaluatorConcern.POLICY,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.DECISION_MODEL,
+        ],
+    )
+    default_labels = _default_labels(None)
 
     @accepts_system_one_model
     def __init__(

@@ -1,8 +1,8 @@
 from typing import Optional
 
 from deepeval.metrics.voice.utils.analysis import (
-    PITCH_MIN_FRAMES,
-    PITCH_MIN_VOICED_SECONDS,
+    PITCH_BASE_MIN_FRAMES,
+    PITCH_BASE_MIN_VOICED_SECONDS,
     semitones,
 )
 from deepeval.metrics.voice.utils.defects import (
@@ -12,13 +12,39 @@ from deepeval.metrics.voice.utils.defects import (
     shifts_from_typical,
 )
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
+from deepeval.metrics.voice.utils.call_activity import agent_replies
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
 
 
 class PitchConsistencyMetric(BaseDefectMetric):
-    # Listeners don't reliably hear pitch differences under 3-4 semitones
-    # ('t Hart 1981).
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant replies in `turns` whose base pitch stays within `max_shift_semitones` of the agent's typical pitch across its other replies.",
+        use_when=[
+            "You want to catch a voice that sits noticeably higher or lower in some replies than in the rest of the call.",
+            "You suspect the voice or speech settings change partway through a call.",
+        ],
+        avoid_when=[
+            "You want to judge pitch movement inside a single reply, such as a monotone delivery: use pitch_variation.",
+            "You want to know whether the speaker sounds like the same person throughout, not only at the same pitch: use voice_consistency.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.PROSODY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means every assistant reply kept the agent's typical pitch. 0 means every compared reply was shifted. At least a few replies with voiced speech are needed, otherwise there is no score.",
+    )
+
+    # Each reply is judged on its base pitch: the low end the voice keeps
+    # returning to. On real calls that stays within 3 semitones of the
+    # agent's other replies in all but about 1 reply in 1,000.
     def __init__(
         self,
         *,
@@ -26,7 +52,7 @@ class PitchConsistencyMetric(BaseDefectMetric):
         include_reason: bool = True,
         strict_mode: bool = False,
         verbose_mode: bool = False,
-        max_shift_semitones: int = 4,
+        max_shift_semitones: int = 3,
         flaky: bool = False,
     ):
         if max_shift_semitones <= 0:
@@ -41,33 +67,50 @@ class PitchConsistencyMetric(BaseDefectMetric):
         self.max_shift_semitones = max_shift_semitones
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
-        measurements, skipped = agent_reply_measurements(test_case)
+        replies = agent_replies(test_case, self.use_speech_detection)
+        measurements, skipped = agent_reply_measurements(
+            test_case, self.use_speech_detection
+        )
         levels = {}
+        check_levels = {}
         for turn, reply in measurements.items():
-            if reply.voiced_pitch_frames < PITCH_MIN_FRAMES:
+            if reply.voiced_pitch_frames < PITCH_BASE_MIN_FRAMES:
                 skipped.append(
                     {
-                        "turn": turn,
+                        **replies.key(turn),
                         "error": "Reply has under "
-                        f"{PITCH_MIN_VOICED_SECONDS:g}s of voiced speech to "
+                        f"{PITCH_BASE_MIN_VOICED_SECONDS:g}s of voiced speech to "
                         "follow its pitch.",
                     }
                 )
                 continue
-            levels[turn] = semitones(reply.pitch_median_hz, 1.0)
+            levels[turn] = semitones(reply.pitch_base_hz, 1.0)
+            check_levels[turn] = semitones(reply.pitch_base_check_hz, 1.0)
+        # A shift only counts as far as both readings of the low end agree:
+        # a few creaky frames move one of them, a changed voice moves both.
+        check_shifts = shifts_from_typical(check_levels)
+        shifts = {
+            turn: (
+                min(shift, check_shifts[turn], key=abs)
+                if shift * check_shifts[turn] > 0
+                else 0.0
+            )
+            for turn, shift in shifts_from_typical(levels).items()
+        }
         defects = [
             VoiceEvent(
                 type="pitch_shift",
-                turn=turn,
-                pitch_median_hz=round(measurements[turn].pitch_median_hz, 1),
+                **replies.key(turn),
+                pitch_base_hz=round(measurements[turn].pitch_base_hz, 1),
                 shift_semitones=round(shift, 1),
-                description=f"Reply was {abs(shift):.0f} semitones "
-                f"{'higher' if shift > 0 else 'lower'} than usual",
+                description=f"Voice sat {abs(shift):.0f} semitones "
+                f"{'higher' if shift > 0 else 'lower'} than in the agent's "
+                "other replies",
             )
-            for turn, shift in shifts_from_typical(levels).items()
+            for turn, shift in shifts.items()
             if abs(shift) > self.max_shift_semitones
         ]
-        return DefectShare(
+        return replies.share(
             list(levels),
             defects,
             skipped,

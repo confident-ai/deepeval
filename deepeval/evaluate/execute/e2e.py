@@ -194,9 +194,10 @@ def execute_test_cases(
     llm_metrics: List[BaseMetric] = []
     for metric in metrics:
         metric.async_mode = False
+        # Not elif: a metric that subclasses both runs on both kinds of case.
         if isinstance(metric, BaseMetric):
             llm_metrics.append(metric)
-        elif isinstance(metric, BaseConversationalMetric):
+        if isinstance(metric, BaseConversationalMetric):
             conversational_metrics.append(metric)
     for classifier in classifiers:
         classifier.async_mode = False
@@ -532,9 +533,10 @@ async def a_execute_test_cases(
     llm_metrics: List[BaseMetric] = []
     conversational_metrics: List[BaseConversationalMetric] = []
     for metric in metrics:
+        # Not elif: a metric that subclasses both runs on both kinds of case.
         if isinstance(metric, BaseMetric):
             llm_metrics.append(metric)
-        elif isinstance(metric, BaseConversationalMetric):
+        if isinstance(metric, BaseConversationalMetric):
             conversational_metrics.append(metric)
 
     llm_test_case_counter = -1

@@ -10,12 +10,40 @@ from deepeval.metrics.voice.utils.defects import (
     DefectShare,
 )
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
+from deepeval.metrics.voice.utils.call_activity import agent_replies
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class VolumeVarianceMetric(BaseDefectMetric):
-    # 10 dB is roughly half (or twice) as loud.
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies whose volume does not steadily fade or swell by more than `max_drift_db` (15 dB by default) from start to end, read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "Finding long voice agent replies that fade out or grow louder as they go.",
+            "Checking gain control over long replies after a change to text-to-speech.",
+        ],
+        avoid_when=[
+            "Whole replies differ in loudness from each other: use loudness_consistency.",
+            "You want to check the overall level against a fixed range: use loudness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means no measured agent reply drifted in volume beyond the limit; 0 means every one did. Replies with under 6 seconds of speech are skipped.",
+    )
+
+    # 10 dB is roughly half (or twice) as loud. Speech moves that much on
+    # its own from one second to the next, so only a volume that keeps
+    # fading or swelling through the reply counts, and listeners only
+    # minded fades past 15 dB.
     def __init__(
         self,
         *,
@@ -23,7 +51,7 @@ class VolumeVarianceMetric(BaseDefectMetric):
         include_reason: bool = True,
         strict_mode: bool = False,
         verbose_mode: bool = False,
-        max_drift_db: int = 10,
+        max_drift_db: int = 15,
         flaky: bool = False,
     ):
         if max_drift_db <= 0:
@@ -38,16 +66,19 @@ class VolumeVarianceMetric(BaseDefectMetric):
         self.max_drift_db = max_drift_db
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
-        measurements, skipped = agent_reply_measurements(test_case)
-        measurements = audible_replies(measurements, skipped)
+        replies = agent_replies(test_case, self.use_speech_detection)
+        measurements, skipped = agent_reply_measurements(
+            test_case, self.use_speech_detection
+        )
+        measurements = audible_replies(measurements, skipped, replies.event_key)
         eligible_turns = []
         defects = []
         for turn in measurements:
-            drift = volume_drift_db(test_case.turns[turn].audio)
+            drift = volume_drift_db(replies.audio[turn])
             if drift is None:
                 skipped.append(
                     {
-                        "turn": turn,
+                        **replies.key(turn),
                         "error": f"Reply has under {VOLUME_MIN_WINDOWS} "
                         "seconds of speech to follow.",
                     }
@@ -58,13 +89,14 @@ class VolumeVarianceMetric(BaseDefectMetric):
                 defects.append(
                     VoiceEvent(
                         type="volume_drift",
-                        turn=turn,
+                        **replies.key(turn),
                         drift_db=round(drift, 1),
-                        description=f"Volume drifted {abs(drift):.0f} dB "
-                        "during the reply",
+                        description="Volume "
+                        f"{'faded' if drift < 0 else 'swelled'} "
+                        f"{abs(drift):.0f} dB during the reply",
                     )
                 )
-        return DefectShare(
+        return replies.share(
             eligible_turns,
             defects,
             skipped,

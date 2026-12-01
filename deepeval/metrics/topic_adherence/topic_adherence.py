@@ -23,6 +23,12 @@ from deepeval.metrics.base_metric import Verdict
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.topic_adherence.schema import (
@@ -43,6 +49,25 @@ class TopicAdherenceMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of question-answer pairs in `turns` where the assistant answered a question on one of the `relevant_topics` or declined one that was off topic.",
+        use_when=[
+            "The assistant should only answer questions on a fixed list of topics and decline the rest.",
+            "You want both wrongly answered off-topic questions and wrongly refused on-topic questions to lower the score.",
+        ],
+        avoid_when=[
+            "You are checking that the assistant keeps a persona rather than a set of topics; use role_adherence.",
+            "You want a label for one reply instead of a score for a conversation; use scope_adherence.",
+        ],
+        concern=EvaluatorConcern.POLICY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every on-topic question was answered and every off-topic question was declined; 0 means none were handled correctly.",
+    )
 
     def __init__(
         self,
