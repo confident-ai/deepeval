@@ -14,24 +14,21 @@ from deepeval.models.system_one.schema import NoulAnswer, SystemOneAnswers
 
 def _moment(moment_id, task, expected, **fields):
     return {
-        "moment_id": moment_id,
+        "id": moment_id,
         "call_id": "call-1",
         "task": task,
         "metric": fields.get("metric", "Audio Dropout"),
-        "kind": "issue" if expected == "yes" else "lookalike",
-        "strength": "strong" if expected == "yes" else None,
-        "variant": "v",
-        "caller_side": fields.get("caller_side", False),
+        "planted_as": "issue" if expected == "yes" else "lookalike",
+        "issue_strength": "strong" if expected == "yes" else None,
+        "lookalike_only_on_caller": fields.get(
+            "lookalike_only_on_caller", False
+        ),
         "question": f"Question {moment_id}?",
         "context": "A short clip from a phone call.",
-        "channel": "agent",
-        "expected": expected,
-        "human_answer": fields.get(
-            "human_answer", 1 if expected == "yes" else 3
-        ),
-        "truth_source": "human",
-        "start_s": 1.0,
-        "end_s": 2.0,
+        "audio_source": "agent",
+        "expected_answer": expected,
+        "start_seconds": 1.0,
+        "end_seconds": 2.0,
         "audio": {"bytes": f"RIFF-{moment_id}".encode(), "path": None},
     }
 
@@ -40,8 +37,14 @@ MOMENTS = [
     _moment("issue-heard", "audio_defects", "yes"),
     _moment("issue-missed", "audio_defects", "yes"),
     _moment("lookalike-dismissed", "audio_defects", "no"),
-    _moment("fine", "audio_defects", "no", human_answer=2),
-    _moment("caller", "prosody", "no", metric="Pauses", caller_side=True),
+    _moment("false-alarm", "audio_defects", "no"),
+    _moment(
+        "caller",
+        "prosody",
+        "no",
+        metric="Pauses",
+        lookalike_only_on_caller=True,
+    ),
     _moment("broken", "prosody", "yes", metric="Pauses"),
 ]
 
@@ -49,7 +52,7 @@ PROBABILITIES = {
     b"RIFF-issue-heard": 0.9,
     b"RIFF-issue-missed": 0.2,
     b"RIFF-lookalike-dismissed": 0.1,
-    b"RIFF-fine": 0.7,
+    b"RIFF-false-alarm": 0.7,
     b"RIFF-caller": 0.3,
 }
 
@@ -87,7 +90,7 @@ def test_scores_issues_caught_and_lookalikes_dismissed():
     result = benchmark.evaluate(model=model)
 
     # Right: issue-heard, lookalike-dismissed, caller. Wrong: issue-missed,
-    # fine (said yes) and broken (no answer).
+    # false-alarm (said yes) and broken (no answer).
     assert result.overall_accuracy == pytest.approx(3 / 6)
     assert result.issues_caught == pytest.approx(1 / 3)
     assert result.lookalikes_dismissed == pytest.approx(2 / 3)
@@ -114,17 +117,17 @@ def test_sends_the_clip_question_and_context_to_the_model():
     assert context == "A short clip from a phone call."
 
 
-def test_yes_but_fine_counts_as_no_and_a_failed_call_as_wrong():
+def test_a_false_alarm_and_a_failed_call_are_wrong():
     benchmark = _benchmark()
     benchmark.evaluate(model=_FakeDecisionModel())
 
-    predictions = benchmark.predictions.set_index("Moment ID")
-    assert predictions.loc["fine", "Expected Output"] == "no"
-    assert predictions.loc["fine", "Prediction"] == "yes"
-    assert not predictions.loc["fine", "Correct"]
+    predictions = benchmark.predictions.set_index("ID")
+    assert predictions.loc["false-alarm", "Expected Output"] == "no"
+    assert predictions.loc["false-alarm", "Prediction"] == "yes"
+    assert not predictions.loc["false-alarm", "Correct"]
     assert predictions.loc["broken", "Prediction"] is None
     assert not predictions.loc["broken", "Correct"]
-    assert predictions.loc["caller", "Caller Side"]
+    assert predictions.loc["caller", "Lookalike Only On Caller"]
 
 
 def test_task_filter_and_problems_per_task():
@@ -135,7 +138,7 @@ def test_task_filter_and_problems_per_task():
 
     benchmark.evaluate(model=model)
 
-    assert list(benchmark.predictions["Moment ID"]) == [
+    assert list(benchmark.predictions["ID"]) == [
         "issue-heard",
         "issue-missed",
     ]

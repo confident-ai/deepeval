@@ -56,12 +56,10 @@ Each moment's clip is exactly what a voice metric sends its audio decision model
 
 ### How the expected answers were set
 
-A person listened to every moment, without knowing what was planted, and their answer is the expected one. Two cases are worth knowing:
+A person listened to the moments, without knowing what was planted, and judged whether each is a problem: their answer is the expected one. Two cases are worth knowing:
 
-- **"Yes, but it's fine."** Where the listener heard the event but judged it not a problem, the expected answer is **no**, since a metric should dismiss it. The benchmark prints how many of these the model dismissed. For the interruption questions, which only ask whether something happened, these count as yes.
-- **Caller-side look-alikes.** Some look-alikes are only on the caller's line, such as a caller talking loudly, so a model hearing the agent's channel can't be fooled by them. They are included in the score, and the benchmark also prints how many were dismissed on their own.
-
-Loudness Consistency and Pitch Consistency are hard to judge by ear, so their expected answers are what was planted rather than what a person heard.
+- **Interruption questions** only ask whether someone started talking, so there the expected answer is whether it happened, not whether it was a problem.
+- **Look-alikes only on the caller's line.** Some look-alikes, such as a caller talking loudly, are only on the caller's line, so a model hearing the agent's channel can't be fooled by them. They are included in the score, and the benchmark also prints how many were dismissed on their own.
 
 ## VoiceJudges Tasks
 

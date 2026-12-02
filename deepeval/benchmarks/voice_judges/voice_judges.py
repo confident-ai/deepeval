@@ -20,7 +20,6 @@ from deepeval.telemetry import capture_benchmark_run
 
 VOICE_JUDGES_DATASET = "confident-ai/voice-judges"
 VOICE_JUDGES_CONFIG = "moments"
-YES_BUT_FINE = 2
 
 
 class VoiceJudgesResult(DeepEvalBaseBenchmarkResult):
@@ -91,11 +90,10 @@ class VoiceJudges(DeepEvalBaseBenchmark):
                     predictions_row.append(
                         (
                             task.value,
-                            metadata["moment_id"],
+                            metadata["id"],
                             metadata["metric"],
-                            metadata["kind"],
-                            metadata["caller_side"],
-                            metadata["human_answer"],
+                            metadata["planted_as"],
+                            metadata["lookalike_only_on_caller"],
                             golden.input,
                             result["probability"],
                             result["prediction"],
@@ -118,11 +116,10 @@ class VoiceJudges(DeepEvalBaseBenchmark):
                 predictions_row,
                 columns=[
                     "Task",
-                    "Moment ID",
+                    "ID",
                     "Metric",
-                    "Kind",
-                    "Caller Side",
-                    "Human Answer",
+                    "Planted As",
+                    "Lookalike Only On Caller",
                     "Input",
                     "Probability",
                     "Prediction",
@@ -136,14 +133,8 @@ class VoiceJudges(DeepEvalBaseBenchmark):
             overall = _score(self.predictions)
             self.overall_score = overall["Score"]
 
-            caller_side = _score(
-                self.predictions[self.predictions["Caller Side"]]
-            )
-            yes_but_fine = _score(
-                self.predictions[
-                    (self.predictions["Human Answer"] == YES_BUT_FINE)
-                    & (self.predictions["Expected Output"] == "no")
-                ]
+            caller_only = _score(
+                self.predictions[self.predictions["Lookalike Only On Caller"]]
             )
             print(f"Overall VoiceJudges Accuracy: {self.overall_score}")
             print(
@@ -151,12 +142,9 @@ class VoiceJudges(DeepEvalBaseBenchmark):
                 f"look-alikes dismissed: {overall['Look-alikes Dismissed']}"
             )
             print(
-                f"Caller-side look-alikes dismissed: {caller_side['Score']} "
-                f"({caller_side['Moments']} moments)"
-            )
-            print(
-                f'"Yes, but it\'s fine" moments dismissed: '
-                f"{yes_but_fine['Score']} ({yes_but_fine['Moments']} moments)"
+                f"Look-alikes only on the caller's line dismissed: "
+                f"{caller_only['Score']} "
+                f"({caller_only['Moments']} moments)"
             )
 
             return VoiceJudgesResult(
@@ -213,13 +201,13 @@ class VoiceJudges(DeepEvalBaseBenchmark):
             metadata = {
                 key: value
                 for key, value in row.items()
-                if key not in ("question", "expected")
+                if key not in ("question", "expected_answer")
             }
             metadata["audio"] = row["audio"]["bytes"]
             goldens.append(
                 Golden(
                     input=row["question"],
-                    expected_output=row["expected"],
+                    expected_output=row["expected_answer"],
                     additional_metadata=metadata,
                 )
             )
@@ -231,8 +219,8 @@ class VoiceJudges(DeepEvalBaseBenchmark):
         metadata = golden.additional_metadata
         verbose_logs = (
             f"Input:\n{golden.input}\n \n"
-            f"Metric: {metadata['metric']} ({metadata['kind']}, "
-            f"{metadata['channel']} channel)"
+            f"Metric: {metadata['metric']} ({metadata['planted_as']}, "
+            f"audio source: {metadata['audio_source']})"
         )
         outcome = (
             f"Correct: {result['correct']}\n"
