@@ -1,0 +1,134 @@
+---
+id: benchmarks-voice-judges
+title: VoiceJudges Benchmark
+sidebar_label: VoiceJudges
+languages: [python]
+---
+
+**VoiceJudges** measures how well an **audio decision model** judges problems in voice agent calls. Audio decision models are the models voice metrics use in `hybrid` mode to double-check each event they flag, so a good one keeps the real issues and dismisses the false alarms.
+
+The benchmark has 1,006 moments from 150 synthetic calls between an AI voice agent and a caller. Each moment is a short clip and a yes/no question, such as "Does the AI agent's voice sound distorted here?". About half the moments are real **issues** (a dropout, a held tone, a long pause), and the rest are **look-alikes**: things that sound close to an issue but aren't one, such as a natural pause or keypad beeps. A model is right when it says yes to an issue and no to a look-alike. The data is on Hugging Face at [`confident-ai/voice-judges`](https://huggingface.co/datasets/confident-ai/voice-judges).
+
+:::info
+Unlike the other benchmarks, `VoiceJudges` evaluates an audio decision model (a `DeepEvalBaseAudioDecisionModel`), not an LLM. You can use [Hume](/integrations/audio-decision-models/hume), [OpenAI](/integrations/audio-decision-models/openai), [Gemini](/integrations/audio-decision-models/gemini), or your own.
+:::
+
+## Arguments
+
+There are **FOUR** optional arguments when using the `VoiceJudges` benchmark:
+
+- [Optional] `tasks`: a list of tasks (`VoiceJudgesTask` enums), which specifies the kinds of voice problems to evaluate. By default, this is set to all tasks. The complete list of `VoiceJudgesTask` enums can be found [here](#voicejudges-tasks).
+- [Optional] `n_problems_per_task`: the number of moments to evaluate per task. By default, every moment is evaluated.
+- [Optional] `verbose_mode`: a boolean which, when set to `True`, prints each moment's question, the model's probability and whether it was right. Defaulted to `False`.
+- [Optional] `max_concurrent`: the number of moments sent to the model at once. Defaulted to `4`.
+
+## Usage
+
+The code below evaluates Hume's audio decision model on the audio defects and prosody tasks.
+
+```python
+from deepeval.benchmarks import VoiceJudges
+from deepeval.benchmarks.tasks import VoiceJudgesTask
+from deepeval.models import HumeDecisionModel
+
+benchmark = VoiceJudges(
+    tasks=[VoiceJudgesTask.AUDIO_DEFECTS, VoiceJudgesTask.PROSODY]
+)
+result = benchmark.evaluate(model=HumeDecisionModel())
+
+print(benchmark.overall_score)
+print(result.issues_caught, result.lookalikes_dismissed, result.total_cost)
+print(benchmark.task_scores)
+```
+
+The `overall_score` ranges from 0 to 1: the share of moments the model got right. The model says yes when its probability is at least 0.5, the same cutoff voice metrics use to dismiss an event. Besides the overall score, the benchmark reports:
+
+- `issues_caught`: the share of real issues the model said yes to. A low value means the model would dismiss real problems.
+- `lookalikes_dismissed`: the share of look-alikes the model said no to. A low value means false alarms would get through.
+- `task_scores` and `metric_scores`: the same three numbers per task and per voice metric, as pandas DataFrames.
+- `predictions`: one row per moment with the question, the model's probability, its answer and whether it was right.
+
+A moment the model fails to answer (after its own retries) counts as wrong, so errors never raise the score.
+
+### What the model hears
+
+Each moment's clip is exactly what a voice metric sends its audio decision model: a mono WAV of at least 5 seconds around the moment, on one channel. Questions about the agent's audio get the agent's channel, questions about the caller get the caller's, and timing questions, reprompts and unexpected call ends get both voices mixed. Consistency questions get a few of the agent's earlier replies followed by the reply in question.
+
+### How the expected answers were set
+
+A person listened to every moment, without knowing what was planted, and their answer is the expected one. Two cases are worth knowing:
+
+- **"Yes, but it's fine."** Where the listener heard the event but judged it not a problem, the expected answer is **no**, since a metric should dismiss it. The benchmark prints how many of these the model dismissed. For the interruption questions, which only ask whether something happened, these count as yes.
+- **Caller-side look-alikes.** Some look-alikes are only on the caller's line, such as a caller talking loudly, so a model hearing the agent's channel can't be fooled by them. They are included in the score, and the benchmark also prints how many were dismissed on their own.
+
+Loudness Consistency and Pitch Consistency are hard to judge by ear, so their expected answers are what was planted rather than what a person heard.
+
+## VoiceJudges Tasks
+
+The `VoiceJudgesTask` enum groups the moments by the kind of voice problem.
+
+```python
+from deepeval.benchmarks.tasks import VoiceJudgesTask
+
+voice_tasks = [VoiceJudgesTask.TIMING]
+```
+
+Below is the comprehensive list of available tasks:
+
+- `TIMING`: response latency, time to first response, response delay consistency, and interruptions.
+- `RESPONSIVENESS`: failed responses, silent replies, reprompts, and unexpected call ends.
+- `AUDIO_DEFECTS`: clipping, dropouts, loops, dead streams, echo, held tones, and abrupt cut-offs.
+- `AUDIO_LEVEL`: background noise, loudness, loudness consistency, and volume variance.
+- `PROSODY`: pauses, pitch variation, pitch consistency, abrupt pitch jumps, and speaking rate.
+- `MIXED`: calls with audio defect, audio level and prosody issues together.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "What does the `VoiceJudges` benchmark measure?",
+      answer: (
+        <>
+          <code>VoiceJudges</code> measures how well an audio decision model
+          tells real voice problems apart from{" "}
+          <strong>look-alikes</strong>, across 1,006 moments from 150 synthetic
+          phone calls. These are the models voice metrics use in{" "}
+          <code>hybrid</code> mode to dismiss false alarms.
+        </>
+      ),
+    },
+    {
+      question: "Which models can I evaluate with `VoiceJudges`?",
+      answer: (
+        <>
+          Any <code>DeepEvalBaseAudioDecisionModel</code>, such as{" "}
+          <code>HumeDecisionModel</code>, <code>OpenAIAudioDecisionModel</code>{" "}
+          or <code>GeminiAudioDecisionModel</code>. It does not take an LLM.
+        </>
+      ),
+    },
+    {
+      question: "How is `VoiceJudges` scored?",
+      answer: (
+        <>
+          A model says yes when its probability is at least 0.5. The{" "}
+          <code>overall_score</code> is the share of moments it got right, and{" "}
+          <code>issues_caught</code> and <code>lookalikes_dismissed</code> split
+          that into real issues and look-alikes. A failed call counts as wrong.
+        </>
+      ),
+    },
+    {
+      question: "Do I need to download the dataset myself?",
+      answer: (
+        <>
+          No. The benchmark loads{" "}
+          <code>confident-ai/voice-judges</code> from Hugging Face the first time
+          you run it, which needs the <code>datasets</code> package. The full
+          call recordings are also there, in the <code>calls</code> config.
+        </>
+      ),
+    },
+  ]}
+/>

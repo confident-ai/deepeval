@@ -18,6 +18,8 @@ LLM benchmarking provides a standardized way to quantify LLM performances across
 - HumanEval
 - GSM8K
 
+`deepeval` also offers [VoiceJudges](/docs/benchmarks-voice-judges), which evaluates audio decision models rather than LLMs: how well they tell real problems in voice agent calls apart from look-alikes.
+
 To benchmark your LLM, you will need to wrap your LLM implementation (which could be anything such as a simple API call to OpenAI, or a Hugging Face transformers model) within `deepeval`'s `DeepEvalBaseLLM` class. Visit the [custom models section](/docs/metrics-introduction#configure-llm-judges) for a detailed guide on how to create a custom model object.
 
 :::info

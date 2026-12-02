@@ -1,36 +1,29 @@
 import asyncio
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from openai.types.chat.chat_completion import ChatCompletion
-from pydantic import BaseModel, Field
 
-from deepeval.errors import DeepEvalError
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
 from deepeval.models.llms.multimodal import to_openai_content
 from deepeval.models.llms.openai_model import OpenAIModel, retry_openai
 from deepeval.models.llms.utils import trim_and_load_json
+from deepeval.models.system_one.audio_verdict import (
+    AUDIO_DECISION_SYSTEM_PROMPT,
+    AudioVerdict,
+    noul_questions,
+    verdict_answers,
+    verdict_prompt,
+)
 from deepeval.models.system_one.constants import (
     DEFAULT_OPENAI_AUDIO_DECISION_MODEL,
 )
 from deepeval.models.system_one.schema import (
     ChoiceQuestion,
-    NoulAnswer,
     NoulQuestion,
     SystemOneAnswers,
 )
 from deepeval.models.utils import prompt_audio_tokens
 from deepeval.test_case import Audio
-
-# Without it, OpenAI's audio models mostly reply that they can't listen to audio.
-AUDIO_DECISION_SYSTEM_PROMPT = (
-    "You analyze audio recordings of phone calls for a quality-assurance "
-    "tool. You can hear the attached audio clip. Answer only with JSON."
-)
-
-
-class AudioVerdict(BaseModel):
-    answer: Literal["yes", "no"]
-    confidence: float = Field(ge=0, le=1)
 
 
 class OpenAIAudioDecisionModel(DeepEvalBaseAudioDecisionModel):
@@ -62,11 +55,11 @@ class OpenAIAudioDecisionModel(DeepEvalBaseAudioDecisionModel):
         context: Optional[str] = None,
     ) -> Tuple[SystemOneAnswers, Optional[float]]:
         clip = _clip(audio)
-        return _answers(
+        return verdict_answers(
             questions,
             [
                 self._verdict(_messages(question, context, clip))
-                for question in _noul_questions(questions)
+                for question in noul_questions(questions, type(self).__name__)
             ],
         )
 
@@ -77,12 +70,14 @@ class OpenAIAudioDecisionModel(DeepEvalBaseAudioDecisionModel):
         context: Optional[str] = None,
     ) -> Tuple[SystemOneAnswers, Optional[float]]:
         clip = _clip(audio)
-        return _answers(
+        return verdict_answers(
             questions,
             await asyncio.gather(
                 *(
                     self._a_verdict(_messages(question, context, clip))
-                    for question in _noul_questions(questions)
+                    for question in noul_questions(
+                        questions, type(self).__name__
+                    )
                 )
             ),
         )
@@ -133,26 +128,10 @@ def _clip(audio: bytes) -> List[Audio]:
     return [Audio.from_bytes(audio, "audio/wav")]
 
 
-def _noul_questions(
-    questions: Dict[str, Union[NoulQuestion, ChoiceQuestion]],
-) -> List[NoulQuestion]:
-    if not questions:
-        raise DeepEvalError(
-            "OpenAIAudioDecisionModel.decide requires at least one question."
-        )
-    for question in questions.values():
-        if not isinstance(question, NoulQuestion):
-            raise DeepEvalError(
-                "OpenAIAudioDecisionModel answers yes/no questions only, not "
-                f"{type(question).__name__}."
-            )
-    return list(questions.values())
-
-
 def _messages(
     question: NoulQuestion, context: Optional[str], clip: List[Audio]
 ) -> List[Dict[str, Any]]:
-    content = to_openai_content(_prompt(question, context), clip)
+    content = to_openai_content(verdict_prompt(question, context), clip)
     return [
         {"role": "system", "content": AUDIO_DECISION_SYSTEM_PROMPT},
         {
@@ -162,37 +141,3 @@ def _messages(
             ),
         },
     ]
-
-
-def _prompt(question: NoulQuestion, context: Optional[str]) -> str:
-    lines = [context] if context else []
-    lines += [
-        "Listen to the audio and answer this yes/no question about it.",
-        f"Question: {question.instructions}",
-    ]
-    if question.true is not None:
-        lines.append(f'Answer "yes" when: {question.true}')
-    if question.false is not None:
-        lines.append(f'Answer "no" when: {question.false}')
-    lines.append(
-        'Reply with JSON only: {"answer": "yes" or "no", "confidence": a '
-        "number from 0 to 1 for how sure you are of that answer}."
-    )
-    return "\n".join(lines)
-
-
-def _answers(
-    questions: Dict[str, Union[NoulQuestion, ChoiceQuestion]],
-    replies: List[Tuple[AudioVerdict, Optional[float]]],
-) -> Tuple[SystemOneAnswers, Optional[float]]:
-    answers = SystemOneAnswers()
-    for key, (verdict, _) in zip(questions, replies):
-        answers.nouls[key] = NoulAnswer(
-            probability=(
-                verdict.confidence
-                if verdict.answer == "yes"
-                else 1 - verdict.confidence
-            )
-        )
-    costs = [cost for _, cost in replies if cost is not None]
-    return answers, sum(costs) if costs else None
