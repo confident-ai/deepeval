@@ -31,6 +31,7 @@ from rich.table import Table
 from deepeval.cli.auth.flow import (
     CONFIDENT_PURPLE,
     AuthFlowError,
+    prompt_checkbox,
     prompt_confirm,
     prompt_select,
     prompt_text,
@@ -41,6 +42,8 @@ from deepeval.cli.link_ci.git import (
     exists_on_ref,
     find_authenticated_gh,
     find_default_branch,
+    find_gh,
+    find_gh_token_variable,
     find_github_repository,
     find_repository_root,
     find_workflows_on_ref_containing,
@@ -60,6 +63,7 @@ from deepeval.cli.link_ci.workflow import (
     requirements_mention_deepeval,
 )
 from deepeval.config.settings import get_settings
+from deepeval.confident.api import get_base_api_url
 from deepeval.utils import is_in_ci_env
 
 LINK_CI_HELP = (
@@ -122,6 +126,7 @@ class LinkCiPlan:
     root: Path
     repository: GitHubRepository
     default_branch: str
+    upload_url: str
     render_workflow: Callable[[Dict[str, str]], str]
     test_run_args: List[str]
     test_files: List[str]
@@ -328,6 +333,7 @@ def _plan(
         root=root,
         repository=repository,
         default_branch=default_branch,
+        upload_url=get_base_api_url(),
         render_workflow=partial(_render_workflow, config),
         test_run_args=test_run_args,
         test_files=_uncommitted_test_files(root, cwd, default_ref, test_path),
@@ -379,6 +385,7 @@ def _print_plan(plan: LinkCiPlan) -> None:
         f"every pull request into {escape(default_branch)} and every push "
         f"to {escape(default_branch)}",
     )
+    grid.add_row("Uploads to", escape(plan.upload_url))
     grid.add_row("Workflow", escape(WORKFLOW_PATH))
     grid.add_row("Secrets", escape(", ".join(plan.secret_names)))
     console.print(Padding(grid, (0, 0, 0, len(INDENT)), expand=False))
@@ -405,6 +412,45 @@ def _confirm_test_files(plan: LinkCiPlan, yes: bool) -> List[str]:
         soft_wrap=True,
     )
     return []
+
+
+def _assert_gh_token_accepted(repository: GitHubRepository) -> None:
+    variable = find_gh_token_variable(repository.host)
+    if variable is None or find_gh() is None:
+        return
+    raise LinkCiError(
+        f"gh couldn't sign in to {repository.host} with the {variable} in your "
+        "environment, which it uses ahead of your own login, so link-ci can't "
+        "set secrets or open the pull request. deepeval also loads the .env "
+        "files in this directory, so it may come from one. Unset or replace "
+        f"{variable}, then run this again."
+    )
+
+
+def _choose_secrets(plan: LinkCiPlan, yes: bool) -> LinkCiPlan:
+    judge_keys = [
+        name for name in plan.secret_values if name != CONFIDENT_API_KEY_SECRET
+    ]
+    if yes or len(judge_keys) <= 1:
+        return plan
+    chosen = prompt_checkbox(
+        "Which of your local keys do your tests use in CI? The workflow gets "
+        f"{CONFIDENT_API_KEY_SECRET} and the ones you pick.",
+        [(name, name) for name in judge_keys],
+        min_selections=0,
+    )
+    left_out = set(judge_keys) - set(chosen)
+    return replace(
+        plan,
+        secret_names=[
+            name for name in plan.secret_names if name not in left_out
+        ],
+        secret_values={
+            name: value
+            for name, value in plan.secret_values.items()
+            if name not in left_out
+        },
+    )
 
 
 def _list_secret_names(
@@ -731,8 +777,9 @@ def link_ci_command(
         "--yes",
         "-y",
         help="Answer yes to every prompt: include uncommitted test files and "
-        "set repository secrets with gh. A secret the repository already has "
-        "is saved under a new name instead of overwritten.",
+        "copy every local API key to the repository secrets with gh. A secret "
+        "the repository already has is saved under a new name instead of "
+        "overwritten.",
     ),
     branch: str = typer.Option(
         DEFAULT_BRANCH_NAME,
@@ -755,8 +802,11 @@ def link_ci_command(
             return
 
         _print_plan(plan)
-        test_files = _confirm_test_files(plan, yes)
         gh = find_authenticated_gh(plan.repository)
+        if gh is None:
+            _assert_gh_token_accepted(plan.repository)
+        test_files = _confirm_test_files(plan, yes)
+        plan = _choose_secrets(plan, yes)
         secrets = _plan_secrets(gh, plan, yes)
         missing_secrets = _apply_secrets(gh, plan, secrets)
 

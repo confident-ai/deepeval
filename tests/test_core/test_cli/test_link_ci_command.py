@@ -42,9 +42,15 @@ def _git(cwd: Path, *args: str) -> str:
 @pytest.fixture(autouse=True)
 def _never_call_the_real_gh(monkeypatch):
     monkeypatch.setattr(link_ci_git, "find_gh", lambda: None)
+    monkeypatch.setattr(link_ci_command_module, "find_gh", lambda: None)
     monkeypatch.setattr(
         link_ci_command_module, "find_authenticated_gh", lambda _: None
     )
+    for name in (
+        *link_ci_git.GH_TOKEN_VARIABLES,
+        *link_ci_git.GH_ENTERPRISE_TOKEN_VARIABLES,
+    ):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -829,3 +835,161 @@ def test_a_workflow_uses_a_secret_only_when_it_names_the_whole_secret(
         )
         is used
     )
+
+
+def test_stops_before_any_prompt_when_gh_cant_sign_in_with_the_token_it_uses(
+    repo, monkeypatch
+):
+    _write_test_file(repo)
+    monkeypatch.setenv("GITHUB_TOKEN", "stale-token")
+    monkeypatch.setattr(link_ci_command_module, "find_gh", lambda: "gh")
+
+    def never_ask(message):
+        raise AssertionError("link-ci must stop before asking anything")
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_confirm", never_ask)
+
+    result = runner.invoke(app, UNIT_TEST_ARGS)
+
+    assert result.exit_code == 1
+    assert (
+        "gh couldn't sign in to github.com with the GITHUB_TOKEN in your "
+        "environment" in " ".join(result.output.split())
+    )
+    assert "stale-token" not in result.output
+    assert _remote_file(repo, BRANCH, WORKFLOW_PATH) is None
+
+
+def test_a_logged_out_gh_without_a_token_still_pushes_and_prints_the_compare_link(
+    repo, monkeypatch
+):
+    _write_test_file(repo)
+    monkeypatch.setattr(link_ci_command_module, "find_gh", lambda: "gh")
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert _remote_file(repo, BRANCH, WORKFLOW_PATH) is not None
+    assert f"compare/main...{BRANCH}?expand=1" in result.output
+
+
+@pytest.mark.parametrize(
+    "host, env, expected",
+    [
+        ("github.com", {"GITHUB_TOKEN": "t"}, "GITHUB_TOKEN"),
+        ("github.com", {"GH_TOKEN": "t", "GITHUB_TOKEN": "t"}, "GH_TOKEN"),
+        ("acme.ghe.com", {"GITHUB_TOKEN": "t"}, "GITHUB_TOKEN"),
+        ("github.acme.com", {"GITHUB_TOKEN": "t"}, None),
+        (
+            "github.acme.com",
+            {"GITHUB_ENTERPRISE_TOKEN": "t"},
+            "GITHUB_ENTERPRISE_TOKEN",
+        ),
+        ("github.com", {}, None),
+    ],
+)
+def test_names_the_token_variable_gh_uses_for_the_host(
+    monkeypatch, host, env, expected
+):
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+
+    assert link_ci_git.find_gh_token_variable(host) == expected
+
+
+def test_asks_which_local_keys_the_tests_use_and_leaves_the_rest_out_of_the_workflow(
+    repo, unit_tests_with_gh, prompts, monkeypatch
+):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-key")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "elevenlabs-key")
+    offered = []
+
+    def checkbox(message, choices, min_selections=1):
+        offered.extend(value for _, value in choices)
+        return ["OPENAI_API_KEY"]
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_checkbox", checkbox)
+
+    result = runner.invoke(app, UNIT_TEST_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert offered == [
+        "ANTHROPIC_API_KEY",
+        "ELEVENLABS_API_KEY",
+        "OPENAI_API_KEY",
+    ]
+    assert unit_tests_with_gh.secrets_set() == {
+        "CONFIDENT_API_KEY": "confident-key",
+        "OPENAI_API_KEY": "openai-key",
+    }
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert "CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}" in workflow
+    assert "OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}" in workflow
+    assert "ANTHROPIC_API_KEY" not in workflow
+    assert "ELEVENLABS_API_KEY" not in workflow
+    assert "before the first run" not in result.output
+
+
+def test_with_yes_copies_every_local_key_without_asking_which(
+    repo, unit_tests_with_gh, monkeypatch
+):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-key")
+
+    def never_ask(message, choices, min_selections=1):
+        raise AssertionError("--yes must not prompt")
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_checkbox", never_ask)
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert unit_tests_with_gh.secrets_set() == {
+        "ANTHROPIC_API_KEY": "anthropic-key",
+        "CONFIDENT_API_KEY": "confident-key",
+        "OPENAI_API_KEY": "openai-key",
+    }
+
+
+def test_the_plan_says_where_ci_uploads_its_runs(repo, monkeypatch):
+    _write_test_file(repo)
+    monkeypatch.setenv("CONFIDENT_BASE_URL", "https://confident.internal:8443")
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    [plan_line] = [
+        line for line in result.output.splitlines() if "Uploads to" in line
+    ]
+    assert "https://confident.internal:8443" in plan_line
+
+
+def test_follows_the_remotes_default_branch_over_a_stale_origin_head(repo):
+    _write_test_file(repo)
+    _git(repo.work, "remote", "set-head", "origin", "main")
+    _git(repo.work, "push", "origin", "main:refs/heads/develop")
+    _git(
+        repo.work,
+        "--git-dir",
+        str(repo.remote),
+        "symbolic-ref",
+        "HEAD",
+        "refs/heads/develop",
+    )
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert 'branches: ["develop"]' in workflow
+    assert f"compare/develop...{BRANCH}?expand=1" in result.output
+
+
+def test_falls_back_to_the_clones_origin_head_when_the_remote_cant_be_asked(
+    repo, tmp_path
+):
+    _git(repo.work, "remote", "set-head", "origin", "main")
+    _git(
+        repo.work, "remote", "set-url", "origin", str(tmp_path / "missing.git")
+    )
+
+    assert link_ci_git.find_default_branch(repo.work) == "main"
