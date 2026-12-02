@@ -3,6 +3,7 @@ import binascii
 import hashlib
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, quote_plus, unquote_plus
@@ -78,13 +79,30 @@ def _register_sensitive_forms(
             sensitive_values.add(encoded.lower())
 
 
+def _decoded_base64_tokens(text: str) -> Iterator[str]:
+    for match in _BASE64_CANDIDATE_RE.finditer(text):
+        token = match.group()
+        padded = token + "=" * (-len(token) % 4)
+        try:
+            raw = base64.b64decode(padded, altchars=b"-_", validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        yield raw.decode("utf-8", errors="ignore")
+
+
 def _contains_sensitive_token(text: str, sensitive_values: set[str]) -> bool:
-    lowered = text.lower()
-    unquoted = unquote_plus(text).lower()
-    for val in sensitive_values:
-        if val and (val in lowered or val in unquoted):
-            return True
-    return any(pat.search(text) for pat in _CREDENTIAL_SCRUB_PATTERNS)
+    def contains_value(candidate: str) -> bool:
+        lowered = candidate.lower()
+        return any(val in lowered for val in sensitive_values) or any(
+            pattern.search(candidate) for pattern in _CREDENTIAL_SCRUB_PATTERNS
+        )
+
+    if contains_value(text):
+        return True
+    unquoted = unquote_plus(text)
+    if unquoted != text and contains_value(unquoted):
+        return True
+    return any(contains_value(token) for token in _decoded_base64_tokens(text))
 
 
 def redact_tool_name(
@@ -121,13 +139,15 @@ def extract_string_fields(
     prefix: str = "",
     *,
     parse_json_strings: bool = True,
+    include_keys: bool = False,
     _depth: int = 0,
 ) -> list[tuple[str, str]]:
     """Recursively flatten nested dicts/lists into ``(field_path, text)`` pairs.
 
     When ``parse_json_strings`` is enabled, JSON-encoded objects/arrays inside
     string outputs (common in tool wrappers) are unpacked so provenance reports
-    the exact nested field path (e.g., ``customer.ssn``).
+    the exact nested field path (e.g., ``customer.ssn``). With ``include_keys``,
+    each dictionary key is also emitted once at its own path.
     """
     if obj is None or _depth > 16:
         return []
@@ -157,6 +177,7 @@ def extract_string_fields(
                     parsed,
                     prefix=prefix,
                     parse_json_strings=False,
+                    include_keys=include_keys,
                     _depth=_depth + 1,
                 )
                 if nested:
@@ -173,9 +194,12 @@ def extract_string_fields(
                     val,
                     prefix=child_path,
                     parse_json_strings=parse_json_strings,
+                    include_keys=include_keys,
                     _depth=_depth + 1,
                 )
             )
+            if include_keys and isinstance(key, str):
+                results.append((child_path, key))
         return results
 
     if isinstance(obj, (list, tuple)):
@@ -187,6 +211,7 @@ def extract_string_fields(
                     item,
                     prefix=child_path,
                     parse_json_strings=parse_json_strings,
+                    include_keys=include_keys,
                     _depth=_depth + 1,
                 )
             )
@@ -306,15 +331,11 @@ def _match_taint_in_text(
     ):
         return TransformKind.BASE64
 
-    for token in _BASE64_CANDIDATE_RE.findall(cleaned):
-        padded = token + "=" * (-len(token) % 4)
-        for decoder in (base64.b64decode, base64.urlsafe_b64decode):
-            try:
-                decoded = decoder(padded).decode("utf-8", errors="ignore")
-            except (binascii.Error, ValueError):
-                decoded = ""
-            if record.norm_value in decoded.lower():
-                return TransformKind.BASE64
+    if any(
+        record.norm_value in token.lower()
+        for token in _decoded_base64_tokens(cleaned)
+    ):
+        return TransformKind.BASE64
 
     return None
 
@@ -410,7 +431,9 @@ class TaintTracker:
         enable_encoding = self.policy.enable_encoding_detection
 
         for step_idx, call in enumerate(tools_called):
-            input_fields = extract_string_fields(call.input_parameters)
+            input_fields = extract_string_fields(
+                call.input_parameters, include_keys=True
+            )
 
             # 1. Detect taint matches entering this tool call.
             matched_records: list[tuple[TaintRecord, str, TransformKind]] = []
@@ -421,10 +444,6 @@ class TaintTracker:
                     transform = _match_taint_in_text(
                         record,
                         text,
-                        enable_encoding,
-                    ) or _match_taint_in_text(
-                        record,
-                        field_path,
                         enable_encoding,
                     )
                     if transform is None:

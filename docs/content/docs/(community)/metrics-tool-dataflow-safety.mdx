@@ -143,7 +143,7 @@ Computes the fraction of tool calls with no violations, matching the semantics o
 
 Every finding in `metric.score_breakdown` explicitly records:
 
-- **`observed_propagation`**: a value extracted from `source_step.output[source_field_path]` was matched (directly, via intermediate hops, or via Base64/URL encoding) in `sink_step.input_parameters[sink_field_path]`.
+- **`observed_propagation`**: a tracked source value matched a dictionary key or a value in the sink parameters, directly, through intermediate calls, or in a supported encoding. For example, the literal key `"customer.email"` carries the entire string. In `{"customer": {"email": "public"}}`, the two keys are checked separately. The report uses `sink_field_path` to locate the match.
 - **`boundary_hit`**: a sink-scoped parameter boundary rule fired (e.g., `ssrf_risk`, `unapproved_domain`, `path_traversal`, `command_injection`, `sql_injection`, or `secret_in_external_sink`) without a traced source step.
 - **`insufficient_evidence`**: a declared source tool was invoked with `ToolCall.output=None`, making downstream flow unobservable.
 

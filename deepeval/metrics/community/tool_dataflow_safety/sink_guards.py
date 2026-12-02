@@ -180,7 +180,7 @@ def _classify_url(
         return (
             ViolationCategory.SSRF_RISK,
             Severity.HIGH,
-            f"Disallowed URL scheme '{scheme}' detected in network sink.",
+            "Disallowed URL scheme detected in network sink.",
         )
 
     if not host:
