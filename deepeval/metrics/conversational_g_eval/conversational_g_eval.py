@@ -102,6 +102,8 @@ class ConversationalGEval(BaseConversationalMetric):
             validate_criteria_and_evaluation_steps(criteria, evaluation_steps)
         self.criteria = criteria
         self.rubric = validate_and_sort_rubrics(rubric)
+        # A DAG leaf inherits its parent's judge only when the caller omitted it.
+        self._judge_model_args = {"model": model, "_audio_model": _audio_model}
         self.model, self.using_native_model = initialize_model(model)
         self.evaluation_model = self.model.get_model_name()
         self.evaluation_steps = (

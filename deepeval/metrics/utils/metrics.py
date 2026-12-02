@@ -1,11 +1,12 @@
 import inspect
 import warnings
-from typing import List, Set, Union
+from typing import List, Optional, Set, Union
 
 from deepeval.metrics.base_metric import (
     BaseMetric,
     BaseConversationalMetric,
 )
+from deepeval.models.base_model import DeepEvalBaseLLM
 
 # Metrics whose score direction was inverted; each warns once per process so a
 # run that builds the metric per test case doesn't repeat itself.
@@ -46,7 +47,11 @@ def check_at_least_one_metric_has_threshold(
 
 def copy_metrics(
     metrics: List[Union[BaseMetric, BaseConversationalMetric]],
+    *,
+    fallback_model: Optional[DeepEvalBaseLLM] = None,
 ) -> List[Union[BaseMetric, BaseConversationalMetric]]:
+    from deepeval.metrics import ConversationalGEval, GEval
+
     copied_metrics = []
     for metric in metrics:
         metric_class = type(metric)
@@ -63,5 +68,24 @@ def copy_metrics(
         valid_params = set(valid_params)
         valid_args = {key: args[key] for key in valid_params if key in args}
 
-        copied_metrics.append(metric_class(**valid_args))
+        judge_args = (
+            metric._judge_model_args
+            if isinstance(metric, (GEval, ConversationalGEval))
+            else {}
+        )
+        if judge_args:
+            if fallback_model is not None and judge_args["model"] is None:
+                valid_args["model"] = fallback_model
+            if (
+                "_audio_model" in judge_args
+                and judge_args["_audio_model"] is None
+            ):
+                valid_args["_audio_model"] = None
+
+        copied = metric_class(**valid_args)
+        if judge_args:
+            # Reuse resolved clients without turning inherited judges into
+            # explicit choices when the copy is used in another graph.
+            copied._judge_model_args = judge_args.copy()
+        copied_metrics.append(copied)
     return copied_metrics
