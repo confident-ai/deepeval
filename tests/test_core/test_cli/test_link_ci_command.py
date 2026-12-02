@@ -715,6 +715,36 @@ def test_eval_gate_pushes_nothing_when_confident_ai_rejects_the_settings(
     assert eval_gate.gh.writes() == []
 
 
+def test_eval_gate_connects_nothing_when_its_branch_is_taken(repo, eval_gate):
+    _git(repo.work, "push", "origin", f"main:refs/heads/{BRANCH}")
+    eval_gate.gh.open_pull_requests[BRANCH] = PULL_REQUEST_URL
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 1
+    assert f"with the open pull request {PULL_REQUEST_URL}" in result.output
+    assert eval_gate.registration.calls == []
+    assert eval_gate.gh.writes() == []
+
+
+def test_eval_gate_connects_nothing_when_the_secret_choice_is_cancelled(
+    repo, eval_gate, prompts, monkeypatch
+):
+    eval_gate.gh.repository_secrets = ["CONFIDENT_API_KEY"]
+
+    def cancel(message, choices):
+        raise AuthFlowError("Selection cancelled.")
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_select", cancel)
+
+    result = runner.invoke(app, EVAL_GATE_ARGS[:-1])
+
+    assert result.exit_code == 1
+    assert "Cancelled. Nothing was pushed." in result.output
+    assert eval_gate.registration.calls == []
+    assert eval_gate.gh.writes() == []
+
+
 def test_eval_gate_passes_a_renamed_api_key_secret_to_the_action(
     repo, eval_gate
 ):

@@ -1143,6 +1143,21 @@ def _print_ci_cd_page(link: Optional[str]) -> None:
         console.print(f"{INDENT}{_link(link)}", soft_wrap=True)
 
 
+def _connect_repository(
+    context: RepositoryContext, repository_id: int, options: EvalGateOptions
+) -> Optional[str]:
+    repository = context.repository
+    with _status(
+        f"Connecting {escape(repository.full_name)} to Confident AI..."
+    ):
+        link = _register_repository(context, repository_id, options)
+    console.print(
+        f"{DONE} Connected {escape(repository.full_name)} to Confident AI",
+        soft_wrap=True,
+    )
+    return link
+
+
 def _link_eval_gate(
     cwd: Path, options: EvalGateOptions, yes: bool, branch: str
 ) -> None:
@@ -1151,19 +1166,14 @@ def _link_eval_gate(
         context = _find_repository(cwd)
     repository = context.repository
     gh = _resolve_gh(repository, yes, required=True)
-    with _status(
-        f"Connecting {escape(repository.full_name)} to Confident AI..."
-    ):
-        link = _register_repository(
-            context, _find_repository_id(gh, repository), options
-        )
-    console.print(
-        f"{DONE} Connected {escape(repository.full_name)} to Confident AI",
-        soft_wrap=True,
-    )
+    with _status(f"Checking {escape(repository.full_name)} on GitHub..."):
+        repository_id = _find_repository_id(gh, repository)
+        existing_workflow = _find_eval_gate_workflow(context)
+        if existing_workflow is None:
+            _assert_branch_available(context, branch)
 
-    existing_workflow = _find_eval_gate_workflow(context)
     if existing_workflow:
+        link = _connect_repository(context, repository_id, options)
         console.print(
             f"{DONE} {escape(existing_workflow)} on "
             f"{escape(context.default_branch)} already runs Confident AI's "
@@ -1173,12 +1183,12 @@ def _link_eval_gate(
         )
         _print_ci_cd_page(link)
         return
-    _assert_branch_available(context, branch)
 
     plan = _plan_eval_gate(cwd, context, options)
     _print_plan(plan)
     local_files = _confirm_local_files(plan, yes)
     secrets = _plan_secrets(gh, plan, yes)
+    link = _connect_repository(context, repository_id, options)
     missing_secrets = _apply_secrets(gh, plan, secrets)
     pull_request_url = _push_and_open_pull_request(
         plan, gh, branch, secrets, local_files
