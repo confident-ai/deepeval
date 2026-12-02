@@ -43,6 +43,30 @@ class _ToolCallScorer(ToolCorrectnessMetric):
         self.expected_tools = expected_tools
         return self._calculate_score(), self._generate_reason()
 
+    def calls_left(
+        self, tools_called: List[ToolCall], expected_tools: List[ToolCall]
+    ) -> List[ToolCall]:
+        """The calls that scoring `tools_called` against `expected_tools`
+        does not credit to an expected tool."""
+        if self.should_consider_ordering and not self.should_exact_match:
+            self.tools_called = tools_called
+            self.expected_tools = expected_tools
+            pairs, _ = self._weighted_lcs_pairs()
+            credited = {j for _, j in pairs}
+            return [
+                call for j, call in enumerate(tools_called) if j not in credited
+            ]
+        calls = list(tools_called)
+        for expected in expected_tools:
+            best = max(
+                calls,
+                key=lambda call: self._match_score(expected, call),
+                default=None,
+            )
+            if best is not None and self._match_score(expected, best) > 0:
+                calls.remove(best)
+        return calls
+
 
 class ConversationToolCorrectnessMetric(BaseConversationalMetric):
     _required_test_case_params = [
@@ -177,16 +201,11 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
         for index, turn in enumerate(turns):
             if turn.role != "assistant":
                 continue
-            calls = list(turn.tools_called or [])
-            for expected in pinned.get(index, []):
-                best = max(
-                    calls,
-                    key=lambda call: scorer._match_score(expected, call),
-                    default=None,
+            left.extend(
+                scorer.calls_left(
+                    turn.tools_called or [], pinned.get(index, [])
                 )
-                if best is not None and scorer._match_score(expected, best) > 0:
-                    calls.remove(best)
-            left.extend(calls)
+            )
         return left
 
     def _pinned_tools(
