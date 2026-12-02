@@ -1,0 +1,169 @@
+---
+id: morse
+title: Morse
+sidebar_label: Morse
+languages: [python, typescript]
+---
+
+[Morse](https://trymorse.ai/inference?src=gh-deepeval) is a private, OpenAI-compatible inference API whose catalog leads with uncensored open-weight models. Morse stores no prompt and no reply, on any model. Because it exposes the OpenAI chat completions API, `deepeval` connects to it through `LocalModel`, so any [Morse model](https://inference.trymorse.ai/v1/models) can power all of `deepeval`'s metrics.
+
+This fits evaluation work on sensitive data, one of Morse's listed use cases: "Build training sets, eval suites, and classifiers for sensitive data that other models refuse to write."
+
+### Command Line
+
+1. Create an API key in the [Morse console](https://console.trymorse.ai). The base URL for the Morse API is: `https://inference.trymorse.ai/v1`.
+2. Then run the following command to configure `deepeval`:
+
+```bash
+deepeval set-local-model \
+    --model="z-ai/glm-5.3-flash-uncensored" \ # Ex: deepseek-ai/deepseek-v4.1-flash-uncensored
+    --base-url="https://inference.trymorse.ai/v1"
+```
+
+:::tip
+Enter your Morse API key when prompted for an api key.
+:::
+
+:::tip[Persisting settings]
+You can persist CLI settings with the optional `--save` flag.
+See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+:::
+
+### In Code
+
+Alternatively, you can define `LocalModel` directly in code:
+
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import LocalModel
+
+model = LocalModel(
+    model="z-ai/glm-5.3-flash-uncensored",
+    base_url="https://inference.trymorse.ai/v1",
+    api_key="your-morse-api-key",
+    temperature=0
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+There are **ZERO** mandatory and **SIX** optional parameters when creating a `LocalModel`:
+
+- [Optional] `model`: A string specifying the Morse model to use, such as `z-ai/glm-5.3-flash-uncensored`, `deepseek-ai/deepseek-v4.1-flash-uncensored` or `moonshotai/kimi-k3.1-pro-uncensored`. Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error at runtime if unset.
+- [Optional] `api_key`: A string specifying your Morse API key. Defaults to `LOCAL_MODEL_API_KEY` if not passed; raises an error at runtime if unset.
+- [Optional] `base_url`: A string specifying the base URL of the Morse API, `https://inference.trymorse.ai/v1`. Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
+- [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
+- [Optional] `format`: A string specifying the structured-output response format. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset.
+- [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to Morse's `chat.completions.create(...)` call, such as `{"reasoning_effort": "low"}`.
+
+:::tip
+Any `**kwargs` you would like to use for your model can be passed directly to `LocalModel(...)`; these are forwarded to the underlying OpenAI client constructor.
+:::
+
+</Tab>
+<Tab value="ENV">
+
+To use a Morse model directly in `deepeval`, set `USE_LOCAL_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+
+answer_relevancy = AnswerRelevancyMetric(
+    model="z-ai/glm-5.3-flash-uncensored",
+)
+```
+
+You should also set the other necessary vars like `LOCAL_MODEL_BASE_URL=https://inference.trymorse.ai/v1` and `LOCAL_MODEL_API_KEY` to be able to use Morse models as shown above.
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["TypeScript", "ENV"]}>
+<Tab value="TypeScript">
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { LocalModel } from "deepeval/models";
+
+const model = new LocalModel({
+  model: "z-ai/glm-5.3-flash-uncensored",
+  baseURL: "https://inference.trymorse.ai/v1",
+  apiKey: "your-morse-api-key",
+  temperature: 0,
+});
+
+const answerRelevancy = new AnswerRelevancyMetric({ model });
+```
+
+There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `LocalModel`:
+
+- [Optional] `model`: A string specifying the Morse model to use, such as `z-ai/glm-5.3-flash-uncensored`. Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error if unset.
+- [Optional] `apiKey`: A string specifying your Morse API key. Defaults to `LOCAL_MODEL_API_KEY` if not passed.
+- [Optional] `baseURL`: A string specifying the base URL of the Morse API, `https://inference.trymorse.ai/v1`. Defaults to `LOCAL_MODEL_BASE_URL` if not passed; raises an error if unset.
+- [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely.
+- [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+
+Any other key you pass is forwarded as-is to Morse's `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest:
+
+```typescript
+const model = new LocalModel({
+  model: "deepseek-ai/deepseek-v4.1-flash-uncensored",
+  baseURL: "https://inference.trymorse.ai/v1",
+  reasoning_effort: "low",
+});
+```
+
+</Tab>
+<Tab value="ENV">
+
+`deepeval` autoloads `.env.local` then `.env` at import time, so you can keep your Morse details out of your code entirely:
+
+```bash
+# .env.local
+LOCAL_MODEL_NAME=z-ai/glm-5.3-flash-uncensored
+LOCAL_MODEL_BASE_URL=https://inference.trymorse.ai/v1
+LOCAL_MODEL_API_KEY=your-morse-api-key
+```
+
+Then create the model with no arguments and pass it to any metric:
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { LocalModel } from "deepeval/models";
+
+const answerRelevancy = new AnswerRelevancyMetric({
+  model: new LocalModel(),
+});
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>
+
+### Reverting to OpenAI
+
+To stop using Morse and return to OpenAI:
+
+```bash
+deepeval unset-local-model
+```
+
+:::info
+For the full model list, pricing and API reference, see the [Morse documentation](https://trymorse.ai/inference/docs).
+:::
