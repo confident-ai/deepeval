@@ -25,7 +25,7 @@ class WorkflowConfig:
     python_version: str
     package_manager: PackageManager
     test_run_args: List[str]
-    secret_names: List[str]
+    secret_sources: Dict[str, str]
     working_directory: str = ""
     env: Dict[str, str] = field(default_factory=dict)
     requirements_mention_deepeval: bool = False
@@ -94,11 +94,15 @@ def _run_prefix(manager: PackageManager) -> str:
     return ""
 
 
+def _secret_env_lines(secret_sources: Dict[str, str]) -> List[str]:
+    return [
+        f"      {name}: ${{{{ secrets.{source} }}}}"
+        for name, source in secret_sources.items()
+    ]
+
+
 def build_workflow(config: WorkflowConfig) -> str:
-    env_lines = [
-        f"      {name}: ${{{{ secrets.{name} }}}}"
-        for name in config.secret_names
-    ] + [
+    env_lines = _secret_env_lines(config.secret_sources) + [
         f"      {name}: {json.dumps(value)}"
         for name, value in sorted(config.env.items())
     ]

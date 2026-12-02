@@ -1,14 +1,16 @@
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import pytest
 import typer
 from typer.testing import CliRunner
 
 from deepeval.cli import link_ci
+from deepeval.cli.auth.flow import AuthFlowError
 from deepeval.cli.link_ci import command as link_ci_command_module
+from deepeval.cli.link_ci.command import ExistingSecretChoice
 from deepeval.cli.link_ci import git as link_ci_git
 from deepeval.cli.link_ci.git import parse_github_remote
 from deepeval.cli.link_ci.invocation import (
@@ -91,18 +93,51 @@ def _write_test_file(repo) -> None:
     (repo.work / "tests" / "test_example.py").write_text("def test_x(): pass\n")
 
 
+PULL_REQUEST_URL = "https://github.com/acme/support-bot/pull/1"
+
+
 class FakeGh:
     def __init__(self):
         self.calls: List[SimpleNamespace] = []
+        self.repository_secrets: List[str] = []
+        self.organization_secrets: List[str] = []
+        self.secrets_listable = True
+        self.open_pull_requests: Dict[str, str] = {}
 
     def __call__(self, gh, args, input=None):
         self.calls.append(SimpleNamespace(args=args, input=input))
-        stdout = (
-            "https://github.com/acme/support-bot/pull/1\n"
-            if args[:2] == ["pr", "create"]
-            else ""
+        returncode = 0
+        if args[:2] == ["pr", "create"]:
+            stdout = f"{PULL_REQUEST_URL}\n"
+        elif args[:2] == ["pr", "list"]:
+            head = args[args.index("--head") + 1]
+            stdout = self.open_pull_requests.get(head, "")
+        elif args[0] == "api" and args[1].endswith("/actions/secrets"):
+            stdout = "\n".join(self.repository_secrets)
+            returncode = 0 if self.secrets_listable else 1
+        elif args[0] == "api" and args[1].endswith(
+            "/actions/organization-secrets"
+        ):
+            stdout = "\n".join(self.organization_secrets)
+        else:
+            stdout = ""
+        return subprocess.CompletedProcess(
+            args, returncode, stdout=stdout, stderr=""
         )
-        return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr="")
+
+    def secrets_set(self) -> Dict[str, str]:
+        return {
+            call.args[2]: call.input
+            for call in self.calls
+            if call.args[:2] == ["secret", "set"]
+        }
+
+    def writes(self) -> List[List[str]]:
+        return [
+            call.args[:2]
+            for call in self.calls
+            if call.args[:2] in (["secret", "set"], ["pr", "create"])
+        ]
 
 
 def test_pushes_a_branch_with_the_workflow_and_the_uncommitted_test_file_and_leaves_the_working_tree_alone(
@@ -155,20 +190,21 @@ def test_with_gh_sets_secrets_from_local_keys_before_opening_the_pull_request(
     result = runner.invoke(app, ["link-ci", "tests/test_example.py", "--yes"])
 
     assert result.exit_code == 0, result.output
-    assert [call.args[:3] for call in fake_gh.calls] == [
-        ["secret", "set", "CONFIDENT_API_KEY"],
-        ["secret", "set", "ANTHROPIC_API_KEY"],
-        ["pr", "create", "--repo"],
+    assert [call.args[:2] for call in fake_gh.calls] == [
+        ["api", "repos/acme/support-bot/actions/secrets"],
+        ["api", "repos/acme/support-bot/actions/organization-secrets"],
+        ["secret", "set"],
+        ["secret", "set"],
+        ["pr", "create"],
     ]
-    secrets = {call.args[2]: call.input for call in fake_gh.calls[:2]}
-    assert secrets == {
+    assert fake_gh.secrets_set() == {
         "ANTHROPIC_API_KEY": "anthropic-key",
         "CONFIDENT_API_KEY": "confident-key",
     }
     assert all(
         "anthropic-key" not in arg for c in fake_gh.calls for arg in c.args
     )
-    pr_args = fake_gh.calls[2].args
+    pr_args = fake_gh.calls[-1].args
     assert pr_args[pr_args.index("--base") + 1] == "main"
     assert pr_args[pr_args.index("--head") + 1] == BRANCH
     assert "Opened pull request #1" in result.output
@@ -211,14 +247,33 @@ def test_exits_early_when_another_workflow_already_runs_deepeval_tests(repo):
     assert _remote_file(repo, BRANCH, WORKFLOW_PATH) is None
 
 
-def test_refuses_to_reuse_a_branch_that_already_exists_on_origin(repo):
+def test_refuses_to_reuse_a_branch_that_already_exists_on_origin_and_suggests_a_free_one(
+    repo,
+):
     _write_test_file(repo)
     _git(repo.work, "push", "origin", f"main:refs/heads/{BRANCH}")
+    _git(repo.work, "push", "origin", f"main:refs/heads/{BRANCH}-2")
 
     result = runner.invoke(app, ["link-ci", "tests/test_example.py", "--yes"])
 
     assert result.exit_code == 1
     assert f"The branch {BRANCH} already exists on origin" in result.output
+    assert f"--branch {BRANCH}-3" in result.output
+
+
+def test_a_local_branch_with_the_same_name_neither_blocks_the_push_nor_changes(
+    repo,
+):
+    _write_test_file(repo)
+    _git(repo.work, "branch", BRANCH)
+    local_branch_before = _git(repo.work, "rev-parse", BRANCH)
+
+    result = runner.invoke(app, ["link-ci", "tests/test_example.py", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert _remote_file(repo, BRANCH, WORKFLOW_PATH) is not None
+    assert _git(repo.work, "rev-parse", BRANCH) == local_branch_before
+    assert len(_git(repo.work, "worktree", "list").splitlines()) == 1
 
 
 def test_cancelling_a_prompt_pushes_nothing(repo, monkeypatch):
@@ -291,7 +346,10 @@ def _config(**overrides) -> WorkflowConfig:
         python_version="3.12",
         package_manager=PackageManager.PIP,
         test_run_args=["tests/test_example.py"],
-        secret_names=["CONFIDENT_API_KEY", "OPENAI_API_KEY"],
+        secret_sources={
+            "CONFIDENT_API_KEY": "CONFIDENT_API_KEY",
+            "OPENAI_API_KEY": "OPENAI_API_KEY",
+        },
     )
     values.update(overrides)
     return WorkflowConfig(**values)
@@ -511,3 +569,263 @@ def test_test_run_without_an_upload_does_not_link(
     runner.invoke(app, ["test", "run", "test_example.py"])
 
     assert test_run_command.link.calls == []
+
+
+UNIT_TEST_ARGS = ["link-ci", "tests/test_example.py"]
+
+
+@pytest.fixture
+def unit_tests_with_gh(repo, monkeypatch):
+    _write_test_file(repo)
+    _git(repo.work, "add", "tests")
+    _git(repo.work, "commit", "-m", "tests")
+    _git(repo.work, "push")
+    monkeypatch.setenv("CONFIDENT_API_KEY", "confident-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
+    fake_gh = FakeGh()
+    monkeypatch.setattr(
+        link_ci_command_module, "find_authenticated_gh", lambda _: "gh"
+    )
+    monkeypatch.setattr(link_ci_command_module, "run_gh", fake_gh)
+    return fake_gh
+
+
+def _push_workflow_reading_the_confident_api_key(repo) -> None:
+    workflow = repo.work / ".github" / "workflows" / "test_confident.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(
+        "jobs:\n  test:\n    env:\n"
+        "      CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}\n"
+    )
+    _git(repo.work, "add", ".github")
+    _git(repo.work, "commit", "-m", "ci")
+    _git(repo.work, "push")
+
+
+@pytest.fixture
+def prompts(monkeypatch):
+    recorded = SimpleNamespace(selects=[], choice=None, names=[])
+
+    def select(message, choices):
+        recorded.selects.append(
+            SimpleNamespace(message=message, choices=choices)
+        )
+        return recorded.choice
+
+    def text(message, default=None):
+        return recorded.names.pop(0) if recorded.names else default
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_select", select)
+    monkeypatch.setattr(link_ci_command_module, "prompt_text", text)
+    monkeypatch.setattr(
+        link_ci_command_module, "prompt_confirm", lambda message: True
+    )
+    return recorded
+
+
+def test_refuses_a_branch_with_an_open_pull_request_and_names_it(
+    repo, unit_tests_with_gh
+):
+    _git(repo.work, "push", "origin", f"main:refs/heads/{BRANCH}")
+    unit_tests_with_gh.open_pull_requests[BRANCH] = PULL_REQUEST_URL
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 1
+    assert f"with the open pull request {PULL_REQUEST_URL}" in result.output
+    assert f"--branch {BRANCH}-2" in result.output
+    assert unit_tests_with_gh.writes() == []
+
+
+@pytest.mark.parametrize(
+    "choice, api_key_secret, secrets_set",
+    [
+        (
+            ExistingSecretChoice.RENAME,
+            "DEEPEVAL_CONFIDENT_API_KEY",
+            {
+                "DEEPEVAL_CONFIDENT_API_KEY": "confident-key",
+                "OPENAI_API_KEY": "openai-key",
+            },
+        ),
+        (
+            ExistingSecretChoice.KEEP,
+            "CONFIDENT_API_KEY",
+            {"OPENAI_API_KEY": "openai-key"},
+        ),
+        (
+            ExistingSecretChoice.OVERWRITE,
+            "CONFIDENT_API_KEY",
+            {
+                "CONFIDENT_API_KEY": "confident-key",
+                "OPENAI_API_KEY": "openai-key",
+            },
+        ),
+    ],
+)
+def test_asks_what_to_do_with_a_secret_the_repository_already_has(
+    repo, unit_tests_with_gh, prompts, choice, api_key_secret, secrets_set
+):
+    _push_workflow_reading_the_confident_api_key(repo)
+    unit_tests_with_gh.repository_secrets = ["CONFIDENT_API_KEY"]
+    prompts.choice = choice
+
+    result = runner.invoke(app, UNIT_TEST_ARGS)
+
+    assert result.exit_code == 0, result.output
+    [select] = prompts.selects
+    assert select.message.startswith(
+        "CONFIDENT_API_KEY is already a secret of acme/support-bot, used by "
+        ".github/workflows/test_confident.yml."
+    )
+    assert select.choices[0][1] is ExistingSecretChoice.RENAME
+    assert any(
+        "only if it's this project's API key" in label
+        for label, _ in select.choices
+    )
+    assert unit_tests_with_gh.secrets_set() == secrets_set
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert f"CONFIDENT_API_KEY: ${{{{ secrets.{api_key_secret} }}}}" in workflow
+    assert "before the first run" not in result.output
+
+
+def test_with_yes_never_overwrites_a_secret_and_picks_a_free_name(
+    repo, unit_tests_with_gh, monkeypatch
+):
+    unit_tests_with_gh.repository_secrets = [
+        "CONFIDENT_API_KEY",
+        "DEEPEVAL_CONFIDENT_API_KEY",
+    ]
+
+    def never_ask(message, choices):
+        raise AssertionError("--yes must not prompt")
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_select", never_ask)
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert unit_tests_with_gh.secrets_set() == {
+        "DEEPEVAL_CONFIDENT_API_KEY_2": "confident-key",
+        "OPENAI_API_KEY": "openai-key",
+    }
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert (
+        "CONFIDENT_API_KEY: ${{ secrets.DEEPEVAL_CONFIDENT_API_KEY_2 }}"
+        in workflow
+    )
+    assert "goes in a new secret, DEEPEVAL_CONFIDENT_API_KEY_2" in result.output
+
+
+def test_reads_a_renamed_secret_when_an_organization_secret_has_the_name(
+    repo, unit_tests_with_gh
+):
+    unit_tests_with_gh.organization_secrets = ["OPENAI_API_KEY"]
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert unit_tests_with_gh.secrets_set() == {
+        "CONFIDENT_API_KEY": "confident-key",
+        "DEEPEVAL_OPENAI_API_KEY": "openai-key",
+    }
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert "OPENAI_API_KEY: ${{ secrets.DEEPEVAL_OPENAI_API_KEY }}" in workflow
+    assert "CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}" in workflow
+    assert "an organization secret available to acme/support-bot" in (
+        result.output
+    )
+
+
+def test_asks_again_for_a_secret_name_github_would_reject(
+    repo, unit_tests_with_gh, prompts
+):
+    unit_tests_with_gh.repository_secrets = ["CONFIDENT_API_KEY"]
+    prompts.choice = ExistingSecretChoice.RENAME
+    prompts.names = ["1KEY", "github_key", "openai_api_key", "gate_key"]
+
+    result = runner.invoke(app, UNIT_TEST_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert "can't start with a number" in result.output
+    assert "can't start with GITHUB_" in result.output
+    assert "OPENAI_API_KEY is already in use" in result.output
+    assert unit_tests_with_gh.secrets_set()["GATE_KEY"] == "confident-key"
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert "CONFIDENT_API_KEY: ${{ secrets.GATE_KEY }}" in workflow
+
+
+def test_a_secret_the_repository_already_has_is_not_reported_missing(
+    repo, unit_tests_with_gh, monkeypatch
+):
+    monkeypatch.delenv("OPENAI_API_KEY")
+    unit_tests_with_gh.repository_secrets = ["OPENAI_API_KEY"]
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert unit_tests_with_gh.secrets_set() == {
+        "CONFIDENT_API_KEY": "confident-key"
+    }
+    assert "before the first run" not in result.output
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert "OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}" in workflow
+
+
+def test_secrets_are_left_alone_when_the_repository_secrets_cant_be_listed(
+    repo, unit_tests_with_gh
+):
+    unit_tests_with_gh.secrets_listable = False
+
+    result = runner.invoke(app, [*UNIT_TEST_ARGS, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert unit_tests_with_gh.secrets_set() == {}
+    assert "Couldn't check which secrets acme/support-bot already has" in (
+        result.output
+    )
+    assert "Add CONFIDENT_API_KEY, OPENAI_API_KEY as repository secrets" in (
+        result.output
+    )
+
+
+def test_cancelling_the_secret_choice_sets_and_pushes_nothing(
+    repo, unit_tests_with_gh, prompts, monkeypatch
+):
+    unit_tests_with_gh.repository_secrets = ["CONFIDENT_API_KEY"]
+
+    def cancel(message, choices):
+        raise AuthFlowError("Selection cancelled.")
+
+    monkeypatch.setattr(link_ci_command_module, "prompt_select", cancel)
+
+    result = runner.invoke(app, UNIT_TEST_ARGS)
+
+    assert result.exit_code == 1
+    assert "Cancelled. Nothing was pushed." in result.output
+    assert unit_tests_with_gh.writes() == []
+    assert _remote_file(repo, BRANCH, WORKFLOW_PATH) is None
+
+
+@pytest.mark.parametrize(
+    "content, used",
+    [
+        ("key: ${{ secrets.CONFIDENT_API_KEY }}", True),
+        ("key: ${{ secrets['CONFIDENT_API_KEY'] }}", True),
+        ("key: ${{ Secrets.confident_api_key }}", True),
+        ("key: ${{ secrets.CONFIDENT_API_KEY_OLD }}", False),
+    ],
+)
+def test_a_workflow_uses_a_secret_only_when_it_names_the_whole_secret(
+    content, used
+):
+    workflows = {".github/workflows/ci.yml": content}
+
+    assert (
+        bool(
+            link_ci_command_module._workflows_using_secret(
+                workflows, "CONFIDENT_API_KEY"
+            )
+        )
+        is used
+    )

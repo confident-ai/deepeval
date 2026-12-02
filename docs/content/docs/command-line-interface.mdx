@@ -637,11 +637,11 @@ Open a pull request that runs your last `deepeval test run` with GitHub Actions 
 deepeval link-ci [PATH]
 ```
 
-| Option          | Description                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `PATH`          | The tests to run in CI. Defaults to the path and options of your last `deepeval test run` in this directory. |
-| `--yes`, `-y`   | Answer yes to every prompt: add uncommitted test files and set repository secrets with `gh`.                 |
-| `--branch`      | The branch to open the pull request from. Defaults to `deepeval/link-ci-cd`.                                 |
+| Option        | Description                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATH`        | The tests to run in CI. Defaults to the path and options of your last `deepeval test run` in this directory.                                                                       |
+| `--yes`, `-y` | Answer yes to every prompt: add uncommitted test files and set repository secrets with `gh`. A secret the repository already has is saved under a new name instead of overwritten. |
+| `--branch`    | The branch to open the pull request from. Defaults to `deepeval/link-ci-cd`.                                                                                                       |
 
 </Only>
 
