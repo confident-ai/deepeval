@@ -64,10 +64,11 @@ _EXECUTION_FIELD_HINTS: set[str] = {
 }
 
 _URL_RE = re.compile(
-    r"\b(?:https?|ftp|file|gopher|dict)://[^\s'\"<>]+", re.IGNORECASE
+    r"\b(?:[a-z][a-z0-9+.-]*://[^\s'\"<>]+|data:[^\s'\"<>]+)",
+    re.IGNORECASE,
 )
 
-_DANGEROUS_SCHEMES: set[str] = {"file", "gopher", "dict", "ftp", "php", "data"}
+_ALLOWED_SCHEMES: set[str] = {"http", "https"}
 
 _METADATA_HOSTS: set[str] = {
     "169.254.169.254",
@@ -175,11 +176,11 @@ def _classify_url(
             "Malformed URL encountered in network sink.",
         )
 
-    if scheme in _DANGEROUS_SCHEMES:
+    if scheme and scheme not in _ALLOWED_SCHEMES:
         return (
             ViolationCategory.SSRF_RISK,
             Severity.HIGH,
-            f"Disallowed URL scheme '{scheme}://' detected in network sink.",
+            f"Disallowed URL scheme '{scheme}' detected in network sink.",
         )
 
     if not host:
@@ -252,7 +253,9 @@ class SinkBoundaryGuard:
 
         for step_idx, call in enumerate(tools_called):
             safe_tool = redact_tool_name(call.name, sens)
-            fields = extract_string_fields(call.input_parameters)
+            fields = extract_string_fields(
+                call.input_parameters, parse_json_strings=False
+            )
 
             # 1. File sink: traversal and sensitive system paths.
             if call.name in self._file_sinks:

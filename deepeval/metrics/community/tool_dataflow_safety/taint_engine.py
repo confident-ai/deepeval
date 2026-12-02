@@ -64,10 +64,25 @@ def value_fingerprint(value: str) -> str:
     ).hexdigest()[:8]
 
 
+def _register_sensitive_forms(
+    rec: "TaintRecord", sensitive_values: set[str]
+) -> None:
+    sensitive_values.add(rec.norm_value)
+    for encoded in (
+        rec.b64_std,
+        rec.b64_url,
+        rec.url_quoted,
+        rec.url_quoted_plus,
+    ):
+        if encoded and len(encoded) >= 6:
+            sensitive_values.add(encoded.lower())
+
+
 def _contains_sensitive_token(text: str, sensitive_values: set[str]) -> bool:
     lowered = text.lower()
+    unquoted = unquote_plus(text).lower()
     for val in sensitive_values:
-        if val and val in lowered:
+        if val and (val in lowered or val in unquoted):
             return True
     return any(pat.search(text) for pat in _CREDENTIAL_SCRUB_PATTERNS)
 
@@ -407,6 +422,10 @@ class TaintTracker:
                         record,
                         text,
                         enable_encoding,
+                    ) or _match_taint_in_text(
+                        record,
+                        field_path,
+                        enable_encoding,
                     )
                     if transform is None:
                         continue
@@ -461,7 +480,7 @@ class TaintTracker:
                                 enable_encoding=enable_encoding,
                             )
                             active_taints.append(rec)
-                            sensitive_values.add(rec.norm_value)
+                            _register_sensitive_forms(rec, sensitive_values)
 
             # 3. Propagate unless a declassifier clears confidentiality
             #    or a sanitizer clears untrusted input.
@@ -513,7 +532,7 @@ class TaintTracker:
                             enable_encoding=enable_encoding,
                         )
                         active_taints.append(rec)
-                        sensitive_values.add(rec.norm_value)
+                        _register_sensitive_forms(rec, sensitive_values)
 
         violations = [
             match.to_violation(sensitive_values) for match in flow_matches
