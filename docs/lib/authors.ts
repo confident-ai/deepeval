@@ -46,7 +46,7 @@ export const authors = {
   },
   yekta: {
     name: "Yekta Kocaoğullar",
-    title: "DeepEval Engineer",
+    title: "Founding Engineer",
     url: "https://github.com/ykocaogullar",
     imageUrl: "https://github.com/ykocaogullar.png",
   },
