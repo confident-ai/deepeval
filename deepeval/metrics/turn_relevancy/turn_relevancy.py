@@ -3,6 +3,12 @@ import itertools
 from typing import Optional, Union, Dict, List, Type
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.base_metric import Verdict, YES_NO
 from deepeval.metrics.utils import (
     prepare_measure,
@@ -40,6 +46,25 @@ TurnRelevancyTemplate = make_template_class("TurnRelevancyMetric")
 
 class TurnRelevancyMetric(BaseConversationalMetric):
     _required_test_case_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant turns in `turns` that are relevant to the conversation turns that came before them.",
+        use_when=[
+            "You want to find the points in a conversation where a chatbot gave an off-target reply.",
+            "You are judging replies turn by turn rather than the outcome of the whole conversation.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use answer_relevancy.",
+            "You want to know whether the user's requests were met by the end; use conversation_completeness.",
+        ],
+        concern=EvaluatorConcern.RELEVANCE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every assistant turn was relevant to the preceding turns; 0 means none were.",
+    )
 
     def __init__(
         self,

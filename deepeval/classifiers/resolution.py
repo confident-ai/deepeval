@@ -1,6 +1,11 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -31,6 +36,24 @@ DEFAULT_LABELS: List[Label] = [
 
 class ResolutionClassifier(Classifier):
     """Labels whether an interaction, single reply or whole conversation, reached its expected end state."""
+
+    evaluator_info = EvaluatorInfo(
+        summary="Labels whether the interaction reached its expected end state, was left unresolved, or was handed over.",
+        use_when=[
+            "End-to-end testing of a conversation where the outcome matters more than any single turn.",
+            "Multi-turn test cases with a scenario, and optionally an expected_outcome, describing success.",
+        ],
+        avoid_when=[
+            "You want a 0 to 1 score for how fully the user's intentions were met; use conversation_completeness.",
+            "You only care whether the user was handed to a human; use escalation.",
+        ],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.DECISION_MODEL,
+        ],
+    )
+    default_labels = DEFAULT_LABELS
 
     @accepts_system_one_model
     def __init__(

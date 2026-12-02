@@ -25,6 +25,13 @@ from deepeval.test_case import (
     ToolCall,
 )
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.argument_correctness.schema import (
@@ -51,6 +58,25 @@ class ArgumentCorrectnessMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.TOOLS_CALLED,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the arguments an AI agent passed to each tool call are correct for the task in the input.",
+        use_when=[
+            "Checking tool call arguments when you have no expected tool calls to compare against.",
+            "Catching wrong or missing parameters in tool calls.",
+        ],
+        avoid_when=[
+            "You have the expected tool calls and want an exact comparison; use tool_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every tool call had correct arguments; 0 means none did.",
+    )
 
     def __init__(
         self,

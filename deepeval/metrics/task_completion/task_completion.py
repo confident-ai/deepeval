@@ -25,6 +25,13 @@ from deepeval.test_case import (
     SingleTurnParams,
 )
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.task_completion.schema import (
@@ -50,6 +57,27 @@ class TaskCompletionMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    requires_trace = True
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well an AI agent accomplished its task, by extracting the task and outcome from its trace and judging how closely the outcome matches the task.",
+        use_when=[
+            "End-to-end evaluation of whether an AI agent did what it was asked.",
+            "You have a trace of the agent's run. It also works on just the input and final output.",
+        ],
+        avoid_when=[
+            "You want to know whether the agent took unnecessary steps; use step_efficiency.",
+            "You want to check the tools it called against a list of expected tools; use tool_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        targets=[EvaluatorTarget.TRAJECTORY, EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the outcome fully achieves the task; 0 means it does not achieve it at all.",
+    )
 
     def __init__(
         self,

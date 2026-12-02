@@ -10,9 +10,33 @@ from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent, placed
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class AudioDropoutMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies with no dropout, a short gap where the audio falls silent mid-speech and comes back, read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "Finding voice agent replies with brief gaps caused by packet loss or buffer underruns.",
+            "Checking streaming stability after a change to transport or text-to-speech.",
+        ],
+        avoid_when=[
+            "The audio goes fully dead for half a second or longer inside a reply: use dead_stream.",
+            "The reply has no sound at all: use silent_reply.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no agent reply had an audio dropout; 0 means every agent reply did.",
+    )
+
     event_question = "Does the speaker's audio suddenly drop out or go silent mid-word, then come back?"
     event_speaker = "assistant"
 
@@ -25,6 +49,7 @@ class AudioDropoutMetric(BaseDefectMetric):
         verbose_mode: bool = False,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         super().__init__(
@@ -34,6 +59,7 @@ class AudioDropoutMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:

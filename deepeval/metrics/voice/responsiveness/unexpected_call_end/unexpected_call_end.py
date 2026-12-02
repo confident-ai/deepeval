@@ -12,6 +12,13 @@ from deepeval.metrics.voice.utils.detectors import (
     response_was_owed,
 )
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.call_activity import (
     agent_replies,
@@ -84,6 +91,23 @@ def _end_events(
 
 
 class UnexpectedCallEndMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the call ended normally, reading the end reason in the test case `metadata` (`end_reason`, or the simulator's stop reason) and whether the last `turns` wrapped the call up.",
+        use_when=[
+            "You want to catch calls that ended on an error, an idle timeout or the voice agent hanging up before the conversation was finished.",
+            "You are evaluating production calls whose platform reports why each call ended.",
+        ],
+        avoid_when=[
+            "The call kept going but a caller line went unanswered: use failed_response.",
+            "You want one score covering every responsiveness failure in the call: use agent_responsiveness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.RESPONSIVENESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means the call did not end unexpectedly. 0 means it ended on an error, a timeout or an agent hangup before the call was wrapped up. A test case is one call, so the score is 1 or 0.",
+    )
+
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
         defect_label = "an unexpected end"
         end_reason = _unexpected_end_reason(test_case)

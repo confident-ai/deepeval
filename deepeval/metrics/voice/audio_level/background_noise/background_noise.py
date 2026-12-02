@@ -12,9 +12,33 @@ from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class BackgroundNoiseMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies whose estimated speech-to-noise ratio is at least `min_snr_db` (18 dB by default), read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "Finding voice agent replies with hiss, hum or other noise behind the voice.",
+            "Checking that the noise floor stays low after a change to text-to-speech or the phone line.",
+        ],
+        avoid_when=[
+            "You want to know whether the words can be understood, whatever the cause: use speech_intelligibility.",
+            "The unwanted sound is the agent's own voice coming back: use echo.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means every measured agent reply was at or above the minimum speech-to-noise ratio; 0 means every one was below it. Replies under 2 seconds are skipped.",
+    )
+
     event_question = "Is there distracting background noise behind the speaker?"
     event_speaker = "assistant"
 
@@ -30,6 +54,7 @@ class BackgroundNoiseMetric(BaseDefectMetric):
         min_snr_db: int = 18,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if min_snr_db < 0:
@@ -41,6 +66,7 @@ class BackgroundNoiseMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.min_snr_db = min_snr_db
 

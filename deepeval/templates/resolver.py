@@ -66,6 +66,7 @@ MetricTemplateMethod = Literal[
     "get_tool_correctness_score",
     "get_tool_selection_final_reason",
     "get_tool_selection_score",
+    "next_action",
     "rewrite_reason",
     # System One eval modes (`DEEPEVAL_EVAL_MODE`); see EXPERIMENTAL.md.
     # `hybrid`: the Noul asked per QAG item or single verdict, and the

@@ -9,6 +9,13 @@ from deepeval.metrics.voice.base_metric import BaseDefectMetric
 from deepeval.metrics.voice.utils.call_activity import agent_replies
 from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent, placed
 
@@ -19,6 +26,23 @@ EVENT_QUESTIONS = {
 
 
 class PausesMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant replies in `turns` whose audio has no pause longer than `max_pause_ms` and is not more than `max_pause_percent` silence.",
+        use_when=[
+            "You want to catch replies where the voice agent stops for a long time in the middle of speaking.",
+            "You want to catch replies that are mostly silence instead of speech.",
+        ],
+        avoid_when=[
+            "You want to measure the wait before the agent starts replying, not pauses inside a reply: use response_latency.",
+            "You want to catch audio that drops out mid-word rather than a pause between words: use audio_dropout.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.PROSODY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no assistant reply had an overlong pause or too much silence. 0 means every assistant reply with enough speech to measure had one.",
+    )
+
     event_question = EVENT_QUESTIONS["long_pause"]
     event_speaker = "assistant"
 
@@ -35,6 +59,7 @@ class PausesMetric(BaseDefectMetric):
         max_pause_percent: int = 50,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if max_pause_ms <= 0:
@@ -48,6 +73,7 @@ class PausesMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.max_pause_ms = max_pause_ms
         self.max_pause_percent = max_pause_percent
