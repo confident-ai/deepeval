@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Set
 
 
 class LinkCiError(Exception):
@@ -117,27 +117,33 @@ def exists_on_ref(root: Path, ref: str, path: str) -> bool:
     return True
 
 
-def find_workflows_on_ref_containing(
-    root: Path, ref: str, text: str
-) -> List[str]:
+def read_workflows_on_ref(root: Path, ref: str) -> Dict[str, str]:
     try:
         names = run_git(
             ["ls-tree", "--name-only", f"{ref}:.github/workflows"], root
         )
     except LinkCiError:
-        return []
-    matches = []
+        return {}
+    workflows: Dict[str, str] = {}
     for name in names.splitlines():
         if not name.endswith((".yml", ".yaml")):
             continue
         path = f".github/workflows/{name}"
         try:
-            content = run_git(["show", f"{ref}:{path}"], root)
+            workflows[path] = run_git(["show", f"{ref}:{path}"], root)
         except LinkCiError:
             continue
-        if text in content:
-            matches.append(path)
-    return matches
+    return workflows
+
+
+def find_workflows_on_ref_containing(
+    root: Path, ref: str, text: str
+) -> List[str]:
+    return [
+        path
+        for path, content in read_workflows_on_ref(root, ref).items()
+        if text in content
+    ]
 
 
 def remote_branch_exists(root: Path, branch: str) -> bool:
@@ -146,6 +152,16 @@ def remote_branch_exists(root: Path, branch: str) -> bool:
             ["ls-remote", "--heads", "origin", f"refs/heads/{branch}"], root
         )
     )
+
+
+def list_remote_branches(root: Path) -> Set[str]:
+    heads = run_git(["ls-remote", "--heads", "origin"], root)
+    prefix = "refs/heads/"
+    return {
+        ref[len(prefix) :]
+        for _, _, ref in (line.partition("\t") for line in heads.splitlines())
+        if ref.startswith(prefix)
+    }
 
 
 def find_gh() -> Optional[str]:

@@ -5,13 +5,26 @@ runs `deepeval test run` on every pull request; with `--dataset` or
 on a dataset with a metric collection and compares it to the default
 branch."""
 
+import re
 import shlex
 import shutil
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import Enum
+from functools import partial
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import (
+    Callable,
+    Dict,
+    FrozenSet,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    Union,
+)
 from urllib.parse import urlsplit
 
 import typer
@@ -20,7 +33,13 @@ from rich.markup import escape
 from rich.padding import Padding
 from rich.table import Table
 
-from deepeval.cli.auth.flow import CONFIDENT_PURPLE, prompt_confirm
+from deepeval.cli.auth.flow import (
+    CONFIDENT_PURPLE,
+    AuthFlowError,
+    prompt_confirm,
+    prompt_select,
+    prompt_text,
+)
 from deepeval.cli.link_ci.git import (
     GitHubRepository,
     LinkCiError,
@@ -31,7 +50,9 @@ from deepeval.cli.link_ci.git import (
     find_github_repository,
     find_repository_root,
     find_workflows_on_ref_containing,
+    list_remote_branches,
     login_gh,
+    read_workflows_on_ref,
     remote_branch_exists,
     run_gh,
     run_git,
@@ -82,6 +103,11 @@ TEST_RUN_COMMAND = "deepeval test run"
 EVAL_GATE_ACTION_NAME = EVAL_GATE_ACTION.split("@", 1)[0]
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "::1"})
 GH_INSTALL_URL = "https://cli.github.com"
+RENAMED_SECRET_PREFIX = "DEEPEVAL_"
+RESERVED_SECRET_PREFIX = "GITHUB_"
+SECRET_NAME_PATTERN = re.compile(r"[A-Z_][A-Z0-9_]*")
+REPOSITORY_SECRETS_SCOPE = "secrets"
+ORGANIZATION_SECRETS_SCOPE = "organization-secrets"
 
 DONE = "[rgb(5,245,141)]✓[/rgb(5,245,141)]"
 WARNING = "[bold yellow]⚠[/bold yellow]"
@@ -115,6 +141,28 @@ class EvalGateOptions:
     metric_collection: Optional[str]
 
 
+class ExistingSecretChoice(Enum):
+    RENAME = "rename"
+    KEEP = "keep"
+    OVERWRITE = "overwrite"
+
+
+@dataclass(frozen=True)
+class ExistingSecrets:
+    repository: FrozenSet[str]
+    organization: FrozenSet[str]
+
+    def __contains__(self, name: object) -> bool:
+        return name in self.repository or name in self.organization
+
+
+@dataclass(frozen=True)
+class SecretPlan:
+    sources: Dict[str, str]
+    values: Dict[str, str]
+    missing: List[str]
+
+
 @dataclass(frozen=True)
 class LinkCiPlan:
     root: Path
@@ -123,7 +171,7 @@ class LinkCiPlan:
     heading: str
     summary: List[Tuple[str, str]]
     workflow_path: str
-    workflow: str
+    render_workflow: Callable[[Dict[str, str]], str]
     generated_files: Dict[str, str]
     local_files: List[str]
     secret_names: List[str]
@@ -195,6 +243,30 @@ def _secret_values(
     }
 
 
+def _unchanged_sources(secret_names: List[str]) -> Dict[str, str]:
+    return {name: name for name in secret_names}
+
+
+def _render_workflow(config: WorkflowConfig, sources: Dict[str, str]) -> str:
+    return build_workflow(replace(config, secret_sources=sources))
+
+
+def _render_eval_gate_workflow(
+    config: EvalGateWorkflowConfig, sources: Dict[str, str]
+) -> str:
+    return build_eval_gate_workflow(
+        replace(
+            config,
+            api_key_secret=sources[CONFIDENT_API_KEY_SECRET],
+            secret_sources={
+                name: source
+                for name, source in sources.items()
+                if name != CONFIDENT_API_KEY_SECRET
+            },
+        )
+    )
+
+
 def _uncommitted_files(
     root: Path, cwd: Path, default_ref: str, path: str
 ) -> List[str]:
@@ -248,12 +320,63 @@ def _find_repository(cwd: Path) -> RepositoryContext:
     )
 
 
+def _repository_ref(repository: GitHubRepository) -> str:
+    return f"{repository.host}/{repository.full_name}"
+
+
+def _free_branch_name(root: Path, branch: str) -> str:
+    taken = list_remote_branches(root)
+    suffix = 2
+    while f"{branch}-{suffix}" in taken:
+        suffix += 1
+    return f"{branch}-{suffix}"
+
+
+def _find_open_pull_request(
+    repository: GitHubRepository, branch: str
+) -> Optional[str]:
+    gh = find_authenticated_gh(repository)
+    if gh is None:
+        return None
+    result = run_gh(
+        gh,
+        [
+            "pr",
+            "list",
+            "--repo",
+            _repository_ref(repository),
+            "--head",
+            branch,
+            "--state",
+            "open",
+            "--json",
+            "url",
+            "--jq",
+            ".[].url",
+        ],
+    )
+    if result.returncode != 0:
+        return None
+    urls = result.stdout.split()
+    return urls[0] if urls else None
+
+
 def _assert_branch_available(context: RepositoryContext, branch: str) -> None:
-    if remote_branch_exists(context.root, branch):
+    if not remote_branch_exists(context.root, branch):
+        return
+    alternative = f"--branch {_free_branch_name(context.root, branch)}"
+    pull_request = _find_open_pull_request(context.repository, branch)
+    if pull_request:
         raise LinkCiError(
-            f"The branch {branch} already exists on origin. Merge or delete "
-            "its pull request, or pass another name with --branch."
+            f"The branch {branch} already exists on origin, with the open "
+            f"pull request {pull_request}. Merge or close it, or pass another "
+            f"branch, for example {alternative}."
         )
+    raise LinkCiError(
+        f"The branch {branch} already exists on origin. Delete it if it's "
+        "left over from an earlier run, or pass another branch, for example "
+        f"{alternative}."
+    )
 
 
 def _plan(
@@ -292,17 +415,15 @@ def _plan(
     secret_names = _secret_names(local_keys)
     env, warnings = _forwarded_env()
     command = shlex.join(["deepeval", "test", "run", *test_run_args])
-    workflow = build_workflow(
-        WorkflowConfig(
-            default_branch=default_branch,
-            python_version=detect_python_version(cwd, root),
-            package_manager=detect_package_manager(cwd),
-            test_run_args=test_run_args,
-            secret_names=secret_names,
-            working_directory=_working_directory(cwd, root),
-            env=env,
-            requirements_mention_deepeval=requirements_mention_deepeval(cwd),
-        )
+    config = WorkflowConfig(
+        default_branch=default_branch,
+        python_version=detect_python_version(cwd, root),
+        package_manager=detect_package_manager(cwd),
+        test_run_args=test_run_args,
+        secret_sources=_unchanged_sources(secret_names),
+        working_directory=_working_directory(cwd, root),
+        env=env,
+        requirements_mention_deepeval=requirements_mention_deepeval(cwd),
     )
     return LinkCiPlan(
         root=root,
@@ -320,7 +441,7 @@ def _plan(
             ("Secrets", escape(", ".join(secret_names))),
         ],
         workflow_path=WORKFLOW_PATH,
-        workflow=workflow,
+        render_workflow=partial(_render_workflow, config),
         generated_files={},
         local_files=_uncommitted_files(
             root, cwd, context.default_ref, test_path
@@ -352,22 +473,17 @@ def _plan_eval_gate(
     local_keys = _local_api_keys()
     secret_names = _secret_names(local_keys)
     env, warnings = _forwarded_env()
-    workflow = build_eval_gate_workflow(
-        EvalGateWorkflowConfig(
-            default_branch=default_branch,
-            python_version=detect_python_version(cwd, root),
-            package_manager=detect_package_manager(cwd),
-            base_url=get_base_api_url(),
-            secret_names=[
-                name
-                for name in secret_names
-                if name != CONFIDENT_API_KEY_SECRET
-            ],
-            working_directory=_working_directory(cwd, root),
-            env=env,
-            dataset_alias=options.dataset_alias,
-            dataset_version=options.dataset_version,
-        )
+    config = EvalGateWorkflowConfig(
+        default_branch=default_branch,
+        python_version=detect_python_version(cwd, root),
+        package_manager=detect_package_manager(cwd),
+        base_url=get_base_api_url(),
+        api_key_secret=CONFIDENT_API_KEY_SECRET,
+        secret_sources={},
+        working_directory=_working_directory(cwd, root),
+        env=env,
+        dataset_alias=options.dataset_alias,
+        dataset_version=options.dataset_version,
     )
     entrypoint_on_default_branch = exists_on_ref(
         root, context.default_ref, EVAL_GATE_ENTRYPOINT_PATH
@@ -407,7 +523,7 @@ def _plan_eval_gate(
             ("Secrets", escape(", ".join(secret_names))),
         ],
         workflow_path=EVAL_GATE_WORKFLOW_PATH,
-        workflow=workflow,
+        render_workflow=partial(_render_eval_gate_workflow, config),
         generated_files=generated_files,
         local_files=local_files,
         secret_names=secret_names,
@@ -573,30 +689,211 @@ def _register_repository(
     return link
 
 
-def _share_secrets(gh: Optional[str], plan: LinkCiPlan, yes: bool) -> List[str]:
-    if gh is None:
-        return list(plan.secret_names)
-    missing = [
-        name for name in plan.secret_names if name not in plan.secret_values
+def _list_secret_names(
+    gh: str, repository: GitHubRepository, scope: str
+) -> Optional[FrozenSet[str]]:
+    args = [
+        "api",
+        f"repos/{repository.full_name}/actions/{scope}",
+        "--paginate",
+        "--jq",
+        ".secrets[].name",
     ]
-    if not plan.secret_values:
-        return missing
-    if not _confirm(
+    if repository.host != "github.com":
+        args += ["--hostname", repository.host]
+    result = run_gh(gh, args)
+    if result.returncode != 0:
+        return None
+    return frozenset(
+        line.strip().upper() for line in result.stdout.splitlines() if line
+    )
+
+
+def _find_existing_secrets(
+    gh: str, repository: GitHubRepository
+) -> Optional[ExistingSecrets]:
+    repository_secrets = _list_secret_names(
+        gh, repository, REPOSITORY_SECRETS_SCOPE
+    )
+    if repository_secrets is None:
+        return None
+    organization_secrets = _list_secret_names(
+        gh, repository, ORGANIZATION_SECRETS_SCOPE
+    )
+    return ExistingSecrets(
+        repository=repository_secrets,
+        organization=organization_secrets or frozenset(),
+    )
+
+
+def _workflows_using_secret(workflows: Dict[str, str], name: str) -> List[str]:
+    secret = re.escape(name)
+    pattern = re.compile(
+        rf"secrets\s*(?:\.\s*{secret}\b|\[\s*['\"]{secret}['\"]\s*\])",
+        re.IGNORECASE,
+    )
+    return [
+        path for path, content in workflows.items() if pattern.search(content)
+    ]
+
+
+def _describe_existing_secret(
+    repository: GitHubRepository,
+    existing: ExistingSecrets,
+    name: str,
+    used_by: List[str],
+) -> str:
+    where = (
+        f"a secret of {repository.full_name}"
+        if name in existing.repository
+        else f"an organization secret available to {repository.full_name}"
+    )
+    usage = f", used by {_join(used_by)}" if used_by else ""
+    return f"{name} is already {where}{usage}."
+
+
+def _choose_for_existing_secret(
+    description: str, existing: ExistingSecrets, name: str
+) -> ExistingSecretChoice:
+    keep = "Keep the existing secret"
+    if name == CONFIDENT_API_KEY_SECRET:
+        keep += " (only if it's this project's API key)"
+    overwrite = (
+        "Overwrite it"
+        if name in existing.repository
+        else "Add yours as a repository secret, which overrides it here"
+    )
+    return prompt_select(
+        f"{description} What should link-ci do with your local {name}?",
+        [
+            ("Save yours under a new name", ExistingSecretChoice.RENAME),
+            (keep, ExistingSecretChoice.KEEP),
+            (overwrite, ExistingSecretChoice.OVERWRITE),
+        ],
+    )
+
+
+def _default_secret_name(name: str, taken: Set[str]) -> str:
+    candidate = f"{RENAMED_SECRET_PREFIX}{name}"
+    suffix = 2
+    while candidate in taken:
+        candidate = f"{RENAMED_SECRET_PREFIX}{name}_{suffix}"
+        suffix += 1
+    return candidate
+
+
+def _secret_name_problem(name: str, taken: Set[str]) -> Optional[str]:
+    if not SECRET_NAME_PATTERN.fullmatch(name):
+        return (
+            "Secret names can only contain letters, numbers and underscores, "
+            "and can't start with a number."
+        )
+    if name.startswith(RESERVED_SECRET_PREFIX):
+        return f"Secret names can't start with {RESERVED_SECRET_PREFIX}."
+    if name in taken:
+        return f"{name} is already in use. Choose another name."
+    return None
+
+
+def _ask_secret_name(name: str, taken: Set[str]) -> str:
+    default = _default_secret_name(name, taken)
+    while True:
+        candidate = prompt_text(
+            f"Name of the new secret for your {name}", default=default
+        )
+        candidate = candidate.strip().upper()
+        problem = _secret_name_problem(candidate, taken)
+        if problem is None:
+            return candidate
+        console.print(f"{WARNING} {escape(problem)}", soft_wrap=True)
+
+
+def _plan_secrets(gh: Optional[str], plan: LinkCiPlan, yes: bool) -> SecretPlan:
+    names = plan.secret_names
+    unchanged = _unchanged_sources(names)
+    if gh is None:
+        return SecretPlan(sources=unchanged, values={}, missing=list(names))
+    with _status("Checking the repository's secrets..."):
+        existing = _find_existing_secrets(gh, plan.repository)
+    if existing is None:
+        console.print(
+            f"{WARNING} Couldn't check which secrets "
+            f"{escape(plan.repository.full_name)} already has, so link-ci "
+            "leaves them alone.",
+            soft_wrap=True,
+        )
+        return SecretPlan(sources=unchanged, values={}, missing=list(names))
+    missing = [name for name in names if name not in existing]
+    if not plan.secret_values or not _confirm(
         f"Copy your local {_join(list(plan.secret_values))} to the "
         f"repository secrets of {plan.repository.full_name} with gh?",
         yes,
     ):
-        return list(plan.secret_names)
+        return SecretPlan(sources=unchanged, values={}, missing=missing)
+
+    workflows = read_workflows_on_ref(
+        plan.root, f"origin/{plan.default_branch}"
+    )
+    taken = {*existing.repository, *existing.organization, *names}
+    sources = dict(unchanged)
+    values: Dict[str, str] = {}
+    for name, value in plan.secret_values.items():
+        if name not in existing:
+            values[name] = value
+            continue
+        description = _describe_existing_secret(
+            plan.repository,
+            existing,
+            name,
+            _workflows_using_secret(workflows, name),
+        )
+        choice = (
+            ExistingSecretChoice.RENAME
+            if yes
+            else _choose_for_existing_secret(description, existing, name)
+        )
+        if choice is ExistingSecretChoice.KEEP:
+            continue
+        if choice is ExistingSecretChoice.OVERWRITE:
+            values[name] = value
+            continue
+        renamed = (
+            _default_secret_name(name, taken)
+            if yes
+            else _ask_secret_name(name, taken)
+        )
+        taken.add(renamed)
+        sources[name] = renamed
+        values[renamed] = value
+        if yes:
+            console.print(
+                f"{WARNING} {escape(description)} Your local {escape(name)} "
+                f"goes in a new secret, {escape(renamed)}, and the workflow "
+                "reads it from there.",
+                soft_wrap=True,
+            )
+    return SecretPlan(
+        sources=sources,
+        values=values,
+        missing=[name for name in missing if name not in plan.secret_values],
+    )
+
+
+def _apply_secrets(
+    gh: Optional[str], plan: LinkCiPlan, secrets: SecretPlan
+) -> List[str]:
+    if gh is None or not secrets.values:
+        return secrets.missing
     with _status("Setting repository secrets..."):
-        failed = _set_secrets(gh, plan)
-    shared = [name for name in plan.secret_values if name not in failed]
+        failed = _set_secrets(gh, plan.repository, secrets.values)
+    shared = [name for name in secrets.values if name not in failed]
     if shared:
         console.print(
             f"{DONE} Set {escape(_join(shared))} on "
             f"{escape(plan.repository.full_name)}",
             soft_wrap=True,
         )
-    return missing + failed
+    return secrets.missing + failed
 
 
 def _open_pull_request(gh: str, plan: LinkCiPlan, branch: str) -> Optional[str]:
@@ -606,7 +903,7 @@ def _open_pull_request(gh: str, plan: LinkCiPlan, branch: str) -> Optional[str]:
             "pr",
             "create",
             "--repo",
-            f"{plan.repository.host}/{plan.repository.full_name}",
+            _repository_ref(plan.repository),
             "--base",
             plan.default_branch,
             "--head",
@@ -628,12 +925,15 @@ def _pull_request_label(url: str) -> str:
     return f"pull request #{number}" if number.isdigit() else "pull request"
 
 
-def _set_secrets(gh: str, plan: LinkCiPlan) -> List[str]:
-    repository = f"{plan.repository.host}/{plan.repository.full_name}"
+def _set_secrets(
+    gh: str, repository: GitHubRepository, values: Dict[str, str]
+) -> List[str]:
     failed = []
-    for name, value in plan.secret_values.items():
+    for name, value in values.items():
         result = run_gh(
-            gh, ["secret", "set", name, "--repo", repository], input=value
+            gh,
+            ["secret", "set", name, "--repo", _repository_ref(repository)],
+            input=value,
         )
         if result.returncode != 0:
             failed.append(name)
@@ -644,7 +944,9 @@ def _pushed_files(plan: LinkCiPlan, local_files: List[str]) -> List[str]:
     return [plan.workflow_path, *plan.generated_files, *local_files]
 
 
-def _push_branch(plan: LinkCiPlan, branch: str, local_files: List[str]) -> None:
+def _push_branch(
+    plan: LinkCiPlan, branch: str, workflow: str, local_files: List[str]
+) -> None:
     parent = Path(tempfile.mkdtemp(prefix="deepeval-link-ci-"))
     worktree = parent / "worktree"
     created = False
@@ -653,15 +955,14 @@ def _push_branch(plan: LinkCiPlan, branch: str, local_files: List[str]) -> None:
             [
                 "worktree",
                 "add",
-                "-b",
-                branch,
+                "--detach",
                 str(worktree),
                 f"origin/{plan.default_branch}",
             ],
             plan.root,
         )
         created = True
-        generated = {plan.workflow_path: plan.workflow, **plan.generated_files}
+        generated = {plan.workflow_path: workflow, **plan.generated_files}
         for relative, content in generated.items():
             destination = worktree / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -672,14 +973,13 @@ def _push_branch(plan: LinkCiPlan, branch: str, local_files: List[str]) -> None:
             shutil.copy2(plan.root / relative, destination)
         run_git(["add", "--", *_pushed_files(plan, local_files)], worktree)
         run_git(["commit", "-m", plan.commit_message], worktree)
-        run_git(["push", "--set-upstream", "origin", branch], worktree)
+        run_git(["push", "origin", f"HEAD:refs/heads/{branch}"], worktree)
     finally:
         if created:
             try:
                 run_git(
                     ["worktree", "remove", "--force", str(worktree)], plan.root
                 )
-                run_git(["branch", "-D", branch], plan.root)
             except LinkCiError:
                 pass
         shutil.rmtree(parent, ignore_errors=True)
@@ -763,10 +1063,16 @@ def _print_pull_request(
 
 
 def _push_and_open_pull_request(
-    plan: LinkCiPlan, gh: Optional[str], branch: str, local_files: List[str]
+    plan: LinkCiPlan,
+    gh: Optional[str],
+    branch: str,
+    secrets: SecretPlan,
+    local_files: List[str],
 ) -> Optional[str]:
     with _status(f"Pushing {escape(branch)}..."):
-        _push_branch(plan, branch, local_files)
+        _push_branch(
+            plan, branch, plan.render_workflow(secrets.sources), local_files
+        )
     console.print(
         f"{DONE} Pushed {escape(_join(_pushed_files(plan, local_files)))} "
         f"to {escape(branch)}",
@@ -796,9 +1102,10 @@ def _link_unit_tests(
     _print_plan(plan)
     local_files = _confirm_local_files(plan, yes)
     gh = _resolve_gh(plan.repository, yes, required=False)
-    missing_secrets = _share_secrets(gh, plan, yes)
+    secrets = _plan_secrets(gh, plan, yes)
+    missing_secrets = _apply_secrets(gh, plan, secrets)
     pull_request_url = _push_and_open_pull_request(
-        plan, gh, branch, local_files
+        plan, gh, branch, secrets, local_files
     )
     closing = _print_pull_request(
         plan, branch, pull_request_url, missing_secrets
@@ -871,9 +1178,10 @@ def _link_eval_gate(
     plan = _plan_eval_gate(cwd, context, options)
     _print_plan(plan)
     local_files = _confirm_local_files(plan, yes)
-    missing_secrets = _share_secrets(gh, plan, yes)
+    secrets = _plan_secrets(gh, plan, yes)
+    missing_secrets = _apply_secrets(gh, plan, secrets)
     pull_request_url = _push_and_open_pull_request(
-        plan, gh, branch, local_files
+        plan, gh, branch, secrets, local_files
     )
     closing = _print_pull_request(
         plan, branch, pull_request_url, missing_secrets
@@ -943,7 +1251,8 @@ def link_ci_command(
         "--yes",
         "-y",
         help="Answer yes to every prompt: include uncommitted files and set "
-        "repository secrets with gh.",
+        "repository secrets with gh. A secret the repository already has is "
+        "saved under a new name instead of overwritten.",
     ),
     branch: str = typer.Option(
         DEFAULT_BRANCH_NAME,
@@ -971,7 +1280,7 @@ def link_ci_command(
     except LinkCiError as e:
         error_console.print(f"❌ {escape(str(e))}", soft_wrap=True)
         raise typer.Exit(code=1)
-    except typer.Abort:
+    except (typer.Abort, AuthFlowError):
         console.print("\nCancelled. Nothing was pushed.")
         raise typer.Exit(code=1)
 
