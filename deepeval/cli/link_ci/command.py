@@ -36,6 +36,7 @@ from rich.table import Table
 from deepeval.cli.auth.flow import (
     CONFIDENT_PURPLE,
     AuthFlowError,
+    prompt_checkbox,
     prompt_confirm,
     prompt_select,
     prompt_text,
@@ -47,6 +48,7 @@ from deepeval.cli.link_ci.git import (
     find_authenticated_gh,
     find_default_branch,
     find_gh,
+    find_gh_token_variable,
     find_github_repository,
     find_repository_root,
     find_workflows_on_ref_containing,
@@ -206,6 +208,13 @@ def _is_local_url(url: str) -> bool:
     except ValueError:
         return False
     return host is not None and host.lower() in LOCAL_HOSTS
+
+
+def _upload_destination() -> str:
+    url = get_base_api_url()
+    return (
+        "Confident AI's hosted backend" if _is_local_url(url) else escape(url)
+    )
 
 
 def _forwarded_env() -> Tuple[Dict[str, str], List[str]]:
@@ -437,6 +446,7 @@ def _plan(
                 f"every pull request into {escape(default_branch)} and every "
                 f"push to {escape(default_branch)}",
             ),
+            ("Uploads to", _upload_destination()),
             ("Workflow", escape(WORKFLOW_PATH)),
             ("Secrets", escape(", ".join(secret_names))),
         ],
@@ -519,6 +529,7 @@ def _plan_eval_gate(
                 f"every pull request into {escape(default_branch)}, scored "
                 f"against the latest run on {escape(default_branch)}",
             ),
+            ("Uploads to", _upload_destination()),
             ("Workflow", escape(EVAL_GATE_WORKFLOW_PATH)),
             ("Secrets", escape(", ".join(secret_names))),
         ],
@@ -624,6 +635,7 @@ def _resolve_gh(
             soft_wrap=True,
         )
         return None
+    _assert_gh_token_accepted(repository)
     if (
         not yes
         and _is_interactive_terminal()
@@ -687,6 +699,44 @@ def _register_repository(
             f"Confident AI couldn't connect {repository.full_name}: {e}"
         ) from e
     return link
+
+
+def _assert_gh_token_accepted(repository: GitHubRepository) -> None:
+    variable = find_gh_token_variable(repository.host)
+    if variable is None:
+        return
+    raise LinkCiError(
+        f"gh couldn't sign in to {repository.host} with the {variable} in your "
+        "environment, which it uses ahead of your own login. deepeval also "
+        "loads the .env files in this directory, so it may come from one. "
+        f"Unset or replace {variable}, then run this again."
+    )
+
+
+def _choose_secrets(plan: LinkCiPlan, yes: bool) -> LinkCiPlan:
+    judge_keys = [
+        name for name in plan.secret_values if name != CONFIDENT_API_KEY_SECRET
+    ]
+    if yes or len(judge_keys) <= 1:
+        return plan
+    chosen = prompt_checkbox(
+        "Which of your local keys does CI need? The workflow gets "
+        f"{CONFIDENT_API_KEY_SECRET} and the ones you pick.",
+        [(name, name) for name in judge_keys],
+        min_selections=0,
+    )
+    left_out = set(judge_keys) - set(chosen)
+    return replace(
+        plan,
+        secret_names=[
+            name for name in plan.secret_names if name not in left_out
+        ],
+        secret_values={
+            name: value
+            for name, value in plan.secret_values.items()
+            if name not in left_out
+        },
+    )
 
 
 def _list_secret_names(
@@ -1100,8 +1150,9 @@ def _link_unit_tests(
         return
 
     _print_plan(plan)
-    local_files = _confirm_local_files(plan, yes)
     gh = _resolve_gh(plan.repository, yes, required=False)
+    local_files = _confirm_local_files(plan, yes)
+    plan = _choose_secrets(plan, yes)
     secrets = _plan_secrets(gh, plan, yes)
     missing_secrets = _apply_secrets(gh, plan, secrets)
     pull_request_url = _push_and_open_pull_request(
@@ -1187,6 +1238,7 @@ def _link_eval_gate(
     plan = _plan_eval_gate(cwd, context, options)
     _print_plan(plan)
     local_files = _confirm_local_files(plan, yes)
+    plan = _choose_secrets(plan, yes)
     secrets = _plan_secrets(gh, plan, yes)
     link = _connect_repository(context, repository_id, options)
     missing_secrets = _apply_secrets(gh, plan, secrets)
@@ -1260,9 +1312,10 @@ def link_ci_command(
         False,
         "--yes",
         "-y",
-        help="Answer yes to every prompt: include uncommitted files and set "
-        "repository secrets with gh. A secret the repository already has is "
-        "saved under a new name instead of overwritten.",
+        help="Answer yes to every prompt: include uncommitted files and copy "
+        "every local API key to the repository secrets with gh. A secret the "
+        "repository already has is saved under a new name instead of "
+        "overwritten.",
     ),
     branch: str = typer.Option(
         DEFAULT_BRANCH_NAME,
