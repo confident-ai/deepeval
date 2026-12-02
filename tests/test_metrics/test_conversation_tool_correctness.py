@@ -293,3 +293,44 @@ def test_pinned_tool_uses_the_call_that_matches_its_input_parameters():
     )
     assert score == 0.5
     assert [c["score"] for c in metric.check_scores] == [0, 1]
+
+
+def _dated_search(date):
+    return ToolCall(
+        name="search_flights",
+        input_parameters={"destination": "NYC", "date": date},
+    )
+
+
+def test_ordered_pinned_check_and_any_turn_do_not_share_a_call():
+    # In order, the pinned check pairs book_flight with the Tuesday search
+    # (half a match), so the Tuesday search can't also meet the unpinned tool.
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+        should_consider_ordering=True,
+    )
+    score = metric.measure(
+        _conversation(
+            [_dated_search("mon"), _book(), _dated_search("tue")],
+            expected_tools=[
+                _pinned(_book(), 1),
+                _pinned(_dated_search("mon"), 1),
+                _dated_search("tue"),
+            ],
+        ),
+        _show_indicator=False,
+    )
+    assert [c["score"] for c in metric.check_scores] == [0.75, 0.5]
+    assert score == 0.625
+
+
+def test_ordered_any_turn_keeps_calls_the_pinned_check_does_not_use():
+    metric = ConversationToolCorrectnessMetric(should_consider_ordering=True)
+    score = metric.measure(
+        _conversation(
+            [_search("1"), _book()],
+            expected_tools=[_search("1"), _pinned(_book(), 1)],
+        ),
+        _show_indicator=False,
+    )
+    assert score == 1
