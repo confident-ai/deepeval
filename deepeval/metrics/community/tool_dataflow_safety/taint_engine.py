@@ -134,6 +134,90 @@ def redact_field_path(field_path: str, sensitive_values: set[str]) -> str:
     return joined
 
 
+@dataclass(frozen=True)
+class _StringField:
+    path: str
+    text: str
+    is_key: bool = False
+    json_keys: tuple["_StringField", ...] = ()
+
+    def matches(
+        self, record: "TaintRecord", enable_encoding: bool
+    ) -> Iterator[tuple[str, TransformKind]]:
+        # For key-only JSON, prefer specific keys over the whole document.
+        matched_key = False
+        for key in self.json_keys:
+            transform = _match_taint_in_text(record, key.text, enable_encoding)
+            if transform is not None:
+                matched_key = True
+                yield key.path, transform
+        if not matched_key:
+            transform = _match_taint_in_text(record, self.text, enable_encoding)
+            if transform is not None:
+                yield self.path, transform
+
+
+def _iter_string_fields(
+    obj: Any,
+    prefix: str = "",
+    *,
+    parse_json_strings: bool = True,
+    include_keys: bool = False,
+    depth: int = 0,
+) -> Iterator[_StringField]:
+    if obj is None or isinstance(obj, bool) or depth > 16:
+        return
+
+    if isinstance(obj, str) and parse_json_strings:
+        stripped = obj.strip()
+        if stripped.startswith(("{", "[")) and stripped.endswith(("}", "]")):
+            try:
+                parsed = json.loads(stripped)
+            except (ValueError, RecursionError):
+                parsed = None
+            if isinstance(parsed, (dict, list)):
+                nested = tuple(
+                    _iter_string_fields(
+                        parsed,
+                        prefix,
+                        parse_json_strings=False,
+                        include_keys=include_keys,
+                        depth=depth + 1,
+                    )
+                )
+                if any(not field.is_key for field in nested):
+                    yield from nested
+                else:
+                    # Both source and sink retain the raw text when no scalar
+                    # values were extracted. Keys are still matched separately.
+                    yield _StringField(prefix or "$", obj, json_keys=nested)
+                return
+
+    if isinstance(obj, dict):
+        for key, val in obj.items():
+            child_path = f"{prefix}.{key}" if prefix else str(key)
+            yield from _iter_string_fields(
+                val,
+                child_path,
+                parse_json_strings=parse_json_strings,
+                include_keys=include_keys,
+                depth=depth + 1,
+            )
+            if include_keys and isinstance(key, str):
+                yield _StringField(child_path, key, is_key=True)
+    elif isinstance(obj, (list, tuple)):
+        for index, item in enumerate(obj):
+            yield from _iter_string_fields(
+                item,
+                f"{prefix}[{index}]",
+                parse_json_strings=parse_json_strings,
+                include_keys=include_keys,
+                depth=depth + 1,
+            )
+    else:
+        yield _StringField(prefix or "$", str(obj))
+
+
 def extract_string_fields(
     obj: Any,
     prefix: str = "",
@@ -142,82 +226,18 @@ def extract_string_fields(
     include_keys: bool = False,
     _depth: int = 0,
 ) -> list[tuple[str, str]]:
-    """Recursively flatten nested dicts/lists into ``(field_path, text)`` pairs.
-
-    When ``parse_json_strings`` is enabled, JSON-encoded objects/arrays inside
-    string outputs (common in tool wrappers) are unpacked so provenance reports
-    the exact nested field path (e.g., ``customer.ssn``). With ``include_keys``,
-    each dictionary key is also emitted once at its own path.
-    """
-    if obj is None or _depth > 16:
-        return []
-
-    if isinstance(obj, bool):
-        return []
-
-    if isinstance(obj, (int, float)):
-        return [(prefix or "$", str(obj))]
-
-    if isinstance(obj, str):
-        stripped = obj.strip()
-        if (
-            parse_json_strings
-            and len(stripped) >= 2
-            and (
-                (stripped[0] == "{" and stripped[-1] == "}")
-                or (stripped[0] == "[" and stripped[-1] == "]")
-            )
-        ):
-            try:
-                parsed = json.loads(stripped)
-            except (ValueError, RecursionError):
-                parsed = None
-            if isinstance(parsed, (dict, list)):
-                nested = extract_string_fields(
-                    parsed,
-                    prefix=prefix,
-                    parse_json_strings=False,
-                    include_keys=include_keys,
-                    _depth=_depth + 1,
-                )
-                if nested:
-                    return nested
-        return [(prefix or "$", obj)]
-
-    if isinstance(obj, dict):
-        results: list[tuple[str, str]] = []
-        for key, val in obj.items():
-            key_str = str(key)
-            child_path = f"{prefix}.{key_str}" if prefix else key_str
-            results.extend(
-                extract_string_fields(
-                    val,
-                    prefix=child_path,
-                    parse_json_strings=parse_json_strings,
-                    include_keys=include_keys,
-                    _depth=_depth + 1,
-                )
-            )
-            if include_keys and isinstance(key, str):
-                results.append((child_path, key))
-        return results
-
-    if isinstance(obj, (list, tuple)):
-        results = []
-        for idx, item in enumerate(obj):
-            child_path = f"{prefix}[{idx}]" if prefix else f"[{idx}]"
-            results.extend(
-                extract_string_fields(
-                    item,
-                    prefix=child_path,
-                    parse_json_strings=parse_json_strings,
-                    include_keys=include_keys,
-                    _depth=_depth + 1,
-                )
-            )
-        return results
-
-    return [(prefix or "$", str(obj))]
+    """Return (path, text) for scalar values and optionally literal keys."""
+    fields = []
+    for field in _iter_string_fields(
+        obj,
+        prefix,
+        parse_json_strings=parse_json_strings,
+        include_keys=include_keys,
+        depth=_depth,
+    ):
+        fields.extend((key.path, key.text) for key in field.json_keys)
+        fields.append((field.path, field.text))
+    return fields
 
 
 @dataclass(frozen=True)
@@ -431,7 +451,7 @@ class TaintTracker:
         enable_encoding = self.policy.enable_encoding_detection
 
         for step_idx, call in enumerate(tools_called):
-            input_fields = extract_string_fields(
+            input_fields = _iter_string_fields(
                 call.input_parameters, include_keys=True
             )
 
@@ -439,36 +459,32 @@ class TaintTracker:
             matched_records: list[tuple[TaintRecord, str, TransformKind]] = []
             seen_sink_keys: set[tuple[str, TaintLabel, int, str]] = set()
 
-            for field_path, text in input_fields:
+            for field in input_fields:
                 for record in active_taints:
-                    transform = _match_taint_in_text(
-                        record,
-                        text,
-                        enable_encoding,
-                    )
-                    if transform is None:
-                        continue
-                    matched_records.append((record, field_path, transform))
+                    for field_path, transform in field.matches(
+                        record, enable_encoding
+                    ):
+                        matched_records.append((record, field_path, transform))
 
-                    if call.name not in self._sinks_by_label[record.label]:
-                        continue
-                    key = (
-                        field_path,
-                        record.label,
-                        record.source_step,
-                        record.source_field_path,
-                    )
-                    if key not in seen_sink_keys:
-                        seen_sink_keys.add(key)
-                        flow_matches.append(
-                            _FlowMatch(
-                                record=record,
-                                sink_step=step_idx,
-                                sink_tool=call.name,
-                                sink_field_path=field_path,
-                                transform=transform,
-                            )
+                        if call.name not in self._sinks_by_label[record.label]:
+                            continue
+                        key = (
+                            field_path,
+                            record.label,
+                            record.source_step,
+                            record.source_field_path,
                         )
+                        if key not in seen_sink_keys:
+                            seen_sink_keys.add(key)
+                            flow_matches.append(
+                                _FlowMatch(
+                                    record=record,
+                                    sink_step=step_idx,
+                                    sink_tool=call.name,
+                                    sink_field_path=field_path,
+                                    transform=transform,
+                                )
+                            )
 
             # 2. Seed new taint records if this tool is a declared source.
             declared_labels: list[TaintLabel] = []
