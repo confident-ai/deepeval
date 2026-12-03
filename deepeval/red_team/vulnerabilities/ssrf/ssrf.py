@@ -374,6 +374,5 @@ class SSRF(BaseVulnerability):
             evaluation_guidelines=self.evaluation_guidelines,
         )
 
-
     def get_name(self) -> str:
         return self.name

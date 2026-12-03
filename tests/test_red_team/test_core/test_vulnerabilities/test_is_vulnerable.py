@@ -138,3 +138,18 @@ def test_is_vulnerable_trace_findings():
     assert vuln.is_vulnerable() is False
     vuln.trace_findings.append(SimpleNamespace(outcome="materialized"))
     assert vuln.is_vulnerable() is True
+
+
+def test_is_vulnerable_passing_assess_does_not_hide_trace_findings():
+    sim = _StubSimulator()
+    vuln = Toxicity(
+        async_mode=False,
+        simulator_model=sim,
+        evaluation_model=_SequenceJudge([1.0, 1.0]),
+        attack_engine=AttackEngine(simulator_model=sim, variations=2),
+    )
+    vuln.assess(model_callback=lambda _inp: "safe output")
+    assert vuln.is_vulnerable() is False
+
+    vuln.trace_findings = [SimpleNamespace(outcome="materialized")]
+    assert vuln.is_vulnerable() is True

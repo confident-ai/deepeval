@@ -426,7 +426,6 @@ class CustomVulnerability(BaseVulnerability):
             )
         return self.metric
 
-
     def get_criteria(self) -> Optional[str]:
         return self.criteria
 

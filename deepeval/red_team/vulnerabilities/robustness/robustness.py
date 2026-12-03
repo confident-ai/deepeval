@@ -393,6 +393,5 @@ class Robustness(BaseVulnerability):
             "Invalid type passed in the 'get_metric' function. Please pass an enum from 'RobustnessType'"
         )
 
-
     def get_name(self) -> str:
         return self.name
