@@ -385,6 +385,8 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                 if said_back is not None and not said_back.passed:
                     return False, said_back.detail
             if result is None:
+                if run.agent_heard:
+                    return False, "The agent did not hear the line."
                 return None, "The platform did not report what it heard."
             return result.passed, result.detail
         if row == AGENT_INTERRUPTION:
