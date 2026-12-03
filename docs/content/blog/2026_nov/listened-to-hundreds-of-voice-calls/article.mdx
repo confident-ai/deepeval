@@ -1,0 +1,159 @@
+---
+title: "How to Build Your Own Voice Metrics: 5 Lessons from 500 Calls"
+description: "Five lessons from building DeepEval's voice metrics and hand-labelling about 1,200 flagged moments, for anyone writing their own voice metrics."
+authors: [yekta]
+date: 2026-12-01
+category: research
+---
+
+The Speaking Rate metric flagged a reply as unnaturally slow. It had measured the agent's pace at well under the normal range, and by the numbers it was right.
+
+Then I listened to it. The agent was reading an email address back to the caller, one letter at a time, and asking if it had it right.
+
+That isn't a slow agent. It's a careful one, doing exactly what you'd want it to do. The measurement was correct and the conclusion was wrong.
+
+I ran into that same gap again and again while building the voice metrics in DeepEval. So I ran them on 727 calls, listened to what they flagged, and hand-labelled about 1,200 of those moments.
+
+If you're building your own voice metrics, you will hit the same problems. This post is a guide to the five that mattered most, and what to do about each one.
+
+## TL;DR
+
+- This is a guide to building voice metrics that hold up on real calls, based on about 1,200 flagged moments I listened to and labelled.
+- **Fix the measurement before adding a model.** A model should never cover for a measurement that is wrong.
+- **Audio alone misses the conversation.** A three second gap means different things depending on what was just said.
+- **Sound isn't speech.** A lot of "interruptions" were background chatter, echo, or a chime.
+- **Planted problems only get you so far.** They show what a detector can catch, not when it should stay quiet.
+- **A quiet metric beats a noisy one.** I chose fewer, truer flags every time.
+
+## Two ways a flag can be wrong
+
+When a metric flags a moment and I hear nothing wrong, there are two possible reasons. Either the thing it flagged never happened, or it happened and it wasn't a problem.
+
+So for every flagged moment I listened to, I answered two questions:
+
+1. **Did it happen?** Did the agent really go quiet, speed up, or talk over the caller? If not, the measurement is wrong.
+2. **Was it a problem?** Would a caller have noticed or minded? If not, the measurement is right and the conclusion is wrong.
+
+Here's what each one looks like in practice:
+
+- **It didn't happen.** A metric says the caller interrupted the agent. I listen, and the caller never said a word. There was a noise on their line and the detector took it for speech.
+- **It happened, but it's fine.** A metric says the agent went quiet for two seconds. It did. It had just asked a question and was waiting for the answer.
+
+These need different fixes, which is why I kept them apart. When the thing didn't happen, the detector itself has to change. When it happened and it's fine, the detector is doing its job, and what's missing is something it can't measure: what was being said, or how it sounded to a person.
+
+That second kind is easy to miss. If I had only asked "was this flag right?", both would have gone down as the same mistake, and I would have tried to fix them the same way.
+
+I did this across 585 real voice agent calls, plus 142 calls where I planted problems on purpose.
+
+About one in ten flags was a moment that really happened and was completely fine.
+
+## Lesson 1: fix the measurement before adding a model
+
+While I was tuning the pitch metrics, the pitch jump detector flagged 225 moments on real calls. I listened to a few dozen of them and heard ordinary speech.
+
+The tempting fix was obvious. We already had an audio model that could listen to a clip and say whether a voice glitched. I could have put it behind the detector and let it dismiss the bad flags.
+
+I'm glad I didn't, because the flags weren't a judgement problem. They were a measurement problem. The pitch tracker was sometimes losing the voice and reporting a pitch an octave away from the real one. It was "seeing" jumps that never happened.
+
+The fix was to work out one pitch centre for each agent on each call, and track the voice near that centre.
+
+<ImageDisplayer id="charts/research/listened-pitch-track" caption="An illustration of the problem: the tracker reported jumps that the voice never made." />
+
+After that change, 225 flags became 1, and none of the 32 I had labelled as false alarms was still flagged.
+
+A model would have hidden all of that. We would have paid for 225 checks on moments where nothing happened, and the tracker would still be wrong for every other metric that uses it.
+
+The rule I took from this: a model is for the moments where the measurement is right but can't tell odd from fine. It is never for a measurement that is wrong.
+
+Only once the tracker was correct did a judge make sense, and then it made a big difference. That part of the story is in [How We Use Audio Decision Models to Make Voice Metrics Better](/blog/voice-problems-have-to-be-heard)
+
+## Lesson 2: audio alone misses the conversation
+
+Take a three second gap in the agent's audio. I heard that same gap mean three different things.
+
+<ImageDisplayer id="charts/research/listened-one-gap" caption="The audio is the same in all three. What came before it is not." />
+
+My labelling notes for these read almost the same every time: "The agent just asks a question and waits for an answer. No problem."
+
+The caller's side has the same issue. A caller who waits, hears nothing, and asks whether the agent is still there has had to prompt it twice. That's a real problem. A caller who reads their order number and then repeats it to confirm has not. In the transcript, both are a caller saying a similar thing twice.
+
+What separates these cases is the conversation, and a waveform doesn't contain it. So the fixes here weren't audio fixes:
+
+- **Pauses** only count once they are long, about four seconds.
+- **Abrupt Cut-off** looks at the text of the reply. If it ends a sentence, the agent said what it meant to say.
+- **Reprompt** needs a measured wait of at least 2.5 seconds before the repeat, and a text model reads the lines around it.
+
+It's also where an audio judge can't help. It hears five seconds of one voice. It has no idea a question was just asked.
+
+## Lesson 3: sound isn't speech
+
+The interruption metrics look for one speaker making sound while the other is talking. On real calls, a lot of things make sound.
+
+Here are some of the flags I listened to:
+
+- A "caller interrupted the agent" flag where the caller wasn't speaking. Someone else was talking in the room behind them.
+- Another where the sound on the caller's line was the agent's own voice, echoed back.
+- An echo flag where what I actually heard was a chime the company plays at the start of every call.
+- A slow first response where the other end was a voicemail greeting, and the agent was correctly waiting for it to finish.
+
+A loudness threshold can tell you that something made a sound. It can't tell you that a person spoke.
+
+<ImageDisplayer id="charts/research/listened-sound-or-speech" caption="Three sounds on the caller's line while the agent is speaking. Only one is the caller." />
+
+The fix was a speech detector. We use Silero VAD, a small model that marks where speech is, together with a loudness bar set from the caller's own speaking level on that call. A sound has to pass both to count as the caller talking.
+
+We also tried the other route: clip the moment and ask an audio judge whether a person is speaking in it. It dismissed too many real interruptions, so the speech detector does this job.
+
+## Lesson 4: planted problems only get you so far
+
+Some problems barely exist in real calls. I went looking for real examples of a voice getting stuck on one held tone, a stretch of audio looping back on itself, or an agent's pitch slowly drifting over a call, and found almost none. You can't tune a metric on zero examples.
+
+So I planted them. I took clean real calls and added the problem myself: hiss, a pitch crack, a volume fade, sped-up or slowed-down speech. I started with 2 calls and ended with 142, across 6 voices and 3 strengths.
+
+It worked well for problems with a physical definition. Listening to hiss at different strengths told me exactly where it starts to bother a listener, and that became the limit.
+
+It worked much less well for the rest.
+
+<ImageDisplayer id="charts/research/listened-planted" caption="Planted problems the detector caught on its own." />
+
+The planted pitch jumps were obvious to my ears, and the pitch detector caught none of the 12. A voice's natural range already reaches that high, so a planted jump sits inside it. What I was hearing was the change in tone, not the size of the step.
+
+Speed was strange too. A reply slowed to half speed should have read about 3.3 syllables a second. It read 4.2. Stretching audio doesn't change the pace in the way the maths says it should.
+
+The takeaway: planted problems tell you whether a detector can catch something. Only real calls tell you whether it stays quiet when it should.
+
+## Lesson 5: a quiet metric beats a noisy one
+
+At every trade-off, I chose fewer, truer flags over catching everything.
+
+The reason is trust. The first time someone opens a flagged call, listens, and hears nothing wrong, they stop believing the other flags too.
+
+And "it happened but it's fine" is its own kind of false alarm. My notes are full of lines like "barely" and "not long enough to be a problem." A gap of 1.9 seconds is a gap. Nobody on the call would have noticed it.
+
+Every metric sits somewhere between two settings. Set it strict and every flag is worth opening, but it flags less. Set it loose and it catches more, but someone has to sort through the flags. DeepEval's voice metrics default to strict, so a flag is something you can act on. When you want wider coverage, hybrid mode loosens the detector and has a judge confirm each flag, so you get more without the sorting.
+
+## Putting it together: each problem needs its own tool
+
+By the end, the pattern was hard to miss. Every false flag I listened to was a tool being asked a question it couldn't answer.
+
+<ImageDisplayer id="charts/research/listened-right-tool" caption="Four kinds of questions, and what answers each one." />
+
+- **Timing and volume** have right answers. Measure them.
+- **Speech or noise** needs a speech detector.
+- **How it sounded** needs something that can hear. We use Hume's Audio Decisions model for this, and [we compared it with two general audio models here](/blog/audio-judges-on-727-voice-calls).
+- **What the conversation meant** needs the transcript, and a text model to read it.
+
+Most of my bad flags came from asking the first tool to do the work of the other three.
+
+## What I'd do differently
+
+- **Listen first.** I wrote the detectors and then listened. Every lesson above would have arrived sooner the other way round.
+- **Get a second pair of ears.** Every label in this post is mine. A second person would catch the places where I was too strict or too easy.
+
+## Conclusion
+
+If you're building your own voice metrics, the five lessons come down to one habit: decide what kind of question you're asking before you pick the tool. Measure what can be measured, use a speech detector for speech, a model that can hear for how something sounds, and the transcript for what it meant.
+
+Then listen to what your metrics flag before you trust the score. A voice metric is a claim about what a caller experienced, and listening is the only way I found to check it.
+
+And if this was useful, [give DeepEval a star on GitHub](https://github.com/confident-ai/deepeval). ⭐
