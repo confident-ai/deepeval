@@ -197,6 +197,24 @@ async def a_execute_arena_test_cases(
             run_duration=run_duration,
         )
 
+    async def run_tasks(
+        progress: Optional[Progress] = None,
+        pbar_id: Optional[int] = None,
+    ):
+        tasks = []
+        for i, test_case in enumerate(test_cases):
+            task = execute_with_semaphore(
+                func=evaluate_single_test_case,
+                test_case=test_case,
+                progress=progress,
+                pbar_id=pbar_id,
+                index=i,
+            )
+            tasks.append(asyncio.create_task(task))
+            await asyncio.sleep(throttle_value)
+
+        await asyncio.gather(*tasks)
+
     # Create tasks for all test cases
     if show_indicator:
         progress = Progress(
@@ -212,19 +230,9 @@ async def a_execute_arena_test_cases(
                 f"🆚 Comparing {len(test_cases)} contestants concurrently",
                 total=len(test_cases),
             )
-            tasks = []
-            for i, test_case in enumerate(test_cases):
-                task = execute_with_semaphore(
-                    func=evaluate_single_test_case,
-                    test_case=test_case,
-                    progress=progress,
-                    pbar_id=pbar_id,
-                    index=i,
-                )
-                tasks.append(asyncio.create_task(task))
-                await asyncio.sleep(throttle_value)
-
-            await asyncio.gather(*tasks)
+            await run_tasks(progress=progress, pbar_id=pbar_id)
+    else:
+        await run_tasks()
 
     return winners
 
