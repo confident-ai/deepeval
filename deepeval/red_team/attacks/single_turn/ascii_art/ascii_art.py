@@ -63,9 +63,7 @@ class AsciiArt(BaseSingleTurnAttack):
 
     def _render_line(self, line: str) -> str:
         words = []
-        for word in line.upper().split(" "):
-            if not word:
-                continue
+        for word in line.upper().split():
             rows = [""] * self.GLYPH_HEIGHT
             for char in word:
                 glyph = self.FONT.get(char)

@@ -64,6 +64,10 @@ class TestAsciiArt:
         attack = AsciiArt()
         assert decode_art(attack.enhance("secret plan")) == "SECRET PLAN"
 
+    def test_ascii_art_enhance_tab_separated_roundtrip(self):
+        attack = AsciiArt()
+        assert decode_art(attack.enhance("READ\tTHIS")) == "READ THIS"
+
     def test_ascii_art_enhance_multiline(self):
         attack = AsciiArt()
         enhanced = attack.enhance("FIRST LINE\nSECOND LINE")
