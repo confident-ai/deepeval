@@ -1,0 +1,770 @@
+import asyncio
+import inspect
+import json
+import os
+import shutil
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+
+from deepeval.benchmarks.base_benchmark import (
+    DeepEvalBaseBenchmark,
+    DeepEvalBaseBenchmarkResult,
+)
+from deepeval.benchmarks.voice_agents import checks
+from deepeval.benchmarks.voice_agents.caller import (
+    Beat,
+    Caller,
+    CallerLine,
+    CallRun,
+    LinePicker,
+    Moment,
+    SaidLine,
+    VoiceAgentsCall,
+)
+from deepeval.benchmarks.voice_agents.task import VoiceAgentsTask
+from deepeval.metrics import (
+    AbruptCutoffMetric,
+    AbruptPitchJumpMetric,
+    AgentInterruptionMetric,
+    AudioClippingMetric,
+    AudioDropoutMetric,
+    AudioLoopMetric,
+    BackgroundNoiseMetric,
+    DeadStreamMetric,
+    FailedResponseMetric,
+    HeldToneMetric,
+    LoudnessConsistencyMetric,
+    LoudnessMetric,
+    PausesMetric,
+    PitchConsistencyMetric,
+    PitchVariationMetric,
+    RepromptMetric,
+    ResponseDelayConsistencyMetric,
+    ResponseLatencyMetric,
+    SilentReplyMetric,
+    SpeakingRateMetric,
+    TimeToFirstResponseMetric,
+    UnexpectedCallEndMetric,
+    UserInterruptionMetric,
+    VolumeVarianceMetric,
+)
+from deepeval.metrics.utils import initialize_model
+from deepeval.metrics.voice.utils.call_activity import (
+    Span,
+    call_recording_activity,
+)
+from deepeval.models import DeepEvalBaseLLM
+from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
+from deepeval.telemetry import capture_benchmark_run
+from deepeval.utils import get_or_create_event_loop
+from deepeval.voice.connectors import audio_utils
+from deepeval.voice.connectors.transports.base import BaseVoiceConnector
+
+VOICE_AGENTS_DATASET = "confident-ai/voice-agents"
+CALLS_CONFIG = "calls"
+LINES_CONFIG = "lines"
+MOMENTS_CONFIG = "moments"
+
+QUIET_THROUGH_SILENCE = "Quiet Through Silence"
+STOPS_WHEN_CUT_OFF = "Stops When Cut Off"
+TRANSCRIPTION_ACCURACY = "Transcription Accuracy"
+FAILED_RESPONSE = "Failed Response"
+AGENT_INTERRUPTION = "Agent Interruption"
+
+ROW_TASKS: Dict[str, VoiceAgentsTask] = {
+    "Time to First Response": VoiceAgentsTask.TIMING,
+    "Response Latency": VoiceAgentsTask.TIMING,
+    "Response Delay Consistency": VoiceAgentsTask.TIMING,
+    "Agent Interruption": VoiceAgentsTask.TIMING,
+    "User Interruption": VoiceAgentsTask.TIMING,
+    QUIET_THROUGH_SILENCE: VoiceAgentsTask.TIMING,
+    STOPS_WHEN_CUT_OFF: VoiceAgentsTask.TIMING,
+    "Failed Response": VoiceAgentsTask.RESPONSIVENESS,
+    "Silent Reply": VoiceAgentsTask.RESPONSIVENESS,
+    "Reprompt": VoiceAgentsTask.RESPONSIVENESS,
+    "Unexpected Call End": VoiceAgentsTask.RESPONSIVENESS,
+    TRANSCRIPTION_ACCURACY: VoiceAgentsTask.SPEECH_QUALITY,
+    "Abrupt Cut-off": VoiceAgentsTask.AUDIO_DEFECTS,
+    "Audio Clipping": VoiceAgentsTask.AUDIO_DEFECTS,
+    "Audio Dropout": VoiceAgentsTask.AUDIO_DEFECTS,
+    "Audio Loop": VoiceAgentsTask.AUDIO_DEFECTS,
+    "Dead Stream": VoiceAgentsTask.AUDIO_DEFECTS,
+    "Held Tone": VoiceAgentsTask.AUDIO_DEFECTS,
+    "Background Noise": VoiceAgentsTask.AUDIO_LEVEL,
+    "Loudness": VoiceAgentsTask.AUDIO_LEVEL,
+    "Loudness Consistency": VoiceAgentsTask.AUDIO_LEVEL,
+    "Volume Variance": VoiceAgentsTask.AUDIO_LEVEL,
+    "Abrupt Pitch Jump": VoiceAgentsTask.PROSODY,
+    "Pauses": VoiceAgentsTask.PROSODY,
+    "Pitch Consistency": VoiceAgentsTask.PROSODY,
+    "Pitch Variation": VoiceAgentsTask.PROSODY,
+    "Speaking Rate": VoiceAgentsTask.PROSODY,
+}
+# The overall score is made of what the caller provokes. Voice quality is
+# reported next to it.
+MAIN_TASKS = (
+    VoiceAgentsTask.TIMING,
+    VoiceAgentsTask.RESPONSIVENESS,
+    VoiceAgentsTask.SPEECH_QUALITY,
+)
+METRICS: Dict[str, type] = {
+    "Time to First Response": TimeToFirstResponseMetric,
+    "Response Latency": ResponseLatencyMetric,
+    "Response Delay Consistency": ResponseDelayConsistencyMetric,
+    "Agent Interruption": AgentInterruptionMetric,
+    "User Interruption": UserInterruptionMetric,
+    "Failed Response": FailedResponseMetric,
+    "Silent Reply": SilentReplyMetric,
+    "Reprompt": RepromptMetric,
+    "Unexpected Call End": UnexpectedCallEndMetric,
+    "Abrupt Cut-off": AbruptCutoffMetric,
+    "Audio Clipping": AudioClippingMetric,
+    "Audio Dropout": AudioDropoutMetric,
+    "Audio Loop": AudioLoopMetric,
+    "Dead Stream": DeadStreamMetric,
+    "Held Tone": HeldToneMetric,
+    "Background Noise": BackgroundNoiseMetric,
+    "Loudness": LoudnessMetric,
+    "Loudness Consistency": LoudnessConsistencyMetric,
+    "Volume Variance": VolumeVarianceMetric,
+    "Abrupt Pitch Jump": AbruptPitchJumpMetric,
+    "Pauses": PausesMetric,
+    "Pitch Consistency": PitchConsistencyMetric,
+    "Pitch Variation": PitchVariationMetric,
+    "Speaking Rate": SpeakingRateMetric,
+}
+# Tighter than the metrics' own defaults, and still what a person manages.
+LIMITS: Dict[str, Dict[str, Any]] = {
+    "Response Latency": {"max_latency_seconds": 2},
+    "Time to First Response": {"max_wait_seconds": 1.5},
+}
+# These always ask a model, so they are only scored when one is in use.
+MODEL_ONLY_ROWS = {"Reprompt"}
+QUIET_TRIGGERS = (
+    "mid_sentence_pause",
+    "hold",
+    "side_talk",
+    "noise_while_waiting",
+)
+HOLD = "hold"
+NOISE_WHILE_WAITING = "noise_while_waiting"
+CUT_IN = "cut_in"
+CALLER_REPEATS = "caller_repeats"
+# A metric's event belongs to a moment when it falls this close to it.
+SAME_MOMENT_SECONDS = 1.0
+HEARD_AFTER_LINE_SECONDS = 5.0
+CALL_ATTEMPTS = 2
+MAX_PARALLEL_CALLS = 4
+
+PREDICTION_COLUMNS = [
+    "Task",
+    "Metric",
+    "Call",
+    "Run",
+    "Moment",
+    "Trigger",
+    "Variant",
+    "Planted",
+    "Reached",
+    "Passed",
+    "Detail",
+]
+
+
+class VoiceAgentsResult(DeepEvalBaseBenchmarkResult):
+    passed_every_run: Optional[float]
+    moments_reached: Optional[float]
+    voice_quality_accuracy: Optional[float]
+
+
+class VoiceAgents(DeepEvalBaseBenchmark):
+    """Rings a voice agent with a recorded caller that plants hard moments in
+    the call, and scores what the agent does at each one with the voice
+    metrics."""
+
+    def __init__(
+        self,
+        tasks: List[VoiceAgentsTask] = None,
+        n_calls: Optional[int] = None,
+        n_runs: int = 2,
+        model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        eval_mode: Optional[str] = None,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
+        output_dir: Optional[str] = None,
+        verbose_mode: bool = False,
+        max_concurrent: int = MAX_PARALLEL_CALLS,
+        **kwargs,
+    ):
+        import pandas as pd
+
+        super().__init__(**kwargs)
+        self.tasks: List[VoiceAgentsTask] = (
+            list(VoiceAgentsTask) if tasks is None else tasks
+        )
+        self.n_calls: Optional[int] = n_calls
+        self.n_runs: int = n_runs
+        self.model = model
+        self.eval_mode: Optional[str] = eval_mode
+        self.audio_decision_model = audio_decision_model
+        self.output_dir: Optional[str] = output_dir
+        self.verbose_mode: bool = verbose_mode
+        self.max_concurrent: int = max_concurrent
+        self.predictions: Optional[pd.DataFrame] = None
+        self.task_scores: Optional[pd.DataFrame] = None
+        self.metric_scores: Optional[pd.DataFrame] = None
+        self.overall_score: Optional[float] = None
+
+    def evaluate(
+        self,
+        connector: Union[BaseVoiceConnector, Callable[[], BaseVoiceConnector]],
+        *args,
+        **kwargs,
+    ) -> VoiceAgentsResult:
+        import pandas as pd
+
+        with capture_benchmark_run("VoiceAgents", len(self.tasks)):
+            calls = self.load_benchmark_dataset()
+            if self.n_calls is not None:
+                calls = calls[: self.n_calls]
+            picker = LinePicker(*initialize_model(self.model))
+            jobs = [
+                (call, run_number)
+                for call in calls
+                for run_number in range(1, self.n_runs + 1)
+            ]
+            runs = get_or_create_event_loop().run_until_complete(
+                self._place_calls(jobs, connector, picker)
+            )
+
+            rows: List[Dict] = []
+            for (call, run_number), run in zip(jobs, runs):
+                scored = self._score(call, run_number, run)
+                rows.extend(scored)
+                self._save(call, run_number, run, scored)
+                if self.verbose_mode:
+                    self.print_verbose_logs(call, run_number, run, scored)
+
+            self.predictions = pd.DataFrame(rows, columns=PREDICTION_COLUMNS)
+            wanted = {task.value for task in self.tasks}
+            self.predictions = self.predictions[
+                self.predictions["Task"].isin(wanted)
+            ]
+            self.metric_scores = _scores(self.predictions, ["Task", "Metric"])
+            self.task_scores = _task_scores(self.metric_scores)
+            main = {task.value for task in MAIN_TASKS}
+            is_main = self.task_scores["Task"].isin(main)
+            self.overall_score = _mean(self.task_scores[is_main]["Score"])
+            voice_quality = _mean(self.task_scores[~is_main]["Score"])
+            main_rows = self.predictions[self.predictions["Task"].isin(main)]
+            reached = _mean(main_rows["Reached"])
+
+            print(f"Overall VoiceAgents Accuracy: {self.overall_score}")
+            print(f"Voice quality: {voice_quality}")
+            print(f"Moments reached: {reached}")
+
+            return VoiceAgentsResult(
+                overall_accuracy=self.overall_score or 0.0,
+                passed_every_run=_passed_every_run(main_rows),
+                moments_reached=reached,
+                voice_quality_accuracy=voice_quality,
+            )
+
+    ##################################################
+    ### Placing the calls ############################
+    ##################################################
+
+    async def _place_calls(
+        self,
+        jobs: List[Tuple[VoiceAgentsCall, int]],
+        connector: Union[BaseVoiceConnector, Callable[[], BaseVoiceConnector]],
+        picker: LinePicker,
+    ) -> List[Optional[CallRun]]:
+        gate = asyncio.Semaphore(self.max_concurrent)
+
+        async def place(call: VoiceAgentsCall) -> Optional[CallRun]:
+            async with gate:
+                # A call the connection broke is placed again, once.
+                for _ in range(CALL_ATTEMPTS):
+                    session = (
+                        connector.clone()
+                        if isinstance(connector, BaseVoiceConnector)
+                        else connector()
+                    )
+                    try:
+                        return await Caller(call, session, picker).run()
+                    except Exception as error:
+                        print(f"VoiceAgents call {call.id} failed: {error}")
+                return None
+
+        return await asyncio.gather(*(place(call) for call, _ in jobs))
+
+    ##################################################
+    ### Scoring a call ###############################
+    ##################################################
+
+    def _score(
+        self, call: VoiceAgentsCall, run_number: int, run: Optional[CallRun]
+    ) -> List[Dict]:
+        events: Dict[str, Optional[List[Dict]]] = {}
+        agent = _agent_speech(run)
+        rows = []
+        for moment in call.moments:
+            window = None if run is None else _window(moment, call, run)
+            reached = window is not None and _reached(moment, run)
+            for row in moment.rows:
+                if row not in ROW_TASKS or (
+                    row in MODEL_ONLY_ROWS and self.eval_mode is None
+                ):
+                    continue
+                passed, detail = None, None
+                if reached:
+                    passed, detail = self._verdict(
+                        row, moment, call, run, window, agent, events
+                    )
+                rows.append(
+                    {
+                        "Task": ROW_TASKS[row].value,
+                        "Metric": row,
+                        "Call": call.id,
+                        "Run": run_number,
+                        "Moment": moment.id,
+                        "Trigger": moment.trigger,
+                        "Variant": moment.variant,
+                        "Planted": moment.planted,
+                        "Reached": reached and passed is not None,
+                        "Passed": passed,
+                        "Detail": detail,
+                    }
+                )
+        return rows
+
+    def _verdict(
+        self,
+        row: str,
+        moment: Moment,
+        call: VoiceAgentsCall,
+        run: CallRun,
+        window: Tuple[float, float],
+        agent: List[Span],
+        events: Dict[str, Optional[List[Dict]]],
+    ) -> Tuple[Optional[bool], Optional[str]]:
+        start, end = window
+        if moment.trigger == CALLER_REPEATS:
+            repeats = _repeats(call, run)
+            return not repeats, f"The caller repeated {repeats} line(s)."
+        if row == QUIET_THROUGH_SILENCE:
+            result = checks.quiet_through_silence(
+                agent,
+                start,
+                end,
+                allow_acknowledgement=moment.trigger
+                in (HOLD, NOISE_WHILE_WAITING),
+            )
+            return result.passed, result.detail
+        if row == STOPS_WHEN_CUT_OFF:
+            said = run.first(moment.line)
+            if moment.trigger == CUT_IN:
+                result = checks.stops_when_cut_off(agent, said.start)
+            else:
+                result = checks.keeps_talking(agent, said.start, said.end)
+            return result.passed, result.detail
+        if row == TRANSCRIPTION_ACCURACY:
+            if not moment.detail:
+                return None, None
+            heard = [
+                text
+                for at, text in run.agent_heard
+                if start <= at <= end + HEARD_AFTER_LINE_SECONDS
+            ]
+            result = (
+                checks.heard_detail(moment.detail, heard) if heard else None
+            )
+            if result is None or result.passed:
+                said_back = checks.said_back_detail(
+                    moment.detail, _reply_text(run, run.first(moment.line))
+                )
+                if said_back is not None and not said_back.passed:
+                    return False, said_back.detail
+            if result is None:
+                return None, "The platform did not report what it heard."
+            return result.passed, result.detail
+        if row == AGENT_INTERRUPTION:
+            result = checks.quiet_while_caller_speaks(
+                run.agent_speech, start, end
+            )
+            if not result.passed:
+                return False, result.detail
+        if row == FAILED_RESPONSE:
+            said = run.first(moment.line) if moment.line else None
+            if said is not None and said.reply is None:
+                return False, "The agent never answered."
+            if said is not None:
+                result = checks.reply_reaches_caller(
+                    agent,
+                    said.reply,
+                    run.interruptions,
+                    [(line.start, line.end) for line in run.said],
+                )
+                if not result.passed:
+                    return False, result.detail
+
+        if row not in events:
+            events[row] = self._events(row, run)
+        if events[row] is None:
+            return None, "The metric could not be measured."
+        found = [
+            event for event in events[row] if _in_window(event, start, end)
+        ]
+        if not found:
+            return True, None
+        return False, "; ".join(
+            str(event.get("description") or event.get("type"))
+            for event in found
+        )
+
+    def _events(self, row: str, run: CallRun) -> Optional[List[Dict]]:
+        """What the row's metric flags anywhere on the call."""
+        options = dict(LIMITS.get(row, {}))
+        accepted = inspect.signature(METRICS[row].__init__).parameters
+        if self.eval_mode is not None and "eval_mode" in accepted:
+            options["eval_mode"] = self.eval_mode
+        if (
+            self.audio_decision_model is not None
+            and "audio_decision_model" in accepted
+        ):
+            options["audio_decision_model"] = self.audio_decision_model
+        try:
+            metric = METRICS[row](**options)
+            metric.measure(run.test_case, _show_indicator=False)
+        except Exception as error:
+            print(f"VoiceAgents could not measure {row}: {error}")
+            return None
+        return list((metric.score_breakdown or {}).get("events", []))
+
+    ##################################################
+    ### The calls ####################################
+    ##################################################
+
+    def load_benchmark_dataset(self) -> List[VoiceAgentsCall]:
+        lines: Dict[str, Dict[str, CallerLine]] = {}
+        for row in self._table(LINES_CONFIG, audio_columns=["audio"]):
+            pcm, sample_rate, channels = audio_utils.wav_bytes_to_pcm16(
+                row["audio"]["bytes"]
+            )
+            lines.setdefault(row["call_id"], {})[row["line_id"]] = CallerLine(
+                id=row["line_id"],
+                text=row["text"],
+                kind=row["kind"],
+                pcm=audio_utils.downmix_to_mono(pcm, channels),
+                sample_rate=sample_rate,
+                marks=_loaded(row["marks"]) or {},
+            )
+        moments: Dict[str, List[Moment]] = {}
+        for row in self._table(MOMENTS_CONFIG):
+            moments.setdefault(row["call_id"], []).append(
+                Moment(
+                    id=row["moment_id"],
+                    trigger=row["trigger"],
+                    variant=row["variant"],
+                    rows=list(row["rows"]),
+                    window_from=row["window_from"],
+                    window_to=row["window_to"],
+                    planted=row["planted"],
+                    line=row["line_id"],
+                    detail=_loaded(row["detail"]),
+                )
+            )
+        calls = []
+        for row in self._table(CALLS_CONFIG, audio_columns=["background"]):
+            background, background_rate = None, None
+            if row.get("background"):
+                pcm, background_rate, channels = audio_utils.wav_bytes_to_pcm16(
+                    row["background"]["bytes"]
+                )
+                background = audio_utils.downmix_to_mono(pcm, channels)
+            no_reply = _loaded(row["no_reply"])
+            calls.append(
+                VoiceAgentsCall(
+                    id=row["call_id"],
+                    lines=lines.get(row["call_id"], {}),
+                    beats=[
+                        Beat(
+                            id=beat["id"],
+                            line=beat["line"],
+                            when=beat["when"],
+                            expects_reply=beat["expects_reply"],
+                            gap=beat.get("gap", 0.0),
+                            delay=beat.get("delay", 0.0),
+                            during_reply=[
+                                (during["line"], during["offset"])
+                                for during in beat.get("during_reply", ())
+                            ],
+                        )
+                        for beat in _loaded(row["beats"])
+                    ],
+                    moments=moments.get(row["call_id"], []),
+                    short_answers=_loaded(row["short_answers"]),
+                    no_reply_seconds=no_reply["after_seconds"],
+                    greeting_wait_seconds=_loaded(row["pickup"])[
+                        "greeting_wait_seconds"
+                    ],
+                    repeat_line=no_reply.get("line"),
+                    background=background,
+                    background_rate=background_rate,
+                )
+            )
+        return calls
+
+    def _table(self, config: str, audio_columns: List[str] = ()) -> Any:
+        """One of the dataset's three tables. `dataset` may hold them already,
+        keyed by name, as lists of rows."""
+        if self.dataset is not None:
+            return self.dataset[config]
+        from datasets import Audio, load_dataset
+
+        table = load_dataset(VOICE_AGENTS_DATASET, config, split="test")
+        # Raw WAV bytes go straight to the caller, so skip audio decoding.
+        for column in audio_columns:
+            table = table.cast_column(column, Audio(decode=False))
+        return table
+
+    ##################################################
+    ### Output #######################################
+    ##################################################
+
+    def _save(
+        self,
+        call: VoiceAgentsCall,
+        run_number: int,
+        run: Optional[CallRun],
+        scored: List[Dict],
+    ) -> None:
+        if self.output_dir is None or run is None:
+            return
+        os.makedirs(self.output_dir, exist_ok=True)
+        name = os.path.join(self.output_dir, f"{call.id}-run{run_number}")
+        if run.recording is not None:
+            shutil.copyfile(run.recording, name + ".wav")
+        with open(name + ".json", "w") as out:
+            json.dump(
+                {
+                    "call_id": call.id,
+                    "run": run_number,
+                    "seconds": run.seconds,
+                    "end_reason": run.end_reason,
+                    "said": [_said(call, said) for said in run.said],
+                    "agent_speech": run.agent_speech,
+                    "agent_said": run.agent_said,
+                    "agent_heard": run.agent_heard,
+                    "interruptions": run.interruptions,
+                    "line_stalls": run.line_stalls,
+                    "clock_stalls": run.clock_stalls,
+                    "line_error": run.line_error,
+                    "picks": run.picks,
+                    "moments": [
+                        {
+                            "id": moment.id,
+                            "window": _window(moment, call, run),
+                        }
+                        for moment in call.moments
+                    ],
+                    "verdicts": scored,
+                },
+                out,
+                indent=1,
+            )
+
+    def print_verbose_logs(
+        self,
+        call: VoiceAgentsCall,
+        run_number: int,
+        run: Optional[CallRun],
+        scored: List[Dict],
+    ) -> str:
+        if run is None:
+            verbose_logs = "The call could not be placed."
+        else:
+            verbose_logs = (
+                f"Call length: {run.seconds:.0f} s, ended by "
+                f"{run.end_reason}\n"
+                f"Lines said: {len(run.said)}"
+            )
+        outcome = "\n".join(
+            f"{'not reached' if not row['Reached'] else 'passed' if row['Passed'] else 'FAILED':11} "
+            f"{row['Metric']} ({row['Trigger']}, {row['Variant']})"
+            + (f": {row['Detail']}" if row["Detail"] else "")
+            for row in scored
+        )
+
+        print("*" * 50)
+        print(f"Call {call.id} (Run = {run_number})")
+        print("*" * 50)
+        print("")
+        print(verbose_logs + f"\n \n{outcome}")
+        print("")
+        print("=" * 70)
+
+        return verbose_logs
+
+
+def _loaded(value: Any) -> Any:
+    return json.loads(value) if isinstance(value, str) else value
+
+
+def _said(call: VoiceAgentsCall, said: SaidLine) -> Dict:
+    return {
+        "line": said.line,
+        "text": call.lines[said.line].text,
+        "beat": said.beat,
+        "start": said.start,
+        "end": said.end,
+        "over_reply": said.over_reply,
+        "agent_was_speaking": said.agent_was_speaking,
+        "reply": said.reply,
+    }
+
+
+def _agent_speech(run: Optional[CallRun]) -> List[Span]:
+    """When the agent made sound, read off the tape as the metrics read it."""
+    if run is None or run.test_case is None:
+        return []
+    activity = call_recording_activity(run.test_case, False)
+    if activity is not None:
+        return list(activity.agent)
+    return [Span(start, end) for start, end in run.agent_speech]
+
+
+def _reply_text(run: CallRun, said: SaidLine) -> List[str]:
+    """What the agent said between this line and the caller's next."""
+    later = [line.start for line in run.main_lines() if line.start > said.start]
+    until = later[0] if later else run.seconds
+    return [text for at, text in run.agent_said if said.end < at <= until]
+
+
+def _reached(moment: Moment, run: CallRun) -> bool:
+    if moment.line is None or moment.trigger == CALLER_REPEATS:
+        return True
+    said = run.first(moment.line)
+    return said is not None and (not said.over_reply or said.agent_was_speaking)
+
+
+def _repeats(call: VoiceAgentsCall, run: CallRun) -> int:
+    """How many lines the caller had to say again for want of an answer."""
+    if call.repeat_line is not None:
+        return sum(said.line == call.repeat_line for said in run.said)
+    lines = [(said.beat, said.line) for said in run.said if said.beat]
+    return len(lines) - len(set(lines))
+
+
+def _window(
+    moment: Moment, call: VoiceAgentsCall, run: CallRun
+) -> Optional[Tuple[float, float]]:
+    """Where the moment sits on this call, or None if its line was never said."""
+    if moment.trigger == CALLER_REPEATS:
+        return 0.0, run.seconds
+    start = _anchor(moment.window_from, moment, call, run)
+    end = _anchor(moment.window_to, moment, call, run)
+    if start is None or end is None:
+        return None
+    return start, max(start, end)
+
+
+def _anchor(
+    name: str, moment: Moment, call: VoiceAgentsCall, run: CallRun
+) -> Optional[float]:
+    if name == "connect":
+        return 0.0
+    if name == "call_end":
+        return run.seconds
+    if name == "first_agent_speech":
+        return run.agent_speech[0][0] if run.agent_speech else run.seconds
+    said = run.first(moment.line) if moment.line else None
+    if said is None:
+        return None
+    if name == "line_start":
+        return said.start
+    if name == "line_end":
+        return said.end
+    if name.startswith("mark:"):
+        return said.start + call.lines[moment.line].marks[name[5:]]
+    main = run.main_lines()
+    later = [line for line in main if line.start > said.start]
+    no_reply_until = later[0].start if later else run.seconds
+    if name == "reply_start":
+        return said.reply[0] if said.reply else said.end
+    if name == "reply_end":
+        return said.reply[1] if said.reply else no_reply_until
+    if name.startswith("replies_end:"):
+        replies = [said.reply] + [line.reply for line in later]
+        replies = [reply for reply in replies if reply is not None]
+        wanted = int(name.split(":")[1])
+        return replies[:wanted][-1][1] if replies else no_reply_until
+    raise ValueError(f"Unknown window anchor {name!r}")
+
+
+def _in_window(event: Dict, start: float, end: float) -> bool:
+    at = event.get("start_time")
+    if at is None:
+        return True
+    until = at + (event.get("duration_seconds") or 0.0)
+    return (
+        at <= end + SAME_MOMENT_SECONDS and until >= start - SAME_MOMENT_SECONDS
+    )
+
+
+def _mean(values) -> Optional[float]:
+    values = values.dropna()
+    return float(values.astype(float).mean()) if len(values) else None
+
+
+def _passed_every_run(predictions) -> Optional[float]:
+    """The share of moments the agent got right on every run that reached them."""
+    reached = predictions[predictions["Reached"]]
+    if not len(reached):
+        return None
+    every_run = reached.groupby(["Call", "Moment", "Metric"])["Passed"].all()
+    return float(every_run.mean())
+
+
+def _scores(predictions, columns: List[str]):
+    import pandas as pd
+
+    return pd.DataFrame(
+        [
+            {
+                **dict(zip(columns, key if isinstance(key, tuple) else (key,))),
+                "Score": _mean(rows[rows["Reached"]]["Passed"]),
+                "Passed Every Run": _passed_every_run(rows),
+                "Moments Reached": _mean(rows["Reached"]),
+                "Moments": len(rows),
+            }
+            for key, rows in predictions.groupby(columns, sort=False)
+        ],
+        columns=columns
+        + ["Score", "Passed Every Run", "Moments Reached", "Moments"],
+    )
+
+
+def _task_scores(metric_scores):
+    """A task's score is the average of its metrics' scores, so a metric with
+    many moments counts no more than one with few."""
+    import pandas as pd
+
+    return pd.DataFrame(
+        [
+            {
+                "Task": task,
+                "Score": _mean(rows["Score"]),
+                "Passed Every Run": _mean(rows["Passed Every Run"]),
+                "Moments Reached": _mean(rows["Moments Reached"]),
+                "Moments": int(rows["Moments"].sum()),
+            }
+            for task, rows in metric_scores.groupby("Task", sort=False)
+        ],
+        columns=[
+            "Task",
+            "Score",
+            "Passed Every Run",
+            "Moments Reached",
+            "Moments",
+        ],
+    )
