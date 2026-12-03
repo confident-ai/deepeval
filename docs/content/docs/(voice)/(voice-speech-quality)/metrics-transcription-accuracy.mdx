@@ -318,6 +318,9 @@ With `use_llm=False`, no judge is used. Each exchange is a line, scored by its w
 | Line passes | At most `max_word_error_percent` of its words misheard, 20% by default |
 | Not counted as errors | Capitals, punctuation, curly or straight apostrophes, the fillers "um", "uh", "er", "ah", "hmm" and "mm", and a phrase of two or more words said twice in a row |
 | Numbers | Number words become digits first, so "one hundred and five" matches "105", "1,000" matches "1000" and "five five five" matches "555" |
+| Spelled out | A run of letters and digits read one by one, with at least 3 single letters, is one word, so "h m a 7 2" matches "hma72". Dotted letters are one word too, so "U.S." matches "US" |
+| Addresses | "@" reads as "at", and a "." between a letter or digit and a letter reads as "dot", so "hma72@gmail.com" matches "h m a 7 2 at gmail dot com" |
+| Joined words | Words that only differ in spacing match, so "home page" and "homepage" have no errors |
 | Left out | A line with under 3 spoken words after the above, such as "Yes, please." If every line is left out, the score is 1 |
 | Heard nearby | With `compare_against="audio"`, a line over the limit is transcribed again with 5 seconds more of its speaker's audio on each side, cut from the full call audio, since turn timestamps are often a few seconds off. Without full call audio, what the same speaker was heard saying in the turns just before and after stands in. If the transcript matches a stretch of that within the limit, the line passes |
 

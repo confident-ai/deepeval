@@ -52,7 +52,7 @@ export const gitConfig = {
 
 /** Community meetups: the /community page and the GitHub issue form. Organizers
  * add this Luma account as a co-host so we can see who registers. */
-export const communityCohostEmail = 'tony@confident-ai.com';
+export const communityCohostEmail = 'kritin@confident-ai.com';
 export const communitySubmitUrl =
   'https://github.com/confident-ai/deepeval/issues/new?template=community-event.yml';
 export const codeOfConductUrl =
