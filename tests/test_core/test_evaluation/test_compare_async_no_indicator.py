@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Optional
 
 from pydantic import BaseModel
@@ -24,10 +25,13 @@ class _StubArenaLLM(DeepEvalBaseLLM):
         return "stub-arena-llm"
 
     def _reply(self, prompt: str, schema: Optional[type[BaseModel]] = None):
-        winner = next(
-            (name for name in FAKE_NAMES if f'"{name}"' in prompt),
-            FAKE_NAMES[0],
-        )
+        winner = FAKE_NAMES[0]
+        marker = '"arena_test_cases": {'
+        if marker in prompt:
+            section = prompt.split(marker, 1)[1]
+            match = re.search(r'"([^"]+)"\s*:', section)
+            if match:
+                winner = match.group(1)
         if schema is not None:
             fields = set(schema.model_fields)
             if "winner" in fields:
