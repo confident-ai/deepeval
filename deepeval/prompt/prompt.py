@@ -810,7 +810,7 @@ class Prompt:
             output_type=output_type or self.output_type,
             output_schema=construct_output_schema(output_schema)
             or construct_output_schema(self.output_schema),
-            tools=tools or self.tools,
+            tools=tools if tools is not None else self.tools,
             branch=branch or self.branch,
         )
         try:
@@ -841,7 +841,7 @@ class Prompt:
             self.model_settings = model_settings or self.model_settings
             self.output_type = output_type or self.output_type
             self.output_schema = output_schema or self.output_schema
-            self.tools = tools or self.tools
+            self.tools = tools if tools is not None else self.tools
             self.type = PromptType.TEXT if text_template else PromptType.LIST
             if _verbose:
                 console = Console()
