@@ -92,7 +92,7 @@ def _dump_expected_tools(golden: ConversationalGolden) -> Optional[List[Dict]]:
     if golden.expected_tools is None:
         return None
     return [
-        tool.model_dump(by_alias=True, exclude_none=True)
+        tool.model_dump(mode="json", by_alias=True, exclude_none=True)
         for tool in golden.expected_tools
     ]
 
