@@ -200,7 +200,10 @@ class FloorController:
             self.timers.awkward_until = None
             self.timers.restart_at = None
             action.enter_listening = True
-        if self.should_stop_user_for_agent_speech:
+        if (
+            self.should_stop_user_for_agent_speech
+            and self.state not in _BARGE_STATES
+        ):
             action.stop_uplink = True
             self.user_uplink_active = False
         if self.user_uplink_active and self.state in _BARGE_STATES:
