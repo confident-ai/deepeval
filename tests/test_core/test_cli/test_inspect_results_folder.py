@@ -5,8 +5,13 @@ from unittest.mock import Mock
 import pytest
 from typer.testing import CliRunner
 
+from deepeval import evaluate
 from deepeval.cli.main import app
 from deepeval.config.settings import get_settings, reset_settings
+from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
+from deepeval.inspect.loader import summarize_test_run
+from deepeval.metrics import ExactMatchMetric
+from deepeval.test_case import LLMTestCase
 from deepeval.test_run.test_run import LATEST_FULL_TEST_RUN_FILE_PATH
 
 
@@ -104,3 +109,43 @@ def test_inspect_empty_configured_folder_keeps_the_existing_error(
     assert result.exit_code == 2
     assert "No saved test run found" in result.output
     launch.assert_not_called()
+
+
+@pytest.mark.parametrize("store", ["json", "sqlite"])
+def test_evaluate_saves_where_inspect_looks(
+    configured_results_folder, monkeypatch, store
+):
+    monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", store)
+    launch = tui_mock(monkeypatch)
+
+    evaluation = evaluate(
+        [
+            LLMTestCase(
+                input="Say hello",
+                actual_output="Hello",
+                expected_output="Hello",
+            )
+        ],
+        [ExactMatchMetric()],
+        async_config=AsyncConfig(run_async=False),
+        cache_config=CacheConfig(write_cache=False),
+        display_config=DisplayConfig(
+            show_indicator=False, print_results=False, inspect_after_run=False
+        ),
+    )
+    assert evaluation.test_results[0].success is True
+
+    result = CliRunner().invoke(app, ["inspect"])
+
+    assert result.exit_code == 0, result.output
+    launch.assert_called_once()
+    source = Path(launch.call_args.args[0])
+    assert source.parent == configured_results_folder
+    assert source.is_file()
+    summary = summarize_test_run(source)
+    assert summary is not None
+    assert summary["test_passed"] == 1
+    if store == "sqlite":
+        assert source.name == "deepeval.db"
+    else:
+        assert source.name.startswith("test_run_")
