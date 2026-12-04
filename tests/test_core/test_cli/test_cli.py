@@ -707,6 +707,96 @@ def test_set_unset_speech_provider_roundtrip(
     assert "YES" not in [store2.get(k) for k in family_keys]
 
 
+@pytest.mark.parametrize(
+    "family,first_provider,first_model,next_provider,model_class",
+    [
+        (
+            "TTS",
+            "deepgram",
+            "aura-2-thalia-en",
+            "elevenlabs",
+            "ElevenLabsTTSModel",
+        ),
+        ("STT", "deepgram", "nova-3", "assemblyai", "AssemblyAISTTModel"),
+    ],
+)
+@pytest.mark.parametrize("save_dotenv", [False, True])
+def test_switch_speech_provider_resets_previous_model(
+    runner,
+    hidden_store_dir,
+    env_path,
+    family,
+    first_provider,
+    first_model,
+    next_provider,
+    model_class,
+    save_dotenv,
+):
+    from deepeval.config.settings import get_settings
+    from deepeval.models.speech_selection import (
+        describe_stt_selection,
+        describe_tts_selection,
+    )
+
+    command = f"set-{family.lower()}"
+    model_field = f"DEEPEVAL_{family}_MODEL"
+    save_args = ["--save", f"dotenv:{env_path}"] if save_dotenv else []
+    _invoke_ok(
+        runner, [command, first_provider, "--model", first_model, *save_args]
+    )
+
+    output = _invoke_ok(runner, [command, next_provider, *save_args])
+
+    assert "with its default model" in _normalize_cli_output(output)
+    assert getattr(get_settings(), model_field) is None
+    assert model_field not in _read_hidden_store_json(hidden_store_dir)
+    if save_dotenv:
+        assert model_field not in _read_dotenv(env_path)
+    reset_settings(reload_dotenv=False)
+    describe = (
+        describe_tts_selection if family == "TTS" else describe_stt_selection
+    )
+    assert describe() == (model_class, None)
+
+
+@pytest.mark.parametrize("family", ["TTS", "STT"])
+def test_reselect_speech_provider_preserves_existing_model(runner, family):
+    from deepeval.config.settings import get_settings
+
+    command = f"set-{family.lower()}"
+    _invoke_ok(runner, [command, "deepgram", "--model", "custom-model"])
+    _invoke_ok(runner, [command, "deepgram"])
+
+    assert getattr(get_settings(), f"DEEPEVAL_{family}_MODEL") == "custom-model"
+
+
+@pytest.mark.parametrize("family", ["TTS", "STT"])
+def test_switch_speech_provider_accepts_explicit_model(runner, family):
+    from deepeval.config.settings import get_settings
+
+    command = f"set-{family.lower()}"
+    _invoke_ok(runner, [command, "deepgram", "--model", "old-model"])
+    _invoke_ok(runner, [command, "elevenlabs", "--model", "new-model"])
+
+    assert getattr(get_settings(), f"DEEPEVAL_{family}_MODEL") == "new-model"
+
+
+@pytest.mark.parametrize("family", ["TTS", "STT"])
+def test_reselect_default_speech_provider_preserves_env_model(
+    runner,
+    monkeypatch,
+    family,
+):
+    from deepeval.config.settings import get_settings
+
+    model_field = f"DEEPEVAL_{family}_MODEL"
+    monkeypatch.setenv(model_field, "custom-openai-model")
+    reset_settings(reload_dotenv=False)
+    _invoke_ok(runner, [f"set-{family.lower()}", "openai"])
+
+    assert getattr(get_settings(), model_field) == "custom-openai-model"
+
+
 def test_speech_and_llm_selections_do_not_clear_each_other(
     hidden_store_dir: Path,
     env_path: Path,
