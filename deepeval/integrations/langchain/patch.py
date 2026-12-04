@@ -1,4 +1,5 @@
 import functools
+import inspect
 from deepeval.metrics import BaseMetric
 from deepeval.tracing.context import update_current_span
 from typing import List, Optional, Callable
@@ -30,6 +31,15 @@ def _patch_tool_decorator(
     metrics: Optional[List[BaseMetric]] = None,
 ):
     original_func = func
+
+    if inspect.iscoroutinefunction(original_func):
+
+        @functools.wraps(original_func)
+        async def async_wrapper(*args, **kwargs):
+            update_current_span(metrics=metrics)
+            return await original_func(*args, **kwargs)
+
+        return async_wrapper
 
     @functools.wraps(original_func)
     def wrapper(*args, **kwargs):
