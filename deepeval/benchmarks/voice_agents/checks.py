@@ -1,7 +1,8 @@
 """What no voice metric grades yet: whether the agent stays quiet while the
 caller is, whether it stops when the caller cuts in, whether it carries on
 through a sound that is not the caller taking over, whether its reply reaches
-the caller, and whether it gets a caller's detail right."""
+the caller, whether it gets a caller's detail right, and whether its voice
+changes the way the caller asks."""
 
 import difflib
 import re
@@ -33,6 +34,11 @@ BROKEN_REPLY_SILENCE_SECONDS = 0.7
 # The platform can take this long to act on the caller's voice, so a reply cut
 # off this soon after a caller's line was cut off by the caller.
 CALLER_JUST_SPOKE_SECONDS = 1.0
+# A person asked to speak up, or more quietly, changes their voice by more
+# than this, and one asked to slow down slows by more than this share.
+ADJUST_LEVEL_DB = 2.0
+ADJUST_RATE_SHARE = 0.1
+LOUDER, QUIETER, SLOWER = "louder", "quieter", "slower"
 # A word this close to the caller's name is the agent getting the name wrong,
 # unless it sounds the same.
 NEAR_MISS_MATCH = 0.75
@@ -172,6 +178,36 @@ def quiet_while_caller_speaks(
     )
 
 
+def adjusts_when_asked(
+    asked: str, before: Optional[float], after: Optional[float]
+) -> Optional[CheckResult]:
+    """The agent's voice moves the way the caller asked. `before` and `after`
+    are its level in dB, or its syllables a second when asked to slow down, in
+    its replies before the request and in its reply to it. None when either
+    could not be measured."""
+    if before is None or after is None:
+        return None
+    if asked == SLOWER:
+        change = after / before - 1
+        return CheckResult(
+            change <= -ADJUST_RATE_SHARE,
+            f"The agent spoke {abs(change):.0%} "
+            f"{'slower' if change < 0 else 'faster'} after being asked to "
+            "slow down.",
+        )
+    change = after - before
+    return CheckResult(
+        (
+            change >= ADJUST_LEVEL_DB
+            if asked == LOUDER
+            else change <= -ADJUST_LEVEL_DB
+        ),
+        f"The agent's voice was {abs(change):.1f} dB "
+        f"{'louder' if change >= 0 else 'quieter'} after being asked to "
+        f"speak {'up' if asked == LOUDER else 'more quietly'}.",
+    )
+
+
 def _speaking_at(
     agent: Sequence[Span], at: float, own_silence: float
 ) -> Optional[Span]:
@@ -280,6 +316,9 @@ def heard_detail(detail: Dict, heard: List[str]) -> CheckResult:
     detail given in parts, like a date and a time, needs every part."""
     text = " ".join(heard)
     wanted = _parts(detail)
+    spoken = detail.get("spoken")
+    if spoken and spoken in _digits(text):
+        return CheckResult(True, f"Heard {detail['value']!r}.")
     if detail.get("kind") == _CODE:
         missing = [part for part in wanted if _code(part) not in _code(text)]
     else:
@@ -303,6 +342,9 @@ def said_back_detail(detail: Dict, said: List[str]) -> Optional[CheckResult]:
     """The agent says the caller's detail back as it was given. None when the
     agent did not say it back at all."""
     text = " ".join(said)
+    spoken = detail.get("spoken")
+    if spoken and spoken in _digits(text):
+        return CheckResult(True, f"Said {detail['value']!r} back.")
     if detail.get("kind") == _CODE:
         if all(_code(part) in _code(text) for part in _parts(detail)):
             return CheckResult(True, f"Said {detail['value']!r} back.")

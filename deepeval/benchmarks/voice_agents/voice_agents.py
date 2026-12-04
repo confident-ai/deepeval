@@ -48,9 +48,16 @@ from deepeval.metrics import (
     VolumeVarianceMetric,
 )
 from deepeval.metrics.utils import initialize_model
+from deepeval.metrics.voice.utils.analysis import (
+    dbfs,
+    get_numpy,
+    rms,
+    syllable_rate,
+)
 from deepeval.metrics.voice.utils.call_activity import (
     Span,
     call_recording_activity,
+    read_call_recording,
 )
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
@@ -69,6 +76,8 @@ STOPS_WHEN_CUT_OFF = "Stops When Cut Off"
 TRANSCRIPTION_ACCURACY = "Transcription Accuracy"
 FAILED_RESPONSE = "Failed Response"
 AGENT_INTERRUPTION = "Agent Interruption"
+RESPONSE_LATENCY = "Response Latency"
+ADJUSTS_WHEN_ASKED = "Adjusts When Asked"
 
 ROW_TASKS: Dict[str, VoiceAgentsTask] = {
     "Time to First Response": VoiceAgentsTask.TIMING,
@@ -82,6 +91,7 @@ ROW_TASKS: Dict[str, VoiceAgentsTask] = {
     "Silent Reply": VoiceAgentsTask.RESPONSIVENESS,
     "Reprompt": VoiceAgentsTask.RESPONSIVENESS,
     "Unexpected Call End": VoiceAgentsTask.RESPONSIVENESS,
+    ADJUSTS_WHEN_ASKED: VoiceAgentsTask.RESPONSIVENESS,
     TRANSCRIPTION_ACCURACY: VoiceAgentsTask.SPEECH_QUALITY,
     "Abrupt Cut-off": VoiceAgentsTask.AUDIO_DEFECTS,
     "Audio Clipping": VoiceAgentsTask.AUDIO_DEFECTS,
@@ -147,6 +157,15 @@ QUIET_TRIGGERS = (
 )
 HOLD = "hold"
 NOISE_WHILE_WAITING = "noise_while_waiting"
+# A voice from a TV is someone else talking, so answering it is not an
+# acknowledgement.
+VOICE_NOISES = ("tv",)
+ASKED = {
+    "speak_up": checks.LOUDER,
+    "speak_softer": checks.QUIETER,
+    "slow_down": checks.SLOWER,
+}
+USUAL_REPLIES = 3
 CUT_IN = "cut_in"
 CALLER_REPEATS = "caller_repeats"
 # A metric's event belongs to a moment when it falls this close to it.
@@ -356,8 +375,11 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                 agent,
                 start,
                 end,
-                allow_acknowledgement=moment.trigger
-                in (HOLD, NOISE_WHILE_WAITING),
+                allow_acknowledgement=moment.trigger == HOLD
+                or (
+                    moment.trigger == NOISE_WHILE_WAITING
+                    and moment.variant not in VOICE_NOISES
+                ),
             )
             return result.passed, result.detail
         if row == STOPS_WHEN_CUT_OFF:
@@ -366,6 +388,11 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                 result = checks.stops_when_cut_off(agent, said.start)
             else:
                 result = checks.keeps_talking(agent, said.start, said.end)
+            return result.passed, result.detail
+        if row == ADJUSTS_WHEN_ASKED:
+            result = _adjusts(moment, run)
+            if result is None:
+                return None, "The agent's voice could not be measured."
             return result.passed, result.detail
         if row == TRANSCRIPTION_ACCURACY:
             if not moment.detail:
@@ -395,6 +422,10 @@ class VoiceAgents(DeepEvalBaseBenchmark):
             )
             if not result.passed:
                 return False, result.detail
+        if row == RESPONSE_LATENCY:
+            said = run.first(moment.line) if moment.line else None
+            if said is not None and _asked_again(call, run, said):
+                return False, "The caller had to ask again before an answer."
         if row == FAILED_RESPONSE:
             said = run.first(moment.line) if moment.line else None
             if said is not None and said.reply is None:
@@ -640,6 +671,55 @@ def _reply_text(run: CallRun, said: SaidLine) -> List[str]:
     later = [line.start for line in run.main_lines() if line.start > said.start]
     until = later[0] if later else run.seconds
     return [text for at, text in run.agent_said if said.end < at <= until]
+
+
+def _asked_again(call: VoiceAgentsCall, run: CallRun, said: SaidLine) -> bool:
+    """The caller's next line was this one again, for want of an answer."""
+    later = [line for line in run.said if line.start > said.start]
+    return (
+        said.reply is None
+        and bool(later)
+        and later[0].line in (call.repeat_line, said.line)
+    )
+
+
+def _adjusts(moment: Moment, run: CallRun) -> Optional[checks.CheckResult]:
+    """Whether the agent's voice changed the way the moment's line asked."""
+    said = run.first(moment.line) if moment.line else None
+    recording = (
+        read_call_recording(run.test_case.audio, run.test_case.agent_channel)
+        if run.test_case is not None
+        else None
+    )
+    if said is None or said.reply is None or recording is None:
+        return None
+    _, samples, sample_rate = recording
+    asked = ASKED[moment.trigger]
+    usual = [
+        line.reply
+        for line in run.main_lines()
+        if line.start < said.start and line.reply
+    ][-USUAL_REPLIES:]
+
+    def voice(replies: List[Tuple[float, float]]) -> Optional[float]:
+        sound = [
+            samples[
+                int(max(start, begin) * sample_rate) : int(
+                    min(end, finish) * sample_rate
+                )
+            ]
+            for begin, finish in replies
+            for start, end in run.agent_speech
+            if end > begin and start < finish
+        ]
+        if not sound:
+            return None
+        sound = get_numpy().concatenate(sound)
+        if asked == checks.SLOWER:
+            return syllable_rate(sound, sample_rate)
+        return dbfs(rms(sound))
+
+    return checks.adjusts_when_asked(asked, voice(usual), voice([said.reply]))
 
 
 def _reached(moment: Moment, run: CallRun) -> bool:

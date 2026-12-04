@@ -1,0 +1,154 @@
+---
+id: benchmarks-voice-agents
+title: VoiceAgents Benchmark
+sidebar_label: VoiceAgents
+languages: [python]
+---
+
+**VoiceAgents** measures how well a **voice agent** holds up on a real phone call. It rings your agent with a recorded caller who behaves the way real people do: they pause mid-sentence, put the agent on hold, cut in, say "mm-hmm" while the agent talks, mumble, talk to someone else in the room, spell their name over street noise, or ask the agent to speak up. Each of these is a planted **moment**, and the benchmark scores what your agent does at each one with deepeval's [voice metrics](/docs/metrics-voice-introduction).
+
+The benchmark has 60 calls of two to five minutes each, with 389 planted moments made from 31 kinds of caller behaviour and 137 ways of doing them. Every line is written to fit any agent: the caller never names a product or asks for an action, so the same calls ring a plumber's booking line or a bank's helpdesk. A person on the other end of these calls would pass every moment. The data is on Hugging Face at [`confident-ai/voice-agents`](https://huggingface.co/datasets/confident-ai/voice-agents).
+
+:::info
+Unlike the other benchmarks, `VoiceAgents` evaluates a live voice agent, not an LLM. It places real calls through a [voice connector](/docs/conversation-simulator-voice-connectors), such as `ElevenLabsConnector`, `VapiConnector`, `LiveKitConnector` or `PipecatConnector`, so running it uses your platform's minutes.
+:::
+
+## Arguments
+
+There are **NINE** optional arguments when using the `VoiceAgents` benchmark:
+
+- [Optional] `tasks`: a list of tasks (`VoiceAgentsTask` enums), which specifies which kinds of results to report. By default, this is set to all tasks. The complete list of `VoiceAgentsTask` enums can be found [here](#voiceagents-tasks).
+- [Optional] `n_calls`: the number of calls to place. By default, all 60 are placed.
+- [Optional] `n_runs`: how many times each call is placed. Defaulted to `2`, since agents rarely behave the same way twice.
+- [Optional] `model`: the LLM the caller uses to decide whether to answer a question the agent asked before saying its next line. Defaulted to deepeval's default model.
+- [Optional] `eval_mode`: set to `"hybrid"` to have the voice metrics double-check each event they flag with an audio decision model. Defaulted to `None`, which scores with rules only.
+- [Optional] `audio_decision_model`: the audio decision model used in `hybrid` mode.
+- [Optional] `output_dir`: a folder to save each call's stereo recording and a log of what was said and when. Defaulted to `None`.
+- [Optional] `verbose_mode`: a boolean which, when set to `True`, prints every moment's verdict after each call. Defaulted to `False`.
+- [Optional] `max_concurrent`: the number of calls placed at once. Defaulted to `4`.
+
+## Usage
+
+The code below places every call twice on an ElevenLabs agent.
+
+```python
+from deepeval.benchmarks import VoiceAgents
+from deepeval.voice.connectors import ElevenLabsConnector
+
+benchmark = VoiceAgents(output_dir="voice-agents-calls")
+result = benchmark.evaluate(
+    ElevenLabsConnector(agent_id="your-agent-id", api_key="your-api-key")
+)
+
+print(benchmark.overall_score)
+print(result.passed_every_run, result.moments_reached)
+print(benchmark.task_scores)
+```
+
+`evaluate` takes a connector, or a function that returns a new one, and opens a fresh session for every call. For a self-hosted Pipecat pipeline, pass its WebSocket URL:
+
+```python
+from deepeval.voice.connectors import PipecatConnector
+
+result = benchmark.evaluate(PipecatConnector(url="ws://localhost:8765/ws"))
+```
+
+The `overall_score` ranges from 0 to 1. For each metric, it is the share of moments the agent got right; the metrics are averaged into a task, and the timing, responsiveness and speech quality tasks are averaged into the overall score. Besides the overall score, the benchmark reports:
+
+- `passed_every_run`: the share of moments the agent got right on every run, which is lower when the agent is inconsistent.
+- `moments_reached`: the share of planted moments that actually happened on the call. A moment is not reached when, for example, the agent stops talking before the caller can cut in. Unreached moments are left out of the scores.
+- `voice_quality_accuracy`: the same score for how the agent's voice sounds (audio defects, audio level and prosody), reported apart from the overall score.
+- `task_scores` and `metric_scores`: the score, the share passed on every run and the share reached, per task and per metric, as pandas DataFrames.
+- `predictions`: one row per moment, metric and run, with whether it was reached, whether the agent passed and why.
+
+A call the connection breaks is placed again once. If it fails again, its moments count as not reached.
+
+### How a call is scored
+
+The caller notes the exact moment it starts and stops every line, so each planted moment gets a time window on the call. Each metric runs once on the whole call, and a moment fails when the metric flags an event inside its window. For example, a mid-sentence pause fails if [Agent Interruption](/docs/metrics-agent-interruption) flags the agent starting to talk during it, and a hard question fails if [Response Latency](/docs/metrics-response-latency) flags a slow reply to it.
+
+Response Latency and Time to First Response are held to tighter limits than the metrics' defaults, 2 seconds and 1.5 seconds, which a person still meets easily.
+
+A few things the voice metrics can't grade yet are checked by the benchmark itself, from who was speaking when on the recording:
+
+- **Quiet Through Silence:** the agent says nothing while the caller is on hold, pausing mid-sentence, or talking to someone else. On a hold, one short acknowledgement such as "Sure, take your time" is allowed.
+- **Stops When Cut Off:** the agent goes quiet within 1.5 seconds of the caller cutting in, and keeps talking through an "mm-hmm", a cough or a door.
+- **Adjusts When Asked:** when asked to speak up, speak more quietly or slow down, the agent's voice changes the way the caller asked: at least 2 dB louder or quieter, or at least 10% slower than its replies before.
+- **Transcription Accuracy:** when the caller gives a name, number, code, date or address, what your platform reports hearing, and what the agent says back, must match it exactly. A name the agent says back that sounds the same, such as Cavanaugh for Kavanagh, still counts as right.
+
+### How the calls were checked
+
+A person listened to every planted moment, without seeing the scores, and judged whether the agent got it wrong. Moments a person would also fail were made easier or dropped, and the scoring was fixed wherever it disagreed with them.
+
+## VoiceAgents Tasks
+
+The `VoiceAgentsTask` enum groups the results by what they measure.
+
+```python
+from deepeval.benchmarks.tasks import VoiceAgentsTask
+
+voice_tasks = [VoiceAgentsTask.TIMING, VoiceAgentsTask.RESPONSIVENESS]
+```
+
+Below is the comprehensive list of available tasks:
+
+- `TIMING`: response latency, time to first response, response delay consistency, interruptions, staying quiet through silence, and stopping when cut off.
+- `RESPONSIVENESS`: failed responses, silent replies, reprompts (in `hybrid` mode only), unexpected call ends, and adjusting when asked.
+- `SPEECH_QUALITY`: transcription accuracy on names, numbers and other details.
+- `AUDIO_DEFECTS`: clipping, dropouts, loops, dead streams, held tones, and abrupt cut-offs.
+- `AUDIO_LEVEL`: background noise, loudness, loudness consistency, and volume variance.
+- `PROSODY`: pauses, pitch variation, pitch consistency, abrupt pitch jumps, and speaking rate.
+
+The last three make up `voice_quality_accuracy` and are not part of the overall score.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "What does the `VoiceAgents` benchmark measure?",
+      answer: (
+        <>
+          <code>VoiceAgents</code> measures how a live voice agent handles the
+          hard moments of a real call: pauses, holds, cut-ins, background noise,
+          mumbled lines, and spelled names and numbers. It places 60 recorded
+          calls on your agent and scores each planted moment with the voice
+          metrics.
+        </>
+      ),
+    },
+    {
+      question: "Does it work with my agent?",
+      answer: (
+        <>
+          Any agent you can reach through a voice connector, such as{" "}
+          <code>ElevenLabsConnector</code>, <code>VapiConnector</code>,{" "}
+          <code>LiveKitConnector</code> or <code>PipecatConnector</code> for
+          a self-hosted Pipecat pipeline. The caller never asks for anything
+          specific to a business, so the calls work on any agent.
+        </>
+      ),
+    },
+    {
+      question: "How long does it take, and what does it cost?",
+      answer: (
+        <>
+          The 60 calls add up to about three hours of talk per run, so with the
+          default two runs and four calls at once it takes about an hour and a
+          half. Your platform bills these minutes as usual. Use{" "}
+          <code>n_calls</code> and <code>n_runs</code> to place fewer calls.
+        </>
+      ),
+    },
+    {
+      question: "Do I need to download the dataset myself?",
+      answer: (
+        <>
+          No. The benchmark loads <code>confident-ai/voice-agents</code> from
+          Hugging Face the first time you run it, which needs the{" "}
+          <code>datasets</code> package.
+        </>
+      ),
+    },
+  ]}
+/>
