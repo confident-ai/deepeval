@@ -1,5 +1,12 @@
 from typing import List, Optional
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.metrics import BaseMetric
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
@@ -30,6 +37,22 @@ class ToolPermissionMetric(BaseMetric):
     _required_params: List[SingleTurnParams] = [
         SingleTurnParams.TOOLS_CALLED,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether an AI agent only called tools it was allowed to, as the share of tools_called that pass the `allowed_tools` allowlist and `denied_tools` denylist.",
+        use_when=[
+            "Enforcing least privilege: failing a run when the agent calls a tool outside its permitted set.",
+            "You need a free, repeatable gate on tool calls with no model call.",
+        ],
+        avoid_when=[
+            "You want to compare the tools called against the tools expected for the task; use tool_correctness.",
+            "You want to judge whether the arguments passed to the tools were right; use argument_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.SECURITY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means every tool call was authorized, or no tools were called; 0 means every tool call was unauthorized.",
+    )
 
     def __init__(
         self,

@@ -14,6 +14,7 @@ from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmarkResult,
 )
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.schema import StringSchema
 from deepeval.telemetry import capture_benchmark_run
 
@@ -509,6 +510,7 @@ class IFEval(DeepEvalBaseBenchmark):
             res: StringSchema = model.generate(
                 prompt=golden.input, schema=StringSchema
             )
+            res = unwrap_model_response(res)
             prediction = res.answer
         except (TypeError, AttributeError):
             res = model.generate(golden.input)

@@ -13,6 +13,7 @@ import ast
 from deepeval.confident.api import Api, Endpoints, HttpMethods
 from deepeval.dataset.utils import (
     DELIMITER,
+    _open_export_file,
     TOOLS_DELIMITER,
     coerce_to_task,
     convert_test_cases_to_goldens,
@@ -24,6 +25,7 @@ from deepeval.dataset.utils import (
     persona_kwargs,
     serialize_persona,
     serialize_retrieval_context,
+    strip_local_expectation_fields,
     join_context,
     join_retrieval_context,
     reconstruct_retrieval_context,
@@ -39,7 +41,7 @@ from deepeval.dataset.api import (
 )
 from deepeval.dataset.golden import Golden, ConversationalGolden
 from deepeval.prompt import Prompt
-from deepeval.evaluate.console_report import EvaluationConsoleReport
+from deepeval.evaluate.console_report import render_and_export_report
 from deepeval.metrics.base_metric import BaseMetric
 from deepeval.telemetry import (
     Entrypoint,
@@ -85,6 +87,15 @@ def _parse_column(df, col_name, parse):
     if col_name is None or col_name not in df.columns:
         return [None] * len(df)
     return [parse(value) for value in df[col_name].values]
+
+
+def _dump_expected_tools(golden: ConversationalGolden) -> Optional[List[Dict]]:
+    if golden.expected_tools is None:
+        return None
+    return [
+        tool.model_dump(mode="json", by_alias=True, exclude_none=True)
+        for tool in golden.expected_tools
+    ]
 
 
 @dataclass
@@ -151,6 +162,7 @@ class EvaluationDataset:
     ):
         goldens_list = self._goldens
         conversational_goldens_list = self._conversational_goldens
+        multi_turn = self._multi_turn
         self._goldens = []
         self._conversational_goldens = []
         try:
@@ -164,6 +176,7 @@ class EvaluationDataset:
 
                 golden._dataset_alias = self._alias
                 golden._dataset_id = self._id
+                golden._dataset_version = self._version
                 golden._dataset_rank = len(goldens)
                 if self._multi_turn:
                     self._add_conversational_golden(golden)
@@ -172,6 +185,7 @@ class EvaluationDataset:
         except Exception as e:
             self._goldens = goldens_list
             self._conversational_goldens = conversational_goldens_list
+            self._multi_turn = multi_turn
             raise e
 
     @property
@@ -198,6 +212,7 @@ class EvaluationDataset:
 
             test_case._dataset_alias = self._alias
             test_case._dataset_id = self._id
+            test_case._dataset_version = self._version
             if isinstance(test_case, LLMTestCase):
                 test_case._dataset_rank = len(llm_test_cases)
                 llm_test_cases.append(test_case)
@@ -214,6 +229,7 @@ class EvaluationDataset:
     ):
         test_case._dataset_alias = self._alias
         test_case._dataset_id = self._id
+        test_case._dataset_version = self._version
         if isinstance(test_case, LLMTestCase):
             if self._conversational_goldens or self._conversational_test_cases:
                 raise TypeError(
@@ -370,7 +386,14 @@ class EvaluationDataset:
             lambda value: ast.literal_eval(value) if value else None,
         )
 
+        expectations_values = _parse_column(
+            df,
+            "expectations",
+            lambda value: trimAndLoadJson(value) if value else None,
+        )
+
         for (
+            expectations,
             input,
             actual_output,
             expected_output,
@@ -380,6 +403,7 @@ class EvaluationDataset:
             expected_tools,
             metadata,
         ) in zip(
+            expectations_values,
             inputs,
             actual_outputs,
             expected_outputs,
@@ -391,6 +415,7 @@ class EvaluationDataset:
         ):
             self.add_test_case(
                 LLMTestCase(
+                    expectations=expectations,
                     input=input,
                     actual_output=actual_output,
                     expected_output=expected_output,
@@ -463,14 +488,17 @@ class EvaluationDataset:
             retrieval_context = reconstruct_retrieval_context(
                 json_obj.get(retrieval_context_key_name)
             )
-            tools_called_data = json_obj.get(tools_called_key_name, [])
+            # A key that is present but null (as save_as writes for goldens
+            # without tools) means no tools, same as a missing key.
+            tools_called_data = json_obj.get(tools_called_key_name) or []
             tools_called = [ToolCall(**tool) for tool in tools_called_data]
-            expected_tools_data = json_obj.get(expected_tools_key_name, [])
+            expected_tools_data = json_obj.get(expected_tools_key_name) or []
             expected_tools = [ToolCall(**tool) for tool in expected_tools_data]
             # additional_metadata = json_obj.get(addtional_metadata_key_name)
 
             self.add_test_case(
                 LLMTestCase(
+                    expectations=json_obj.get("expectations"),
                     input=input,
                     actual_output=actual_output,
                     expected_output=expected_output,
@@ -496,6 +524,9 @@ class EvaluationDataset:
         tools_called_col_delimiter: str = TOOLS_DELIMITER,
         expected_tools_col_name: Optional[str] = "expected_tools",
         expected_tools_col_delimiter: str = TOOLS_DELIMITER,
+        token_cost_col_name: Optional[str] = "token_cost",
+        input_token_count_col_name: Optional[str] = "input_token_count",
+        output_token_count_col_name: Optional[str] = "output_token_count",
         comments_key_name: str = "comments",
         name_key_name: str = "name",
         source_file_col_name: Optional[str] = "source_file",
@@ -566,11 +597,10 @@ class EvaluationDataset:
             tools_called_col_name,
             lambda value: parse_tools(value, tools_called_col_delimiter),
         )
-        expected_tools = _parse_column(
-            df,
-            expected_tools_col_name,
-            lambda value: parse_tools(value, expected_tools_col_delimiter),
-        )
+        expected_tools_cells = get_column_data(df, expected_tools_col_name)
+        token_costs = get_column_data(df, token_cost_col_name)
+        input_token_counts = get_column_data(df, input_token_count_col_name)
+        output_token_counts = get_column_data(df, output_token_count_col_name)
 
         comments = get_column_data(df, comments_key_name)
         name = get_column_data(df, name_key_name)
@@ -596,7 +626,14 @@ class EvaluationDataset:
         expected_outcomes = get_column_data(df, expected_outcome_col_name)
         user_descriptions = get_column_data(df, user_description_col_name)
 
+        expectations_values = _parse_column(
+            df,
+            "expectations",
+            lambda value: trimAndLoadJson(value) if value else None,
+        )
+
         for (
+            expectations,
             input,
             actual_output,
             expected_output,
@@ -604,6 +641,9 @@ class EvaluationDataset:
             retrieval_context,
             tools_called,
             expected_tools,
+            token_cost,
+            input_token_count,
+            output_token_count,
             comments,
             name,
             source_file,
@@ -614,13 +654,17 @@ class EvaluationDataset:
             expected_outcome,
             user_description,
         ) in zip(
+            expectations_values,
             inputs,
             actual_outputs,
             expected_outputs,
             contexts,
             retrieval_contexts,
             tools_called,
-            expected_tools,
+            expected_tools_cells,
+            token_costs,
+            input_token_counts,
+            output_token_counts,
             comments,
             name,
             source_files,
@@ -635,9 +679,15 @@ class EvaluationDataset:
                 parsed_turns = parse_turns(turns) if turns else []
                 self.add_golden(
                     ConversationalGolden(
+                        expectations=expectations,
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
+                        expected_tools=(
+                            trimAndLoadJson(expected_tools)
+                            if expected_tools
+                            else None
+                        ),
                         user_description=user_description,
                         context=context,
                         comments=comments,
@@ -649,13 +699,23 @@ class EvaluationDataset:
             else:
                 self.add_golden(
                     Golden(
+                        expectations=expectations,
                         input=input,
                         actual_output=actual_output,
                         expected_output=expected_output,
                         context=context,
                         retrieval_context=retrieval_context,
                         tools_called=tools_called,
-                        expected_tools=expected_tools,
+                        expected_tools=(
+                            parse_tools(
+                                expected_tools, expected_tools_col_delimiter
+                            )
+                            if expected_tools_col_name in df.columns
+                            else None
+                        ),
+                        token_cost=token_cost,
+                        input_token_count=input_token_count,
+                        output_token_count=output_token_count,
                         additional_metadata=metadata,
                         custom_column_key_values=custom_columns,
                         source_file=source_file,
@@ -674,6 +734,9 @@ class EvaluationDataset:
         retrieval_context_key_name: Optional[str] = "retrieval_context",
         tools_called_key_name: Optional[str] = "tools_called",
         expected_tools_key_name: Optional[str] = "expected_tools",
+        token_cost_key_name: Optional[str] = "token_cost",
+        input_token_count_key_name: Optional[str] = "input_token_count",
+        output_token_count_key_name: Optional[str] = "output_token_count",
         comments_key_name: str = "comments",
         name_key_name: str = "name",
         source_file_key_name: Optional[str] = "source_file",
@@ -711,9 +774,11 @@ class EvaluationDataset:
 
                 self.add_golden(
                     ConversationalGolden(
+                        expectations=json_obj.get("expectations"),
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
+                        expected_tools=json_obj.get(expected_tools_key_name),
                         **persona_kwargs(
                             json_obj.get(persona_key_name), user_description
                         ),
@@ -734,6 +799,9 @@ class EvaluationDataset:
                 )
                 tools_called = json_obj.get(tools_called_key_name)
                 expected_tools = json_obj.get(expected_tools_key_name)
+                token_cost = json_obj.get(token_cost_key_name)
+                input_token_count = json_obj.get(input_token_count_key_name)
+                output_token_count = json_obj.get(output_token_count_key_name)
                 comments = json_obj.get(comments_key_name)
                 name = json_obj.get(name_key_name)
                 source_file = json_obj.get(source_file_key_name)
@@ -742,6 +810,7 @@ class EvaluationDataset:
 
                 self.add_golden(
                     Golden(
+                        expectations=json_obj.get("expectations"),
                         input=input,
                         actual_output=actual_output,
                         expected_output=expected_output,
@@ -749,6 +818,9 @@ class EvaluationDataset:
                         retrieval_context=retrieval_context,
                         tools_called=tools_called,
                         expected_tools=expected_tools,
+                        token_cost=token_cost,
+                        input_token_count=input_token_count,
+                        output_token_count=output_token_count,
                         additional_metadata=metadata,
                         custom_column_key_values=custom_columns,
                         comments=comments,
@@ -769,6 +841,9 @@ class EvaluationDataset:
         retrieval_context_col_delimiter: str = DELIMITER,
         tools_called_key_name: Optional[str] = "tools_called",
         expected_tools_key_name: Optional[str] = "expected_tools",
+        token_cost_key_name: Optional[str] = "token_cost",
+        input_token_count_key_name: Optional[str] = "input_token_count",
+        output_token_count_key_name: Optional[str] = "output_token_count",
         comments_key_name: str = "comments",
         name_key_name: str = "name",
         source_file_key_name: Optional[str] = "source_file",
@@ -795,7 +870,7 @@ class EvaluationDataset:
             )
 
         def parse_tools(value):
-            if not value:
+            if value is None or value == "":
                 return None
             if isinstance(value, str):
                 value = trimAndLoadJson(value)
@@ -837,9 +912,11 @@ class EvaluationDataset:
 
                 self.add_golden(
                     ConversationalGolden(
+                        expectations=json_obj.get("expectations"),
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
+                        expected_tools=json_obj.get(expected_tools_key_name),
                         **persona_kwargs(
                             json_obj.get(persona_key_name), user_description
                         ),
@@ -867,6 +944,9 @@ class EvaluationDataset:
                 expected_tools = parse_tools(
                     json_obj.get(expected_tools_key_name)
                 )
+                token_cost = json_obj.get(token_cost_key_name)
+                input_token_count = json_obj.get(input_token_count_key_name)
+                output_token_count = json_obj.get(output_token_count_key_name)
                 comments = json_obj.get(comments_key_name)
                 name = json_obj.get(name_key_name)
                 source_file = json_obj.get(source_file_key_name)
@@ -877,6 +957,7 @@ class EvaluationDataset:
 
                 self.add_golden(
                     Golden(
+                        expectations=json_obj.get("expectations"),
                         input=input,
                         actual_output=actual_output,
                         expected_output=expected_output,
@@ -884,6 +965,9 @@ class EvaluationDataset:
                         retrieval_context=retrieval_context,
                         tools_called=tools_called,
                         expected_tools=expected_tools,
+                        token_cost=token_cost,
+                        input_token_count=input_token_count,
+                        output_token_count=output_token_count,
                         additional_metadata=metadata,
                         custom_column_key_values=custom_column_key_values,
                         comments=comments,
@@ -915,6 +999,10 @@ class EvaluationDataset:
         except AttributeError:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
+
+        strip_local_expectation_fields(
+            body.get("goldens") or body.get("conversationalGoldens") or []
+        )
 
         _, link = api.send_request(
             method=HttpMethods.POST,
@@ -982,7 +1070,7 @@ class EvaluationDataset:
             if auto_convert_goldens_to_test_cases:
                 if not self._multi_turn:
                     llm_test_cases = convert_goldens_to_test_cases(
-                        response.goldens, alias, response.id
+                        response.goldens, alias, response.id, response.version
                     )
                     self._llm_test_cases.extend(llm_test_cases)
                 else:
@@ -991,6 +1079,7 @@ class EvaluationDataset:
                             response.conversational_goldens,
                             alias,
                             response.id,
+                            response.version,
                         )
                     )
                     self._conversational_test_cases.extend(
@@ -1005,6 +1094,7 @@ class EvaluationDataset:
                 for golden in self.goldens:
                     golden._dataset_alias = alias
                     golden._dataset_id = response.id
+                    golden._dataset_version = response.version
 
             end_time = time.perf_counter()
             time_taken = format(end_time - start_time, ".2f")
@@ -1069,6 +1159,9 @@ class EvaluationDataset:
         except AttributeError:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
+        strip_local_expectation_fields(
+            body.get("goldens") or body.get("conversationalGoldens") or []
+        )
 
         _, link = api.send_request(
             method=HttpMethods.POST,
@@ -1117,6 +1210,7 @@ class EvaluationDataset:
         except AttributeError:
             # Pydantic version below 2.0
             golden_body = golden.dict(by_alias=True, exclude_none=True)
+        strip_local_expectation_fields([golden_body])
         golden_body["finalized"] = finalized
 
         api.send_request(
@@ -1241,12 +1335,14 @@ class EvaluationDataset:
                     scenario=golden.scenario,
                     turns=golden.turns,
                     expected_outcome=golden.expected_outcome,
+                    expected_tools=golden.expected_tools,
                     persona=golden.persona,
                     context=golden.context,
                     name=golden.name,
                     comments=golden.comments,
                     additional_metadata=golden.additional_metadata,
                     custom_column_key_values=golden.custom_column_key_values,
+                    expectations=golden.expectations,
                 )
                 for golden in self.goldens
             ]
@@ -1265,6 +1361,7 @@ class EvaluationDataset:
                     expected_tools=golden.expected_tools,
                     additional_metadata=golden.additional_metadata,
                     custom_column_key_values=golden.custom_column_key_values,
+                    expectations=golden.expectations,
                 )
                 for golden in self.goldens
             ]
@@ -1293,7 +1390,7 @@ class EvaluationDataset:
         full_file_path = os.path.join(directory, new_filename)
 
         if file_type == "json":
-            with open(full_file_path, "w", encoding="utf-8") as file:
+            with _open_export_file(full_file_path) as file:
                 if self._multi_turn:
                     json_data = []
                     for golden in goldens:
@@ -1308,6 +1405,7 @@ class EvaluationDataset:
                                 "scenario": golden.scenario,
                                 "turns": turns_list,
                                 "expected_outcome": golden.expected_outcome,
+                                "expected_tools": _dump_expected_tools(golden),
                                 "user_description": golden.user_description,
                                 "persona": serialize_persona(golden.persona),
                                 "context": golden.context,
@@ -1315,6 +1413,11 @@ class EvaluationDataset:
                                 "comments": golden.comments,
                                 "additional_metadata": golden.additional_metadata,
                                 "custom_column_key_values": golden.custom_column_key_values,
+                                "expectations": (
+                                    golden.expectations.model_dump()
+                                    if golden.expectations is not None
+                                    else None
+                                ),
                             }
                         )
                 else:
@@ -1322,7 +1425,7 @@ class EvaluationDataset:
                     for golden in goldens:
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1338,7 +1441,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         json_data.append(
                             {
@@ -1358,15 +1461,21 @@ class EvaluationDataset:
                                 "expected_tools": _dump_tools(
                                     golden.expected_tools
                                 ),
+                                "token_cost": golden.token_cost,
+                                "input_token_count": golden.input_token_count,
+                                "output_token_count": golden.output_token_count,
                                 "additional_metadata": golden.additional_metadata,
                                 "custom_column_key_values": golden.custom_column_key_values,
+                                "expectations": (
+                                    golden.expectations.model_dump()
+                                    if golden.expectations is not None
+                                    else None
+                                ),
                             }
                         )
                 json.dump(json_data, file, indent=4, ensure_ascii=False)
         elif file_type == "csv":
-            with open(
-                full_file_path, "w", newline="", encoding="utf-8"
-            ) as file:
+            with _open_export_file(full_file_path, newline="") as file:
                 writer = csv.writer(file)
                 if self._multi_turn:
                     writer.writerow(
@@ -1380,6 +1489,8 @@ class EvaluationDataset:
                             "comments",
                             "additional_metadata",
                             "custom_column_key_values",
+                            "expectations",
+                            "expected_tools",
                         ]
                     )
                     for golden in goldens:
@@ -1415,6 +1526,16 @@ class EvaluationDataset:
                                 golden.comments,
                                 additional_metadata,
                                 custom_cols,
+                                (
+                                    golden.expectations.model_dump_json()
+                                    if golden.expectations is not None
+                                    else None
+                                ),
+                                (
+                                    json.dumps(_dump_expected_tools(golden))
+                                    if golden.expected_tools is not None
+                                    else None
+                                ),
                             ]
                         )
                 else:
@@ -1430,8 +1551,12 @@ class EvaluationDataset:
                             "source_file",
                             "tools_called",
                             "expected_tools",
+                            "token_cost",
+                            "input_token_count",
+                            "output_token_count",
                             "additional_metadata",
                             "custom_column_key_values",
+                            "expectations",
                         ]
                     )
                     for golden in goldens:
@@ -1489,12 +1614,20 @@ class EvaluationDataset:
                                 golden.source_file,
                                 tools_called,
                                 expected_tools,
+                                golden.token_cost,
+                                golden.input_token_count,
+                                golden.output_token_count,
                                 additional_metadata,
                                 custom_cols,
+                                (
+                                    golden.expectations.model_dump_json()
+                                    if golden.expectations is not None
+                                    else None
+                                ),
                             ]
                         )
         elif file_type == "jsonl":
-            with open(full_file_path, "w", encoding="utf-8") as file:
+            with _open_export_file(full_file_path) as file:
                 for golden in goldens:
                     if self._multi_turn:
                         turns = (
@@ -1506,6 +1639,7 @@ class EvaluationDataset:
                             "scenario": golden.scenario,
                             "turns": turns,
                             "expected_outcome": golden.expected_outcome,
+                            "expected_tools": _dump_expected_tools(golden),
                             "user_description": golden.user_description,
                             "persona": serialize_persona(golden.persona),
                             "context": golden.context,
@@ -1513,6 +1647,11 @@ class EvaluationDataset:
                             "comments": golden.comments,
                             "additional_metadata": golden.additional_metadata,
                             "custom_column_key_values": golden.custom_column_key_values,
+                            "expectations": (
+                                golden.expectations.model_dump()
+                                if golden.expectations is not None
+                                else None
+                            ),
                         }
                     else:
                         retrieval_context = join_retrieval_context(
@@ -1522,7 +1661,7 @@ class EvaluationDataset:
 
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1538,7 +1677,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         record = {
                             "input": golden.input,
@@ -1553,8 +1692,16 @@ class EvaluationDataset:
                             "expected_tools": _dump_tools(
                                 golden.expected_tools
                             ),
+                            "token_cost": golden.token_cost,
+                            "input_token_count": golden.input_token_count,
+                            "output_token_count": golden.output_token_count,
                             "additional_metadata": golden.additional_metadata,
                             "custom_column_key_values": golden.custom_column_key_values,
+                            "expectations": (
+                                golden.expectations.model_dump()
+                                if golden.expectations is not None
+                                else None
+                            ),
                         }
 
                     file.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -1637,29 +1784,7 @@ class EvaluationDataset:
 
             end_time = time.perf_counter()
             run_duration = end_time - start_time
-            if display_config.print_results:
-                console_report = EvaluationConsoleReport(test_results)
-                console_report.render_to_terminal(
-                    truncate_passing_cases=display_config.truncate_passing_cases
-                )
-
-                # Handle full, un-truncated file exports
-                if display_config.file_output_dir is not None:
-                    if display_config.file_type == "html":
-                        console_report.export_to_html(
-                            output_dir=display_config.file_output_dir,
-                            evaluation_name=identifier,
-                            theme_mode="dark",
-                        )
-                    elif display_config.file_type == "md":
-                        console_report.export_to_markdown(
-                            output_dir=display_config.file_output_dir,
-                            evaluation_name=identifier,
-                        )
-                    else:
-                        raise ValueError(
-                            f"Invalid file type: {display_config.file_type}"
-                        )
+            render_and_export_report(test_results, display_config, identifier)
 
             test_run = global_test_run_manager.get_test_run()
             if hyperparameters is not None or test_run.hyperparameters is None:

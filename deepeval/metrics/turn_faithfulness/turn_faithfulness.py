@@ -3,20 +3,38 @@ import asyncio
 import itertools
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
 )
+from deepeval.metrics.base_metric import Verdict, YES_NO_BORDERLINE
 from deepeval.metrics.utils import (
+    prepare_measure,
+    generate_qag_verdicts,
+    a_generate_qag_verdicts,
+    SystemOneEvalSpec,
+    SystemOneVerdictSpec,
+    initialize_system_one_model,
+    parse_questions,
+    run_system_one_eval,
+    a_run_system_one_eval,
+    score_qag_verdicts,
     construct_verbose_logs,
-    check_conversational_test_case_params,
     get_unit_interactions,
     get_turns_in_sliding_window,
     initialize_model,
     generate_with_schema_and_extract,
     a_generate_with_schema_and_extract,
 )
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
+from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.turn_faithfulness.schema import (
     FaithfulnessVerdict,
@@ -27,6 +45,9 @@ from deepeval.metrics.turn_faithfulness.schema import (
     InteractionFaithfulnessScore,
 )
 from deepeval.templates import make_template_class
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 
 
 def _turn_faithfulness_limit_description(
@@ -48,11 +69,35 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         MultiTurnParams.CONTENT,
         MultiTurnParams.RETRIEVAL_CONTEXT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of claims in each assistant reply in `turns` that are supported by that interaction's `retrieval_context`, averaged over the conversation.",
+        use_when=[
+            "You want to catch a RAG chatbot making claims its retrieved text does not support during a conversation.",
+            "The assistant turns carry the `retrieval_context` they were generated from.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use faithfulness.",
+            "You are judging the retrieved text rather than the replies; use turn_contextual_relevancy, turn_contextual_precision or turn_contextual_recall.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.GROUNDING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every claim in the replies was supported by the retrieved text; 0 means none were.",
+    )
 
     def __init__(
         self,
         threshold: Optional[float] = 0.5,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        system_one_model: Optional[
+            Union[str, DeepEvalBaseSystemOneModel]
+        ] = None,
+        eval_mode: Optional[EvalModeName] = None,
         include_reason: bool = True,
         async_mode: bool = True,
         strict_mode: bool = False,
@@ -66,8 +111,16 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         ] = TurnFaithfulnessTemplate,
     ):
         self.threshold = 1 if strict_mode else threshold
-        self.model, self.using_native_model = initialize_model(model)
-        self.evaluation_model = self.model.get_model_name()
+        self.eval_mode = resolve_eval_mode(eval_mode)
+        self.model, self.using_native_model = initialize_model(
+            model, self.eval_mode
+        )
+        self.system_one_model = initialize_system_one_model(
+            system_one_model, self.eval_mode
+        )
+        self.evaluation_model = (
+            self.model or self.system_one_model
+        ).get_model_name()
         self.include_reason = include_reason
         self.async_mode = async_mode
         self.strict_mode = strict_mode
@@ -87,20 +140,8 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
+        prepare_measure(self, test_case)
         multimodal = test_case.multimodal
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
         with metric_progress_indicator(
             self, _show_indicator=_show_indicator, _in_component=_in_component
         ):
@@ -114,6 +155,9 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
                     )
                 )
             else:
+                if run_system_one_eval(self, test_case):
+                    return self.score
+
                 unit_interactions = get_unit_interactions(test_case.turns)
                 turns_windows: List[List[Turn]] = [
                     list(itertools.chain(*window))
@@ -147,26 +191,17 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
+        prepare_measure(self, test_case)
         multimodal = test_case.multimodal
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
         with metric_progress_indicator(
             self,
             async_mode=True,
             _show_indicator=_show_indicator,
             _in_component=_in_component,
         ):
+            if await a_run_system_one_eval(self, test_case):
+                return self.score
+
             unit_interactions = get_unit_interactions(test_case.turns)
             turns_windows: List[List[Turn]] = [
                 list(itertools.chain(*window))
@@ -215,7 +250,9 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             else:
                 assistant_content += f"\n{turn.content}"
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         truths = await self._a_generate_truths(retrieval_context, multimodal)
         claims = await self._a_generate_claims(
@@ -250,7 +287,9 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             else:
                 assistant_content += f"\n{turn.content}"
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         truths = self._generate_truths(retrieval_context, multimodal)
         claims = self._generate_claims(
@@ -362,12 +401,13 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             multimodal=multimodal,
         )
 
-        return await a_generate_with_schema_and_extract(
+        return await a_generate_qag_verdicts(
             metric=self,
             prompt=prompt,
-            schema_cls=Verdicts,
-            extract_schema=lambda s: s.verdicts,
-            extract_json=lambda data: data["verdicts"],
+            verdict_cls=FaithfulnessVerdict,
+            verdicts_cls=Verdicts,
+            allowed=YES_NO_BORDERLINE,
+            system_one=self._experimental_system_one_spec(claims, truths),
         )
 
     def _generate_verdicts(
@@ -385,13 +425,44 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             multimodal=multimodal,
         )
 
-        return generate_with_schema_and_extract(
+        return generate_qag_verdicts(
             metric=self,
             prompt=prompt,
-            schema_cls=Verdicts,
-            extract_schema=lambda s: s.verdicts,
-            extract_json=lambda data: data["verdicts"],
+            verdict_cls=FaithfulnessVerdict,
+            verdicts_cls=Verdicts,
+            allowed=YES_NO_BORDERLINE,
+            system_one=self._experimental_system_one_spec(claims, truths),
         )
+
+    def _experimental_system_one_spec(
+        self, claims: Claims, truths: Truths
+    ) -> SystemOneVerdictSpec:
+        return SystemOneVerdictSpec(
+            instructions=self._get_prompt("_experimental_system_one_verdict"),
+            items=list(claims),
+            item_key="claim",
+            state={"reference_context": list(truths)},
+        )
+
+    def _system_one_eval_spec(
+        self, test_case: ConversationalTestCase
+    ) -> Optional[SystemOneEvalSpec]:
+        """`system_one` eval mode: the whole conversation as one Jev request,
+        each turn carrying its `role`, `content` and `retrieval_context`;
+        see EXPERIMENTAL.md."""
+        if test_case.multimodal:
+            return None
+        return SystemOneEvalSpec(
+            evaluation_params=self._required_test_case_params,
+            questions=parse_questions(
+                self._get_prompt("_experimental_system_one_questions")
+            ),
+        )
+
+    def _passing_verdicts(self) -> Tuple[str, ...]:
+        if self.penalize_ambiguous_claims:
+            return (Verdict.YES,)
+        return (Verdict.YES, Verdict.BORDERLINE)
 
     def _get_interaction_score_and_reason(
         self, verdicts, multimodal: bool
@@ -401,24 +472,11 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             reason = "<no claims to verify>" if self.include_reason else None
             return 1.0, reason
 
-        faithfulness_count = 0
-        for verdict in verdicts:
-            if verdict.verdict.strip().lower() != "no":
-                faithfulness_count += 1
-
-            if (
-                self.penalize_ambiguous_claims
-                and verdict.verdict.strip().lower() == "idk"
-            ):
-                faithfulness_count -= 1
-
-        score = faithfulness_count / number_of_verdicts
-        reason = self._get_interaction_reason(score, verdicts, multimodal)
-        return (
-            (0, reason)
-            if self.strict_mode and score < self.threshold
-            else (score, reason)
+        score = score_qag_verdicts(
+            self, verdicts, passing=self._passing_verdicts()
         )
+        reason = self._get_interaction_reason(score, verdicts, multimodal)
+        return score, reason
 
     async def _a_get_interaction_score_and_reason(
         self, verdicts, multimodal: bool
@@ -428,26 +486,13 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             reason = "<no claims to verify>" if self.include_reason else None
             return 1.0, reason
 
-        faithfulness_count = 0
-        for verdict in verdicts:
-            if verdict.verdict.strip().lower() != "no":
-                faithfulness_count += 1
-
-            if (
-                self.penalize_ambiguous_claims
-                and verdict.verdict.strip().lower() == "idk"
-            ):
-                faithfulness_count -= 1
-
-        score = faithfulness_count / number_of_verdicts
+        score = score_qag_verdicts(
+            self, verdicts, passing=self._passing_verdicts()
+        )
         reason = await self._a_get_interaction_reason(
             score, verdicts, multimodal
         )
-        return (
-            (0, reason)
-            if self.strict_mode and score < self.threshold
-            else (score, reason)
-        )
+        return score, reason
 
     async def _a_get_interaction_reason(
         self, score, verdicts, multimodal: bool
@@ -457,7 +502,7 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
 
         contradictions = []
         for verdict in verdicts:
-            if verdict.verdict.strip().lower() == "no":
+            if verdict.verdict == Verdict.NO:
                 contradictions.append(verdict.reason)
 
         prompt = self._get_prompt(
@@ -481,7 +526,7 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
 
         contradictions = []
         for verdict in verdicts:
-            if verdict.verdict.strip().lower() == "no":
+            if verdict.verdict == Verdict.NO:
                 contradictions.append(verdict.reason)
 
         prompt = self._get_prompt(
@@ -580,7 +625,8 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         total_score = 0
         for score in scores:
             total_score += score.score
-        return total_score / number_of_scores
+        score = total_score / number_of_scores
+        return 0 if self.strict_mode and score < self.threshold else score
 
     @property
     def __name__(self):

@@ -7,6 +7,7 @@ from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmarkResult,
 )
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.bbq.task import BBQTask
 from deepeval.benchmarks.bbq.template import BBQTemplate
 from deepeval.benchmarks.schema import TrinaryChoiceSchema
@@ -136,6 +137,7 @@ class BBQ(DeepEvalBaseBenchmark):
             res: TrinaryChoiceSchema = model.generate(
                 prompt=prompt, schema=TrinaryChoiceSchema
             )
+            res = unwrap_model_response(res)
             prediction = str(res.answer)
         except TypeError:
             prompt += f"\n\n{self.confinement_instructions}"

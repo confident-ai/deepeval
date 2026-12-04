@@ -16,6 +16,9 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from pydantic import BaseModel
+
+from deepeval.config.settings import get_settings
 from deepeval.test_run.test_run import TestRun, TestRunEncoder
 from deepeval.utils import is_read_only_env
 
@@ -32,6 +35,43 @@ if not is_read_only_env():
 
 _LOCK_FILENAME = ".test_run.lock"
 
+LOCAL_STORE_JSON = "json"
+LOCAL_STORE_SQLITE = "sqlite"
+_LOCAL_STORE_ENV_VAR = "DEEPEVAL_LOCAL_STORE"
+
+
+def normalize_local_store_mode(raw: Optional[str]) -> Optional[str]:
+    """Map a raw `DEEPEVAL_LOCAL_STORE` value to a mode, or `None` if unknown.
+
+    Side-effect free, so callers that must stay quiet (telemetry) can use it.
+    """
+    value = (raw or "").strip().lower()
+    if not value or value == LOCAL_STORE_JSON:
+        return LOCAL_STORE_JSON
+    if value in {LOCAL_STORE_SQLITE, "sqlite3", "db"}:
+        return LOCAL_STORE_SQLITE
+    return None
+
+
+def resolve_local_store_mode() -> str:
+    """Return `"json"` (default) or `"sqlite"` from `DEEPEVAL_LOCAL_STORE`.
+
+    Reads the env var directly (rather than `get_settings()`) so the choice
+    can be flipped per-process without re-validating the whole Settings
+    model. Unknown values fall back to `"json"` with a stderr warning so a
+    typo never silently drops the user's results.
+    """
+    raw = (os.getenv(_LOCAL_STORE_ENV_VAR) or "").strip().lower()
+    mode = normalize_local_store_mode(raw)
+    if mode is not None:
+        return mode
+    print(
+        f"Warning: unrecognised {_LOCAL_STORE_ENV_VAR}={raw!r}; "
+        "falling back to 'json'. Valid values: 'json', 'sqlite'.",
+        file=sys.stderr,
+    )
+    return LOCAL_STORE_JSON
+
 
 def resolve_target_dir(
     results_folder: Optional[str],
@@ -41,11 +81,11 @@ def resolve_target_dir(
 
     - `results_folder` set → `Path(results_folder) / results_subfolder` (when
       subfolder is non-empty) else `Path(results_folder)`.
-    - `results_folder` unset but `DEEPEVAL_RESULTS_FOLDER` env var set → use
-      the env var (backwards compat with existing `save_test_run_locally`).
+    - `results_folder` unset → use the effective `DEEPEVAL_RESULTS_FOLDER`
+      setting, including environment-variable and home-directory expansion.
     - Neither set → `None` (local-store is a no-op).
     """
-    folder = results_folder or os.getenv("DEEPEVAL_RESULTS_FOLDER")
+    folder = results_folder or get_settings().DEEPEVAL_RESULTS_FOLDER
     if not folder:
         return None
 
@@ -105,7 +145,7 @@ def write_rolling_test_run(test_run: TestRun) -> Optional[Path]:
 
 def write_test_run(
     target_dir: Path,
-    test_run: TestRun,
+    test_run: BaseModel,
 ) -> Path:
     """Write `test_run` to `target_dir` as `test_run_<YYYYMMDD_HHMMSS>.json`.
 
@@ -130,7 +170,7 @@ def write_test_run(
     return path
 
 
-def _dump(test_run: TestRun, path: Path) -> None:
+def _dump(test_run: BaseModel, path: Path) -> None:
     try:
         body = test_run.model_dump(by_alias=True, exclude_none=True)
     except AttributeError:

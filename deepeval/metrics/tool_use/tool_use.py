@@ -2,13 +2,24 @@ from typing import Optional, List, Union, Type
 import asyncio
 from deepeval.utils import get_or_create_event_loop, prettify_list
 from deepeval.metrics.utils import (
+    prepare_measure,
     construct_verbose_logs,
     get_unit_interactions,
-    check_conversational_test_case_params,
+    split_user_turns,
     initialize_model,
+    initialize_system_one_model,
     a_generate_with_schema_and_extract,
     generate_with_schema_and_extract,
+    SystemOneEvalSpec,
+    SystemOneScoreSpec,
+    format_decision_reason,
+    parse_questions,
+    run_system_one_eval,
+    a_run_system_one_eval,
+    system_one_score,
+    a_system_one_score,
 )
+from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import (
     ConversationalTestCase,
     MultiTurnParams,
@@ -16,7 +27,14 @@ from deepeval.test_case import (
     Turn,
 )
 from deepeval.metrics import BaseConversationalMetric
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
+from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.tool_use.schema import (
     ToolSelectionScore,
@@ -29,6 +47,22 @@ from deepeval.templates import make_template_class
 
 ToolUseTemplate = make_template_class("ToolUseMetric")
 
+TOOL_SELECTION_LEVELS = [
+    "Irrelevant or unjustified",
+    "Poor selection",
+    "Mixed selection",
+    "Mostly correct",
+    "Perfectly matched",
+]
+
+ARGUMENT_CORRECTNESS_LEVELS = [
+    "Nonsensical or unrelated",
+    "Poor arguments",
+    "Partially correct",
+    "Mostly correct",
+    "Fully correct",
+]
+
 
 class ToolUseMetric(BaseConversationalMetric):
 
@@ -36,12 +70,39 @@ class ToolUseMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether an AI agent picked suitable tools from `available_tools` and passed correct arguments in the `tools_called` of each interaction in `turns`.",
+        use_when=[
+            "You want an AI agent's tool choices and arguments judged across a conversation without writing expected tools.",
+            "You can supply the list of tools the agent had available.",
+        ],
+        avoid_when=[
+            "You have `expected_tools` and want an exact comparison in code; use conversation_tool_correctness.",
+            "You are evaluating a single input and output; use tool_correctness or argument_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        eval_mode_notes={
+            EvaluatorEvalMode.SYSTEM_ONE: "A decision model judges the whole conversation in one request, and the score is the average of its tool selection and argument answers rather than the lower of the two. No LLM is called.",
+        },
+        score_meaning="The score is the lower of the tool selection score and the argument correctness score. 1 means the right tools were called with correct arguments throughout; 0 means the tool choices or the arguments were wrong.",
+    )
 
     def __init__(
         self,
         available_tools: List[ToolCall],
         threshold: Optional[float] = 0.5,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        system_one_model: Optional[
+            Union[str, DeepEvalBaseSystemOneModel]
+        ] = None,
+        eval_mode: Optional[EvalModeName] = None,
         include_reason: bool = True,
         async_mode: bool = True,
         strict_mode: bool = False,
@@ -51,8 +112,16 @@ class ToolUseMetric(BaseConversationalMetric):
     ):
         self.available_tools = available_tools
         self.threshold = 1 if strict_mode else threshold
-        self.model, self.using_native_model = initialize_model(model)
-        self.evaluation_model = self.model.get_model_name()
+        self.eval_mode = resolve_eval_mode(eval_mode)
+        self.model, self.using_native_model = initialize_model(
+            model, self.eval_mode
+        )
+        self.system_one_model = initialize_system_one_model(
+            system_one_model, self.eval_mode
+        )
+        self.evaluation_model = (
+            self.model or self.system_one_model
+        ).get_model_name()
         self.include_reason = include_reason
         self.async_mode = async_mode
         self.strict_mode = strict_mode
@@ -66,18 +135,7 @@ class ToolUseMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        prepare_measure(self, test_case)
         with metric_progress_indicator(
             self, _show_indicator=_show_indicator, _in_component=_in_component
         ):
@@ -91,6 +149,9 @@ class ToolUseMetric(BaseConversationalMetric):
                     )
                 )
             else:
+                if run_system_one_eval(self, test_case):
+                    return self.score
+
                 unit_interactions = get_unit_interactions(test_case.turns)
                 user_input_and_tools = self._get_user_input_and_turns(
                     unit_interactions
@@ -116,17 +177,15 @@ class ToolUseMetric(BaseConversationalMetric):
                         tool_selection_scores, multimodal=test_case.multimodal
                     )
                 )
-                argument_correctness_reason = (
-                    self._generate_reason_for_argument_correctness(
-                        argument_correctness_scores,
-                        multimodal=test_case.multimodal,
+                reasons = [tool_selection_reason]
+                if argument_correctness_scores:
+                    reasons.append(
+                        self._generate_reason_for_argument_correctness(
+                            argument_correctness_scores,
+                            multimodal=test_case.multimodal,
+                        )
                     )
-                )
-                self.reason = str(
-                    "\n".join(
-                        [tool_selection_reason, argument_correctness_reason]
-                    )
-                )
+                self.reason = str("\n".join(reasons))
 
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -146,24 +205,16 @@ class ToolUseMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        prepare_measure(self, test_case)
         with metric_progress_indicator(
             self,
             async_mode=True,
             _show_indicator=_show_indicator,
             _in_component=_in_component,
         ):
+            if await a_run_system_one_eval(self, test_case):
+                return self.score
+
             unit_interactions = get_unit_interactions(test_case.turns)
             user_input_and_tools = self._get_user_input_and_turns(
                 unit_interactions
@@ -193,15 +244,15 @@ class ToolUseMetric(BaseConversationalMetric):
                     tool_selection_scores, multimodal=test_case.multimodal
                 )
             )
-            argument_correctness_reason = (
-                await self._a_generate_reason_for_argument_correctness(
-                    argument_correctness_scores,
-                    multimodal=test_case.multimodal,
+            reasons = [tool_selection_reason]
+            if argument_correctness_scores:
+                reasons.append(
+                    await self._a_generate_reason_for_argument_correctness(
+                        argument_correctness_scores,
+                        multimodal=test_case.multimodal,
+                    )
                 )
-            )
-            self.reason = str(
-                "\n".join([tool_selection_reason, argument_correctness_reason])
-            )
+            self.reason = str("\n".join(reasons))
 
             self.verbose_logs = construct_verbose_logs(
                 self,
@@ -218,6 +269,19 @@ class ToolUseMetric(BaseConversationalMetric):
     def _get_argument_correctness_score(
         self, user_and_tools: UserInputAndTools, *, multimodal: bool
     ):
+        value = system_one_score(
+            self,
+            self._system_one_score_spec(
+                "argument_correctness", user_and_tools, multimodal
+            ),
+        )
+        if value is not None:
+            return ArgumentCorrectnessScore(
+                score=value,
+                reason=format_decision_reason(
+                    self, "argument correctness", value
+                ),
+            )
         prompt = self._get_prompt(
             "get_argument_correctness_score",
             user_input=user_and_tools.user_messages,
@@ -240,6 +304,19 @@ class ToolUseMetric(BaseConversationalMetric):
         *,
         multimodal: bool,
     ):
+        value = await a_system_one_score(
+            self,
+            self._system_one_score_spec(
+                "argument_correctness", user_and_tools, multimodal
+            ),
+        )
+        if value is not None:
+            return ArgumentCorrectnessScore(
+                score=value,
+                reason=format_decision_reason(
+                    self, "argument correctness", value
+                ),
+            )
         prompt = self._get_prompt(
             "get_argument_correctness_score",
             user_input=user_and_tools.user_messages,
@@ -262,6 +339,17 @@ class ToolUseMetric(BaseConversationalMetric):
         *,
         multimodal: bool,
     ):
+        value = system_one_score(
+            self,
+            self._system_one_score_spec(
+                "tool_selection", user_and_tools, multimodal
+            ),
+        )
+        if value is not None:
+            return ToolSelectionScore(
+                score=value,
+                reason=format_decision_reason(self, "tool selection", value),
+            )
         prompt = self._get_prompt(
             "get_tool_selection_score",
             user_input=user_and_tools.user_messages,
@@ -284,6 +372,17 @@ class ToolUseMetric(BaseConversationalMetric):
         *,
         multimodal: bool,
     ):
+        value = await a_system_one_score(
+            self,
+            self._system_one_score_spec(
+                "tool_selection", user_and_tools, multimodal
+            ),
+        )
+        if value is not None:
+            return ToolSelectionScore(
+                score=value,
+                reason=format_decision_reason(self, "tool selection", value),
+            )
         prompt = self._get_prompt(
             "get_tool_selection_score",
             user_input=user_and_tools.user_messages,
@@ -315,12 +414,10 @@ class ToolUseMetric(BaseConversationalMetric):
             assistant_messages = ""
             tools_called = []
             tools_used = False
-            for turn in unit_interaction:
-                if turn.role == "user":
-                    user_messages += f"{turn.content} \n"
-                else:
-                    break
-            for turn in unit_interaction[1:]:
+            user_turns, later_turns = split_user_turns(unit_interaction)
+            for turn in user_turns:
+                user_messages += f"{turn.content} \n"
+            for turn in later_turns:
                 if turn.role == "assistant":
                     assistant_messages += f"{turn.content} \n"
                     if turn.tools_called:
@@ -354,16 +451,16 @@ class ToolUseMetric(BaseConversationalMetric):
         tool_selections_scores_divisor = (
             len(tool_use_scores) if len(tool_use_scores) > 0 else 1
         )
-        argument_correctness_score_divisor = (
-            len(argument_correctness_scores)
-            if len(argument_correctness_scores) > 0
-            else 1
+        tools_selection_score = (
+            tools_scores_sum / tool_selections_scores_divisor
         )
-        tools_selction_score = tools_scores_sum / tool_selections_scores_divisor
-        argument_correctness_score = (
-            arguments_scores_sum / argument_correctness_score_divisor
-        )
-        score = min(tools_selction_score, argument_correctness_score)
+        if len(argument_correctness_scores) > 0:
+            argument_correctness_score = arguments_scores_sum / len(
+                argument_correctness_scores
+            )
+            score = min(tools_selection_score, argument_correctness_score)
+        else:
+            score = tools_selection_score
         return 0 if self.strict_mode and score < self.threshold else score
 
     def _generate_reason_for_tool_selection(
@@ -466,6 +563,56 @@ class ToolUseMetric(BaseConversationalMetric):
             schema_cls=Reason,
             extract_schema=lambda s: s.reason,
             extract_json=lambda data: data["reason"],
+        )
+
+    def _system_one_score_spec(
+        self,
+        kind: str,
+        user_and_tools: UserInputAndTools,
+        multimodal: bool,
+    ) -> Optional[SystemOneScoreSpec]:
+        if multimodal:
+            return None
+        return SystemOneScoreSpec(
+            instructions=self._get_prompt(
+                f"_experimental_system_one_{kind}_score"
+            ),
+            levels=(
+                TOOL_SELECTION_LEVELS
+                if kind == "tool_selection"
+                else ARGUMENT_CORRECTNESS_LEVELS
+            ),
+            state={
+                "user_messages": user_and_tools.user_messages,
+                "assistant_messages": user_and_tools.assistant_messages,
+                "tools_called": user_and_tools.tools_called,
+                "available_tools": user_and_tools.available_tools,
+            },
+        )
+
+    def _system_one_eval_spec(
+        self, test_case: ConversationalTestCase
+    ) -> Optional[SystemOneEvalSpec]:
+        """`system_one` eval mode: the whole conversation as one Jev request,
+        each turn carrying its `role`, `content` and `tools_called`, with the
+        metric's `available_tools`; see EXPERIMENTAL.md."""
+        if test_case.multimodal:
+            return None
+        return SystemOneEvalSpec(
+            evaluation_params=[
+                MultiTurnParams.ROLE,
+                MultiTurnParams.CONTENT,
+                MultiTurnParams.TOOLS_CALLED,
+            ],
+            questions=parse_questions(
+                self._get_prompt("_experimental_system_one_questions")
+            ),
+            extra_state={
+                "available_tools": [
+                    tool.model_dump(mode="json", exclude_none=True)
+                    for tool in self.available_tools
+                ],
+            },
         )
 
     @property

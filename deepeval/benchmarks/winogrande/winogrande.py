@@ -7,6 +7,7 @@ from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmarkResult,
 )
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.winogrande.template import WinograndeTemplate
 from deepeval.benchmarks.schema import BinaryChoiceSchema
 from deepeval.telemetry import capture_benchmark_run
@@ -98,6 +99,7 @@ class Winogrande(DeepEvalBaseBenchmark):
             res: BinaryChoiceSchema = model.generate(
                 prompt=prompt, schema=BinaryChoiceSchema
             )
+            res = unwrap_model_response(res)
             prediction = str(res.answer)
         except TypeError:
             prompt += f"\n\n{self.confinement_instructions}"

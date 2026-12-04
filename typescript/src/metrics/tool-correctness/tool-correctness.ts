@@ -7,23 +7,39 @@ import {
   ToolCall,
 } from "@/test-case";
 import { DeepEvalBaseLLM } from "@/models";
+import type { DeepEvalBaseSystemOneModel } from "@/models/system-one";
+import type { EvalModeName } from "@/config/eval-mode";
 import {
-  initializeModel,
+  initializeMetricModels,
   generateWithSchema,
-  checkSingleTurnParams,
   constructVerboseLogs,
   printToolsCalled,
 } from "@/metrics/utils";
+import {
+  formatDecisionReason,
+  systemOneScore,
+  type SystemOneEvalSpec,
+  type SystemOneScoreSpec,
+} from "@/metrics/system-one";
 import {
   ToolSelectionScoreSchema,
   type ToolSelectionScore,
 } from "@/metrics/tool-correctness/schema";
 import { type MetricTemplateOverride } from "@/templates/override";
+import { prepareMeasure } from "@/metrics/prepare-measure";
 
 const TEMPLATE_CLASS = "ToolCorrectnessMetric";
 
 export type ToolCorrectnessTemplateOverride =
   MetricTemplateOverride<"ToolCorrectnessMetric">;
+
+const TOOL_SELECTION_LEVELS = [
+  "Misaligned",
+  "Poor selection",
+  "Mixed selection",
+  "Mostly appropriate",
+  "Fully appropriate",
+];
 
 /** Order-insensitive deep equality (matches Python `==` on dicts/values). */
 function deepEqual(a: unknown, b: unknown): boolean {
@@ -47,23 +63,8 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
-/** ToolCall equality: same name, input parameters, and output (Python `__eq__`). */
-function toolCallEquals(a: ToolCall, b: ToolCall): boolean {
-  return (
-    a.name === b.name &&
-    deepEqual(a.inputParameters, b.inputParameters) &&
-    deepEqual(a.output, b.output)
-  );
-}
-
 function toolCallType(tool: ToolCall): ToolCallType {
   return tool.type ?? ToolCallType.FUNCTION;
-}
-
-/** Dedup a list of names, preserving Python `set()`-style membership. */
-function uniqueMissing(expected: string[], called: string[]): string[] {
-  const calledSet = new Set(called);
-  return [...new Set(expected)].filter((n) => !calledSet.has(n));
 }
 
 export interface ToolCorrectnessMetricOptions {
@@ -74,6 +75,10 @@ export interface ToolCorrectnessMetricOptions {
   /** Which `ToolCall` fields to compare (input parameters / output). */
   evaluationParams?: ToolCallParams[];
   model?: DeepEvalBaseLLM | string;
+  /** The System One model (Jev) used under `hybrid` / `system_one`. */
+  systemOneModel?: DeepEvalBaseSystemOneModel | string;
+  /** Who decides; defaults to `DEEPEVAL_EVAL_MODE`, then `llm`. */
+  evalMode?: EvalModeName;
   includeReason?: boolean;
   strictMode?: boolean;
   verboseMode?: boolean;
@@ -82,6 +87,12 @@ export interface ToolCorrectnessMetricOptions {
   shouldConsiderOrdering?: boolean;
   evaluationTemplate?: ToolCorrectnessTemplateOverride;
 }
+
+/** The options that decide how tool calls are matched and scored. */
+export type ToolCallScoringOptions = Pick<
+  ToolCorrectnessMetricOptions,
+  "evaluationParams" | "shouldExactMatch" | "shouldConsiderOrdering"
+>;
 
 /**
  * Tool Correctness — were the right tools called (vs. `expectedTools`)?
@@ -117,18 +128,14 @@ export class ToolCorrectnessMetric extends BaseMetric {
     this.evaluationParams = options.evaluationParams ?? [];
     this.shouldExactMatch = options.shouldExactMatch ?? false;
     this.shouldConsiderOrdering = options.shouldConsiderOrdering ?? false;
-    const { model, usingNativeModel } = initializeModel(options.model);
-    this.model = model;
-    this.usingNativeModel = usingNativeModel;
-    this.evaluationModel = this.model.getModelName();
+    initializeMetricModels(this, options);
   }
 
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
     try {
-      checkSingleTurnParams(testCase, this.requiredParams, this);
-      this.evaluationCost = this.usingNativeModel ? 0 : undefined;
+      prepareMeasure(this, testCase);
 
       this.toolsCalled = testCase.toolsCalled ?? [];
       this.expectedTools = testCase.expectedTools ?? [];
@@ -136,7 +143,10 @@ export class ToolCorrectnessMetric extends BaseMetric {
       const toolCallingScore = this.calculateScore();
       const toolSelectionScore: ToolSelectionScore =
         this.availableTools && this.availableTools.length > 0
-          ? await this.getToolSelectionScore(testCase.input)
+          ? await this.getToolSelectionScore(
+              testCase.input,
+              testCase.multimodal,
+            )
           : {
               score: 1,
               reason:
@@ -145,10 +155,12 @@ export class ToolCorrectnessMetric extends BaseMetric {
 
       const combined = Math.min(toolCallingScore, toolSelectionScore.score);
       this.score = this.applyStrictMode(combined);
-      this.reason = this.constructFinalReason(
-        this.generateReason(),
-        toolSelectionScore.reason,
-      );
+      this.reason = this.includeReason
+        ? this.constructFinalReason(
+            this.generateReason(),
+            toolSelectionScore.reason,
+          )
+        : undefined;
       this.success = this.isSuccessful();
 
       this.verboseLogs = constructVerboseLogs(this, [
@@ -167,13 +179,96 @@ export class ToolCorrectnessMetric extends BaseMetric {
 
   private async getToolSelectionScore(
     userInput: string,
+    multimodal: boolean,
   ): Promise<ToolSelectionScore> {
+    const value = await systemOneScore(
+      this,
+      this.systemOneToolSelectionSpec(userInput, multimodal),
+    );
+    if (value !== undefined) {
+      return {
+        score: value,
+        reason: formatDecisionReason(this, "tool selection", value),
+      };
+    }
     const prompt = this.getPrompt("get_tool_selection_score", {
       user_input: userInput,
       tools_called: printToolsCalled(this.toolsCalled),
       available_tools: printToolsCalled(this.availableTools ?? []),
     });
     return generateWithSchema(this, prompt, ToolSelectionScoreSchema);
+  }
+
+  private systemOneToolSelectionSpec(
+    userInput: string,
+    multimodal: boolean,
+  ): SystemOneScoreSpec | undefined {
+    if (multimodal) return undefined;
+    return {
+      instructions: this.getPrompt(
+        "_experimental_system_one_tool_selection_score",
+      ),
+      levels: TOOL_SELECTION_LEVELS,
+      state: {
+        input: userInput,
+        tools_called: this.toolsCalled,
+        available_tools: this.availableTools ?? [],
+      },
+    };
+  }
+
+  systemOneEvalSpec(_testCase: LLMTestCase): SystemOneEvalSpec | undefined {
+    return undefined;
+  }
+
+  static scoreToolCalls(
+    toolsCalled: ToolCall[],
+    expectedTools: ToolCall[],
+    options: ToolCallScoringOptions = {},
+  ): { score: number; reason: string } {
+    const scorer = ToolCorrectnessMetric.scorer(
+      toolsCalled,
+      expectedTools,
+      options,
+    );
+    return { score: scorer.calculateScore(), reason: scorer.generateReason() };
+  }
+
+  /**
+   * How well one call meets one expected tool, from 0 to 1: 0 when the name,
+   * type or a compared output differs, otherwise the share of input
+   * parameters that match.
+   */
+  static matchToolCall(
+    expected: ToolCall,
+    called: ToolCall,
+    options: ToolCallScoringOptions = {},
+  ): number {
+    return ToolCorrectnessMetric.scorer(
+      [called],
+      [expected],
+      options,
+    ).matchScore(expected, called);
+  }
+
+  private static scorer(
+    toolsCalled: ToolCall[],
+    expectedTools: ToolCall[],
+    options: ToolCallScoringOptions,
+  ): ToolCorrectnessMetric {
+    const scorer = Object.create(
+      ToolCorrectnessMetric.prototype,
+    ) as ToolCorrectnessMetric;
+    Object.assign(scorer, {
+      toolsCalled,
+      expectedTools,
+      evaluationParams: options.evaluationParams ?? [],
+      shouldExactMatch: options.shouldExactMatch ?? false,
+      shouldConsiderOrdering: options.shouldConsiderOrdering ?? false,
+      strictMode: false,
+      threshold: 0,
+    });
+    return scorer;
   }
 
   // --- scoring ---
@@ -197,28 +292,46 @@ export class ToolCorrectnessMetric extends BaseMetric {
     return this.applyStrictMode(score);
   }
 
+  private matchScore(expected: ToolCall, called: ToolCall): number {
+    if (
+      expected.name !== called.name ||
+      toolCallType(expected) !== toolCallType(called) ||
+      !this.outputMatches(expected, called)
+    ) {
+      return 0;
+    }
+    return this.inputParametersScore(expected, called);
+  }
+
+  private inputParametersScore(expected: ToolCall, called: ToolCall): number {
+    if (
+      !this.evaluationParams.includes(ToolCallParams.INPUT_PARAMETERS) ||
+      expected.inputParameters == null
+    ) {
+      return 1;
+    }
+    return this.compareDicts(
+      expected.inputParameters,
+      called.inputParameters ?? {},
+    );
+  }
+
+  private outputMatches(expected: ToolCall, called: ToolCall): boolean {
+    return (
+      !this.evaluationParams.includes(ToolCallParams.OUTPUT) ||
+      expected.output == null ||
+      deepEqual(expected.output, called.output)
+    );
+  }
+
   private calculateExactMatchScore(): number {
     if (this.toolsCalled.length !== this.expectedTools.length) return 0;
     if (this.expectedTools.length === 0) return 1;
-    for (let i = 0; i < this.toolsCalled.length; i++) {
-      const called = this.toolsCalled[i];
-      const expected = this.expectedTools[i];
-      if (called.name !== expected.name) return 0;
-      if (toolCallType(called) !== toolCallType(expected)) return 0;
-      if (
-        this.evaluationParams.includes(ToolCallParams.INPUT_PARAMETERS) &&
-        !deepEqual(called.inputParameters, expected.inputParameters)
-      ) {
-        return 0;
-      }
-      if (
-        this.evaluationParams.includes(ToolCallParams.OUTPUT) &&
-        !deepEqual(called.output, expected.output)
-      ) {
-        return 0;
-      }
-    }
-    return 1;
+    return this.expectedTools.every(
+      (expected, i) => this.matchScore(expected, this.toolsCalled[i]) === 1,
+    )
+      ? 1
+      : 0;
   }
 
   private calculateNonExactMatchScore(): number {
@@ -229,24 +342,9 @@ export class ToolCorrectnessMetric extends BaseMetric {
       let bestIdx = -1;
       for (let j = 0; j < this.toolsCalled.length; j++) {
         if (matchedCalled.has(j)) continue;
-        const called = this.toolsCalled[j];
-        if (expected.name !== called.name) continue;
-        if (toolCallType(expected) !== toolCallType(called)) continue;
-        let matchScore = 1;
-        if (this.evaluationParams.includes(ToolCallParams.INPUT_PARAMETERS)) {
-          matchScore *= this.compareDicts(
-            expected.inputParameters ?? {},
-            called.inputParameters ?? {},
-          );
-        }
-        if (
-          this.evaluationParams.includes(ToolCallParams.OUTPUT) &&
-          !deepEqual(expected.output, called.output)
-        ) {
-          matchScore = 0;
-        }
-        if (matchScore > bestScore) {
-          bestScore = matchScore;
+        const score = this.matchScore(expected, this.toolsCalled[j]);
+        if (score > bestScore) {
+          bestScore = score;
           bestIdx = j;
         }
       }
@@ -271,25 +369,7 @@ export class ToolCorrectnessMetric extends BaseMetric {
     );
     for (let i = 1; i <= m; i++) {
       for (let j = 1; j <= n; j++) {
-        const e = expected[i - 1];
-        const c = called[j - 1];
-        if (e.name !== c.name || toolCallType(e) !== toolCallType(c)) {
-          dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
-          continue;
-        }
-        let score = 1;
-        if (this.evaluationParams.includes(ToolCallParams.INPUT_PARAMETERS)) {
-          score *= this.compareDicts(
-            e.inputParameters ?? {},
-            c.inputParameters ?? {},
-          );
-        }
-        if (
-          this.evaluationParams.includes(ToolCallParams.OUTPUT) &&
-          !deepEqual(e.output, c.output)
-        ) {
-          score = 0;
-        }
+        const score = this.matchScore(expected[i - 1], called[j - 1]);
         dp[i][j] = Math.max(
           dp[i - 1][j],
           dp[i][j - 1],
@@ -368,58 +448,86 @@ export class ToolCorrectnessMetric extends BaseMetric {
   }
 
   private generateReason(): string {
-    const calledNames = this.toolsCalled.map((t) => t.name);
     const expectedNames = this.expectedTools.map((t) => t.name);
-    const typeMismatches = this.getTypeMismatches();
+    const calledNames = this.toolsCalled.map((t) => t.name);
+    const summary = `expected ${JSON.stringify(expectedNames)}, called ${JSON.stringify(calledNames)}`;
 
     if (this.shouldExactMatch) {
+      const typeMismatches = this.getTypeMismatches();
       const label = this.calculateExactMatchScore()
         ? "Exact match"
         : "Not an exact match";
       const mismatchClause = typeMismatches.length
         ? ` Tool type mismatches: ${JSON.stringify(typeMismatches)}.`
         : "";
-      return `${label}: expected ${JSON.stringify(expectedNames)}, called ${JSON.stringify(calledNames)}.${mismatchClause} See details above.`;
+      return `${label}: ${summary}.${mismatchClause} See details above.`;
+    }
+    if (this.calculateScore() === 1) {
+      return this.shouldConsiderOrdering
+        ? `Correct ordering: all expected tools ${JSON.stringify(expectedNames)} were called in the correct order.`
+        : `All expected tools ${JSON.stringify(expectedNames)} were called (order not considered).`;
     }
 
-    if (this.shouldConsiderOrdering) {
-      const { lcs, weightedLength } = this.computeWeightedLcs();
-      let score: number;
-      if (this.toolsCalled.length === 0 && this.expectedTools.length === 0)
-        score = 1;
-      else if (this.expectedTools.length === 0) score = 0;
-      else score = weightedLength / this.expectedTools.length;
+    const issues = this.issues();
+    if (issues.length === 0) issues.push("tools did not fully match");
+    const label = this.shouldConsiderOrdering
+      ? "Incorrect tool usage"
+      : "Incomplete tool usage";
+    return `${label}: ${issues.join("; ")}; ${summary}. See more details above.`;
+  }
 
-      if (score === 1) {
-        return `Correct ordering: all expected tools ${JSON.stringify(expectedNames)} were called in the correct order.`;
+  /** What kept each expected tool from matching, paired with the calls by name. */
+  private issues(): string[] {
+    const missing: string[] = [];
+    const wrongInputs: string[] = [];
+    const wrongOutputs: string[] = [];
+    const matched: string[] = [];
+    const unpaired = [...this.toolsCalled];
+    for (const expected of this.expectedTools) {
+      const sameName = unpaired.filter((t) => t.name === expected.name);
+      if (sameName.length === 0) {
+        missing.push(expected.name);
+        continue;
       }
-      const missing = uniqueMissing(expectedNames, calledNames);
-      const outOfOrder = uniqueMissing(
-        expectedNames,
-        lcs.map((t) => t.name),
+      const call = sameName.reduce((best, t) =>
+        this.matchScore(expected, t) > this.matchScore(expected, best)
+          ? t
+          : best,
       );
-      const issues: string[] = [];
-      if (missing.length)
-        issues.push(`missing tools ${JSON.stringify(missing)}`);
-      if (outOfOrder.length)
-        issues.push(`out-of-order tools ${JSON.stringify(outOfOrder)}`);
-      if (typeMismatches.length)
-        issues.push(`tool type mismatches ${JSON.stringify(typeMismatches)}`);
-      return `Incorrect tool usage: ${issues.join(" and ")}; expected ${JSON.stringify(expectedNames)}, called ${JSON.stringify(calledNames)}. See more details above.`;
+      unpaired.splice(unpaired.indexOf(call), 1);
+      if (this.inputParametersScore(expected, call) < 1)
+        wrongInputs.push(expected.name);
+      if (!this.outputMatches(expected, call)) wrongOutputs.push(expected.name);
+      if (this.matchScore(expected, call) === 1) matched.push(expected.name);
     }
 
-    if (this.calculateNonExactMatchScore() === 1) {
-      return `All expected tools ${JSON.stringify(expectedNames)} were called (order not considered).`;
+    const outOfOrder: string[] = [];
+    if (this.shouldConsiderOrdering) {
+      const inOrder = this.computeWeightedLcs().lcs.map((t) => t.name);
+      for (const name of matched) {
+        const index = inOrder.indexOf(name);
+        if (index >= 0) inOrder.splice(index, 1);
+        else outOfOrder.push(name);
+      }
     }
-    const missing = this.expectedTools
-      .filter((e) => !this.toolsCalled.some((c) => toolCallEquals(c, e)))
-      .map((t) => t.name);
+
     const issues: string[] = [];
-    if (missing.length || !typeMismatches.length)
-      issues.push(`missing tools ${JSON.stringify(missing)}`);
-    if (typeMismatches.length)
-      issues.push(`tool type mismatches ${JSON.stringify(typeMismatches)}`);
-    return `Incomplete tool usage: ${issues.join("; ")}; expected ${JSON.stringify(expectedNames)}, called ${JSON.stringify(calledNames)}. See more details above.`;
+    const groups: [string, string[]][] = [
+      ["missing tools", missing],
+      ["out-of-order tools", outOfOrder],
+      ["different input parameters for", wrongInputs],
+      ["different output for", wrongOutputs],
+      ["tool type mismatches", this.getTypeMismatches()],
+    ];
+    for (const [label, names] of groups) {
+      if (names.length) issues.push(`${label} ${JSON.stringify(names)}`);
+    }
+    if (this.expectedTools.length === 0 && this.toolsCalled.length > 0) {
+      issues.push(
+        `no tools were expected, but ${JSON.stringify(this.toolsCalled.map((t) => t.name))} were called`,
+      );
+    }
+    return issues;
   }
 
   private constructFinalReason(

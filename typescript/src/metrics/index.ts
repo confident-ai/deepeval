@@ -76,6 +76,11 @@ export {
   type ToolUseTemplateOverride,
 } from "@/metrics/tool-use";
 export {
+  ConversationToolCorrectnessMetric,
+  type ConversationToolCorrectnessMetricOptions,
+  type ToolCheckScore,
+} from "@/metrics/conversation-tool-correctness";
+export {
   TaskCompletionMetric,
   type TaskCompletionMetricOptions,
   type TaskCompletionTemplateOverride,
@@ -207,6 +212,19 @@ export {
   type GEvalTemplateOverride,
   type Rubric,
 } from "@/metrics/g-eval";
+export {
+  JevEval,
+  type JevEvalOptions,
+  Noul,
+  Score,
+  Choice,
+  type JevQuestion,
+  type QuestionOutcome,
+} from "@/metrics/jev-eval";
+export {
+  ConversationalJevEval,
+  type ConversationalJevEvalOptions,
+} from "@/metrics/conversational-jev-eval";
 export {
   JsonCorrectnessMetric,
   type JsonCorrectnessMetricOptions,

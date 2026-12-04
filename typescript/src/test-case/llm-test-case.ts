@@ -1,4 +1,9 @@
 import {
+  Expectations,
+  ExpectationsOptions,
+  resolveExpectations,
+} from "@/dataset/expectations";
+import {
   MCPServer,
   MCPToolCall,
   MCPResourceCall,
@@ -13,6 +18,7 @@ import {
   MLLM_IMAGE_REGISTRY,
   MLLMImage,
 } from "@/test-case/mllm-image";
+import type { BaseSpan } from "@/tracing/tracing";
 
 export enum SingleTurnParams {
   INPUT = "input",
@@ -45,6 +51,7 @@ export class ToolCall {
   reasoning?: string;
   output?: any;
   inputParameters?: Record<string, any>;
+  turn?: number;
 
   constructor(params: {
     name: string;
@@ -53,6 +60,7 @@ export class ToolCall {
     reasoning?: string;
     output?: any;
     inputParameters?: Record<string, any>;
+    turn?: number;
   }) {
     this.name = params.name;
     this.description = params.description;
@@ -60,6 +68,7 @@ export class ToolCall {
     this.reasoning = params.reasoning;
     this.output = params.output;
     this.inputParameters = params.inputParameters;
+    this.turn = params.turn;
   }
 }
 
@@ -92,6 +101,7 @@ export function resolveRetrievalContext(
 }
 
 export class LLMTestCase {
+  expectations?: Expectations;
   input: string;
   actualOutput: string;
   expectedOutput?: string;
@@ -107,17 +117,22 @@ export class LLMTestCase {
   mcpPromptsCalled?: MCPPromptCall[];
   reasoning?: string;
   tokenCost?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
   completionTime?: number;
   name?: string;
   multimodal: boolean = false;
   /** A flaky test case reports its failures without failing the run. */
   flaky: boolean = false;
   _traceDict?: Record<string, unknown>;
+  _traceRootSpans?: BaseSpan[];
+  _traceSpan?: BaseSpan;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
 
   constructor(params: {
+    expectations?: Expectations | ExpectationsOptions;
     input: string;
     actualOutput: string;
     expectedOutput?: string;
@@ -133,6 +148,8 @@ export class LLMTestCase {
     mcpPromptsCalled?: MCPPromptCall[];
     reasoning?: string;
     tokenCost?: number;
+    inputTokenCount?: number;
+    outputTokenCount?: number;
     completionTime?: number;
     name?: string;
     multimodal?: boolean;
@@ -141,6 +158,7 @@ export class LLMTestCase {
     _datasetAlias?: string;
     _datasetId?: string;
   }) {
+    this.expectations = resolveExpectations(params.expectations);
     this.input = params.input;
     this.actualOutput = params.actualOutput;
     this.expectedOutput = params.expectedOutput;
@@ -156,6 +174,8 @@ export class LLMTestCase {
     this.mcpPromptsCalled = params.mcpPromptsCalled;
     this.reasoning = params.reasoning;
     this.tokenCost = params.tokenCost;
+    this.inputTokenCount = params.inputTokenCount;
+    this.outputTokenCount = params.outputTokenCount;
     this.completionTime = params.completionTime;
     this.name = params.name;
     this.flaky = params.flaky ?? false;

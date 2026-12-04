@@ -3,20 +3,39 @@ import asyncio
 import itertools
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
 )
+from deepeval.metrics.base_metric import Verdict, YES_NO
 from deepeval.metrics.utils import (
+    prepare_measure,
+    generate_qag_verdicts,
+    a_generate_qag_verdicts,
+    score_qag_verdicts,
     construct_verbose_logs,
-    check_conversational_test_case_params,
     get_unit_interactions,
     get_turns_in_sliding_window,
     initialize_model,
+    initialize_system_one_model,
+    SystemOneEvalSpec,
+    SystemOneVerdictSpec,
+    parse_questions,
+    run_system_one_eval,
+    a_run_system_one_eval,
+    split_sentences,
     a_generate_with_schema_and_extract,
     generate_with_schema_and_extract,
 )
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
+from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.turn_contextual_recall.schema import (
@@ -65,11 +84,35 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         MultiTurnParams.RETRIEVAL_CONTEXT,
         MultiTurnParams.EXPECTED_OUTCOME,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of statements in the `expected_outcome` that can be attributed to the `retrieval_context` of each interaction in `turns`, averaged over the conversation.",
+        use_when=[
+            "You want to know whether a RAG chatbot's retriever fetched everything needed to reach the expected outcome.",
+            "Your test case has an `expected_outcome` and a `retrieval_context` on the assistant turns.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use contextual_recall.",
+            "You have no `expected_outcome`; use turn_contextual_relevancy.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the retrieved text supported everything in the expected outcome in every interaction; 0 means it supported none of it.",
+    )
 
     def __init__(
         self,
         threshold: Optional[float] = 0.5,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        system_one_model: Optional[
+            Union[str, DeepEvalBaseSystemOneModel]
+        ] = None,
+        eval_mode: Optional[EvalModeName] = None,
         include_reason: bool = True,
         async_mode: bool = True,
         strict_mode: bool = False,
@@ -81,8 +124,16 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         ] = TurnContextualRecallTemplate,
     ):
         self.threshold = 1 if strict_mode else threshold
-        self.model, self.using_native_model = initialize_model(model)
-        self.evaluation_model = self.model.get_model_name()
+        self.eval_mode = resolve_eval_mode(eval_mode)
+        self.model, self.using_native_model = initialize_model(
+            model, self.eval_mode
+        )
+        self.system_one_model = initialize_system_one_model(
+            system_one_model, self.eval_mode
+        )
+        self.evaluation_model = (
+            self.model or self.system_one_model
+        ).get_model_name()
         self.include_reason = include_reason
         self.async_mode = async_mode
         self.strict_mode = strict_mode
@@ -97,20 +148,8 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
+        prepare_measure(self, test_case)
         multimodal = test_case.multimodal
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
         with metric_progress_indicator(
             self, _show_indicator=_show_indicator, _in_component=_in_component
         ):
@@ -124,6 +163,9 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
                     )
                 )
             else:
+                if run_system_one_eval(self, test_case):
+                    return self.score
+
                 unit_interactions = get_unit_interactions(test_case.turns)
                 turns_windows: List[List[Turn]] = [
                     list(itertools.chain(*window))
@@ -159,26 +201,17 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
+        prepare_measure(self, test_case)
         multimodal = test_case.multimodal
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
         with metric_progress_indicator(
             self,
             async_mode=True,
             _show_indicator=_show_indicator,
             _in_component=_in_component,
         ):
+            if await a_run_system_one_eval(self, test_case):
+                return self.score
+
             unit_interactions = get_unit_interactions(test_case.turns)
             turns_windows: List[List[Turn]] = [
                 list(itertools.chain(*window))
@@ -296,12 +329,15 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
             **_contextual_recall_verdict_kwargs(retrieval_context, multimodal),
         )
 
-        return await a_generate_with_schema_and_extract(
+        return await a_generate_qag_verdicts(
             metric=self,
             prompt=prompt,
-            schema_cls=Verdicts,
-            extract_schema=lambda s: s.verdicts,
-            extract_json=lambda data: data["verdicts"],
+            verdict_cls=ContextualRecallVerdict,
+            verdicts_cls=Verdicts,
+            allowed=YES_NO,
+            system_one=self._experimental_system_one_spec(
+                expected_outcome, retrieval_context, multimodal
+            ),
         )
 
     def _generate_verdicts(
@@ -322,12 +358,45 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
             **_contextual_recall_verdict_kwargs(retrieval_context, multimodal),
         )
 
-        return generate_with_schema_and_extract(
+        return generate_qag_verdicts(
             metric=self,
             prompt=prompt,
-            schema_cls=Verdicts,
-            extract_schema=lambda s: s.verdicts,
-            extract_json=lambda data: data["verdicts"],
+            verdict_cls=ContextualRecallVerdict,
+            verdicts_cls=Verdicts,
+            allowed=YES_NO,
+            system_one=self._experimental_system_one_spec(
+                expected_outcome, retrieval_context, multimodal
+            ),
+        )
+
+    def _experimental_system_one_spec(
+        self,
+        expected_outcome: str,
+        retrieval_context: List[str],
+        multimodal: bool,
+    ) -> Optional[SystemOneVerdictSpec]:
+        if multimodal:
+            return None
+        return SystemOneVerdictSpec(
+            instructions=self._get_prompt("_experimental_system_one_verdict"),
+            items=split_sentences(expected_outcome),
+            item_key="sentence",
+            state={"retrieval_context": retrieval_context},
+        )
+
+    def _system_one_eval_spec(
+        self, test_case: ConversationalTestCase
+    ) -> Optional[SystemOneEvalSpec]:
+        """`system_one` eval mode: the whole conversation as one Jev request,
+        each turn carrying its `role`, `content` and `retrieval_context`,
+        plus the `expected_outcome`; see EXPERIMENTAL.md."""
+        if test_case.multimodal:
+            return None
+        return SystemOneEvalSpec(
+            evaluation_params=self._required_test_case_params,
+            questions=parse_questions(
+                self._get_prompt("_experimental_system_one_questions")
+            ),
         )
 
     async def _a_get_interaction_score_and_reason(
@@ -377,17 +446,7 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
     def _calculate_interaction_score(
         self, verdicts: List[ContextualRecallVerdict]
     ) -> float:
-        number_of_verdicts = len(verdicts)
-        if number_of_verdicts == 0:
-            return 1
-
-        attributable_count = 0
-        for verdict in verdicts:
-            if verdict.verdict.strip().lower() == "yes":
-                attributable_count += 1
-
-        score = attributable_count / number_of_verdicts
-        return 0 if self.strict_mode and score < self.threshold else score
+        return score_qag_verdicts(self, verdicts, passing=(Verdict.YES,))
 
     async def _a_get_interaction_reason(
         self,
@@ -403,7 +462,7 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         supportive_reasons = []
         unsupportive_reasons = []
         for verdict in verdicts:
-            if verdict.verdict.lower() == "yes":
+            if verdict.verdict == Verdict.YES:
                 supportive_reasons.append(verdict.reason)
             else:
                 unsupportive_reasons.append(verdict.reason)
@@ -440,7 +499,7 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         supportive_reasons = []
         unsupportive_reasons = []
         for verdict in verdicts:
-            if verdict.verdict.lower() == "yes":
+            if verdict.verdict == Verdict.YES:
                 supportive_reasons.append(verdict.reason)
             else:
                 unsupportive_reasons.append(verdict.reason)
@@ -542,7 +601,8 @@ class TurnContextualRecallMetric(BaseConversationalMetric):
         total_score = 0
         for score in scores:
             total_score += score.score
-        return total_score / number_of_scores
+        score = total_score / number_of_scores
+        return 0 if self.strict_mode and score < self.threshold else score
 
     @property
     def __name__(self):

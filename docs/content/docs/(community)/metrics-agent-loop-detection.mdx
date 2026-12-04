@@ -7,7 +7,7 @@ languages: [python]
 
 <MetricTagsDisplayer community={true} singleTurn={true} agent={true} referenceless={true} />
 
-The Agent Loop Detection metric is a **fully deterministic** (no LLM required) agentic metric that detects whether an LLM agent is stuck in an infinite loop or cyclical execution pattern. It analyzes the agent's full execution trace across three independent sub-signals and returns a score from **0.0** (severe looping detected) to **1.0** (clean execution).
+The Agent Loop Detection metric is a **fully deterministic** (no LLM required) agentic metric that detects whether an AI agent is stuck in an infinite loop or cyclical execution pattern. It analyzes the agent's full execution trace across three independent sub-signals and returns a score from **0.0** (severe looping detected) to **1.0** (clean execution).
 
 ::::info
 Agent Loop Detection analyzes your **agent's full execution trace**, which requires [setting up tracing](/docs/evaluation-llm-tracing). Because it is fully deterministic, it runs in production without any API key or LLM call.
@@ -107,7 +107,7 @@ from deepeval.metrics.community import AgentLoopDetectionMetric
 metric = AgentLoopDetectionMetric(threshold=0.5)
 metric.measure(test_case)
 
-print(metric.score)         # e.g. 0.25
+print(metric.score)         # e.g. 0.60
 print(metric.reason)        # e.g. "Tool 'search_web' called 6 times with identical arguments."
 print(metric.score_breakdown)
 # {
@@ -116,10 +116,6 @@ print(metric.score_breakdown)
 #     "call_graph_cycles": 1.0,
 # }
 ```
-
-::::caution
-Running as a standalone is useful for debugging or building a custom pipeline, but you will **NOT** get the benefits of testing reports, Confident AI platform integration, or the optimizations (speed, caching, computation) that `evaluate()` or `deepeval test run` offer.
-::::
 
 ## How Is It Calculated?
 
@@ -212,7 +208,7 @@ print(metric.score_breakdown)
 #     "call_graph_cycles": 1.0,
 # }
 
-print(metric.score)   # 0.4 (weighted: 0.0×0.40 + 1.0×0.35 + 1.0×0.25 = 0.60, but tool weight 0.40 dominates)
+print(metric.score)   # 0.60 (weighted: 0.0×0.40 + 1.0×0.35 + 1.0×0.25 = 0.60)
 print(metric.reason)  # "Tool 'search_web' called 6 times with identical arguments."
 ```
 
@@ -274,6 +270,6 @@ This is strictly better than either signal alone, but it will still miss outputs
 
 ---
 
-::::note Community Metric
+::::note[Community Metric]
 `AgentLoopDetectionMetric` was contributed by [Jeel Thummar](https://github.com/Jeel3011), author of [AGeval](https://pypi.org/project/ageval/) — an episodic evaluation framework for LangGraph agents. The loop detection patterns here are drawn directly from production experience with ReAct and LangGraph agents. See [issue #2643](https://github.com/confident-ai/deepeval/issues/2643) for the original proposal and design discussion.
 ::::
