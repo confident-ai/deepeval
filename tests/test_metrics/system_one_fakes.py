@@ -221,6 +221,13 @@ class CannedLLM(DeepEvalBaseLLM):
         return self.generate(prompt)
 
 
+class MultimodalCannedLLM(CannedLLM):
+    """A ``CannedLLM`` that accepts images, for multimodal test cases."""
+
+    def supports_multimodal(self):
+        return True
+
+
 class ScriptedLLM(CannedLLM):
     """Answers each prompt from ``replies`` in order (last one repeats)."""
 

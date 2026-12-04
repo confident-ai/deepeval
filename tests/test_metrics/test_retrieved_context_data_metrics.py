@@ -5,7 +5,10 @@
 ``List[Union[str, RetrievedContextData]]``, but FaithfulnessMetric,
 ContextualRelevancyMetric, TurnFaithfulnessMetric and
 TurnContextualRelevancyMetric joined or split the items as plain strings and
-crashed with ``TypeError`` before calling the judge. These run offline with a canned judge.
+crashed with ``TypeError`` before calling the judge. In multimodal mode,
+ContextualRecallMetric, TurnContextualRecallMetric and
+TurnContextualPrecisionMetric crashed the same way while numbering the nodes.
+These run offline with a canned judge.
 """
 
 import json
@@ -13,20 +16,29 @@ import json
 import pytest
 
 from deepeval.metrics import (
+    ContextualRecallMetric,
     ContextualRelevancyMetric,
     FaithfulnessMetric,
+    TurnContextualPrecisionMetric,
+    TurnContextualRecallMetric,
     TurnContextualRelevancyMetric,
     TurnFaithfulnessMetric,
 )
 from deepeval.metrics.retrieval_context_display import (
     retrieval_context_to_strings,
 )
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from deepeval.test_case import (
+    ConversationalTestCase,
+    LLMTestCase,
+    MLLMImage,
+    Turn,
+)
 from deepeval.test_case.llm_test_case import RetrievedContextData
-from tests.test_metrics.system_one_fakes import CannedLLM
+from tests.test_metrics.system_one_fakes import CannedLLM, MultimodalCannedLLM
 
 FACT = "Paris is the capital of France."
 RENDERED = f"wiki: {FACT}"
+IMAGE = MLLMImage(url="https://example.com/map.png")
 
 # One reply that satisfies every schema these metrics parse along the way.
 CANNED_REPLY = json.dumps(
@@ -91,6 +103,58 @@ def test_turn_metrics_accept_retrieved_context_data(metric_class, async_mode):
             ]
         )
     )
+
+    assert metric.score == 1.0
+    assert any(RENDERED in str(p) for p in llm.prompts)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_multimodal_contextual_recall_accepts_retrieved_context_data(
+    async_mode,
+):
+    llm = MultimodalCannedLLM(CANNED_REPLY)
+    metric = ContextualRecallMetric(
+        model=llm, eval_mode="llm", async_mode=async_mode
+    )
+    test_case = LLMTestCase(
+        input=f"What is the capital of France? {IMAGE}",
+        actual_output="Paris.",
+        expected_output="Paris is the capital of France.",
+        retrieval_context=_structured_context(),
+    )
+    assert test_case.multimodal
+
+    metric.measure(test_case)
+
+    assert metric.score == 1.0
+    assert any(RENDERED in str(p) for p in llm.prompts)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "metric_cls", [TurnContextualRecallMetric, TurnContextualPrecisionMetric]
+)
+def test_turn_multimodal_metrics_accept_retrieved_context_data(
+    metric_cls, async_mode
+):
+    llm = MultimodalCannedLLM(CANNED_REPLY)
+    metric = metric_cls(model=llm, eval_mode="llm", async_mode=async_mode)
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(
+                role="user", content=f"What is the capital of France? {IMAGE}"
+            ),
+            Turn(
+                role="assistant",
+                content="Paris.",
+                retrieval_context=_structured_context(),
+            ),
+        ],
+        expected_outcome="Paris is the capital of France.",
+    )
+    assert test_case.multimodal
+
+    metric.measure(test_case)
 
     assert metric.score == 1.0
     assert any(RENDERED in str(p) for p in llm.prompts)

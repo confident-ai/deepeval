@@ -5,6 +5,8 @@ import { z } from "zod";
 import { AnswerRelevancyMetric } from "@/metrics/answer-relevancy/answer-relevancy";
 import { GEval } from "@/metrics";
 import { generateWithSchema } from "@/metrics/utils";
+import { RelevancyVerdictSchema } from "@/metrics/topic-adherence/schema";
+import { toJsonSchema } from "@/models/utils";
 import {
   calculateWeightedSummedScore,
   evaluateGEvalPrompt,
@@ -84,6 +86,49 @@ describe("generateWithSchema", () => {
     await expect(generateWithSchema(metric, "p", Schema)).rejects.toThrow(
       /must honor its `schema` argument/,
     );
+  });
+
+  it("folds the case of a topic adherence verdict (#3775)", async () => {
+    for (const [raw, verdict] of [
+      ["tp", "TP"],
+      ["Tn", "TN"],
+      [" fp ", "FP"],
+      ["fn\n", "FN"],
+    ]) {
+      const metric = metricWith(
+        new StubModel({
+          output: JSON.stringify({ verdict: raw, reason: "x" }),
+          cost: 0,
+        }),
+      );
+      await expect(
+        generateWithSchema(metric, "p", RelevancyVerdictSchema),
+      ).resolves.toEqual({ verdict, reason: "x" });
+    }
+  });
+
+  it("still rejects a topic adherence verdict outside the vocabulary", async () => {
+    const metric = metricWith(
+      new StubModel({
+        output: JSON.stringify({ verdict: "maybe", reason: "x" }),
+        cost: 0,
+      }),
+    );
+    await expect(
+      generateWithSchema(metric, "p", RelevancyVerdictSchema),
+    ).rejects.toThrow(/must honor its `schema` argument/);
+  });
+
+  it("still sends providers the verdict enum for structured output", () => {
+    const jsonSchema = toJsonSchema(RelevancyVerdictSchema) as {
+      properties: { verdict: { enum?: string[] } };
+    };
+    expect(jsonSchema.properties.verdict.enum).toEqual([
+      "TP",
+      "TN",
+      "FP",
+      "FN",
+    ]);
   });
 });
 

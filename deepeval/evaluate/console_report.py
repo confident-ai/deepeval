@@ -2,13 +2,14 @@ import io
 import os
 
 import time
-from typing import List
+from typing import List, Optional
 from rich.console import Console, Group
 from rich.table import Table
 from rich.panel import Panel
 from rich.tree import Tree
 from rich.terminal_theme import TerminalTheme
 
+from deepeval.evaluate.configs import DisplayConfig
 from deepeval.evaluate.types import TestResult
 from deepeval.test_run.test_run import TestRunResultDisplay
 
@@ -632,3 +633,40 @@ class EvaluationConsoleReport:
             f.write("\n".join(md))
 
         print(f"✅ Markdown Dashboard saved to: {filepath}")
+
+
+def render_and_export_report(
+    test_results: List[TestResult],
+    display_config: DisplayConfig,
+    identifier: Optional[str],
+):
+    """Print the results to the terminal and export the full report to
+    ``display_config.file_output_dir``, as ``display_config`` asks."""
+    if (
+        display_config.print_results
+        or display_config.file_output_dir is not None
+    ):
+        console_report = EvaluationConsoleReport(test_results)
+        if display_config.print_results:
+            console_report.render_to_terminal(
+                truncate_passing_cases=display_config.truncate_passing_cases,
+                display_option=display_config.display_option,
+            )
+
+        # Handle full, un-truncated file exports
+        if display_config.file_output_dir is not None:
+            if display_config.file_type == "html":
+                console_report.export_to_html(
+                    output_dir=display_config.file_output_dir,
+                    evaluation_name=identifier,
+                    theme_mode="dark",
+                )
+            elif display_config.file_type == "md":
+                console_report.export_to_markdown(
+                    output_dir=display_config.file_output_dir,
+                    evaluation_name=identifier,
+                )
+            else:
+                raise ValueError(
+                    f"Invalid file type: {display_config.file_type}"
+                )
