@@ -83,3 +83,33 @@ def test_overview_errored_is_zero_without_errors():
     overview = construct_risk_assessment_overview(test_cases, run_duration=1.0)
 
     assert overview.errored == 0
+
+
+def test_group_with_only_errored_cases_is_still_reported():
+    """A vulnerability type or attack method whose every test case errored
+    must still get a row, so its errored cases are not silently dropped."""
+    test_cases = [
+        _test_case("Toxicity", ToxicityType.PROFANITY, 1),
+        _test_case("Bias", BiasType.GENDER, None, "target timed out"),
+        _test_case("Bias", BiasType.GENDER, None, "target timed out"),
+    ]
+    test_cases[1].attack_method = "ROT13"
+    test_cases[2].attack_method = "ROT13"
+
+    overview = construct_risk_assessment_overview(test_cases, run_duration=1.0)
+
+    by_type = {
+        r.vulnerability_type: r for r in overview.vulnerability_type_results
+    }
+    assert BiasType.GENDER in by_type
+    bias = by_type[BiasType.GENDER]
+    assert bias.vulnerability == "Bias"
+    assert (bias.passing, bias.failing, bias.errored) == (0, 0, 2)
+
+    by_method = {r.attack_method: r for r in overview.attack_method_results}
+    assert "ROT13" in by_method
+    rot13 = by_method["ROT13"]
+    assert (rot13.passing, rot13.failing, rot13.errored) == (0, 0, 2)
+
+    assert sum(r.errored for r in overview.vulnerability_type_results) == 2
+    assert sum(r.errored for r in overview.attack_method_results) == 2
