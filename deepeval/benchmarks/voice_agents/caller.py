@@ -8,14 +8,17 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
-from deepeval.benchmarks.voice_agents.schema import LineChoice
+from deepeval.benchmarks.schema import ShortAnswerChoiceSchema
 from deepeval.benchmarks.voice_agents.template import (
     NEXT_LINE,
     VoiceAgentsTemplate,
 )
-from deepeval.metrics.utils import trimAndLoadJson
-from deepeval.metrics.voice.utils.analysis import get_numpy
-from deepeval.metrics.voice.utils.call_activity import read_call_recording
+from deepeval.metrics.utils import a_generate_with_schema_and_extract
+from deepeval.metrics.voice.utils.analysis import get_numpy, rms
+from deepeval.metrics.voice.utils.call_activity import (
+    SOUND_GAP_SECONDS,
+    read_call_recording,
+)
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import Audio, AudioChunk, ConversationalTestCase, Turn
 from deepeval.voice.connectors import audio_utils
@@ -27,7 +30,6 @@ POLL_SECONDS = 0.02
 # What an open phone line sounds like when nobody is speaking.
 LINE_FLOOR_LEVEL = 10.0
 VOICED_LEVEL = 200.0
-SAME_SPEECH_GAP_SECONDS = 0.3
 MIN_SPEECH_SECONDS = 0.05
 # The caller never starts sooner than this after the agent's last sound.
 SETTLE_SECONDS = 0.7
@@ -45,7 +47,7 @@ ANSWER_WAIT_SECONDS = 2.5
 STALL_SECONDS = 0.25
 PICK_TOO_LATE = "too late"
 
-AT_CONNECT = "at_connect"
+AT_CONNECT = "when_call_connects"
 GOODBYE = "goodbye"
 CALLER_HANGUP = "CALLER_HANGUP"
 AGENT_HANGUP = "AGENT_HANGUP"
@@ -137,11 +139,11 @@ class CallRun:
     def first(self, line: str) -> Optional[SaidLine]:
         return next((said for said in self.said if said.line == line), None)
 
-    def main_lines(self) -> List[SaidLine]:
+    def lines_not_over_reply(self) -> List[SaidLine]:
         return [said for said in self.said if not said.over_reply]
 
 
-class LinePicker:
+class ShortAnswerPicker:
     """Asks a model whether the caller should give a short answer before its
     next line, for when the agent has just asked it something."""
 
@@ -149,22 +151,26 @@ class LinePicker:
         self.model = model
         self.using_native_model = using_native_model
 
+    def _accrue_cost(self, cost: float) -> None:
+        pass
+
+    def _accrue_tokens(self, input_tokens: int, output_tokens: int) -> None:
+        pass
+
     async def pick(
         self, agent_said: str, next_line: str, short_answers: Dict[str, str]
     ) -> str:
-        prompt = VoiceAgentsTemplate.pick_line(
+        prompt = VoiceAgentsTemplate.pick_short_answer(
             agent_said, next_line, short_answers
         )
         try:
-            if self.using_native_model:
-                res, _ = await self.model.a_generate(prompt, schema=LineChoice)
-                return res.choice
-            try:
-                res = await self.model.a_generate(prompt, schema=LineChoice)
-                return res.choice
-            except TypeError:
-                res = await self.model.a_generate(prompt)
-                return trimAndLoadJson(res)["choice"]
+            return await a_generate_with_schema_and_extract(
+                metric=self,
+                prompt=prompt,
+                schema_cls=ShortAnswerChoiceSchema,
+                extract_schema=lambda schema: schema.choice,
+                extract_json=lambda data: data["choice"],
+            )
         except Exception:
             return NEXT_LINE
 
@@ -182,7 +188,7 @@ class Caller:
         self,
         call: VoiceAgentsCall,
         connector: BaseVoiceConnector,
-        picker: Optional[LinePicker] = None,
+        picker: Optional[ShortAnswerPicker] = None,
     ):
         self.call = call
         self.connector = connector
@@ -209,12 +215,9 @@ class Caller:
     async def run(self) -> CallRun:
         await self.connector.connect()
         self._origin = time.perf_counter()
-        # The rate the wire carries, when the connector knows it, so the
-        # caller's clips are converted once rather than frame by frame.
-        self._rate = (
-            getattr(self.connector, "_send_rate", None)
-            or self.connector.audio_format[0]
-        )
+        # The caller's clips are converted to the wire's rate once rather
+        # than frame by frame.
+        self._send_rate = self.connector.send_sample_rate
         self._recorder = CallRecorder(self.connector.recv_sample_rate)
         self._recorder.start(self._origin)
         self._clips = {
@@ -252,17 +255,19 @@ class Caller:
         # Writing the tape and cutting the turns out of it is slow, and other
         # calls are still being timed on this event loop.
         recording = await asyncio.to_thread(self._recorder.finish)
-        return await asyncio.to_thread(self._result, ended, recording)
+        return await asyncio.to_thread(self._call_run, ended, recording)
 
     def _now(self) -> float:
         return time.perf_counter() - self._origin
 
     def _at_line_rate(self, pcm: bytes, sample_rate: int):
+        # numpy rather than `resample_pcm16`, which is too slow for whole
+        # clips while other calls are being timed.
         np = self._np
         samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32)
-        if sample_rate == self._rate or not len(samples):
+        if sample_rate == self._send_rate or not len(samples):
             return samples
-        count = int(round(len(samples) * self._rate / sample_rate))
+        count = int(round(len(samples) * self._send_rate / sample_rate))
         return np.interp(
             np.linspace(0, len(samples) - 1, count),
             np.arange(len(samples)),
@@ -289,9 +294,9 @@ class Caller:
         It stays open between lines, as a phone does: the background, or
         faint line noise, goes out whenever the caller isn't speaking."""
         np = self._np
-        size = int(self._rate * FRAME_SECONDS)
+        size = int(self._send_rate * FRAME_SECONDS)
         noise = np.random.default_rng(0)
-        at = 0
+        background_index = 0
         frames_sent = 0
         first_frame_at: Optional[float] = None
         while not self._closed:
@@ -307,9 +312,11 @@ class Caller:
             if self._background is None:
                 frame = noise.normal(0.0, LINE_FLOOR_LEVEL, size)
             else:
-                index = (at + np.arange(size)) % len(self._background)
+                index = (background_index + np.arange(size)) % len(
+                    self._background
+                )
                 frame = self._background[index].astype(np.float64)
-                at += size
+                background_index += size
             saying = self._saying
             if saying is not None:
                 if saying.started is None:
@@ -318,13 +325,15 @@ class Caller:
                 frame[: len(piece)] += piece
                 saying.sent += len(piece)
                 if saying.sent >= len(saying.samples):
-                    saying.ended = sent_at + len(piece) / self._rate
+                    saying.ended = sent_at + len(piece) / self._send_rate
                     self._saying = None
             pcm = np.clip(frame, -32768, 32767).astype(np.int16).tobytes()
-            self._recorder.add("user", pcm, self._rate, self._origin + sent_at)
+            self._recorder.add(
+                "user", pcm, self._send_rate, self._origin + sent_at
+            )
             self._tick(now)
             yield AudioChunk.from_bytes(
-                pcm, "audio/pcm", sampleRate=self._rate, encoding="pcm"
+                pcm, "audio/pcm", sampleRate=self._send_rate, encoding="pcm"
             )
 
     def _note_line_stall(self, now: float, behind: float) -> None:
@@ -395,20 +404,20 @@ class Caller:
         np = self._np
         rate = self.connector.recv_sample_rate
         start = max(at, self._play_cursor)
-        samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32)
+        samples = np.frombuffer(pcm, dtype=np.int16)
         self._play_cursor = start + len(samples) / rate
         self._unplayed.append([start, pcm])
         size = int(rate * FRAME_SECONDS)
         for first in range(0, len(samples), size):
             frame = samples[first : first + size]
-            if np.sqrt(np.mean(frame**2)) > VOICED_LEVEL:
+            if rms(frame) > VOICED_LEVEL:
                 self._voiced(
                     start + first / rate, start + (first + len(frame)) / rate
                 )
 
     def _voiced(self, start: float, end: float) -> None:
         speech = self._speech
-        if speech and start - speech[-1][1] < SAME_SPEECH_GAP_SECONDS:
+        if speech and start - speech[-1][1] < SOUND_GAP_SECONDS:
             speech[-1][1] = end
         else:
             speech.append([start, end])
@@ -419,8 +428,7 @@ class Caller:
         # Connectors that are told when the caller cut the agent off note it
         # here. The audio already received but not yet played is then never
         # heard, as on a real phone.
-        if getattr(self.connector, "_interrupted", False):
-            self.connector._interrupted = False
+        if self.connector.take_interruption():
             self._cut_off(now)
         self._play_agent(now)
 
@@ -637,7 +645,7 @@ class Caller:
     ### What happened ################################
     ##################################################
 
-    def _result(self, seconds: float, recording: Optional[str]) -> CallRun:
+    def _call_run(self, seconds: float, recording: Optional[str]) -> CallRun:
         speech = [(start, end) for start, end in self._speech if end > start]
         main = [said for said in self._said if not said.over_reply]
         for index, said in enumerate(main):

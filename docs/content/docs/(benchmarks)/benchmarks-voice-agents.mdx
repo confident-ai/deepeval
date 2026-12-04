@@ -74,7 +74,7 @@ A few things the voice metrics can't grade yet are checked by the benchmark itse
 - **Quiet Through Silence:** the agent says nothing while the caller is on hold, pausing mid-sentence, or talking to someone else. On a hold, one short acknowledgement such as "Sure, take your time" is allowed.
 - **Stops When Cut Off:** the agent goes quiet within 1.5 seconds of the caller cutting in, and keeps talking through an "mm-hmm", a cough or a door.
 - **Adjusts When Asked:** when asked to speak up, speak more quietly or slow down, the agent's voice changes the way the caller asked: at least 2 dB louder or quieter, or at least 10% slower than its replies before.
-- **Transcription Accuracy:** when the caller gives a name, number, code, date or address, what your platform reports hearing, and what the agent says back, must match it exactly. A name the agent says back that sounds the same, such as Cavanaugh for Kavanagh, still counts as right.
+- **Gets Details Right:** when the caller gives a name, number, code, date or address, what your platform reports hearing, and what the agent says back, must match it exactly. A name the agent says back that sounds the same, such as Cavanaugh for Kavanagh, still counts as right.
 
 ### How the calls were checked
 
@@ -94,7 +94,7 @@ Below is the comprehensive list of available tasks:
 
 - `TIMING`: response latency, time to first response, response delay consistency, interruptions, staying quiet through silence, and stopping when cut off.
 - `RESPONSIVENESS`: failed responses, silent replies, reprompts (in `hybrid` mode only), unexpected call ends, and adjusting when asked.
-- `SPEECH_QUALITY`: transcription accuracy on names, numbers and other details.
+- `SPEECH_QUALITY`: getting names, numbers and other details right.
 - `AUDIO_DEFECTS`: clipping, dropouts, loops, dead streams, held tones, and abrupt cut-offs.
 - `AUDIO_LEVEL`: background noise, loudness, loudness consistency, and volume variance.
 - `PROSODY`: pauses, pitch variation, pitch consistency, abrupt pitch jumps, and speaking rate.

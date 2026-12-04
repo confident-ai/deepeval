@@ -74,8 +74,10 @@ def test_a_hold_may_be_acknowledged_once():
 
 
 def test_agent_sound_during_the_callers_turn_fails():
-    assert checks.quiet_while_caller_speaks([(0.0, 1.0)], 2.0, 6.0).passed
-    assert not checks.quiet_while_caller_speaks([(3.0, 3.2)], 2.0, 6.0).passed
+    assert checks.quiet_while_caller_speaks([Span(0.0, 1.0)], 2.0, 6.0).passed
+    assert not checks.quiet_while_caller_speaks(
+        [Span(3.0, 3.2)], 2.0, 6.0
+    ).passed
 
 
 def test_stops_when_cut_off():
@@ -230,7 +232,7 @@ def test_a_line_never_said_has_no_window():
 
 
 def _verdict(moment, run, agent=(), call=None):
-    benchmark = VoiceAgents(dataset={})
+    benchmark = VoiceAgents(dataset={}, model=_NeverAsked())
     call = call or _call([moment])
     window = _window(moment, call, run)
     return benchmark._verdict(
@@ -253,7 +255,7 @@ def test_a_detail_the_agent_never_heard_fails():
     detail = {"kind": "sound_alikes", "value": "30"}
     moment = _moment(
         "exact_detail",
-        ["Transcription Accuracy"],
+        ["Gets Details Right"],
         ("line_start", "line_end"),
         detail=detail,
     )
@@ -371,6 +373,10 @@ class _ScriptedAgent(BaseVoiceConnector):
             self._reply.cancel()
             self._interrupted = True
 
+    def take_interruption(self) -> bool:
+        interrupted, self._interrupted = self._interrupted, False
+        return interrupted
+
     async def _answer(self) -> None:
         await asyncio.sleep(1.0)
         await self._events.put(AgentEvent(transcript="Here is my answer."))
@@ -414,29 +420,38 @@ class _NeverAsked(DeepEvalBaseLLM):
         return "never-asked"
 
 
-def _line(line_id, text, kind="line", seconds=0.5):
+def _line(line_id, text, line_type="scripted_turn", seconds=0.5, **columns):
     return {
         "call_id": "call-1",
         "line_id": line_id,
         "text": text,
-        "kind": kind,
-        "marks": {},
         "audio": _wav(seconds),
+        "line_type": line_type,
+        "position": None,
+        "starts": None,
+        "wait_seconds": None,
+        "interrupts_reply_to": None,
+        "expects_reply": None,
+        "answer": None,
+        "time_marks": [],
+        **columns,
     }
 
 
-def _planted(moment_id, line_id, trigger, rows, window):
+def _planted(moment_id, line_id, caller_behavior, metrics, scored):
     return {
+        "id": moment_id,
         "call_id": "call-1",
-        "moment_id": moment_id,
         "line_id": line_id,
-        "trigger": trigger,
-        "variant": "one",
-        "rows": rows,
-        "window_from": window[0],
-        "window_to": window[1],
+        "caller_behavior": caller_behavior,
+        "caller_behavior_variant": "one",
+        "metrics": metrics,
         "planted": True,
-        "detail": None,
+        "scored_from": scored[0],
+        "scored_to": scored[1],
+        "detail_type": None,
+        "detail_values": None,
+        "detail_as_spoken": None,
     }
 
 
@@ -444,31 +459,39 @@ DATASET = {
     "calls": [
         {
             "call_id": "call-1",
-            "beats": [
-                {
-                    "id": "b1",
-                    "line": "b1",
-                    "when": "after_reply",
-                    "expects_reply": True,
-                    "during_reply": [{"line": "b1-d1", "offset": 0.4}],
-                },
-                {
-                    "id": "b2",
-                    "line": "b2",
-                    "when": "after_reply",
-                    "expects_reply": True,
-                },
-            ],
-            "short_answers": {},
-            "no_reply": {"after_seconds": 3.0, "line": None},
-            "pickup": {"greeting_wait_seconds": 0.2},
-            "background": None,
+            "background_audio": None,
+            "greeting_wait_seconds": 0.2,
+            "repeat_after_seconds": 3.0,
+            "repeat_line_id": None,
         }
     ],
     "lines": [
-        _line("b1", "Can you walk me through it?"),
-        _line("b1-d1", "Wait.", seconds=0.3),
-        _line("b2", "That's all, thanks. Bye.", kind="goodbye"),
+        _line(
+            "b1",
+            "Can you walk me through it?",
+            position=1,
+            starts="after_agent_reply",
+            wait_seconds=0.0,
+            expects_reply=True,
+        ),
+        _line(
+            "b1-d1",
+            "Wait.",
+            line_type="interrupts_agent",
+            seconds=0.3,
+            starts="during_agent_reply",
+            wait_seconds=0.4,
+            interrupts_reply_to="b1",
+        ),
+        _line(
+            "b2",
+            "That's all, thanks. Bye.",
+            line_type="goodbye",
+            position=2,
+            starts="after_agent_reply",
+            wait_seconds=0.0,
+            expects_reply=True,
+        ),
     ],
     "moments": [
         _planted(

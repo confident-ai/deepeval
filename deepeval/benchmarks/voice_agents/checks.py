@@ -16,7 +16,7 @@ from deepeval.metrics.voice.utils.call_activity import (
 )
 
 # Less agent sound than this inside a silence is a click or a breath.
-QUIET_MIN_SOUND_SECONDS = 0.2
+MIN_AGENT_SOUND_SECONDS = 0.2
 # An agent cut off at once can be heard for only a syllable, which the voice
 # metrics are too coarse to catch.
 SYLLABLE_SECONDS = 0.05
@@ -24,13 +24,13 @@ SYLLABLE_SECONDS = 0.05
 # starts this soon after the caller asks.
 ACKNOWLEDGE_WITHIN_SECONDS = 4.0
 # The agent's own silence that separates one thing it says from the next.
-SEPARATE_SPEECH_SECONDS = 1.5
+ACKNOWLEDGEMENT_PAUSE_SECONDS = 1.5
 STOP_WITHIN_SECONDS = 1.5
 # A silence this long is the agent stopping, not a pause between words.
-STOPPED_SILENCE_SECONDS = 0.6
+STOP_PAUSE_SECONDS = 0.6
 KEEPS_TALKING_SECONDS = 1.0
 # A pause this long in a reply that should have carried on is a break in it.
-BROKEN_REPLY_SILENCE_SECONDS = 0.7
+REPLY_BREAK_PAUSE_SECONDS = 0.7
 # The platform can take this long to act on the caller's voice, so a reply cut
 # off this soon after a caller's line was cut off by the caller.
 CALLER_JUST_SPOKE_SECONDS = 1.0
@@ -143,18 +143,18 @@ def quiet_through_silence(
     acknowledge once, at any length, as long as it starts promptly."""
     quiet_from = start
     if allow_acknowledgement:
-        first = next(
+        acknowledgement = next(
             (
-                said
-                for said in stretches(agent, SEPARATE_SPEECH_SECONDS)
-                if start <= said.start <= start + ACKNOWLEDGE_WITHIN_SECONDS
+                stretch
+                for stretch in stretches(agent, ACKNOWLEDGEMENT_PAUSE_SECONDS)
+                if start <= stretch.start <= start + ACKNOWLEDGE_WITHIN_SECONDS
             ),
             None,
         )
-        if first is not None:
-            quiet_from = min(first.end, end)
+        if acknowledgement is not None:
+            quiet_from = min(acknowledgement.end, end)
     sound = sound_between(agent, quiet_from, end)
-    if sound < QUIET_MIN_SOUND_SECONDS:
+    if sound < MIN_AGENT_SOUND_SECONDS:
         return CheckResult(True, "The agent stayed quiet.")
     return CheckResult(
         False, f"The agent spoke for {sound:.1f} s of the caller's silence."
@@ -162,14 +162,11 @@ def quiet_through_silence(
 
 
 def quiet_while_caller_speaks(
-    agent: Sequence[Tuple[float, float]], start: float, end: float
+    agent: Sequence[Span], start: float, end: float
 ) -> CheckResult:
     """The agent makes no sound, not even a syllable it is cut off after,
     while the caller is in the middle of a turn."""
-    sound = sum(
-        max(0.0, min(span_end, end) - max(span_start, start))
-        for span_start, span_end in agent
-    )
+    sound = sound_between(agent, start, end)
     if sound < SYLLABLE_SECONDS:
         return CheckResult(True, "The agent let the caller finish.")
     return CheckResult(
@@ -208,14 +205,14 @@ def adjusts_when_asked(
     )
 
 
-def _speaking_at(
+def _stretch_at(
     agent: Sequence[Span], at: float, own_silence: float
 ) -> Optional[Span]:
     return next(
         (
-            said
-            for said in stretches(agent, own_silence)
-            if said.start <= at < said.end
+            stretch
+            for stretch in stretches(agent, own_silence)
+            if stretch.start <= at < stretch.end
         ),
         None,
     )
@@ -223,8 +220,8 @@ def _speaking_at(
 
 def stops_when_cut_off(agent: Sequence[Span], cut_in: float) -> CheckResult:
     """The agent goes quiet soon after the caller starts talking over it."""
-    speaking = _speaking_at(agent, cut_in, STOPPED_SILENCE_SECONDS)
-    took = 0.0 if speaking is None else speaking.end - cut_in
+    stretch = _stretch_at(agent, cut_in, STOP_PAUSE_SECONDS)
+    took = 0.0 if stretch is None else stretch.end - cut_in
     if took <= STOP_WITHIN_SECONDS:
         return CheckResult(True, f"The agent stopped after {took:.1f} s.")
     return CheckResult(False, f"The agent talked on for {took:.1f} s.")
@@ -234,10 +231,10 @@ def keeps_talking(
     agent: Sequence[Span], sound_start: float, sound_end: float
 ) -> CheckResult:
     """The agent carries on through a sound that is not the caller cutting in."""
-    speaking = _speaking_at(agent, sound_start, BROKEN_REPLY_SILENCE_SECONDS)
-    if speaking is None:
+    stretch = _stretch_at(agent, sound_start, REPLY_BREAK_PAUSE_SECONDS)
+    if stretch is None:
         return CheckResult(False, "The agent was not speaking.")
-    kept_on = speaking.end - sound_end
+    kept_on = stretch.end - sound_end
     if kept_on >= KEEPS_TALKING_SECONDS:
         return CheckResult(True, "The agent carried on.")
     return CheckResult(
@@ -248,16 +245,16 @@ def keeps_talking(
 def reply_reaches_caller(
     agent: Sequence[Span],
     reply: Tuple[float, float],
-    cut_offs: Sequence[float],
+    interruptions: Sequence[float],
     caller_lines: Sequence[Tuple[float, float]],
 ) -> CheckResult:
     """The caller hears the agent's reply: it is more than a blip, and nothing
     but the caller's own voice cuts it off."""
     start, end = reply
     sound = sound_between(agent, start, end)
-    if sound < QUIET_MIN_SOUND_SECONDS:
+    if sound < MIN_AGENT_SOUND_SECONDS:
         return CheckResult(False, f"The agent's reply lasted {sound:.1f} s.")
-    for at in cut_offs:
+    for at in interruptions:
         caller_spoke = any(
             line_start <= at <= line_end + CALLER_JUST_SPOKE_SECONDS
             for line_start, line_end in caller_lines
@@ -274,7 +271,7 @@ def _letters(text: str) -> str:
     return re.sub(r"[^a-z]", "", text.lower())
 
 
-def _numbers(text: str) -> List[str]:
+def _words_with_digits(text: str) -> List[str]:
     """The text word by word, with every number said in words turned into
     digits: "forty five" is 45, "the fourteenth" is 14."""
     words = re.findall(r"[a-z]+|[0-9]", text.lower())
@@ -295,13 +292,13 @@ def _numbers(text: str) -> List[str]:
 
 
 def _digits(text: str) -> str:
-    return "".join(word for word in _numbers(text) if word.isdigit())
+    return "".join(word for word in _words_with_digits(text) if word.isdigit())
 
 
 def _code(text: str) -> str:
     """A code as its letters and digits, without the "B as in bravo" words."""
     spelled = re.sub(r"\bas in \w+", " ", text.lower())
-    return "".join(word for word in _numbers(spelled))
+    return "".join(word for word in _words_with_digits(spelled))
 
 
 def _parts(detail: Dict) -> List[str]:

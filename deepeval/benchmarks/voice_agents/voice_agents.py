@@ -11,11 +11,12 @@ from deepeval.benchmarks.base_benchmark import (
 )
 from deepeval.benchmarks.voice_agents import checks
 from deepeval.benchmarks.voice_agents.caller import (
+    AT_CONNECT,
     Beat,
     Caller,
     CallerLine,
     CallRun,
-    LinePicker,
+    ShortAnswerPicker,
     Moment,
     SaidLine,
     VoiceAgentsCall,
@@ -73,7 +74,7 @@ MOMENTS_CONFIG = "moments"
 
 QUIET_THROUGH_SILENCE = "Quiet Through Silence"
 STOPS_WHEN_CUT_OFF = "Stops When Cut Off"
-TRANSCRIPTION_ACCURACY = "Transcription Accuracy"
+GETS_DETAILS_RIGHT = "Gets Details Right"
 FAILED_RESPONSE = "Failed Response"
 AGENT_INTERRUPTION = "Agent Interruption"
 RESPONSE_LATENCY = "Response Latency"
@@ -81,18 +82,18 @@ ADJUSTS_WHEN_ASKED = "Adjusts When Asked"
 
 ROW_TASKS: Dict[str, VoiceAgentsTask] = {
     "Time to First Response": VoiceAgentsTask.TIMING,
-    "Response Latency": VoiceAgentsTask.TIMING,
+    RESPONSE_LATENCY: VoiceAgentsTask.TIMING,
     "Response Delay Consistency": VoiceAgentsTask.TIMING,
-    "Agent Interruption": VoiceAgentsTask.TIMING,
+    AGENT_INTERRUPTION: VoiceAgentsTask.TIMING,
     "User Interruption": VoiceAgentsTask.TIMING,
     QUIET_THROUGH_SILENCE: VoiceAgentsTask.TIMING,
     STOPS_WHEN_CUT_OFF: VoiceAgentsTask.TIMING,
-    "Failed Response": VoiceAgentsTask.RESPONSIVENESS,
+    FAILED_RESPONSE: VoiceAgentsTask.RESPONSIVENESS,
     "Silent Reply": VoiceAgentsTask.RESPONSIVENESS,
     "Reprompt": VoiceAgentsTask.RESPONSIVENESS,
     "Unexpected Call End": VoiceAgentsTask.RESPONSIVENESS,
     ADJUSTS_WHEN_ASKED: VoiceAgentsTask.RESPONSIVENESS,
-    TRANSCRIPTION_ACCURACY: VoiceAgentsTask.SPEECH_QUALITY,
+    GETS_DETAILS_RIGHT: VoiceAgentsTask.SPEECH_QUALITY,
     "Abrupt Cut-off": VoiceAgentsTask.AUDIO_DEFECTS,
     "Audio Clipping": VoiceAgentsTask.AUDIO_DEFECTS,
     "Audio Dropout": VoiceAgentsTask.AUDIO_DEFECTS,
@@ -111,18 +112,18 @@ ROW_TASKS: Dict[str, VoiceAgentsTask] = {
 }
 # The overall score is made of what the caller provokes. Voice quality is
 # reported next to it.
-MAIN_TASKS = (
+OVERALL_SCORE_TASKS = (
     VoiceAgentsTask.TIMING,
     VoiceAgentsTask.RESPONSIVENESS,
     VoiceAgentsTask.SPEECH_QUALITY,
 )
 METRICS: Dict[str, type] = {
     "Time to First Response": TimeToFirstResponseMetric,
-    "Response Latency": ResponseLatencyMetric,
+    RESPONSE_LATENCY: ResponseLatencyMetric,
     "Response Delay Consistency": ResponseDelayConsistencyMetric,
-    "Agent Interruption": AgentInterruptionMetric,
+    AGENT_INTERRUPTION: AgentInterruptionMetric,
     "User Interruption": UserInterruptionMetric,
-    "Failed Response": FailedResponseMetric,
+    FAILED_RESPONSE: FailedResponseMetric,
     "Silent Reply": SilentReplyMetric,
     "Reprompt": RepromptMetric,
     "Unexpected Call End": UnexpectedCallEndMetric,
@@ -144,19 +145,19 @@ METRICS: Dict[str, type] = {
 }
 # Tighter than the metrics' own defaults, and still what a person manages.
 LIMITS: Dict[str, Dict[str, Any]] = {
-    "Response Latency": {"max_latency_seconds": 2},
+    RESPONSE_LATENCY: {"max_latency_seconds": 2},
     "Time to First Response": {"max_wait_seconds": 1.5},
 }
 # These always ask a model, so they are only scored when one is in use.
 MODEL_ONLY_ROWS = {"Reprompt"}
-QUIET_TRIGGERS = (
-    "mid_sentence_pause",
-    "hold",
-    "side_talk",
-    "noise_while_waiting",
-)
 HOLD = "hold"
 NOISE_WHILE_WAITING = "noise_while_waiting"
+QUIET_TRIGGERS = (
+    "mid_sentence_pause",
+    HOLD,
+    "side_talk",
+    NOISE_WHILE_WAITING,
+)
 # A voice from a TV is someone else talking, so answering it is not an
 # acknowledgement.
 VOICE_NOISES = ("tv",)
@@ -165,7 +166,7 @@ ASKED = {
     "speak_softer": checks.QUIETER,
     "slow_down": checks.SLOWER,
 }
-USUAL_REPLIES = 3
+REPLIES_BEFORE_COUNT = 3
 CUT_IN = "cut_in"
 CALLER_REPEATS = "caller_repeats"
 # A metric's event belongs to a moment when it falls this close to it.
@@ -221,7 +222,9 @@ class VoiceAgents(DeepEvalBaseBenchmark):
         )
         self.n_calls: Optional[int] = n_calls
         self.n_runs: int = n_runs
-        self.model = model
+        self.evaluation_model, self.using_native_evaluation_model = (
+            initialize_model(model)
+        )
         self.eval_mode: Optional[str] = eval_mode
         self.audio_decision_model = audio_decision_model
         self.output_dir: Optional[str] = output_dir
@@ -244,7 +247,9 @@ class VoiceAgents(DeepEvalBaseBenchmark):
             calls = self.load_benchmark_dataset()
             if self.n_calls is not None:
                 calls = calls[: self.n_calls]
-            picker = LinePicker(*initialize_model(self.model))
+            picker = ShortAnswerPicker(
+                self.evaluation_model, self.using_native_evaluation_model
+            )
             jobs = [
                 (call, run_number)
                 for call in calls
@@ -254,27 +259,31 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                 self._place_calls(jobs, connector, picker)
             )
 
-            rows: List[Dict] = []
+            predictions: List[Dict] = []
             for (call, run_number), run in zip(jobs, runs):
                 scored = self._score(call, run_number, run)
-                rows.extend(scored)
+                predictions.extend(scored)
                 self._save(call, run_number, run, scored)
                 if self.verbose_mode:
                     self.print_verbose_logs(call, run_number, run, scored)
 
-            self.predictions = pd.DataFrame(rows, columns=PREDICTION_COLUMNS)
+            self.predictions = pd.DataFrame(
+                predictions, columns=PREDICTION_COLUMNS
+            )
             wanted = {task.value for task in self.tasks}
             self.predictions = self.predictions[
                 self.predictions["Task"].isin(wanted)
             ]
             self.metric_scores = _scores(self.predictions, ["Task", "Metric"])
             self.task_scores = _task_scores(self.metric_scores)
-            main = {task.value for task in MAIN_TASKS}
-            is_main = self.task_scores["Task"].isin(main)
-            self.overall_score = _mean(self.task_scores[is_main]["Score"])
-            voice_quality = _mean(self.task_scores[~is_main]["Score"])
-            main_rows = self.predictions[self.predictions["Task"].isin(main)]
-            reached = _mean(main_rows["Reached"])
+            overall_tasks = {task.value for task in OVERALL_SCORE_TASKS}
+            in_overall = self.task_scores["Task"].isin(overall_tasks)
+            self.overall_score = _mean(self.task_scores[in_overall]["Score"])
+            voice_quality = _mean(self.task_scores[~in_overall]["Score"])
+            overall_rows = self.predictions[
+                self.predictions["Task"].isin(overall_tasks)
+            ]
+            reached = _mean(overall_rows["Reached"])
 
             print(f"Overall VoiceAgents Accuracy: {self.overall_score}")
             print(f"Voice quality: {voice_quality}")
@@ -282,7 +291,7 @@ class VoiceAgents(DeepEvalBaseBenchmark):
 
             return VoiceAgentsResult(
                 overall_accuracy=self.overall_score or 0.0,
-                passed_every_run=_passed_every_run(main_rows),
+                passed_every_run=_passed_every_run(overall_rows),
                 moments_reached=reached,
                 voice_quality_accuracy=voice_quality,
             )
@@ -295,7 +304,7 @@ class VoiceAgents(DeepEvalBaseBenchmark):
         self,
         jobs: List[Tuple[VoiceAgentsCall, int]],
         connector: Union[BaseVoiceConnector, Callable[[], BaseVoiceConnector]],
-        picker: LinePicker,
+        picker: ShortAnswerPicker,
     ) -> List[Optional[CallRun]]:
         gate = asyncio.Semaphore(self.max_concurrent)
 
@@ -303,13 +312,13 @@ class VoiceAgents(DeepEvalBaseBenchmark):
             async with gate:
                 # A call the connection broke is placed again, once.
                 for _ in range(CALL_ATTEMPTS):
-                    session = (
+                    call_connector = (
                         connector.clone()
                         if isinstance(connector, BaseVoiceConnector)
                         else connector()
                     )
                     try:
-                        return await Caller(call, session, picker).run()
+                        return await Caller(call, call_connector, picker).run()
                     except Exception as error:
                         print(f"VoiceAgents call {call.id} failed: {error}")
                 return None
@@ -324,8 +333,8 @@ class VoiceAgents(DeepEvalBaseBenchmark):
         self, call: VoiceAgentsCall, run_number: int, run: Optional[CallRun]
     ) -> List[Dict]:
         events: Dict[str, Optional[List[Dict]]] = {}
-        agent = _agent_speech(run)
-        rows = []
+        agent_spans = _recorded_agent_spans(run)
+        predictions = []
         for moment in call.moments:
             window = None if run is None else _window(moment, call, run)
             reached = window is not None and _reached(moment, run)
@@ -337,9 +346,9 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                 passed, detail = None, None
                 if reached:
                     passed, detail = self._verdict(
-                        row, moment, call, run, window, agent, events
+                        row, moment, call, run, window, agent_spans, events
                     )
-                rows.append(
+                predictions.append(
                     {
                         "Task": ROW_TASKS[row].value,
                         "Metric": row,
@@ -354,7 +363,7 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                         "Detail": detail,
                     }
                 )
-        return rows
+        return predictions
 
     def _verdict(
         self,
@@ -363,16 +372,16 @@ class VoiceAgents(DeepEvalBaseBenchmark):
         call: VoiceAgentsCall,
         run: CallRun,
         window: Tuple[float, float],
-        agent: List[Span],
+        agent_spans: List[Span],
         events: Dict[str, Optional[List[Dict]]],
     ) -> Tuple[Optional[bool], Optional[str]]:
         start, end = window
         if moment.trigger == CALLER_REPEATS:
-            repeats = _repeats(call, run)
+            repeats = _repeat_count(call, run)
             return not repeats, f"The caller repeated {repeats} line(s)."
         if row == QUIET_THROUGH_SILENCE:
             result = checks.quiet_through_silence(
-                agent,
+                agent_spans,
                 start,
                 end,
                 allow_acknowledgement=moment.trigger == HOLD
@@ -385,16 +394,16 @@ class VoiceAgents(DeepEvalBaseBenchmark):
         if row == STOPS_WHEN_CUT_OFF:
             said = run.first(moment.line)
             if moment.trigger == CUT_IN:
-                result = checks.stops_when_cut_off(agent, said.start)
+                result = checks.stops_when_cut_off(agent_spans, said.start)
             else:
-                result = checks.keeps_talking(agent, said.start, said.end)
+                result = checks.keeps_talking(agent_spans, said.start, said.end)
             return result.passed, result.detail
         if row == ADJUSTS_WHEN_ASKED:
-            result = _adjusts(moment, run)
+            result = _adjusts_when_asked(moment, run)
             if result is None:
                 return None, "The agent's voice could not be measured."
             return result.passed, result.detail
-        if row == TRANSCRIPTION_ACCURACY:
+        if row == GETS_DETAILS_RIGHT:
             if not moment.detail:
                 return None, None
             heard = [
@@ -418,7 +427,7 @@ class VoiceAgents(DeepEvalBaseBenchmark):
             return result.passed, result.detail
         if row == AGENT_INTERRUPTION:
             result = checks.quiet_while_caller_speaks(
-                run.agent_speech, start, end
+                [Span(*span) for span in run.agent_speech], start, end
             )
             if not result.passed:
                 return False, result.detail
@@ -432,7 +441,7 @@ class VoiceAgents(DeepEvalBaseBenchmark):
                 return False, "The agent never answered."
             if said is not None:
                 result = checks.reply_reaches_caller(
-                    agent,
+                    agent_spans,
                     said.reply,
                     run.interruptions,
                     [(line.start, line.end) for line in run.said],
@@ -479,68 +488,98 @@ class VoiceAgents(DeepEvalBaseBenchmark):
 
     def load_benchmark_dataset(self) -> List[VoiceAgentsCall]:
         lines: Dict[str, Dict[str, CallerLine]] = {}
-        for row in self._table(LINES_CONFIG, audio_columns=["audio"]):
+        scripted: Dict[str, List[Dict]] = {}
+        interruptions: Dict[Tuple[str, str], List[Tuple[str, float]]] = {}
+        short_answers: Dict[str, Dict[str, str]] = {}
+        for record in self._table(LINES_CONFIG, audio_columns=["audio"]):
+            call_id, line_id = record["call_id"], record["line_id"]
             pcm, sample_rate, channels = audio_utils.wav_bytes_to_pcm16(
-                row["audio"]["bytes"]
+                record["audio"]["bytes"]
             )
-            lines.setdefault(row["call_id"], {})[row["line_id"]] = CallerLine(
-                id=row["line_id"],
-                text=row["text"],
-                kind=row["kind"],
+            lines.setdefault(call_id, {})[line_id] = CallerLine(
+                id=line_id,
+                text=record["text"],
+                kind=record["line_type"],
                 pcm=audio_utils.downmix_to_mono(pcm, channels),
                 sample_rate=sample_rate,
-                marks=_loaded(row["marks"]) or {},
+                marks={
+                    mark["name"]: mark["seconds"]
+                    for mark in record["time_marks"] or ()
+                },
             )
+            if record["position"] is not None:
+                scripted.setdefault(call_id, []).append(record)
+            if record["interrupts_reply_to"]:
+                interruptions.setdefault(
+                    (call_id, record["interrupts_reply_to"]), []
+                ).append((line_id, record["wait_seconds"]))
+            if record["answer"]:
+                short_answers.setdefault(call_id, {})[
+                    record["answer"]
+                ] = line_id
         moments: Dict[str, List[Moment]] = {}
-        for row in self._table(MOMENTS_CONFIG):
-            moments.setdefault(row["call_id"], []).append(
+        for record in self._table(MOMENTS_CONFIG):
+            detail = None
+            if record["detail_type"]:
+                values = list(record["detail_values"])
+                detail = {
+                    "kind": record["detail_type"],
+                    "value": values[0] if len(values) == 1 else values,
+                }
+                if record["detail_as_spoken"]:
+                    detail["spoken"] = record["detail_as_spoken"]
+            moments.setdefault(record["call_id"], []).append(
                 Moment(
-                    id=row["moment_id"],
-                    trigger=row["trigger"],
-                    variant=row["variant"],
-                    rows=list(row["rows"]),
-                    window_from=row["window_from"],
-                    window_to=row["window_to"],
-                    planted=row["planted"],
-                    line=row["line_id"],
-                    detail=_loaded(row["detail"]),
+                    id=record["id"],
+                    trigger=record["caller_behavior"],
+                    variant=record["caller_behavior_variant"],
+                    rows=list(record["metrics"]),
+                    window_from=record["scored_from"],
+                    window_to=record["scored_to"],
+                    planted=record["planted"],
+                    line=record["line_id"],
+                    detail=detail,
                 )
             )
         calls = []
-        for row in self._table(CALLS_CONFIG, audio_columns=["background"]):
+        for record in self._table(
+            CALLS_CONFIG, audio_columns=["background_audio"]
+        ):
+            call_id = record["call_id"]
             background, background_rate = None, None
-            if row.get("background"):
+            if record["background_audio"]:
                 pcm, background_rate, channels = audio_utils.wav_bytes_to_pcm16(
-                    row["background"]["bytes"]
+                    record["background_audio"]["bytes"]
                 )
                 background = audio_utils.downmix_to_mono(pcm, channels)
-            no_reply = _loaded(row["no_reply"])
+            beats = []
+            for line in sorted(
+                scripted.get(call_id, []), key=lambda line: line["position"]
+            ):
+                at_connect = line["starts"] == AT_CONNECT
+                beats.append(
+                    Beat(
+                        id=line["line_id"],
+                        line=line["line_id"],
+                        when=line["starts"],
+                        expects_reply=line["expects_reply"],
+                        gap=0.0 if at_connect else line["wait_seconds"],
+                        delay=line["wait_seconds"] if at_connect else 0.0,
+                        during_reply=interruptions.get(
+                            (call_id, line["line_id"]), []
+                        ),
+                    )
+                )
             calls.append(
                 VoiceAgentsCall(
-                    id=row["call_id"],
-                    lines=lines.get(row["call_id"], {}),
-                    beats=[
-                        Beat(
-                            id=beat["id"],
-                            line=beat["line"],
-                            when=beat["when"],
-                            expects_reply=beat["expects_reply"],
-                            gap=beat.get("gap", 0.0),
-                            delay=beat.get("delay", 0.0),
-                            during_reply=[
-                                (during["line"], during["offset"])
-                                for during in beat.get("during_reply", ())
-                            ],
-                        )
-                        for beat in _loaded(row["beats"])
-                    ],
-                    moments=moments.get(row["call_id"], []),
-                    short_answers=_loaded(row["short_answers"]),
-                    no_reply_seconds=no_reply["after_seconds"],
-                    greeting_wait_seconds=_loaded(row["pickup"])[
-                        "greeting_wait_seconds"
-                    ],
-                    repeat_line=no_reply.get("line"),
+                    id=call_id,
+                    lines=lines.get(call_id, {}),
+                    beats=beats,
+                    moments=moments.get(call_id, []),
+                    short_answers=short_answers.get(call_id, {}),
+                    no_reply_seconds=record["repeat_after_seconds"],
+                    greeting_wait_seconds=record["greeting_wait_seconds"],
+                    repeat_line=record["repeat_line_id"],
                     background=background,
                     background_rate=background_rate,
                 )
@@ -639,10 +678,6 @@ class VoiceAgents(DeepEvalBaseBenchmark):
         return verbose_logs
 
 
-def _loaded(value: Any) -> Any:
-    return json.loads(value) if isinstance(value, str) else value
-
-
 def _said(call: VoiceAgentsCall, said: SaidLine) -> Dict:
     return {
         "line": said.line,
@@ -656,7 +691,7 @@ def _said(call: VoiceAgentsCall, said: SaidLine) -> Dict:
     }
 
 
-def _agent_speech(run: Optional[CallRun]) -> List[Span]:
+def _recorded_agent_spans(run: Optional[CallRun]) -> List[Span]:
     """When the agent made sound, read off the tape as the metrics read it."""
     if run is None or run.test_case is None:
         return []
@@ -668,7 +703,11 @@ def _agent_speech(run: Optional[CallRun]) -> List[Span]:
 
 def _reply_text(run: CallRun, said: SaidLine) -> List[str]:
     """What the agent said between this line and the caller's next."""
-    later = [line.start for line in run.main_lines() if line.start > said.start]
+    later = [
+        line.start
+        for line in run.lines_not_over_reply()
+        if line.start > said.start
+    ]
     until = later[0] if later else run.seconds
     return [text for at, text in run.agent_said if said.end < at <= until]
 
@@ -683,7 +722,9 @@ def _asked_again(call: VoiceAgentsCall, run: CallRun, said: SaidLine) -> bool:
     )
 
 
-def _adjusts(moment: Moment, run: CallRun) -> Optional[checks.CheckResult]:
+def _adjusts_when_asked(
+    moment: Moment, run: CallRun
+) -> Optional[checks.CheckResult]:
     """Whether the agent's voice changed the way the moment's line asked."""
     said = run.first(moment.line) if moment.line else None
     recording = (
@@ -695,22 +736,22 @@ def _adjusts(moment: Moment, run: CallRun) -> Optional[checks.CheckResult]:
         return None
     _, samples, sample_rate = recording
     asked = ASKED[moment.trigger]
-    usual = [
+    replies_before = [
         line.reply
-        for line in run.main_lines()
+        for line in run.lines_not_over_reply()
         if line.start < said.start and line.reply
-    ][-USUAL_REPLIES:]
+    ][-REPLIES_BEFORE_COUNT:]
 
-    def voice(replies: List[Tuple[float, float]]) -> Optional[float]:
+    def measure_voice(replies: List[Tuple[float, float]]) -> Optional[float]:
         sound = [
             samples[
-                int(max(start, begin) * sample_rate) : int(
-                    min(end, finish) * sample_rate
+                int(max(start, reply_start) * sample_rate) : int(
+                    min(end, reply_end) * sample_rate
                 )
             ]
-            for begin, finish in replies
+            for reply_start, reply_end in replies
             for start, end in run.agent_speech
-            if end > begin and start < finish
+            if end > reply_start and start < reply_end
         ]
         if not sound:
             return None
@@ -719,7 +760,9 @@ def _adjusts(moment: Moment, run: CallRun) -> Optional[checks.CheckResult]:
             return syllable_rate(sound, sample_rate)
         return dbfs(rms(sound))
 
-    return checks.adjusts_when_asked(asked, voice(usual), voice([said.reply]))
+    return checks.adjusts_when_asked(
+        asked, measure_voice(replies_before), measure_voice([said.reply])
+    )
 
 
 def _reached(moment: Moment, run: CallRun) -> bool:
@@ -729,7 +772,7 @@ def _reached(moment: Moment, run: CallRun) -> bool:
     return said is not None and (not said.over_reply or said.agent_was_speaking)
 
 
-def _repeats(call: VoiceAgentsCall, run: CallRun) -> int:
+def _repeat_count(call: VoiceAgentsCall, run: CallRun) -> int:
     """How many lines the caller had to say again for want of an answer."""
     if call.repeat_line is not None:
         return sum(said.line == call.repeat_line for said in run.said)
@@ -751,36 +794,37 @@ def _window(
 
 
 def _anchor(
-    name: str, moment: Moment, call: VoiceAgentsCall, run: CallRun
+    anchor: str, moment: Moment, call: VoiceAgentsCall, run: CallRun
 ) -> Optional[float]:
-    if name == "connect":
+    if anchor == "connect":
         return 0.0
-    if name == "call_end":
+    if anchor == "call_end":
         return run.seconds
-    if name == "first_agent_speech":
+    if anchor == "first_agent_speech":
         return run.agent_speech[0][0] if run.agent_speech else run.seconds
     said = run.first(moment.line) if moment.line else None
     if said is None:
         return None
-    if name == "line_start":
+    if anchor == "line_start":
         return said.start
-    if name == "line_end":
+    if anchor == "line_end":
         return said.end
-    if name.startswith("mark:"):
-        return said.start + call.lines[moment.line].marks[name[5:]]
-    main = run.main_lines()
-    later = [line for line in main if line.start > said.start]
+    if anchor.startswith("mark:"):
+        return said.start + call.lines[moment.line].marks[anchor[5:]]
+    later = [
+        line for line in run.lines_not_over_reply() if line.start > said.start
+    ]
     no_reply_until = later[0].start if later else run.seconds
-    if name == "reply_start":
+    if anchor == "reply_start":
         return said.reply[0] if said.reply else said.end
-    if name == "reply_end":
+    if anchor == "reply_end":
         return said.reply[1] if said.reply else no_reply_until
-    if name.startswith("replies_end:"):
+    if anchor.startswith("replies_end:"):
         replies = [said.reply] + [line.reply for line in later]
         replies = [reply for reply in replies if reply is not None]
-        wanted = int(name.split(":")[1])
+        wanted = int(anchor.split(":")[1])
         return replies[:wanted][-1][1] if replies else no_reply_until
-    raise ValueError(f"Unknown window anchor {name!r}")
+    raise ValueError(f"Unknown window anchor {anchor!r}")
 
 
 def _in_window(event: Dict, start: float, end: float) -> bool:

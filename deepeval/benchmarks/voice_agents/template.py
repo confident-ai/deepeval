@@ -6,7 +6,7 @@ NEXT_LINE = "next"
 class VoiceAgentsTemplate:
 
     @staticmethod
-    def pick_line(
+    def pick_short_answer(
         agent_said: str, next_line: str, short_answers: Dict[str, str]
     ) -> str:
         answers = "\n".join(
