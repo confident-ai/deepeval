@@ -16,7 +16,7 @@ items and agreed on 3 (0.5); 'fail' on 7 items, agreed on 4 (4/7).
 """
 
 import json
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from fractions import Fraction
 
 import pytest
@@ -496,3 +496,41 @@ def test_numpy_numeric_ratings():
 
     assert result.labels == ["1", "2"]
     assert result.kappa == pytest.approx(0.4)
+
+
+def test_decimal_labels_ignore_caller_precision():
+    # Decimal.normalize() rounds to the caller's context
+    # precision, so with precision 6 the distinct values
+    # 0.1234561 and 0.1234562 used to collapse onto the one
+    # label "0.123456" and score kappa 1.0.
+    with localcontext() as ctx:
+        ctx.prec = 6
+        result = compute_judge_agreement(
+            [Decimal("0.1234561")], [Decimal("0.1234562")]
+        )
+
+    assert result.labels == ["0.1234561", "0.1234562"]
+    assert result.kappa == pytest.approx(0.0)
+
+
+def test_many_distinct_labels_score_correctly():
+    # Mostly-distinct labels used to make scoring quadratic:
+    # both lists were rescanned for every label.
+    n = 500
+    first = [f"label-{i}" for i in range(n)]
+    second = [f"label-{i}" for i in range(n)]
+    result = compute_judge_agreement(first, second)
+
+    assert result.num_items == n
+    assert result.kappa == 1.0
+    assert result.per_class_agreement["label-0"].agreed_count == 1
+    assert result.per_class_agreement["label-0"].agreement == pytest.approx(1.0)
+
+    rotated = first[1:] + first[:1]
+    result = compute_judge_agreement(first, rotated)
+
+    assert result.observed_agreement == pytest.approx(0.0)
+    assert result.expected_agreement == pytest.approx(1 / n)
+    assert result.kappa == pytest.approx(-1 / (n - 1))
+    assert result.per_class_agreement["label-0"].agreed_count == 0
+    assert result.per_class_agreement["label-0"].agreement == pytest.approx(0.0)

@@ -1,7 +1,8 @@
 import json
 import math
 import numbers
-from decimal import Decimal
+from collections import Counter
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from typing import Dict, List, Optional, Sequence
 
@@ -149,6 +150,26 @@ def _real_value_label(rating) -> str:
     return str(rating)
 
 
+def _decimal_label(value: Decimal) -> str:
+    """Exact decimal spelling of a Decimal, independent of context.
+
+    ``Decimal.normalize()`` rounds to the caller's context
+    precision, so under a low precision two distinct values can
+    normalize to the same spelling (for example, with precision
+    6, ``Decimal('0.1234561')`` and ``Decimal('0.1234562')``
+    both become ``"0.123456"``). Normalizing under a local
+    context wide enough to hold every significant digit keeps
+    the spelling exact, and formatting with ``"f"`` never
+    rounds. Trailing zeros are still stripped, so ``1.50`` and
+    ``1.5`` stay one label.
+    """
+    digits = len(value.as_tuple().digits)
+    with localcontext() as ctx:
+        if ctx.prec < digits:
+            ctx.prec = digits
+        return format(value.normalize(), "f")
+
+
 def _canonical_label(rating) -> str:
     """Return the string label a rating is scored under.
 
@@ -169,7 +190,7 @@ def _canonical_label(rating) -> str:
     if isinstance(rating, Decimal):
         if rating == rating.to_integral_value():
             return str(int(rating))
-        return format(rating.normalize(), "f")
+        return _decimal_label(rating)
     if isinstance(rating, numbers.Integral):
         return str(int(rating))
     if isinstance(rating, numbers.Real):
@@ -293,10 +314,15 @@ def compute_judge_agreement(
         )
 
     labels = sorted(set(first) | set(second))
-    agreements = sum(1 for a, b in zip(first, second) if a == b)
+    # Count each list once: scanning both lists for every label
+    # is O(n x k), quadratic when the labels are mostly distinct.
+    first_counts = Counter(first)
+    second_counts = Counter(second)
+    agreed_counts = Counter(a for a, b in zip(first, second) if a == b)
+    agreements = sum(agreed_counts.values())
     observed = agreements / num_items
     expected = sum(
-        (first.count(label) / num_items) * (second.count(label) / num_items)
+        (first_counts[label] / num_items) * (second_counts[label] / num_items)
         for label in labels
     )
     if math.isclose(expected, 1.0, abs_tol=1e-9):
@@ -306,12 +332,12 @@ def compute_judge_agreement(
 
     per_class: Dict[str, PerClassAgreement] = {}
     for label in labels:
-        first_count = first.count(label)
-        second_count = second.count(label)
-        agreed_count = sum(1 for a, b in zip(first, second) if a == b == label)
-        union_count = sum(
-            1 for a, b in zip(first, second) if a == label or b == label
-        )
+        first_count = first_counts[label]
+        second_count = second_counts[label]
+        agreed_count = agreed_counts[label]
+        # Items at least one rater gave this label: both counts
+        # minus the items both raters gave it.
+        union_count = first_count + second_count - agreed_count
         per_class[label] = PerClassAgreement(
             label=label,
             first_count=first_count,
