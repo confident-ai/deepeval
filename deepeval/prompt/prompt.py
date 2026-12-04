@@ -174,7 +174,7 @@ class Prompt:
     def hash(self):
         if self._hash is not None and self._hash != "latest":
             return self._hash
-        commits = self._get_commits()
+        commits = self._get_commits(branch=self.branch)
         if len(commits) == 0:
             return "latest"
         else:
@@ -777,6 +777,7 @@ class Prompt:
         if text_template is not None and messages_template is not None:
             raise ValueError("Only one of text or messages can be provided")
 
+        target_branch = branch or self.branch
         body = PromptPushRequest(
             alias=self.alias,
             text=text_template,
@@ -787,7 +788,7 @@ class Prompt:
             output_schema=construct_output_schema(output_schema)
             or construct_output_schema(self.output_schema),
             tools=tools or self.tools,
-            branch=branch or self.branch,
+            branch=target_branch,
         )
         try:
             body = body.model_dump(
@@ -804,11 +805,12 @@ class Prompt:
             body=body,
         )
         prompt_id = data.get("promptId")
-        commits = self._get_commits()
+        commits = self._get_commits(branch=target_branch)
 
         if link and commits:
             self._prompt_id = prompt_id
             self._hash = commits[0].hash
+            self.branch = target_branch
             self.text_template = text_template
             self.messages_template = messages_template
             self.interpolation_type = (
