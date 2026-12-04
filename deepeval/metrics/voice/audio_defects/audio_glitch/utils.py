@@ -151,18 +151,19 @@ class GlitchReport:
 
 def _resampled(samples: array, from_rate: int, to_rate: int) -> array:
     """`audio_utils.resample_pcm16` on numpy, sample for sample."""
-    np = get_numpy()
-    values = np.asarray(samples)
-    n = len(values)
+    n = len(samples)
     if from_rate == to_rate or n == 0:
         return array("h", samples)
+    np = get_numpy()
+    values = np.asarray(samples, dtype=np.float64)
     out_n = max(1, round(n * to_rate / from_rate))
-    step = (n - 1) / out_n if out_n > 1 else 0.0
+    step = from_rate / to_rate
     positions = np.arange(out_n) * step
     left = positions.astype(np.int64)
     fraction = positions - left
     right = np.minimum(left + 1, n - 1)
-    mixed = values[left] * (1.0 - fraction) + values[right] * fraction
+    left_values = values[left]
+    mixed = left_values + (values[right] - left_values) * fraction
     return array("h", mixed.astype(np.int64).astype(np.int16).tobytes())
 
 
