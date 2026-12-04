@@ -156,6 +156,8 @@ class PlanAdherenceMetric(BaseMetric):
                         else plan_adherence_score.score
                     )
                     self.reason = plan_adherence_score.reason
+                if not self.include_reason:
+                    self.reason = None
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -202,6 +204,8 @@ class PlanAdherenceMetric(BaseMetric):
                     else plan_adherence_score.score
                 )
                 self.reason = plan_adherence_score.reason
+            if not self.include_reason:
+                self.reason = None
             self.success = self.is_successful()
 
             self.verbose_logs = construct_verbose_logs(

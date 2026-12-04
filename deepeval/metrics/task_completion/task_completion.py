@@ -150,6 +150,8 @@ class TaskCompletionMetric(BaseMetric):
                     self.task = task
                 self.verdict, self.reason = self._generate_verdicts()
                 self.score = self._calculate_score()
+                if not self.include_reason:
+                    self.reason = None
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -185,6 +187,8 @@ class TaskCompletionMetric(BaseMetric):
                 self.task = task
             self.verdict, self.reason = await self._a_generate_verdicts()
             self.score = self._calculate_score()
+            if not self.include_reason:
+                self.reason = None
             self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,
