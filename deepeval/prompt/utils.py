@@ -1,5 +1,6 @@
 import re
 import uuid
+from types import UnionType
 from jinja2 import Template
 from typing import (
     Any,
@@ -188,7 +189,7 @@ def _process_model(
 
         # Unwrap Optional[X] (Union[X, None]) to its inner type
         origin = get_origin(annotation)
-        if origin is Union:
+        if origin in (Union, UnionType):
             args = [a for a in get_args(annotation) if a is not type(None)]
             if len(args) == 1:
                 annotation = args[0]
