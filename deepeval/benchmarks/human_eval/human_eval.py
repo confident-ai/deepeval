@@ -1,3 +1,4 @@
+import re
 from typing import List, Optional, Dict
 
 from deepeval.dataset import Golden
@@ -11,10 +12,41 @@ from deepeval.benchmarks.human_eval.template import HumanEvalTemplate
 from deepeval.telemetry import capture_benchmark_run
 
 
+_ALLOWED_IMPORTS = frozenset(
+    {
+        "bisect",
+        "collections",
+        "copy",
+        "decimal",
+        "fractions",
+        "functools",
+        "hashlib",
+        "heapq",
+        "itertools",
+        "math",
+        "operator",
+        "random",
+        "re",
+        "statistics",
+        "string",
+        "typing",
+    }
+)
+
+
+def _restricted_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Allow safe stdlib imports (e.g. typing, math) inside HumanEval."""
+    top_level = name.split(".", 1)[0]
+    if top_level not in _ALLOWED_IMPORTS:
+        raise ImportError(f"Import of '{name}' is not allowed in secure_exec")
+    return __import__(name, globals, locals, fromlist, level)
+
+
 def secure_exec(code_str, global_vars=None, local_vars=None):
-    """Securely execute code with restricted globals and locals."""
+    """Securely execute code with restricted globals and a shared namespace."""
     if global_vars is None:
         global_vars = {}
+    caller_locals = local_vars
     if local_vars is None:
         local_vars = {}
 
@@ -69,16 +101,27 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
             "False": False,
             "None": None,
             "math": __import__("math"),
+            "__import__": _restricted_import,
         }
     }
     safe_globals.update(global_vars)
+    # Execute in a single namespace so recursion, helpers, and imports resolve
+    # inside function bodies rather than failing with NameError.
+    safe_globals.update(local_vars)
 
     try:
         # Compile the code first to validate syntax
         compiled_code = compile(code_str, "<string>", "exec")
-        # Execute with restricted environment
-        exec(compiled_code, safe_globals, local_vars)
-        return local_vars
+        exec(compiled_code, safe_globals, safe_globals)
+        result = {
+            k: v
+            for k, v in safe_globals.items()
+            if k != "__builtins__" and k not in global_vars
+        }
+        if caller_locals is not None:
+            caller_locals.update(result)
+            return caller_locals
+        return result
     except Exception as e:
         raise e
 
@@ -200,9 +243,18 @@ class HumanEval(DeepEvalBaseBenchmark):
                 prompt=prompt, n=self.n, temperature=self.temperature
             )
             c = 0
+            test_code = golden.expected_output or ""
+            check_call_re = rf"\bcheck\s*\(\s*{re.escape(task.value)}\s*\)"
+            needs_check_call = "def check" in test_code and not re.search(
+                check_call_re, test_code
+            )
             for function in functions:
                 try:
-                    full_code = function + "\n" + golden.expected_output
+                    full_code = (
+                        f"{function}\n{test_code}\ncheck({task.value})"
+                        if needs_check_call
+                        else f"{function}\n{test_code}"
+                    )
                     secure_exec(full_code)
                     c += 1
                 except AssertionError:
