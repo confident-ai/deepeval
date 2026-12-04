@@ -119,9 +119,9 @@ def run(
     ),
 ):
     """Run a test"""
+    check_if_valid_file(test_file_or_directory)
     delete_file_if_exists(TEMP_FILE_PATH)
     delete_file_if_exists(TEMP_CACHE_FILE_NAME)
-    check_if_valid_file(test_file_or_directory)
     set_is_running_deepeval(True)
 
     if official and not SETTINGS.CONFIDENT_API_KEY:
