@@ -427,8 +427,17 @@ class SummarizationMetric(BaseMetric):
         original_answers = results[0]
         summary_answers = results[1]
 
-        if len(original_answers) != len(summary_answers):
-            raise ValueError("Number of verdicts generated does not equal.")
+        if not (
+            len(original_answers)
+            == len(summary_answers)
+            == len(self.assessment_questions)
+        ):
+            raise ValueError(
+                "Number of answers generated must match the number of "
+                f"assessment questions ({len(self.assessment_questions)}). "
+                f"Got {len(original_answers)} for the original text and "
+                f"{len(summary_answers)} for the summary."
+            )
 
         coverage_verdicts: List[SummarizationCoverageVerdict] = []
         for i in range(len(original_answers)):
@@ -452,8 +461,17 @@ class SummarizationMetric(BaseMetric):
         original_answers = self._generate_answers(test_case.input)
         summary_answers = self._generate_answers(test_case.actual_output)
 
-        if len(original_answers) != len(summary_answers):
-            raise ValueError("Number of verdicts generated does not equal.")
+        if not (
+            len(original_answers)
+            == len(summary_answers)
+            == len(self.assessment_questions)
+        ):
+            raise ValueError(
+                "Number of answers generated must match the number of "
+                f"assessment questions ({len(self.assessment_questions)}). "
+                f"Got {len(original_answers)} for the original text and "
+                f"{len(summary_answers)} for the summary."
+            )
 
         coverage_verdicts: List[SummarizationCoverageVerdict] = []
         for i in range(len(original_answers)):
