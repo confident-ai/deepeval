@@ -183,14 +183,17 @@ try:
                 rich.Columns: contains table and 2 progress bars
             """
             column, table = self.rich_manager.create_column()
-            order = get_column_order(self.deepeval_metric_history[-1])
+            score_columns = dict.fromkeys(
+                key for row in self.deepeval_metric_history for key in row
+            )
+            order = get_column_order(score_columns)
 
             if self.show_table:
                 for key in order:
                     table.add_column(key)
 
                 for row in self.deepeval_metric_history:
-                    table.add_row(*[str(row[value]) for value in order])
+                    table.add_row(*[str(row.get(value, "")) for value in order])
 
             return column
 

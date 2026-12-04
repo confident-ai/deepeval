@@ -103,3 +103,66 @@ def test_callback_aggregates_current_test_result_metric_data(
         if inputs == ["missing"]
         else {"Quality": quality, "Coverage": coverage}
     )
+
+
+@pytest.mark.parametrize(
+    "first_score,second_score",
+    [(None, 1.0), (None, 0.0), (1.0, None), (0.0, None)],
+)
+def test_training_table_displays_missing_epoch_scores_as_blank(
+    callback_class, first_score, second_score
+):
+    from rich.table import Table
+
+    dataset = EvaluationDataset()
+    trainer = SimpleNamespace(
+        args=SimpleNamespace(num_train_epochs=2), remove_callback=Mock()
+    )
+    callback = callback_class(
+        trainer=trainer,
+        evaluation_dataset=dataset,
+        metrics=[
+            ScoreMetric(
+                "Quality", {"epoch-1": first_score, "epoch-2": second_score}
+            )
+        ],
+        show_table=True,
+    )
+    tables = []
+
+    def create_column():
+        table = Table()
+        table.add_row = Mock(wraps=table.add_row)
+        tables.append(table)
+        return None, table
+
+    callback.rich_manager = SimpleNamespace(
+        advance_progress=Mock(),
+        change_spinner_text=Mock(),
+        create_column=create_column,
+        update=Mock(),
+    )
+    state = SimpleNamespace(log_history=[])
+    for epoch in (1, 2):
+        dataset.test_cases = [
+            LLMTestCase(input=f"epoch-{epoch}", actual_output="answer")
+        ]
+        state.log_history.append(
+            {"epoch": epoch, "step": epoch, "loss": 0.5, "learning_rate": 0.01}
+        )
+        callback.on_log(None, state, None)
+
+    table = tables[-1]
+    quality_column = [column.header for column in table.columns].index(
+        "Quality"
+    )
+    rows = table.add_row.call_args_list
+    for index, score in enumerate((first_score, second_score)):
+        assert rows[index].args[quality_column] == (
+            "" if score is None else str(score)
+        )
+        history = callback.deepeval_metric_history[index]
+        if score is None:
+            assert "Quality" not in history
+        else:
+            assert history["Quality"] == score
