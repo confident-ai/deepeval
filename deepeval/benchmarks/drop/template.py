@@ -14,7 +14,10 @@ class DROPTemplate:
         if n_shots > 0:
             prompt += "Below are some examples:\n\n"
         for i in range(n_shots):
-            prompt += DROPTemplate.format_question(train_set[i]) + "\n"
+            prompt += (
+                DROPTemplate.format_question(train_set[i], include_answer=True)
+                + "\n"
+            )
         # define output confinement
         prompt += input
         return prompt
