@@ -862,7 +862,7 @@ class EvaluationDataset:
             )
 
         def parse_tools(value):
-            if not value:
+            if value is None or value == "":
                 return None
             if isinstance(value, str):
                 value = trimAndLoadJson(value)
@@ -1417,7 +1417,7 @@ class EvaluationDataset:
                     for golden in goldens:
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1433,7 +1433,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         json_data.append(
                             {
@@ -1649,7 +1649,7 @@ class EvaluationDataset:
 
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1665,7 +1665,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         record = {
                             "input": golden.input,
