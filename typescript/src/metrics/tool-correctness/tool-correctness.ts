@@ -88,6 +88,12 @@ export interface ToolCorrectnessMetricOptions {
   evaluationTemplate?: ToolCorrectnessTemplateOverride;
 }
 
+/** The options that decide how tool calls are matched and scored. */
+export type ToolCallScoringOptions = Pick<
+  ToolCorrectnessMetricOptions,
+  "evaluationParams" | "shouldExactMatch" | "shouldConsiderOrdering"
+>;
+
 /**
  * Tool Correctness — were the right tools called (vs. `expectedTools`)?
  * Deterministic tool-calling score (exact / ordered / unordered), combined via
@@ -218,11 +224,38 @@ export class ToolCorrectnessMetric extends BaseMetric {
   static scoreToolCalls(
     toolsCalled: ToolCall[],
     expectedTools: ToolCall[],
-    options: Pick<
-      ToolCorrectnessMetricOptions,
-      "evaluationParams" | "shouldExactMatch" | "shouldConsiderOrdering"
-    > = {},
+    options: ToolCallScoringOptions = {},
   ): { score: number; reason: string } {
+    const scorer = ToolCorrectnessMetric.scorer(
+      toolsCalled,
+      expectedTools,
+      options,
+    );
+    return { score: scorer.calculateScore(), reason: scorer.generateReason() };
+  }
+
+  /**
+   * How well one call meets one expected tool, from 0 to 1: 0 when the name,
+   * type or a compared output differs, otherwise the share of input
+   * parameters that match.
+   */
+  static matchToolCall(
+    expected: ToolCall,
+    called: ToolCall,
+    options: ToolCallScoringOptions = {},
+  ): number {
+    return ToolCorrectnessMetric.scorer(
+      [called],
+      [expected],
+      options,
+    ).matchScore(expected, called);
+  }
+
+  private static scorer(
+    toolsCalled: ToolCall[],
+    expectedTools: ToolCall[],
+    options: ToolCallScoringOptions,
+  ): ToolCorrectnessMetric {
     const scorer = Object.create(
       ToolCorrectnessMetric.prototype,
     ) as ToolCorrectnessMetric;
@@ -235,7 +268,7 @@ export class ToolCorrectnessMetric extends BaseMetric {
       strictMode: false,
       threshold: 0,
     });
-    return { score: scorer.calculateScore(), reason: scorer.generateReason() };
+    return scorer;
   }
 
   // --- scoring ---
