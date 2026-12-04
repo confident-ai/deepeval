@@ -40,7 +40,7 @@ class _RougeResult:
 
 
 class _FakeRougeScorer:
-    def __init__(self, score_types, use_stemmer):
+    def __init__(self, score_types, **kwargs):
         self.score_types = score_types
 
     def score(self, target, prediction):
@@ -138,7 +138,9 @@ class TestRougeScoreValidation:
 
     @pytest.mark.parametrize("score_type", ["rouge1", "rouge2", "rougeL"])
     def test_valid_score_type_not_rejected(self, score_type):
-        with patch.dict(sys.modules, _fake_rouge_modules()):
+        with patch.dict(sys.modules, _fake_rouge_modules()), patch(
+            "deepeval.scorer.scorer._UnicodeRougeTokenizer"
+        ):
             score = Scorer.rouge_score(
                 "target text", "prediction text", score_type
             )
