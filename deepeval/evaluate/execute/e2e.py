@@ -491,6 +491,20 @@ def execute_test_cases(
     return test_results
 
 
+async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(*tasks), timeout=get_gather_timeout()
+        )
+    finally:
+        pending_tasks = [task for task in tasks if not task.done()]
+        if pending_tasks:
+            # A failed case leaves its siblings running after gather raises.
+            for task in pending_tasks:
+                task.cancel()
+            await asyncio.gather(*pending_tasks, return_exceptions=True)
+
+
 async def a_execute_test_cases(
     test_cases: Union[List[LLMTestCase], List[ConversationalTestCase]],
     metrics: Union[
@@ -628,16 +642,8 @@ async def a_execute_test_cases(
                 await asyncio.sleep(async_config.throttle_value)
 
             try:
-                await asyncio.wait_for(
-                    asyncio.gather(*tasks),
-                    timeout=get_gather_timeout(),
-                )
+                await _await_test_case_tasks(tasks)
             except (asyncio.TimeoutError, TimeoutError) as e:
-                for t in tasks:
-                    if not t.done():
-                        t.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-
                 _log_gather_timeout(logger, exc=e)
 
                 if not error_config.ignore_errors:
@@ -707,16 +713,8 @@ async def a_execute_test_cases(
             await asyncio.sleep(async_config.throttle_value)
 
         try:
-            await asyncio.wait_for(
-                asyncio.gather(*tasks),
-                timeout=get_gather_timeout(),
-            )
+            await _await_test_case_tasks(tasks)
         except (asyncio.TimeoutError, TimeoutError):
-            # Cancel any still-pending tasks and drain them
-            for t in tasks:
-                if not t.done():
-                    t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
             if not error_config.ignore_errors:
                 raise
 
@@ -1058,15 +1056,4 @@ async def _evaluate_test_case_pairs(
         tasks.append(asyncio.create_task(task))
         await asyncio.sleep(throttle_value)
 
-    try:
-        await asyncio.wait_for(
-            asyncio.gather(*tasks),
-            timeout=get_gather_timeout(),
-        )
-    except (asyncio.TimeoutError, TimeoutError):
-        # Cancel any still-pending tasks and drain them
-        for t in tasks:
-            if not t.done():
-                t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        raise
+    await _await_test_case_tasks(tasks)
