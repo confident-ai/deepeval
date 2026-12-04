@@ -448,6 +448,8 @@ def resolve_field_names(settings, query: str) -> list[str]:
     """Return matching Settings fields for a case-insensitive partial query."""
     fields = type(settings).model_fields
     query = _normalize_setting_key(query)
+    if not query:
+        return []
 
     # exact match (case-insensitive) first
     exact = [
