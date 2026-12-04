@@ -11,6 +11,7 @@ from deepeval.metrics.voice.audio_defects.audio_glitch import (
     AudioGlitchTemplate,
 )
 from deepeval.metrics.voice.audio_defects.audio_glitch.utils import (
+    _resampled,
     _silence_profile,
     _stable_runs,
     _tone_frames,
@@ -19,6 +20,7 @@ from deepeval.metrics.voice.audio_defects.audio_glitch.utils import (
 from deepeval.metrics.voice.utils.events import events_to_dicts
 from deepeval.models.base_model import DeepEvalBaseSTT
 from deepeval.test_case import ConversationalTestCase, Turn
+from deepeval.voice.connectors.audio_utils import resample_pcm16
 from tests.test_metrics.helpers import (
     RATE,
     clean_turns,
@@ -65,6 +67,21 @@ def _held_tone_call():
 
 
 # ---------------------------------------------------------- signal level
+
+
+@pytest.mark.parametrize(
+    ("samples", "from_rate", "to_rate", "expected"),
+    [
+        ([0, 1000, 2000, 3000], 16000, 8000, [0, 2000]),
+        ([-32768, 32767], 8000, 16000, [-32768, 0, 32767, 32767]),
+    ],
+)
+def test_resampled_matches_pcm16(samples, from_rate, to_rate, expected):
+    pcm = array("h", samples)
+    expected_pcm = array("h", expected).tobytes()
+
+    assert _resampled(pcm, from_rate, to_rate).tolist() == expected
+    assert resample_pcm16(pcm.tobytes(), from_rate, to_rate) == expected_pcm
 
 
 @pytest.mark.parametrize("hz", [388.0, 452.0])
