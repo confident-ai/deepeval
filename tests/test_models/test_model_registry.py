@@ -25,9 +25,12 @@ EXPECTED_FIELDS = {
     "supportsLogProbs",
     "maxLogProbs",
     "supportsMultimodal",
+    "supportsAudio",
+    "requiresAudio",
     "supportsStructuredOutputs",
     "supportsJson",
     "inputPrice",
+    "audioInputPrice",
     "outputPrice",
     "supportsTemperature",
     "supportsThinking",
@@ -132,8 +135,45 @@ def test_models_json_entries_are_well_formed():
         for model, entry in models.items():
             unknown = set(entry) - EXPECTED_FIELDS
             assert not unknown, f"{namespace}.{model} has unknown {unknown}"
-            for price_field in ("inputPrice", "outputPrice"):
+            for price_field in ("inputPrice", "audioInputPrice", "outputPrice"):
                 price = entry.get(price_field)
                 assert (
                     price is None or price >= 0
                 ), f"{namespace}.{model}.{price_field} must be >= 0"
+
+
+def test_models_json_carries_audio_capabilities():
+    data = json.loads(MODELS_JSON.read_text(encoding="utf-8"))
+    audio = data["openai"]["gpt-audio"]
+    assert audio["supportsAudio"] is True
+    assert audio["requiresAudio"] is True
+    assert audio["audioInputPrice"] > 0
+    assert data["openai"]["gpt-3.5-turbo"]["supportsAudio"] is False
+
+
+def test_audio_metadata_preserves_false_and_zero_values():
+    compiler = _load_compiler()
+    entry = compiler._extract_entry(
+        "test",
+        "audio",
+        lambda: compiler._RecordingModelData(
+            supports_audio=False, requires_audio=False, audio_input_price=0
+        ),
+    )
+    assert entry == {
+        "supportsAudio": False,
+        "requiresAudio": False,
+        "audioInputPrice": 0,
+    }
+
+
+def test_unset_audio_metadata_is_omitted():
+    compiler = _load_compiler()
+    entry = compiler._extract_entry(
+        "test",
+        "audio",
+        lambda: compiler._RecordingModelData(
+            supports_audio=None, requires_audio=None, audio_input_price=None
+        ),
+    )
+    assert entry == {}
