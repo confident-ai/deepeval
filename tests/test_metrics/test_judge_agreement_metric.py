@@ -17,6 +17,7 @@ items and agreed on 3 (0.5); 'fail' on 7 items, agreed on 4 (4/7).
 
 import json
 from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
@@ -412,6 +413,30 @@ def test_decimal_verdicts_score_by_value():
     )
 
     assert result.labels == ["1.5", "2.5"]
+    assert result.kappa == 1.0
+
+
+def test_fraction_verdicts_score_by_value():
+    # A fraction and a float with the same value are one label:
+    # Fraction(1, 2) used to be labelled "1/2" while 0.5 was
+    # labelled "0.5", so two equal ratings scored as a
+    # disagreement and kappa came out 0 where it should be 0.4.
+    result = compute_judge_agreement(
+        [Fraction(1, 2), Fraction(3, 2), Fraction(1, 2)],
+        [0.5, 1.5, 1.5],
+    )
+
+    assert result.labels == ["0.5", "1.5"]
+    assert result.kappa == pytest.approx(0.4)
+
+    # A fraction with a finite decimal expansion shares its
+    # label with the matching Decimal spelling of the value.
+    result = compute_judge_agreement(
+        [Fraction(1, 10), Fraction(1, 5)],
+        [Decimal("0.1"), Decimal("0.2")],
+    )
+
+    assert result.labels == ["0.1", "0.2"]
     assert result.kappa == 1.0
 
 

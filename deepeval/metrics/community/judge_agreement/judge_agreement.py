@@ -2,6 +2,7 @@ import json
 import math
 import numbers
 from decimal import Decimal
+from fractions import Fraction
 from typing import Dict, List, Optional, Sequence
 
 from deepeval.metrics import BaseMetric
@@ -92,14 +93,70 @@ def _is_missing_rating(rating) -> bool:
         return True
 
 
+def _finite_decimal_label(value: Fraction) -> Optional[str]:
+    """Return the finite decimal spelling of a fraction.
+
+    A fraction has a finite decimal expansion exactly when its
+    denominator, in lowest terms, has no prime factor other than
+    2 and 5. The spelling is built with integer arithmetic only,
+    so it stays exact at any magnitude. A fraction with no
+    finite expansion returns None.
+    """
+    denominator = value.denominator
+    twos = 0
+    while denominator % 2 == 0:
+        denominator //= 2
+        twos += 1
+    fives = 0
+    while denominator % 5 == 0:
+        denominator //= 5
+        fives += 1
+    if denominator != 1:
+        return None
+    places = max(twos, fives)
+    scaled = value.numerator * 2 ** (places - twos) * 5 ** (places - fives)
+    digits = str(abs(scaled)).rjust(places + 1, "0")
+    if places:
+        digits = digits[:-places] + "." + digits[-places:]
+    if scaled < 0:
+        return "-" + digits
+    return digits
+
+
+def _real_value_label(rating) -> str:
+    """Return the label for a real rating that is not a whole number.
+
+    The label follows the exact value. A value that a float
+    spells exactly keeps the float spelling, so Fraction(1, 2)
+    and 0.5 are one label. Any other fraction with a finite
+    decimal expansion prints as that decimal, so Fraction(1, 10)
+    and Decimal('0.1') are one label. A value with no finite
+    decimal spelling keeps the str() spelling it has always had.
+    """
+    try:
+        as_float = float(rating)
+    except (OverflowError, ValueError):
+        as_float = None
+    if as_float is not None and rating == as_float:
+        return str(as_float)
+    try:
+        exact = Fraction(rating)
+    except (TypeError, ValueError, OverflowError):
+        return str(rating)
+    label = _finite_decimal_label(exact)
+    if label is not None:
+        return label
+    return str(rating)
+
+
 def _canonical_label(rating) -> str:
     """Return the string label a rating is scored under.
 
     Numbers are labelled by value, so two spellings of the same
-    number (1 and 1.0, -0.0 and 0, Decimal('1E+2') and 100) are
-    one label; integral numbers print without a fractional part.
-    Every other rating keeps the str() spelling it has always
-    had.
+    number (1 and 1.0, -0.0 and 0, Decimal('1E+2') and 100,
+    Fraction(1, 2) and 0.5) are one label; integral numbers
+    print without a fractional part. Every other rating keeps
+    the str() spelling it has always had.
     """
     if isinstance(rating, bool):
         return str(rating)
@@ -122,7 +179,7 @@ def _canonical_label(rating) -> str:
         as_int = int(rating)
         if rating == as_int:
             return str(as_int)
-        return str(rating)
+        return _real_value_label(rating)
     return str(rating)
 
 
