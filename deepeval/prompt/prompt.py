@@ -4,7 +4,7 @@ import json
 import os
 
 from enum import Enum
-from typing import Optional, List, Dict, Type, Literal
+from typing import Optional, List, Dict, Tuple, Type, Literal
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 from rich.console import Console
 from pydantic import BaseModel, ValidationError
@@ -57,6 +57,23 @@ VERSION_CACHE_KEY = "version"
 HASH_CACHE_KEY = "hash"
 BRANCH_CACHE_KEY = "branch"
 LABEL_CACHE_KEY = "label"
+
+
+def _polling_cache_key(
+    version: Optional[str],
+    label: Optional[str],
+    hash: Optional[str],
+    branch: Optional[str],
+) -> Tuple[str, str]:
+    """The cache key and value a polling task is registered and run under."""
+    if label:
+        return LABEL_CACHE_KEY, label
+    if version:
+        return VERSION_CACHE_KEY, version
+    if branch:
+        return BRANCH_CACHE_KEY, branch
+    return HASH_CACHE_KEY, hash or "latest"
+
 
 # Global background event loop for polling
 _polling_loop: Optional[asyncio.AbstractEventLoop] = None
@@ -208,6 +225,8 @@ class Prompt:
             data = json.loads(content)
         except (TypeError, json.JSONDecodeError):
             self.text_template = content
+            self.type = PromptType.TEXT
+            self.messages_template = None
             return content
 
         text_template = None
@@ -229,6 +248,11 @@ class Prompt:
 
         self.text_template = text_template
         self.messages_template = messages_template
+        self.type = (
+            PromptType.LIST
+            if messages_template is not None
+            else PromptType.TEXT
+        )
         return text_template or messages_template
 
     def interpolate(self, **kwargs):
@@ -786,7 +810,7 @@ class Prompt:
             output_type=output_type or self.output_type,
             output_schema=construct_output_schema(output_schema)
             or construct_output_schema(self.output_schema),
-            tools=tools or self.tools,
+            tools=tools if tools is not None else self.tools,
             branch=branch or self.branch,
         )
         try:
@@ -817,7 +841,7 @@ class Prompt:
             self.model_settings = model_settings or self.model_settings
             self.output_type = output_type or self.output_type
             self.output_schema = output_schema or self.output_schema
-            self.tools = tools or self.tools
+            self.tools = tools if tools is not None else self.tools
             self.type = PromptType.TEXT if text_template else PromptType.LIST
             if _verbose:
                 console = Console()
@@ -1002,15 +1026,9 @@ class Prompt:
         refresh: Optional[int] = 60,
     ):
         # If polling task doesn't exist, start it
-        if label:
-            CACHE_KEY = LABEL_CACHE_KEY
-            cache_value = label
-        elif version:
-            CACHE_KEY = VERSION_CACHE_KEY
-            cache_value = version
-        else:
-            CACHE_KEY = HASH_CACHE_KEY
-            cache_value = hash or "latest"
+        CACHE_KEY, cache_value = _polling_cache_key(
+            version, label, hash, branch
+        )
 
         # Initialize nested dicts if they don't exist
         if CACHE_KEY not in self._polling_tasks:
@@ -1045,18 +1063,9 @@ class Prompt:
         hash: Optional[str] = None,
         branch: Optional[str] = None,
     ):
-        if label:
-            CACHE_KEY = LABEL_CACHE_KEY
-            cache_value = label
-        elif version:
-            CACHE_KEY = VERSION_CACHE_KEY
-            cache_value = version
-        elif branch:
-            CACHE_KEY = BRANCH_CACHE_KEY
-            cache_value = branch
-        else:
-            CACHE_KEY = HASH_CACHE_KEY
-            cache_value = hash or "latest"
+        CACHE_KEY, cache_value = _polling_cache_key(
+            version, label, hash, branch
+        )
 
         while True:
             await asyncio.sleep(self._refresh_map[CACHE_KEY][cache_value])

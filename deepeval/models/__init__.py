@@ -4,6 +4,8 @@ from deepeval.models.base_model import (
     DeepEvalBaseEmbeddingModel,
     DeepEvalBaseTTS,
     DeepEvalBaseSTT,
+    DeepEvalBaseSystemOneModel,
+    DeepEvalBaseAudioDecisionModel,
 )
 from deepeval.models.llms import (
     OpenAIModel,
@@ -20,14 +22,32 @@ from deepeval.models.llms import (
     PortkeyModel,
     OpenRouterModel,
 )
+from deepeval.models.gateway import GatewayModel
 from deepeval.models.embedding_models import (
     OpenAIEmbeddingModel,
     AzureOpenAIEmbeddingModel,
     LocalEmbeddingModel,
     OllamaEmbeddingModel,
 )
-from deepeval.models.tts_models import OpenAITTSModel
-from deepeval.models.stt_models import OpenAISTTModel
+from deepeval.models.tts import (
+    CartesiaTTSModel,
+    DeepgramTTSModel,
+    ElevenLabsTTSModel,
+    OpenAITTSModel,
+)
+from deepeval.models.stt import (
+    AssemblyAISTTModel,
+    CartesiaSTTModel,
+    DeepgramSTTModel,
+    ElevenLabsSTTModel,
+    OpenAISTTModel,
+)
+from deepeval.models.system_one import (
+    HumeDecisionModel,
+    OpenAIAudioDecisionModel,
+    OpenAIDecisionModel,
+    TypeSafeModel,
+)
 
 __all__ = [
     "DeepEvalBaseModel",
@@ -35,6 +55,12 @@ __all__ = [
     "DeepEvalBaseEmbeddingModel",
     "DeepEvalBaseTTS",
     "DeepEvalBaseSTT",
+    "DeepEvalBaseSystemOneModel",
+    "DeepEvalBaseAudioDecisionModel",
+    "TypeSafeModel",
+    "OpenAIDecisionModel",
+    "HumeDecisionModel",
+    "OpenAIAudioDecisionModel",
     "OpenAIModel",
     "AzureOpenAIModel",
     "LocalModel",
@@ -43,6 +69,7 @@ __all__ = [
     "GeminiModel",
     "AmazonBedrockModel",
     "LiteLLMModel",
+    "GatewayModel",
     "KimiModel",
     "GrokModel",
     "DeepSeekModel",
@@ -54,6 +81,13 @@ __all__ = [
     "OpenRouterModel",
     "OpenAITTSModel",
     "OpenAISTTModel",
+    "CartesiaTTSModel",
+    "DeepgramTTSModel",
+    "ElevenLabsTTSModel",
+    "AssemblyAISTTModel",
+    "CartesiaSTTModel",
+    "DeepgramSTTModel",
+    "ElevenLabsSTTModel",
 ]
 
 

@@ -1,0 +1,317 @@
+---
+id: metrics-abrupt-cut-off
+title: Abrupt Cut-off
+sidebar_label: Abrupt Cut-off
+languages: [python]
+beta: true
+---
+
+<MetricTagsDisplayer
+  voice={true}
+  multiTurn={true}
+  chatbot={true}
+  usesLLMs={false}
+  referenceless={true}
+/>
+
+The abrupt cut-off metric checks whether your voice agent's replies **stop mid-sound**, as in "Your balance is two hundred and" followed by nothing. It returns the share of agent replies that end cleanly, between 0 and 1.
+
+<AudioSample name="abrupt-cut-off" />
+
+## Required Arguments
+
+To use the `AbruptCutoffMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `audio` on the test case as a stereo recording of the whole call\*, or `audio` on the agent's turns.
+
+When the test case has [full call audio](/docs/metrics-voice-introduction#full-call-audio), it's used even if the turns have audio too. With [per-turn audio](/docs/metrics-voice-introduction#per-turn-audio) only, give every clip an `Audio.start_time`, or [stream cuts](#per-turn-audio) can't be found.
+
+\* Full call audio has to be stereo, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart.
+
+## Usage
+
+The `AbruptCutoffMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
+
+```python
+from deepeval import evaluate
+from deepeval.dataset import ConversationalGolden
+from deepeval.metrics import AbruptCutoffMetric
+from deepeval.simulator import ConversationSimulator
+from deepeval.voice import ElevenLabsConnector, VoiceConfig
+
+
+golden = ConversationalGolden(
+    scenario="The user asks the agent to look up an order by its number.",
+    expected_outcome="The agent reads back the order status.",
+)
+
+simulator = ConversationSimulator(
+    voice_config=VoiceConfig(
+        connector=ElevenLabsConnector(agent_id="your-agent-id"),
+    )
+)
+test_cases = simulator.simulate([golden])
+
+metric = AbruptCutoffMetric(threshold=0.8)
+evaluate(test_cases=test_cases, metrics=[metric])
+```
+
+There are **THREE** optional parameters specific to the `AbruptCutoffMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
+
+- [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection) on their channel, so background noise doesn't excuse a cut-off. It also helps find the [dead streams](#cut-off-criteria) that excuse a stop. Defaulted to `True`.
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each cut-off is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
+
+### As a standalone
+
+You can also run the `AbruptCutoffMetric` on a single test case as a standalone, one-off execution:
+
+```python
+metric.measure(test_cases[0])
+
+print(metric.score, metric.reason)
+print(metric.score_breakdown)
+```
+
+See [Events](#events) for what `score_breakdown` contains.
+
+## Events
+
+Each reply that was cut off shows up in `score_breakdown` as one event. Here is what the [example call](#example-call), read from full call audio, returns:
+
+```python
+{
+    "eligible_turns": 4,
+    "turns_with_events": 1,
+    "events": [
+        {
+            "type": "abrupt_cutoff",
+            "duration_seconds": 0.02,
+            "start_time": 11.58,
+            "mark": "moment",
+            "timing_source": "call_recording",
+            "description": "Agent's audio cut off abruptly",
+            "reply_start": 10.0,
+            "stopped_at_seconds": 11.6,
+        }
+    ],
+    "skipped": [],
+    "timing_source": "call_recording",
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `reply_start` | When the cut reply started, in seconds into the call |
+| `stopped_at_seconds` | When its sound stopped |
+| `start_time` | Where the 20 ms checked before the stop begins |
+| `duration_seconds` | Always 0.02: the 20 ms that were checked |
+
+With [per-turn audio](#per-turn-audio), events name the turn and where in its clip the cut happened. A cut at the end of a clip has `type` `"abrupt_cutoff"`, and a [stream cut](#per-turn-audio) has `type` `"stream_cut"`. In this call, the agent's turn 1 stops mid-word and turn 2 picks up 0.5 seconds later:
+
+```python
+{
+    "eligible_turns": 4,
+    "turns_with_events": 1,
+    "events": [
+        {
+            "type": "stream_cut",
+            "turn": 1,
+            "role": "assistant",
+            "offset_seconds": 1.125,
+            "duration_seconds": 0.0,
+            "start_time": 4.625,
+            "mark": "moment",
+            "timing_source": "turn_timestamps",
+            "description": "Agent's audio cut off abruptly",
+            "position": "end",
+            "evidence": "abrupt_end",
+            "gap_seconds": 0.5,
+            "resumed_turn": 2,
+        }
+    ],
+    "skipped": [],
+    "timing_source": "turn_timestamps",
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `offset_seconds` | For `abrupt_cutoff`, where the 20 ms checked before the stop begins, in seconds from the start of the clip. For `stream_cut`, where the clip stops or its dead air begins |
+| `duration_seconds` | 0.02 for `abrupt_cutoff`, 0 for `stream_cut` |
+| `evidence` | Why a stream cut counts: `"abrupt_end"` when the clip stops mid-sound, `"trailing_dead_run"` when it ends in dead air |
+| `gap_seconds` | How long after the clip ended the agent's next clip started |
+| `resumed_turn` | The turn where the agent picked back up |
+| `role`, `position` | On stream cuts only: whose turn it is, and whether the cut is near the start, middle or end of the clip |
+
+Clips that can't be decoded are listed under `skipped`. Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+
+`eligible_turns` is how many agent replies were counted and `turns_with_events` how many were cut off. The score is the share that weren't.
+
+## How Is It Calculated?
+
+The `AbruptCutoffMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Abrupt Cut-off} = \frac{\text{Number of Agent Replies Without a Cut-off}}{\text{Total Number of Agent Replies}}" />
+
+### Counting agent replies
+
+<VoiceDiagram
+  duration={10}
+  lanes={[
+    { label: "Caller", role: "caller", sounds: [{ start: 0.2, end: 1.8 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 2.4, end: 3.8 }, { start: 4.3, end: 5.6 }, { start: 7.0, end: 9.2 }] },
+  ]}
+  brackets={[
+    { start: 2.4, end: 5.6, lane: 1, label: "reply 1" },
+    { start: 7.0, end: 9.2, lane: 1, label: "reply 2" },
+  ]}
+/>
+
+With full call audio, each reply is a [timed reply](/docs/metrics-voice-introduction#full-call-audio), so a pause under 1 second doesn't end it: reply 1 above is one reply even though the agent paused mid-way. With [per-turn audio](#per-turn-audio), each agent clip that decodes is one reply. A reply counts as cut off at most once.
+
+### Cut-off criteria
+
+A finished reply fades out. A cut one stops at near full volume.
+
+<VoiceDiagram
+  duration={8}
+  lanes={[
+    { label: "Caller", role: "caller", sounds: [{ start: 0.2, end: 1.6 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 2.0, end: 4.4, ending: "fade" }, { start: 5.4, end: 7.4, ending: "cut" }] },
+  ]}
+  marks={[
+    { at: 4.4, lane: 1, tone: "ok", label: "fades out" },
+    { at: 7.4, lane: 1, tone: "bad", label: "stops at full volume" },
+  ]}
+/>
+
+Only the stop at the very end of each reply, within 0.05 seconds of it, is checked, not stops mid-reply. The reply is flagged if that stop is a cut-off, except when:
+
+- the caller made 0.2 seconds or more of sound from 1 second before it to 0.2 seconds after, or
+- the full call audio ends within 0.05 seconds, which [Unexpected Call End](/docs/metrics-unexpected-call-end) judges instead.
+
+A stop is a cut-off when the last 20 ms of sound before it are:
+
+| Check | Rule |
+| --- | --- |
+| Still at speech volume | At least 80% of the median level of the second before |
+| Above the background | More than 10 dB above the background noise. With per-turn audio, only checked on clips of 2 seconds or more |
+| Not quiet residue | Above about −30 dBFS |
+
+Even then, a stop isn't a cut-off when:
+
+- the text of the agent's reply ends a sentence, with `.`, `?`, `!` or `…`. The reply was said in full, however sharply its last sound stops. With full call audio, the text is that of the agent turn whose clip the stop falls in, so this only applies when the turns also have audio with an `Audio.start_time`. With full call audio alone it isn't checked.
+- a [dead stream](/docs/metrics-dead-stream) starts within 0.3 seconds of the stop. The agent's audio went dead and then carried on, so it's a hole in the reply for Dead Stream to judge.
+
+If there's nothing to count, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+
+:::note
+A stop between two words sounds like a normal ending, so it isn't flagged.
+:::
+
+### Per-turn audio
+
+Without full call audio, only the end of each agent clip is checked, with the same level rules. Otherwise:
+
+- The caller check and the end-of-call check need full call audio, so they don't apply. Instead, a clip with `interrupted=True` is never flagged.
+- The text checked for a finished sentence is the turn's own `content`.
+- A clip is also flagged as a **stream cut** when it ends mid-sound, or in 1 second or more of digital silence, and the agent's own clip is next on the call, starting within 15 seconds. This needs an `Audio.start_time` on every clip.
+- A cut isn't flagged when a dead stream starts within 0.3 seconds of it, as above. This also needs the clip's `Audio.start_time`.
+
+### Second check
+
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each cut-off is double-checked before it counts. The audio decision model hears about 5 seconds of the **agent's** side of the call around it and is asked:
+
+> Does the speaker's voice cut off abruptly, mid-word or mid-sentence?
+
+If the model judges "no" more likely than "yes", the cut-off is dismissed and doesn't count against the score.
+
+<VoiceDiagram
+  duration={8}
+  lanes={[
+    { label: "Agent", role: "agent", sounds: [{ start: 0.5, end: 4.2, ending: "cut" }, { start: 5.6, end: 7.6 }] },
+  ]}
+  windows={[{ start: 1.7, end: 6.7, lanes: [0], tone: "info" }]}
+  marks={[{ at: 4.2, lane: 0, tone: "bad", label: "cut-off" }]}
+  caption="The model hears the shaded 5 seconds around the cut-off."
+/>
+
+### Example call
+
+A short call where the agent sometimes stops mid-word.
+
+<VoiceDiagram
+  duration={14}
+  lanes={[
+    { label: "Caller", role: "caller", sounds: [{ start: 0.2, end: 2.3 }, { start: 7.6, end: 9.4 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 2.8, end: 5.0, ending: "fade" }, { start: 6.3, end: 7.9, ending: "cut" }, { start: 10.0, end: 11.6, ending: "cut" }, { start: 13.2, end: 14, ending: "cut" }] },
+  ]}
+  marks={[
+    { at: 5.0, lane: 1, tone: "ok", label: "clean" },
+    { at: 7.9, lane: 1, tone: "ok", label: "clean: caller spoke" },
+    { at: 11.6, lane: 1, tone: "bad", label: "cut off" },
+    { at: 14, lane: 1, tone: "ok", label: "clean: call ended" },
+  ]}
+/>
+
+| Agent reply | How it ends | Cut off? |
+| --- | --- | --- |
+| 2.8 – 5.0 s | Fades out | No |
+| 6.3 – 7.9 s | Full volume, but the caller was talking | No |
+| 10.0 – 11.6 s | Full volume, caller silent, and the reply's text stops mid-sentence | **Yes** |
+| 13.2 – 14.0 s | Still going when the full call audio ends | No |
+| **4 replies** | | **1 cut off → 3/4 = 0.75** |
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "Why isn't a reply the simulated caller interrupted flagged?",
+      answer: (
+        <>
+          A successful{" "}
+          <a href="/docs/conversation-simulator-voice-interruptions">barge-in</a>{" "}
+          stops the agent mid-word on purpose. With per-turn audio, those turns
+          carry <code>interrupted=True</code> and count as clean replies. With
+          full call audio, the caller is heard speaking up, which excuses the
+          stop too.
+        </>
+      ),
+    },
+    {
+      question: "How is this different from Dead Stream?",
+      answer: (
+        <>
+          It depends on where the audio picks back up. When a clip stops and
+          the agent carries on in its next clip, the listener hears a reply
+          that stops, so it's reported here once, as a stream cut. When the
+          audio goes dead and carries on inside the same clip or reply, it's a
+          hole in the reply:{" "}
+          <a href="/docs/metrics-dead-stream">DeadStreamMetric</a> reports it,
+          and this metric doesn't.
+        </>
+      ),
+    },
+    {
+      question: "Does this metric call an LLM or an external speech model?",
+      answer: (
+        <>
+          Not by default. Detection is deterministic and runs locally over the
+          audio, so it has no model or token cost. In the{" "}
+          <code>"hybrid"</code> eval mode, each cut-off is also checked by an
+          audio decision model, at one paid request per cut-off.
+        </>
+      ),
+    },
+    {
+      question: "Does it check the caller's audio too?",
+      answer: (
+        <>
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent. With full call audio, the caller's channel is
+          only used to tell whether the caller spoke up when the agent stopped.
+        </>
+      ),
+    },
+  ]}
+/>
+

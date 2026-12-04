@@ -3,18 +3,34 @@ import itertools
 from typing import Optional, Union, Dict, List, Type
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
+from deepeval.metrics.base_metric import Verdict, YES_NO
 from deepeval.metrics.utils import (
-    check_conversational_test_case_params,
+    prepare_measure,
+    generate_qag_verdict,
+    a_generate_qag_verdict,
+    score_qag_verdicts,
     construct_verbose_logs,
     get_turns_in_sliding_window,
     get_unit_interactions,
     initialize_model,
+    initialize_system_one_model,
     convert_turn_to_dict,
     a_generate_with_schema_and_extract,
     generate_with_schema_and_extract,
-    verdict_from_json,
+    SystemOneBinarySpec,
+    SystemOneEvalSpec,
+    parse_questions,
+    run_system_one_eval,
+    a_run_system_one_eval,
 )
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
+from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.test_case import ConversationalTestCase, Turn, MultiTurnParams
 from deepeval.utils import get_or_create_event_loop, prettify_list
@@ -30,11 +46,34 @@ TurnRelevancyTemplate = make_template_class("TurnRelevancyMetric")
 
 class TurnRelevancyMetric(BaseConversationalMetric):
     _required_test_case_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant turns in `turns` that are relevant to the conversation turns that came before them.",
+        use_when=[
+            "You want to find the points in a conversation where a chatbot gave an off-target reply.",
+            "You are judging replies turn by turn rather than the outcome of the whole conversation.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use answer_relevancy.",
+            "You want to know whether the user's requests were met by the end; use conversation_completeness.",
+        ],
+        concern=EvaluatorConcern.RELEVANCE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every assistant turn was relevant to the preceding turns; 0 means none were.",
+    )
 
     def __init__(
         self,
         threshold: Optional[float] = 0.5,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        system_one_model: Optional[
+            Union[str, DeepEvalBaseSystemOneModel]
+        ] = None,
+        eval_mode: Optional[EvalModeName] = None,
         include_reason: bool = True,
         async_mode: bool = True,
         strict_mode: bool = False,
@@ -47,8 +86,16 @@ class TurnRelevancyMetric(BaseConversationalMetric):
         ] = TurnRelevancyTemplate,
     ):
         self.threshold = 1 if strict_mode else threshold
-        self.model, self.using_native_model = initialize_model(model)
-        self.evaluation_model = self.model.get_model_name()
+        self.eval_mode = resolve_eval_mode(eval_mode)
+        self.model, self.using_native_model = initialize_model(
+            model, self.eval_mode
+        )
+        self.system_one_model = initialize_system_one_model(
+            system_one_model, self.eval_mode
+        )
+        self.evaluation_model = (
+            self.model or self.system_one_model
+        ).get_model_name()
         self.include_reason = include_reason
         self.async_mode = async_mode
         self.strict_mode = strict_mode
@@ -64,18 +111,7 @@ class TurnRelevancyMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        prepare_measure(self, test_case)
         with metric_progress_indicator(
             self, _show_indicator=_show_indicator, _in_component=_in_component
         ):
@@ -89,6 +125,9 @@ class TurnRelevancyMetric(BaseConversationalMetric):
                     )
                 )
             else:
+                if run_system_one_eval(self, test_case):
+                    return self.score
+
                 unit_interactions = get_unit_interactions(test_case.turns)
                 turns_windows: List[List[Turn]] = [
                     list(itertools.chain(*window))
@@ -98,7 +137,8 @@ class TurnRelevancyMetric(BaseConversationalMetric):
                 ]
 
                 self.verdicts = [
-                    self._generate_verdict(window) for window in turns_windows
+                    self._generate_verdict(window, test_case.multimodal)
+                    for window in turns_windows
                 ]
 
                 self.score = self._calculate_score()
@@ -120,24 +160,16 @@ class TurnRelevancyMetric(BaseConversationalMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        check_conversational_test_case_params(
-            test_case,
-            self._required_test_case_params,
-            self,
-            False,
-            self.model,
-            test_case.multimodal,
-        )
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        prepare_measure(self, test_case)
         with metric_progress_indicator(
             self,
             async_mode=True,
             _show_indicator=_show_indicator,
             _in_component=_in_component,
         ):
+            if await a_run_system_one_eval(self, test_case):
+                return self.score
+
             unit_interactions = get_unit_interactions(test_case.turns)
             turns_windows: List[List[Turn]] = [
                 list(itertools.chain(*window))
@@ -147,7 +179,10 @@ class TurnRelevancyMetric(BaseConversationalMetric):
             ]
 
             self.verdicts = await asyncio.gather(
-                *[self._a_generate_verdict(window) for window in turns_windows]
+                *[
+                    self._a_generate_verdict(window, test_case.multimodal)
+                    for window in turns_windows
+                ]
             )
 
             self.score = self._calculate_score()
@@ -173,7 +208,7 @@ class TurnRelevancyMetric(BaseConversationalMetric):
             if (
                 verdict is not None
                 and verdict.verdict is not None
-                and verdict.verdict.strip().lower() == "no"
+                and verdict.verdict == Verdict.NO
             ):
                 irrelevancies.append(
                     {"message number": f"{index+1}", "reason": verdict.reason}
@@ -203,7 +238,7 @@ class TurnRelevancyMetric(BaseConversationalMetric):
             if (
                 verdict is not None
                 and verdict.verdict is not None
-                and verdict.verdict.strip().lower() == "no"
+                and verdict.verdict == Verdict.NO
             ):
                 irrelevancies.append(
                     {"message number": f"{index+1}", "reason": verdict.reason}
@@ -225,64 +260,77 @@ class TurnRelevancyMetric(BaseConversationalMetric):
         )
 
     async def _a_generate_verdict(
-        self, turns_sliding_window: List[Turn]
+        self, turns_sliding_window: List[Turn], multimodal: bool
     ) -> TurnRelevancyVerdict:
+        sliding_window = [
+            convert_turn_to_dict(turn) for turn in turns_sliding_window
+        ]
         prompt = self._get_prompt(
             "generate_verdicts",
-            sliding_window=[
-                convert_turn_to_dict(turn) for turn in turns_sliding_window
-            ],
+            sliding_window=sliding_window,
             template_class=self.template_class,
         )
 
-        return await a_generate_with_schema_and_extract(
+        return await a_generate_qag_verdict(
             metric=self,
             prompt=prompt,
-            schema_cls=TurnRelevancyVerdict,
-            extract_schema=lambda s: s,
-            extract_json=lambda data: verdict_from_json(
-                data, TurnRelevancyVerdict
+            verdict_cls=TurnRelevancyVerdict,
+            allowed=YES_NO,
+            system_one=self._experimental_system_one_spec(
+                sliding_window, multimodal
             ),
         )
 
     def _generate_verdict(
-        self, turns_sliding_window: List[Turn]
+        self, turns_sliding_window: List[Turn], multimodal: bool
     ) -> TurnRelevancyVerdict:
+        sliding_window = [
+            convert_turn_to_dict(turn) for turn in turns_sliding_window
+        ]
         prompt = self._get_prompt(
             "generate_verdicts",
-            sliding_window=[
-                convert_turn_to_dict(turn) for turn in turns_sliding_window
-            ],
+            sliding_window=sliding_window,
             template_class=self.template_class,
         )
 
-        return generate_with_schema_and_extract(
+        return generate_qag_verdict(
             metric=self,
             prompt=prompt,
-            schema_cls=TurnRelevancyVerdict,
-            extract_schema=lambda s: s,
-            extract_json=lambda data: verdict_from_json(
-                data, TurnRelevancyVerdict
+            verdict_cls=TurnRelevancyVerdict,
+            allowed=YES_NO,
+            system_one=self._experimental_system_one_spec(
+                sliding_window, multimodal
+            ),
+        )
+
+    def _experimental_system_one_spec(
+        self, sliding_window: List[Dict], multimodal: bool
+    ) -> Optional[SystemOneBinarySpec]:
+        if multimodal:
+            return None
+        return SystemOneBinarySpec(
+            instructions=self._get_prompt("_experimental_system_one_verdict"),
+            state={"turns": sliding_window},
+        )
+
+    def _system_one_eval_spec(
+        self, test_case: ConversationalTestCase
+    ) -> Optional[SystemOneEvalSpec]:
+        """`system_one` eval mode: the whole conversation as one Jev request,
+        each turn carrying its `role` and `content`; see EXPERIMENTAL.md."""
+        if test_case.multimodal:
+            return None
+        return SystemOneEvalSpec(
+            evaluation_params=self._required_test_case_params,
+            questions=parse_questions(
+                self._get_prompt("_experimental_system_one_questions")
             ),
         )
 
     def _calculate_score(self) -> float:
-        # Filter out None verdicts that can occur during parallel evaluation
-        # when verdict generation fails (e.g., LLM timeout, parse error).
-        valid_verdicts = [
-            v for v in self.verdicts if v is not None and v.verdict is not None
-        ]
-        number_of_verdicts = len(valid_verdicts)
-        if number_of_verdicts == 0:
-            return 1
-
-        relevant_count = 0
-        for verdict in valid_verdicts:
-            if verdict.verdict.strip().lower() != "no":
-                relevant_count += 1
-
-        score = relevant_count / number_of_verdicts
-        return 0 if self.strict_mode and score < self.threshold else score
+        # None verdicts (failed generation / out-of-vocabulary replies) are
+        # dropped by score_qag_verdicts.
+        return score_qag_verdicts(self, self.verdicts, passing=(Verdict.YES,))
 
     @property
     def __name__(self):

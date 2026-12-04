@@ -2,6 +2,7 @@ from .base_metric import (
     BaseMetric,
     BaseConversationalMetric,
     BaseArenaMetric,
+    Verdict,
 )
 
 from .dag.dag import DAGMetric, DeepAcyclicGraph
@@ -19,12 +20,17 @@ from .hallucination.hallucination import HallucinationMetric
 from .answer_relevancy.answer_relevancy import AnswerRelevancyMetric
 from .summarization.summarization import SummarizationMetric
 from .g_eval.g_eval import GEval, GEvalTemplate
+from .jev_eval.jev_eval import JevEval
 from .arena_g_eval.arena_g_eval import ArenaGEval
 from .faithfulness.faithfulness import FaithfulnessMetric
 from .contextual_recall.contextual_recall import ContextualRecallMetric
 from .contextual_relevancy.contextual_relevancy import ContextualRelevancyMetric
 from .contextual_precision.contextual_precision import ContextualPrecisionMetric
 from .knowledge_retention.knowledge_retention import KnowledgeRetentionMetric
+from .voice.speech_quality.transcription_accuracy.transcription_accuracy import (
+    TranscriptionAccuracyMetric,
+)
+from .voice.audio_defects.audio_glitch.audio_glitch import AudioGlitchMetric
 from .tool_correctness.tool_correctness import ToolCorrectnessMetric
 from .tool_permission.tool_permission import ToolPermissionMetric
 from .json_correctness.json_correctness import JsonCorrectnessMetric
@@ -35,6 +41,9 @@ from .step_efficiency.step_efficiency import StepEfficiencyMetric
 from .plan_adherence.plan_adherence import PlanAdherenceMetric
 from .plan_quality.plan_quality import PlanQualityMetric
 from .tool_use.tool_use import ToolUseMetric
+from .conversation_tool_correctness.conversation_tool_correctness import (
+    ConversationToolCorrectnessMetric,
+)
 from .goal_accuracy.goal_accuracy import GoalAccuracyMetric
 from .argument_correctness.argument_correctness import ArgumentCorrectnessMetric
 from .agent_loop_detection.agent_loop_detection import AgentLoopDetectionMetric
@@ -61,6 +70,9 @@ from .role_adherence.role_adherence import (
     RoleAdherenceMetric,
 )
 from .conversational_g_eval.conversational_g_eval import ConversationalGEval
+from .conversational_jev_eval.conversational_jev_eval import (
+    ConversationalJevEval,
+)
 from .multimodal_metrics import (
     TextToImageMetric,
     ImageEditingMetric,
@@ -69,13 +81,38 @@ from .multimodal_metrics import (
     ImageReferenceMetric,
 )
 from .voice import (
+    AbruptCutoffMetric,
+    AbruptPitchJumpMetric,
+    AgentInterruptionMetric,
     AgentResponsivenessMetric,
+    AudioClippingMetric,
+    AudioDropoutMetric,
     AudioIntegrityMetric,
+    AudioLoopMetric,
+    BackgroundNoiseMetric,
+    DeadStreamMetric,
+    EchoMetric,
+    FailedResponseMetric,
+    HeldToneMetric,
+    LoudnessConsistencyMetric,
+    LoudnessMetric,
+    PausesMetric,
+    PitchConsistencyMetric,
+    PitchVariationMetric,
+    RepromptMetric,
+    ResponseDelayConsistencyMetric,
+    ResponseLatencyMetric,
+    SilentReplyMetric,
+    SpeakingRateMetric,
     SpeechIntelligibilityMetric,
+    TimeToFirstResponseMetric,
     TurnTakingNaturalnessMetric,
+    UnexpectedCallEndMetric,
+    UserInterruptionMetric,
     VoiceConsistencyMetric,
     VoiceNaturalnessMetric,
     VoiceReliabilityMetric,
+    VolumeVarianceMetric,
 )
 
 __all__ = [
@@ -83,14 +120,17 @@ __all__ = [
     "BaseMetric",
     "BaseConversationalMetric",
     "BaseArenaMetric",
+    "Verdict",
     # Non-LLM metrics
     "ExactMatchMetric",
     "PatternMatchMetric",
     # Core metrics
     "GEval",
     "GEvalTemplate",
+    "JevEval",
     "ArenaGEval",
     "ConversationalGEval",
+    "ConversationalJevEval",
     "DAGMetric",
     "DeepAcyclicGraph",
     "ConversationalDAGMetric",
@@ -130,6 +170,7 @@ __all__ = [
     "PlanAdherenceMetric",
     "PlanQualityMetric",
     "ToolUseMetric",
+    "ConversationToolCorrectnessMetric",
     "GoalAccuracyMetric",
     "AgentLoopDetectionMetric",
     # Conversational metrics
@@ -139,6 +180,8 @@ __all__ = [
     "TurnContextualPrecisionMetric",
     "TurnContextualRecallMetric",
     "TurnContextualRelevancyMetric",
+    "TranscriptionAccuracyMetric",
+    "AudioGlitchMetric",
     # Multimodal metrics
     "TextToImageMetric",
     "ImageEditingMetric",
@@ -153,4 +196,29 @@ __all__ = [
     "AgentResponsivenessMetric",
     "AudioIntegrityMetric",
     "VoiceReliabilityMetric",
+    "AudioDropoutMetric",
+    "AudioClippingMetric",
+    "AudioLoopMetric",
+    "AbruptCutoffMetric",
+    "HeldToneMetric",
+    "DeadStreamMetric",
+    "EchoMetric",
+    "BackgroundNoiseMetric",
+    "LoudnessMetric",
+    "VolumeVarianceMetric",
+    "PitchVariationMetric",
+    "AbruptPitchJumpMetric",
+    "PitchConsistencyMetric",
+    "LoudnessConsistencyMetric",
+    "SpeakingRateMetric",
+    "PausesMetric",
+    "ResponseLatencyMetric",
+    "ResponseDelayConsistencyMetric",
+    "TimeToFirstResponseMetric",
+    "AgentInterruptionMetric",
+    "UserInterruptionMetric",
+    "FailedResponseMetric",
+    "RepromptMetric",
+    "SilentReplyMetric",
+    "UnexpectedCallEndMetric",
 ]

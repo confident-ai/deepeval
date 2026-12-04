@@ -38,6 +38,7 @@ class Prop(str, Enum):
     ASYNC_MODE = "eval.async_mode"
     IN_COMPONENT = "eval.in_component"
     FLUSH_REASON = "eval.flush_reason"
+    LOCAL_STORE = "eval.local_store"
     # judge
     PROVIDER = "judge.provider"
     MODEL = "judge.model"
@@ -68,6 +69,10 @@ class Prop(str, Enum):
     BENCHMARK_NUM_TASKS = "benchmark.num_tasks"
     # conversation simulator
     NUM_CONVERSATIONS = "simulator.num_conversations"
+    # red teaming
+    RT_VULNERABILITIES = "red_teaming.vulnerabilities"
+    RT_ATTACKS = "red_teaming.attacks"
+    RT_FRAMEWORK = "red_teaming.framework"
 
 
 class Language(str, Enum):
@@ -109,6 +114,17 @@ class TurnKind(str, Enum):
     SINGLE_TURN = "single_turn"
     MULTI_TURN = "multi_turn"
     MIXED = "mixed"
+
+
+class LocalStore(str, Enum):
+    """Which local backend the run's results are written to.
+
+    Read from configuration, never from the stored run, so it counts how many
+    evaluations use each backend and nothing else.
+    """
+
+    JSON = "json"
+    SQLITE = "sqlite"
 
 
 class FlushReason(str, Enum):
@@ -204,6 +220,7 @@ class EventProperties:
     async_mode: Optional[bool] = None
     in_component: Optional[bool] = None
     flush_reason: Optional[FlushReason] = None
+    local_store: Optional[LocalStore] = None
     # judge
     provider: Optional[str] = None
     model: Optional[str] = None
@@ -234,6 +251,10 @@ class EventProperties:
     benchmark_num_tasks: Optional[int] = None
     # conversation simulator
     num_conversations: Optional[int] = None
+    # red teaming
+    rt_vulnerabilities: Optional[List[str]] = None
+    rt_attacks: Optional[List[str]] = None
+    rt_framework: Optional[str] = None
 
     def to_dict(self) -> Dict[str, PropValue]:
         payload: Dict[str, PropValue] = {}
@@ -272,6 +293,7 @@ _FIELD_TO_PROP: Dict[str, Prop] = {
     "async_mode": Prop.ASYNC_MODE,
     "in_component": Prop.IN_COMPONENT,
     "flush_reason": Prop.FLUSH_REASON,
+    "local_store": Prop.LOCAL_STORE,
     "provider": Prop.PROVIDER,
     "model": Prop.MODEL,
     "tracing_enabled": Prop.TRACING_ENABLED,
@@ -295,4 +317,7 @@ _FIELD_TO_PROP: Dict[str, Prop] = {
     "benchmark_name": Prop.BENCHMARK_NAME,
     "benchmark_num_tasks": Prop.BENCHMARK_NUM_TASKS,
     "num_conversations": Prop.NUM_CONVERSATIONS,
+    "rt_vulnerabilities": Prop.RT_VULNERABILITIES,
+    "rt_attacks": Prop.RT_ATTACKS,
+    "rt_framework": Prop.RT_FRAMEWORK,
 }

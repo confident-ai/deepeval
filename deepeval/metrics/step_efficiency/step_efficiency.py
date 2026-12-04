@@ -1,22 +1,48 @@
-from typing import Optional, List, Union, Type
+from typing import Dict, Optional, List, Union, Type
 
 from deepeval.utils import get_or_create_event_loop, serialize_to_json
 from deepeval.metrics.utils import (
+    prepare_measure,
     construct_verbose_logs,
-    check_llm_test_case_params,
     initialize_model,
+    initialize_system_one_model,
     a_generate_with_schema_and_extract,
     generate_with_schema_and_extract,
+    SystemOneEvalSpec,
+    SystemOneScoreSpec,
+    compact_trace,
+    format_decision_reason,
+    parse_questions,
+    run_system_one_eval,
+    a_run_system_one_eval,
+    system_one_score,
+    a_system_one_score,
 )
+from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
+from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.step_efficiency.schema import Task, EfficiencyVerdict
 from deepeval.templates import make_template_class
 
 
 StepEfficiencyTemplate = make_template_class("StepEfficiencyMetric")
+
+STEP_EFFICIENCY_LEVELS = [
+    "Highly inefficient",
+    "Low efficiency",
+    "Moderate efficiency",
+    "Strong efficiency",
+    "Perfectly efficient",
+]
 
 
 class StepEfficiencyMetric(BaseMetric):
@@ -25,11 +51,35 @@ class StepEfficiencyMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    requires_trace = True
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how efficiently an AI agent completed its task, penalizing steps in its trace that were not needed.",
+        use_when=[
+            "Finding AI agents that loop, repeat tool calls or take detours.",
+            "Keeping the cost and latency of multi-step agent runs down.",
+        ],
+        avoid_when=[
+            "You want to know whether the task was completed at all; use task_completion.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.EFFICIENCY,
+        targets=[EvaluatorTarget.TRAJECTORY],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every step was needed to finish the task; lower scores mean more unnecessary steps.",
+    )
 
     def __init__(
         self,
         threshold: Optional[float] = 0.5,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        system_one_model: Optional[
+            Union[str, DeepEvalBaseSystemOneModel]
+        ] = None,
+        eval_mode: Optional[EvalModeName] = None,
         include_reason: bool = True,
         async_mode: bool = True,
         strict_mode: bool = False,
@@ -40,8 +90,16 @@ class StepEfficiencyMetric(BaseMetric):
         ] = StepEfficiencyTemplate,
     ):
         self.threshold = 1 if strict_mode else threshold
-        self.model, self.using_native_model = initialize_model(model)
-        self.evaluation_model = self.model.get_model_name()
+        self.eval_mode = resolve_eval_mode(eval_mode)
+        self.model, self.using_native_model = initialize_model(
+            model, self.eval_mode
+        )
+        self.system_one_model = initialize_system_one_model(
+            system_one_model, self.eval_mode
+        )
+        self.evaluation_model = (
+            self.model or self.system_one_model
+        ).get_model_name()
         self.include_reason = include_reason
         self.async_mode = async_mode
         self.strict_mode = strict_mode
@@ -56,19 +114,7 @@ class StepEfficiencyMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_llm_test_case_params(
-            test_case,
-            self._required_params,
-            None,
-            None,
-            self,
-            self.model,
-            test_case.multimodal,
-        )
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        prepare_measure(self, test_case)
         with metric_progress_indicator(
             self, _show_indicator=_show_indicator, _in_component=_in_component
         ):
@@ -82,6 +128,9 @@ class StepEfficiencyMetric(BaseMetric):
                     )
                 )
             else:
+                if run_system_one_eval(self, test_case):
+                    return self.score
+
                 task = self._extract_task_from_trace(test_case)
                 efficiency_verdict = self._get_score(task, test_case)
                 self.score = (
@@ -91,6 +140,8 @@ class StepEfficiencyMetric(BaseMetric):
                     else efficiency_verdict.score
                 )
                 self.reason = efficiency_verdict.reason
+                if not self.include_reason:
+                    self.reason = None
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -109,19 +160,7 @@ class StepEfficiencyMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ):
-        check_llm_test_case_params(
-            test_case,
-            self._required_params,
-            None,
-            None,
-            self,
-            self.model,
-            test_case.multimodal,
-        )
-
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        prepare_measure(self, test_case)
 
         with metric_progress_indicator(
             self,
@@ -129,6 +168,9 @@ class StepEfficiencyMetric(BaseMetric):
             _show_indicator=_show_indicator,
             _in_component=_in_component,
         ):
+            if await a_run_system_one_eval(self, test_case):
+                return self.score
+
             task = await self._a_extract_task_from_trace(test_case)
             efficiency_verdict = await self._a_get_score(task, test_case)
             self.score = (
@@ -138,6 +180,8 @@ class StepEfficiencyMetric(BaseMetric):
                 else efficiency_verdict.score
             )
             self.reason = efficiency_verdict.reason
+            if not self.include_reason:
+                self.reason = None
             self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,
@@ -153,6 +197,11 @@ class StepEfficiencyMetric(BaseMetric):
     def _get_score(
         self, task: str, test_case: LLMTestCase
     ) -> EfficiencyVerdict:
+        value = system_one_score(
+            self, self._system_one_score_spec(task, test_case)
+        )
+        if value is not None:
+            return self._system_one_verdict(value)
         trace_json_str = serialize_to_json(test_case._trace_dict, indent=2)
         prompt = self._get_prompt(
             "get_execution_efficiency",
@@ -172,6 +221,11 @@ class StepEfficiencyMetric(BaseMetric):
     async def _a_get_score(
         self, task: str, test_case: LLMTestCase
     ) -> EfficiencyVerdict:
+        value = await a_system_one_score(
+            self, self._system_one_score_spec(task, test_case)
+        )
+        if value is not None:
+            return self._system_one_verdict(value)
         trace_json_str = serialize_to_json(test_case._trace_dict, indent=2)
         prompt = self._get_prompt(
             "get_execution_efficiency",
@@ -216,6 +270,58 @@ class StepEfficiencyMetric(BaseMetric):
             schema_cls=Task,
             extract_schema=lambda s: s.task,
             extract_json=lambda data: data["task"],
+        )
+
+    def _system_one_score_spec(
+        self, task: str, test_case: LLMTestCase
+    ) -> Optional[SystemOneScoreSpec]:
+        if test_case.multimodal or not isinstance(test_case._trace_dict, Dict):
+            return None
+        return SystemOneScoreSpec(
+            instructions=self._get_prompt("_experimental_system_one_score"),
+            levels=STEP_EFFICIENCY_LEVELS,
+            state={
+                "task": task,
+                "trace": compact_trace(test_case._trace_dict),
+            },
+        )
+
+    def _system_one_verdict(self, value: float) -> EfficiencyVerdict:
+        return EfficiencyVerdict(
+            score=value,
+            reason=format_decision_reason(self, "step efficiency", value),
+        )
+
+    def _system_one_eval_spec(
+        self, test_case: LLMTestCase
+    ) -> Optional[SystemOneEvalSpec]:
+        """`system_one` eval mode: the whole metric as one Jev request over
+        the trace (or `input`, `actual_output` and `tools_called` when there
+        is none); see EXPERIMENTAL.md."""
+        if test_case.multimodal:
+            return None
+        has_trace = isinstance(test_case._trace_dict, Dict)
+        return SystemOneEvalSpec(
+            evaluation_params=(
+                []
+                if has_trace
+                else [
+                    SingleTurnParams.INPUT,
+                    SingleTurnParams.ACTUAL_OUTPUT,
+                    SingleTurnParams.TOOLS_CALLED,
+                ]
+            ),
+            questions=parse_questions(
+                self._get_prompt(
+                    "_experimental_system_one_questions",
+                    has_trace=has_trace,
+                )
+            ),
+            extra_state={
+                "trace": (
+                    compact_trace(test_case._trace_dict) if has_trace else None
+                ),
+            },
         )
 
     @property

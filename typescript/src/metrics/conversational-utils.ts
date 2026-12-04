@@ -12,7 +12,7 @@ export function checkConversationalTestCaseParams(
   testCase: ConversationalTestCase,
   requiredParams: MultiTurnParams[],
   metric: BaseConversationalMetric,
-  options: { requireChatbotRole?: boolean } = {},
+  options: { requireChatbotRole?: boolean; requireMcpServers?: boolean } = {},
 ): void {
   if (!(testCase instanceof ConversationalTestCase)) {
     const err = `Unable to evaluate test cases that are not of type 'ConversationalTestCase' using the conversational '${metric.name}' metric.`;
@@ -34,6 +34,14 @@ export function checkConversationalTestCaseParams(
   ) {
     fail(
       `'expected_outcome' in a conversational test case cannot be empty for the '${metric.name}' metric.`,
+    );
+  }
+  if (
+    requiredParams.includes(MultiTurnParams.EXPECTED_TOOLS) &&
+    testCase.expectedTools == null
+  ) {
+    fail(
+      `'expected_tools' in a conversational test case cannot be empty for the '${metric.name}' metric.`,
     );
   }
   if (
@@ -60,6 +68,11 @@ export function checkConversationalTestCaseParams(
   if (options.requireChatbotRole && testCase.chatbotRole == null) {
     fail(
       `'chatbot_role' in a conversational test case cannot be empty for the '${metric.name}' metric.`,
+    );
+  }
+  if (options.requireMcpServers && !testCase.mcpServers?.length) {
+    fail(
+      `'mcpServers' in a conversational test case cannot be empty for the '${metric.name}' metric.`,
     );
   }
   if (!testCase.turns || testCase.turns.length === 0) {
