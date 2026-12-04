@@ -161,6 +161,7 @@ class EvaluationDataset:
     ):
         goldens_list = self._goldens
         conversational_goldens_list = self._conversational_goldens
+        multi_turn = self._multi_turn
         self._goldens = []
         self._conversational_goldens = []
         try:
@@ -183,6 +184,7 @@ class EvaluationDataset:
         except Exception as e:
             self._goldens = goldens_list
             self._conversational_goldens = conversational_goldens_list
+            self._multi_turn = multi_turn
             raise e
 
     @property
