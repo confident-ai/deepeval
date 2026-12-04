@@ -1,4 +1,4 @@
-"""Annotate retrieval context lists with node IDs for multimodal metric prompts."""
+"""Render retrieval context lists for metric prompts."""
 
 from __future__ import annotations
 

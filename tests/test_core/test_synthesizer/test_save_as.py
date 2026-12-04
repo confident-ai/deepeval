@@ -1,28 +1,14 @@
 import os
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from deepeval.dataset.golden import Golden
 from deepeval.synthesizer.synthesizer import Synthesizer
-
-_INIT_MODEL_PATHS = [
-    "deepeval.synthesizer.synthesizer.initialize_model",
-    "deepeval.synthesizer.config.initialize_model",
-]
+from tests.test_core.test_synthesizer.helpers import make_synthesizer
 
 
-def _make_synthesizer() -> Synthesizer:
-    fake_model = MagicMock()
-    fake_model.get_model_name.return_value = "fake-model"
-    fake_model.generate.return_value = ("fake", 0.0)
-    fake_model.a_generate = AsyncMock(return_value=("fake", 0.0))
-
-    with patch(_INIT_MODEL_PATHS[0], return_value=(fake_model, True)), patch(
-        _INIT_MODEL_PATHS[1], return_value=(fake_model, True)
-    ):
-        synthesizer = Synthesizer(model=fake_model, async_mode=False)
-
+def _synthesizer_with_goldens() -> Synthesizer:
+    synthesizer = make_synthesizer()
     synthesizer.synthetic_goldens = [
         Golden(input="What is DeepEval?", expected_output="An eval library.")
     ]
@@ -36,7 +22,7 @@ def _make_synthesizer() -> Synthesizer:
 def test_save_as_accepts_file_type_in_any_case(
     tmp_path, file_type, expected_extension
 ):
-    synthesizer = _make_synthesizer()
+    synthesizer = _synthesizer_with_goldens()
 
     path = synthesizer.save_as(
         file_type=file_type,
@@ -51,7 +37,7 @@ def test_save_as_accepts_file_type_in_any_case(
 
 
 def test_save_as_invalid_file_type_lists_the_valid_ones(tmp_path):
-    synthesizer = _make_synthesizer()
+    synthesizer = _synthesizer_with_goldens()
 
     with pytest.raises(ValueError) as exc_info:
         synthesizer.save_as(file_type="xml", directory=str(tmp_path))
