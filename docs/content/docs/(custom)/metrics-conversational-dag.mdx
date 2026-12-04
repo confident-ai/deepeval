@@ -277,6 +277,8 @@ judgement.add_verdict(verdict=False, score=0)          # ends the path with a sc
 judgement.add_verdict(verdict=True, then=another_node) # continues to another node or metric
 ```
 
+A `ConversationalGEval` leaf uses its own `model` when you set one. Omit the leaf's `model` to use the judge configured on the `ConversationalDAGMetric`.
+
 </Case>
 
 <Case id="typescript">

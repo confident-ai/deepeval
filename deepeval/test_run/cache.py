@@ -1,4 +1,5 @@
 import dataclasses
+import hashlib
 from deepeval.dataset.expectations import expectation_evidence
 import logging
 import sys
@@ -6,6 +7,7 @@ import json
 import os
 from typing import TYPE_CHECKING, Any, List, Optional, Dict, Union
 from enum import Enum
+from httpx import URL
 from pydantic import BaseModel, Field
 
 from deepeval.utils import make_model_config
@@ -40,6 +42,7 @@ else:
 
 CACHE_FILE_NAME = f"{HIDDEN_DIR}/.deepeval-cache.json"
 TEMP_CACHE_FILE_NAME = f"{HIDDEN_DIR}/.temp-deepeval-cache.json"
+_UNCACHEABLE_DAG_JUDGE_KEY = "uncacheable-custom-judge"
 
 
 class MetricConfiguration(BaseModel):
@@ -57,6 +60,7 @@ class MetricConfiguration(BaseModel):
     evaluation_steps: Optional[List[str]] = None
     assessment_questions: Optional[List[str]] = None
     rubric: Optional[List[Dict[str, Any]]] = None
+    dag_judge_key: Optional[str] = None
     expected_schema: Optional[Dict[str, Any]] = None
     embeddings: Optional[str] = None
     evaluation_params: Optional[
@@ -378,6 +382,12 @@ class Cache:
         metric: BaseMetric,
         metric_configuration: MetricConfiguration,
     ) -> bool:
+        dag_judge_key = Cache._dag_judge_key(metric)
+        if (
+            dag_judge_key == _UNCACHEABLE_DAG_JUDGE_KEY
+            or dag_judge_key != metric_configuration.dag_judge_key
+        ):
+            return False
         config_fields = [
             "threshold",
             "evaluation_model",
@@ -510,6 +520,93 @@ class Cache:
         return [item.model_dump(mode="json") for item in rubric]
 
     @staticmethod
+    def _dag_judge_key(metric: BaseMetric) -> Optional[str]:
+        from deepeval.metrics import DAGMetric, GEval
+        from deepeval.metrics.dag import VerdictNode
+        from deepeval.models import llms
+
+        if not isinstance(metric, DAGMetric):
+            return None
+
+        positions = {node: i for i, node in enumerate(metric.dag.indegree)}
+        judges = {}
+        for node, position in positions.items():
+            if not isinstance(node, VerdictNode):
+                continue
+            child = node.child
+            if (
+                isinstance(child, GEval)
+                and child._judge_model_args["model"] is not None
+            ):
+                model = child.model
+                model_type = type(model)
+                # Custom judges can hide their backend behind the same class and
+                # model name, including subclasses of built-in wrappers.
+                if vars(llms).get(model_type.__name__) is not model_type:
+                    return _UNCACHEABLE_DAG_JUDGE_KEY
+
+                # Built-in judges can serve the same model name from
+                # different endpoints or deployments. Keep credentials out.
+                route = {}
+                for field in (
+                    "base_url",
+                    "deployment_name",
+                    "api_version",
+                    "provider",
+                    "region",
+                    "project",
+                    "location",
+                    "use_vertexai",
+                ):
+                    value = getattr(model, field, None)
+                    if isinstance(value, (str, bool)):
+                        route[field] = value
+                # Some providers resolve the endpoint on the SDK client.
+                client_url = getattr(
+                    getattr(model, "model", None), "base_url", None
+                )
+                if isinstance(client_url, (str, URL)):
+                    route["base_url"] = str(client_url)
+                judges[position] = (
+                    "model",
+                    model_type.__module__,
+                    model_type.__qualname__,
+                    model.get_model_name(),
+                    route,
+                )
+            elif isinstance(child, DAGMetric):
+                nested_key = Cache._dag_judge_key(child)
+                if nested_key == _UNCACHEABLE_DAG_JUDGE_KEY:
+                    return nested_key
+                if nested_key is not None:
+                    judges[position] = ("dag", nested_key)
+        if not judges:
+            return None
+
+        # Traverse the same graph used by the runner. The verdict and its
+        # incoming edges identify the branch even when registration order changes.
+        routes = [
+            (
+                type(node).__name__,
+                getattr(node, "verdict", None),
+                getattr(node, "criteria", None),
+                getattr(node, "instructions", None),
+                getattr(node, "output_label", None),
+                getattr(node, "evaluation_params", None),
+                getattr(node, "score", None),
+                [
+                    positions[parent]
+                    for parent in metric.dag.parents.get(node, ())
+                ],
+            )
+            for node in positions
+        ]
+        payload = json.dumps(
+            [routes, judges], cls=CustomEncoder, separators=(",", ":")
+        )
+        return hashlib.sha256(payload.encode()).hexdigest()
+
+    @staticmethod
     def _serialize_expected_schema(schema: Any) -> Optional[Dict[str, Any]]:
         # JsonCorrectnessMetric passes or fails an output against this schema,
         # so a cached result is only reused for the same one.
@@ -550,4 +647,6 @@ class Cache:
                 value = Cache._serialize_expected_schema(value)
             config_kwargs[field] = value
 
-        return MetricConfiguration(**config_kwargs)
+        return MetricConfiguration(
+            dag_judge_key=Cache._dag_judge_key(metric), **config_kwargs
+        )
