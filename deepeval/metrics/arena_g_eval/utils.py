@@ -5,8 +5,10 @@ import random
 import string
 
 from deepeval.errors import DeepEvalError
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 from deepeval.test_case import (
-    RetrievedContextData,
     SingleTurnParams,
     ToolCall,
     ArenaTestCase,
@@ -43,17 +45,10 @@ class FormattedLLMTestCase:
         if self.context is not None:
             data["context"] = self.context
         if self.retrieval_context is not None:
-            # retrieval_context can hold RetrievedContextData items, which
-            # json.dumps cannot serialize. Dump each one to its
-            # "source: context" string, leaving plain strings unchanged.
-            data["retrieval_context"] = [
-                (
-                    item.model_dump()
-                    if isinstance(item, RetrievedContextData)
-                    else item
-                )
-                for item in self.retrieval_context
-            ]
+            # json.dumps cannot serialize RetrievedContextData items.
+            data["retrieval_context"] = retrieval_context_to_strings(
+                self.retrieval_context
+            )
         if self.tools_called is not None:
             data["tools_called"] = [repr(tool) for tool in self.tools_called]
         if self.expected_tools is not None:

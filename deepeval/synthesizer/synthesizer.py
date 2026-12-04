@@ -1893,7 +1893,8 @@ class Synthesizer:
         """Save synthetic goldens to a file.
 
         Args:
-            file_type: Type of file to save as ('json' or 'csv').
+            file_type: Type of file to save as ('json', 'csv' or 'jsonl', in
+                       any case).
             directory: Directory path where the file will be saved.
             file_name: Optional custom filename without extension. If provided,
                        the file will be saved as "{file_name}.{file_type}".

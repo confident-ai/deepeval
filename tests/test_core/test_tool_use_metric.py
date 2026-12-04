@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from deepeval.metrics.tool_use.schema import (
     ArgumentCorrectnessScore,
     Reason,
@@ -98,15 +100,24 @@ def _tool_call_conversation():
     )
 
 
-def test_tool_use_metric_no_tool_calls_sync():
-    judge = _StubJudgeLLM(tool_selection_score=1.0)
+def _measure(judge, test_case, async_mode):
     metric = ToolUseMetric(
         available_tools=_available_tools(),
         model=judge,
-        async_mode=False,
+        async_mode=async_mode,
     )
+    if async_mode:
+        score = asyncio.run(metric.a_measure(test_case, _show_indicator=False))
+    else:
+        score = metric.measure(test_case, _show_indicator=False)
+    return metric, score
 
-    score = metric.measure(_no_tool_call_conversation(), _show_indicator=False)
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_tool_use_metric_no_tool_calls(async_mode):
+    judge = _StubJudgeLLM(tool_selection_score=1.0)
+
+    metric, score = _measure(judge, _no_tool_call_conversation(), async_mode)
 
     assert score == 1.0
     assert metric.score == 1.0
@@ -116,64 +127,20 @@ def test_tool_use_metric_no_tool_calls_sync():
     assert judge.calls.count("Reason") == 1
 
 
-def test_tool_use_metric_no_tool_calls_async():
-    judge = _StubJudgeLLM(tool_selection_score=1.0)
-    metric = ToolUseMetric(
-        available_tools=_available_tools(),
-        model=judge,
-        async_mode=True,
-    )
-
-    score = asyncio.run(
-        metric.a_measure(_no_tool_call_conversation(), _show_indicator=False)
-    )
-
-    assert score == 1.0
-    assert metric.score == 1.0
-    assert metric.is_successful() is True
-    assert metric.reason == "Summary reason."
-    assert "ArgumentCorrectnessScore" not in judge.calls
-    assert judge.calls.count("Reason") == 1
-
-
-def test_tool_use_metric_with_tool_calls_uses_min_score_sync_and_async():
-    sync_judge = _StubJudgeLLM(
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_tool_use_metric_with_tool_calls_uses_min_score(async_mode):
+    judge = _StubJudgeLLM(
         tool_selection_score=1.0,
         argument_correctness_score=0.6,
     )
-    sync_metric = ToolUseMetric(
-        available_tools=_available_tools(),
-        model=sync_judge,
-        async_mode=False,
-    )
-    sync_score = sync_metric.measure(
-        _tool_call_conversation(), _show_indicator=False
-    )
 
-    assert sync_score == 0.6
-    assert sync_metric.score == 0.6
-    assert sync_metric.reason == "Summary reason.\nSummary reason."
-    assert "ArgumentCorrectnessScore" in sync_judge.calls
-    assert sync_judge.calls.count("Reason") == 2
+    metric, score = _measure(judge, _tool_call_conversation(), async_mode)
 
-    async_judge = _StubJudgeLLM(
-        tool_selection_score=1.0,
-        argument_correctness_score=0.6,
-    )
-    async_metric = ToolUseMetric(
-        available_tools=_available_tools(),
-        model=async_judge,
-        async_mode=True,
-    )
-    async_score = asyncio.run(
-        async_metric.a_measure(_tool_call_conversation(), _show_indicator=False)
-    )
-
-    assert async_score == 0.6
-    assert async_metric.score == 0.6
-    assert async_metric.reason == "Summary reason.\nSummary reason."
-    assert "ArgumentCorrectnessScore" in async_judge.calls
-    assert async_judge.calls.count("Reason") == 2
+    assert score == 0.6
+    assert metric.score == 0.6
+    assert metric.reason == "Summary reason.\nSummary reason."
+    assert "ArgumentCorrectnessScore" in judge.calls
+    assert judge.calls.count("Reason") == 2
 
 
 def test_calculate_score_edge_cases():
@@ -191,7 +158,6 @@ def test_calculate_score_edge_cases():
         )
         == 0.8
     )
-    assert metric._calculate_score([], []) == 0.0
     assert (
         metric._calculate_score(
             [

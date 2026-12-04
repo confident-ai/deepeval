@@ -4,7 +4,7 @@ import json
 import os
 
 from enum import Enum
-from typing import Optional, List, Dict, Type, Literal
+from typing import Optional, List, Dict, Tuple, Type, Literal
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 from rich.console import Console
 from pydantic import BaseModel, ValidationError
@@ -57,6 +57,23 @@ VERSION_CACHE_KEY = "version"
 HASH_CACHE_KEY = "hash"
 BRANCH_CACHE_KEY = "branch"
 LABEL_CACHE_KEY = "label"
+
+
+def _polling_cache_key(
+    version: Optional[str],
+    label: Optional[str],
+    hash: Optional[str],
+    branch: Optional[str],
+) -> Tuple[str, str]:
+    """The cache key and value a polling task is registered and run under."""
+    if label:
+        return LABEL_CACHE_KEY, label
+    if version:
+        return VERSION_CACHE_KEY, version
+    if branch:
+        return BRANCH_CACHE_KEY, branch
+    return HASH_CACHE_KEY, hash or "latest"
+
 
 # Global background event loop for polling
 _polling_loop: Optional[asyncio.AbstractEventLoop] = None
@@ -1009,18 +1026,9 @@ class Prompt:
         refresh: Optional[int] = 60,
     ):
         # If polling task doesn't exist, start it
-        if label:
-            CACHE_KEY = LABEL_CACHE_KEY
-            cache_value = label
-        elif version:
-            CACHE_KEY = VERSION_CACHE_KEY
-            cache_value = version
-        elif branch:
-            CACHE_KEY = BRANCH_CACHE_KEY
-            cache_value = branch
-        else:
-            CACHE_KEY = HASH_CACHE_KEY
-            cache_value = hash or "latest"
+        CACHE_KEY, cache_value = _polling_cache_key(
+            version, label, hash, branch
+        )
 
         # Initialize nested dicts if they don't exist
         if CACHE_KEY not in self._polling_tasks:
@@ -1055,18 +1063,9 @@ class Prompt:
         hash: Optional[str] = None,
         branch: Optional[str] = None,
     ):
-        if label:
-            CACHE_KEY = LABEL_CACHE_KEY
-            cache_value = label
-        elif version:
-            CACHE_KEY = VERSION_CACHE_KEY
-            cache_value = version
-        elif branch:
-            CACHE_KEY = BRANCH_CACHE_KEY
-            cache_value = branch
-        else:
-            CACHE_KEY = HASH_CACHE_KEY
-            cache_value = hash or "latest"
+        CACHE_KEY, cache_value = _polling_cache_key(
+            version, label, hash, branch
+        )
 
         while True:
             await asyncio.sleep(self._refresh_map[CACHE_KEY][cache_value])
