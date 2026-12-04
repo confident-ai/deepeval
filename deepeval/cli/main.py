@@ -23,6 +23,7 @@ from rich import print
 from rich.markup import escape
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 from enum import Enum
 from pydantic import SecretStr
 from pydantic_core import PydanticUndefined
@@ -534,7 +535,7 @@ def update_settings(
             field_info = fields[name]
             desc = field_info.description or ""
             current_val = getattr(settings, name, None)
-            table.add_row(name, _format_setting_value(current_val), desc)
+            table.add_row(name, Text(_format_setting_value(current_val)), desc)
             shown += 1
 
         if shown == 0:
