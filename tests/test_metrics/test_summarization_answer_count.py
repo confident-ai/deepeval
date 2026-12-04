@@ -49,6 +49,7 @@ def measure(metric, mode):
 def make_metric(original_answers, summary_answers, structured, mode):
     return SummarizationMetric(
         model=CoverageJudge(original_answers, summary_answers, structured),
+        eval_mode="llm",
         assessment_questions=["Is the sky blue?", "Is grass green?"],
         async_mode=mode != "sync",
     )
