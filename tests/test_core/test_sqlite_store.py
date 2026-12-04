@@ -242,6 +242,37 @@ class TestSourceSpec:
         assert run_id_from_path(db) == "deepeval.db"
         assert run_id_from_path(tmp_path / "test_run_x.json") == "test_run_x"
 
+    def test_hash_in_directory_path(self, tmp_path: Path):
+        db = tmp_path / "pr#12" / "c#" / "deepeval.db"
+        assert sqlite_store.is_db_path(db) is True
+        assert sqlite_store.is_db_path(f"{db}#42") is True
+        assert sqlite_store.parse_source(db) == (db, None)
+        assert sqlite_store.parse_source(f"{db}#42") == (db, 42)
+        assert sqlite_store.parse_source(f"{db}#") == (db, None)
+        assert sqlite_store.parse_source(f"{db}#foo") == (db, None)
+        assert sqlite_store.parse_source(f"{db}#²") == (db, None)
+        assert sqlite_store.parse_source(f"{db}##42") is None
+        assert run_id_from_path(db) == "deepeval.db"
+        assert run_id_from_path(f"{db}#42") == "deepeval.db#42"
+
+        named = tmp_path / "pr#12" / "run#1.sqlite3"
+        assert sqlite_store.parse_source(named) == (named, None)
+        assert sqlite_store.parse_source(f"{named}#9") == (named, 9)
+        assert sqlite_store.parse_source(tmp_path / "run.sqlite") == (
+            tmp_path / "run.sqlite",
+            None,
+        )
+
+        non_db_in_hash_dir = tmp_path / "pr#12" / "run.json"
+        assert sqlite_store.parse_source(non_db_in_hash_dir) is None
+        non_db_under_db_hash_dir = tmp_path / "backup.db#1" / "run.json"
+        assert sqlite_store.parse_source(non_db_under_db_hash_dir) is None
+        assert sqlite_store.is_db_path(non_db_under_db_hash_dir) is False
+
+        run_id = sqlite_store.write_test_run(_make_test_run(), db)
+        assert len(load_test_run(db)) == 1
+        assert len(load_test_run(f"{db}#{run_id}")) == 1
+
 
 class TestSchema:
     def test_creates_tables_and_user_version(self, tmp_path: Path):
