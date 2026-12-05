@@ -34,13 +34,22 @@ class TestPatternMatchMetric:
             input="What if these shoes don't fit?",
             actual_output="USER@Example.COM",
         )
+
+        # Matches only when ignore_case=True
         metric = PatternMatchMetric(
-            pattern=r"^[\w\.-]+@[\w\.-]+\.\w+$", ignore_case=True
+            pattern=r"^user@example\.com$", ignore_case=True
         )
         metric.measure(test_case)
-
         assert metric.score == 1.0
         assert metric.success is True
+
+        # Fails when ignore_case=False
+        metric_strict = PatternMatchMetric(
+            pattern=r"^user@example\.com$", ignore_case=False
+        )
+        metric_strict.measure(test_case)
+        assert metric_strict.score == 0.0
+        assert metric_strict.success is False
 
     def test_normal_evaluate_method(self):
         test_case = LLMTestCase(
