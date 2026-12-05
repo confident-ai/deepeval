@@ -172,6 +172,7 @@ class ToolUseMetric(BaseConversationalMetric):
                 self.score = self._calculate_score(
                     tool_selection_scores, argument_correctness_scores
                 )
+                self.success = self.is_successful()
                 tool_selection_reason = (
                     self._generate_reason_for_tool_selection(
                         tool_selection_scores, multimodal=test_case.multimodal
@@ -239,6 +240,7 @@ class ToolUseMetric(BaseConversationalMetric):
             self.score = self._calculate_score(
                 tool_selection_scores, argument_correctness_scores
             )
+            self.success = self.is_successful()
             tool_selection_reason = (
                 await self._a_generate_reason_for_tool_selection(
                     tool_selection_scores, multimodal=test_case.multimodal
