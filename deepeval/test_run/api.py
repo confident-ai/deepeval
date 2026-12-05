@@ -111,14 +111,18 @@ class LLMApiTestCase(BaseModel):
                 if metric_data.success is False:
                     self.success = False
 
-        evaluationCost = metric_data.evaluation_cost
-        if evaluationCost is None:
+        self.update_evaluation_cost(metric_data.evaluation_cost)
+
+    def update_evaluation_cost(self, evaluation_cost: Optional[float]):
+        # Also called for span metrics, whose metric data stays on the span
+        # but whose cost belongs to the test case.
+        if evaluation_cost is None:
             return
 
         if self.evaluation_cost is None:
-            self.evaluation_cost = evaluationCost
+            self.evaluation_cost = evaluation_cost
         else:
-            self.evaluation_cost += evaluationCost
+            self.evaluation_cost += evaluation_cost
 
     def update_run_duration(self, run_duration: float):
         self.run_duration = run_duration
