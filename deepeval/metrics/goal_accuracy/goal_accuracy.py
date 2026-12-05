@@ -244,15 +244,20 @@ class GoalAccuracyMetric(BaseConversationalMetric):
             for turn in user_turns:
                 user_messages += turn.content + "\n"
             new_goal_steps = GoalSteps(user_goal=user_messages, steps_taken=[])
-            assistant_messages = "Assistant messages: \n"
             for turn in later_turns:
                 if turn.role == "assistant":
-                    assistant_messages += f"{turn.content} \n"
+                    step = f"{turn.content} \n"
                     if turn.tools_called:
-                        assistant_messages += f"Tools called: \n{print_tools_called(turn.tools_called)} \n"
-                    new_goal_steps.steps_taken.append(assistant_messages)
+                        step += f"Tools called: \n{print_tools_called(turn.tools_called)} \n"
+                    new_goal_steps.steps_taken.append(step)
             goal_and_steps_taken.append(new_goal_steps)
         return goal_and_steps_taken
+
+    @staticmethod
+    def _format_steps_taken(steps_taken: List[str]) -> str:
+        if not steps_taken:
+            return ""
+        return "Assistant messages: \n" + "\n".join(steps_taken)
 
     def _get_plan_scores(self, user_goal, steps_taken, multimodal: bool):
         value = system_one_score(
@@ -268,7 +273,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_plan_evaluation_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return generate_with_schema_and_extract(
@@ -295,7 +300,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_plan_evaluation_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return await a_generate_with_schema_and_extract(
@@ -402,7 +407,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_accuracy_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return generate_with_schema_and_extract(
@@ -429,7 +434,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_accuracy_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return await a_generate_with_schema_and_extract(
