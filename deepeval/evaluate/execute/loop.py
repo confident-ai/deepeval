@@ -347,6 +347,7 @@ def execute_agentic_test_cases_from_loop(
                     api_test_case.update_status(
                         metric_data.success, flaky=metric_data.flaky
                     )
+                    api_test_case.update_evaluation_cost(metric_data.evaluation_cost)
                     update_pbar(progress, pbar_eval_id)
 
             if trace_metrics:
