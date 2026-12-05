@@ -161,6 +161,58 @@ class TestProcessMCPServers:
         assert test_case.turns[1].tools_called[0].type == ToolCallType.MCP
         assert test_case.turns[1].tools_called[1].type == ToolCallType.FUNCTION
 
+    def test_tags_conversational_expected_tools_as_mcp(self):
+        test_case = ConversationalTestCase(
+            turns=[
+                Turn(role="user", content="Find the issue"),
+                Turn(
+                    role="assistant",
+                    content="Found it",
+                    tools_called=[ToolCall(name="search")],
+                ),
+            ],
+            expected_tools=[ToolCall(name="search"), ToolCall(name="local_fn")],
+        )
+
+        process_mcp_servers(
+            [test_case],
+            [
+                MCPServer(
+                    server_name="GitHub", available_tools=[{"name": "search"}]
+                )
+            ],
+        )
+
+        assert test_case.expected_tools[0].type == ToolCallType.MCP
+        assert test_case.expected_tools[1].type == ToolCallType.FUNCTION
+
+    def test_conversation_tool_correctness_matches_mcp_tools(self):
+        from deepeval.metrics import ConversationToolCorrectnessMetric
+
+        test_case = ConversationalTestCase(
+            turns=[
+                Turn(role="user", content="Find the issue"),
+                Turn(
+                    role="assistant",
+                    content="Found it",
+                    tools_called=[ToolCall(name="search")],
+                ),
+            ],
+            expected_tools=[ToolCall(name="search")],
+        )
+
+        process_mcp_servers(
+            [test_case],
+            [
+                MCPServer(
+                    server_name="GitHub", available_tools=[{"name": "search"}]
+                )
+            ],
+        )
+
+        metric = ConversationToolCorrectnessMetric()
+        assert metric.measure(test_case, _show_indicator=False) == 1.0
+
     def test_assigns_mcp_servers_when_test_case_has_none(self):
         test_case = LLMTestCase(
             input="Find the issue", actual_output="Found it"
