@@ -116,12 +116,16 @@ class VerdictNode(BaseNode):
             # dropped 'rubric', 'strict_mode', 'top_logprobs',
             # 'evaluation_template', 'async_mode', 'flaky' and
             # '_include_g_eval_suffix'.
-            # TODO: a leaf that was given an explicit 'model' still has it
-            # overridden here. Only a leaf without one should fall back to
-            # the DAG's judge.
-            copied.model, copied.using_native_model = initialize_model(
-                metric.model
-            )
+            # Use the child's explicit model if set; otherwise fall back to
+            # the DAG's judge model. Previously the child's model was always
+            # overridden, ignoring user-supplied models on leaf metrics.
+            if self.child.model is not None:
+                copied.model = self.child.model
+                copied.using_native_model = self.child.using_native_model
+            else:
+                copied.model, copied.using_native_model = initialize_model(
+                    metric.model
+                )
             copied.evaluation_model = copied.model.get_model_name()
         return copied
 
