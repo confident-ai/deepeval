@@ -215,7 +215,7 @@ class TaskCompletionMetric(BaseMetric):
             prompt=prompt,
             schema_cls=TaskCompletionVerdict,
             extract_schema=lambda s: (s.verdict, s.reason),
-            extract_json=lambda data: (data["verdict"], data["reason"]),
+            extract_json=lambda data: (data["verdict"], data.get("reason")),
         )
 
     def _generate_verdicts(self) -> Tuple:
@@ -232,7 +232,7 @@ class TaskCompletionMetric(BaseMetric):
             prompt=prompt,
             schema_cls=TaskCompletionVerdict,
             extract_schema=lambda s: (s.verdict, s.reason),
-            extract_json=lambda data: (data["verdict"], data["reason"]),
+            extract_json=lambda data: (data["verdict"], data.get("reason")),
         )
 
     async def _a_extract_task_and_outcome(
