@@ -1,5 +1,7 @@
 """Offline regression tests for HumanEval assertion execution and secure_exec."""
 
+import time
+
 import pytest
 
 from deepeval.benchmarks.human_eval.human_eval import HumanEval, secure_exec
@@ -103,3 +105,35 @@ def test_secure_exec_blocks_unsafe_imports_and_preserves_local_vars():
     returned = secure_exec("x = 2 + 3", local_vars=out)
     assert returned is out
     assert out["x"] == 5
+
+
+def test_secure_exec_blocks_module_builtins_and_dunder_escapes():
+    escapes = [
+        "import typing\nx = typing.__builtins__['__import__']('os')",
+        "import typing\nx = getattr(typing, '__builtins__')",
+        "import typing\nx = typing.sys",
+        "import random\nx = random._os",
+        "x = ().__class__.__bases__[0].__subclasses__()",
+    ]
+    for payload in escapes:
+        with pytest.raises((PermissionError, AttributeError)):
+            secure_exec(payload)
+
+
+def test_humaneval_timeout_fails_infinite_loop_promptly():
+    bench = _make_humaneval()
+    bench.timeout = 0.5
+    golden = Golden(
+        input="def add(x: int, y: int) -> int:\n    pass\n",
+        expected_output=(
+            "def check(candidate):\n" "    assert candidate(2, 3) == 5\n"
+        ),
+    )
+    infinite_model = _StubModel(
+        ["def add(x: int, y: int) -> int:\n    while True:\n        pass"]
+    )
+    t0 = time.monotonic()
+    res = bench.predict(infinite_model, HumanEvalTask.ADD, golden, k=1)
+    elapsed = time.monotonic() - t0
+    assert res["score"] == 0.0
+    assert elapsed < 4.0
