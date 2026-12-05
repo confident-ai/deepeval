@@ -647,6 +647,30 @@ npx deepeval gate
 Your project must be associated with a governance policy. If it isn't, the command exits non-zero and tells you to contact your organization administrator.
 :::
 
+<Only id="python">
+
+### `link-ci`
+
+Open a pull request that runs your last `deepeval test run` with GitHub Actions on every pull request and every push to your default branch. Each run is listed under the repository on Confident AI's CI/CD page. Run it in the directory where you ran `deepeval test run`. See [Unit Testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd#set-up-with-deepeval-link-ci) for what it sets up.
+
+```bash
+deepeval link-ci [PATH]
+deepeval link-ci --dataset ALIAS --metric-collection NAME
+```
+
+| Option                | Description                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATH`                | The tests to run in CI. Defaults to the path and options of your last `deepeval test run` in this directory.                                                                    |
+| `--dataset`           | Add Confident AI's eval gate instead of `deepeval test run`: every pull request runs `run(input)` in `confident_eval.py` on this dataset's goldens. Needs the GitHub CLI (`gh`). |
+| `--dataset-version`   | The version of `--dataset` to gate on. Defaults to the latest version.                                                                                                          |
+| `--metric-collection` | The metric collection Confident AI scores each pull request with. Like `--dataset`, it switches to the eval gate.                                                              |
+| `--yes`, `-y`         | Answer yes to every prompt: add uncommitted files and copy every local API key to the repository secrets with `gh`. A secret the repository already has is saved under a new name instead of overwritten.   |
+| `--branch`            | The branch to open the pull request from. Defaults to `deepeval/link-ci-cd`.                                                                                                    |
+
+With `--dataset` or `--metric-collection`, `link-ci` connects the repository to your Confident AI project first, then opens a pull request that adds `.github/workflows/confident-eval-gate.yml` and a `confident_eval.py` stub. You can pass just one of the two and choose the other on the CI/CD page, where you can also change both later. See [Gate Pull Requests on a Dataset](/docs/evaluation-unit-testing-in-ci-cd#gate-pull-requests-on-a-dataset).
+
+</Only>
+
 ## Persistence & Secrets
 
 All `set-*` / `unset-*` commands follow the same rules:

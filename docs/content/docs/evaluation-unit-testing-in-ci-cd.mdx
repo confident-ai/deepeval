@@ -399,9 +399,51 @@ When a flaky test case fails, <Switch><Case id="python">`assert_test()` prints a
 
 You can also mark individual **metrics** as flaky (<Term py="AnswerRelevancyMetric(flaky=True)" ts="new AnswerRelevancyMetric({ flaky: true })"/>) — a flaky metric's score and verdict are still reported, but its failure never fails the test case it ran on.
 
+<Only id="python">
+
+## Set Up With `deepeval link-ci`
+
+`deepeval link-ci` turns a test you've already run locally into a GitHub Actions check. Run it in the directory where you ran `deepeval test run`:
+
+```bash
+deepeval link-ci
+```
+
+It reuses the path and options of your last `deepeval test run` there, or you can pass a path: `deepeval link-ci tests/`. Then it:
+
+1. Opens a pull request from a `deepeval/link-ci-cd` branch that adds `.github/workflows/deepeval.yml`. The workflow runs on every pull request and every push to your default branch, installs your dependencies the way your project does (`uv`, Poetry, `requirements.txt`, or plain `pip`), and runs the same `deepeval test run` command. If your test file isn't on the default branch yet, it offers to add it to the pull request.
+2. Sets `CONFIDENT_API_KEY` and the LLM judge keys you have set locally (such as `OPENAI_API_KEY`) as repository secrets, after asking. When you have more than one judge key set, it asks which ones your tests use and leaves the others out of the workflow; `--yes` copies them all. This needs the [GitHub CLI](https://cli.github.com), logged in; if `gh` is installed but logged out, `deepeval link-ci` offers to run `gh auth login`. Without it, `deepeval link-ci` prints the compare link for the pull request and the secrets to add yourself. `gh` uses a `GH_TOKEN` or `GITHUB_TOKEN` in your environment ahead of your login, and `deepeval` loads them from `.env` files too, so if GitHub rejects that token, `deepeval link-ci` stops and names it. If the repository, or its organization, already has a secret with one of those names, it shows which workflows use it and asks whether to overwrite it, keep it, or save yours under a new name that the new workflow reads; with `--yes` it always saves yours under a new name.
+
+Everything runs with your own `git` and `gh` login, and your working tree and current branch are left as they are. No GitHub token is sent to Confident AI. Pass `--yes` to accept every prompt, or `--branch` to open the pull request from a different branch.
+
+Add any other keys your app needs to the repository secrets and to the workflow's `env`. Pull requests from forks don't receive repository secrets, so their runs aren't uploaded to Confident AI.
+
+### Gate Pull Requests on a Dataset
+
+To score every pull request on a dataset with a metric collection on Confident AI, instead of running a test file, pass them to `deepeval link-ci`:
+
+```bash
+deepeval link-ci --dataset my-dataset --metric-collection "My Metrics"
+```
+
+It connects the repository to your Confident AI project, so its dataset, metric collection and tolerance can be changed later on the CI/CD page, and then opens a pull request that adds:
+
+- `.github/workflows/confident-eval-gate.yml`, which runs Confident AI's eval gate on every pull request and every push to your default branch.
+- `confident_eval.py` at the repository root, with a `run(input)` function to fill in. The gate calls it once per golden; return your app's output as a string. If you already have a `confident_eval.py`, it's used as it is.
+
+Each pull request is scored against the latest run on your default branch, so the first push to the default branch sets the baseline, and each run is listed under the repository on the CI/CD page. Use `--dataset-version` to pin a dataset version. This mode needs the GitHub CLI, logged in, to look up the repository, and `CONFIDENT_BASE_URL` (if you set it) must be reachable from GitHub Actions.
+
+</Only>
+
 ## YAML File For CI/CD Evals
 
 Drop <Term py="deepeval test run" ts="npx deepeval test run"/> into a `.yml` to run your unit tests on every push or PR. This example uses `OPENAI_API_KEY` as your LLM judge to run evals locally. Add `CONFIDENT_API_KEY` to send results to Confident AI.
+
+<Only id="python">
+
+In GitHub Actions, each uploaded run is also listed under its repository on Confident AI's CI/CD page, with its pull request, commit, branch and pass/fail result, so you can follow a repository's history without connecting the GitHub App. Set `CONFIDENT_CI_LINK_OPT_OUT=1` to upload the test run without that information.
+
+</Only>
 
 <Switch>
 
