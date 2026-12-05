@@ -103,6 +103,8 @@ def assert_test(
         validate_classifiers(
             [test_case] if test_case is not None else None, classifiers
         )
+    if test_case is not None:
+        process_mcp_servers([test_case])
 
     async_config = AsyncConfig(throttle_value=0, max_concurrent=100)
     display_config = DisplayConfig(
