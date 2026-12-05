@@ -627,3 +627,85 @@ def test_sync_deletes_one_collection_per_doc(monkeypatch, tmp_path):
     assert len(contexts) == num_docs
     # one delete per doc
     assert len(cap_client.delete_calls) == num_docs
+
+
+class _BlankChunkCollection:
+    """Collection whose sampled chunks include a whitespace-only one."""
+
+    def __init__(self, documents):
+        self._documents = documents
+
+    def count(self):
+        return len(self._documents)
+
+    def get(self, ids):
+        return {"documents": [self._documents[int(i)] for i in ids]}
+
+    def query(self, _embedding, n_results):
+        docs = [["self"] + [f"neighbor{j}" for j in range(n_results - 1)]]
+        dists = [[0.0] + [0.1] * (n_results - 1)]
+        return {"documents": docs, "distances": dists}
+
+
+def _make_blank_chunk_generator(monkeypatch):
+    documents = ["first chunk", "   \n", "third chunk"]
+    chunk_scores = {"first chunk": 0.1, "   \n": 0.2, "third chunk": 0.3}
+
+    monkeypatch.setattr(
+        "deepeval.synthesizer.chunking.context_generator.random.sample",
+        lambda population, k: list(population)[:k],
+    )
+
+    gen = ContextGenerator(
+        document_paths=["doc.txt"],
+        embedder=_make_stub_embedder(),
+        model=_StubLLM(),
+        max_retries=1,
+        filter_threshold=0.0,
+        similarity_threshold=0.0,
+    )
+    gen.evaluate_chunk = lambda chunk: chunk_scores[chunk]
+
+    async def a_evaluate_chunk(chunk):
+        return chunk_scores[chunk]
+
+    gen.a_evaluate_chunk = a_evaluate_chunk
+    return gen, {"doc.txt": _BlankChunkCollection(documents)}
+
+
+def test_skipped_blank_chunk_drops_its_score(monkeypatch):
+    gen, collections = _make_blank_chunk_generator(monkeypatch)
+
+    contexts, scores = gen._generate_contexts_per_source_file(
+        path="doc.txt",
+        n_contexts_per_source_file=3,
+        context_size=2,
+        similarity_threshold=0.0,
+        source_files_to_collections_map=collections,
+    )
+
+    assert [context[0] for context in contexts] == [
+        "first chunk",
+        "third chunk",
+    ]
+    # Each score must stay paired with the context it was computed for.
+    assert scores == [0.1, 0.3]
+
+
+@pytest.mark.asyncio
+async def test_async_skipped_blank_chunk_drops_its_score(monkeypatch):
+    gen, collections = _make_blank_chunk_generator(monkeypatch)
+
+    contexts, scores = await gen._a_get_n_random_contexts_per_source_file(
+        path="doc.txt",
+        n_contexts_per_source_file=3,
+        context_size=2,
+        similarity_threshold=0.0,
+        source_files_to_collections_map=collections,
+    )
+
+    scores_by_first_chunk = dict(
+        zip([context[0] for context in contexts], scores)
+    )
+    assert len(scores) == len(contexts)
+    assert scores_by_first_chunk == {"first chunk": 0.1, "third chunk": 0.3}
