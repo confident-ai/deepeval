@@ -1,3 +1,10 @@
+import ast
+import importlib
+import inspect
+import re
+import subprocess
+import sys
+import types
 from typing import List, Optional, Dict
 
 from deepeval.dataset import Golden
@@ -10,16 +17,132 @@ from deepeval.benchmarks.human_eval.task import HumanEvalTask
 from deepeval.benchmarks.human_eval.template import HumanEvalTemplate
 from deepeval.telemetry import capture_benchmark_run
 
+_DEFAULT_EXEC_TIMEOUT = 10.0
 
-def secure_exec(code_str, global_vars=None, local_vars=None):
-    """Securely execute code with restricted globals and locals."""
-    if global_vars is None:
-        global_vars = {}
-    if local_vars is None:
-        local_vars = {}
+_ALLOWED_IMPORTS = frozenset(
+    {
+        "bisect",
+        "collections",
+        "copy",
+        "decimal",
+        "fractions",
+        "functools",
+        "hashlib",
+        "heapq",
+        "itertools",
+        "math",
+        "operator",
+        "random",
+        "re",
+        "statistics",
+        "string",
+        "typing",
+    }
+)
 
-    # Create a restricted globals dictionary with only safe built-ins
-    safe_globals = {
+_BLOCKED_ATTRS = frozenset(
+    {
+        "__builtins__",
+        "__import__",
+        "__globals__",
+        "__locals__",
+        "__subclasses__",
+        "__bases__",
+        "__mro__",
+        "__class__",
+        "__code__",
+        "__closure__",
+        "__func__",
+        "__self__",
+        "__dict__",
+        "__loader__",
+        "__spec__",
+        "__package__",
+        "__getattribute__",
+        "__setattr__",
+        "__delattr__",
+        "_os",
+        "_sys",
+    }
+)
+
+
+def _make_safe_module(mod):
+    """Return a namespace proxy exposing only non-module public attributes."""
+    attrs = {}
+    for attr_name in dir(mod):
+        if attr_name.startswith("_"):
+            continue
+        attr_val = getattr(mod, attr_name)
+        if isinstance(attr_val, types.ModuleType):
+            continue
+        attrs[attr_name] = attr_val
+    return types.SimpleNamespace(**attrs)
+
+
+def _safe_getattr(obj, name, *default):
+    """Restricted getattr blocking dunder escapes and raw module leaks."""
+    if not isinstance(name, str) or name in _BLOCKED_ATTRS:
+        raise PermissionError(
+            f"Access to attribute '{name}' is not allowed in secure_exec"
+        )
+    if default:
+        val = getattr(obj, name, default[0])
+    else:
+        val = getattr(obj, name)
+    if isinstance(val, types.ModuleType):
+        raise PermissionError(
+            f"Access to module attribute '{name}' is not allowed in secure_exec"
+        )
+    return val
+
+
+def _restricted_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Allow safe stdlib imports inside a stripped module proxy."""
+    if level != 0:
+        raise ImportError("Relative imports are not allowed in secure_exec")
+    top_level = name.split(".", 1)[0]
+    if top_level not in _ALLOWED_IMPORTS:
+        raise ImportError(f"Import of '{name}' is not allowed in secure_exec")
+    mod = importlib.import_module(name)
+    return _make_safe_module(mod)
+
+
+def _validate_ast(code_str):
+    """Compile AST and reject unallowed imports or sandbox escape attributes."""
+    tree = ast.parse(code_str, mode="exec")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top_level = alias.name.split(".", 1)[0]
+                if top_level not in _ALLOWED_IMPORTS:
+                    raise ImportError(
+                        f"Import of '{alias.name}' is not allowed in secure_exec"
+                    )
+        elif isinstance(node, ast.ImportFrom):
+            if node.level != 0 or not node.module:
+                raise ImportError(
+                    "Relative imports are not allowed in secure_exec"
+                )
+            top_level = node.module.split(".", 1)[0]
+            if top_level not in _ALLOWED_IMPORTS:
+                raise ImportError(
+                    f"Import of '{node.module}' is not allowed in secure_exec"
+                )
+        elif isinstance(node, ast.Attribute) and node.attr in _BLOCKED_ATTRS:
+            raise PermissionError(
+                f"Access to '{node.attr}' is not allowed in secure_exec"
+            )
+        elif isinstance(node, ast.Name) and node.id == "__builtins__":
+            raise PermissionError(
+                "Access to '__builtins__' is not allowed in secure_exec"
+            )
+    return compile(tree, "<string>", "exec")
+
+
+def _build_safe_globals():
+    """Construct the restricted builtins namespace used by secure_exec."""
+    return {
         "__builtins__": {
             "abs": abs,
             "all": all,
@@ -59,7 +182,7 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
             "StopIteration": StopIteration,
             "isinstance": isinstance,
             "hasattr": hasattr,
-            "getattr": getattr,
+            "getattr": _safe_getattr,
             "type": type,
             "hash": hash,
             "frozenset": frozenset,
@@ -68,19 +191,74 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
             "True": True,
             "False": False,
             "None": None,
-            "math": __import__("math"),
+            "math": _make_safe_module(importlib.import_module("math")),
+            "__import__": _restricted_import,
         }
     }
-    safe_globals.update(global_vars)
 
-    try:
-        # Compile the code first to validate syntax
-        compiled_code = compile(code_str, "<string>", "exec")
-        # Execute with restricted environment
-        exec(compiled_code, safe_globals, local_vars)
-        return local_vars
-    except Exception as e:
-        raise e
+
+def _build_subprocess_runner_script():
+    """Assemble an isolated stdlib-only runner sharing the exact sandbox."""
+    sources = "\n\n".join(
+        inspect.getsource(fn)
+        for fn in (
+            _make_safe_module,
+            _safe_getattr,
+            _restricted_import,
+            _validate_ast,
+            _build_safe_globals,
+        )
+    )
+    return (
+        "import ast, importlib, sys, types\n"
+        f"_ALLOWED_IMPORTS = frozenset({sorted(_ALLOWED_IMPORTS)!r})\n"
+        f"_BLOCKED_ATTRS = frozenset({sorted(_BLOCKED_ATTRS)!r})\n"
+        f"{sources}\n"
+        "code_str = sys.stdin.read()\n"
+        "compiled = _validate_ast(code_str)\n"
+        "ns = _build_safe_globals()\n"
+        "exec(compiled, ns, ns)\n"
+    )
+
+
+def _run_isolated_with_timeout(code_str: str, timeout: float) -> None:
+    """Execute generated code in an isolated subprocess with a hard timeout."""
+    script = _build_subprocess_runner_script()
+    subprocess.run(
+        [sys.executable, "-I", "-c", script],
+        input=code_str,
+        text=True,
+        capture_output=True,
+        timeout=timeout,
+        check=True,
+    )
+
+
+def secure_exec(code_str, global_vars=None, local_vars=None):
+    """Securely execute code with AST validation, proxy imports, and a shared namespace."""
+    if global_vars is None:
+        global_vars = {}
+    caller_locals = local_vars
+    if local_vars is None:
+        local_vars = {}
+
+    safe_globals = _build_safe_globals()
+    safe_globals.update(global_vars)
+    # Execute in a single namespace so recursion, helpers, and imports resolve
+    # inside function bodies rather than failing with NameError.
+    safe_globals.update(local_vars)
+
+    compiled_code = _validate_ast(code_str)
+    exec(compiled_code, safe_globals, safe_globals)
+    result = {
+        k: v
+        for k, v in safe_globals.items()
+        if k != "__builtins__" and k not in global_vars
+    }
+    if caller_locals is not None:
+        caller_locals.update(result)
+        return caller_locals
+    return result
 
 
 class HumanEval(DeepEvalBaseBenchmark):
@@ -89,6 +267,7 @@ class HumanEval(DeepEvalBaseBenchmark):
         tasks: List[HumanEvalTask] = None,
         n: int = 200,
         verbose_mode: bool = False,
+        timeout: float = _DEFAULT_EXEC_TIMEOUT,
         **kwargs,
     ):
         from deepeval.scorer import Scorer
@@ -107,6 +286,7 @@ class HumanEval(DeepEvalBaseBenchmark):
         self.task_scores: Optional[pd.DataFrame] = None
         self.overall_score: Optional[float] = None
         self.verbose_mode: bool = verbose_mode
+        self.timeout: float = timeout
 
     def evaluate(
         self, model: DeepEvalBaseLLM, *args, k: int = 1, **kwargs
@@ -200,13 +380,21 @@ class HumanEval(DeepEvalBaseBenchmark):
                 prompt=prompt, n=self.n, temperature=self.temperature
             )
             c = 0
+            test_code = golden.expected_output or ""
+            check_call_re = rf"\bcheck\s*\(\s*{re.escape(task.value)}\s*\)"
+            needs_check_call = "def check" in test_code and not re.search(
+                check_call_re, test_code
+            )
+            exec_timeout = getattr(self, "timeout", _DEFAULT_EXEC_TIMEOUT)
             for function in functions:
                 try:
-                    full_code = function + "\n" + golden.expected_output
-                    secure_exec(full_code)
+                    full_code = (
+                        f"{function}\n{test_code}\ncheck({task.value})"
+                        if needs_check_call
+                        else f"{function}\n{test_code}"
+                    )
+                    _run_isolated_with_timeout(full_code, timeout=exec_timeout)
                     c += 1
-                except AssertionError:
-                    pass
                 except Exception:
                     pass
             self.c[task.value] = c
