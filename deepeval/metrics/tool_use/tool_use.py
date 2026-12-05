@@ -187,6 +187,8 @@ class ToolUseMetric(BaseConversationalMetric):
                     )
                 self.reason = str("\n".join(reasons))
 
+                self.success = self.is_successful()
+
                 self.verbose_logs = construct_verbose_logs(
                     self,
                     steps=[
@@ -253,6 +255,8 @@ class ToolUseMetric(BaseConversationalMetric):
                     )
                 )
             self.reason = str("\n".join(reasons))
+
+            self.success = self.is_successful()
 
             self.verbose_logs = construct_verbose_logs(
                 self,
