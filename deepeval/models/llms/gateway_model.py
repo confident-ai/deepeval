@@ -366,6 +366,8 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
                 )
                 return schema.model_validate(json_output), cost
             except Exception as e:
+                if not _is_rejected_param(e, _SCHEMA_HINTS):
+                    raise
                 warnings.warn(
                     f"Structured outputs not supported for model '{self.name}'. "
                     f"Falling back to regular generation with JSON parsing. "
