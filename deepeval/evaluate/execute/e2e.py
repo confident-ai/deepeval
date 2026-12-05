@@ -3,6 +3,7 @@ from deepeval.evaluate.expectations import (
     metrics_for_expectations,
     has_metrics_for_case,
 )
+from deepeval.test_case.utils import process_mcp_servers
 import logging
 
 from rich.progress import (
@@ -172,6 +173,10 @@ def execute_test_cases(
     global_test_run_cache_manager.disable_write_cache = (
         cache_config.write_cache is False
     )
+
+    # Process MCP servers on test cases so MCP tool calls are classified correctly
+    # This must happen before metrics evaluate the tool calls
+    process_mcp_servers(test_cases, None)
 
     if test_run_manager is None:
         test_run_manager = global_test_run_manager
@@ -534,6 +539,10 @@ async def a_execute_test_cases(
     global_test_run_cache_manager.disable_write_cache = (
         cache_config.write_cache is False
     )
+    # Process MCP servers on test cases so MCP tool calls are classified correctly
+    # This must happen before metrics evaluate the tool calls
+    process_mcp_servers(test_cases, None)
+
     if test_run_manager is None:
         test_run_manager = global_test_run_manager
 
