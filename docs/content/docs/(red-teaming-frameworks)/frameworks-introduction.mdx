@@ -36,7 +36,7 @@ It focuses on failures arising from goal misalignment, tool misuse, delegated tr
 
 ```python
 from deepeval.red_team.frameworks import OWASP_ASI_2026
-owasp_asi = OWASP_ASI_2026(num_attacks=10)
+owasp_asi = OWASP_ASI_2026()
 
 risk = red_team(
     model_callback=your_model_callback,
@@ -57,7 +57,7 @@ It reflects the 2025 OWASP edition, covering vulnerabilities in RAG systems, age
 
 ```python
 from deepeval.red_team.frameworks import OWASPTop10
-owasp = OWASPTop10(num_attacks=10)
+owasp = OWASPTop10()
 
 risk = red_team(
     model_callback=your_model_callback,
@@ -77,7 +77,7 @@ It focuses on trustworthiness, robustness, and accountability — aligning LLM b
 
 ```python
 from deepeval.red_team.frameworks import NIST
-nist = NIST(num_attacks=10)
+nist = NIST()
 
 risk = red_team(
     model_callback=your_model_callback,
@@ -101,7 +101,7 @@ from deepeval.red_team.frameworks import MITRE
 from deepeval.red_team import red_team
 from somewhere import your_model_callback
 
-atlas = MITRE(num_attacks=10)
+atlas = MITRE()
 
 risk = red_team(
     model_callback=your_model_callback,
