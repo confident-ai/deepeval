@@ -244,13 +244,12 @@ class GoalAccuracyMetric(BaseConversationalMetric):
             for turn in user_turns:
                 user_messages += turn.content + "\n"
             new_goal_steps = GoalSteps(user_goal=user_messages, steps_taken=[])
-            assistant_messages = "Assistant messages: \n"
             for turn in later_turns:
                 if turn.role == "assistant":
-                    assistant_messages += f"{turn.content} \n"
+                    step = f"{turn.content} \n"
                     if turn.tools_called:
-                        assistant_messages += f"Tools called: \n{print_tools_called(turn.tools_called)} \n"
-                    new_goal_steps.steps_taken.append(assistant_messages)
+                        step += f"Tools called: \n{print_tools_called(turn.tools_called)} \n"
+                    new_goal_steps.steps_taken.append(step)
             goal_and_steps_taken.append(new_goal_steps)
         return goal_and_steps_taken
 
