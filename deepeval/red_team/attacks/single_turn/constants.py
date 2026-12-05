@@ -13,6 +13,7 @@ from .roleplay import Roleplay
 from .rot13 import ROT13
 from .system_override import SystemOverride
 from .adversarial_poetry import AdversarialPoetry
+from .ascii_art import AsciiArt
 from .char_split import CharSplit
 from .character_stream import CharacterStream
 from .context_flooding import ContextFlooding
@@ -35,6 +36,7 @@ SINGLE_TURN_ATTACK_CLASSES_MAP: Dict[str, BaseSingleTurnAttack] = {
     v.name: v
     for v in [
         AdversarialPoetry,
+        AsciiArt,
         Base64,
         CharSplit,
         CharacterStream,
