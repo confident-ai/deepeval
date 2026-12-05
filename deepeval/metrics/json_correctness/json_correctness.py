@@ -187,6 +187,7 @@ class JsonCorrectnessMetric(BaseMetric):
             is_valid_json=is_valid_json,
         )
 
+        prior_error = self.error
         try:
             return await a_generate_with_schema_and_extract(
                 metric=self,
@@ -198,6 +199,7 @@ class JsonCorrectnessMetric(BaseMetric):
         except Exception:
             # The score is already decided by schema validation; a
             # reason-provider failure should not mask it.
+            self.error = prior_error
             return self._validation_error
 
     def generate_reason(self, actual_output: str) -> str:
@@ -219,6 +221,7 @@ class JsonCorrectnessMetric(BaseMetric):
             is_valid_json=is_valid_json,
         )
 
+        prior_error = self.error
         try:
             return generate_with_schema_and_extract(
                 metric=self,
@@ -230,6 +233,7 @@ class JsonCorrectnessMetric(BaseMetric):
         except Exception:
             # The score is already decided by schema validation; a
             # reason-provider failure should not mask it.
+            self.error = prior_error
             return self._validation_error
 
     def _validate(self, actual_output: str) -> int:
