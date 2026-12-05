@@ -20,12 +20,16 @@ from deepeval.models.system_one.hume_model import HumeDecisionModel
 from deepeval.models.system_one.openai_audio_model import (
     OpenAIAudioDecisionModel,
 )
+from deepeval.models.system_one.gemini_audio_model import (
+    GeminiAudioDecisionModel,
+)
 
 __all__ = [
     "TypeSafeModel",
     "OpenAIDecisionModel",
     "HumeDecisionModel",
     "OpenAIAudioDecisionModel",
+    "GeminiAudioDecisionModel",
     "SystemOneContextLimitError",
     "check_context_budget",
     "context_limits",
