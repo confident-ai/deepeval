@@ -59,7 +59,7 @@ There are **ZERO** mandatory and **SIX** optional parameters when creating a `Lo
 - [Optional] `api_key`: A string specifying your Inference.net API key (`INFERENCE_API_KEY`). Defaults to `LOCAL_MODEL_API_KEY` if not passed; raises an error at runtime if unset.
 - [Optional] `base_url`: A string specifying the Inference.net OpenAI-compatible endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US data residency). Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
 - [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
-- [Optional] `format`: A string specifying the structured-output response format. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset.
+- [Optional] `format`: A string stored by `LocalModel` but not used in requests. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset. To request a response format, pass `response_format` through `generation_kwargs` instead.
 - [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the `chat.completions.create(...)` call.
 
 :::tip
@@ -116,7 +116,7 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `
 </Tab>
 <Tab value="ENV">
 
-`deepeval` autoloads `.env.local` then `.env` at import time, so you can configure Inference.net without hardcoding credentials:
+`deepeval` loads `.env` first, then `.env.<APP_ENV>` when configured, and `.env.local` last at import time. Later files take precedence, while existing `process.env` values win over all files. You can configure Inference.net without hardcoding credentials:
 
 ```bash
 # .env.local
