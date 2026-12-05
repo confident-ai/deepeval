@@ -256,6 +256,59 @@ def test_display_option_passing_all_hidden_shows_all_failed_note():
     assert "All 1 test case failed — no passing test cases to display." in text
 
 
+def _make_no_verdict_case(name: str) -> EvalTestResult:
+    # e.g. a classifier with no expected label: neither passed nor failed
+    return EvalTestResult(
+        name=name,
+        success=None,
+        input="test input",
+        actual_output="test output",
+        conversational=False,
+        metrics_data=None,
+        turns=None,
+        classifications=[
+            Classification(name="Sentiment", label="positive", success=None)
+        ],
+    )
+
+
+def test_display_option_failing_hides_cases_without_verdict():
+    from deepeval.test_run.test_run import TestRunResultDisplay
+
+    report = EvaluationConsoleReport(
+        [_make_case("passing_case", True), _make_no_verdict_case("no_verdict")]
+    )
+
+    text = _render_text(
+        report,
+        truncate=True,
+        display_option=TestRunResultDisplay.FAILING,
+    )
+
+    assert "no_verdict" not in text
+    assert "passing_case" not in text
+    assert "No failing test cases to display." in text
+    assert "All 2 test cases passed" not in text
+
+
+def test_display_option_passing_note_with_cases_without_verdict():
+    from deepeval.test_run.test_run import TestRunResultDisplay
+
+    report = EvaluationConsoleReport(
+        [_make_case("failing_case", False), _make_no_verdict_case("no_verdict")]
+    )
+
+    text = _render_text(
+        report,
+        truncate=True,
+        display_option=TestRunResultDisplay.PASSING,
+    )
+
+    assert "no_verdict" not in text
+    assert "No passing test cases to display." in text
+    assert "All 2 test cases failed" not in text
+
+
 def _markdown_table(md: str, heading: str) -> list:
     """Cells of every row of the table under ``heading``, split the way
     GitHub splits them: a ``|`` preceded by a backslash stays in its cell."""
