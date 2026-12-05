@@ -155,7 +155,7 @@ class ConversationalVerdictNode(ConversationalBaseNode):
             # Use the child's explicit model if set; otherwise fall back to
             # the DAG's judge model. Previously the child's model was always
             # overridden, ignoring user-supplied models on leaf metrics.
-            if self.child.model is not None:
+            if getattr(self.child, '_user_provided_model', False):
                 copied.model = self.child.model
                 copied.using_native_model = self.child.using_native_model
             else:
