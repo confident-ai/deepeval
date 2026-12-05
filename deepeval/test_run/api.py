@@ -133,6 +133,16 @@ class LLMApiTestCase(BaseModel):
             if success is False:
                 self.success = False
 
+    def update_evaluation_cost(self, evaluation_cost: Optional[float]):
+        """Update the test case's evaluation cost with a span metric's cost.
+        This is used by span metrics that call update_status but not update_metric_data."""
+        if evaluation_cost is None:
+            return
+        if self.evaluation_cost is None:
+            self.evaluation_cost = evaluation_cost
+        else:
+            self.evaluation_cost += evaluation_cost
+
     def is_multimodal(self):
         if (
             self.multimodal_input is not None
@@ -207,6 +217,16 @@ class ConversationalApiTestCase(BaseModel):
 
     def update_run_duration(self, run_duration: float):
         self.run_duration += run_duration
+
+    def update_evaluation_cost(self, evaluation_cost: Optional[float]):
+        """Update the test case's evaluation cost with a span metric's cost.
+        This is used by span metrics that call update_status but not update_metric_data."""
+        if evaluation_cost is None:
+            return
+        if self.evaluation_cost is None:
+            self.evaluation_cost = evaluation_cost
+        else:
+            self.evaluation_cost += evaluation_cost
 
 
 class TestRunHttpResponse(BaseModel):
