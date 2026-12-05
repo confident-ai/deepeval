@@ -5,8 +5,8 @@ differs from Python, and what's missing. Intended as raw material for the docs.
 
 ## Status at a glance
 
-- **47 of 49 metrics ported.** Missing: `AgentLoopDetectionMetric` and
-  `ToolPermissionMetric`. (The DAG metrics, previously out of scope, **are** now
+- **48 of 49 metrics ported.** Missing: `AgentLoopDetectionMetric`.
+  (The DAG metrics, previously out of scope, **are** now
   ported — see the DAG section below.)
 - Each metric lives in its own folder: `metrics/<name>/{<name>.ts, schema.ts, index.ts}`,
   mirroring the Python `deepeval/metrics/<name>/` layout.
@@ -98,6 +98,7 @@ flaky?, evaluationTemplate? }`.
 | Exact Match          | `ExactMatchMetric`          | deterministic, **no model**; adds `precision`/`recall`/`f1`                       |
 | Pattern Match        | `PatternMatchMetric`        | deterministic regex full-match, **no model**                                      |
 | Tool Correctness     | `ToolCorrectnessMetric`     | deterministic tool-match + optional LLM tool-selection (`availableTools`)         |
+| Tool Permission      | `ToolPermissionMetric`      | deterministic allowlist/denylist check, **no model**; needs `allowedTools` and/or `deniedTools` |
 | Argument Correctness | `ArgumentCorrectnessMetric` | LLM verdict over `toolsCalled`                                                    |
 
 ### Single-turn, trace-based — `requiresTrace=true` (4)
@@ -170,7 +171,7 @@ metric, so these two take no `evaluationTemplate`.
 
 ## Gaps & discrepancies vs Python
 
-- **2 metrics not ported**: `AgentLoopDetectionMetric`, `ToolPermissionMetric`.
+- **1 metric not ported**: `AgentLoopDetectionMetric`.
 - **No sync `measure` / no `a_measure`** — TS is async-only. A Python user porting
   `metric.measure(tc)` must `await metric.measure(tc)` in TS.
 - **No score-parity guarantee** — prompts are cross-engine parity-checked; numeric
