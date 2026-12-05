@@ -13,6 +13,7 @@
     "grok",
     "moonshot",
     "portkey",
+    "inference",
     "vllm",
     "lmstudio",
     "litellm",
