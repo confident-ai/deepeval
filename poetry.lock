@@ -9908,4 +9908,4 @@ red-team-harnesses = ["claude-agent-sdk", "cursor-sdk", "openai-codex"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10, <4.0"
-content-hash = "ee4de5f3bbe4d11a263befff45723d4ae0143bb30aa23350097630ed0cb9f238"
+content-hash = "080023fbb4d64fffde42f99680fc3e343014e4c94c74a9c30be011faaf11a59a"
