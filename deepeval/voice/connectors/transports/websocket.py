@@ -158,6 +158,14 @@ class BaseWebSocketConnector(BaseVoiceConnector):
     def recv_sample_rate(self) -> int:
         return self._recv_rate
 
+    @property
+    def send_sample_rate(self) -> int:
+        return self._send_rate
+
+    def take_interruption(self) -> bool:
+        interrupted, self._interrupted = self._interrupted, False
+        return interrupted
+
     @abstractmethod
     async def _open_session(self) -> str: ...
 
