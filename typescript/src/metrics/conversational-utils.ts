@@ -176,3 +176,29 @@ export function getUnitInteractions(turns: Turn[]): Turn[][] {
   }
   return units;
 }
+
+/**
+ * Split a unit interaction into its user request and the turns after it.
+ *
+ * Assistant turns before the first user turn (for example a greeting when the
+ * assistant speaks first) are skipped. Returns the first contiguous block of
+ * user turns and every turn that follows that block (Python's
+ * `split_user_turns`).
+ *
+ * Expects one unit from `getUnitInteractions`, not a whole conversation.
+ * Returns `[[], []]` when there is no user turn.
+ */
+export function splitUserTurns(unitInteraction: Turn[]): [Turn[], Turn[]] {
+  let start = 0;
+  while (
+    start < unitInteraction.length &&
+    unitInteraction[start].role !== "user"
+  ) {
+    start++;
+  }
+  let end = start;
+  while (end < unitInteraction.length && unitInteraction[end].role === "user") {
+    end++;
+  }
+  return [unitInteraction.slice(start, end), unitInteraction.slice(end)];
+}
