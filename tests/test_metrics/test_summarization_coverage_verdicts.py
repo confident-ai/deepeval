@@ -79,13 +79,16 @@ def test_spelled_out_yes_counts_as_covered(answer, async_mode):
     assert metric.score == 1.0
 
 
-def test_summary_answered_no_is_not_covered():
-    metric, _ = _measure("Yes.", "No.")
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_summary_answered_no_is_not_covered(async_mode):
+    metric, _ = _measure("Yes.", "No.", async_mode)
     assert metric.score_breakdown["Coverage"] == 0.0
 
 
-def test_reason_lists_questions_the_summary_missed():
-    _, judge = _measure("Yes.", "No, it does not say.")
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("no_answer", ["No.", "No, it does not say."])
+def test_reason_lists_questions_the_summary_missed(no_answer, async_mode):
+    _, judge = _measure("Yes.", no_answer, async_mode)
     reason_prompt = judge.reason_prompts[-1]
     for question in QUESTIONS:
         assert question in reason_prompt
