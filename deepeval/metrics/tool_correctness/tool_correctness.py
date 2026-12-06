@@ -47,6 +47,59 @@ TOOL_SELECTION_LEVELS = [
 ]
 
 
+def _best_total_match_score(scores: List[List[float]]) -> float:
+    """Largest sum of match scores over one-to-one pairings of expected and called tools.
+
+    Hungarian algorithm on the score matrix padded to a square with zeros. Picking each
+    expected tool's best remaining call in turn depends on the order of the expected tools.
+    """
+    size = max([len(scores)] + [len(row) for row in scores])
+    if size == 0:
+        return 0.0
+    # Minimize the negated scores; padded cells pair a tool with nothing and score 0.
+    cost = [
+        [
+            -scores[i][j] if i < len(scores) and j < len(scores[i]) else 0.0
+            for j in range(size)
+        ]
+        for i in range(size)
+    ]
+    u, v = [0.0] * (size + 1), [0.0] * (size + 1)
+    row_of_col, way = [0] * (size + 1), [0] * (size + 1)
+    for i in range(1, size + 1):
+        row_of_col[0], j0 = i, 0
+        min_slack = [float("inf")] * (size + 1)
+        used = [False] * (size + 1)
+        while True:
+            used[j0] = True
+            i0, delta, j1 = row_of_col[j0], float("inf"), 0
+            for j in range(1, size + 1):
+                if not used[j]:
+                    slack = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                    if slack < min_slack[j]:
+                        min_slack[j], way[j] = slack, j0
+                    if min_slack[j] < delta:
+                        delta, j1 = min_slack[j], j
+            for j in range(size + 1):
+                if used[j]:
+                    u[row_of_col[j]] += delta
+                    v[j] -= delta
+                else:
+                    min_slack[j] -= delta
+            j0 = j1
+            if row_of_col[j0] == 0:
+                break
+        while j0:
+            j1 = way[j0]
+            row_of_col[j0] = row_of_col[j1]
+            j0 = j1
+    return sum(
+        -cost[row_of_col[j] - 1][j - 1]
+        for j in range(1, size + 1)
+        if row_of_col[j]
+    )
+
+
 class ToolCorrectnessMetric(BaseMetric):
 
     _required_params: List[SingleTurnParams] = [
@@ -592,27 +645,16 @@ class ToolCorrectnessMetric(BaseMetric):
 
     # Non exact matching score
     def _calculate_non_exact_match_score(self) -> float:
-        total_score = 0.0
-        used = set()
-        for expected_tool in self.expected_tools:
-            scores = [
-                (self._match_score(expected_tool, called_tool), index)
-                for index, called_tool in enumerate(self.tools_called)
-                if index not in used
+        if not self.expected_tools:
+            return 0.0 if self.tools_called else 1.0
+        scores = [
+            [
+                self._match_score(expected_tool, called_tool)
+                for called_tool in self.tools_called
             ]
-            best_score, best_index = max(scores, default=(0.0, None))
-            if best_score > 0:
-                total_score += best_score
-                used.add(best_index)
-        return (
-            1.0
-            if not self.expected_tools and not self.tools_called
-            else (
-                0.0
-                if not self.expected_tools
-                else total_score / len(self.expected_tools)
-            )
-        )
+            for expected_tool in self.expected_tools
+        ]
+        return _best_total_match_score(scores) / len(self.expected_tools)
 
     # Consider ordering score
     def _compute_weighted_lcs(self) -> Tuple[List[ToolCall], float]:
