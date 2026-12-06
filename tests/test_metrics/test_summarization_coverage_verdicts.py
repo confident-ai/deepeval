@@ -18,11 +18,22 @@ QUESTIONS = [
 ]
 
 
-class ScriptedJudge(DeepEvalBaseLLM):
-    """Answers every coverage question with fixed strings."""
+def _per_question(answers):
+    """One answer for every question, or a list with one answer per question."""
+    if isinstance(answers, str):
+        return [answers] * len(QUESTIONS)
+    assert len(answers) == len(QUESTIONS)
+    return list(answers)
 
-    def __init__(self, original_answer, summary_answer):
-        self.answers = [original_answer, summary_answer]
+
+class ScriptedJudge(DeepEvalBaseLLM):
+    """Answers the coverage questions with fixed strings."""
+
+    def __init__(self, original_answers, summary_answers):
+        self.answers = [
+            _per_question(original_answers),
+            _per_question(summary_answers),
+        ]
         self.reason_prompts = []
 
     def load_model(self):
@@ -35,8 +46,7 @@ class ScriptedJudge(DeepEvalBaseLLM):
         fields = schema.model_fields if schema else {}
         if schema is not None and schema.__name__ == "Answers":
             # First call answers from the original text, second from the summary.
-            answer = self.answers.pop(0)
-            return schema(answers=[answer] * len(QUESTIONS))
+            return schema(answers=self.answers.pop(0))
         if "verdicts" in fields:
             return schema(verdicts=[{"verdict": "yes", "reason": "ok"}] * 3)
         if "claims" in fields:
@@ -89,6 +99,43 @@ def test_summary_answered_no_is_not_covered(async_mode):
 @pytest.mark.parametrize("no_answer", ["No.", "No, it does not say."])
 def test_reason_lists_questions_the_summary_missed(no_answer, async_mode):
     _, judge = _measure("Yes.", no_answer, async_mode)
+    reason_prompt = judge.reason_prompts[-1]
+    for question in QUESTIONS:
+        assert question in reason_prompt
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_mixed_answers_give_the_covered_fraction(async_mode):
+    metric, _ = _measure("Yes.", ["Yes.", "No.", "no"], async_mode)
+    assert metric.score_breakdown["Coverage"] == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_original_no_is_left_out_of_the_denominator(async_mode):
+    # Only the two questions the original answers "yes" count; one is covered.
+    metric, _ = _measure(
+        ["Yes.", "No.", "Yes."], ["Yes.", "Yes.", "No."], async_mode
+    )
+    assert metric.score_breakdown["Coverage"] == pytest.approx(1 / 2)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_reason_lists_only_the_missed_questions(async_mode):
+    _, judge = _measure("Yes.", ["Yes.", "No.", "Yes, it is."], async_mode)
+    reason_prompt = judge.reason_prompts[-1]
+    assert QUESTIONS[1] in reason_prompt
+    assert QUESTIONS[0] not in reason_prompt
+    assert QUESTIONS[2] not in reason_prompt
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("answer", ["Not mentioned", "N/A", "idk", "Unknown"])
+def test_non_yes_no_summary_answer_is_missed_in_score_and_reason(
+    answer, async_mode
+):
+    # The score already treats these as not covered; the reason must agree.
+    metric, judge = _measure("Yes.", answer, async_mode)
+    assert metric.score_breakdown["Coverage"] == 0.0
     reason_prompt = judge.reason_prompts[-1]
     for question in QUESTIONS:
         assert question in reason_prompt
