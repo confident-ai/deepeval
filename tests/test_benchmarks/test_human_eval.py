@@ -95,3 +95,10 @@ def _correct_samples(task, prompt, test, sample):
 )
 def test_human_eval_runs_the_unit_tests(task, prompt, test, sample, expected):
     assert _correct_samples(task, prompt, test, sample) == expected
+
+
+def test_human_eval_fails_a_sample_that_never_returns():
+    sample = "def add(x: int, y: int):\n    while True:\n        pass\n"
+    assert (
+        _correct_samples(HumanEvalTask.ADD, ADD_PROMPT, ADD_TEST, sample) == 0
+    )

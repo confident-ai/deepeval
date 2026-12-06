@@ -1,3 +1,4 @@
+import multiprocessing
 from typing import List, Optional, Dict
 
 from deepeval.dataset import Golden
@@ -100,6 +101,32 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
         return local_vars
     except Exception as e:
         raise e
+
+
+def _run_sample(code_str, started, passed):
+    started.set()
+    try:
+        secure_exec(code_str)
+        passed.value = 1
+    except BaseException:
+        pass
+
+
+def passes_check(code_str: str, timeout: float = 3.0) -> bool:
+    """Run a completion and its tests in a subprocess with a time limit."""
+    started = multiprocessing.Event()
+    passed = multiprocessing.Value("b", 0)
+    process = multiprocessing.Process(
+        target=_run_sample, args=(code_str, started, passed)
+    )
+    process.start()
+    while not started.wait(0.1) and process.is_alive():
+        pass
+    process.join(timeout)
+    if process.is_alive():
+        process.kill()
+        process.join()
+    return bool(passed.value)
 
 
 class HumanEval(DeepEvalBaseBenchmark):
@@ -220,17 +247,12 @@ class HumanEval(DeepEvalBaseBenchmark):
             )
             c = 0
             for function in functions:
-                try:
-                    full_code = (
-                        f"{function}\n{golden.expected_output}\n"
-                        f"check({task.value})"
-                    )
-                    secure_exec(full_code)
+                full_code = (
+                    f"{function}\n{golden.expected_output}\n"
+                    f"check({task.value})"
+                )
+                if passes_check(full_code):
                     c += 1
-                except AssertionError:
-                    pass
-                except Exception:
-                    pass
             self.c[task.value] = c
             self.functions[task.value] = functions
 
