@@ -138,6 +138,9 @@ class _TraceState:
     # chose each, so a better candidate may still replace them.
     derived: Dict[str, Tuple[float, Any]] = field(default_factory=dict)
     derived_tool_calls: Optional[List[ToolCall]] = None
+    # Each collected span's place in the order spans ended, to break ties
+    # between spans that end at the same time.
+    end_order: Dict[str, int] = field(default_factory=dict)
 
 
 class DeepEvalSpanBridge(SpanProcessor):
@@ -522,6 +525,7 @@ def _attach(trace: Trace, state: _TraceState, span: BaseSpan) -> None:
     else:
         trace_manager.add_span_to_trace(span)
     state.spans[span.uuid] = span
+    state.end_order[span.uuid] = len(state.end_order)
 
 
 def _fill_unset(
@@ -598,8 +602,6 @@ def _content_of(
     """The earliest input, narrowed to the latest user message, and the
     latest-ending output among ``spans``. Of spans that end at the same time,
     the one that ended last gives the output."""
-    # ``state.spans`` is in the order spans ended.
-    ended = {uuid: order for order, uuid in enumerate(state.spans)}
     with_input = [span for span in spans if span.input is not None]
     with_output = [span for span in spans if span.output is not None]
     return (
@@ -613,7 +615,10 @@ def _content_of(
         (
             max(
                 with_output,
-                key=lambda span: (span.end_time, ended.get(span.uuid, -1)),
+                key=lambda span: (
+                    span.end_time,
+                    state.end_order.get(span.uuid, -1),
+                ),
             ).output
             if with_output
             else None
