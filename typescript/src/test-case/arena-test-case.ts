@@ -1,7 +1,7 @@
 import { LLMTestCase } from "@/test-case/llm-test-case";
 import type { Hyperparameters } from "@/evaluate/hyperparameters";
 
-// Mirrors deepeval/test_case/arena_test_case.py.
+// Mirrors bencheval/test_case/arena_test_case.py.
 
 export class Contestant {
   name: string;

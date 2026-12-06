@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from deepeval.dataset.golden import ConversationalGolden, Golden
-from deepeval.optimizer.algorithms import SIMBA
-from deepeval.optimizer.types import (
+from bencheval.dataset.golden import ConversationalGolden, Golden
+from bencheval.optimizer.algorithms import SIMBA
+from bencheval.optimizer.types import (
     IterationLogEntry,
     OptimizationReport,
     PromptConfigSnapshot,
     SimbaTraceRecord,
 )
-from deepeval.prompt.prompt import Prompt
-from deepeval.test_case import Turn
+from bencheval.prompt.prompt import Prompt
+from bencheval.test_case import Turn
 
 
 def _goldens(n: int = 3) -> list[Golden]:

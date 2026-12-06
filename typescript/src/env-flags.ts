@@ -1,15 +1,15 @@
-// Readers for the env vars `deepeval test run` sets for its workers. Kept
+// Readers for the env vars `bencheval test run` sets for its workers. Kept
 // dependency-free so metrics and the evaluate pipeline can both use it without
 // import cycles.
 
 import { parseBool } from "@/config/utils";
 import {
-  DEEPEVAL_DISPLAY,
-  DEEPEVAL_MAX_CONCURRENT,
-  DEEPEVAL_VERBOSE_MODE,
-  ENABLE_DEEPEVAL_CACHE,
-  IGNORE_DEEPEVAL_ERRORS,
-  SKIP_DEEPEVAL_MISSING_PARAMS,
+  BENCHEVAL_DISPLAY,
+  BENCHEVAL_MAX_CONCURRENT,
+  BENCHEVAL_VERBOSE_MODE,
+  ENABLE_BENCHEVAL_CACHE,
+  IGNORE_BENCHEVAL_ERRORS,
+  SKIP_BENCHEVAL_MISSING_PARAMS,
 } from "@/constants";
 
 export function envBool(name: string): boolean | undefined {
@@ -27,28 +27,28 @@ export function envNumber(name: string): number | undefined {
 export type TestRunDisplay = "all" | "passing" | "failing";
 
 export function getDisplay(): TestRunDisplay {
-  const raw = (process.env[DEEPEVAL_DISPLAY] || "").trim().toLowerCase();
+  const raw = (process.env[BENCHEVAL_DISPLAY] || "").trim().toLowerCase();
   return raw === "passing" || raw === "failing" ? raw : "all";
 }
 
 export function isVerboseMode(): boolean {
-  return envBool(DEEPEVAL_VERBOSE_MODE) ?? false;
+  return envBool(BENCHEVAL_VERBOSE_MODE) ?? false;
 }
 
 export function shouldIgnoreErrors(): boolean {
-  return envBool(IGNORE_DEEPEVAL_ERRORS) ?? false;
+  return envBool(IGNORE_BENCHEVAL_ERRORS) ?? false;
 }
 
 export function shouldSkipOnMissingParams(): boolean {
-  return envBool(SKIP_DEEPEVAL_MISSING_PARAMS) ?? false;
+  return envBool(SKIP_BENCHEVAL_MISSING_PARAMS) ?? false;
 }
 
 export function shouldUseCache(): boolean {
-  return envBool(ENABLE_DEEPEVAL_CACHE) ?? false;
+  return envBool(ENABLE_BENCHEVAL_CACHE) ?? false;
 }
 
 export function getMaxConcurrent(): number {
-  const value = envNumber(DEEPEVAL_MAX_CONCURRENT);
+  const value = envNumber(BENCHEVAL_MAX_CONCURRENT);
   return value && value > 0 ? Math.floor(value) : 100;
 }
 

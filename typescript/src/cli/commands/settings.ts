@@ -20,7 +20,7 @@ import {
 import {
   MODE_EXPERIMENTAL,
   MODE_STABLE,
-  normalizeDeepEvalMode,
+  normalizeBenchEvalMode,
 } from "@/config/mode";
 import {
   EvalMode,
@@ -47,11 +47,11 @@ const REGION_FLAGS: Record<Region, string> = {
 /** Keys `set-debug` / `unset-debug` own. */
 const DEBUG_SETTINGS: SettingName[] = [
   "LOG_LEVEL",
-  "DEEPEVAL_VERBOSE_MODE",
-  "DEEPEVAL_LOG_STACK_TRACES",
-  "DEEPEVAL_RETRY_BEFORE_LOG_LEVEL",
-  "DEEPEVAL_RETRY_AFTER_LOG_LEVEL",
-  "DEEPEVAL_GRPC_LOGGING",
+  "BENCHEVAL_VERBOSE_MODE",
+  "BENCHEVAL_LOG_STACK_TRACES",
+  "BENCHEVAL_RETRY_BEFORE_LOG_LEVEL",
+  "BENCHEVAL_RETRY_AFTER_LOG_LEVEL",
+  "BENCHEVAL_GRPC_LOGGING",
   "GRPC_VERBOSITY",
   "GRPC_TRACE",
   "CONFIDENT_TRACE_VERBOSE",
@@ -89,7 +89,7 @@ export function registerSettingsCommands(program: Command): void {
   program
     .command("settings")
     .description(
-      "Set or unset any DeepEval setting, with type validation. Supports " +
+      "Set or unset any BenchEval setting, with type validation. Supports " +
         "partial, case-insensitive matching for --unset and --list.",
     )
     .argument(
@@ -206,7 +206,7 @@ export function registerSettingsCommands(program: Command): void {
   program
     .command("set-local-store")
     .description(
-      "Choose the local backend for test runs (sets DEEPEVAL_LOCAL_STORE).",
+      "Choose the local backend for test runs (sets BENCHEVAL_LOCAL_STORE).",
     )
     .argument(
       "<backend>",
@@ -228,7 +228,7 @@ export function registerSettingsCommands(program: Command): void {
       const save = normalizeSave(options.save);
       const result = editSettings(
         (draft) => {
-          draft.DEEPEVAL_LOCAL_STORE = mode;
+          draft.BENCHEVAL_LOCAL_STORE = mode;
         },
         { save },
       );
@@ -239,15 +239,15 @@ export function registerSettingsCommands(program: Command): void {
         quiet: options.quiet,
         successMessage:
           mode === LOCAL_STORE_SQLITE
-            ? "💾 Test runs will now be saved to deepeval.db (SQLite). " +
-              "Run `npx deepeval inspect --list` to browse them."
+            ? "💾 Test runs will now be saved to bencheval.db (SQLite). " +
+              "Run `npx bencheval inspect --list` to browse them."
             : "📄 Test runs will now be saved as JSON files (the default).",
       });
     });
 
   program
     .command("set-mode")
-    .description("Choose the deepeval feature channel (sets DEEPEVAL_MODE).")
+    .description("Choose the bencheval feature channel (sets BENCHEVAL_MODE).")
     .argument(
       "<mode>",
       `Feature channel: ${MODE_STABLE} (default) or ${MODE_EXPERIMENTAL} (opt into the latest features, which may not be stable yet).`,
@@ -255,7 +255,7 @@ export function registerSettingsCommands(program: Command): void {
     .option("-s, --save [target]", SAVE_OPTION_HELP)
     .option("-q, --quiet", QUIET_OPTION_HELP)
     .action((mode: string, options) => {
-      const normalized = normalizeDeepEvalMode(mode);
+      const normalized = normalizeBenchEvalMode(mode);
       if (normalized === undefined) {
         badParameter(`Mode must be ${MODE_STABLE} or ${MODE_EXPERIMENTAL}.`);
       }
@@ -263,7 +263,7 @@ export function registerSettingsCommands(program: Command): void {
       const save = normalizeSave(options.save);
       const result = editSettings(
         (draft) => {
-          draft.DEEPEVAL_MODE = normalized;
+          draft.BENCHEVAL_MODE = normalized;
         },
         { save },
       );
@@ -276,7 +276,7 @@ export function registerSettingsCommands(program: Command): void {
           normalized === MODE_EXPERIMENTAL
             ? "🧪 You're now on the experimental channel. Features behind it " +
               "may change or break between releases; run " +
-              "`npx deepeval set-mode stable` to opt out."
+              "`npx bencheval set-mode stable` to opt out."
             : "✅ You're now on the stable channel (the default).",
       });
     });
@@ -284,7 +284,7 @@ export function registerSettingsCommands(program: Command): void {
   program
     .command("set-eval-mode")
     .description(
-      "Choose who decides in LLM-as-a-judge metrics (sets DEEPEVAL_EVAL_MODE).",
+      "Choose who decides in LLM-as-a-judge metrics (sets BENCHEVAL_EVAL_MODE).",
     )
     .argument(
       "<mode>",
@@ -307,7 +307,7 @@ export function registerSettingsCommands(program: Command): void {
       const save = normalizeSave(options.save);
       const result = editSettings(
         (draft) => {
-          draft.DEEPEVAL_EVAL_MODE = normalized;
+          draft.BENCHEVAL_EVAL_MODE = normalized;
         },
         { save },
       );
@@ -318,14 +318,14 @@ export function registerSettingsCommands(program: Command): void {
             "entirely by your System One model (Jev) in one request, with no " +
             "LLM and no fallback (DAG metrics run as `hybrid`, since their " +
             "task nodes need the LLM). Make sure TYPESAFE_API_KEY is set " +
-            "(`npx deepeval set-typesafe`); run `npx deepeval set-eval-mode " +
+            "(`npx bencheval set-typesafe`); run `npx bencheval set-eval-mode " +
             "llm` to switch back."
           : normalized === EvalMode.HYBRID
             ? "🧪 Eval mode is now `hybrid`: the LLM extracts and explains, " +
               "your System One model (Jev) takes the decision points, and the " +
               "LLM covers any decision whose Jev call fails. Make sure " +
-              "TYPESAFE_API_KEY is set (`npx deepeval set-typesafe`); run " +
-              "`npx deepeval set-eval-mode llm` to switch back."
+              "TYPESAFE_API_KEY is set (`npx bencheval set-typesafe`); run " +
+              "`npx bencheval set-eval-mode llm` to switch back."
             : "✅ Eval mode is now `llm` (the default): the LLM runs every " +
               "metric end to end.";
 
@@ -342,8 +342,8 @@ export function registerSettingsCommands(program: Command): void {
       "--log-level <level>",
       "Global LOG_LEVEL (DEBUG|INFO|WARNING|ERROR|CRITICAL|NOTSET).",
     )
-    .option("--verbose", "Turn on DEEPEVAL_VERBOSE_MODE.")
-    .option("--no-verbose", "Turn off DEEPEVAL_VERBOSE_MODE.")
+    .option("--verbose", "Turn on BENCHEVAL_VERBOSE_MODE.")
+    .option("--no-verbose", "Turn off BENCHEVAL_VERBOSE_MODE.")
     .option("--log-stack-traces", "Include stack traces in logged errors.")
     .option("--no-log-stack-traces", "Omit stack traces from logged errors.")
     .option("--retry-before-level <level>", "Log level before a retry attempt.")
@@ -379,27 +379,27 @@ export function registerSettingsCommands(program: Command): void {
           assign(draft, "LOG_LEVEL", options.logLevel);
           assign(
             draft,
-            "DEEPEVAL_VERBOSE_MODE",
+            "BENCHEVAL_VERBOSE_MODE",
             explicitBoolean(options, "verbose"),
           );
           assign(
             draft,
-            "DEEPEVAL_LOG_STACK_TRACES",
+            "BENCHEVAL_LOG_STACK_TRACES",
             explicitBoolean(options, "logStackTraces"),
           );
           assign(
             draft,
-            "DEEPEVAL_RETRY_BEFORE_LOG_LEVEL",
+            "BENCHEVAL_RETRY_BEFORE_LOG_LEVEL",
             options.retryBeforeLevel,
           );
           assign(
             draft,
-            "DEEPEVAL_RETRY_AFTER_LOG_LEVEL",
+            "BENCHEVAL_RETRY_AFTER_LOG_LEVEL",
             options.retryAfterLevel,
           );
           assign(
             draft,
-            "DEEPEVAL_GRPC_LOGGING",
+            "BENCHEVAL_GRPC_LOGGING",
             explicitBoolean(options, "grpc"),
           );
           assign(draft, "GRPC_VERBOSITY", options.grpcVerbosity);

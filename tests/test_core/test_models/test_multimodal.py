@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from deepeval.config.settings import get_settings
-from deepeval.errors import DeepEvalError
-from deepeval.models.llms import (
+from bencheval.config.settings import get_settings
+from bencheval.errors import BenchEvalError
+from bencheval.models.llms import (
     AnthropicModel,
     DeepSeekModel,
     GeminiModel,
@@ -16,7 +16,7 @@ from deepeval.models.llms import (
     OpenAIModel,
     OpenRouterModel,
 )
-from deepeval.models.llms.multimodal import (
+from bencheval.models.llms.multimodal import (
     audio_base64,
     audio_format,
     decode_image,
@@ -25,7 +25,7 @@ from deepeval.models.llms.multimodal import (
     reject_audio,
     to_openai_content,
 )
-from deepeval.test_case import Audio, MLLMImage
+from bencheval.test_case import Audio, MLLMImage
 
 IMAGE_BYTES = b"\x89PNG-bytes"
 IMAGE_B64 = base64.b64encode(IMAGE_BYTES).decode()
@@ -150,7 +150,7 @@ def test_decode_image_returns_raw_bytes():
     assert decode_image(image) == IMAGE_BYTES
 
 
-@pytest.mark.parametrize("error_cls", [ValueError, DeepEvalError])
+@pytest.mark.parametrize("error_cls", [ValueError, BenchEvalError])
 def test_decode_image_raises_given_error_on_invalid_base64(error_cls):
     image = MLLMImage(dataBase64="not base64!!", mimeType="image/png")
 
@@ -223,7 +223,7 @@ def test_reject_audio_allows_calls_without_audio(audio):
 
 
 def test_reject_audio_raises_when_audio_is_given():
-    with pytest.raises(DeepEvalError, match="SomeModel doesn't accept audio"):
+    with pytest.raises(BenchEvalError, match="SomeModel doesn't accept audio"):
         reject_audio([wav_clip()], "SomeModel")
 
 
@@ -264,7 +264,7 @@ def test_gemini_sends_audio_as_an_inline_part():
     ids=["anthropic", "ollama", "deepseek", "grok", "kimi"],
 )
 def test_providers_without_audio_input_reject_audio(send_audio):
-    with pytest.raises(DeepEvalError, match="doesn't accept audio input"):
+    with pytest.raises(BenchEvalError, match="doesn't accept audio input"):
         send_audio([wav_clip()])
 
 
@@ -305,7 +305,7 @@ def test_models_report_audio_support(make_model, supports, requires):
 def test_audio_only_openai_model_rejects_text_only_prompts():
     model = OpenAIModel(model="gpt-audio", api_key="k")
 
-    with pytest.raises(DeepEvalError, match="only accepts requests that"):
+    with pytest.raises(BenchEvalError, match="only accepts requests that"):
         model._prompt_content("Rate the reply.")
     assert model._prompt_content("Rate the reply.", [wav_clip()])[1] == {
         "type": "input_audio",

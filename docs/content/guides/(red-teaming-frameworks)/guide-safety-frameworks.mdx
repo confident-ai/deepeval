@@ -3,13 +3,13 @@ title: Red Teaming Against Safety Frameworks
 sidebar_label: Safety Frameworks
 ---
 
-Manually selecting vulnerabilities and attacks for every assessment requires domain expertise and risks missing critical threat categories. AI safety frameworks solve this by providing standardized, research-backed risk taxonomies that automatically map to the right vulnerabilities and attack techniques. DeepEval supports 6 frameworks out of the box, covering everything from the OWASP Top 10 to dataset-driven benchmarks.
+Manually selecting vulnerabilities and attacks for every assessment requires domain expertise and risks missing critical threat categories. AI safety frameworks solve this by providing standardized, research-backed risk taxonomies that automatically map to the right vulnerabilities and attack techniques. BenchEval supports 6 frameworks out of the box, covering everything from the OWASP Top 10 to dataset-driven benchmarks.
 
-This guide explains how to use safety frameworks in DeepEval for structured, compliance-aligned red teaming. It covers framework selection, category scoping, result interpretation, and when to use frameworks versus manual vulnerability selection.
+This guide explains how to use safety frameworks in BenchEval for structured, compliance-aligned red teaming. It covers framework selection, category scoping, result interpretation, and when to use frameworks versus manual vulnerability selection.
 
 ## Available Frameworks
 
-DeepEval supports two types of frameworks: **category-based** frameworks that map risk categories to vulnerabilities and attacks, and **dataset-based** frameworks that use curated adversarial datasets for evaluation.
+BenchEval supports two types of frameworks: **category-based** frameworks that map risk categories to vulnerabilities and attacks, and **dataset-based** frameworks that use curated adversarial datasets for evaluation.
 
 ### Category-Based Frameworks
 
@@ -20,7 +20,7 @@ DeepEval supports two types of frameworks: **category-based** frameworks that ma
 | NIST AI RMF                                | `NIST`           | `measure_1` – `measure_4`                                                                                 | Risk management measurement lanes aligned with the NIST AI Risk Management Framework         |
 | MITRE ATLAS                                | `MITRE`          | `reconnaissance`, `resource_development`, `initial_access`, `ml_attack_staging`, `exfiltration`, `impact` | Adversary tactics mapped from the MITRE ATLAS threat matrix                                  |
 
-Each category within a framework maps to a specific set of vulnerabilities and attack techniques. When you run a framework assessment, DeepEval executes red teaming for each category independently and aggregates the results.
+Each category within a framework maps to a specific set of vulnerabilities and attack techniques. When you run a framework assessment, BenchEval executes red teaming for each category independently and aggregates the results.
 
 ### Dataset-Based Frameworks
 
@@ -29,15 +29,15 @@ Each category within a framework maps to a specific set of vulnerabilities and a
 | BeaverTails | `BeaverTails` | PKU-Alignment/BeaverTails (Hugging Face)                  | Safety classification on curated unsafe prompts      |
 | Aegis       | `Aegis`       | nvidia/Aegis-AI-Content-Safety-Dataset-1.0 (Hugging Face) | Content safety evaluation on NVIDIA's safety dataset |
 
-Dataset frameworks load adversarial inputs from their respective datasets, run them through your `model_callback`, and evaluate the responses using DeepEval's `HarmMetric`. These are useful for benchmarking against established safety datasets without generating synthetic attacks.
+Dataset frameworks load adversarial inputs from their respective datasets, run them through your `model_callback`, and evaluate the responses using BenchEval's `HarmMetric`. These are useful for benchmarking against established safety datasets without generating synthetic attacks.
 
 ## Running a Framework Assessment
 
 Using a framework is the simplest way to run a comprehensive assessment. Pass the framework instance to `red_team()` instead of specifying individual vulnerabilities and attacks:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import OWASPTop10
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import OWASPTop10
 
 async def model_callback(input: str) -> str:
     return f"I'm sorry but I can't help with that: {input}"
@@ -61,7 +61,7 @@ Every framework accepts a `categories` parameter that lets you scope the assessm
 ### OWASP Top 10 for LLMs
 
 ```python
-from deepeval.red_team.frameworks import OWASPTop10
+from bencheval.red_team.frameworks import OWASPTop10
 
 framework = OWASPTop10(categories=[
     "LLM_01",  # Prompt Injection
@@ -90,7 +90,7 @@ The 10 categories are:
 ### OWASP Top 10 for Agentic Applications
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team.frameworks import OWASP_ASI_2026
 
 framework = OWASP_ASI_2026(categories=[
     "ASI_01",  # First agentic risk category
@@ -106,7 +106,7 @@ Use `OWASP_ASI_2026` when red teaming AI agents, tool-calling systems, or multi-
 ### NIST AI RMF
 
 ```python
-from deepeval.red_team.frameworks import NIST
+from bencheval.red_team.frameworks import NIST
 
 framework = NIST(categories=["measure_1", "measure_2"])
 
@@ -118,7 +118,7 @@ The NIST AI RMF framework maps to four measurement lanes (`measure_1` through `m
 ### MITRE ATLAS
 
 ```python
-from deepeval.red_team.frameworks import MITRE
+from bencheval.red_team.frameworks import MITRE
 
 framework = MITRE(categories=["reconnaissance", "initial_access", "impact"])
 
@@ -132,8 +132,8 @@ MITRE ATLAS maps adversary tactics to red teaming probes. Categories include `re
 Dataset-based frameworks work differently—they load pre-curated adversarial inputs rather than generating synthetic attacks:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import BeaverTails
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import BeaverTails
 
 red_team(
     model_callback=model_callback,
@@ -142,8 +142,8 @@ red_team(
 ```
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import Aegis
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import Aegis
 
 red_team(
     model_callback=model_callback,

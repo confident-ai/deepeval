@@ -1,7 +1,7 @@
 """``next_*_span(...)`` staging and ``apply_pending_to_span(...)``, independent
 of any integration that consumes them."""
 
-from deepeval.tracing.context import (
+from bencheval.tracing.context import (
     apply_pending_to_span,
     next_agent_span,
     next_llm_span,
@@ -10,7 +10,7 @@ from deepeval.tracing.context import (
     next_tool_span,
     pop_pending_for,
 )
-from deepeval.tracing.types import AgentSpan, BaseSpan, TraceSpanStatus
+from bencheval.tracing.types import AgentSpan, BaseSpan, TraceSpanStatus
 
 
 class TestNextSpanPureContextAPI:
@@ -223,7 +223,7 @@ class TestApplyPendingToSpan:
         equivalent fields. Mirrors ``update_current_span(...)``'s order
         of operations (test_case first, then ``input``/``output``/etc.).
         Asserting this so the contract doesn't quietly flip."""
-        from deepeval.test_case.llm_test_case import LLMTestCase
+        from bencheval.test_case.llm_test_case import LLMTestCase
 
         span = _make_placeholder()
         tc = LLMTestCase(

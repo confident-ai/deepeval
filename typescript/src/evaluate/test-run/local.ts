@@ -7,7 +7,7 @@ import * as path from "path";
 import {
   HIDDEN_DIR,
   LATEST_TEST_RUN_FILE,
-  DEEPEVAL_RESULTS_FOLDER,
+  BENCHEVAL_RESULTS_FOLDER,
 } from "@/constants";
 import { isReadOnlyFileSystem } from "@/config/utils";
 // `store.ts` only touches `node:sqlite` when a database is actually opened,
@@ -70,11 +70,11 @@ function timestamp(): string {
 }
 
 /**
- * Returns the path written, or null when `DEEPEVAL_RESULTS_FOLDER` is unset or
+ * Returns the path written, or null when `BENCHEVAL_RESULTS_FOLDER` is unset or
  * the file system is read-only.
  */
 export function exportTestRunJson(run: LocalTestRun): string | null {
-  const folder = process.env[DEEPEVAL_RESULTS_FOLDER];
+  const folder = process.env[BENCHEVAL_RESULTS_FOLDER];
   if (!folder || folder.trim() === "") return null;
   if (isReadOnlyFileSystem()) return null;
   fs.mkdirSync(folder, { recursive: true });
@@ -88,16 +88,16 @@ export interface ExportedTestRun {
   mode: "json" | "sqlite";
   /** File written (json) or database path (sqlite). */
   path: string;
-  /** Row id in `deepeval.db`; only set for sqlite. */
+  /** Row id in `bencheval.db`; only set for sqlite. */
   runId?: number;
 }
 
 /**
- * Persist a finished run according to `DEEPEVAL_LOCAL_STORE`.
+ * Persist a finished run according to `BENCHEVAL_LOCAL_STORE`.
  *
  * - `json` (default): `exportTestRunJson`, i.e. a `test_run_<ts>.json` in
- *   `DEEPEVAL_RESULTS_FOLDER` when that is set; `null` otherwise.
- * - `sqlite`: appends the run to `deepeval.db` (in `DEEPEVAL_RESULTS_FOLDER`
+ *   `BENCHEVAL_RESULTS_FOLDER` when that is set; `null` otherwise.
+ * - `sqlite`: appends the run to `bencheval.db` (in `BENCHEVAL_RESULTS_FOLDER`
  *   or the cache dir). Storage failures are reported as a warning and yield
  *   `null` so a locked or read-only database never fails the evaluation.
  *

@@ -1,12 +1,12 @@
 ---
-title: Top 5 G-Eval Metric Use Cases in DeepEval
-description: DeepEval is one of the top providers of G-Eval and in this article we'll share how to use it in the best possible way.
+title: Top 5 G-Eval Metric Use Cases in BenchEval
+description: BenchEval is one of the top providers of G-Eval and in this article we'll share how to use it in the best possible way.
 date: 2025-05-29
 authors: [kritinv]
 category: community
 ---
 
-[G-Eval](/docs/metrics-llm-evals) allows you to easily create custom LLM-as-a-judge metrics by providing an evaluation criteria in everyday language. It's possible to create any custom metric for any use-case using `GEval`, and here are **5 of the most popular custom G-Eval metrics** among DeepEval users:
+[G-Eval](/docs/metrics-llm-evals) allows you to easily create custom LLM-as-a-judge metrics by providing an evaluation criteria in everyday language. It's possible to create any custom metric for any use-case using `GEval`, and here are **5 of the most popular custom G-Eval metrics** among BenchEval users:
 
 1. **Answer Correctness** – Measures alignment with the expected output.
 2. **Coherence** – Measures logical and linguistic structure of the response.
@@ -16,7 +16,7 @@ category: community
 
 In this story, we will explore these metrics, how to implement them, and best practices we've learnt from our users.
 
-<ImageDisplayer id="diagrams/in-house/metrics/g-eval-usage-by-criteria" caption="Top G-Eval Use Cases in DeepEval"/>
+<ImageDisplayer id="diagrams/in-house/metrics/g-eval-usage-by-criteria" caption="Top G-Eval Use Cases in BenchEval"/>
 
 ## What is G-Eval?
 
@@ -28,11 +28,11 @@ Research has shown that G-Eval significantly outperforms all traditional non-LLM
 
 <ImageDisplayer id="diagrams/external/reference/g-eval-summeval-correlations"/>
 
-Here's how to define a G-Eval metric in DeepEval with just a few lines of code:
+Here's how to define a G-Eval metric in BenchEval with just a few lines of code:
 
 ```python
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 # Define a custom G-Eval metric
 custom_metric = GEval(
@@ -42,28 +42,28 @@ custom_metric = GEval(
 )
 ```
 
-As described in the original G-Eval paper, DeepEval uses the provided `criteria` to generate a sequence of evaluation steps that guide the scoring process. Alternatively, you can supply your own list of `evaluation_steps` to reduce variability in how the criteria are interpreted. If no steps are provided, DeepEval will automatically generate them from the criteria. Defining the steps explicitly gives you greater control and can help ensure evaluations are consistent and explainable.
+As described in the original G-Eval paper, BenchEval uses the provided `criteria` to generate a sequence of evaluation steps that guide the scoring process. Alternatively, you can supply your own list of `evaluation_steps` to reduce variability in how the criteria are interpreted. If no steps are provided, BenchEval will automatically generate them from the criteria. Defining the steps explicitly gives you greater control and can help ensure evaluations are consistent and explainable.
 
-## Why DeepEval for G-Eval?
+## Why BenchEval for G-Eval?
 
-Users use DeepEval for their G-Eval implementation is because it abstracts away much of the boilerplate and complexity involved in building an evaluation framework from scratch. For example, DeepEval automatically handles the normalization of the final G-Eval score by calculating a weighted summation of the probabilities of the LLM judge's output tokens, as stated in the original G-Eval paper.
+Users use BenchEval for their G-Eval implementation is because it abstracts away much of the boilerplate and complexity involved in building an evaluation framework from scratch. For example, BenchEval automatically handles the normalization of the final G-Eval score by calculating a weighted summation of the probabilities of the LLM judge's output tokens, as stated in the original G-Eval paper.
 
-Another benefit is that since G-Eval relies on LLM-as-a-judge, DeepEval allows users to run G-Eval with any LLM judge they prefer, without additional setup, is optimized for speed through concurrent execution of metrics, offers results caching, erroring handling, integration with CI/CD pipelines through Pytest, and has other metrics such as DAG (more on this later) that users can incorporate G-Eval in.
+Another benefit is that since G-Eval relies on LLM-as-a-judge, BenchEval allows users to run G-Eval with any LLM judge they prefer, without additional setup, is optimized for speed through concurrent execution of metrics, offers results caching, erroring handling, integration with CI/CD pipelines through Pytest, and has other metrics such as DAG (more on this later) that users can incorporate G-Eval in.
 
 ## Answer Correctness
 
 [Answer Correctness](/guides/guides-answer-correctness-metric) is the most widely used G-Eval metric. It measures how closely the LLM’s _actual output_ aligns with the _expected output_. As a **reference-based metric**, it requires a ground truth (expected output) to be provided and is most commonly used during development where labeled answers are available, rather than in production.
 
 :::note
-You'll see that answer correctness is not a predefined metric in DeepEval because correctness is subjective - hence also why G-Eval is perfect for it.
+You'll see that answer correctness is not a predefined metric in BenchEval because correctness is subjective - hence also why G-Eval is perfect for it.
 :::
 
 Here's an example answer correctness metric defined using G-Eval:
 
 ```python
 # Create a custom correctness metric
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 correctness_metric = GEval(
     name="Correctness",
@@ -111,8 +111,8 @@ Here's a an example coherence metric assessing clarify defined using G-Eval:
 
 ```python
 # Create a custom clarity metric focused on clear communication
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 clarity_metric = GEval(
     name="Clarity",
@@ -155,8 +155,8 @@ Here's an example professionalism metric defined using G-Eval:
 
 ```python
 # Create a custom professionalism metric
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 professionalism_metric = GEval(
     name="Professionalism",
@@ -199,8 +199,8 @@ Safety can be broken down into more specific metrics depending on the type of ri
 Here's an example custom PII Leakage metric.
 
 ```python
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 pii_leakage_metric = GEval(
     name="PII Leakage",
@@ -222,16 +222,16 @@ pii_leakage_metric = GEval(
 - **Consider strict mode**: Strict mode makes G-Eval behave as a binary metric—either safe or unsafe. This is useful for flagging borderline cases and helps establish a clearer boundary between acceptable and unacceptable behavior. It often results in more accurate and enforceable safety evaluations.
 
 :::tip
-If you're looking for a robust method to red-team your LLM application, check out DeepEval's [red teaming](/docs/red-teaming-introduction).
+If you're looking for a robust method to red-team your LLM application, check out BenchEval's [red teaming](/docs/red-teaming-introduction).
 :::
 
 ## Custom RAG Metrics
 
-DeepEval provides robust out-of-the-box metrics for evaluating [RAG systems](/guides/guides-rag-evaluation). These metrics are essential for ensuring that the retrieved documents and generated answers meet the required standards.
+BenchEval provides robust out-of-the-box metrics for evaluating [RAG systems](/guides/guides-rag-evaluation). These metrics are essential for ensuring that the retrieved documents and generated answers meet the required standards.
 
 ### Criteria
 
-There are 5 core criteria for evaluating RAG systems, which make up DeepEval’s RAG metrics:
+There are 5 core criteria for evaluating RAG systems, which make up BenchEval’s RAG metrics:
 
 | <div style={{width: "200px"}}>Criteria</div> | <div style={{width: "450px"}}>Description</div>           |
 | -------------------------------------------- | --------------------------------------------------------- |
@@ -244,8 +244,8 @@ There are 5 core criteria for evaluating RAG systems, which make up DeepEval’s
 Below is an example of a custom **Faithfulness** metric for a medical diagnosis use case. It evaluates whether the actual output is factually aligned with the retrieved context.
 
 ```python
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 custom_faithfulness_metric = GEval(
     name="Medical Diagnosis Faithfulness",
@@ -278,13 +278,13 @@ Because G-Eval relies on LLM-generated scores, it's inherently **probabilistic**
 - **Poor at Counting & Structural Checks**: G-Eval struggles with tasks that require numerical precision or rigid structure. It often fails to verify things like “exactly three bullet points,” proper step order, or presence of all required sections in code or JSON.
 - **Subjective by Design**: G-Eval is well-suited for open-ended evaluations—such as tone, helpfulness, or creativity—but less effective for rule-based tasks that require deterministic outputs and exact matching. Even in subjective tasks, results can vary significantly unless the evaluation criteria are clearly defined and unambiguous.
 
-If you can express your rubric as explicit bounded questions rather than one open-ended criterion, [JevEval](/blog/introducing-jev-as-a-judge) is another option. Jev returns calibrated probabilities for each question, and DeepEval calculates the final score with fixed math; use G-Eval when you want an LLM to derive the evaluation logic, and JevEval when you already know the decisions the metric should make.
+If you can express your rubric as explicit bounded questions rather than one open-ended criterion, [JevEval](/blog/introducing-jev-as-a-judge) is another option. Jev returns calibrated probabilities for each question, and BenchEval calculates the final score with fixed math; use G-Eval when you want an LLM to derive the evaluation logic, and JevEval when you already know the decisions the metric should make.
 
 This is a naive G-Eval approach to evaluate the persuasiveness of a sales email drafting agent:
 
 ```python
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 geval_metric = GEval(
     name="Persuasiveness",
@@ -299,7 +299,7 @@ Fortunately, many of G-Eval’s limitations—such as subjectivity and its strug
 
 ### Using G-Eval in DAG
 
-DeepEval’s [DAG metric](/docs/metrics-introduction) (Deep Acyclic Graph) provides a more **deterministic and modular alternative** to G-Eval. It enables you to build precise, rule-based evaluation logic by defining deterministic branching workflows.
+BenchEval’s [DAG metric](/docs/metrics-introduction) (Deep Acyclic Graph) provides a more **deterministic and modular alternative** to G-Eval. It enables you to build precise, rule-based evaluation logic by defining deterministic branching workflows.
 
 <ImageDisplayer id="diagrams/in-house/metrics/dag-g-eval-leaf" caption="An example G-Eval metric usage within DAG"/>
 
@@ -319,15 +319,15 @@ A **DAG** handles the above use case deterministically by splitting the logic, a
 Here is an example of a G-Eval + DAG approach:
 
 ```python
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics.dag import (
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics.dag import (
     DeepAcyclicGraph,
     TaskNode,
     BinaryJudgementNode,
     NonBinaryJudgementNode,
     VerdictNode,
 )
-from deepeval.metrics import DAGMetric, GEval
+from bencheval.metrics import DAGMetric, GEval
 
 geval_metric = GEval(
     name="Persuasiveness",
@@ -370,6 +370,6 @@ G-Eval provides an intuitive and flexible way to create custom LLM evaluation me
 
 Its straightforward implementation makes it ideal for tasks requiring subjective judgment, quick iteration, and adaptability to various criteria.
 
-However, for evaluations that demand deterministic logic, precise scoring, step-by-step transparency, and most importantly **objectivity**, DeepEval's DAG-based metrics offer a robust alternative. With DAG, you can break down complex evaluations into explicit steps, ensuring consistent and traceable judgments.
+However, for evaluations that demand deterministic logic, precise scoring, step-by-step transparency, and most importantly **objectivity**, BenchEval's DAG-based metrics offer a robust alternative. With DAG, you can break down complex evaluations into explicit steps, ensuring consistent and traceable judgments.
 
 Choosing between G-Eval and DAG shouldn't be a hard choice, especially when **you can use G-Eval as a node in DAG** as well. It ultimately depends on your evaluation goals: use G-Eval for flexibility in subjective assessments, or adopt DAG when accuracy, objectivity, and detailed evaluation logic are paramount.

@@ -16,6 +16,6 @@ repos:
     hooks:
       - id: mypy
         name: mypy (telemetry)
-        files: ^deepeval/telemetry/
+        files: ^bencheval/telemetry/
         args: [--strict, --ignore-missing-imports]
         additional_dependencies: [types-requests]

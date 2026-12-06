@@ -5,7 +5,7 @@ Async CrewAI Tests
 
 import os
 import pytest
-from deepeval.integrations.crewai import (
+from bencheval.integrations.crewai import (
     instrument_crewai,
     reset_crewai_instrumentation,
 )
@@ -13,13 +13,13 @@ from tests.test_integrations.utils import (
     assert_trace_json,
     generate_trace_json,
 )
-from deepeval.tracing.trace_context import LlmSpanContext
-from deepeval.prompt import Prompt
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.trace_test_manager import trace_testing_manager
-from deepeval.tracing import trace
-from deepeval.tracing.context import current_trace_context, current_span_context
+from bencheval.tracing.trace_context import LlmSpanContext
+from bencheval.prompt import Prompt
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing import trace
+from bencheval.tracing.context import current_trace_context, current_span_context
 
 # App imports
 from tests.test_integrations.test_crewai.apps.evals_app import get_evals_crew

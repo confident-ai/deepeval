@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden, EvaluationDataset
+from bencheval.dataset import ConversationalGolden, EvaluationDataset
 
 
 @pytest.mark.parametrize("file_type", ["json", "jsonl"])

@@ -1,9 +1,9 @@
 from pydantic import BaseModel
 
-from deepeval.models import DeepEvalBaseLLM
+from bencheval.models import BenchEvalBaseLLM
 
 
-class CustomModel(DeepEvalBaseLLM):
+class CustomModel(BenchEvalBaseLLM):
     def __init__(self):
         self.model = "CustomModel"
 

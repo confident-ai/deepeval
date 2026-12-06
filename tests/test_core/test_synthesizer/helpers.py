@@ -2,14 +2,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 # Patch initialize_model everywhere the synthesizer imports it
 INIT_MODEL_PATHS = [
-    "deepeval.synthesizer.synthesizer.initialize_model",
-    "deepeval.synthesizer.config.initialize_model",
+    "bencheval.synthesizer.synthesizer.initialize_model",
+    "bencheval.synthesizer.config.initialize_model",
 ]
 
 
 def make_synthesizer(**overrides):
     """Build a Synthesizer with a fake model, no real LLM calls."""
-    from deepeval.synthesizer.synthesizer import Synthesizer
+    from bencheval.synthesizer.synthesizer import Synthesizer
 
     fake_model = MagicMock()
     fake_model.get_model_name.return_value = "fake-model"

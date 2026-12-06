@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/multimodal_metrics/*/schema.py.
+// Mirrors bencheval/metrics/multimodal_metrics/*/schema.py.
 
 /** Per-image metrics (coherence/helpfulness/reference): a single 0–10 score. */
 export const ReasonScoreSchema = z.object({

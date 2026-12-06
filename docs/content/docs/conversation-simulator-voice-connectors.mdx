@@ -6,7 +6,7 @@ languages: [python]
 beta: true
 ---
 
-A connector is how `deepeval` reaches your voice agent. In [voice mode](/docs/conversation-simulator-voice-mode) it opens a live session, plays the simulated user's audio, captures the spoken reply, and times how long that reply took to start.
+A connector is how `bencheval` reaches your voice agent. In [voice mode](/docs/conversation-simulator-voice-mode) it opens a live session, plays the simulated user's audio, captures the spoken reply, and times how long that reply took to start.
 
 ## Why Agent Connectors?
 
@@ -34,9 +34,9 @@ Each connector needs only enough to find your agent — an id, a URL, or credent
 
 <include cwd>snippets/voice/connector-tabs.mdx</include>
 
-A connector is not a tracing callback: it joins the call from outside and owns the live session — auth, transport, teardown — while `deepeval` layers the turn-taking on top.
+A connector is not a tracing callback: it joins the call from outside and owns the live session — auth, transport, teardown — while `bencheval` layers the turn-taking on top.
 
-Here are the connectors available on `deepeval` so far:
+Here are the connectors available on `bencheval` so far:
 
 | Connector                | Transport  | Use it for                                                           |
 | ------------------------ | ---------- | -------------------------------------------------------------------- |
@@ -58,7 +58,7 @@ Provider not listed? If your agent exposes a raw-audio WebSocket, `WebSocketConn
 For custom agents that accept and emit raw audio over a WebSocket, `WebSocketConnector` lets you describe your agent's message shape — which JSON keys carry audio in and out, whether frames are binary, and what marks the end of a turn.
 
 ```python
-from deepeval.voice import VoiceConfig, WebSocketConnector
+from bencheval.voice import VoiceConfig, WebSocketConnector
 
 connector = WebSocketConnector(
     url="wss://your-agent.example.com/audio",
@@ -90,10 +90,10 @@ There are **ONE** mandatory and **TWELVE** optional parameters when creating a `
 
 ## Generic WebRTC
 
-For agents reached over a raw peer connection rather than a vendor SDK, `WebRTCConnector` negotiates its own connection with your signaling endpoint, publishes the simulated user's microphone, and listens to the agent's audio track. It only negotiates audio: an agent that also streams video keeps doing so, and `deepeval` never requests or publishes a video track.
+For agents reached over a raw peer connection rather than a vendor SDK, `WebRTCConnector` negotiates its own connection with your signaling endpoint, publishes the simulated user's microphone, and listens to the agent's audio track. It only negotiates audio: an agent that also streams video keeps doing so, and `bencheval` never requests or publishes a video track.
 
 ```python
-from deepeval.voice import VoiceConfig, WebRTCConnector
+from bencheval.voice import VoiceConfig, WebRTCConnector
 
 connector = WebRTCConnector(
     signaling_url="https://your-agent.example.com/offer",
@@ -120,13 +120,13 @@ There are **ONE** mandatory and **NINE** optional parameters when creating a `We
 
 The URL scheme picks the signaling contract:
 
-- `http://` or `https://`: `deepeval` POSTs its SDP offer with `Content-Type: application/sdp` and reads the answer from the response body, either the raw SDP or JSON with an `sdp` field (`{"type": "answer", "sdp": "..."}` or `{"answer": {"sdp": "..."}}`). This is what OpenAI Realtime, WHIP-style servers, and most custom backends expect.
-- `ws://` or `wss://`: `deepeval` sends `{"type": "offer", "sdp": "..."}` over the socket and waits for `{"type": "answer", "sdp": "..."}`. Any `{"type": "candidate", "candidate": ..., "sdpMid": ..., "sdpMLineIndex": ...}` messages are applied whether they arrive before or after the answer, and the socket stays open for the length of the call.
+- `http://` or `https://`: `bencheval` POSTs its SDP offer with `Content-Type: application/sdp` and reads the answer from the response body, either the raw SDP or JSON with an `sdp` field (`{"type": "answer", "sdp": "..."}` or `{"answer": {"sdp": "..."}}`). This is what OpenAI Realtime, WHIP-style servers, and most custom backends expect.
+- `ws://` or `wss://`: `bencheval` sends `{"type": "offer", "sdp": "..."}` over the socket and waits for `{"type": "answer", "sdp": "..."}`. Any `{"type": "candidate", "candidate": ..., "sdpMid": ..., "sdpMLineIndex": ...}` messages are applied whether they arrive before or after the answer, and the socket stays open for the length of the call.
 
-`deepeval` gathers its ICE candidates before sending the offer, so your endpoint receives a complete offer and never has to trickle candidates back over HTTP.
+`bencheval` gathers its ICE candidates before sending the offer, so your endpoint receives a complete offer and never has to trickle candidates back over HTTP.
 
 ::::note
-`WebRTCConnector` needs `aiortc`, which is not installed with `deepeval`. Install it with `pip install aiortc`; the connector raises with the same hint when it is missing.
+`WebRTCConnector` needs `aiortc`, which is not installed with `bencheval`. Install it with `pip install aiortc`; the connector raises with the same hint when it is missing.
 ::::
 
 The connector is full-duplex, so the simulator keeps listening while the caller speaks and a persona's [interruption behavior](/docs/conversation-simulator-voice-interruptions) applies. To type at the agent as well as speak, call `connector.send_text("...")` once connected; whatever your agent sends back on the channel becomes the transcript of its next turn.
@@ -136,7 +136,7 @@ The connector is full-duplex, so the simulator keeps listening while the caller 
 Wraps an in-process Python callable, so you can exercise the full TTS → agent → STT pipeline without any network transport — useful for testing your simulation setup before pointing it at a deployed agent.
 
 ```python
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
 
 connector = CallbackVoiceConnector(my_agent)
 voice_config = VoiceConfig(
@@ -174,13 +174,13 @@ class ConnectorTurn:
 There are **ONE** mandatory and **THREE** optional fields on a `ConnectorTurn`:
 
 - `audio`: an `Audio` object with the agent's spoken reply.
-- [Optional] `transcript`: a string with the agent's own transcript. When set, `deepeval` uses it as assistant `Turn.content` and skips STT for that turn. Defaulted to `None`.
+- [Optional] `transcript`: a string with the agent's own transcript. When set, `bencheval` uses it as assistant `Turn.content` and skips STT for that turn. Defaulted to `None`.
 - [Optional] `latency_ms`: a number measuring time from receiving the user audio to the start of the reply. When omitted, the connector measures wall time around your callback. Defaulted to `None`.
 - [Optional] `interrupted`: a boolean set to `True` when this reply was cut short by a barge-in. Defaulted to `False` — leave it alone unless you're simulating interruption behavior yourself.
 
 ```python
-from deepeval.voice import CallbackVoiceConnector
-from deepeval.voice.connectors import ConnectorTurn
+from bencheval.voice import CallbackVoiceConnector
+from bencheval.voice.connectors import ConnectorTurn
 
 # Minimal — return Audio or ConnectorTurn(audio=...)
 async def my_agent(user_audio) -> ConnectorTurn:
@@ -203,7 +203,7 @@ async def my_agent(user_audio) -> ConnectorTurn:
 `WebSocketConnector` and `CallbackVoiceConnector` take turns by default. If your transport can carry both voices at once, override `supports_duplex` and the simulator will keep listening while the caller speaks, even without an `interruption_behavior`:
 
 ```python
-from deepeval.voice import WebSocketConnector
+from bencheval.voice import WebSocketConnector
 
 class MyDuplexConnector(WebSocketConnector):
     @property
@@ -239,10 +239,10 @@ The underlying millisecond values are chosen as a coordinated preset rather than
 
 ## Phone Calls
 
-When your agent answers a phone number or a SIP address, `deepeval` can call it the way a real caller would, through your own telephony account. `PhoneConnector` calls a phone number and `SIPConnector` calls a SIP address, and the `provider` you pass decides which account places the call:
+When your agent answers a phone number or a SIP address, `bencheval` can call it the way a real caller would, through your own telephony account. `PhoneConnector` calls a phone number and `SIPConnector` calls a SIP address, and the `provider` you pass decides which account places the call:
 
 ```python
-from deepeval.voice import PhoneConnector, LiveKitProvider, TwilioProvider
+from bencheval.voice import PhoneConnector, LiveKitProvider, TwilioProvider
 
 connector = PhoneConnector(
     "+14155550100",
@@ -280,7 +280,7 @@ Each simulated conversation places its own call, so phone simulations run in par
 A call where nobody speaks (an agent that crashed, a line that went dead) otherwise runs until the turn ceiling gives up, again and again. Mix `SilenceTimeoutMixin` into any connector to hang up once neither side has spoken for `silence_timeout_s` seconds:
 
 ```python
-from deepeval.voice import LiveKitConnector, SilenceTimeoutMixin
+from bencheval.voice import LiveKitConnector, SilenceTimeoutMixin
 
 class MyConnector(SilenceTimeoutMixin, LiveKitConnector):
     pass

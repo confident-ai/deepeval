@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
-import "deepeval/vitest";
-import { Golden, LLMTestCase, metrics } from "deepeval";
-import { observe } from "deepeval/tracing";
+import "bencheval/vitest";
+import { Golden, LLMTestCase, metrics } from "bencheval";
+import { observe } from "bencheval/tracing";
 
 class FakeMetric extends metrics.BaseMetric {
   private readonly ok: boolean;

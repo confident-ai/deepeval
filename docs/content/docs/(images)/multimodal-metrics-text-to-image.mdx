@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer singleTurn={true} custom={true} />
 
-The Text to Image metric assesses the performance of **image generation tasks** by evaluating the quality of synthesized images based on semantic consistency and perceptual quality. `deepeval`'s Text to Image metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
+The Text to Image metric assesses the performance of **image generation tasks** by evaluating the quality of synthesized images based on semantic consistency and perceptual quality. `bencheval`'s Text to Image metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
 
 :::tip
 The Text to Image metric achieves scores **comparable to human evaluations** when GPT-4v is used as the evaluation model. This metric excels in artifact detection.
@@ -32,9 +32,9 @@ The `input` and <Term py="actual_output" ts="actualOutput"/> are required to cre
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import TextToImageMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import TextToImageMetric
+from bencheval import evaluate
 
 metric = TextToImageMetric(
     threshold=0.7,
@@ -54,9 +54,9 @@ evaluate(test_cases=[m_test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
-import { TextToImageMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { TextToImageMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const metric = new TextToImageMetric({
   threshold: 0.7,

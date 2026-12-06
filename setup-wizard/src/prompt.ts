@@ -1,5 +1,5 @@
 import canonicalPrompt from "../prompts/evaluation.md";
-import type { Ecosystem, EvaluationTarget } from "./deepeval.js";
+import type { Ecosystem, EvaluationTarget } from "./bencheval.js";
 import { judgeVariables, type JudgeProvider } from "./judge.js";
 
 export const getCanonicalPrompt = (): string => canonicalPrompt.trim();
@@ -11,17 +11,17 @@ const describeJudge = (provider: JudgeProvider | undefined): string =>
         provider,
       ).join(
         ", ",
-      )} in the project dotenv. Let DeepEval read it; never open or echo those values.`
+      )} in the project dotenv. Let BenchEval read it; never open or echo those values.`
     : "- Judge model: none configured. Use judge-free metrics only and do not add LLM-judge metrics.";
 
 const describeCloud = (useConfidentAi: boolean): string =>
   useConfidentAi
-    ? "- Cloud: Confident AI. CONFIDENT_API_KEY is already configured for DeepEval. A completed result requires testRunId from the uploaded run."
+    ? "- Cloud: Confident AI. CONFIDENT_API_KEY is already configured for BenchEval. A completed result requires testRunId from the uploaded run."
     : "- Cloud: local only. Do not upload to Confident AI or use CONFIDENT_API_KEY. Omit testRunId.";
 
 const SDK_LABELS: Record<Ecosystem, string> = {
-  python: "the DeepEval Python SDK",
-  node: "the DeepEval TypeScript SDK",
+  python: "the BenchEval Python SDK",
+  node: "the BenchEval TypeScript SDK",
 };
 
 /**

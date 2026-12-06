@@ -11,7 +11,7 @@ A `Persona` defines **who the simulated user is, how they behave, and how they s
 A persona pairs with a `ConversationalGolden`: the persona is _who_ is calling, while the golden's `scenario` and `expected_outcome` are _what_ they are trying to do.
 
 ```python
-from deepeval.dataset import ConversationalGolden, Persona
+from bencheval.dataset import ConversationalGolden, Persona
 
 golden = ConversationalGolden(
     scenario="Andy Byron wants to purchase a VIP ticket to a Coldplay concert.",
@@ -27,7 +27,7 @@ Keep traits on the persona and the task on the golden. "You are impatient and ta
 ## Create A Persona
 
 ```python
-from deepeval.dataset import Persona
+from bencheval.dataset import Persona
 
 persona = Persona(
     name="Andy Byron",
@@ -100,7 +100,7 @@ Rate, pitch, and delivery style are **not** persona fields, because no two TTS p
 Real calls are not made from a recording booth. `background_noise` loops an ambient audio file underneath the caller's speech, so your agent's speech recognition has to work through it:
 
 ```python
-from deepeval.dataset import Persona, BackgroundNoiseSettings
+from bencheval.dataset import Persona, BackgroundNoiseSettings
 
 persona = Persona(
     characteristics="You are calling from a busy cafe and keep losing your train of thought.",
@@ -162,7 +162,7 @@ By default the caller "hears" your agent in whatever language your `stt_model` i
 `interruption_behavior` gives the caller permission to **barge in**: instead of politely waiting for each reply, they can cut in mid-sentence while the agent is still speaking.
 
 ```python
-from deepeval.dataset import Persona, InterruptionBehavior
+from bencheval.dataset import Persona, InterruptionBehavior
 
 persona = Persona(
     characteristics="You are impatient and finish other people's sentences.",
@@ -208,7 +208,7 @@ Barge-in is a whole simulation mode of its own — when the caller interrupts, w
       answer: (
         <>
           Because <code>voice</code> is the only synthesis knob every{" "}
-          <code>DeepEvalBaseTTS</code> implementation shares. Rate, pitch, and
+          <code>BenchEvalBaseTTS</code> implementation shares. Rate, pitch, and
           style are spelled differently by every provider, so they belong on
           your TTS model rather than on the persona. Accent, in practice, is a
           property of the voice you pick.

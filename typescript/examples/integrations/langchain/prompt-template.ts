@@ -1,6 +1,6 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { PromptTemplate } from "@langchain/core/prompts";
-import { DeepEvalCallbackHandler } from "deepeval-ts/integrations";
+import { BenchEvalCallbackHandler } from "bencheval-ts/integrations";
 import { RunnableSequence } from "@langchain/core/runnables";
 
 const model = new ChatOpenAI({
@@ -11,7 +11,7 @@ const promptTemplate = PromptTemplate.fromTemplate(
   "Tell me a joke about {topic}",
 );
 
-const handler = new DeepEvalCallbackHandler({
+const handler = new BenchEvalCallbackHandler({
   name: "Langchain",
   tags: ["tag1", "langchain", "langchain-prompt-template"],
   metadata: {

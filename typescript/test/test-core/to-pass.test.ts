@@ -1,9 +1,9 @@
 import { runMetrics, globalResultCollector } from "@/evaluate/test-run";
 import { LLMTestCase } from "@/test-case";
 import { BaseMetric, BaseConversationalMetric } from "@/metrics";
-import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
+import { BenchEvalError, MissingTestCaseParamsError } from "@/errors";
 import { Golden } from "@/dataset";
-import { getIsRunningDeepEval, setIsRunningDeepEval } from "@/utils";
+import { getIsRunningBenchEval, setIsRunningBenchEval } from "@/utils";
 import { observe, updateCurrentTrace } from "@/tracing";
 
 // A deterministic single-turn metric. `impl` mutates the metric's result state
@@ -110,7 +110,7 @@ describe("toPass — explicit test case shape", () => {
     // Even alongside a valid passing metric, one mismatched metric is fatal.
     await expect(
       runMetrics(llmTestCase(), [passing(), new FakeConversationalMetric()]),
-    ).rejects.toThrow(DeepEvalError);
+    ).rejects.toThrow(BenchEvalError);
     await expect(
       runMetrics(llmTestCase(), [passing(), new FakeConversationalMetric()]),
     ).rejects.toThrow(/single-turn metrics only/);
@@ -119,12 +119,12 @@ describe("toPass — explicit test case shape", () => {
   it("rejects when every metric is the wrong type", async () => {
     await expect(
       runMetrics(llmTestCase(), [new FakeConversationalMetric()]),
-    ).rejects.toThrow(DeepEvalError);
+    ).rejects.toThrow(BenchEvalError);
   });
 
   it("throws when no metrics are provided", async () => {
-    await expect(runMetrics(llmTestCase(), [])).rejects.toThrow(DeepEvalError);
-    await expect(runMetrics(llmTestCase())).rejects.toThrow(DeepEvalError);
+    await expect(runMetrics(llmTestCase(), [])).rejects.toThrow(BenchEvalError);
+    await expect(runMetrics(llmTestCase())).rejects.toThrow(BenchEvalError);
   });
 
   it("propagates a metric error under strict config", async () => {
@@ -148,7 +148,7 @@ describe("toPass — callback (trace-scoped) shape", () => {
   });
 
   it("throws when the callback produces no trace and there are no metrics", async () => {
-    await expect(runMetrics(() => undefined)).rejects.toThrow(DeepEvalError);
+    await expect(runMetrics(() => undefined)).rejects.toThrow(BenchEvalError);
   });
 
   it("rejects multi-turn metrics at the trace level", async () => {
@@ -199,25 +199,25 @@ describe("toPass — callback (trace-scoped) shape", () => {
 });
 
 describe("toPass — result collection (CLI-gated)", () => {
-  const wasRunning = getIsRunningDeepEval();
+  const wasRunning = getIsRunningBenchEval();
 
   beforeEach(() => {
     globalResultCollector.reset();
   });
 
   afterEach(() => {
-    setIsRunningDeepEval(wasRunning);
+    setIsRunningBenchEval(wasRunning);
     globalResultCollector.reset();
   });
 
   it("does NOT collect when not running via the CLI", async () => {
-    setIsRunningDeepEval(false);
+    setIsRunningBenchEval(false);
     await runMetrics(llmTestCase(), [passing()]);
     expect(globalResultCollector.size).toBe(0);
   });
 
   it("collects the evaluated case when running via the CLI", async () => {
-    setIsRunningDeepEval(true);
+    setIsRunningBenchEval(true);
     await runMetrics(llmTestCase(), [passing()]);
     expect(globalResultCollector.size).toBe(1);
     expect(globalResultCollector.getCases()[0].metricsData[0].name).toBe(
@@ -226,7 +226,7 @@ describe("toPass — result collection (CLI-gated)", () => {
   });
 
   it("collects failing cases too, not just passing ones", async () => {
-    setIsRunningDeepEval(true);
+    setIsRunningBenchEval(true);
     const outcome = await runMetrics(llmTestCase(), [failing()]);
     expect(outcome.pass).toBe(false);
     expect(globalResultCollector.size).toBe(1);

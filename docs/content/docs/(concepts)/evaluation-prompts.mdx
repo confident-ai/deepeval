@@ -5,7 +5,7 @@ sidebar_label: Prompts
 languages: [python]
 ---
 
-`deepeval` lets you evaluate prompts by associating them with test runs. A `Prompt` in `deepeval` contains the prompt template and model parameters used for generation. By linking a `Prompt` to a test run, you can attribute metric scores to specific prompts, enabling metrics-driven prompt selection and optimization for your LLM application.
+`bencheval` lets you evaluate prompts by associating them with test runs. A `Prompt` in `bencheval` contains the prompt template and model parameters used for generation. By linking a `Prompt` to a test run, you can attribute metric scores to specific prompts, enabling metrics-driven prompt selection and optimization for your LLM application.
 
 ## Quick summary
 
@@ -24,10 +24,10 @@ To evaluate a prompt during end-to-end evaluation, pass your test cases and metr
 
 ```python title="main.py" showLineNumbers={true} {18}
 from somewhere import your_llm_app
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.prompt import Prompt, PromptMessage
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.prompt import Prompt, PromptMessage
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 prompt = Prompt(
     alias="First Prompt",
@@ -62,10 +62,10 @@ To evaluate a prompt during end-to-end evaluation in CI/CD pipelines, use the `a
 import pytest
 
 from somewhere import your_llm_app
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.prompt import Prompt, PromptMessage
-from deepeval.test_case import LLMTestCase
-from deepeval import assert_test
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.prompt import Prompt, PromptMessage
+from bencheval.test_case import LLMTestCase
+from bencheval import assert_test
 
 prompt = Prompt(
     alias="First Prompt",
@@ -78,7 +78,7 @@ def test_llm_app():
     test_case = LLMTestCase(input=input, actual_output=actual_output)
     assert_test(test_case=test_case, metrics=[AnswerRelevancyMetric()])
 
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {"prompt": prompt}
 ```
@@ -87,7 +87,7 @@ def hyperparameters():
 You can log multiple prompts in the `hyperparameters` dictionary if your LLM application uses multiple prompts.
 
 ```python
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {"prompt_1": prompt_1, "prompt_2": prompt_2}
 ```
@@ -133,10 +133,10 @@ Based on the metric scores, you can iterate on different prompts to identify the
 You can also evaluate prompts side-by-side using `ArenaGEval` to pick the best-performing prompt for your given criteria. Simply include the prompts in the `hyperparameters` field of each `Contestant`.
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams, Contestant
-from deepeval.metrics import ArenaGEval
-from deepeval.prompt import Prompt
-from deepeval import compare
+from bencheval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams, Contestant
+from bencheval.metrics import ArenaGEval
+from bencheval.prompt import Prompt
+from bencheval import compare
 
 prompt_1 = Prompt(alias="First Prompt", text_template="You are a helpful assistant.")
 prompt_2 = Prompt(alias="Second Prompt", text_template="You are a helpful assistant.")
@@ -176,7 +176,7 @@ compare(test_cases=[test_case], metric=arena_geval)
 <Tab value="Confident AI">
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.prompt import Prompt
+from bencheval.prompt import Prompt
 
 prompt = Prompt(alias="First Prompt")
 prompt.pull(version="00.00.01")
@@ -188,7 +188,7 @@ prompt.pull(version="00.00.01")
 When loading prompts from `.json` files, the file name is automatically taken as the alias, if unspecified.
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.prompt import Prompt
+from bencheval.prompt import Prompt
 
 prompt = Prompt()
 prompt.load(file_path="example.json")
@@ -216,7 +216,7 @@ prompt.load(file_path="example.json")
 When loading prompts from `.txt` files, the file name is automatically taken as the alias, if unspecified.
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.prompt import Prompt
+from bencheval.prompt import Prompt
 
 prompt = Prompt()
 prompt.load(file_path="example.txt")
@@ -246,7 +246,7 @@ You can create a prompt in code by instantiating a `Prompt` object with an `alia
 <Tab value="Messages">
 
 ```python title="main.py" showLineNumbers={true} {5}
-from deepeval.prompt import Prompt, PromptMessage
+from bencheval.prompt import Prompt, PromptMessage
 
 prompt = Prompt(
     alias="First Prompt",
@@ -258,7 +258,7 @@ prompt = Prompt(
 <Tab value="Text">
 
 ```python title="main.py" showLineNumbers={true} {5}
-from deepeval.prompt import Prompt
+from bencheval.prompt import Prompt
 
 prompt = Prompt(
     alias="First Prompt",
@@ -278,7 +278,7 @@ In addition to prompt templates, you can associate model and output settings wit
 Model settings include the model provider and name, as well as generation parameters such as temperature:
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.prompt import Prompt, ModelSettings, ModelProvider
+from bencheval.prompt import Prompt, ModelSettings, ModelProvider
 
 model_settings=ModelSettings(
     provider=ModelProvider.OPEN_AI,
@@ -307,7 +307,7 @@ You can configure the following **nine** model settings for a prompt:
 The output settings include the output type and optionally the output schema, if the output type is `OutputType.SCHEMA`.
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.prompt import OutputType
+from bencheval.prompt import OutputType
 from pydantic import BaseModel
 ...
 
@@ -329,8 +329,8 @@ There are **TWO** output settings you can associate with a prompt:
 The tools in a prompt are used to specify the tools your agent has access to, all tools are identified using their name and hence must be unique.
 
 ```python
-from deepeval.prompt import Prompt, Tool
-from deepeval.prompt.api import ToolMode
+from bencheval.prompt import Prompt, Tool
+from bencheval.prompt.api import ToolMode
 from pydantic import BaseModel
 
 class ToolInputSchema(BaseModel):
@@ -373,7 +373,7 @@ prompt.update(
         <>
           Pass your <code>Prompt</code> object into the{" "}
           <code>hyperparameters</code> dictionary of <code>evaluate()</code> for
-          end-to-end evals. <code>deepeval</code> then ties each test
+          end-to-end evals. <code>bencheval</code> then ties each test
           run's scores to
           that prompt so you can pick the best one.
         </>

@@ -14,7 +14,7 @@ const repoRoot = path.resolve(here, "..", "..");
 
 const PYTHON_SETTINGS = path.join(
   repoRoot,
-  "deepeval",
+  "bencheval",
   "config",
   "settings.py",
 );
@@ -112,7 +112,7 @@ if (undeclaredPythonOnly.length) {
 if (undeclaredTypescriptOnly.length) {
   report(
     "Declared in TypeScript but not Python, and not listed in env-parity-expected.json.\n" +
-      "Add them to deepeval/config/settings.py, or record why they are TypeScript-only:",
+      "Add them to bencheval/config/settings.py, or record why they are TypeScript-only:",
     undeclaredTypescriptOnly,
   );
 }

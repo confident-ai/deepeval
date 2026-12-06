@@ -14,8 +14,8 @@ from typing import Iterator
 
 import pytest
 
-from deepeval.models.retry_policy import SPEECH_ERROR_POLICY, make_is_transient
-from deepeval.models.speech import (
+from bencheval.models.retry_policy import SPEECH_ERROR_POLICY, make_is_transient
+from bencheval.models.speech import (
     Multipart,
     SpeechAuthError,
     SpeechHTTPError,

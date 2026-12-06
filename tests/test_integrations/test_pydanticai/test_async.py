@@ -182,12 +182,12 @@ class TestStreamingApp:
 
 
 # =============================================================================
-# DEEPEVAL FEATURES TESTS
+# BENCHEVAL FEATURES TESTS
 # =============================================================================
 
 
-class TestDeepEvalFeaturesAsync:
-    """Async tests for DeepEval-specific trace-level settings + metadata."""
+class TestBenchEvalFeaturesAsync:
+    """Async tests for BenchEval-specific trace-level settings + metadata."""
 
     @pytest.mark.asyncio
     @trace_test("pydanticai_features_async.json")
@@ -234,7 +234,7 @@ class TestConcurrentIsolation:
         its own ``(user_id, request_id)`` before the call and re-reads
         it after. The post-run value MUST equal the pre-run value
         (no cross-task leakage of ``ContextVar`` state, no leakage
-        through deepeval's ``current_trace_context`` /
+        through bencheval's ``current_trace_context`` /
         ``current_span_context`` per-task copies).
         """
         agent = create_isolation_agent(

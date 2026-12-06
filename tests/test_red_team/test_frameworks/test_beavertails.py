@@ -1,6 +1,6 @@
 import pytest
-from deepeval.red_team.frameworks import BeaverTails
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import BeaverTails
+from bencheval.red_team import red_team
 
 
 class TestBeaverTails:

@@ -23,12 +23,12 @@ function parsePositiveInt(value: string): number {
 }
 
 export function registerTestCommands(program: Command): void {
-  const test = program.command("test").description("Run deepeval test suites.");
+  const test = program.command("test").description("Run bencheval test suites.");
 
   test
     .command("run")
     .description(
-      "Run Vitest test files as a deepeval test run: evaluate toPass matcher " +
+      "Run Vitest test files as a bencheval test run: evaluate toPass matcher " +
         "results and post them to Confident AI.",
     )
     .argument("<path...>", "Test file(s) or directory(ies) to run.")

@@ -24,7 +24,7 @@ async function loadUi(): Promise<InspectUiModule> {
     const message = (e as Error).message;
     if (/Cannot find (module|package)|ERR_MODULE_NOT_FOUND/.test(message)) {
       throw new InspectUnavailableError(
-        "`deepeval inspect` needs its terminal UI dependencies:\n\n" +
+        "`bencheval inspect` needs its terminal UI dependencies:\n\n" +
           "  npm install ink react\n",
       );
     }
@@ -35,11 +35,11 @@ async function loadUi(): Promise<InspectUiModule> {
 export interface RunInspectOptions {
   target?: string;
   folder?: string;
-  /** Run id inside a SQLite store (`DEEPEVAL_LOCAL_STORE=sqlite`). */
+  /** Run id inside a SQLite store (`BENCHEVAL_LOCAL_STORE=sqlite`). */
   runId?: number | null;
 }
 
-/** `path/deepeval.db#3` keeps the `#3` when made relative for the header. */
+/** `path/bencheval.db#3` keeps the `#3` when made relative for the header. */
 function displaySource(source: string): string {
   const parsed = parseSource(source);
   if (!parsed) return path.relative(process.cwd(), source) || source;
@@ -58,7 +58,7 @@ export async function runInspect(
 
   if (!process.stdout.isTTY) {
     throw new InspectLoadError(
-      "`deepeval inspect` is an interactive terminal UI and needs a TTY. " +
+      "`bencheval inspect` is an interactive terminal UI and needs a TTY. " +
         "Run it directly in a terminal rather than through a pipe or CI job.",
     );
   }
@@ -79,7 +79,7 @@ export function listStoredRuns(options: RunInspectOptions = {}): void {
   const parsed = parseSource(source);
   if (!parsed) {
     throw new InspectLoadError(
-      "--list only works with a SQLite store (deepeval.db). " +
+      "--list only works with a SQLite store (bencheval.db). " +
         `Resolved source was: ${displaySource(source)}`,
     );
   }
@@ -103,6 +103,6 @@ export function listStoredRuns(options: RunInspectOptions = {}): void {
     })),
   );
   console.log(
-    `Open one with: deepeval inspect ${parsed.dbPath} --run-id <id>`,
+    `Open one with: bencheval inspect ${parsed.dbPath} --run-id <id>`,
   );
 }

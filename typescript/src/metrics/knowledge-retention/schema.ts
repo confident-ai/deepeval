@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/knowledge_retention/schema.py.
+// Mirrors bencheval/metrics/knowledge_retention/schema.py.
 
 export const KnowledgeSchema = z.object({
   data: z

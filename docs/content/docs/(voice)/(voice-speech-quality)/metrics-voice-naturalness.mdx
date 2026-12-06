@@ -29,11 +29,11 @@ Read the [How Is It Calculated](#how-is-it-calculated) section below to learn ho
 The `VoiceNaturalnessMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import VoiceNaturalnessMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import VoiceNaturalnessMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -243,7 +243,7 @@ A call with four agent replies: one clean, one clipped and rushed, one with a lo
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
-          , set with <code>eval_mode</code> or <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Audio Dropout,
+          , set with <code>eval_mode</code> or <code>BENCHEVAL_VOICE_EVAL_MODE</code>: Audio Dropout,
           Pauses, Background Noise, Speaking Rate and Pitch Variation then
           have each reply they flag double-checked by an audio decision model,
           at one paid request per flagged reply. Audio Clipping and Audio Loop

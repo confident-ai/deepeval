@@ -9,17 +9,17 @@ languages: [typescript]
 
 [Vercel AI SDK](https://ai-sdk.dev/) is a TypeScript toolkit for calling LLMs — `generateText`, `streamText`, tools, structured output, and embeddings — with built-in OpenTelemetry spans for every step.
 
-The `deepeval` integration registers an OpenTelemetry processor that turns those `ai.*` spans into traces you can inspect and evaluate. No rewrite of your AI SDK calls beyond enabling telemetry.
+The `bencheval` integration registers an OpenTelemetry processor that turns those `ai.*` spans into traces you can inspect and evaluate. No rewrite of your AI SDK calls beyond enabling telemetry.
 
 :::tip[Judge model vs tracing]
 This page covers **tracing and evaluating** AI SDK apps. To use an AI SDK `LanguageModel` as the judge behind a metric, see [Vercel AI SDK (models)](/integrations/models/ai-sdk).
 :::
 
 <AgentTraceTerminal
-  title="ai_sdk_agent · deepeval"
+  title="ai_sdk_agent · bencheval"
   ariaLabel="Example Vercel AI SDK trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "npx deepeval test run ai-sdk-agent.test.ts" },
+    { kind: "cmd", name: "npx bencheval test run ai-sdk-agent.test.ts" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "ai_sdk_agent" },
     { kind: "blank", prefix: "│" },
@@ -65,18 +65,18 @@ This page covers **tracing and evaluating** AI SDK apps. To use an AI SDK `Langu
   ]}
 />
 
-`deepeval`'s Vercel AI SDK integration enables you to:
+`bencheval`'s Vercel AI SDK integration enables you to:
 
 - **Trace every AI SDK call** — `configureAiSdkTracing(...)` once, then pass its tracer to `@ai-sdk/otel`'s `OpenTelemetry` integration in each call's `telemetry`.
 - **Evaluate the complete ordered [generation/tool-loop trajectory](/docs/evaluation-trajectory-based-llm-evals)** across all applicable LLM, tool, and retriever spans.
-- **Evaluate traces or individual components** with any `deepeval` metric.
+- **Evaluate traces or individual components** with any `bencheval` metric.
 - **Run evals from scripts or CI/CD** — same instrumentation, different surfaces.
-- **Customize trace and span data** through configure options and `deepeval`'s span-staging helpers.
+- **Customize trace and span data** through configure options and `bencheval`'s span-staging helpers.
 
 ## Version Compatibility
 
 :::warning[AI SDK 7 only]
-`deepeval` traces AI SDK 7 (`ai>=7.0.93 <8`) through `@ai-sdk/otel`, on [confident-trace](https://www.npmjs.com/package/confident-trace), which needs Node.js 22 or later. AI SDK 5 and 6's `experimental_telemetry` is no longer supported.
+`bencheval` traces AI SDK 7 (`ai>=7.0.93 <8`) through `@ai-sdk/otel`, on [confident-trace](https://www.npmjs.com/package/confident-trace), which needs Node.js 22 or later. AI SDK 5 and 6's `experimental_telemetry` is no longer supported.
 :::
 
 ## Getting Started
@@ -88,10 +88,10 @@ This page covers **tracing and evaluating** AI SDK apps. To use an AI SDK `Langu
 ### Installation
 
 ```bash
-npm install deepeval ai @ai-sdk/openai @ai-sdk/otel
+npm install bencheval ai @ai-sdk/openai @ai-sdk/otel
 ```
 
-No Confident AI account is needed to evaluate locally. Traces are built in-process either way; a `CONFIDENT_API_KEY` only adds the upload, so run `npx deepeval login` when you want them in a shared dashboard too.
+No Confident AI account is needed to evaluate locally. Traces are built in-process either way; a `CONFIDENT_API_KEY` only adds the upload, so run `npx bencheval login` when you want them in a shared dashboard too.
 
 </Step>
 
@@ -107,9 +107,9 @@ import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 
 import { OpenTelemetry } from "@ai-sdk/otel";
-import { configureAiSdkTracing } from "deepeval/integrations/ai-sdk";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { configureAiSdkTracing } from "bencheval/integrations/ai-sdk";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 
 const telemetry = {
   integrations: [
@@ -147,21 +147,21 @@ for await (const golden of dataset.evalsIterator({
 }
 ```
 
-Done ✅. You've run your first eval with full traceability into the Vercel AI SDK via `deepeval`.
+Done ✅. You've run your first eval with full traceability into the Vercel AI SDK via `bencheval`.
 
 </Step>
 
 </Steps>
 
 :::caution[Telemetry is opt-in per call]
-AI SDK only emits spans for calls whose `telemetry` lists the `OpenTelemetry` integration with `deepeval`'s tracer. Forgetting it means `deepeval` never sees the call — configure once, pass `telemetry` on every `generateText` / `streamText` you care about.
+AI SDK only emits spans for calls whose `telemetry` lists the `OpenTelemetry` integration with `bencheval`'s tracer. Forgetting it means `bencheval` never sees the call — configure once, pass `telemetry` on every `generateText` / `streamText` you care about.
 :::
 
 ## What gets traced
 
-Each top-level AI SDK call (`generateText`, `streamText`, `generateObject`, `streamObject`) that has telemetry enabled produces a **trace**. Inside it, AI SDK's spans map to `deepeval` span types:
+Each top-level AI SDK call (`generateText`, `streamText`, `generateObject`, `streamObject`) that has telemetry enabled produces a **trace**. Inside it, AI SDK's spans map to `bencheval` span types:
 
-| AI SDK span                                              | `deepeval` span |
+| AI SDK span                                              | `bencheval` span |
 | -------------------------------------------------------- | --------------- |
 | `ai.generateText`, `ai.streamText`, `ai.generateObject`, `ai.streamObject` | Agent |
 | their model calls (`.doGenerate` / `.doStream`)          | LLM             |
@@ -187,10 +187,10 @@ Use the `toPass()` matcher. The golden is the subject; `task` produces the trace
 
 ```typescript title="ai-sdk-agent.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 import { ask } from "./ai-sdk-agent";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -212,7 +212,7 @@ it.each(dataset.goldens as Golden[])(
 Run it with:
 
 ```bash
-npx deepeval test run ai-sdk-agent.test.ts
+npx bencheval test run ai-sdk-agent.test.ts
 ```
 
 ### In a script
@@ -235,7 +235,7 @@ for await (const golden of dataset.evalsIterator({
 ```
 
 :::note[Evals keep spans in-process automatically]
-While `evalsIterator()` or `toPass()` is running, `deepeval` collects the spans in-process so metrics can read them. Outside evals, with a `CONFIDENT_API_KEY`, spans export over OTLP to Confident AI.
+While `evalsIterator()` or `toPass()` is running, `bencheval` collects the spans in-process so metrics can read them. Outside evals, with a `CONFIDENT_API_KEY`, spans export over OTLP to Confident AI.
 :::
 
 ## Evaluate agent trajectories
@@ -249,7 +249,7 @@ import {
   TaskCompletionMetric,
   StepEfficiencyMetric,
   PlanAdherenceMetric,
-} from "deepeval/metrics";
+} from "bencheval/metrics";
 ...
 
 const trajectoryMetrics = [
@@ -276,8 +276,8 @@ Passing `metrics=[...]` to `evalsIterator` evaluates the overall AI SDK run. To 
 Wrap the call in `nextLlmSpan(...)`. The processor drains the staged metric onto the **first LLM span** it opens inside the callback — typically the root `ai.generateText` / `ai.streamText` span.
 
 ```typescript title="ai-sdk-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -296,7 +296,7 @@ for await (const golden of dataset.evalsIterator()) {
 Inside a tool `execute` body your code **is** the tool span, so reach it with `updateCurrentSpan(...)`:
 
 ```typescript title="ai-sdk-agent.ts" showLineNumbers
-import { updateCurrentSpan } from "deepeval/tracing";
+import { updateCurrentSpan } from "bencheval/tracing";
 import { tool } from "ai";
 import { z } from "zod";
 ...
@@ -341,8 +341,8 @@ const tracer = configureAiSdkTracing({
 Where `next*Span(...)` is one-shot, `setTracingContext(...)` is scope-wide: it applies to **every** matching span in the callback. Use this when a tool loop makes several model calls and you want all of them scored.
 
 ```typescript title="ai-sdk-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric, ToolCorrectnessMetric } from "deepeval/metrics";
-import { setTracingContext } from "deepeval/tracing";
+import { AnswerRelevancyMetric, ToolCorrectnessMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
 ...
 
 await setTracingContext(
@@ -400,7 +400,7 @@ For native tracing helpers (`observe`, `updateCurrentTrace`, `updateCurrentSpan`
       question: "Do I need an API key to evaluate an AI SDK app locally?",
       answer: (
         <>
-          No. Without a <code>CONFIDENT_API_KEY</code>, <code>deepeval</code> still
+          No. Without a <code>CONFIDENT_API_KEY</code>, <code>bencheval</code> still
           collects every span in-process, so metrics, datasets,{" "}
           <code>evalsIterator()</code> and <code>toPass()</code> all work. The key
           buys one thing: uploading the trace to Confident AI.
@@ -427,7 +427,7 @@ For native tracing helpers (`observe`, `updateCurrentTrace`, `updateCurrentSpan`
           <code>
             expect(golden).toPass([...], {"{ task: (g) => ask(g.input) }"})
           </code>{" "}
-          in a Vitest test and run <code>npx deepeval test run</code> so a
+          in a Vitest test and run <code>npx bencheval test run</code> so a
           failing metric fails the build.
         </>
       ),

@@ -6,22 +6,22 @@ import inspect
 
 import pytest
 
-import deepeval.metrics as metrics_module
-from deepeval.errors import DeepEvalError
-from deepeval.metrics import BaseConversationalMetric, BaseMetric, DAGMetric
-from deepeval.metrics.dag import (
+import bencheval.metrics as metrics_module
+from bencheval.errors import BenchEvalError
+from bencheval.metrics import BaseConversationalMetric, BaseMetric, DAGMetric
+from bencheval.metrics.dag import (
     BinaryJudgementNode,
     DeepAcyclicGraph,
     VerdictNode,
 )
-from deepeval.metrics.utils import (
+from bencheval.metrics.utils import (
     compact_trace,
     effective_eval_mode,
     has_whole_metric_form,
 )
-from deepeval.config.eval_mode import EvalMode
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from bencheval.config.eval_mode import EvalMode
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase
 
 from tests.test_metrics.system_one_fakes import (
     ExplodingSystemOneModel,
@@ -33,9 +33,9 @@ from tests.test_metrics.system_one_fakes import (
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    for key in ("DEEPEVAL_MODE", "DEEPEVAL_EVAL_MODE"):
+    for key in ("BENCHEVAL_MODE", "BENCHEVAL_EVAL_MODE"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("DEEPEVAL_DISABLE_LEGACY_KEYFILE", "1")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_LEGACY_KEYFILE", "1")
     yield
 
 
@@ -91,7 +91,7 @@ def test_every_system_one_metric_takes_eval_mode():
 
 
 def test_json_correctness_has_no_system_one_model():
-    from deepeval.metrics import JsonCorrectnessMetric
+    from bencheval.metrics import JsonCorrectnessMetric
 
     assert not _takes(JsonCorrectnessMetric, "system_one_model")
     assert _takes(JsonCorrectnessMetric, "eval_mode")
@@ -102,7 +102,7 @@ def test_json_correctness_has_no_system_one_model():
 ###############################################
 
 
-class DagLLM(DeepEvalBaseLLM):
+class DagLLM(BenchEvalBaseLLM):
     def __init__(self):
         self.calls = 0
         super().__init__(model="dag-llm")
@@ -167,7 +167,7 @@ def test_dag_under_system_one_falls_back_to_llm_on_jev_error():
 
 
 def test_wired_metric_keeps_system_one():
-    from deepeval.metrics import AnswerRelevancyMetric
+    from bencheval.metrics import AnswerRelevancyMetric
 
     metric = AnswerRelevancyMetric(
         system_one_model=FakeSystemOneModel(answer_fn=answer_everything()),
@@ -180,10 +180,10 @@ def test_wired_metric_keeps_system_one():
 def test_voice_metric_eval_mode_is_not_read_as_a_jev_mode(
     monkeypatch, configured
 ):
-    from deepeval.metrics import AbruptCutoffMetric
+    from bencheval.metrics import AbruptCutoffMetric
 
     if configured is not None:
-        monkeypatch.setenv("DEEPEVAL_EVAL_MODE", configured)
+        monkeypatch.setenv("BENCHEVAL_EVAL_MODE", configured)
     metric = AbruptCutoffMetric(use_speech_detection=False)
     assert effective_eval_mode(metric) is EvalMode.LLM
 
@@ -232,7 +232,7 @@ def test_compact_trace_keeps_what_the_agent_did():
 
 
 def _task_completion(**kwargs):
-    from deepeval.metrics import TaskCompletionMetric
+    from bencheval.metrics import TaskCompletionMetric
 
     kwargs.setdefault("async_mode", False)
     return TaskCompletionMetric(**kwargs)
@@ -267,6 +267,6 @@ def test_oversized_trace_says_switch_to_llm():
     huge = {**TRACE, "output": "x " * 200_000}
     jev = FakeSystemOneModel(answer_fn=answer_everything())
     metric = _task_completion(system_one_model=jev, eval_mode="system_one")
-    with pytest.raises(DeepEvalError, match='eval_mode="llm"'):
+    with pytest.raises(BenchEvalError, match='eval_mode="llm"'):
         metric.measure(_traced(huge))
     assert jev.calls == []

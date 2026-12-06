@@ -30,8 +30,8 @@ from typing import Any, Dict, List, Tuple
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai import Agent
 
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.tracing import update_current_span, update_current_trace
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.tracing import update_current_span, update_current_trace
 
 # Per-request ContextVar carrying request data the tool body reads back.
 # In each task / worker thread we ``set`` this BEFORE calling agent.run;
@@ -48,7 +48,7 @@ def create_isolation_agent(
     """Agent with one tool that reads ``_request_ctx`` and writes it
     onto both the tool span and the (implicit) trace, so an outside
     observer can verify per-task / per-thread isolation."""
-    settings = DeepEvalInstrumentationSettings(name=name)
+    settings = BenchEvalInstrumentationSettings(name=name)
 
     agent = Agent(
         "openai:gpt-4o-mini",

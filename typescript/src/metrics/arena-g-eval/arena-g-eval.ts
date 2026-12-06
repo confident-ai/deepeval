@@ -1,6 +1,6 @@
 import { BaseArenaMetric } from "@/metrics/base-arena-metric";
 import { ArenaTestCase, SingleTurnParams } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import {
   initializeModel,
   generateWithSchema,
@@ -31,7 +31,7 @@ export interface ArenaGEvalMetricOptions {
   evaluationParams: SingleTurnParams[];
   criteria?: string;
   evaluationSteps?: string[];
-  model?: DeepEvalBaseLLM | string;
+  model?: BenchEvalBaseLLM | string;
   verboseMode?: boolean;
   showIndicator?: boolean;
   includeGEvalSuffix?: boolean;

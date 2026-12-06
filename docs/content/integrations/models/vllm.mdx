@@ -5,15 +5,15 @@ sidebar_label: vLLM
 languages: [python, typescript]
 ---
 
-`vLLM` is a high-performance inference engine for LLMs that supports OpenAI-compatible APIs. `deepeval` can connect to a running `vLLM` server for running local evaluations.
+`vLLM` is a high-performance inference engine for LLMs that supports OpenAI-compatible APIs. `bencheval` can connect to a running `vLLM` server for running local evaluations.
 
 ### Command Line
 
 1. Launch your `vLLM` server and ensure it’s exposing the OpenAI-compatible API. The typical base URL for a local vLLM server is: `http://localhost:8000/v1/`.
-2. Then run the following command to configure `deepeval`:
+2. Then run the following command to configure `bencheval`:
 
 ```bash
-deepeval set-local-model \
+bencheval set-local-model \
     --model=<model_name> \
     --base-url="http://localhost:8000/v1/"
 ```
@@ -39,8 +39,8 @@ Alternatively, you can define `LocalModel` directly in code:
 <Tab value="Python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.models import LocalModel
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import LocalModel
 
 model = LocalModel(
     model="<model_name>",
@@ -68,10 +68,10 @@ Any `**kwargs` you would like to use for your model can be passed directly to `L
 </Tab>
 <Tab value="ENV">
 
-To use a local model directly in `deepeval`, set `USE_LOCAL_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+To use a local model directly in `bencheval`, set `USE_LOCAL_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
     model="<model_name>",
@@ -91,8 +91,8 @@ You should also set the other necessary vars like `LOCAL_MODEL_BASE_URL` and `LO
 <Tab value="TypeScript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LocalModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LocalModel } from "bencheval/models";
 
 const model = new LocalModel({
   model: "<model_name>",
@@ -111,10 +111,10 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `
 - [Optional] `baseURL`: A string specifying the base URL of your local server. Defaults to `LOCAL_MODEL_BASE_URL` if not passed; raises an error if unset.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
 - [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
-- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is forwarded as-is to the local server's `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest:
+Any other key you pass is forwarded as-is to the local server's `chat.completions.create(...)` call, so generation parameters `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new LocalModel({
@@ -128,7 +128,7 @@ const model = new LocalModel({
 </Tab>
 <Tab value="ENV">
 
-`deepeval` autoloads `.env.local` then `.env` at import time, so you can keep your local server details out of your code entirely:
+`bencheval` autoloads `.env.local` then `.env` at import time, so you can keep your local server details out of your code entirely:
 
 ```bash
 # .env.local
@@ -140,8 +140,8 @@ LOCAL_MODEL_API_KEY=vllm
 Then create the model with no arguments and pass it to any metric:
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LocalModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LocalModel } from "bencheval/models";
 
 const answerRelevancy = new AnswerRelevancyMetric({
   model: new LocalModel(),
@@ -160,7 +160,7 @@ const answerRelevancy = new AnswerRelevancyMetric({
 To disable the local model and return to OpenAI:
 
 ```bash
-deepeval unset-local-model
+bencheval unset-local-model
 ```
 
 :::info

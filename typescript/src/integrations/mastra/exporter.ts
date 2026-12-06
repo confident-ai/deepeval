@@ -1,9 +1,9 @@
 /**
- * deepeval's Mastra integration, built on confident-trace.
+ * bencheval's Mastra integration, built on confident-trace.
  *
- * `DeepEvalExporter` is confident-trace's Mastra exporter: register it with
+ * `BenchEvalExporter` is confident-trace's Mastra exporter: register it with
  * Mastra's observability. Mastra reports spans once they end, so during an
- * evaluation the exporter builds each finished trace locally for deepeval;
+ * evaluation the exporter builds each finished trace locally for bencheval;
  * otherwise it sends the spans to Confident AI.
  */
 
@@ -36,7 +36,7 @@ type MastraAdapter = typeof import("confident-trace/mastra");
 const { ConfidentMastraExporter } =
   confidentTraceModule<MastraAdapter>("mastra");
 
-export interface DeepEvalExporterConfig {
+export interface BenchEvalExporterConfig {
   /** @deprecated Ignored: a Confident AI platform setting. Don't build on it. */
   apiKey?: string;
   environment?: string;
@@ -108,11 +108,11 @@ function perRequestFields(root: ReadableSpan): Partial<Trace> {
   return fields;
 }
 
-export class DeepEvalExporter extends ConfidentMastraExporter {
+export class BenchEvalExporter extends ConfidentMastraExporter {
   private mastra?: { observability?: { flush?: () => Promise<void> } };
-  private readonly config: DeepEvalExporterConfig;
+  private readonly config: BenchEvalExporterConfig;
 
-  constructor(config: DeepEvalExporterConfig = {}) {
+  constructor(config: BenchEvalExporterConfig = {}) {
     // Package content settings, such as the larger content cap, apply.
     ensureConfidentTrace();
     super({ exporter: new FinishedTraces(config) });
@@ -146,7 +146,7 @@ class FinishedTraces implements SpanExporter {
   private readonly pending = new Map<string, ReadableSpan[]>();
   private readonly remote = new ConfidentOtlpExporter();
 
-  constructor(private readonly config: DeepEvalExporterConfig) {}
+  constructor(private readonly config: BenchEvalExporterConfig) {}
 
   export(
     spans: ReadableSpan[],

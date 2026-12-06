@@ -1,5 +1,5 @@
-import { instrumentOpenAI } from "deepeval-ts/openai";
-import { setTracingContext } from "deepeval-ts/tracing";
+import { instrumentOpenAI } from "bencheval-ts/openai";
+import { setTracingContext } from "bencheval-ts/tracing";
 
 import OpenAI from "openai";
 

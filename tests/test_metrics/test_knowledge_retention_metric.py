@@ -1,9 +1,9 @@
 import os
 import pytest
-from deepeval.metrics import TurnRelevancyMetric, KnowledgeRetentionMetric
-from deepeval.metrics.knowledge_retention.schema import Knowledge
-from deepeval.test_case import ConversationalTestCase, MLLMImage, Turn
-from deepeval import evaluate
+from bencheval.metrics import TurnRelevancyMetric, KnowledgeRetentionMetric
+from bencheval.metrics.knowledge_retention.schema import Knowledge
+from bencheval.test_case import ConversationalTestCase, MLLMImage, Turn
+from bencheval import evaluate
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

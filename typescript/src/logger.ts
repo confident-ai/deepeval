@@ -1,5 +1,5 @@
 // A leveled logger with Python's `logging` semantics, so `LOG_LEVEL`,
-// `DEEPEVAL_LOG_STACK_TRACES` and the retry levels mean the same thing in both
+// `BENCHEVAL_LOG_STACK_TRACES` and the retry levels mean the same thing in both
 // SDKs. Env vars are read per call, so changing them takes effect immediately.
 
 import { envBool } from "@/env-flags";
@@ -56,7 +56,7 @@ export function getLogLevel(): number {
 }
 
 export function shouldLogStackTraces(): boolean {
-  return envBool("DEEPEVAL_LOG_STACK_TRACES") ?? false;
+  return envBool("BENCHEVAL_LOG_STACK_TRACES") ?? false;
 }
 
 function format(level: number, name: string, message: string): string {
@@ -106,7 +106,7 @@ export function getLogger(name: string): Logger {
 
 export function retryBeforeLevel(): number {
   return (
-    parseLogLevel(process.env.DEEPEVAL_RETRY_BEFORE_LOG_LEVEL) ??
+    parseLogLevel(process.env.BENCHEVAL_RETRY_BEFORE_LOG_LEVEL) ??
     parseLogLevel(process.env.LOG_LEVEL) ??
     LOG_LEVELS.INFO
   );
@@ -114,14 +114,14 @@ export function retryBeforeLevel(): number {
 
 export function retryAfterLevel(): number {
   return (
-    parseLogLevel(process.env.DEEPEVAL_RETRY_AFTER_LOG_LEVEL) ??
+    parseLogLevel(process.env.BENCHEVAL_RETRY_AFTER_LOG_LEVEL) ??
     DEFAULT_RETRY_AFTER_LEVEL
   );
 }
 
 /** Must run before any gRPC channel exists: grpc-js reads these at load time. */
 export function applyGrpcLoggingEnv(): void {
-  if (!(envBool("DEEPEVAL_GRPC_LOGGING") ?? false)) return;
+  if (!(envBool("BENCHEVAL_GRPC_LOGGING") ?? false)) return;
   if (!process.env.GRPC_VERBOSITY) process.env.GRPC_VERBOSITY = "DEBUG";
   if (!process.env.GRPC_TRACE) process.env.GRPC_TRACE = "all";
 }

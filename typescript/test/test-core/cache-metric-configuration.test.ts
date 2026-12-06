@@ -7,7 +7,7 @@ import * as os from "os";
 import * as path from "path";
 import { GEval } from "@/metrics/g-eval/g-eval";
 import { LLMTestCase } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import {
   cacheMetricData,
   getCachedMetricData,
@@ -17,7 +17,7 @@ import {
 import type { MetricData } from "@/evaluate/types";
 
 // Mirrors #3579's static judge: the cache comparison must not call the judge.
-class StaticJudge extends DeepEvalBaseLLM {
+class StaticJudge extends BenchEvalBaseLLM {
   getModelName() {
     return "static-judge";
   }
@@ -112,7 +112,7 @@ test("cache files written before these fields were recorded do not reuse", () =>
   // configuration. Reusing them would risk a stale score, so they miss.
   cacheFor(geval({}));
 
-  const file = path.join(process.cwd(), ".deepeval", ".deepeval-cache.json");
+  const file = path.join(process.cwd(), ".bencheval", ".bencheval-cache.json");
   const onDisk = JSON.parse(fs.readFileSync(file, "utf-8"));
   for (const entries of Object.values<any[]>(onDisk.testCases)) {
     for (const entry of entries) {

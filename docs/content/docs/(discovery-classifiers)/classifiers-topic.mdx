@@ -7,13 +7,13 @@ languages: [python]
 
 <ClassifierTagsDisplayer custom={true} singleTurn={true} multiTurn={true} />
 
-The `TopicClassifier` in `deepeval` labels what an interaction is mainly about, such as pricing, onboarding or billing. It is a [`Classifier`](/docs/classifiers-custom) with evidence and a topic review turned on, so a subject that is only mentioned in passing is not taken for what the interaction is about.
+The `TopicClassifier` in `bencheval` labels what an interaction is mainly about, such as pricing, onboarding or billing. It is a [`Classifier`](/docs/classifiers-custom) with evidence and a topic review turned on, so a subject that is only mentioned in passing is not taken for what the interaction is about.
 
 ## Usage
 
 ```python
-from deepeval.classifiers import TopicClassifier
-from deepeval.test_case import LLMTestCase
+from bencheval.classifiers import TopicClassifier
+from bencheval.test_case import LLMTestCase
 
 classifier = TopicClassifier(name="topics", labels=["Pricing", "Billing", "Onboarding"])
 

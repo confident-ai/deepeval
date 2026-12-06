@@ -9,17 +9,17 @@ languages: [python, typescript]
 
 [OpenAI Agents](https://openai.github.io/openai-agents-python/) is OpenAI's SDK for building agents that reason, call tools, and hand off to other agents.
 
-The `deepeval` integration plugs into the agents SDK's tracing pipeline as a <Term py="TracingProcessor" ts="DeepEvalTracingProcessor"/>. Every agent run, LLM call, and tool call becomes a span you can inspect — without rewriting your agent code.
+The `bencheval` integration plugs into the agents SDK's tracing pipeline as a <Term py="TracingProcessor" ts="BenchEvalTracingProcessor"/>. Every agent run, LLM call, and tool call becomes a span you can inspect — without rewriting your agent code.
 
 <Switch>
 
 <Case id="python">
 
 <AgentTraceTerminal
-  title="openai_agents_app · deepeval"
+  title="openai_agents_app · bencheval"
   ariaLabel="Example OpenAI Agents trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_openai_agents_app.py" },
+    { kind: "cmd", name: "bencheval test run test_openai_agents_app.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_openai_agents_app" },
     { kind: "blank", prefix: "│" },
@@ -70,10 +70,10 @@ The `deepeval` integration plugs into the agents SDK's tracing pipeline as a <Te
 <Case id="typescript">
 
 <AgentTraceTerminal
-  title="openai_agents_app · deepeval"
+  title="openai_agents_app · bencheval"
   ariaLabel="Example OpenAI Agents trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "npx deepeval test run openai-agents.test.ts" },
+    { kind: "cmd", name: "npx bencheval test run openai-agents.test.ts" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "openai_agents_app" },
     { kind: "blank", prefix: "│" },
@@ -123,11 +123,11 @@ The `deepeval` integration plugs into the agents SDK's tracing pipeline as a <Te
 
 </Switch>
 
-`deepeval`'s OpenAI Agents integration enables you to:
+`bencheval`'s OpenAI Agents integration enables you to:
 
 - **Trace every agent run** — each <Term py="Runner.run(...)" ts="run(...)"/> produces a trace, and each LLM, tool, and sub-agent call becomes a component span.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** — score the sequence across all applicable agent, LLM, tool, and handoff spans.
-- **Evaluate traces or individual components** with any `deepeval` metric.
+- **Evaluate traces or individual components** with any `bencheval` metric.
 - **Run evals from scripts or CI/CD** — same agent, different surfaces.
 - **Customize trace and span data** through agent/tool config (Python) or <Term py="next_*_span" ts="next*Span"/> staging (both).
 
@@ -139,7 +139,7 @@ The `deepeval` integration plugs into the agents SDK's tracing pipeline as a <Te
 Historical version mappings are not available. The pair below is the exact version tested in CI.
 :::
 
-| OpenAI Agents version | Compatible `deepeval` versions |
+| OpenAI Agents version | Compatible `bencheval` versions |
 | --- | --- |
 | `@openai/agents==0.5.4` | `0.9.11` |
 
@@ -158,20 +158,20 @@ Historical version mappings are not available. The pair below is the exact versi
 <Case id="python">
 
 ```bash
-pip install -U deepeval openai-agents openinference-instrumentation-openai-agents
+pip install -U bencheval openai-agents openinference-instrumentation-openai-agents
 ```
 
-The integration registers `DeepEvalTracingProcessor` against the agents SDK's tracing pipeline, then provides `Agent` and `function_tool` shims that accept `deepeval` metrics directly.
+The integration registers `BenchEvalTracingProcessor` against the agents SDK's tracing pipeline, then provides `Agent` and `function_tool` shims that accept `bencheval` metrics directly.
 
 </Case>
 
 <Case id="typescript">
 
 ```bash
-npm install deepeval @openai/agents
+npm install bencheval @openai/agents
 ```
 
-Register `DeepEvalTracingProcessor` once with the agents SDK's `addTraceProcessor`. TypeScript uses the SDK's own `Agent` and `tool` — metrics attach through `evalsIterator` / `toPass` and `next*Span` staging rather than Agent kwargs.
+Register `BenchEvalTracingProcessor` once with the agents SDK's `addTraceProcessor`. TypeScript uses the SDK's own `Agent` and `tool` — metrics attach through `evalsIterator` / `toPass` and `next*Span` staging rather than Agent kwargs.
 
 </Case>
 
@@ -191,11 +191,11 @@ Register the processor once at startup, then run your goldens through the agent.
 
 ```python title="openai_agents_app.py" showLineNumbers
 from agents import Runner, add_trace_processor
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor, function_tool
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 @function_tool
 def get_weather(city: str) -> str:
@@ -224,11 +224,11 @@ for golden in dataset.evals_iterator():
 import { Agent, tool, run, addTraceProcessor } from "@openai/agents";
 import { z } from "zod";
 
-import { DeepEvalTracingProcessor } from "deepeval/integrations/openai-agents";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 
-addTraceProcessor(new DeepEvalTracingProcessor());
+addTraceProcessor(new BenchEvalTracingProcessor());
 
 const getWeather = tool({
   name: "getWeather",
@@ -263,7 +263,7 @@ for await (const golden of dataset.evalsIterator({
 
 </Switch>
 
-Done ✅. You've run your first eval with full traceability into OpenAI Agents via `deepeval`.
+Done ✅. You've run your first eval with full traceability into OpenAI Agents via `bencheval`.
 
 </Step>
 
@@ -314,17 +314,17 @@ There are two surfaces for running evals against an OpenAI Agents app. Pick by w
 
 <Case id="python">
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one agent run; failing metrics fail the test, which fails the build.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one agent run; failing metrics fail the test, which fails the build.
 
 ```python title="test_openai_agents_app.py" showLineNumbers
 import pytest
 from agents import Runner, add_trace_processor
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor, function_tool
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
-from deepeval import assert_test
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+from bencheval import assert_test
 
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 @function_tool
 def get_weather(city: str) -> str:
@@ -351,7 +351,7 @@ def test_openai_agents_app(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_openai_agents_app.py
+bencheval test run test_openai_agents_app.py
 ```
 
 </Case>
@@ -362,10 +362,10 @@ Use the `toPass()` matcher. The golden is the subject; `task` produces the trace
 
 ```typescript title="openai-agents.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 import { ask } from "./openai-agents-app";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -387,7 +387,7 @@ it.each(dataset.goldens as Golden[])(
 Run it with:
 
 ```bash
-npx deepeval test run openai-agents.test.ts
+npx bencheval test run openai-agents.test.ts
 ```
 
 </Case>
@@ -405,9 +405,9 @@ Use <Term py="EvaluationDataset" ts="EvaluationDataset"/> + <Term py="evals_iter
 ```python title="openai_agents_app.py" showLineNumbers
 import asyncio
 
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 dataset = EvaluationDataset(goldens=[
@@ -459,13 +459,13 @@ Pass trajectory metrics to <Term py="evals_iterator" ts="evalsIterator"/> so eac
 <Case id="python">
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
-from deepeval.openai_agents import DeepEvalTracingProcessor
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
+from bencheval.openai_agents import BenchEvalTracingProcessor
+from bencheval.dataset import EvaluationDataset, Golden
 from agents import Runner, add_trace_processor
 ...
 
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 dataset = EvaluationDataset(goldens=[Golden(input="What's the weather in Paris?")])
 metrics = [TaskCompletionMetric(), StepEfficiencyMetric(), PlanAdherenceMetric()]
 
@@ -478,13 +478,13 @@ for golden in dataset.evals_iterator(metrics=metrics):
 <Case id="typescript">
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric } from "deepeval/metrics";
-import { DeepEvalTracingProcessor } from "deepeval/integrations/openai-agents";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric } from "bencheval/metrics";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 import { addTraceProcessor, run } from "@openai/agents";
 ...
 
-addTraceProcessor(new DeepEvalTracingProcessor());
+addTraceProcessor(new BenchEvalTracingProcessor());
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "What's the weather in Paris?" })],
 });
@@ -515,11 +515,11 @@ Passing metrics to <Term py="evals_iterator" ts="evalsIterator"/> evaluates the 
 
 <Case id="python">
 
-Use `agent_metrics=[...]` on `deepeval.openai_agents.Agent`. The metric is applied to that agent's span on every run, including when it's invoked as a sub-agent through a handoff.
+Use `agent_metrics=[...]` on `bencheval.openai_agents.Agent`. The metric is applied to that agent's span on every run, including when it's invoked as a sub-agent through a handoff.
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.openai_agents import Agent
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.openai_agents import Agent
 ...
 
 agent = Agent(
@@ -537,8 +537,8 @@ agent = Agent(
 Wrap the call in `nextAgentSpan(...)`. The processor drains the staged metric onto the **first agent span** it opens inside the callback — useful for scoring the agent (or a handoff target) in isolation.
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -561,8 +561,8 @@ for await (const golden of dataset.evalsIterator()) {
 Use `llm_metrics=[...]` on `Agent`. The metric is applied to the LLM span produced for that agent's model calls. Useful when you want to score the model's reasoning step in isolation.
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.openai_agents import Agent
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.openai_agents import Agent
 ...
 
 agent = Agent(
@@ -580,8 +580,8 @@ agent = Agent(
 Wrap the call in `nextLlmSpan(...)`. The processor drains the staged metric onto the **first LLM span** it opens inside the callback; later model calls in the same run get nothing.
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -608,9 +608,9 @@ for await (const golden of dataset.evalsIterator()) {
 Pass `metrics=[...]` to `function_tool` to evaluate a specific tool's behavior. Useful for tools that return non-deterministic content (e.g. retrieval, summarization tools).
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.openai_agents import function_tool
-from deepeval.test_case import LLMTestCaseParams
-from deepeval.metrics import GEval
+from bencheval.openai_agents import function_tool
+from bencheval.test_case import LLMTestCaseParams
+from bencheval.metrics import GEval
 
 @function_tool(metrics=[GEval(
     name="Helpful Weather Lookup",
@@ -631,7 +631,7 @@ For deterministic tool calls, prefer `update_current_span(...)` to add metadata,
 Inside a tool `execute` body your code **is** the tool span, so reach it with `updateCurrentSpan(...)`:
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { updateCurrentSpan } from "deepeval/tracing";
+import { updateCurrentSpan } from "bencheval/tracing";
 import { tool } from "@openai/agents";
 import { z } from "zod";
 ...
@@ -668,8 +668,8 @@ The integration captures inputs, outputs, model names, and tool calls automatica
 - Use `update_current_trace(...)` and `update_current_span(...)` from inside a tool body to mutate fields the framework can't see.
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.tracing import update_current_trace, update_current_span
-from deepeval.openai_agents import function_tool
+from bencheval.tracing import update_current_trace, update_current_span
+from bencheval.openai_agents import function_tool
 
 @function_tool
 def get_weather(city: str) -> str:
@@ -688,7 +688,7 @@ def get_weather(city: str) -> str:
 - Use `updateCurrentSpan(...)` / `updateCurrentTrace(...)` from inside a tool body to mutate fields the framework can't see.
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { setTracingContext, updateCurrentSpan } from "deepeval/tracing";
+import { setTracingContext, updateCurrentSpan } from "bencheval/tracing";
 ...
 
 await setTracingContext(
@@ -720,8 +720,8 @@ When a parent agent hands off to a sub-agent, the sub-agent's span runs as a chi
 Attaching `agent_metrics` to the sub-agent scores that hand-off step in isolation.
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric, AnswerRelevancyMetric
-from deepeval.openai_agents import Agent
+from bencheval.metrics import TaskCompletionMetric, AnswerRelevancyMetric
+from bencheval.openai_agents import Agent
 ...
 
 triage_agent = Agent(
@@ -751,7 +751,7 @@ This is how you'd run it:
 ```python title="test_openai_agents_app.py" showLineNumbers
 import pytest
 from agents import Runner
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -761,7 +761,7 @@ def test_triage_agent(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_openai_agents_app.py
+bencheval test run test_openai_agents_app.py
 ```
 
 </Tab>
@@ -787,8 +787,8 @@ Build handoffs with the SDK's `Agent`, then stage a metric onto the first agent 
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
 import { Agent } from "@openai/agents";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 const weatherSpecialist = new Agent({
@@ -815,8 +815,8 @@ for await (const golden of dataset.evalsIterator()) {
 To score **every** agent span in the handoff tree (triage + specialist), use scope-wide context:
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { setTracingContext } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
 ...
 
 await setTracingContext(
@@ -843,7 +843,7 @@ When the agent run is part of a larger operation, wrap the outer function with <
 
 ```python title="openai_agents_app.py" showLineNumbers
 from agents import Runner
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="respond_to_user")
@@ -858,7 +858,7 @@ async def respond_to_user(prompt: str) -> str:
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
 import { run } from "@openai/agents";
-import { observe } from "deepeval/tracing";
+import { observe } from "bencheval/tracing";
 ...
 
 const respondToUser = observe({
@@ -880,7 +880,7 @@ const respondToUser = observe({
 
 <Case id="python">
 
-`deepeval.openai_agents.Agent(...)` accepts the SDK's standard `Agent` kwargs plus the following deepeval-specific ones:
+`bencheval.openai_agents.Agent(...)` accepts the SDK's standard `Agent` kwargs plus the following bencheval-specific ones:
 
 | Kwarg              | Type     | Description                                                                         |
 | ------------------ | -------- | ----------------------------------------------------------------------------------- |
@@ -889,19 +889,19 @@ const respondToUser = observe({
 
 `function_tool(..., metrics=[...])` accepts the SDK's standard kwargs plus `metrics`, applied to that tool's span on every call.
 
-Register with `add_trace_processor(DeepEvalTracingProcessor())`.
+Register with `add_trace_processor(BenchEvalTracingProcessor())`.
 
 </Case>
 
 <Case id="typescript">
 
-`new DeepEvalTracingProcessor()` has no constructor options. Register it once:
+`new BenchEvalTracingProcessor()` has no constructor options. Register it once:
 
 ```typescript
 import { addTraceProcessor } from "@openai/agents";
-import { DeepEvalTracingProcessor } from "deepeval/integrations/openai-agents";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
 
-addTraceProcessor(new DeepEvalTracingProcessor());
+addTraceProcessor(new BenchEvalTracingProcessor());
 ```
 
 Build agents with `@openai/agents` (`Agent`, `tool`, `run`). Attach metrics with:
@@ -933,7 +933,7 @@ For runtime helpers (<Term py="update_current_trace" ts="updateCurrentTrace"/>, 
           <Switch>
             <Case id="python">
               Attach <code>agent_metrics=[...]</code> to the sub-agent's{" "}
-              <code>deepeval.openai_agents.Agent</code>. The metric runs on that
+              <code>bencheval.openai_agents.Agent</code>. The metric runs on that
               agent's span every time it's invoked — including when a parent
               agent hands off to it.
             </Case>
@@ -952,19 +952,19 @@ For runtime helpers (<Term py="update_current_trace" ts="updateCurrentTrace"/>, 
       question: "Can I make these agent evals a CI/CD gate?",
       answer: (
         <>
-          Yes. Register <code>DeepEvalTracingProcessor</code> once, then{" "}
+          Yes. Register <code>BenchEvalTracingProcessor</code> once, then{" "}
           <Switch>
             <Case id="python">
               run <code>Runner.run(...)</code> in a parametrized{" "}
               <code>pytest</code> test and assert with{" "}
-              <code>assert_test(...)</code> under <code>deepeval test run</code>.
+              <code>assert_test(...)</code> under <code>bencheval test run</code>.
             </Case>
             <Case id="typescript">
               use{" "}
               <code>
                 expect(golden).toPass([...], {"{ task: (g) => ask(g.input) }"})
               </code>{" "}
-              and run <code>npx deepeval test run</code>.
+              and run <code>npx bencheval test run</code>.
             </Case>
           </Switch>
         </>
@@ -974,7 +974,7 @@ For runtime helpers (<Term py="update_current_trace" ts="updateCurrentTrace"/>, 
       question: "Can I monitor an OpenAI Agents app in production?",
       answer: (
         <>
-          Yes. Keep <code>DeepEvalTracingProcessor</code> registered and{" "}
+          Yes. Keep <code>BenchEvalTracingProcessor</code> registered and{" "}
           <a href="https://www.confident-ai.com/products/llm-observability">Confident AI</a> surfaces failing agent runs,
           handoffs included, before anyone has written an eval for them. It
           clusters them into failure modes and routes them to the right

@@ -20,19 +20,19 @@
       "height": 1071,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/blog:multi-turn-chatbot.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/blog:multi-turn-chatbot.png"
         ]
       }
     },
     {
       "file": "conversation-simulator-eval-loop.webp",
       "title": "Conversation simulator evaluation loop",
-      "alt": "Flowchart where ConversationSimulator turns a chatbot's conversations into test cases for DeepEval evaluation, which improves the chatbot",
+      "alt": "Flowchart where ConversationSimulator turns a chatbot's conversations into test cases for BenchEval evaluation, which improves the chatbot",
       "width": 2400,
       "height": 1117,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/blog:deepeval-simulator-chatbot.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/blog:bencheval-simulator-chatbot.png"
         ]
       }
     },
@@ -44,7 +44,7 @@
       "height": 817,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/mcp-architecture.png"
+          "https://bencheval-docs.s3.amazonaws.com/mcp-architecture.png"
         ]
       }
     },
@@ -56,7 +56,7 @@
       "height": 817,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/docs:evaluation-mcp-tools.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/docs:evaluation-mcp-tools.png"
         ]
       }
     },

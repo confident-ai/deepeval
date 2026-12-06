@@ -1,17 +1,17 @@
 /**
  * Component-level evals inside a test — `expect(golden).toPass(..., { task })`.
  *
- *   npx deepeval test run examples/component-evals/matcher.test.ts
+ *   npx bencheval test run examples/component-evals/matcher.test.ts
  *
  * The CLI wrapper is what sets up the test-run scope and posts results. Plain
  * `vitest run` also executes the file, but scores nothing beyond the local table.
  */
 import { expect, test } from "vitest";
-import "deepeval/vitest"; // registers the `toPass` matcher
+import "bencheval/vitest"; // registers the `toPass` matcher
 
-import { metrics } from "deepeval";
-import { Golden } from "deepeval/dataset";
-import { nextLlmSpan } from "deepeval/tracing";
+import { metrics } from "bencheval";
+import { Golden } from "bencheval/dataset";
+import { nextLlmSpan } from "bencheval/tracing";
 
 import { ask } from "./weather-agent";
 

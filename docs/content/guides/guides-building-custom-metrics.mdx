@@ -6,36 +6,36 @@ languages: [python]
 ---
 
 
-In `deepeval`, anyone can easily build their own custom LLM evaluation metric that is automatically integrated within `deepeval`'s ecosystem, which includes:
+In `bencheval`, anyone can easily build their own custom LLM evaluation metric that is automatically integrated within `bencheval`'s ecosystem, which includes:
 
 - Running your custom metric in **CI/CD pipelines**.
-- Taking advantage of `deepeval`'s capabilities such as **metric caching and multi-processing**.
+- Taking advantage of `bencheval`'s capabilities such as **metric caching and multi-processing**.
 - Reporting custom metric results in the same **test runs and reports** as built-in metrics.
 
 Here are a few reasons why you might want to build your own LLM evaluation metric:
 
 - **You want greater control** over the evaluation criteria used (and you think [`GEval`](#metrics-llm-evals) is insufficient).
-- **You don't want to use an LLM** for evaluation (since all metrics in `deepeval` are powered by LLMs).
-- **You wish to combine several `deepeval` metrics** (eg., it makes a lot of sense to have a metric that checks for both answer relevancy and faithfulness).
+- **You don't want to use an LLM** for evaluation (since all metrics in `bencheval` are powered by LLMs).
+- **You wish to combine several `bencheval` metrics** (eg., it makes a lot of sense to have a metric that checks for both answer relevancy and faithfulness).
 
 :::info
-There are many ways one can implement an LLM evaluation metric. The [metrics introduction](/docs/metrics-introduction) covers how `deepeval`'s built-in metrics are scored, which is a good reference before writing your own.
+There are many ways one can implement an LLM evaluation metric. The [metrics introduction](/docs/metrics-introduction) covers how `bencheval`'s built-in metrics are scored, which is a good reference before writing your own.
 :::
 
 ## Rules To Follow When Creating A Custom Metric
 
 ### 1. Inherit the `BaseMetric` class
 
-To begin, create a class that inherits from `deepeval`'s `BaseMetric` class:
+To begin, create a class that inherits from `bencheval`'s `BaseMetric` class:
 
 ```python
-from deepeval.metrics import BaseMetric
+from bencheval.metrics import BaseMetric
 
 class CustomMetric(BaseMetric):
     ...
 ```
 
-This is important because the `BaseMetric` class will help `deepeval` acknowledge your custom metric during evaluation.
+This is important because the `BaseMetric` class will help `bencheval` acknowledge your custom metric during evaluation.
 
 ### 2. Implement the `__init__()` method
 
@@ -55,7 +55,7 @@ Don't read too much into the advanced properties for now, we'll go over how they
 The `__init__()` method is a great place to set these properties:
 
 ```python
-from deepeval.metrics import BaseMetric
+from bencheval.metrics import BaseMetric
 
 class CustomMetric(BaseMetric):
     def __init__(
@@ -77,22 +77,22 @@ class CustomMetric(BaseMetric):
 
 ### 3. Implement the `measure()` and `a_measure()` methods
 
-The `measure()` and `a_measure()` method is where all the evaluation happens. In `deepeval`, evaluation is the process of applying a metric to an `LLMTestCase` to generate a score and optionally a reason for the score (if you're using an LLM) based on the scoring algorithm.
+The `measure()` and `a_measure()` method is where all the evaluation happens. In `bencheval`, evaluation is the process of applying a metric to an `LLMTestCase` to generate a score and optionally a reason for the score (if you're using an LLM) based on the scoring algorithm.
 
 The `a_measure()` method is simply the asynchronous implementation of the `measure()` method, and so they should both use the same scoring algorithm.
 
 :::info
-The `a_measure()` method allows `deepeval` to run your custom metric asynchronously. Take the `assert_test` function for example:
+The `a_measure()` method allows `bencheval` to run your custom metric asynchronously. Take the `assert_test` function for example:
 
 ```python
-from deepeval import assert_test
+from bencheval import assert_test
 
 def test_multiple_metrics():
     ...
     assert_test(test_case, [metric1, metric2], run_async=True)
 ```
 
-When you run `assert_test()` with `run_async=True` (which is the default behavior), `deepeval` calls the `a_measure()` method which allows all metrics to run concurrently in a non-blocking way.
+When you run `assert_test()` with `run_async=True` (which is the default behavior), `bencheval` calls the `a_measure()` method which allows all metrics to run concurrently in a non-blocking way.
 :::
 
 Both `measure()` and `a_measure()` **MUST**:
@@ -104,8 +104,8 @@ Both `measure()` and `a_measure()` **MUST**:
 You can also optionally set `self.reason` in the measure methods (if you're using an LLM for evaluation), or wrap everything in a `try` block to catch any exceptions and set it to `self.error`. Here's a hypothetical example:
 
 ```python
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import LLMTestCase
 
 class CustomMetric(BaseMetric):
     ...
@@ -146,8 +146,8 @@ Often times, the blocking part of an LLM evaluation metric stems from the API ca
 If you've explored all your options and realize there is no asynchronous implementation of your LLM call (eg., if you're using an open-source model from Hugging Face's `transformers` library), simply **reuse the `measure` method in `a_measure()`**:
 
 ```python
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import LLMTestCase
 
 class CustomMetric(BaseMetric):
     ...
@@ -160,11 +160,11 @@ class CustomMetric(BaseMetric):
 
 ### 4. Implement the `is_successful()` method
 
-Under the hood, `deepeval` calls the `is_successful()` method to determine the status of your metric for a given `LLMTestCase`. We recommend copy and pasting the code below directly as your `is_successful()` implementation:
+Under the hood, `bencheval` calls the `is_successful()` method to determine the status of your metric for a given `LLMTestCase`. We recommend copy and pasting the code below directly as your `is_successful()` implementation:
 
 ```python
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import LLMTestCase
 
 class CustomMetric(BaseMetric):
     ...
@@ -181,8 +181,8 @@ class CustomMetric(BaseMetric):
 Probably the easiest step, all that's left is to name your custom metric:
 
 ```python
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import LLMTestCase
 
 class CustomMetric(BaseMetric):
     ...
@@ -192,16 +192,16 @@ class CustomMetric(BaseMetric):
         return "My Custom Metric"
 ```
 
-**Congratulations 🎉!** You've just learnt how to build a custom metric that is 100% integrated with `deepeval`'s ecosystem. In the following section, we'll go through a few real-life examples.
+**Congratulations 🎉!** You've just learnt how to build a custom metric that is 100% integrated with `bencheval`'s ecosystem. In the following section, we'll go through a few real-life examples.
 
 ## Building a Custom Non-LLM Eval
 
 An LLM-Eval is an LLM evaluation metric that is scored using an LLM, and so a non-LLM eval is simply a metric that is not scored using an LLM. In this example, we'll demonstrate how to use the rouge score instead:
 
 ```python
-from deepeval.scorer import Scorer
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.scorer import Scorer
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import LLMTestCase
 
 class RougeMetric(BaseMetric):
     def __init__(self, threshold: float = 0.5):
@@ -231,7 +231,7 @@ class RougeMetric(BaseMetric):
 ```
 
 :::note
-Although you're free to implement your own rouge scorer, you'll notice that while not documented, `deepeval` additionally offers a `scorer` module for more traditional NLP scoring method and can be found [here.](https://github.com/confident-ai/deepeval/blob/main/deepeval/scorer/scorer.py)
+Although you're free to implement your own rouge scorer, you'll notice that while not documented, `bencheval` additionally offers a `scorer` module for more traditional NLP scoring method and can be found [here.](https://github.com/confident-ai/bencheval/blob/main/bencheval/scorer/scorer.py)
 
 Be sure to run `pip install rouge-score` if `rouge-score` is not already installed in your environment.
 :::
@@ -253,13 +253,13 @@ print(metric.is_successful())
 
 ## Building a Custom Composite Metric
 
-In this example, we'll be combining two default `deepeval` metrics as our custom metric, hence why we're calling it a "composite" metric.
+In this example, we'll be combining two default `bencheval` metrics as our custom metric, hence why we're calling it a "composite" metric.
 
 We'll be combining the `AnswerRelevancyMetric` and `FaithfulnessMetric`, since we rarely see a user that cares about one but not the other.
 
 ```python
-from deepeval.metrics import BaseMetric, AnswerRelevancyMetric, FaithfulnessMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric, AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval.test_case import LLMTestCase
 
 class FaithfulRelevancyMetric(BaseMetric):
     def __init__(
@@ -279,7 +279,7 @@ class FaithfulRelevancyMetric(BaseMetric):
     def measure(self, test_case: LLMTestCase):
         try:
             relevancy_metric, faithfulness_metric = initialize_metrics()
-            # Remember, deepeval's default metrics follow the same pattern as your custom metric!
+            # Remember, bencheval's default metrics follow the same pattern as your custom metric!
             relevancy_metric.measure(test_case)
             faithfulness_metric.measure(test_case)
 
@@ -363,8 +363,8 @@ class FaithfulRelevancyMetric(BaseMetric):
 Now go ahead and try to use it:
 
 ```python title="test_llm.py"
-from deepeval import assert_test
-from deepeval.test_case import LLMTestCase
+from bencheval import assert_test
+from bencheval.test_case import LLMTestCase
 ...
 
 def test_llm():
@@ -374,5 +374,5 @@ def test_llm():
 ```
 
 ```bash
-deepeval test run test_llm.py
+bencheval test run test_llm.py
 ```

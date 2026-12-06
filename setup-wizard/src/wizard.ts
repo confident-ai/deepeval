@@ -41,14 +41,14 @@ import {
   type KeyCheck,
 } from "./credentials.js";
 import {
-  DEEPEVAL_PACKAGE,
+  BENCHEVAL_PACKAGE,
   describeCommands,
   evaluationTarget,
-  inspectDeepEval,
-  installDeepEval,
+  inspectBenchEval,
+  installBenchEval,
   type Ecosystem,
   type EvaluationTarget,
-} from "./deepeval.js";
+} from "./bencheval.js";
 import {
   CONFIDENT_API_KEY,
   ensureEnvLocalIgnored,
@@ -74,7 +74,7 @@ import {
 } from "./onboarding.js";
 import {
   deferredSetupMessage,
-  DEEPEVAL_DOCS_URL,
+  BENCHEVAL_DOCS_URL,
   EVALUATION_DOCS_URL,
   fullPermissionWarning,
   GITHUB_ISSUE_URL,
@@ -113,10 +113,10 @@ export interface JudgeSelection {
 
 /**
  * A prompt can be cancelled from anywhere, so the footer's docs link lives here
- * rather than being threaded through every prompt. It cites DeepEval's own docs
+ * rather than being threaded through every prompt. It cites BenchEval's own docs
  * until the user opts into Confident AI.
  */
-let evaluationDocsUrl = DEEPEVAL_DOCS_URL;
+let evaluationDocsUrl = BENCHEVAL_DOCS_URL;
 
 const showCancellation = (message = "Setup cancelled."): void => {
   cancel(
@@ -212,13 +212,13 @@ const ECOSYSTEM_LABELS: Record<Ecosystem, string> = {
  * exists on disk. The answer also tells the agent which SDK to instrument
  * with, which one prompt cannot infer as reliably as the install can.
  */
-const ensureDeepEval = async (
+const ensureBenchEval = async (
   projectDirectory: string,
 ): Promise<EvaluationTarget | undefined> => {
   const checking = spinner();
-  checking.start("Looking for DeepEval…");
+  checking.start("Looking for BenchEval…");
   const { installed, targets, languages } =
-    await inspectDeepEval(projectDirectory);
+    await inspectBenchEval(projectDirectory);
   /**
    * An application in neither language cannot be instrumented, so the wizard
    * says so once here rather than letting the agent discover it mid-run.
@@ -226,22 +226,22 @@ const ensureDeepEval = async (
   if (languages.length === 0) {
     log.warn(
       [
-        "This project is not written in Python or TypeScript, the two languages DeepEval has an SDK for.",
+        "This project is not written in Python or TypeScript, the two languages BenchEval has an SDK for.",
         "The evaluation will call your application from the outside and score its answers, so it grades the whole application rather than its components.",
       ].join("\n"),
     );
   }
   if (installed) {
-    checking.stop(`DeepEval found in ${accent(installed.label)}.`);
+    checking.stop(`BenchEval found in ${accent(installed.label)}.`);
     return evaluationTarget(languages, installed.ecosystem);
   }
-  checking.stop("DeepEval is not installed yet.");
+  checking.stop("BenchEval is not installed yet.");
 
   const [only] = targets;
   const answer = requiredPrompt<Ecosystem | "skip">(
     await select({
       message: [
-        `${alert(pc.bold("DeepEval is not installed."))} The evaluation cannot run without it.`,
+        `${alert(pc.bold("BenchEval is not installed."))} The evaluation cannot run without it.`,
         "",
         ...targets.flatMap((target) => [
           `Install it into ${accent(target.label)} with:`,
@@ -252,7 +252,7 @@ const ensureDeepEval = async (
         pc.bold(
           targets.length > 1
             ? "Which one should the evaluation use?"
-            : "Install DeepEval now?",
+            : "Install BenchEval now?",
         ),
       ].join("\n"),
       options: [
@@ -260,7 +260,7 @@ const ensureDeepEval = async (
           label:
             targets.length > 1
               ? `Yes, the ${ECOSYSTEM_LABELS[target.ecosystem]} SDK`
-              : "Yes, install DeepEval",
+              : "Yes, install BenchEval",
           value: target.ecosystem,
           hint:
             targets.length > 1
@@ -277,7 +277,7 @@ const ensureDeepEval = async (
   );
   if (answer === "skip") {
     log.warn(
-      `Install ${DEEPEVAL_PACKAGE} before the evaluation runs, or the run will fail.`,
+      `Install ${BENCHEVAL_PACKAGE} before the evaluation runs, or the run will fail.`,
     );
     /** One target leaves no ambiguity about the language, a declined choice does. */
     return targets.length === 1
@@ -289,16 +289,16 @@ const ensureDeepEval = async (
   if (!target) return undefined;
 
   const installing = spinner();
-  installing.start(`Installing DeepEval into ${target.label}…`);
+  installing.start(`Installing BenchEval into ${target.label}…`);
   try {
-    await installDeepEval(target, projectDirectory);
-    installing.stop(`DeepEval installed into ${accent(target.label)}.`);
+    await installBenchEval(target, projectDirectory);
+    installing.stop(`BenchEval installed into ${accent(target.label)}.`);
   } catch (error) {
-    installing.error("Could not install DeepEval.");
+    installing.error("Could not install BenchEval.");
     log.warn(
       [
         error instanceof Error ? error.message : String(error),
-        `Install ${DEEPEVAL_PACKAGE} yourself before the evaluation runs.`,
+        `Install ${BENCHEVAL_PACKAGE} yourself before the evaluation runs.`,
       ].join("\n"),
     );
   }
@@ -309,7 +309,7 @@ const confirmConfidentAi = async (): Promise<boolean> => {
   const proceed = requiredPrompt<"yes" | "no">(
     await select({
       message:
-        "DeepEval can run evals locally without the platform. Use Confident AI to save results in the cloud?",
+        "BenchEval can run evals locally without the platform. Use Confident AI to save results in the cloud?",
       options: [
         {
           label: "Yes, set up Confident AI",
@@ -317,7 +317,7 @@ const confirmConfidentAi = async (): Promise<boolean> => {
           hint: "Sign in, save an API key, then add and verify the evaluation",
         },
         {
-          label: "No, keep DeepEval local",
+          label: "No, keep BenchEval local",
           value: "no",
           hint: "Skip sign-in; still add a local evaluation",
         },
@@ -514,7 +514,7 @@ const prepareResultFile = async (): Promise<{
   directory: string;
   path: string;
 }> => {
-  const directory = await mkdtemp(join(tmpdir(), "deepeval-setup-"));
+  const directory = await mkdtemp(join(tmpdir(), "bencheval-setup-"));
   return { directory, path: join(directory, "result.json") };
 };
 
@@ -545,7 +545,7 @@ const showOwnAgentPrompt = async (
       "",
       ...(useConfidentAi
         ? [
-            "DeepEval reads CONFIDENT_API_KEY from your environment or .env.local. Do not ask the agent to read .env.local.",
+            "BenchEval reads CONFIDENT_API_KEY from your environment or .env.local. Do not ask the agent to read .env.local.",
           ]
         : ["Do not ask the agent to read .env.local."]),
       `The prompt already includes the result path: ${resultFile}`,
@@ -575,7 +575,7 @@ const summarizeResult = (result: SetupResult, testRunUrl?: string): string => {
 
 const completionOutro = (verified: boolean, useConfidentAi: boolean): string =>
   [
-    `${useConfidentAi ? brand("Confident AI") : accent("DeepEval")} ${pc.dim("evaluation setup complete.")}`,
+    `${useConfidentAi ? brand("Confident AI") : accent("BenchEval")} ${pc.dim("evaluation setup complete.")}`,
     "",
     verified
       ? `${accent("✔")} Your evaluation is ready to rerun.${
@@ -728,14 +728,14 @@ const discoverReadyAgents = async (
     return `- ${check.agent.label}: ${status}`;
   });
   note(
-    `${details.join("\n")}\n\nPaste the prompt into your own coding agent, or follow the DeepEval docs instead.`,
+    `${details.join("\n")}\n\nPaste the prompt into your own coding agent, or follow the BenchEval docs instead.`,
     "No agent to launch for you",
   );
   return [];
 };
 
 /**
- * DeepEval cannot run an LLM judge without provider credentials, so this either
+ * BenchEval cannot run an LLM judge without provider credentials, so this either
  * confirms what the environment already offers or collects one key and writes it
  * beside `CONFIDENT_API_KEY`. The secret is only ever passed to the dotenv
  * writer: it is never logged, echoed, or handed to an agent as an argument.
@@ -745,7 +745,7 @@ const configureJudgeModel = async (
 ): Promise<JudgeSelection> => {
   const detecting = spinner();
   detecting.start("Looking for judge-model credentials…");
-  // DeepEval autoloads `.env.local` but lets the real environment win.
+  // BenchEval autoloads `.env.local` but lets the real environment win.
   const env = { ...(await readEnvValues(projectDirectory)), ...process.env };
   const detected = detectJudge(env);
   if (detected && detected.missing.length === 0) {
@@ -759,7 +759,7 @@ const configureJudgeModel = async (
     );
     return { provider: detected.provider };
   }
-  // Keys DeepEval would ignore today because their provider flag is unset.
+  // Keys BenchEval would ignore today because their provider flag is unset.
   const reusable = providersWithKey(env).filter(
     (provider) => provider !== detected?.provider,
   );
@@ -772,7 +772,7 @@ const configureJudgeModel = async (
     detected
       ? `${detected.provider.label} is selected but incomplete (missing ${detected.missing.join(", ")}).`
       : reusableKeys.length
-        ? `Found ${listLabels(reusableKeys, "and")} in this environment, but DeepEval is not set to use ${reusableKeys.length > 1 ? "any of them" : "it"} yet.`
+        ? `Found ${listLabels(reusableKeys, "and")} in this environment, but BenchEval is not set to use ${reusableKeys.length > 1 ? "any of them" : "it"} yet.`
         : "No judge-model credentials found in this environment.",
   );
 
@@ -856,8 +856,8 @@ const configureJudgeModel = async (
     .map((secret) => secret.envVar);
   log.success(
     reused.length
-      ? `Selected ${choice.label} in .env.local. DeepEval reads ${listLabels(reused, "and")} from your environment.`
-      : `Saved ${choice.label} judge-model settings to .env.local. DeepEval loads them from there.`,
+      ? `Selected ${choice.label} in .env.local. BenchEval reads ${listLabels(reused, "and")} from your environment.`
+      : `Saved ${choice.label} judge-model settings to .env.local. BenchEval loads them from there.`,
   );
   return { provider: choice };
 };
@@ -996,7 +996,7 @@ const finishManualMode = async (
   args: CliArgs,
   cloud?: CloudCredentials,
 ): Promise<boolean> => {
-  const docsUrl = cloud ? MANUAL_QUICKSTART_URL : DEEPEVAL_DOCS_URL;
+  const docsUrl = cloud ? MANUAL_QUICKSTART_URL : BENCHEVAL_DOCS_URL;
   const decision = requiredPrompt<"verify" | "later">(
     await select({
       message: [
@@ -1148,7 +1148,7 @@ const signInAndSaveKey = async (
   log.success("Saved project credentials securely to .env.local.");
   if (existing?.source === "environment") {
     log.warn(
-      `${CONFIDENT_API_KEY} is also set in your environment, and DeepEval prefers it over .env.local. Unset it so DeepEval uses the new key.`,
+      `${CONFIDENT_API_KEY} is also set in your environment, and BenchEval prefers it over .env.local. Unset it so BenchEval uses the new key.`,
     );
   }
   await ignoreEnvLocal(args.projectDir);
@@ -1163,7 +1163,7 @@ export const runWizard = async (args: CliArgs): Promise<void> => {
 
   intro(pc.bold("Evaluation setup"));
   const useConfidentAi = await confirmConfidentAi();
-  evaluationDocsUrl = useConfidentAi ? EVALUATION_DOCS_URL : DEEPEVAL_DOCS_URL;
+  evaluationDocsUrl = useConfidentAi ? EVALUATION_DOCS_URL : BENCHEVAL_DOCS_URL;
 
   const telemetry = new SetupTelemetry(args.apiUrl);
   process.stdout.write(
@@ -1178,7 +1178,7 @@ export const runWizard = async (args: CliArgs): Promise<void> => {
     if (!gitStatus.isRepository || gitStatus.dirty) {
       await confirmUnsafeGitState(gitStatus);
     }
-    const evaluation = await ensureDeepEval(args.projectDir);
+    const evaluation = await ensureBenchEval(args.projectDir);
 
     let cloud: CloudCredentials | undefined;
     if (useConfidentAi) {
@@ -1263,7 +1263,7 @@ export const runWizard = async (args: CliArgs): Promise<void> => {
       setupVerified = await finishOwnAgentMode(args, resultFile, cloud);
       if (!setupVerified) log.info(deferredSetupMessage(mode, useConfidentAi));
     } else {
-      await open(cloud ? MANUAL_QUICKSTART_URL : DEEPEVAL_DOCS_URL).catch(
+      await open(cloud ? MANUAL_QUICKSTART_URL : BENCHEVAL_DOCS_URL).catch(
         () => undefined,
       );
       setupVerified = await finishManualMode(args, cloud);

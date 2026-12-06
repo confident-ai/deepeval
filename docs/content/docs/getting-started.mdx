@@ -1,6 +1,6 @@
 ---
 id: getting-started
-title: DeepEval 5-min Quickstart
+title: BenchEval 5-min Quickstart
 sidebar_label: Human 5-min Quickstart
 languages: [python, typescript]
 ---
@@ -8,21 +8,21 @@ languages: [python, typescript]
 import { ASSETS } from "@site/src/assets";
 import { Bot, FileSearch, MessagesSquare } from "lucide-react";
 
-This quickstart takes you from installing DeepEval to your first passing eval in a few
+This quickstart takes you from installing BenchEval to your first passing eval in a few
 minutes. You'll create a small test case, choose a metric, and run it with
-<Term py="deepeval test run" ts="npx deepeval test run"/>.
+<Term py="bencheval test run" ts="npx bencheval test run"/>.
 
 By the end of this quickstart, you should be able to:
 
-- Run your first local eval with a test case, metric, and <Term py="deepeval test run" ts="npx deepeval test run"/>.
+- Run your first local eval with a test case, metric, and <Term py="bencheval test run" ts="npx bencheval test run"/>.
 - Evaluate an AI agent's complete trajectory and diagnose its internal components with tracing.
 - Know where to go next for datasets, integrations, and production
   monitoring.
 
-New to DeepEval? Checkout the [introduction](/docs/introduction) to learn more about this framework.
+New to BenchEval? Checkout the [introduction](/docs/introduction) to learn more about this framework.
 
 :::tip[Prefer to have your coding agent do this for you?]
-This page walks you through setting up DeepEval **by hand**. If you'd rather install a skill in **Cursor, Claude Code, Codex, Windsurf**, or any other AI coding tool — and have your coding agent write the test suite, run <Term py="deepeval test run" ts="npx deepeval test run"/>, and iterate on failures for you — start at the **[5-min Vibe Coder Quickstart →](/docs/vibe-coder-quickstart)** instead.
+This page walks you through setting up BenchEval **by hand**. If you'd rather install a skill in **Cursor, Claude Code, Codex, Windsurf**, or any other AI coding tool — and have your coding agent write the test suite, run <Term py="bencheval test run" ts="npx bencheval test run"/>, and iterate on failures for you — start at the **[5-min Vibe Coder Quickstart →](/docs/vibe-coder-quickstart)** instead.
 :::
 
 ## Installation
@@ -34,10 +34,10 @@ This page walks you through setting up DeepEval **by hand**. If you'd rather ins
 In a newly created virtual environment, run:
 
 ```bash
-pip install -U deepeval
+pip install -U bencheval
 ```
 
-`deepeval` plugs into Pytest, so `deepeval test run` collects and runs your eval files the same way `pytest` would.
+`bencheval` plugs into Pytest, so `bencheval test run` collects and runs your eval files the same way `pytest` would.
 
 </Case>
 
@@ -46,10 +46,10 @@ pip install -U deepeval
 In your project, run:
 
 ```bash
-npm install --save-dev deepeval
+npm install --save-dev bencheval
 ```
 
-The package ships a `deepeval` binary, so every command below runs through `npx`. `deepeval` plugs into [Vitest](https://vitest.dev), so `npx deepeval test run` collects and runs your eval files the same way `vitest` would.
+The package ships a `bencheval` binary, so every command below runs through `npx`. `bencheval` plugs into [Vitest](https://vitest.dev), so `npx bencheval test run` collects and runs your eval files the same way `vitest` would.
 
 </Case>
 
@@ -64,7 +64,7 @@ Everything in this quickstart runs locally. To also send traces and test runs to
 <Case id="python">
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 </Case>
@@ -72,7 +72,7 @@ deepeval login
 <Case id="typescript">
 
 ```bash
-npx deepeval login
+npx bencheval login
 ```
 
 </Case>
@@ -81,16 +81,16 @@ npx deepeval login
 
 :::
 
-For CI or other non-interactive environments, pass an existing key with <Term py="deepeval login --api-key ..." ts="npx deepeval login --api-key ..."/>.
+For CI or other non-interactive environments, pass an existing key with <Term py="bencheval login --api-key ..." ts="npx bencheval login --api-key ..."/>.
 
 <details>
 
 <summary>Configure Environment Variables</summary>
 
-DeepEval autoloads environment files (at import time)
+BenchEval autoloads environment files (at import time)
 
 - **Precedence:** existing process env -> `.env.local` -> `.env`
-- **Opt-out:** set `DEEPEVAL_DISABLE_DOTENV=1`
+- **Opt-out:** set `BENCHEVAL_DISABLE_DOTENV=1`
 
 More information on `env` settings can be [found here.](/docs/evaluation-flags-and-configs#environment-flags)
 
@@ -109,7 +109,7 @@ Create a test file to run your first **end-to-end evaluation**.
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
 
-An [LLM test case](/docs/evaluation-test-cases#llm-test-case) in `deepeval` represents a **single unit of LLM app interaction**, and contains mandatory fields such as the `input` and <Term py="actual_output" ts="actualOutput"/> (LLM generated output), and optional ones like <Term py="expected_output" ts="expectedOutput"/>.
+An [LLM test case](/docs/evaluation-test-cases#llm-test-case) in `bencheval` represents a **single unit of LLM app interaction**, and contains mandatory fields such as the `input` and <Term py="actual_output" ts="actualOutput"/> (LLM generated output), and optional ones like <Term py="expected_output" ts="expectedOutput"/>.
 
 <ImageDisplayer id="diagrams/in-house/evaluation/llm-test-case" />
 
@@ -125,9 +125,9 @@ Set your `OPENAI_API_KEY` as an env variable (or [configure any other LLM](/docs
 <Case id="python">
 
 ```python title="test_example.py"
-from deepeval import assert_test
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval import assert_test
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import GEval
 
 def test_correctness():
     correctness_metric = GEval(
@@ -151,9 +151,9 @@ def test_correctness():
 
 ```typescript title="example.test.ts"
 import { it, expect } from "vitest";
-import { LLMTestCase, SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
-import "deepeval/vitest";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
+import "bencheval/vitest";
 
 it("gives medically sound advice", async () => {
   const correctnessMetric = new GEval({
@@ -178,7 +178,7 @@ it("gives medically sound advice", async () => {
 });
 ```
 
-Importing `deepeval/vitest` registers the `toPass()` matcher. `npx deepeval test run` injects it for you, so the import only matters when you run the same file with `vitest` directly.
+Importing `bencheval/vitest` registers the `toPass()` matcher. `npx bencheval test run` injects it for you, so the import only matters when you run the same file with `vitest` directly.
 
 </Case>
 
@@ -194,10 +194,10 @@ Set your `TYPESAFE_API_KEY` as an env variable ([configure Jev](/docs/metrics-in
 <Case id="python">
 
 ```python title="test_example.py"
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import JevEval
-from deepeval import assert_test
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import JevEval
+from bencheval import assert_test
 
 def test_correctness():
     correctness_metric = JevEval(
@@ -227,9 +227,9 @@ def test_correctness():
 
 ```typescript title="example.test.ts"
 import { it, expect } from "vitest";
-import { LLMTestCase, SingleTurnParams } from "deepeval/test-case";
-import { JevEval, Noul, Score } from "deepeval/metrics";
-import "deepeval/vitest";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { JevEval, Noul, Score } from "bencheval/metrics";
+import "bencheval/vitest";
 
 it("gives medically sound advice", async () => {
   const correctnessMetric = new JevEval({
@@ -271,14 +271,14 @@ it("gives medically sound advice", async () => {
 </Tab>
 </Tabs>
 
-Then, run <Term py="deepeval test run" ts="npx deepeval test run"/> from the root directory of your project to evaluate your LLM app **end-to-end**:
+Then, run <Term py="bencheval test run" ts="npx bencheval test run"/> from the root directory of your project to evaluate your LLM app **end-to-end**:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval test run test_example.py
+bencheval test run test_example.py
 ```
 
 </Case>
@@ -286,7 +286,7 @@ deepeval test run test_example.py
 <Case id="typescript">
 
 ```bash
-npx deepeval test run example.test.ts
+npx bencheval test run example.test.ts
 ```
 
 </Case>
@@ -296,7 +296,7 @@ npx deepeval test run example.test.ts
 Congratulations! Your test case should have passed ✅ Let's breakdown what happened.
 
 - The variable `input` mimics a user input, and <Term py="actual_output" ts="actualOutput"/> is a placeholder for what your application's supposed to output based on this input.
-- The variable <Term py="expected_output" ts="expectedOutput"/> represents the ideal answer for a given `input`, and [`GEval`](/docs/metrics-llm-evals) is a research-backed metric provided by `deepeval` for you to evaluate your LLM output's on any custom metric with human-like accuracy.
+- The variable <Term py="expected_output" ts="expectedOutput"/> represents the ideal answer for a given `input`, and [`GEval`](/docs/metrics-llm-evals) is a research-backed metric provided by `bencheval` for you to evaluate your LLM output's on any custom metric with human-like accuracy.
 - In this example, the metric `criteria` is correctness of the <Term py="actual_output" ts="actualOutput"/> based on the provided <Term py="expected_output" ts="expectedOutput"/>, but not all metrics require an <Term py="expected_output" ts="expectedOutput"/>.
 - All metric scores range from 0 - 1, which the <Term py="threshold=0.5" ts="threshold: 0.5"/> threshold ultimately determines if your test have passed or not.
 
@@ -305,7 +305,7 @@ If you run more than one test run, you will be able to **catch regressions** by 
 </Tab>
 <Tab value="Multi-Turn">
 
-A [conversational test case](/docs/evaluation-multiturn-test-cases#conversational-test-case) in `deepeval` represents a **multi-turn interaction with your LLM app**, and contains information such as the actual conversation that took place in the format of `turn`s, and optionally the scenario of which a conversation happened.
+A [conversational test case](/docs/evaluation-multiturn-test-cases#conversational-test-case) in `bencheval` represents a **multi-turn interaction with your LLM app**, and contains information such as the actual conversation that took place in the format of `turn`s, and optionally the scenario of which a conversation happened.
 
 <ImageDisplayer
   id="diagrams/in-house/evaluation/conversational-test-case"
@@ -323,9 +323,9 @@ Set your `OPENAI_API_KEY` as an env variable (or [configure any other LLM](/docs
 <Case id="python">
 
 ```python title="test_example.py"
-from deepeval import assert_test
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import ConversationalGEval
+from bencheval import assert_test
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import ConversationalGEval
 
 def test_professionalism():
     professionalism_metric = ConversationalGEval(
@@ -335,8 +335,8 @@ def test_professionalism():
     )
     test_case = ConversationalTestCase(
         turns=[
-            Turn(role="user", content="What is DeepEval?"),
-            Turn(role="assistant", content="DeepEval is an open-source LLM eval package.")
+            Turn(role="user", content="What is BenchEval?"),
+            Turn(role="assistant", content="BenchEval is an open-source LLM eval package.")
         ]
     )
     assert_test(test_case, [professionalism_metric])
@@ -352,9 +352,9 @@ import {
   ConversationalTestCase,
   MultiTurnParams,
   Turn,
-} from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
-import "deepeval/vitest";
+} from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
+import "bencheval/vitest";
 
 it("stays professional across the conversation", async () => {
   const professionalismMetric = new ConversationalGEval({
@@ -366,10 +366,10 @@ it("stays professional across the conversation", async () => {
   });
   const testCase = new ConversationalTestCase({
     turns: [
-      new Turn({ role: "user", content: "What is DeepEval?" }),
+      new Turn({ role: "user", content: "What is BenchEval?" }),
       new Turn({
         role: "assistant",
-        content: "DeepEval is an open-source LLM eval package.",
+        content: "BenchEval is an open-source LLM eval package.",
       }),
     ],
   });
@@ -391,10 +391,10 @@ Set your `TYPESAFE_API_KEY` as an env variable ([configure Jev](/docs/metrics-in
 <Case id="python">
 
 ```python title="test_example.py"
-from deepeval.test_case import Turn, ConversationalTestCase, MultiTurnParams
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.metrics import ConversationalJevEval
-from deepeval import assert_test
+from bencheval.test_case import Turn, ConversationalTestCase, MultiTurnParams
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.metrics import ConversationalJevEval
+from bencheval import assert_test
 
 def test_professionalism():
     professionalism_metric = ConversationalJevEval(
@@ -411,8 +411,8 @@ def test_professionalism():
     )
     test_case = ConversationalTestCase(
         turns=[
-            Turn(role="user", content="What is DeepEval?"),
-            Turn(role="assistant", content="DeepEval is an open-source LLM eval package.")
+            Turn(role="user", content="What is BenchEval?"),
+            Turn(role="assistant", content="BenchEval is an open-source LLM eval package.")
         ]
     )
     assert_test(test_case, [professionalism_metric])
@@ -428,9 +428,9 @@ import {
   ConversationalTestCase,
   MultiTurnParams,
   Turn,
-} from "deepeval/test-case";
-import { ConversationalJevEval, Noul, Score } from "deepeval/metrics";
-import "deepeval/vitest";
+} from "bencheval/test-case";
+import { ConversationalJevEval, Noul, Score } from "bencheval/metrics";
+import "bencheval/vitest";
 
 it("stays professional across the conversation", async () => {
   const professionalismMetric = new ConversationalJevEval({
@@ -456,10 +456,10 @@ it("stays professional across the conversation", async () => {
   });
   const testCase = new ConversationalTestCase({
     turns: [
-      new Turn({ role: "user", content: "What is DeepEval?" }),
+      new Turn({ role: "user", content: "What is BenchEval?" }),
       new Turn({
         role: "assistant",
-        content: "DeepEval is an open-source LLM eval package.",
+        content: "BenchEval is an open-source LLM eval package.",
       }),
     ],
   });
@@ -474,14 +474,14 @@ it("stays professional across the conversation", async () => {
 </Tab>
 </Tabs>
 
-Then, run <Term py="deepeval test run" ts="npx deepeval test run"/> from the root directory of your project to evaluate your LLM app **end-to-end**:
+Then, run <Term py="bencheval test run" ts="npx bencheval test run"/> from the root directory of your project to evaluate your LLM app **end-to-end**:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval test run test_example.py
+bencheval test run test_example.py
 ```
 
 </Case>
@@ -489,7 +489,7 @@ deepeval test run test_example.py
 <Case id="typescript">
 
 ```bash
-npx deepeval test run example.test.ts
+npx bencheval test run example.test.ts
 ```
 
 </Case>
@@ -514,27 +514,27 @@ Test runs are cached locally, and you can choose where results are saved. If you
 <Tabs items={["Locally in JSON", "Confident AI"]}>
 <Tab value="Locally in JSON">
 
-Simply set the `DEEPEVAL_RESULTS_FOLDER` environment variable to your relative path of choice. Everything `deepeval` stores locally, including the SQLite alternative, is explained [here](/docs/evaluation-local-backend-storage).
+Simply set the `BENCHEVAL_RESULTS_FOLDER` environment variable to your relative path of choice. Everything `bencheval` stores locally, including the SQLite alternative, is explained [here](/docs/evaluation-local-backend-storage).
 
 ```bash
 # linux
-export DEEPEVAL_RESULTS_FOLDER="./data"
+export BENCHEVAL_RESULTS_FOLDER="./data"
 
 # or windows
-set DEEPEVAL_RESULTS_FOLDER=.\data
+set BENCHEVAL_RESULTS_FOLDER=.\data
 ```
 
 </Tab>
 <Tab value="Confident AI">
 
-Run <Term py="deepeval view" ts="npx deepeval view"/> to view your newly ran test run on the platform:
+Run <Term py="bencheval view" ts="npx bencheval view"/> to view your newly ran test run on the platform:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval view
+bencheval view
 ```
 
 </Case>
@@ -542,21 +542,21 @@ deepeval view
 <Case id="typescript">
 
 ```bash
-npx deepeval view
+npx bencheval view
 ```
 
 </Case>
 
 </Switch>
 
-The <Term py="deepeval view" ts="npx deepeval view"/> command requires that the test run that you ran above has been successfully cached locally. If something errors, simply run a new test run after logging in with <Term py="deepeval login" ts="npx deepeval login"/>:
+The <Term py="bencheval view" ts="npx bencheval view"/> command requires that the test run that you ran above has been successfully cached locally. If something errors, simply run a new test run after logging in with <Term py="bencheval login" ts="npx bencheval login"/>:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 </Case>
@@ -564,7 +564,7 @@ deepeval login
 <Case id="typescript">
 
 ```bash
-npx deepeval login
+npx bencheval login
 ```
 
 </Case>
@@ -599,7 +599,7 @@ Create a small dataset of representative tasks for your agent:
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.dataset import EvaluationDataset, Golden
 
 dataset = EvaluationDataset(goldens=[Golden(input="Plan a three-day trip to Paris")])
 ```
@@ -609,7 +609,7 @@ dataset = EvaluationDataset(goldens=[Golden(input="Plan a three-day trip to Pari
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "Plan a three-day trip to Paris" })],
@@ -673,7 +673,7 @@ npx tsx main.ts
   capturing one trace per golden.
 - <Switch><Case id="python">Your integration's adapter (or `@observe`) created spans</Case><Case id="typescript">Your integration (or `observe`)</Case></Switch> recorded the agent's internal steps.
 - `TaskCompletionMetric` analyzed the complete ordered trace after the agent finished.
-- DeepEval aggregated everything into one test run.
+- BenchEval aggregated everything into one test run.
 
 </Step>
 <Step>
@@ -698,9 +698,9 @@ To run the trajectory eval inside your test suite, invoke the traced agent from 
 <Case id="python">
 
 ```python title="test_agent.py"
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.dataset import Golden
-from deepeval import assert_test
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.dataset import Golden
+from bencheval import assert_test
 from agent import my_agent
 import pytest
 
@@ -717,11 +717,11 @@ def test_agent(golden: Golden):
 <Case id="typescript">
 
 ```typescript title="agent.test.ts"
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { Golden } from "deepeval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { Golden } from "bencheval/dataset";
 import { myAgent } from "./agent";
 import { expect, it } from "vitest";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const goldens = [new Golden({ input: "Plan a three-day trip to Paris" })];
 
@@ -736,13 +736,13 @@ it.each(goldens)("completes the agent trajectory #%$", async (golden) => {
 
 </Switch>
 
-Either way, run it with <Term py="deepeval test run" ts="npx deepeval test run"/> like any other test file.
+Either way, run it with <Term py="bencheval test run" ts="npx bencheval test run"/> like any other test file.
 
 :::tip
-Every <Term py="evals_iterator()" ts="evalsIterator()"/> run is snapshotted to disk, so you can open it in a trace-tree TUI — with trajectory scores, per-span scores, and metric reasons — by running bare <Term py="deepeval inspect" ts="npx deepeval inspect"/>. See the [`deepeval inspect` reference](/docs/command-line-interface#inspect) for full details.
+Every <Term py="evals_iterator()" ts="evalsIterator()"/> run is snapshotted to disk, so you can open it in a trace-tree TUI — with trajectory scores, per-span scores, and metric reasons — by running bare <Term py="bencheval inspect" ts="npx bencheval inspect"/>. See the [`bencheval inspect` reference](/docs/command-line-interface#inspect) for full details.
 
 <ImageDisplayer
-  id="screenshots/deepeval/inspect-trace-tree"
+  id="screenshots/bencheval/inspect-trace-tree"
 />
 
 :::
@@ -759,7 +759,7 @@ CONFIDENT_API_KEY="confident_us..."
 
 ✅ Done. Every trace your AI agent produces will now be sent to Confident AI, and failing traces will show up there.
 
-`deepeval`'s LLM tracing implementation is **non-instrusive**, meaning it will not affect any part of your code.
+`bencheval`'s LLM tracing implementation is **non-instrusive**, meaning it will not affect any part of your code.
 
 <Tabs items={["Trace-Level Evals in Prod", "Span (component-level) Evals in Prod", "Thread (conversation) Evals in Prod"]}>
 <Tab value="Trace-Level Evals in Prod">
@@ -802,7 +802,7 @@ Threads are made up of **one or more traces**, and represents a multi-turn inter
 
 ## Framework Integrations
 
-Already building with an agent framework? DeepEval integrations capture its traces and spans so the same metrics can evaluate complete trajectories and individual components with minimal instrumentation.
+Already building with an agent framework? BenchEval integrations capture its traces and spans so the same metrics can evaluate complete trajectories and individual components with minimal instrumentation.
 
 Here are a few examples available for your selected SDK:
 
@@ -850,7 +850,7 @@ them, and turns them into goldens for your next dataset.
       question: "Do I need Confident AI for this quickstart?",
       answer: (
         <>
-          No. DeepEval runs locally. Confident AI is optional and comes in once
+          No. BenchEval runs locally. Confident AI is optional and comes in once
           your app is in production, where it surfaces failing traces and
           turns them into your next eval.
         </>
@@ -863,8 +863,8 @@ them, and turns them into goldens for your next dataset.
           Put it anywhere your test runner can discover it, usually alongside
           your app or in a <code>tests/</code> folder. Then run{" "}
           <Term
-            py="deepeval test run path/to/test_file.py"
-            ts="npx deepeval test run path/to/file.test.ts"
+            py="bencheval test run path/to/test_file.py"
+            ts="npx bencheval test run path/to/file.test.ts"
           />
           .
         </>
@@ -873,7 +873,7 @@ them, and turns them into goldens for your next dataset.
     {
       question: "Can I use a model other than OpenAI?",
       answer:
-        "Yes. DeepEval supports multiple model providers and custom/local models for evaluation. OpenAI is only the quickest default path for many examples.",
+        "Yes. BenchEval supports multiple model providers and custom/local models for evaluation. OpenAI is only the quickest default path for many examples.",
     },
     {
       question: "What should I read after this?",
@@ -891,6 +891,6 @@ them, and turns them into goldens for your next dataset.
 
 ## Full Example
 
-You can find the full example [here on our Github](https://github.com/confident-ai/deepeval/blob/main/examples/getting_started/test_example.py).
+You can find the full example [here on our Github](https://github.com/confident-ai/bencheval/blob/main/examples/getting_started/test_example.py).
 
 </Only>

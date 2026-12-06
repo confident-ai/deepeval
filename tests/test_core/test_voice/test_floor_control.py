@@ -2,8 +2,8 @@
 
 import pytest
 
-from deepeval.voice.config import InterruptionSettings
-from deepeval.voice.floor_control import FloorController, FloorState
+from bencheval.voice.config import InterruptionSettings
+from bencheval.voice.floor_control import FloorController, FloorState
 
 
 def test_floor_barge_grace_success():

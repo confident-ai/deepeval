@@ -1,6 +1,6 @@
 import pytest
 import asyncio
-from deepeval.tracing import observe, update_llm_span
+from bencheval.tracing import observe, update_llm_span
 from tests.test_core.test_tracing.conftest import trace_test
 
 

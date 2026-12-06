@@ -1,1 +1,1 @@
-export { DeepEvalCallbackHandler } from "@/integrations/langchain/callback-handler";
+export { BenchEvalCallbackHandler } from "@/integrations/langchain/callback-handler";

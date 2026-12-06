@@ -3,8 +3,8 @@ dist/
 release/
 coverage/
 *.blob
-deepeval-setup
+bencheval-setup
 .env.local
 examples/
-.deepeval/
+.bencheval/
 .pytest_cache/

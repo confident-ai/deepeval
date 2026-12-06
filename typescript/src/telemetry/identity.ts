@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/identity.py`. The store lives in the user's home
+// Port of `bencheval/telemetry/identity.py`. The store lives in the user's home
 // directory, at the path and keys Python uses, so a machine running both SDKs
 // reports one id. Reads are synchronous because `capture()` is called from
 // non-async code paths.
@@ -16,7 +16,7 @@ import { telemetryOptOut } from "@/telemetry/client";
 import { Feature } from "@/telemetry/events";
 import { TelemetryKey, UserStatus } from "@/telemetry/properties";
 
-export const TELEMETRY_DATA_FILE = ".deepeval_telemetry.txt";
+export const TELEMETRY_DATA_FILE = ".bencheval_telemetry.txt";
 
 export const OPTED_OUT_ID = "telemetry-opted-out";
 
@@ -31,9 +31,9 @@ let cachedData: Record<string, string> | null = null;
 let cachedIdentity: Identity | null = null;
 
 function homeDir(): string {
-  const override = process.env.DEEPEVAL_HOME;
+  const override = process.env.BENCHEVAL_HOME;
   if (override && override.trim() !== "") return override;
-  return path.join(os.homedir(), ".deepeval");
+  return path.join(os.homedir(), ".bencheval");
 }
 
 export function telemetryPath(): string {
@@ -69,7 +69,7 @@ function parse(filePath: string): Record<string, string> {
 }
 
 function legacyFeatureKey(feature: Feature): string {
-  return `DEEPEVAL_${feature.toUpperCase()}_STATUS`;
+  return `BENCHEVAL_${feature.toUpperCase()}_STATUS`;
 }
 
 /**

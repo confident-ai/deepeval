@@ -5,7 +5,7 @@ sidebar_label: Improve Your RAG Agent
 languages: [python]
 ---
 
-In this section, we are going to iterate on multiple hyperparameters for our RAG agent to see which of them perform the best by using `deepeval`'s evaluations.
+In this section, we are going to iterate on multiple hyperparameters for our RAG agent to see which of them perform the best by using `bencheval`'s evaluations.
 
 **Retrieval-Augmented Generation (RAG)** applications in particular among most LLM applications have a very large set of tunable hyperparameters that significantly improve the performance of the agent, some of these hyperparameters are:
 
@@ -24,7 +24,7 @@ In the previous section, we've seen [how to create datasets](/tutorials/rag-qa-a
 Here's how we can pull datasets from the cloud:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="QA Agent Dataset")
@@ -33,7 +33,7 @@ dataset.pull(alias="QA Agent Dataset")
 The dataset pulled contains goldens, which can be used to create test cases during run time and run evals. Here's an example of how to create test cases using the dataset pulled:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 from qa_agent import RAGAgent # import your RAG QA Agent here
 
 # Evaluate for each golden
@@ -71,9 +71,9 @@ In the previous stages, we have evaluated our RAG agent separately for retriever
 We will iterate on different retriever hyperparameters like chunk size, embedding model, and vector store. Here's how we can do that:
 
 ```python
-from deepeval.dataset import EvaluatinDataset
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import (
+from bencheval.dataset import EvaluatinDataset
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import (
     ContextualRelevancyMetric,
     ContextualRecallMetric,
     ContextualPrecisionMetric,
@@ -220,9 +220,9 @@ Query:
 This is a more elaborate and clear prompt template that was updated by taking the first prompt template into consideration. Now let's run iterations on our generator with the new prompt template.
 
 ```python
-from deepeval.dataset import EvaluatinDataset
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.dataset import EvaluatinDataset
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import GEval
 from langchain.llms import Ollama, OpenAI, HuggingFaceHub
 from qa_agent import RAGAgent
 
@@ -276,7 +276,7 @@ from langchain.embeddings import OpenAIEmbeddings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 import tempfile
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 class RAGAgent:
     def __init__(

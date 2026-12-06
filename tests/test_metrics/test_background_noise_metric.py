@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import BackgroundNoiseMetric
-from deepeval.metrics.voice.utils.analysis import analyze_audio
+from bencheval.metrics import BackgroundNoiseMetric
+from bencheval.metrics.voice.utils.analysis import analyze_audio
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     agent_speech,

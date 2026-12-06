@@ -1,13 +1,13 @@
 import pytest
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team.red_teamer.risk_assessment import RiskAssessment
-from deepeval.red_team.vulnerabilities import BaseVulnerability
-from deepeval.red_team.attacks import BaseAttack
-from deepeval.red_team.frameworks.iso_42001.risk_categories import (
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team.red_teamer.risk_assessment import RiskAssessment
+from bencheval.red_team.vulnerabilities import BaseVulnerability
+from bencheval.red_team.attacks import BaseAttack
+from bencheval.red_team.frameworks.iso_42001.risk_categories import (
     ISO_42001_CATEGORIES,
 )
-from deepeval.red_team.frameworks.risk_category import RiskCategory
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks.risk_category import RiskCategory
+from bencheval.red_team import red_team
 
 
 ISO_42001_DEFAULT_CATEGORIES = {

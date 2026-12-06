@@ -16,17 +16,17 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from deepeval.metrics import TopicAdherenceMetric
-from deepeval.metrics.community import CitationFaithfulnessMetric
-from deepeval.metrics.community.citation_faithfulness.schema import (
+from bencheval.metrics import TopicAdherenceMetric
+from bencheval.metrics.community import CitationFaithfulnessMetric
+from bencheval.metrics.community.citation_faithfulness.schema import (
     CitationFaithfulnessVerdict,
 )
-from deepeval.metrics.topic_adherence.schema import RelevancyVerdict
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.metrics.topic_adherence.schema import RelevancyVerdict
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
 
 
-class _LooseJudge(DeepEvalBaseLLM):
+class _LooseJudge(BenchEvalBaseLLM):
     """Non-native judge that replies with a fixed verdict as raw JSON."""
 
     def __init__(self, verdict: str):

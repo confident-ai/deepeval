@@ -1,7 +1,7 @@
 import { BaseMetric, resolveThreshold } from "@/metrics/base-metrics";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
-import type { DeepEvalBaseSystemOneModel } from "@/models/system-one";
+import { BenchEvalBaseLLM } from "@/models";
+import type { BenchEvalBaseSystemOneModel } from "@/models/system-one";
 import type { EvalModeName } from "@/config/eval-mode";
 import {
   initializeMetricModels,
@@ -57,10 +57,10 @@ export interface SummarizationMetricOptions {
   flaky?: boolean;
   /** Number of assessment questions to generate (when none are supplied). */
   n?: number;
-  model?: DeepEvalBaseLLM | string;
+  model?: BenchEvalBaseLLM | string;
   /** The System One model (Jev) used under `hybrid` / `system_one`. */
-  systemOneModel?: DeepEvalBaseSystemOneModel | string;
-  /** Who decides; defaults to `DEEPEVAL_EVAL_MODE`, then `llm`. */
+  systemOneModel?: BenchEvalBaseSystemOneModel | string;
+  /** Who decides; defaults to `BENCHEVAL_EVAL_MODE`, then `llm`. */
   evalMode?: EvalModeName;
   /** Pre-supplied yes/no assessment questions (skips question generation). */
   assessmentQuestions?: string[];

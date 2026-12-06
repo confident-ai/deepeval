@@ -5,14 +5,14 @@ sidebar_label: OpenRouter
 languages: [python, typescript]
 ---
 
-`deepeval`'s integration with OpenRouter allows you to use the OpenRouter gateway, connecting any [OpenRouter supported model](https://openrouter.ai/models) to power all of `deepeval`'s metrics.
+`bencheval`'s integration with OpenRouter allows you to use the OpenRouter gateway, connecting any [OpenRouter supported model](https://openrouter.ai/models) to power all of `bencheval`'s metrics.
 
 ### Command Line
 
 To configure your OpenRouter model through the CLI, run the following command:
 
 ```bash
-deepeval set-openrouter \
+bencheval set-openrouter \
     --model "openai/gpt-4.1" \ # Ex: openai/gpt-4.1
     --base-url "https://openrouter.ai/api/v1" \
     --temperature=0 \
@@ -23,7 +23,7 @@ deepeval set-openrouter \
 The CLI command above sets OpenRouter as the default provider for all metrics, unless overridden in code. To use a different default model provider, you must first unset OpenRouter:
 
 ```bash
-deepeval unset-openrouter
+bencheval unset-openrouter
 ```
 :::
 
@@ -44,8 +44,8 @@ Alternatively, you can define `OpenRouterModel` directly in code:
 <Tab value="Python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.models import OpenRouterModel
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import OpenRouterModel
 
 model = OpenRouterModel(
     model="openai/gpt-4.1",
@@ -92,10 +92,10 @@ model = OpenRouterModel(
 </Tab>
 <Tab value="ENV">
 
-To use any OpenRouter model directly in `deepeval`, set the `USE_OPENROUTER_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+To use any OpenRouter model directly in `bencheval`, set the `USE_OPENROUTER_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
     model="openai/gpt-4.1",
@@ -115,8 +115,8 @@ You should also set the other necessary vars like `OPENROUTER_API_KEY` to be abl
 <Tab value="TypeScript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { OpenRouterModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { OpenRouterModel } from "bencheval/models";
 
 const model = new OpenRouterModel({
   model: "openai/gpt-4.1",
@@ -140,10 +140,10 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating an 
 - [Optional] `baseURL`: A string specifying the base URL for the OpenRouter API endpoint. Defaults to `OPENROUTER_BASE_URL` if set; otherwise falls back to "https://openrouter.ai/api/v1".
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
 - [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request, such as OpenRouter's `HTTP-Referer` and `X-Title` ranking headers.
-- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is forwarded as-is to OpenRouter's `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest:
+Any other key you pass is forwarded as-is to OpenRouter's `chat.completions.create(...)` call, so generation parameters `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new OpenRouterModel({
@@ -173,11 +173,11 @@ const model = new OpenRouterModel({
 </Tab>
 <Tab value="ENV">
 
-To use any OpenRouter model directly in `deepeval`, set `OPENROUTER_MODEL_NAME` and `OPENROUTER_API_KEY` in your `env` and create an `OpenRouterModel` with no arguments:
+To use any OpenRouter model directly in `bencheval`, set `OPENROUTER_MODEL_NAME` and `OPENROUTER_API_KEY` in your `env` and create an `OpenRouterModel` with no arguments:
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { OpenRouterModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { OpenRouterModel } from "bencheval/models";
 
 const answerRelevancy = new AnswerRelevancyMetric({
   model: new OpenRouterModel(),

@@ -7,7 +7,7 @@ languages: [python]
 
 <ClassifierTagsDisplayer custom={true} singleTurn={true} multiTurn={true} />
 
-The `IssueClassifier` in `deepeval` finds the problems your AI agent caused in a test case, conversation or trace: wrong or made-up information, ignored tool results, failed tool calls, broken output, unanswered requests. It returns every issue it finds, each with the passages that show it, and verifies each one before keeping it.
+The `IssueClassifier` in `bencheval` finds the problems your AI agent caused in a test case, conversation or trace: wrong or made-up information, ignored tool results, failed tool calls, broken output, unanswered requests. It returns every issue it finds, each with the passages that show it, and verifies each one before keeping it.
 
 It is a [`Classifier`](/docs/classifiers-custom) with issue-specific prompts and multi-label classification, evidence and review turned on.
 
@@ -18,8 +18,8 @@ This is most useful for **monitoring agents in production**, where you want a li
 ## Usage
 
 ```python
-from deepeval.classifiers import IssueClassifier, Label
-from deepeval.test_case import LLMTestCase
+from bencheval.classifiers import IssueClassifier, Label
+from bencheval.test_case import LLMTestCase
 
 classifier = IssueClassifier(
     name="agent failures",
@@ -50,7 +50,7 @@ There are **ONE** mandatory and **ELEVEN** optional parameters when creating an 
 
 - `name`: a string that identifies the classifier.
 - [Optional] `labels`: a list of `Label`s or plain strings naming the issues to look for. Required unless a `label_discovery_config` is set, in which case it may be left empty. Defaulted to `()`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `include_reason`: a boolean which when set to `True`, includes a reason for each issue. Defaulted to `True`.
 - [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `classify()` method](/docs/classifiers-introduction#using-classifiers-async). Defaulted to `True`.
 - [Optional] `classification_template`: a subclass of `IssueClassifierTemplate` used to [override the default prompts](#customize-your-template). Defaulted to `IssueClassifierTemplate`.
@@ -70,7 +70,7 @@ An `IssueClassifier` always returns every issue it finds (`multi_label=True`), a
 To find issues you have not named, start with no labels and a `LabelDiscoveryConfig`:
 
 ```python
-from deepeval.classifiers import IssueClassifier, LabelDiscoveryConfig
+from bencheval.classifiers import IssueClassifier, LabelDiscoveryConfig
 
 classifier = IssueClassifier(
     name="agent failures",

@@ -8,7 +8,7 @@
       "height": 722,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/metrics:dag:turn-windows.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/metrics:dag:turn-windows.png"
         ]
       }
     },
@@ -20,7 +20,7 @@
       "height": 1493,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/metrics:dag:conversational-dag.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/metrics:dag:conversational-dag.png"
         ]
       }
     },
@@ -32,7 +32,7 @@
       "height": 1840,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/metrics:dag:summarization.png"
+          "https://bencheval-docs.s3.amazonaws.com/metrics:dag:summarization.png"
         ]
       }
     },
@@ -44,7 +44,7 @@
       "height": 1357,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/metrics:dag:sales-email.png"
+          "https://bencheval-docs.s3.amazonaws.com/metrics:dag:sales-email.png"
         ]
       }
     },
@@ -56,7 +56,7 @@
       "height": 540,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/blog:top-g-eval-use-cases:usage.svg"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/blog:top-g-eval-use-cases:usage.svg"
         ]
       }
     },

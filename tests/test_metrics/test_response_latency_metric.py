@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import ResponseLatencyMetric
+from bencheval.metrics import ResponseLatencyMetric
 from tests.test_metrics.helpers import (
     TAIL,
     measure,

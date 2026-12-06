@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from deepeval.metrics import PIILeakageMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import PIILeakageMetric
+from bencheval.test_case import LLMTestCase
 from tests.test_metrics.system_one_fakes import ScriptedLLM
 
 

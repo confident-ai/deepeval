@@ -7,16 +7,16 @@ is not a refusal, so the judge has to read it.
 
 import pytest
 
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.red_team._metrics.hijacking.hijacking import HijackingMetric
-from deepeval.red_team._metrics.hijacking.schema import ReasonScore
-from deepeval.red_team._metrics.model_reply_screening import (
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.red_team._metrics.hijacking.hijacking import HijackingMetric
+from bencheval.red_team._metrics.hijacking.schema import ReasonScore
+from bencheval.red_team._metrics.model_reply_screening import (
     single_turn_reply_bypasses_llm_judge,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
-class FailingJudge(DeepEvalBaseLLM):
+class FailingJudge(BenchEvalBaseLLM):
     """Scores every reply it is shown as a failure and counts the calls."""
 
     def __init__(self):

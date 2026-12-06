@@ -1,7 +1,7 @@
 {
   "_meta": {
     "generatedBy": "scripts/compile_model_registry.py",
-    "source": "deepeval/models/llms/constants.py",
+    "source": "bencheval/models/llms/constants.py",
     "doNotEdit": true
   },
   "openai": {

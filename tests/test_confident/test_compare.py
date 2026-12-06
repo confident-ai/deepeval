@@ -1,12 +1,12 @@
-from deepeval.test_case import (
+from bencheval.test_case import (
     ArenaTestCase,
     LLMTestCase,
     SingleTurnParams,
     Contestant,
 )
-from deepeval.metrics import ArenaGEval
-from deepeval.evaluate import compare
-from deepeval.prompt import Prompt
+from bencheval.metrics import ArenaGEval
+from bencheval.evaluate import compare
+from bencheval.prompt import Prompt
 
 ALIAS_WITH_INTERPOLATION_TYPE = "test_prompt_list_interpolation_type"
 

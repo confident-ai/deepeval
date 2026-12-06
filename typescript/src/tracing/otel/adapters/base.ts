@@ -9,7 +9,7 @@ export interface Adapter {
   detect(span: ReadableSpan): boolean;
   /** The span's type, or undefined to leave it to the GenAI conventions. */
   spanType(span: ReadableSpan, atStart: boolean): SpanType | undefined;
-  /** deepeval span fields by name; only unset fields take them. */
+  /** bencheval span fields by name; only unset fields take them. */
   spanFields(span: ReadableSpan, type: SpanType): Record<string, unknown>;
   /** `Trace` fields by name; only unset fields take them. */
   traceFields(span: ReadableSpan): Partial<Trace>;

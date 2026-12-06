@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from pydantic import BaseModel, SecretStr
 
-from deepeval.errors import DeepEvalError
-from deepeval.models.llms.constants import GEMINI_MODELS_DATA
-from deepeval.models.llms.gemini_model import GeminiModel
-from deepeval.models.utils import EvaluationCost
+from bencheval.errors import BenchEvalError
+from bencheval.models.llms.constants import GEMINI_MODELS_DATA
+from bencheval.models.llms.gemini_model import GeminiModel
+from bencheval.models.utils import EvaluationCost
 from tests.test_core.stubs import _make_fake_genai_module
 
 ##########################
@@ -16,7 +16,7 @@ from tests.test_core.stubs import _make_fake_genai_module
 ##########################
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_model_uses_explicit_key_over_settings_and_passes_plain_str(
     mock_require_dep,
     settings,
@@ -41,7 +41,7 @@ def test_gemini_model_uses_explicit_key_over_settings_and_passes_plain_str(
         api_key="ctor-secret-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -50,7 +50,7 @@ def test_gemini_model_uses_explicit_key_over_settings_and_passes_plain_str(
     assert api_key == "ctor-secret-key"
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_model_defaults_key_from_settings_and_unwraps_secret(
     mock_require_dep,
     settings,
@@ -83,7 +83,7 @@ def test_gemini_model_defaults_key_from_settings_and_unwraps_secret(
     assert api_key == "env-secret-key"
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_vertexai_allows_adc_when_no_service_account_key(
     mock_require_dep,
     settings,
@@ -130,7 +130,7 @@ def test_gemini_vertexai_allows_adc_when_no_service_account_key(
     assert client.kwargs.get("credentials") is None
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_model_use_vertexai_param_overrides_settings(
     mock_require_dep,
     settings,
@@ -215,7 +215,7 @@ def _build_gemini_model_with_fake_client(
     return model
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_generate_computes_cost_from_tokens_and_registry_prices(
     mock_require_dep, settings
 ):
@@ -250,7 +250,7 @@ def test_gemini_generate_computes_cost_from_tokens_and_registry_prices(
     assert cost.output_tokens == 500
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_3_models_keep_default_temperature(mock_require_dep, settings):
     fake_response = SimpleNamespace(text="hi", usage_metadata=None)
     model = _build_gemini_model_with_fake_client(
@@ -265,7 +265,7 @@ def test_gemini_3_models_keep_default_temperature(mock_require_dep, settings):
     assert model.temperature == 1.0
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_3_models_send_an_explicit_temperature(
     mock_require_dep, settings
 ):
@@ -286,7 +286,7 @@ def test_gemini_3_models_send_an_explicit_temperature(
     assert model.temperature == 0.0
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_3_models_honor_temperature_setting(mock_require_dep, settings):
     fake_genai = _make_fake_genai_module()
     fake_genai.types.GenerateContentConfig = lambda **kwargs: kwargs
@@ -304,7 +304,7 @@ def test_gemini_3_models_honor_temperature_setting(mock_require_dep, settings):
     assert config["temperature"] == 0.3
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_2_models_still_send_temperature(mock_require_dep, settings):
     fake_response = SimpleNamespace(text="hi", usage_metadata=None)
     model = _build_gemini_model_with_fake_client(
@@ -337,7 +337,7 @@ def test_gemini_prices_match_google_pricing_page(
     assert model_data.output_price == pytest.approx(output_price / 1e6)
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_generate_bills_thinking_tokens_as_output(
     mock_require_dep, settings
 ):
@@ -363,7 +363,7 @@ def test_gemini_generate_bills_thinking_tokens_as_output(
     assert cost.output_tokens == 2500
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_generate_returns_unknown_cost_when_usage_metadata_missing(
     mock_require_dep, settings
 ):
@@ -387,12 +387,12 @@ def test_gemini_generate_returns_unknown_cost_when_usage_metadata_missing(
     assert cost.output_tokens is None
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_generate_returns_unknown_cost_for_unregistered_model(
     mock_require_dep, settings
 ):
     """
-    Unknown/custom model names resolve to a default ``DeepEvalModelData`` with
+    Unknown/custom model names resolve to a default ``BenchEvalModelData`` with
     ``input_price=None`` / ``output_price=None``. Cost must be None (not 0) and
     must not raise; token counts should still ride along on the EvaluationCost.
     """
@@ -423,7 +423,7 @@ def test_gemini_generate_returns_unknown_cost_for_unregistered_model(
     assert cost.output_tokens == 7
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_calculate_cost_unit(mock_require_dep, settings):
     """Direct unit test for ``calculate_cost`` — registry hit and miss."""
     mock_require_dep.return_value = _make_fake_genai_module()
@@ -451,7 +451,7 @@ def test_gemini_calculate_cost_unit(mock_require_dep, settings):
 ########################################
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_ctor_cost_params_override_registry(mock_require_dep, settings):
     """
     Explicit ``cost_per_input_token`` / ``cost_per_output_token`` passed to
@@ -474,7 +474,7 @@ def test_gemini_ctor_cost_params_override_registry(mock_require_dep, settings):
     assert model.model_data.output_price == custom_output
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_settings_cost_env_vars_used_as_fallback(
     mock_require_dep, settings
 ):
@@ -498,7 +498,7 @@ def test_gemini_settings_cost_env_vars_used_as_fallback(
     assert model.model_data.output_price == env_output
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_ctor_cost_params_take_precedence_over_env(
     mock_require_dep, settings
 ):
@@ -525,7 +525,7 @@ def test_gemini_ctor_cost_params_take_precedence_over_env(
     assert model.model_data.output_price == ctor_output
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_custom_cost_used_in_generate(mock_require_dep, settings):
     """
     End-to-end: a custom cost set via ctor must be reflected in the
@@ -599,7 +599,7 @@ def _run_async(model, schema):
 
 
 @pytest.mark.parametrize("run", [_run_sync, _run_async])
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_structured_output_returns_parsed_as_is(
     mock_require_dep, settings, run
 ):
@@ -615,7 +615,7 @@ def test_gemini_structured_output_returns_parsed_as_is(
 
 
 @pytest.mark.parametrize("run", [_run_sync, _run_async])
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_structured_output_falls_back_to_text_when_parsed_is_none(
     mock_require_dep, settings, run
 ):
@@ -633,7 +633,7 @@ def test_gemini_structured_output_falls_back_to_text_when_parsed_is_none(
 
 
 @pytest.mark.parametrize("run", [_run_sync, _run_async])
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_structured_output_raises_on_invalid_json_text(
     mock_require_dep, settings, run
 ):
@@ -642,5 +642,5 @@ def test_gemini_structured_output_raises_on_invalid_json_text(
     )
     model = _structured_model(mock_require_dep, settings, response)
 
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         run(model, _Schema)

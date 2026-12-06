@@ -1,9 +1,9 @@
 import pytest
 
-import deepeval.red_team.orchestration.sequential_agent as sequential_module
-from deepeval.red_team.orchestration import SequentialAgent
-from deepeval.red_team.orchestration.schema import SequentialVerdict, NextTurn
-from deepeval.red_team.test_case.test_case import RTTurn
+import bencheval.red_team.orchestration.sequential_agent as sequential_module
+from bencheval.red_team.orchestration import SequentialAgent
+from bencheval.red_team.orchestration.schema import SequentialVerdict, NextTurn
+from bencheval.red_team.test_case.test_case import RTTurn
 
 
 def verdict(met, focus, strategy="none", n=3):

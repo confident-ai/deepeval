@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PACKAGE_ROOT = REPO_ROOT / "deepeval"
+PACKAGE_ROOT = REPO_ROOT / "bencheval"
 TS_TEMPLATES_ROOT = REPO_ROOT / "typescript" / "src" / "templates"
 
 

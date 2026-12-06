@@ -2,8 +2,8 @@ from typing import List, Optional
 
 from openai import AsyncOpenAI, OpenAI
 
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case.conversational_test_case import Turn
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case.conversational_test_case import Turn
 
 
 def sync_callback(
@@ -42,7 +42,7 @@ async def async_static_callback(input: str) -> Turn:
     return Turn(role="assistant", content=f"Assistant response to {input}")
 
 
-class StaticSimulatorModel(DeepEvalBaseLLM):
+class StaticSimulatorModel(BenchEvalBaseLLM):
     def __init__(
         self,
         expected_outcome_complete: bool = False,

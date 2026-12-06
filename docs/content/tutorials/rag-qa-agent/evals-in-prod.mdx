@@ -9,8 +9,8 @@ In this section we'll set up CI/CD workflows for our RAG QA agent. We'll also se
 
 ## Setup Tracing
 
-`deepeval` offers an `@observe` decorator for you to apply metrics at any point in your LLM app to evaluate any [LLM interaction](https://deepeval.com/docs/evaluation-test-cases#what-is-an-llm-interaction),
-this provides full visibility for debugging internal components of your LLM application. [Learn more about tracing here](https://deepeval.com/docs/evaluation-llm-tracing).
+`bencheval` offers an `@observe` decorator for you to apply metrics at any point in your LLM app to evaluate any [LLM interaction](https://bencheval.com/docs/evaluation-test-cases#what-is-an-llm-interaction),
+this provides full visibility for debugging internal components of your LLM application. [Learn more about tracing here](https://bencheval.com/docs/evaluation-llm-tracing).
 
 During our development phase, we've added these `@observe` decorators to our RAG agent for different components, we will now add metrics and create spans. Here's how you can do that:
 
@@ -18,15 +18,15 @@ During our development phase, we've added these `@observe` decorators to our RAG
 from langchain.vectorstores import FAISS
 from langchain.embeddings import OpenAIEmbeddings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRelevancyMetric,
     ContextualRecallMetric,
     ContextualPrecisionMetric,
     GEval,
 )
-from deepeval.dataset import EvaluationDataset
-from deepeval.tracing import observe, update_current_span
-from deepeval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.dataset import EvaluationDataset
+from bencheval.tracing import observe, update_current_span
+from bencheval.test_case import LLMTestCase, SingleTurnParams
 import tempfile
 
 class RAGAgent:
@@ -93,7 +93,7 @@ In the previous section, we've seen how to create datasets and store them in the
 Here's how we can pull datasets from the cloud:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="QA Agent Dataset")
@@ -106,9 +106,9 @@ You can use `pytest` with `assert_test` during your CI/CD to trace and evaluate 
 ```python title="test_rag_qa_agent.py"
 import pytest
 
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 from qa_agent import RAGAgent # import your RAG agent here
-from deepeval import assert_test
+from bencheval import assert_test
 
 dataset = EvaluationDataset()
 dataset.pull(alias="QA Agent Dataset")
@@ -122,13 +122,13 @@ def test_meeting_summarizer_components(golden):
 ```
 
 ```bash
-poetry run deepeval test run test_rag_qa_agent.py
+poetry run bencheval test run test_rag_qa_agent.py
 ```
 
 Finally, let's integrate this test into GitHub Actions to enable automated quality checks on every push.
 
 ```yaml {32-33}
-name: RAG QA Agent DeepEval Tests
+name: RAG QA Agent BenchEval Tests
 
 on:
   push:
@@ -156,11 +156,11 @@ jobs:
       - name: Install Dependencies
         run: poetry install --no-root
 
-      - name: Run DeepEval Unit Tests
+      - name: Run BenchEval Unit Tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }} # Add your OPENAI_API_KEY
           CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }} # Add your CONFIDENT_API_KEY
-        run: poetry run deepeval test run test_rag_qa_agent.py
+        run: poetry run bencheval test run test_rag_qa_agent.py
 ```
 
 And that's it! You now have a reliable, production-ready RAG QA agent with automated evaluation integrated into your development workflow.

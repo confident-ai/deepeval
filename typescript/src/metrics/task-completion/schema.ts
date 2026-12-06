@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/task_completion/schema.py.
+// Mirrors bencheval/metrics/task_completion/schema.py.
 
 export const TaskAndOutcomeSchema = z.object({
   task: z.string(),

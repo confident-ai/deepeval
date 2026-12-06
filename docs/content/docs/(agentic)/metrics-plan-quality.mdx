@@ -24,10 +24,10 @@ To begin, [set up tracing](/docs/evaluation-llm-tracing) and simply supply the `
 
 ```python
 from somewhere import llm
-from deepeval.tracing import observe, update_current_trace
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import PlanQualityMetric
-from deepeval.test_case import ToolCall
+from bencheval.tracing import observe, update_current_trace
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import PlanQualityMetric
+from bencheval.test_case import ToolCall
 
 
 @observe
@@ -63,10 +63,10 @@ for golden in dataset.evals_iterator(metrics=[metric]):
 <Case id="typescript">
 
 ```typescript
-import { observe, updateCurrentTrace } from "deepeval/tracing";
-import { Golden, EvaluationDataset } from "deepeval/dataset";
-import { PlanQualityMetric } from "deepeval/metrics";
-import { ToolCall } from "deepeval/test-case";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import { Golden, EvaluationDataset } from "bencheval/dataset";
+import { PlanQualityMetric } from "bencheval/metrics";
+import { ToolCall } from "bencheval/test-case";
 import { llm } from "./somewhere";
 
 const toolCall = observe({
@@ -126,7 +126,7 @@ There are **SEVEN** optional parameters when creating a `PlanQualityMetric`:
 </Switch>
 
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
@@ -134,13 +134,13 @@ There are **SEVEN** optional parameters when creating a `PlanQualityMetric`:
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 To learn more about how the <Term py="evals_iterator" ts="evalsIterator"/> work, [click here.](/docs/evaluation-end-to-end-llm-evals#e2e-evals-for-tracing)
 
 :::info
-The `PlanQualityMetric` is an agentic trace-only metric, so unlike other `deepeval` metrics, it cannot be used as a standaolne and **MUST** be used in the <Term py="evals_iterator" ts="evalsIterator"/> or `observe` decorator.
+The `PlanQualityMetric` is an agentic trace-only metric, so unlike other `bencheval` metrics, it cannot be used as a standaolne and **MUST** be used in the <Term py="evals_iterator" ts="evalsIterator"/> or `observe` decorator.
 :::
 
 ## How Is It Calculated?
@@ -229,7 +229,7 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
       question: "Can I use Plan Quality with LangChain, OpenAI, or another framework?",
       answer: (
         <>
-          Yes. <code>deepeval</code> auto-traces agents built with{" "}
+          Yes. <code>bencheval</code> auto-traces agents built with{" "}
           <a href="/integrations/frameworks/langchain">LangChain</a>,{" "}
           <a href="/integrations/frameworks/openai">OpenAI</a>, LlamaIndex,
           CrewAI, and more — see all{" "}

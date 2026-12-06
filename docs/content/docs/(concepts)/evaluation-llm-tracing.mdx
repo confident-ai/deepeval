@@ -19,7 +19,7 @@ An LLM trace is made up of multiple individual spans. A **span** is a flexible, 
 
 <ImageDisplayer id="diagrams/in-house/tracing/trace-span-tree" />
 
-The most important thing to understand is how traces and spans map to evaluation scopes in `deepeval`:
+The most important thing to understand is how traces and spans map to evaluation scopes in `bencheval`:
 
 - A **trace** captures the complete run. Its top-level [`LLMTestCase`](/docs/evaluation-test-cases) fields support [end-to-end evals](/docs/evaluation-end-to-end-llm-evals), while its ordered tree of spans supports [trajectory-based evals](/docs/evaluation-trajectory-based-llm-evals).
 - A **span** is the `LLMTestCase` for [component-level evals](/docs/evaluation-component-level-llm-evals) — the same parameters apply, but they describe what happened **inside that one component** (a retriever, a tool, an LLM call, an agent step).
@@ -28,15 +28,15 @@ The same trace can therefore carry three scopes of evaluation: the observable re
 
 <details>
 
-<summary>Learn how deepeval's tracing is non-intrusive</summary>
+<summary>Learn how bencheval's tracing is non-intrusive</summary>
 
-`deepeval`'s tracing is **non-intrusive**, it requires **minimal code changes** and **doesn't add latency** to your LLM application. It also:
+`bencheval`'s tracing is **non-intrusive**, it requires **minimal code changes** and **doesn't add latency** to your LLM application. It also:
 
 - **Uses concepts you already know**: Tracing a component in your LLM app takes on average 3 lines of code, which uses the same `LLMTestCase`s and [metrics](/docs/metrics-introduction) that you're already familiar with.
 
 - **Does not affect production code**: If you're worried that tracing will affect your LLM calls in production, it won't. This is because the `@observe` decorators that you add for tracing is only invoked if called explicitly during evaluation.
 
-- **Non-opinionated**: `deepeval` does not care what you consider a "component" - in fact a component can be anything, at any scope, as long as you're able to set your `LLMTestCase` within that scope for evaluation.
+- **Non-opinionated**: `bencheval` does not care what you consider a "component" - in fact a component can be anything, at any scope, as long as you're able to set your `LLMTestCase` within that scope for evaluation.
 
 Tracing only runs when you want it to run, and takes 3 lines of code:
 
@@ -45,8 +45,8 @@ Tracing only runs when you want it to run, and takes 3 lines of code:
 <Case id="python">
 
 ```python showLineNumbers {2,7,14}
-from deepeval.tracing import observe, update_current_span
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe, update_current_span
+from bencheval.metrics import AnswerRelevancyMetric
 from openai import OpenAI
 
 client = OpenAI()
@@ -67,8 +67,8 @@ def get_res(query: str):
 <Case id="typescript">
 
 ```typescript showLineNumbers {3,7,17}
-import { observe, updateCurrentSpan } from "deepeval/tracing";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 import OpenAI from "openai";
 
 const client = new OpenAI();
@@ -131,10 +131,10 @@ To set up tracing in your LLM app, you need to understand two key concepts:
 Tracing works locally with no account. To also send traces to Confident AI, log in:
 
 ```bash
-deepeval login
+bencheval login
 ```
 
-Finally, pick how you want to instrument your app. `deepeval` also offers **first-class integrations** for popular agent frameworks where `deepeval` produces traces with zero or one line of setup.
+Finally, pick how you want to instrument your app. `bencheval` also offers **first-class integrations** for popular agent frameworks where `bencheval` produces traces with zero or one line of setup.
 
 <Tabs items={["Manual Instrumentation", "LangChain", "LangGraph", "OpenAI", "Pydantic AI", "AgentCore", "Strands", "Anthropic", "LlamaIndex", "OpenAI Agents", "Google ADK", "CrewAI"]}>
 <Tab value="Manual Instrumentation">
@@ -147,7 +147,7 @@ Wrap any function in your LLM app with `@observe` — each call becomes a **span
 
 ```python title="main.py" showLineNumbers {2,4,9}
 from openai import OpenAI
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe()
 def retriever(query: str) -> list[str]:
@@ -162,7 +162,7 @@ def llm_app(query: str) -> str:
         messages=[{"role": "user", "content": f"{query}\n\n{context}"}],
     ).choices[0].message.content
 
-llm_app("Who founded DeepEval?")
+llm_app("Who founded BenchEval?")
 ```
 
 </Case>
@@ -170,7 +170,7 @@ llm_app("Who founded DeepEval?")
 <Case id="typescript">
 
 ```typescript title="main.ts" showLineNumbers {2,4,11}
-import { observe } from "deepeval/tracing";
+import { observe } from "bencheval/tracing";
 import OpenAI from "openai";
 
 const retriever = observe({
@@ -191,7 +191,7 @@ const llmApp = observe({
   },
 });
 
-await llmApp("Who founded DeepEval?");
+await llmApp("Who founded BenchEval?");
 ```
 
 </Case>
@@ -207,11 +207,11 @@ await llmApp("Who founded DeepEval?");
 </Tab>
 <Tab value="LangChain">
 
-Build your agent with `create_agent` and pass `deepeval`'s `CallbackHandler` to its `invoke` method.
+Build your agent with `create_agent` and pass `bencheval`'s `CallbackHandler` to its `invoke` method.
 
 ```python title="langchain_agent.py" showLineNumbers {1,3,15}
 from langchain.agents import create_agent
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 def multiply(a: int, b: int) -> int:
     """Multiply two numbers."""
@@ -234,12 +234,12 @@ See the [LangChain integration](/integrations/frameworks/langchain) for the full
 </Tab>
 <Tab value="LangGraph">
 
-Wire your `StateGraph` (LangGraph's core abstraction) and pass `deepeval`'s `CallbackHandler` to its `invoke` method.
+Wire your `StateGraph` (LangGraph's core abstraction) and pass `bencheval`'s `CallbackHandler` to its `invoke` method.
 
 ```python title="langgraph_agent.py" showLineNumbers {2,3,18}
 from langchain.chat_models import init_chat_model
 from langgraph.graph import StateGraph, MessagesState, START, END
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 llm = init_chat_model("openai:gpt-4o-mini")
 
@@ -265,14 +265,14 @@ See the [LangGraph integration](/integrations/frameworks/langgraph) for the full
 </Tab>
 <Tab value="OpenAI">
 
-Drop-in replace `from openai import OpenAI` with `from deepeval.openai import OpenAI`. Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span automatically.
+Drop-in replace `from openai import OpenAI` with `from bencheval.openai import OpenAI`. Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span automatically.
 
 <Switch>
 
 <Case id="python">
 
 ```python title="openai_app.py" showLineNumbers {1}
-from deepeval.openai import OpenAI
+from bencheval.openai import OpenAI
 
 client = OpenAI()
 client.chat.completions.create(
@@ -286,7 +286,7 @@ client.chat.completions.create(
 <Case id="typescript">
 
 ```typescript title="openai_app.ts" showLineNumbers {2,4}
-import { instrumentOpenAI } from "deepeval/openai";
+import { instrumentOpenAI } from "bencheval/openai";
 import OpenAI from "openai";
 
 const client = new OpenAI();
@@ -306,16 +306,16 @@ See the [OpenAI integration](/integrations/frameworks/openai) for the full surfa
 </Tab>
 <Tab value="Pydantic AI">
 
-Pass `DeepEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword.
+Pass `BenchEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword.
 
 ```python title="pydanticai.py" showLineNumbers {2,7}
 from pydantic_ai import Agent
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
 
 agent = Agent(
     "openai:gpt-4.1",
     system_prompt="Be concise.",
-    instrument=DeepEvalInstrumentationSettings(),
+    instrument=BenchEvalInstrumentationSettings(),
 )
 
 agent.run_sync("Greetings, AI Agent.")
@@ -331,7 +331,7 @@ Call `instrument_agentcore()` before creating your AgentCore app. The same call 
 ```python title="agentcore_agent.py" showLineNumbers {3,5}
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent
-from deepeval.integrations.agentcore import instrument_agentcore
+from bencheval.integrations.agentcore import instrument_agentcore
 
 instrument_agentcore()
 
@@ -354,7 +354,7 @@ Call `instrument_strands()` before creating or invoking your Strands agent. Use 
 from strands import Agent
 from strands.models.openai import OpenAIModel
 
-from deepeval.integrations.strands import instrument_strands
+from bencheval.integrations.strands import instrument_strands
 
 instrument_strands()
 
@@ -371,10 +371,10 @@ See the [Strands integration](/integrations/frameworks/strands) for the full sur
 </Tab>
 <Tab value="Anthropic">
 
-Drop-in replace `from anthropic import Anthropic` with `from deepeval.anthropic import Anthropic`. Every `messages.create(...)` call becomes an LLM span automatically.
+Drop-in replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic`. Every `messages.create(...)` call becomes an LLM span automatically.
 
 ```python title="anthropic_app.py" showLineNumbers {1}
-from deepeval.anthropic import Anthropic
+from bencheval.anthropic import Anthropic
 
 client = Anthropic()
 client.messages.create(
@@ -389,7 +389,7 @@ See the [Anthropic integration](/integrations/frameworks/anthropic) for the full
 </Tab>
 <Tab value="LlamaIndex">
 
-Register `deepeval`'s event handler against LlamaIndex's instrumentation dispatcher.
+Register `bencheval`'s event handler against LlamaIndex's instrumentation dispatcher.
 
 ```python title="llamaindex.py" showLineNumbers {6,8}
 import asyncio
@@ -397,7 +397,7 @@ from llama_index.llms.openai import OpenAI
 from llama_index.core.agent import FunctionAgent
 import llama_index.core.instrumentation as instrument
 
-from deepeval.integrations.llama_index import instrument_llama_index
+from bencheval.integrations.llama_index import instrument_llama_index
 
 instrument_llama_index(instrument.get_dispatcher())
 
@@ -418,13 +418,13 @@ See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the fu
 </Tab>
 <Tab value="OpenAI Agents">
 
-Register `DeepEvalTracingProcessor` once, then build your agent with `deepeval`'s `Agent` and `function_tool` shims.
+Register `BenchEvalTracingProcessor` once, then build your agent with `bencheval`'s `Agent` and `function_tool` shims.
 
 ```python title="openai_agents.py" showLineNumbers {2,4}
 from agents import Runner, add_trace_processor
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor, function_tool
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
 
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 @function_tool
 def get_weather(city: str) -> str:
@@ -452,12 +452,12 @@ from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from deepeval.integrations.google_adk import instrument_google_adk
+from bencheval.integrations.google_adk import instrument_google_adk
 
 instrument_google_adk()
 
 agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Be concise.")
-runner = InMemoryRunner(agent=agent, app_name="deepeval-quickstart")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-quickstart")
 ```
 
 See the [Google ADK integration](/integrations/frameworks/google-adk) for the full surface.
@@ -465,11 +465,11 @@ See the [Google ADK integration](/integrations/frameworks/google-adk) for the fu
 </Tab>
 <Tab value="CrewAI">
 
-Call `instrument_crewai()` once, then build your crew with `deepeval`'s `Crew`, `Agent`, and `@tool` shims.
+Call `instrument_crewai()` once, then build your crew with `bencheval`'s `Crew`, `Agent`, and `@tool` shims.
 
 ```python title="crewai.py" showLineNumbers {2,4}
 from crewai import Task
-from deepeval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
 
 instrument_crewai()
 
@@ -515,7 +515,7 @@ Both functions accept the **same** `LLMTestCase` parameters, and both can be cal
 
 ```python title="main.py" showLineNumbers {2,9,17,18}
 from openai import OpenAI
-from deepeval.tracing import observe, update_current_trace, update_current_span
+from bencheval.tracing import observe, update_current_trace, update_current_span
 
 @observe()
 def retriever(query: str) -> list[str]:
@@ -545,7 +545,7 @@ import {
   observe,
   updateCurrentTrace,
   updateCurrentSpan,
-} from "deepeval/tracing";
+} from "bencheval/tracing";
 import OpenAI from "openai";
 
 const retriever = observe({
@@ -617,7 +617,7 @@ By default, a trace has no name. Set one at runtime with `update_current_trace(n
 <Case id="python">
 
 ```python showLineNumbers {5}
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 
 @observe()
 def llm_app(query: str):
@@ -630,7 +630,7 @@ def llm_app(query: str):
 <Case id="typescript">
 
 ```typescript showLineNumbers {5}
-import { observe, updateCurrentTrace } from "deepeval/tracing";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
 
 const llmApp = observe({
   fn: async (query: string) => {
@@ -665,7 +665,7 @@ There are four built-in types plus a custom fallback. Each type accepts a few ty
 <Case id="python">
 
 ```python showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe(type="retriever", embedder="text-embedding-3-small")
 def retrieve(query: str) -> list[str]: ...
@@ -685,7 +685,7 @@ def supervisor_agent(query: str) -> str: ...
 <Case id="typescript">
 
 ```typescript showLineNumbers
-import { observe } from "deepeval/tracing";
+import { observe } from "bencheval/tracing";
 
 const retrieve = observe({
   type: "retriever",
@@ -722,11 +722,11 @@ If you also send your traces to [Confident AI](#evaluating-production-traces), s
 
 ## Reference goldens at runtime
 
-In `deepeval`, a **golden** is the reference test case used by your metrics, for example, to compare actual and expected outputs. During evaluation, you can read the active golden and pass its `expected_output` to spans or traces:
+In `bencheval`, a **golden** is the reference test case used by your metrics, for example, to compare actual and expected outputs. During evaluation, you can read the active golden and pass its `expected_output` to spans or traces:
 
 ```python showLineNumbers
-from deepeval.dataset import get_current_golden
-from deepeval.tracing import observe, update_current_span, update_current_trace
+from bencheval.dataset import get_current_golden
+from bencheval.tracing import observe, update_current_span, update_current_trace
 
 @observe()
 def tool(input: str):
@@ -752,24 +752,24 @@ If you don't want to use the dataset's `expected_output`, pass your own string i
 Traces are exported to Confident AI in batches from a background thread, so a process that tears down immediately after its last traced call can exit before those traces are sent. Call `flush_traces()` to wait for them:
 
 ```python title="main.py" showLineNumbers {6}
-import deepeval
+import bencheval
 
 def main():
     run_agent()
 
-    if not deepeval.flush_traces(timeout=30.0):
+    if not bencheval.flush_traces(timeout=30.0):
         print("Some traces were not sent before shutdown")
 ```
 
 It returns `True` once nothing is left to send, and `False` if `timeout` (30 seconds by default) elapsed with traces still pending. Use `a_flush_traces()` from `async` code so the event loop keeps running while you wait:
 
 ```python title="main.py" showLineNumbers {6}
-import deepeval
+import bencheval
 
 async def main():
     await run_agent()
 
-    await deepeval.a_flush_traces(timeout=30.0)
+    await bencheval.a_flush_traces(timeout=30.0)
 ```
 
 This is the right tool for short-lived jobs, serverless handlers, and sandboxes that are torn down on demand. Pending traces are also sent when the interpreter exits, but that gives you no way to know whether they landed.
@@ -788,7 +788,7 @@ Everything above runs entirely locally — you don't need an account for any of 
 You get this with **zero additional code** — just log in:
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 Once logged in, the same `@observe`-decorated app streams its traces in real time. Failing traces can be routed to the right annotators and turned into goldens for your next eval, and [online evals](https://www.confident-ai.com/docs/llm-tracing/online-evals) run on complete trajectories or individual spans as traces come in.
@@ -845,7 +845,7 @@ Now that you have your traces, you can evaluate the observable result end-to-end
         <>
           Usually a single <code>@observe</code> decorator per component. You
           add metrics and a test case with <code>update_current_span()</code>{" "}
-          inside the function, and <code>deepeval</code> handles the rest.
+          inside the function, and <code>bencheval</code> handles the rest.
         </>
       ),
     },
@@ -855,7 +855,7 @@ Now that you have your traces, you can evaluate the observable result end-to-end
       answer: (
         <>
           Both. Beyond manual <code>@observe</code> instrumentation,{" "}
-          <code>deepeval</code> ships native{" "}
+          <code>bencheval</code> ships native{" "}
           <a href="/integrations">integrations</a> for LangChain, LangGraph,
           LlamaIndex, Pydantic AI, CrewAI, and more that auto-trace the spans
           your framework emits. This preserves both the complete trajectory and

@@ -1,5 +1,5 @@
-// Opt-in tracing of DeepEval's own metric and model methods, the counterpart of
-// Python's `deepeval/tracing/internal.py`.
+// Opt-in tracing of BenchEval's own metric and model methods, the counterpart of
+// Python's `bencheval/tracing/internal.py`.
 
 import { observe, type SpanType } from "@/tracing/tracing";
 import { isTraceInternalEnabled } from "@/tracing/utils";

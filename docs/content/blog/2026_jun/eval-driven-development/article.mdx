@@ -82,7 +82,7 @@ The reason I can't pick your metrics for customers is that I don't know what suc
 
 What I do know however, is the [`TaskCompletionMetric`](/docs/metrics-task-completion) works almost everywhere — while the custom [`G-Eval`](/docs/metrics-llm-evals) criteria that truly move the needle have to come from your understanding of what "good" looks like for your users.
 
-When that definition of "good" can be written as explicit bounded questions, [JevEval](/blog/introducing-jev-as-a-judge) gives you another custom-metric path: Jev answers each question with calibrated probabilities, and DeepEval calculates the score with fixed math.
+When that definition of "good" can be written as explicit bounded questions, [JevEval](/blog/introducing-jev-as-a-judge) gives you another custom-metric path: Jev answers each question with calibrated probabilities, and BenchEval calculates the score with fixed math.
 
 This is where human-in-the-loop annotations come in: divide the work across your team, annotate how 100 or so of your AI's outputs actually perform, and then figure out which combination of metrics has the highest alignment rate to those human judgments. But that's a story for another day.
 
@@ -109,7 +109,7 @@ Typically this involves the same three steps: **load your dataset**, **instrumen
 Then run the whole suite with a single command:
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
 That's it. You can get started with the full walkthrough in the [AI agent evaluation quickstart](/docs/getting-started-agents).
@@ -120,10 +120,10 @@ For RAG, the same three steps apply, except you score the answer against the chu
 
 ```python title="test_rag.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_trace
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_trace
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="How do I reset my password?")])
@@ -146,7 +146,7 @@ def test_rag(golden: Golden):
 Then run the whole suite with a single command:
 
 ```bash
-deepeval test run test_rag.py
+bencheval test run test_rag.py
 ```
 
 That's it. You can get started with the full walkthrough in the [RAG evaluation quickstart](/docs/getting-started-rag).
@@ -158,11 +158,11 @@ For chatbots, the unit of evaluation is the whole conversation rather than a sin
 ```python title="test_chatbot.py" showLineNumbers
 import pytest
 from typing import List
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, ConversationalGolden
-from deepeval.test_case import Turn
-from deepeval.simulator import ConversationSimulator
-from deepeval.metrics import TurnRelevancyMetric, KnowledgeRetentionMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, ConversationalGolden
+from bencheval.test_case import Turn
+from bencheval.simulator import ConversationSimulator
+from bencheval.metrics import TurnRelevancyMetric, KnowledgeRetentionMetric
 
 # 1. Load your dataset of conversational goldens
 dataset = EvaluationDataset(goldens=[
@@ -189,7 +189,7 @@ def test_chatbot(test_case):
 Then run the whole suite with a single command:
 
 ```bash
-deepeval test run test_chatbot.py
+bencheval test run test_chatbot.py
 ```
 
 That's it. You can get started with the full walkthrough in the [chatbot evaluation quickstart](/docs/getting-started-chatbots).
@@ -200,31 +200,31 @@ Everything above assumed you're the one writing the test files. Increasingly, yo
 
 That shift is exactly why the eval harness matters more than ever. I wrote a whole article on [what an eval harness is](/blog/what-is-an-eval-harness) and why it's the one piece a coding agent's own harness doesn't ship with: there's no `assertEqual` for "was this response faithful?" A coding agent can write deterministic code and check it with lint and unit tests, but it can't tell whether the _agent it just wrote_ actually behaves — unless you hand it an eval harness to measure against.
 
-DeepEval is that harness. Install the [DeepEval skill](/docs/vibe-coder-quickstart) once:
+BenchEval is that harness. Install the [BenchEval skill](/docs/vibe-coder-quickstart) once:
 
 ```bash
-npx skills add confident-ai/deepeval --skill "deepeval"
+npx skills add confident-ai/bencheval --skill "bencheval"
 ```
 
-Then say something like _"add evals to this repo and fix the failing ones."_ From there your coding agent drives the EDD loop itself — generating datasets, running `deepeval test run`, reading the failures, and iterating until the metrics pass:
+Then say something like _"add evals to this repo and fix the failing ones."_ From there your coding agent drives the EDD loop itself — generating datasets, running `bencheval test run`, reading the failures, and iterating until the metrics pass:
 
 ```mermaid
 flowchart TD
     Prompt["You: 'add evals and fix the failures'"] --> Write["Coding agent writes/edits your AI app"]
-    Write --> Run["Agent runs deepeval test run"]
+    Write --> Run["Agent runs bencheval test run"]
     Run --> Check{"All metrics pass?"}
     Check -->|No| Inspect["Agent inspects failing traces and metric reasons"]
     Inspect --> Write
     Check -->|Yes| Ship["Ship the version that survived the evals"]
 ```
 
-The result is subtle but important: you're no longer shipping whatever the model wrote on the first pass. You're shipping the version that survived the evals — a deliberate choice, not a side effect of the model being good. The full loop, including every CLI command the agent shells out to, is documented in [Vibe Coding with DeepEval](/docs/vibe-coding).
+The result is subtle but important: you're no longer shipping whatever the model wrote on the first pass. You're shipping the version that survived the evals — a deliberate choice, not a side effect of the model being good. The full loop, including every CLI command the agent shells out to, is documented in [Vibe Coding with BenchEval](/docs/vibe-coding).
 
 ## Conclusion: Start small, iterate fast
 
 Eval driven development isn't about building a massive test suite from day one. It's about establishing a baseline of quality that gives you the confidence to iterate on your AI agent. Start with a small, high-quality dataset, pick a few metrics that actually matter, and use them to guide your development.
 
-DeepEval is built specifically for this workflow, providing the metrics, dataset management, and testing infrastructure you need to do EDD right. It's free and 100% [open-source on ⭐ GitHub.](https://github.com/confident-ai/deepeval)
+BenchEval is built specifically for this workflow, providing the metrics, dataset management, and testing infrastructure you need to do EDD right. It's free and 100% [open-source on ⭐ GitHub.](https://github.com/confident-ai/bencheval)
 
 ## FAQs
 
@@ -290,11 +290,11 @@ DeepEval is built specifically for this workflow, providing the metrics, dataset
       question: "Can I do EDD with a coding agent like Claude Code or Cursor?",
       answer: (
         <>
-          Yes. Install the DeepEval{" "}
+          Yes. Install the BenchEval{" "}
           <a href="/blog/what-is-an-eval-harness">eval harness</a> skill (
-          <code>npx skills add confident-ai/deepeval --skill "deepeval"</code>),
+          <code>npx skills add confident-ai/bencheval --skill "bencheval"</code>),
           and your agent drives the loop itself. See{" "}
-          <a href="/docs/vibe-coding">Vibe Coding with DeepEval</a>.
+          <a href="/docs/vibe-coding">Vibe Coding with BenchEval</a>.
         </>
       ),
     },
@@ -302,8 +302,8 @@ DeepEval is built specifically for this workflow, providing the metrics, dataset
       question: "How does eval driven development work for enterprise teams?",
       answer: (
         <>
-          DeepEval runs locally and is{" "}
-          <a href="https://github.com/confident-ai/deepeval">open-source</a>,
+          BenchEval runs locally and is{" "}
+          <a href="https://github.com/confident-ai/bencheval">open-source</a>,
           and covers the development side of EDD: datasets, regression tests,
           and CI gates. For enterprise teams,{" "}
           <a href="/enterprise">Confident AI</a> closes the loop in production

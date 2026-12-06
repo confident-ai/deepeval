@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 import type { ModelNamespace } from "@/models/registry";
@@ -13,7 +13,7 @@ const GROK_BASE_URL = "https://api.x.ai/v1";
  * xAI Grok evaluation model. xAI exposes an OpenAI-compatible API, so this uses
  * the OpenAI SDK pointed at `api.x.ai/v1` (no xAI-specific SDK needed).
  */
-export class GrokModel extends DeepEvalOpenAICompatibleModel {
+export class GrokModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "Grok";
   protected apiKeyEnvVar = "GROK_API_KEY";
   protected registryNamespace: ModelNamespace = "grok";

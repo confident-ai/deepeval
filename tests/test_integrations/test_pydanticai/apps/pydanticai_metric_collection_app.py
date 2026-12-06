@@ -2,7 +2,7 @@
 PydanticAI Metric Collection App: Agent with trace-level metric collection.
 Complexity: LOW - Tests trace-level online evaluation metric collection.
 
-Trace-level ``metric_collection`` is set via ``DeepEvalInstrumentationSettings``
+Trace-level ``metric_collection`` is set via ``BenchEvalInstrumentationSettings``
 (it's a trace default, alongside ``name`` / ``tags`` / ``user_id`` / etc.).
 It can also be overridden at runtime from anywhere in the call stack via
 ``update_current_trace(metric_collection=...)`` — the runtime value wins.
@@ -19,7 +19,7 @@ from typing import Optional
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai import Agent
 
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
 
 
 def create_trace_metric_collection_agent(
@@ -31,7 +31,7 @@ def create_trace_metric_collection_agent(
     user_id: str = None,
 ) -> Agent:
     """Create a PydanticAI agent with trace-level ``metric_collection``."""
-    settings = DeepEvalInstrumentationSettings(
+    settings = BenchEvalInstrumentationSettings(
         name=name,
         tags=tags or ["pydanticai", "trace-metric-collection"],
         metadata=metadata or {"test_type": "trace_metric_collection"},

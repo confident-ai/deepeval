@@ -58,7 +58,7 @@ You can mix scopes in the same loop: pass [trajectory metrics](/docs/evaluation-
 
 ### Build dataset
 
-[Datasets](/docs/evaluation-datasets) in `deepeval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — precursors to test cases. You loop over goldens at evaluation time, run your LLM app on each, and the framework builds test cases from each emitted span.
+[Datasets](/docs/evaluation-datasets) in `bencheval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — precursors to test cases. You loop over goldens at evaluation time, run your LLM app on each, and the framework builds test cases from each emitted span.
 
 <include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
 
@@ -116,7 +116,7 @@ There are **FIVE** optional parameters on `evalsIterator()`, all passed in a sin
 
 </Switch>
 
-Every run of the iterator is snapshotted to disk, so you can open it in a trace-tree TUI — with per-span scores and metric reasons — by running bare <Term py="deepeval inspect" ts="npx deepeval inspect"/>. See the [inspect reference](/docs/command-line-interface#inspect) for full details.
+Every run of the iterator is snapshotted to disk, so you can open it in a trace-tree TUI — with per-span scores and metric reasons — by running bare <Term py="bencheval inspect" ts="npx bencheval inspect"/>. See the [inspect reference](/docs/command-line-interface#inspect) for full details.
 
 </Step>
 </Steps>
@@ -128,7 +128,7 @@ If you log in to Confident AI via the CLI, the test run and its traces also appe
 <Case id="python">
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 </Case>
@@ -136,7 +136,7 @@ deepeval login
 <Case id="typescript">
 
 ```bash
-npx deepeval login
+npx bencheval login
 ```
 
 </Case>
@@ -181,9 +181,9 @@ Log the model, prompt, and other configuration values with each test run so ever
 <Case id="python">
 
 ```python
-import deepeval
+import bencheval
 
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {"model": "gpt-4.1", "system_prompt": "Be concise."}
 
@@ -219,8 +219,8 @@ To run component-level evaluations on every PR, swap <Term py="evals_iterator()"
 
 ```python title="test_my_ai_agent.py"
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import Golden
+from bencheval import assert_test
+from bencheval.dataset import Golden
 from your_app import my_ai_agent  # traced; spans carry metrics
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -230,7 +230,7 @@ def test_my_ai_agent(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_my_ai_agent.py
+bencheval test run test_my_ai_agent.py
 ```
 
 </Case>
@@ -239,9 +239,9 @@ deepeval test run test_my_ai_agent.py
 
 ```typescript title="my_ai_agent.test.ts"
 import { it, expect } from "vitest";
-import { Golden } from "deepeval/dataset";
+import { Golden } from "bencheval/dataset";
 import { myAiAgent } from "./your-app"; // traced; spans carry metrics
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 it.each(dataset.goldens as Golden[])(
   "completes the task #%$",
@@ -254,14 +254,14 @@ it.each(dataset.goldens as Golden[])(
 ```
 
 ```bash
-npx deepeval test run my_ai_agent.test.ts
+npx bencheval test run my_ai_agent.test.ts
 ```
 
 </Case>
 
 </Switch>
 
-See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="deepeval test run" ts="npx deepeval test run"/> flags.
+See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="bencheval test run" ts="npx bencheval test run"/> flags.
 
 ## FAQs
 
@@ -290,10 +290,10 @@ See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertio
     },
     {
       question:
-        "Do I have to manually instrument my app, or does `deepeval` integrate with my framework?",
+        "Do I have to manually instrument my app, or does `bencheval` integrate with my framework?",
       answer: (
         <>
-          You can instrument your app manually, but <code>deepeval</code> also
+          You can instrument your app manually, but <code>bencheval</code> also
           ships native{" "}
           <a href="/integrations">integrations</a> for LangChain, LangGraph,
           LlamaIndex, Pydantic AI, CrewAI, and more. These attach component

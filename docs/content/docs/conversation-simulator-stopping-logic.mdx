@@ -8,8 +8,8 @@ languages: [python]
 By default, `ConversationSimulator` ends a simulation when the `expected_outcome` in your `ConversationalGolden` has been met. You can replace this behavior with a custom `stopping_controller` that returns `proceed()` or `end()`.
 
 ```python title="main.py"
-from deepeval.simulator import ConversationSimulator
-from deepeval.simulator.controller import end, proceed
+from bencheval.simulator import ConversationSimulator
+from bencheval.simulator.controller import end, proceed
 
 async def stopping_controller(last_assistant_turn, simulated_user_turns):
     if last_assistant_turn and "confirmation number" in last_assistant_turn.content.lower():
@@ -72,7 +72,7 @@ The four terminators are complementary, not redundant — see the comparison in 
 
 ## Supported Arguments
 
-Only define the arguments your callback needs. `deepeval` will pass supported arguments by name:
+Only define the arguments your callback needs. `bencheval` will pass supported arguments by name:
 
 - [Optional] `turns`: the current list of `Turn`s in the simulation.
 - [Optional] `golden`: the `ConversationalGolden` being simulated.
@@ -85,11 +85,11 @@ Only define the arguments your callback needs. `deepeval` will pass supported ar
 
 ## Return Values
 
-If your callback returns anything other than `proceed()` or `end()`, `deepeval` treats it the same as `proceed()`. This is useful when you only want to explicitly handle terminal states:
+If your callback returns anything other than `proceed()` or `end()`, `bencheval` treats it the same as `proceed()`. This is useful when you only want to explicitly handle terminal states:
 
 ```python
 import random
-from deepeval.simulator.controller import end, proceed
+from bencheval.simulator.controller import end, proceed
 
 def stopping_controller():
     if random.random() > 0.5:
@@ -111,7 +111,7 @@ Your callback can return:
 Many task flows should stop as soon as your chatbot confirms the user completed the task.
 
 ```python
-from deepeval.simulator.controller import end, proceed
+from bencheval.simulator.controller import end, proceed
 
 def stopping_controller(last_assistant_turn):
     if last_assistant_turn and "confirmation number" in last_assistant_turn.content.lower():
@@ -125,7 +125,7 @@ def stopping_controller(last_assistant_turn):
 When your chatbot returns tool call metadata, a specific successful tool call can be the clearest completion signal.
 
 ```python
-from deepeval.simulator.controller import end, proceed
+from bencheval.simulator.controller import end, proceed
 
 def stopping_controller(last_assistant_turn):
     if last_assistant_turn and any(
@@ -142,7 +142,7 @@ def stopping_controller(last_assistant_turn):
 For unhelpful simulations where the assistant repeatedly fails, end early instead of letting them run to the max-turn cap.
 
 ```python
-from deepeval.simulator.controller import end, proceed
+from bencheval.simulator.controller import end, proceed
 
 def stopping_controller(turns):
     assistant_turns = [turn for turn in turns if turn.role == "assistant"]

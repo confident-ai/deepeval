@@ -1,7 +1,7 @@
 /**
- * Collect confident-trace's spans as deepeval spans.
+ * Collect confident-trace's spans as bencheval spans.
  *
- * The bridge claims every span of a trace deepeval consumes: one inside
+ * The bridge claims every span of a trace bencheval consumes: one inside
  * `observe(...)`, during an evaluation, or under a trace-shape test, and
  * converts each as it ends. While an evaluation or a trace-shape test consumes
  * the trace, it also marks the spans so `RemoteSpanExporter` doesn't send them;
@@ -49,9 +49,9 @@ import {
 } from "@/tracing/otel/converter";
 import { latestUserText } from "@/tracing/otel/messages";
 
-export const LOCAL_SPAN_ATTRIBUTE = "deepeval.local";
+export const LOCAL_SPAN_ATTRIBUTE = "bencheval.local";
 /** The scope of `observe` spans, which take content from the function they wrap. */
-export const OBSERVE_SCOPE = "deepeval";
+export const OBSERVE_SCOPE = "bencheval";
 
 // The spans whose content describes the trace's own input and output.
 const CONTENT_TYPES = new Set<string>([SpanType.AGENT, SpanType.LLM]);
@@ -59,7 +59,7 @@ const CONTENT_TYPES = new Set<string>([SpanType.AGENT, SpanType.LLM]);
 interface Claim {
   traceUuid: string;
   /**
-   * What deepeval code sees and updates until the span ends; every field
+   * What bencheval code sees and updates until the span ends; every field
    * set on it overrides what the span recorded.
    */
   placeholder: BaseSpan;
@@ -69,9 +69,9 @@ interface Claim {
 }
 
 interface TraceState {
-  /** True when the bridge opened the deepeval trace and so must end it. */
+  /** True when the bridge opened the bencheval trace and so must end it. */
   owned: boolean;
-  /** True when deepeval consumes the trace, so its spans aren't exported. */
+  /** True when bencheval consumes the trace, so its spans aren't exported. */
   local: boolean;
   openSpans: number;
   /** Placeholders of the spans still open. */
@@ -91,7 +91,7 @@ function key(context: SpanContext): string {
   return `${context.traceId}/${context.spanId}`;
 }
 
-export class DeepEvalSpanBridge implements SpanProcessor {
+export class BenchEvalSpanBridge implements SpanProcessor {
   // Every open span seen, so children inherit their parent's decision;
   // `null` marks a span left to confident-trace.
   private readonly claims = new Map<string, Claim | null>();
@@ -132,7 +132,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
         endOwnedTrace(claim.traceUuid, state);
       } else {
         endFinishedTrace(claim.traceUuid);
-        // Later spans may still join the deepeval trace, and must see what
+        // Later spans may still join the bencheval trace, and must see what
         // these derived for it; `open` drops the state once the trace ends.
         if (!traceManager.getTraceByUuid(claim.traceUuid))
           this.traces.delete(claim.traceUuid);
@@ -170,7 +170,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
       if (parentClaim === null) return null;
       if (parentClaim) {
         let parentUuid = parentClaim.placeholder.uuid;
-        // deepeval code opened inside the parent, such as an `observe`
+        // bencheval code opened inside the parent, such as an `observe`
         // function, encloses this span.
         const enclosing = getCurrentSpan();
         if (enclosing && isDescendant(enclosing, parentUuid))
@@ -180,7 +180,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
     }
     // A root span: the trace it starts takes what an integration staged.
     const staged = popPendingTrace();
-    const scope = deepevalScope();
+    const scope = benchevalScope();
     let claim: Claim;
     if (scope) claim = this.open(span, scope.traceUuid, scope.spanUuid);
     else if (traceManager.isCapturingTraces)
@@ -190,7 +190,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
       span.setAttributes(traceFieldAttributes(staged));
       return null;
     }
-    // Staged values are defaults: what deepeval code set on the trace wins.
+    // Staged values are defaults: what bencheval code set on the trace wins.
     const trace = traceManager.getTraceByUuid(claim.traceUuid);
     if (trace) fillUnset(trace, staged);
     return claim;
@@ -232,7 +232,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
     }
     state.openSpans++;
     state.open.add(placeholder.uuid);
-    // An open span keeps its deepeval trace open, and parents deepeval spans.
+    // An open span keeps its bencheval trace open, and parents bencheval spans.
     traceManager.addSpan(placeholder);
     return {
       traceUuid,
@@ -242,7 +242,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
     };
   }
 
-  /** Forget the deepeval traces that ended with none of their spans open. */
+  /** Forget the bencheval traces that ended with none of their spans open. */
   private dropEnded(): void {
     for (const [traceUuid, state] of this.traces)
       if (state.openSpans === 0 && !traceManager.getTraceByUuid(traceUuid))
@@ -251,7 +251,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
 
   private collect(span: ReadableSpan, claim: Claim, state: TraceState): void {
     const trace = traceManager.getTraceByUuid(claim.traceUuid);
-    // deepeval already ended the trace while this span was open.
+    // bencheval already ended the trace while this span was open.
     if (!trace) return;
     const { placeholder } = claim;
     const overrides: Record<string, unknown> = {};
@@ -263,13 +263,13 @@ export class DeepEvalSpanBridge implements SpanProcessor {
       parentUuid: placeholder.parentUuid,
       spanType: claim.spanType,
       overrides,
-      // deepeval spans opened inside this one.
+      // bencheval spans opened inside this one.
       children: placeholder.children,
     });
   }
 }
 
-// Traces and spans deepeval code dropped, by OTel id, until they export.
+// Traces and spans bencheval code dropped, by OTel id, until they export.
 // Bounded, since a dropped trace may never end.
 const MAX_DROPPED = 10_000;
 const droppedTraces = new Set<string>();
@@ -308,7 +308,7 @@ function exportable(span: ReadableSpan): boolean {
   return !droppedSpans.delete(key(context));
 }
 
-/** `span` with deepeval's environment, if it starts a trace that set none. */
+/** `span` with bencheval's environment, if it starts a trace that set none. */
 function withEnvironment(span: ReadableSpan): ReadableSpan {
   const parent = span.parentSpanContext;
   if (
@@ -349,8 +349,8 @@ export class RemoteSpanExporter implements SpanExporter {
   }
 }
 
-/** The live deepeval trace, and span, that a span starting now joins. */
-function deepevalScope(): { traceUuid: string; spanUuid?: string } | undefined {
+/** The live bencheval trace, and span, that a span starting now joins. */
+function benchevalScope(): { traceUuid: string; spanUuid?: string } | undefined {
   const span = getCurrentSpan();
   if (span && traceManager.getTraceByUuid(span.traceUuid))
     return { traceUuid: span.traceUuid, spanUuid: span.uuid };
@@ -408,7 +408,7 @@ function addCollected(
   converts.traceUuid = trace.uuid;
   converts.parentUuid = parentUuid;
   Object.assign(converts, collected.overrides ?? {});
-  // deepeval spans opened inside this one, then spans that ended before it.
+  // bencheval spans opened inside this one, then spans that ended before it.
   converts.children = [
     ...(collected.children ?? []),
     ...(state.orphans.get(collected.uuid) ?? []),
@@ -441,7 +441,7 @@ function addCollected(
 }
 
 /**
- * Build and end a deepeval trace from the ended spans of one trace, for a
+ * Build and end a bencheval trace from the ended spans of one trace, for a
  * framework that only reports spans once they finish.
  *
  * `trace` fields are set first, so the spans only fill what they leave
@@ -529,7 +529,7 @@ function attach(trace: Trace, state: TraceState, span: BaseSpan): void {
     state.orphans.set(parentUuid, orphans);
     return;
   }
-  // A collected span, or a deepeval one such as an enclosing `observe`
+  // A collected span, or a bencheval one such as an enclosing `observe`
   // function, open or already finished.
   const parent =
     state.spans.get(parentUuid) ??
@@ -622,7 +622,7 @@ function* depthFirst(spans: BaseSpan[]): Generator<BaseSpan> {
   }
 }
 
-/** Derive what a deepeval trace's spans didn't set, keeping the best candidate. */
+/** Derive what a bencheval trace's spans didn't set, keeping the best candidate. */
 function deriveContent(trace: Trace, state: TraceState, span: BaseSpan): void {
   if (span.type === SpanType.TOOL) {
     derive(trace, state, "toolsCalled", Number.MAX_SAFE_INTEGER, [
@@ -704,7 +704,7 @@ function endOwnedTrace(traceUuid: string, state: TraceState): void {
   traceManager.endTrace(traceUuid);
 }
 
-/** End a deepeval trace whose own spans all finished before the bridge's. */
+/** End a bencheval trace whose own spans all finished before the bridge's. */
 function endFinishedTrace(traceUuid: string): void {
   const open = [...traceManager.getActiveSpans().values()].some(
     (span) => span.traceUuid === traceUuid,

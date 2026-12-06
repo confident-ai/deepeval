@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import TurnTakingNaturalnessMetric
-from deepeval.test_case import ConversationalTestCase
+from bencheval.metrics import TurnTakingNaturalnessMetric
+from bencheval.test_case import ConversationalTestCase
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     other_voice,

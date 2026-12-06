@@ -6,7 +6,7 @@ authors: [kritinv]
 category: comparisons
 ---
 
-LLM evaluation frameworks like [DeepEval](https://github.com/confident-ai/deepeval)
+LLM evaluation frameworks like [BenchEval](https://github.com/confident-ai/bencheval)
 help developers and researchers evaluate their AI applications in code.
 However, when entire teams are building and evaluating AI applications,
 you'll need an LLM evaluation platform.
@@ -44,7 +44,7 @@ teams rely on multi-turn testing reports and simulations.
 
 An evaluation platform is not the same thing as:
 
-- **An evaluation framework** (like DeepEval or Ragas), which runs in code —
+- **An evaluation framework** (like BenchEval or Ragas), which runs in code —
   see our
   [Top 5 LLM evaluation frameworks](/blog/top-5-llm-evaluation-frameworks)
   comparison for that category.
@@ -191,12 +191,12 @@ evals on its traces — no need to recreate your app on the platform.
 **Confident AI is not for you if...**
 
 - You're a developer who just needs metrics in code before launch — an
-  open-source framework like DeepEval will serve you better
+  open-source framework like BenchEval will serve you better
 - You need a fully open-source platform on the free tier (self-hosting is
   enterprise-only)
 
-Confident AI and [DeepEval](https://github.com/confident-ai/deepeval) are
-separate products from the same team: DeepEval evaluates your app in
+Confident AI and [BenchEval](https://github.com/confident-ai/bencheval) are
+separate products from the same team: BenchEval evaluates your app in
 development, and Confident AI monitors it once it's live.
 
 ## 2. LangSmith
@@ -403,7 +403,7 @@ rather than a deep built-in metric library.
 ### Step 2: Decide who runs evaluations
 
 If evaluation stays with engineers, any platform here works, and a framework
-like DeepEval may even be enough on its own. If PMs, QA, and domain experts
+like BenchEval may even be enough on its own. If PMs, QA, and domain experts
 need to run evaluation cycles independently, Confident AI is built for it:
 everyone works from the same failing traces, annotations, and datasets, and
 PMs stay in the loop on what's failing and why. Elsewhere, collaboration stops
@@ -440,7 +440,7 @@ dashboard.
 
 | Tool             | Open source        | Primary interface     | Best for                                         | You may also need                                           |
 | ---------------- | ------------------ | --------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| **Confident AI** | No (self-hostable) | UI + HTTP + SDK       | Turning failing production traces into evals     | DeepEval for code-first evals before launch                 |
+| **Confident AI** | No (self-hostable) | UI + HTTP + SDK       | Turning failing production traces into evals     | BenchEval for code-first evals before launch                 |
 | **LangSmith**    | No                 | UI + SDK              | LangChain-native tracing with basic evals        | Deeper metrics and simulation for non-LangChain components  |
 | **Langfuse**     | MIT                | UI + SDK + self-host  | Self-hosted observability with lightweight evals | Deeper metrics and simulation beyond judge templates        |
 | **Braintrust**   | No                 | UI + playground + SDK | Prompt optimization and regression gates         | Voice-specific monitoring for audio issues                  |
@@ -467,7 +467,7 @@ dashboard.
 **For teams that must self-host**
 
 - **Langfuse** for MIT-licensed observability and prompt management
-- Pair with **DeepEval** for open-source metric coverage
+- Pair with **BenchEval** for open-source metric coverage
 
 **For monitoring-led enterprises**
 
@@ -498,7 +498,7 @@ dashboard.
         "What's the difference between an evaluation framework and an evaluation platform?",
       answer: (
         <>
-          A framework (like DeepEval or Ragas) runs in code — scripts,
+          A framework (like BenchEval or Ragas) runs in code — scripts,
           evaluations, scores. A platform adds a UI, collaboration workflows,
           production monitoring, dataset management, and regression testing on
           top. See our{" "}
@@ -510,15 +510,15 @@ dashboard.
       ),
     },
     {
-      question: "Are DeepEval and Confident AI the same product?",
+      question: "Are BenchEval and Confident AI the same product?",
       answer: (
         <>
-          No — they're separate products from the same team. DeepEval is an
+          No — they're separate products from the same team. BenchEval is an
           open-source evaluation framework that runs locally in code and
           evaluates your app in development. Confident AI is AI monitoring for
           apps in production: it surfaces failing production traces and turns
           them into goldens for your next eval. It's its own product, not
-          "DeepEval's UI."
+          "BenchEval's UI."
         </>
       ),
     },
@@ -540,7 +540,7 @@ dashboard.
         <>
           In code,{" "}
           <a href="/docs/evaluation-unit-testing-in-ci-cd">
-            DeepEval runs evals in your pipeline
+            BenchEval runs evals in your pipeline
           </a>{" "}
           and fails the build on regressions. For enterprise teams, Confident
           AI's AI governance adds release gates that block anything failing its

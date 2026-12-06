@@ -24,8 +24,8 @@ There are **TWO** optional arguments when using the `MathQA` benchmark:
 The code below assesses a custom `mistral_7b` model ([click here](/guides/guides-using-custom-llms) to learn how to use ANY custom LLM) on geometry and probability in `MathQA` using 3-shot prompting.
 
 ```python
-from deepeval.benchmarks import MathQA
-from deepeval.benchmarks.tasks import MathQATask
+from bencheval.benchmarks import MathQA
+from bencheval.benchmarks.tasks import MathQATask
 
 # Define benchmark with specific tasks and shots
 benchmark = MathQA(
@@ -49,7 +49,7 @@ As a result, utilizing more few-shot prompts (`n_shots`) can greatly improve the
 The `MathQATask` enum classifies the diverse range of categories covered in the MathQA benchmark.
 
 ```python
-from deepeval.benchmarks.tasks import MathQATask
+from bencheval.benchmarks.tasks import MathQATask
 
 math_qa_tasks = [MathQATask.PROBABILITY]
 ```

@@ -1,5 +1,5 @@
 /**
- * deepeval's OpenAI integration, built on confident-trace.
+ * bencheval's OpenAI integration, built on confident-trace.
  *
  * confident-trace traces each Chat Completions and Responses call of a client
  * it instruments. Stage span fields with `nextLlmSpan(...)` or

@@ -1,7 +1,7 @@
 import os
 import pytest
-from deepeval.metrics import ToolCorrectnessMetric
-from deepeval.test_case import (
+from bencheval.metrics import ToolCorrectnessMetric
+from bencheval.test_case import (
     LLMTestCase,
     ToolCall,
     ToolCallParams,
@@ -17,20 +17,20 @@ pytestmark = pytest.mark.skipif(
 
 def build_test_case(called_type: ToolCallType, expected_type: ToolCallType):
     return LLMTestCase(
-        input="What does the confident-ai/deepeval repo use for metrics?",
+        input="What does the confident-ai/bencheval repo use for metrics?",
         actual_output="ask_question({})",
         tools_called=[
             ToolCall(
                 name="ask_question",
                 type=called_type,
-                input_parameters={"repoName": "confident-ai/deepeval"},
+                input_parameters={"repoName": "confident-ai/bencheval"},
             )
         ],
         expected_tools=[
             ToolCall(
                 name="ask_question",
                 type=expected_type,
-                input_parameters={"repoName": "confident-ai/deepeval"},
+                input_parameters={"repoName": "confident-ai/bencheval"},
             )
         ],
     )

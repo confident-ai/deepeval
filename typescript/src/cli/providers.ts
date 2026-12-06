@@ -1,6 +1,6 @@
 // One declarative entry per LLM provider, driving both the `set-*` / `unset-*`
-// commands and `deepeval diagnose`. Mirrors the provider groups in
-// deepeval/key_handler.py so the two SDKs write the same env vars.
+// commands and `bencheval diagnose`. Mirrors the provider groups in
+// bencheval/key_handler.py so the two SDKs write the same env vars.
 //
 // LiteLLM is intentionally absent: it is a Python library with no TS SDK. Use
 // `AISDKModel` to route through any AI SDK provider instead.

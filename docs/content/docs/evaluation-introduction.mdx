@@ -17,7 +17,7 @@ Either type can also vary in:
 - **Modality**: Inputs and outputs can be text, images, voice, or video.
 - **Data access**: Your LLM app can pull in external data through tool calls, MCP, or RAG.
 
-Here's what an ideal evaluation workflow looks like using `deepeval`, and the components it requires, for each type. Multi-turn LLM apps have an extra simulation step that generates conversations for you to evaluate:
+Here's what an ideal evaluation workflow looks like using `bencheval`, and the components it requires, for each type. Multi-turn LLM apps have an extra simulation step that generates conversations for you to evaluate:
 
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
@@ -32,7 +32,7 @@ sequenceDiagram
     participant Dev as Developer
     participant DS as EvaluationDataset
     participant App as LLMApp
-    participant DE as deepeval
+    participant DE as bencheval
 
     Dev->>DS: Generate or load goldens
     loop Evaluate, improve, re-run
@@ -59,7 +59,7 @@ sequenceDiagram
     participant DS as EvaluationDataset
     participant Sim as ConversationSimulator
     participant App as LLMApp
-    participant DE as deepeval
+    participant DE as bencheval
 
     Dev->>DS: Generate or load conversational goldens
     loop Evaluate, improve, re-run
@@ -78,7 +78,7 @@ sequenceDiagram
 </Tab>
 </Tabs>
 
-There are **THREE** types of LLM evaluations in `deepeval`:
+There are **THREE** types of LLM evaluations in `bencheval`:
 
 - [End-to-end evaluation](/docs/evaluation-end-to-end-llm-evals): The overall input and outputs of your LLM system.
 
@@ -86,7 +86,7 @@ There are **THREE** types of LLM evaluations in `deepeval`:
 
 - [Component-level evaluation](/docs/evaluation-component-level-llm-evals): The individual inner workings of your LLM system.
 
-All three can be done using either <Term py="deepeval test run" ts="npx deepeval test run"/> in CI/CD pipelines, or via the `evaluate()` function in your scripts.
+All three can be done using either <Term py="bencheval test run" ts="npx bencheval test run"/> in CI/CD pipelines, or via the `evaluate()` function in your scripts.
 
 :::note
 Your test cases will typically be in a single <Term py="test_example.py" ts="example.test.ts"/> file, and executing them will be as easy as running one command:
@@ -96,7 +96,7 @@ Your test cases will typically be in a single <Term py="test_example.py" ts="exa
 <Case id="python">
 
 ```bash
-deepeval test run test_example.py
+bencheval test run test_example.py
 ```
 
 </Case>
@@ -104,7 +104,7 @@ deepeval test run test_example.py
 <Case id="typescript">
 
 ```bash
-npx deepeval test run example.test.ts
+npx bencheval test run example.test.ts
 ```
 
 </Case>
@@ -115,21 +115,21 @@ npx deepeval test run example.test.ts
 
 ## Evals
 
-Evals are what score your LLM application in `deepeval`. There are two kinds:
+Evals are what score your LLM application in `bencheval`. There are two kinds:
 
 - [Metrics](/docs/metrics-introduction), which are **quantitative** evals that score each test case.
 - <Only id="python">[Classifiers](/docs/classifiers-introduction), which are **categorical** evals that label each test case from a closed set.</Only>
 
 ### Metrics
 
-Metrics are quantitative evals: each one returns a score between 0 and 1 along with a reason, and passes or fails against a `threshold`. `deepeval` offers 30+ metrics, most of which are evaluated using LLMs (visit the [metrics section](/docs/metrics-introduction#why-deepeval-metrics) to learn why).
+Metrics are quantitative evals: each one returns a score between 0 and 1 along with a reason, and passes or fails against a `threshold`. `bencheval` offers 30+ metrics, most of which are evaluated using LLMs (visit the [metrics section](/docs/metrics-introduction#why-bencheval-metrics) to learn why).
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy_metric = AnswerRelevancyMetric()
 ```
@@ -139,7 +139,7 @@ answer_relevancy_metric = AnswerRelevancyMetric()
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 
 const answerRelevancyMetric = new AnswerRelevancyMetric();
 ```
@@ -155,7 +155,7 @@ const answerRelevancyMetric = new AnswerRelevancyMetric();
 Classifiers are categorical evals: instead of a score, they label each test case with one option from a closed set, such as whether your LLM app `refused` a request. Visit the [classifiers section](/docs/classifiers-introduction) to learn when to use them over metrics.
 
 ```python
-from deepeval.classifiers import RefusalClassifier
+from bencheval.classifiers import RefusalClassifier
 
 refusal_classifier = RefusalClassifier()
 ```
@@ -166,7 +166,7 @@ Both metrics and classifiers are judged by an LLM by default. Set the [eval mode
 
 </Only>
 
-You'll need to create a test case to run `deepeval`'s evals.
+You'll need to create a test case to run `bencheval`'s evals.
 
 ## Test Run
 
@@ -174,7 +174,7 @@ Running an LLM evaluation creates a **test run** — a collection of test cases 
 
 ### Test Cases
 
-In `deepeval`, a test case represents an [LLM interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction) and allows you to use the evals you have defined to unit test LLM applications. Single-turn LLM apps are evaluated with an `LLMTestCase`, while multi-turn LLM apps, such as chatbots, are evaluated with a `ConversationalTestCase`:
+In `bencheval`, a test case represents an [LLM interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction) and allows you to use the evals you have defined to unit test LLM applications. Single-turn LLM apps are evaluated with an `LLMTestCase`, while multi-turn LLM apps, such as chatbots, are evaluated with a `ConversationalTestCase`:
 
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
@@ -184,8 +184,8 @@ In `deepeval`, a test case represents an [LLM interaction](/docs/evaluation-test
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
 
 answer_relevancy_metric = AnswerRelevancyMetric()
 test_case = LLMTestCase(
@@ -203,8 +203,8 @@ print(answer_relevancy_metric.score)
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 
 const answerRelevancyMetric = new AnswerRelevancyMetric();
 const testCase = new LLMTestCase({
@@ -231,8 +231,8 @@ In this example, `input` mimics an user interaction with a RAG-based LLM applica
 <Case id="python">
 
 ```python
-from deepeval.metrics import ConversationCompletenessMetric
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.metrics import ConversationCompletenessMetric
+from bencheval.test_case import ConversationalTestCase, Turn
 
 conversation_completeness_metric = ConversationCompletenessMetric()
 test_case = ConversationalTestCase(
@@ -252,8 +252,8 @@ print(conversation_completeness_metric.score)
 <Case id="typescript">
 
 ```typescript
-import { ConversationCompletenessMetric } from "deepeval/metrics";
-import { ConversationalTestCase, Turn } from "deepeval/test-case";
+import { ConversationCompletenessMetric } from "bencheval/metrics";
+import { ConversationalTestCase, Turn } from "bencheval/test-case";
 
 const conversationCompletenessMetric = new ConversationCompletenessMetric();
 const testCase = new ConversationalTestCase({
@@ -287,17 +287,17 @@ A test case **passes** only if every metric that carries a verdict succeeds. Two
 
 ## Datasets
 
-Datasets in `deepeval` is a collection of goldens. It provides a centralized interface for you to evaluate a collection of test cases using one or multiple metrics.
+Datasets in `bencheval` is a collection of goldens. It provides a centralized interface for you to evaluate a collection of test cases using one or multiple metrics.
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval import evaluate
 
 answer_relevancy_metric = AnswerRelevancyMetric()
 dataset = EvaluationDataset(goldens=[Golden(input="Who is the current president of the United States of America?")])
@@ -318,10 +318,10 @@ evaluate(test_cases=dataset.test_cases, metrics=[answer_relevancy_metric])
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const answerRelevancyMetric = new AnswerRelevancyMetric();
 const dataset = new EvaluationDataset({
@@ -364,7 +364,7 @@ A golden is a test case that hasn't been run through your LLM application yet. I
 <Case id="python">
 
 ```python
-from deepeval.dataset import Golden
+from bencheval.dataset import Golden
 
 golden = Golden(
   input="Who is the current president of the United States of America?",
@@ -377,7 +377,7 @@ golden = Golden(
 <Case id="typescript">
 
 ```typescript
-import { Golden } from "deepeval/dataset";
+import { Golden } from "bencheval/dataset";
 
 const golden = new Golden({
   input: "Who is the current president of the United States of America?",
@@ -397,7 +397,7 @@ const golden = new Golden({
 <Case id="python">
 
 ```python
-from deepeval.dataset import ConversationalGolden
+from bencheval.dataset import ConversationalGolden
 
 golden = ConversationalGolden(
   scenario="User wants to cancel their subscription.",
@@ -410,7 +410,7 @@ golden = ConversationalGolden(
 <Case id="typescript">
 
 ```typescript
-import { ConversationalGolden } from "deepeval/dataset";
+import { ConversationalGolden } from "bencheval/dataset";
 
 const golden = new ConversationalGolden({
   scenario: "User wants to cancel their subscription.",
@@ -427,7 +427,7 @@ const golden = new ConversationalGolden({
 
 ## Synthetic Data
 
-`deepeval` can generate the data you evaluate with, so you don't have to write every golden or conversation by hand.
+`bencheval` can generate the data you evaluate with, so you don't have to write every golden or conversation by hand.
 
 ### Synthesizer
 
@@ -435,11 +435,11 @@ const golden = new ConversationalGolden({
 
 <Case id="python">
 
-In `deepeval`, the `Synthesizer` allows you to generate synthetic datasets. This is especially helpful if you don't have production data or you don't have a golden dataset to evaluate with.
+In `bencheval`, the `Synthesizer` allows you to generate synthetic datasets. This is especially helpful if you don't have production data or you don't have a golden dataset to evaluate with.
 
 ```python
-from deepeval.synthesizer import Synthesizer
-from deepeval.dataset import EvaluationDataset
+from bencheval.synthesizer import Synthesizer
+from bencheval.dataset import EvaluationDataset
 
 synthesizer = Synthesizer()
 goldens = synthesizer.generate_goldens_from_docs(
@@ -450,7 +450,7 @@ dataset = EvaluationDataset(goldens=goldens)
 ```
 
 :::info
-`deepeval`'s `Synthesizer` is highly customizable, and you can learn more about it [here.](/docs/golden-synthesizer)
+`bencheval`'s `Synthesizer` is highly customizable, and you can learn more about it [here.](/docs/golden-synthesizer)
 :::
 
 </Case>
@@ -476,9 +476,9 @@ The simulator is only relevant if you're evaluating a multi-turn LLM app, such a
 <Case id="python">
 
 ```python
-from deepeval.dataset import ConversationalGolden
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Turn
+from bencheval.dataset import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Turn
 
 async def model_callback(input: str) -> Turn:
   return Turn(role="assistant", content=your_chatbot(input))
@@ -503,9 +503,9 @@ The `ConversationSimulator` supports personas, custom stopping logic, and voice 
 <Case id="typescript">
 
 ```typescript
-import { ConversationalGolden } from "deepeval/dataset";
-import { ConversationSimulator } from "deepeval";
-import { Turn } from "deepeval/test-case";
+import { ConversationalGolden } from "bencheval/dataset";
+import { ConversationSimulator } from "bencheval";
+import { Turn } from "bencheval/test-case";
 
 const simulator = new ConversationSimulator({
   modelCallback: async ({ input }) =>
@@ -534,16 +534,16 @@ const testCases = await simulator.simulate({
 <Case id="python">
 
 :::caution
-Although `deepeval` integrates with Pytest, we highly recommend you to **AVOID** executing `LLMTestCase`s directly via the `pytest` command to avoid any unexpected errors.
+Although `bencheval` integrates with Pytest, we highly recommend you to **AVOID** executing `LLMTestCase`s directly via the `pytest` command to avoid any unexpected errors.
 :::
 
-`deepeval` allows you to run evaluations as if you're using Pytest via our Pytest integration. Simply create a test file:
+`bencheval` allows you to run evaluations as if you're using Pytest via our Pytest integration. Simply create a test file:
 
 ```python title="test_example.py"
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 
 dataset = EvaluationDataset(goldens=[...])
 
@@ -558,10 +558,10 @@ def test_customer_chatbot(test_case: LLMTestCase):
     assert_test(test_case, [AnswerRelevancyMetric()])
 ```
 
-And run the test file in the CLI using `deepeval test run`:
+And run the test file in the CLI using `bencheval test run`:
 
 ```bash
-deepeval test run test_example.py
+bencheval test run test_example.py
 ```
 
 There are **TWO** mandatory and **ONE** optional parameter when calling the `assert_test()` function:
@@ -578,14 +578,14 @@ There are **TWO** mandatory and **ONE** optional parameter when calling the `ass
 
 <Case id="typescript">
 
-`deepeval` runs evaluations as Vitest tests through the `toPass()` matcher. Simply create a test file:
+`bencheval` runs evaluations as Vitest tests through the `toPass()` matcher. Simply create a test file:
 
 ```typescript title="example.test.ts"
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import "deepeval/vitest";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "..." })],
@@ -603,10 +603,10 @@ it.each(dataset.testCases)("AI app stays relevant #%$", async (testCase) => {
 });
 ```
 
-And run the test file in the CLI using `npx deepeval test run`:
+And run the test file in the CLI using `npx bencheval test run`:
 
 ```bash
-npx deepeval test run example.test.ts
+npx bencheval test run example.test.ts
 ```
 
 The test case goes to `expect()`, and `toPass()` takes one argument:
@@ -618,14 +618,14 @@ The test case goes to `expect()`, and `toPass()` takes one argument:
 :::
 
 :::info
-Importing `deepeval/vitest` registers the `toPass()` matcher. `npx deepeval test run` injects it for you, so the import only matters when you run the same file with `vitest` directly.
+Importing `bencheval/vitest` registers the `toPass()` matcher. `npx bencheval test run` injects it for you, so the import only matters when you run the same file with `vitest` directly.
 :::
 
 </Case>
 
 </Switch>
 
-You can find the full documentation on running evals in CI/CD, for [end-to-end](/docs/evaluation-end-to-end-llm-evals#use-deepeval-test-run-in-cicd-pipelines), [trajectory-based](/docs/evaluation-trajectory-based-llm-evals#in-cicd), and [component-level](/docs/evaluation-component-level-llm-evals#use-deepeval-test-run-in-cicd-pipelines) evaluation by clicking on their respective links.
+You can find the full documentation on running evals in CI/CD, for [end-to-end](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines), [trajectory-based](/docs/evaluation-trajectory-based-llm-evals#in-cicd), and [component-level](/docs/evaluation-component-level-llm-evals#use-bencheval-test-run-in-cicd-pipelines) evaluation by clicking on their respective links.
 
 You can include the command as a step in a `.yaml` file in your CI/CD workflows to run pre-deployment checks on your LLM application.
 
@@ -635,12 +635,12 @@ You can include the command as a step in a `.yaml` file in your CI/CD workflows 
 
 <Case id="python">
 
-Alternately, you can use `deepeval`'s `evaluate` function. This approach avoids the CLI (if you're in a notebook environment), and allows for parallel test execution as well.
+Alternately, you can use `bencheval`'s `evaluate` function. This approach avoids the CLI (if you're in a notebook environment), and allows for parallel test execution as well.
 
 ```python
-from deepeval import evaluate
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.dataset import EvaluationDataset
+from bencheval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens=[...])
 for golden in dataset.goldens:
@@ -664,13 +664,13 @@ There are **TWO** mandatory and **SIX** optional parameters when calling the `ev
 
 <Case id="typescript">
 
-Alternately, you can use `deepeval`'s `evaluate` function. This approach avoids the CLI, and still runs your metrics concurrently.
+Alternately, you can use `bencheval`'s `evaluate` function. This approach avoids the CLI, and still runs your metrics concurrently.
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "..." })],
@@ -708,16 +708,16 @@ You can also replace `dataset` with a list of test cases, as shown in the [test 
 
 ## Evaluating Nested Components
 
-You can also run metrics on nested components by setting up tracing in `deepeval`, and requires under 10 lines of code:
+You can also run metrics on nested components by setting up tracing in `bencheval`, and requires under 10 lines of code:
 
 <Switch>
 
 <Case id="python">
 
 ```python showLineNumbers {8}
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import observe, update_current_span
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe, update_current_span
 from openai import OpenAI
 
 client = OpenAI()
@@ -737,9 +737,9 @@ def complete(query: str):
 <Case id="typescript">
 
 ```typescript showLineNumbers {8}
-import { observe, updateCurrentSpan } from "deepeval/tracing";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 import OpenAI from "openai";
 
 const client = new OpenAI();
@@ -771,11 +771,11 @@ This is very useful especially if you:
 - Wish to evaluate multiple components at once
 - Don't want to rewrite your codebase just to bubble up returned variables to create an `LLMTestCase`
 
-By default, `deepeval` will not run any metrics when you're running your LLM application outside of `evaluate()` or <Term py="assert_test()" ts="expect(testCase).toPass()"/>. For the full guide on evaluating with tracing, visit [this page.](/docs/evaluation-component-level-llm-evals)
+By default, `bencheval` will not run any metrics when you're running your LLM application outside of `evaluate()` or <Term py="assert_test()" ts="expect(testCase).toPass()"/>. For the full guide on evaluating with tracing, visit [this page.](/docs/evaluation-component-level-llm-evals)
 
 ## Framework Integrations
 
-Framework integrations capture your application's traces and spans so `deepeval` metrics can evaluate complete agent trajectories or individual components without you recreating the execution structure manually.
+Framework integrations capture your application's traces and spans so `bencheval` metrics can evaluate complete agent trajectories or individual components without you recreating the execution structure manually.
 
 Here are a few examples available for your selected SDK:
 
@@ -802,7 +802,7 @@ Here are a few examples available for your selected SDK:
     },
     {
       question:
-        "When should I run end-to-end vs component-level evals in `deepeval`?",
+        "When should I run end-to-end vs component-level evals in `bencheval`?",
       answer: (
         <>
           Use{" "}
@@ -818,10 +818,10 @@ Here are a few examples available for your selected SDK:
     },
     {
       question:
-        "Do I need a `deepeval` account or API key to run evals?",
+        "Do I need a `bencheval` account or API key to run evals?",
       answer: (
         <>
-          No. <code>deepeval</code> runs entirely locally. The only key you
+          No. <code>bencheval</code> runs entirely locally. The only key you
           typically need is an LLM provider key such as{" "}
           <code>OPENAI_API_KEY</code> for metrics that use an LLM judge. A
           Confident AI account is optional and only needed to push results to
@@ -835,7 +835,7 @@ Here are a few examples available for your selected SDK:
       answer: (
         <>
           Use{" "}
-          <Term py="deepeval test run" ts="npx deepeval test run" /> when you
+          <Term py="bencheval test run" ts="npx bencheval test run" /> when you
           want evals gated in CI/CD, and <code>evaluate()</code> for scripts
           where you want parallel execution without the CLI. Both run the same
           metrics on the same test cases.
@@ -844,10 +844,10 @@ Here are a few examples available for your selected SDK:
     },
     {
       question:
-        "How does `deepeval` score outputs without an exact match to the expected output?",
+        "How does `bencheval` score outputs without an exact match to the expected output?",
       answer: (
         <>
-          Most of <code>deepeval</code>'s 30+ metrics use an LLM judge with
+          Most of <code>bencheval</code>'s 30+ metrics use an LLM judge with
           techniques like G-Eval, DAG, and QAG rather than string matching, so
           a correct answer phrased differently from the{" "}
           <Term py="expected_output" ts="expectedOutput" /> can still pass.

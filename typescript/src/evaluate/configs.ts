@@ -1,4 +1,4 @@
-// Mirrors deepeval/evaluate/configs.py — grouped config objects passed to
+// Mirrors bencheval/evaluate/configs.py — grouped config objects passed to
 // `evaluate()`. Only the fields the TS runner honors today are documented as
 // such; the rest are placeholders kept for forward-compatibility with Python.
 
@@ -26,7 +26,7 @@ export interface ErrorConfig {
 }
 
 export interface CacheConfig {
-  /** Persist fresh metric results to `.deepeval/.deepeval-cache.json`. */
+  /** Persist fresh metric results to `.bencheval/.bencheval-cache.json`. */
   writeCache?: boolean;
   /** Reuse cached results for unchanged test cases and metric configs. */
   useCache?: boolean;

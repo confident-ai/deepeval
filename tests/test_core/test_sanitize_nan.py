@@ -8,12 +8,12 @@ import json
 import math
 import pytest
 
-from deepeval.tracing.utils import (
+from bencheval.tracing.utils import (
     make_json_serializable,
     make_json_serializable_for_metadata,
 )
-from deepeval.confident.api import _sanitize_body
-from deepeval.test_case.llm_test_case import ToolCall, ToolCallType
+from bencheval.confident.api import _sanitize_body
+from bencheval.test_case.llm_test_case import ToolCall, ToolCallType
 
 # ---------------------------------------------------------------------------
 # make_json_serializable

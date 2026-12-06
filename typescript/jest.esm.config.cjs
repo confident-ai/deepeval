@@ -3,9 +3,9 @@
 // Mastra's dependency tree includes ESM-only packages (@sindresorhus/slugify,
 // @sindresorhus/transliterate, tokenx, ...), and AI SDK 7 ships ESM only. Those
 // can't be require()d under the repo's default CommonJS ts-jest setup. This
-// config uses babel-jest to transpile everything (the test/app/deepeval sources
+// config uses babel-jest to transpile everything (the test/app/bencheval sources
 // AND those ESM-only packages) down to CommonJS, so the real framework runtimes
-// load and deepeval's own CJS deps keep working. The global jest.config.js is
+// load and bencheval's own CJS deps keep working. The global jest.config.js is
 // untouched, so the other integration suites are unaffected.
 //
 // Run:                 npx jest -c jest.esm.config.cjs test/test-integrations/test-mastra

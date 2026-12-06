@@ -12,9 +12,9 @@ beta: true
 - **How it sounded** — the actual audio on both sides of the call.
 - **When it happened** — response latency and turn-taking behavior.
 
-`deepeval` treats voice as a first-class modality, and it changes **how conversations are produced, not how they are evaluated**: the pipeline you already know — goldens in, test cases out, metrics on top — is untouched. A simulated voice conversation produces a standard `ConversationalTestCase` whose `Turn`s carry audio and timing alongside the transcript, so your existing LLM-as-a-judge metrics keep working while the audio and timing data is preserved for voice-specific analysis.
+`bencheval` treats voice as a first-class modality, and it changes **how conversations are produced, not how they are evaluated**: the pipeline you already know — goldens in, test cases out, metrics on top — is untouched. A simulated voice conversation produces a standard `ConversationalTestCase` whose `Turn`s carry audio and timing alongside the transcript, so your existing LLM-as-a-judge metrics keep working while the audio and timing data is preserved for voice-specific analysis.
 
-Three pieces make that possible: a TTS model speaks for the simulated caller, an STT model transcribes the agent's replies, and a connector bridges `deepeval` to your deployed voice agent. This page explains how those pieces fit together, how voice data appears on test cases, and how turn-taking changes when interruptions are enabled. To actually run voice simulations, see [Voice Mode](/docs/conversation-simulator-voice-mode) on the `ConversationSimulator`.
+Three pieces make that possible: a TTS model speaks for the simulated caller, an STT model transcribes the agent's replies, and a connector bridges `bencheval` to your deployed voice agent. This page explains how those pieces fit together, how voice data appears on test cases, and how turn-taking changes when interruptions are enabled. To actually run voice simulations, see [Voice Mode](/docs/conversation-simulator-voice-mode) on the `ConversationSimulator`.
 
 ## Why Voice Is Different
 
@@ -22,8 +22,8 @@ A text chatbot is a function: you call it with a message and it returns one. A d
 
 This has two consequences for evaluation:
 
-1. **You need speech models of your own.** To simulate a user, `deepeval` must _speak_ messages to your agent (text-to-speech) and _listen_ to its replies (speech-to-text). These sit outside your agent — they are the simulated caller's mouth and ears.
-2. **You need a bridge to your agent.** There is no universal API for "send this audio to my agent"; agents are reachable over different protocols depending on where they're deployed. A `deepeval` connector opens that live session and carries audio between the simulator and your agent.
+1. **You need speech models of your own.** To simulate a user, `bencheval` must _speak_ messages to your agent (text-to-speech) and _listen_ to its replies (speech-to-text). These sit outside your agent — they are the simulated caller's mouth and ears.
+2. **You need a bridge to your agent.** There is no universal API for "send this audio to my agent"; agents are reachable over different protocols depending on where they're deployed. A `bencheval` connector opens that live session and carries audio between the simulator and your agent.
 
 ## How Voice Evals Work
 
@@ -55,7 +55,7 @@ sequenceDiagram
 ```
 
 :::info
-Step 4 is skipped when the platform already provides a transcript: some connectors (like ElevenLabs) receive the agent's own transcript alongside its audio, and `deepeval` uses it directly.
+Step 4 is skipped when the platform already provides a transcript: some connectors (like ElevenLabs) receive the agent's own transcript alongside its audio, and `bencheval` uses it directly.
 :::
 
 :::warning
@@ -100,9 +100,9 @@ An audio clip without `start_time` can still be evaluated for how it sounded. It
 
 ## Speech Models
 
-Text-to-speech (TTS) and speech-to-text (STT) are separate model families from LLMs, with largely separate providers. Because they are genuinely different model types, `deepeval` gives them their own base classes — `DeepEvalBaseTTS` and `DeepEvalBaseSTT` — rather than bolting `synthesize`/`transcribe` methods onto `DeepEvalBaseLLM`. In a voice simulation the two play opposite roles, and their quality matters asymmetrically.
+Text-to-speech (TTS) and speech-to-text (STT) are separate model families from LLMs, with largely separate providers. Because they are genuinely different model types, `bencheval` gives them their own base classes — `BenchEvalBaseTTS` and `BenchEvalBaseSTT` — rather than bolting `synthesize`/`transcribe` methods onto `BenchEvalBaseLLM`. In a voice simulation the two play opposite roles, and their quality matters asymmetrically.
 
-`deepeval` currently uses OpenAI's TTS and STT models by default. To use another provider, supply custom speech models; see [Voice Mode](/docs/conversation-simulator-voice-mode#tts-and-stt-models) for the required methods.
+`bencheval` currently uses OpenAI's TTS and STT models by default. To use another provider, supply custom speech models; see [Voice Mode](/docs/conversation-simulator-voice-mode#tts-and-stt-models) for the required methods.
 
 ### Text-to-Speech (TTS)
 
@@ -112,7 +112,7 @@ Some LLM providers offer TTS (OpenAI, Gemini), while dedicated vendors like Elev
 
 ### Speech-to-Text (STT)
 
-An STT model turns spoken audio into text. In a voice simulation, the **STT model is how `deepeval` hears your agent**: its transcription of each spoken reply becomes the `Turn.content` that your metrics judge.
+An STT model turns spoken audio into text. In a voice simulation, the **STT model is how `bencheval` hears your agent**: its transcription of each spoken reply becomes the `Turn.content` that your metrics judge.
 
 This makes STT the more quality-critical of the two — transcription accuracy directly bounds evaluation quality, and it decides voice-specific measurements like word error rate (WER).
 
@@ -129,9 +129,9 @@ Whether the simulated caller interrupts is configured on its [persona](/docs/con
 
 ## Transports and Connectors
 
-A **transport** is how audio moves, such as WebRTC or WebSocket. A **connector** is the `deepeval` integration that uses that transport to reach your agent. You choose a connector based on how your existing agent is deployed; it is not your STT or TTS model.
+A **transport** is how audio moves, such as WebRTC or WebSocket. A **connector** is the `bencheval` integration that uses that transport to reach your agent. You choose a connector based on how your existing agent is deployed; it is not your STT or TTS model.
 
-`deepeval` currently ships these connectors:
+`bencheval` currently ships these connectors:
 
 | Connector                | Use it when your agent is...                     | What you provide                                                |
 | ------------------------ | ------------------------------------------------ | --------------------------------------------------------------- |
@@ -198,7 +198,7 @@ Because the transcript still lives in each `Turn.content`, every multi-turn metr
 
 ### `Audio` Data Model
 
-Here's the data model of the `Audio` class in `deepeval`:
+Here's the data model of the `Audio` class in `bencheval`:
 
 ```python
 class Audio:
@@ -224,7 +224,7 @@ There are **SEVEN** fields on an `Audio`:
 Construct an `Audio` in exactly one of two ways:
 
 ```python
-from deepeval.test_case import Audio
+from bencheval.test_case import Audio
 
 # From a local or remote file — mimeType, filename, and bytes are handled for you
 recording = Audio(url="./agent-reply.wav")
@@ -246,8 +246,8 @@ The `ConversationSimulator` puts all of this together: pass a `VoiceConfig` (con
 In this example, `ElevenLabsConnector` connects to an existing ElevenLabs conversational agent. It is the agent bridge; the TTS and STT models used by the simulated caller remain the `VoiceConfig` defaults.
 
 ```python
-from deepeval.voice import VoiceConfig, ElevenLabsConnector
-from deepeval.simulator import ConversationSimulator
+from bencheval.voice import VoiceConfig, ElevenLabsConnector
+from bencheval.simulator import ConversationSimulator
 
 simulator = ConversationSimulator(
     voice_config=VoiceConfig(connector=ElevenLabsConnector(agent_id="your-agent-id")),
@@ -262,11 +262,11 @@ See [Voice Mode](/docs/conversation-simulator-voice-mode) for configuration and 
   qas={[
     {
       question:
-        "Why does `deepeval` need its own TTS and STT if my agent already has them?",
+        "Why does `bencheval` need its own TTS and STT if my agent already has them?",
       answer: (
         <>
           Your agent's speech stack is <em>inside</em> the system under test.{" "}
-          <code>deepeval</code>'s speech models sit on the other side of the
+          <code>bencheval</code>'s speech models sit on the other side of the
           call — they are the simulated caller's mouth and ears, speaking user
           turns to your agent and transcribing what it says back so metrics can
           judge the conversation.

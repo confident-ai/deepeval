@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     AbruptPitchJumpMetric,
     LoudnessConsistencyMetric,
     LoudnessMetric,
@@ -9,7 +9,7 @@ from deepeval.metrics import (
     PitchVariationMetric,
     SpeakingRateMetric,
 )
-from deepeval.test_case import Audio, Turn
+from bencheval.test_case import Audio, Turn
 from tests.test_metrics.helpers import (
     agent_speech,
     clean_turns,

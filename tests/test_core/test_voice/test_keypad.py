@@ -7,17 +7,17 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pydantic import ValidationError
 
-from deepeval.dataset.golden import ConversationalGolden, Persona
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.simulator import ConversationSimulator
-from deepeval.simulator.schema import KeypadSimulatedInput
-from deepeval.test_case import Audio
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.connectors.providers.livekit.connector import (
+from bencheval.dataset.golden import ConversationalGolden, Persona
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.simulator import ConversationSimulator
+from bencheval.simulator.schema import KeypadSimulatedInput
+from bencheval.test_case import Audio
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.connectors.providers.livekit.connector import (
     LiveKitConnector,
 )
-from deepeval.voice.connectors.types import ConnectorTurn
-from deepeval.voice.keypad import (
+from bencheval.voice.connectors.types import ConnectorTurn
+from bencheval.voice.keypad import (
     DTMF_FREQUENCIES,
     GAP_S,
     TONE_S,
@@ -70,7 +70,7 @@ def test_keypad_input_takes_only_keypad_digits():
         KeypadSimulatedInput(simulated_input="", keypad="MP12")
 
 
-class _KeypadModel(DeepEvalBaseLLM):
+class _KeypadModel(BenchEvalBaseLLM):
     def __init__(self, digits: str):
         self.digits = digits
         self.decisions = 0
@@ -180,7 +180,7 @@ def test_no_keypad_decision_without_keypad_input():
 
 
 def test_livekit_publishes_each_digit(monkeypatch):
-    import deepeval.voice.connectors.providers.livekit.connector as livekit
+    import bencheval.voice.connectors.providers.livekit.connector as livekit
 
     monkeypatch.setattr(livekit, "_DTMF_DIGIT_INTERVAL_S", 0)
     connector = LiveKitConnector.__new__(LiveKitConnector)

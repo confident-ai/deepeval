@@ -11,8 +11,8 @@ export interface ExistingKey {
 }
 
 /**
- * DeepEval lets the real environment win over `.env.local`, so this looks in
- * the same order and reports the key DeepEval would actually use.
+ * BenchEval lets the real environment win over `.env.local`, so this looks in
+ * the same order and reports the key BenchEval would actually use.
  */
 export const findExistingKey = async (
   projectDirectory: string,
@@ -35,7 +35,7 @@ const DEFAULT_API_URL = "https://api.confident-ai.com";
 const EU_API_URL = "https://eu.api.confident-ai.com";
 
 /**
- * DeepEval sends a `confident_eu_` key to the EU API when nothing else names a
+ * BenchEval sends a `confident_eu_` key to the EU API when nothing else names a
  * region, so a check against the default US API would wrongly reject it. An
  * explicit `--api-url` is left alone.
  */

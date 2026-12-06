@@ -17,7 +17,7 @@ import {
 const directories: string[] = [];
 
 const projectWithEnvLocal = async (content?: string): Promise<string> => {
-  const directory = await mkdtemp(join(tmpdir(), "deepeval-setup-creds-"));
+  const directory = await mkdtemp(join(tmpdir(), "bencheval-setup-creds-"));
   directories.push(directory);
   if (content !== undefined) {
     await writeFile(join(directory, ".env.local"), content, { mode: 0o600 });
@@ -70,7 +70,7 @@ const dependencies = (
 };
 
 describe("findExistingKey", () => {
-  it("prefers the environment, as DeepEval does", async () => {
+  it("prefers the environment, as BenchEval does", async () => {
     const directory = await projectWithEnvLocal(
       'CONFIDENT_API_KEY="from-file"\n',
     );

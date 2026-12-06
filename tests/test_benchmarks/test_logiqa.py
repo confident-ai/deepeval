@@ -1,5 +1,5 @@
-from deepeval.benchmarks.logi_qa.logi_qa import LogiQA
-from deepeval.benchmarks.logi_qa.task import LogiQATask
+from bencheval.benchmarks.logi_qa.logi_qa import LogiQA
+from bencheval.benchmarks.logi_qa.task import LogiQATask
 
 
 def test_load_necessary_reasoning_accepts_both_dataset_spellings():

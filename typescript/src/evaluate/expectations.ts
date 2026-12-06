@@ -1,4 +1,4 @@
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import { z } from "zod";
 import { Expectations } from "@/dataset/expectations";
 import { configuredEvalMode } from "@/config/eval-mode";
@@ -298,11 +298,11 @@ export function validateExpectationCoverage(
     (c) => !c.expectations?.hasConditions,
   ).length;
   if (missing > 0)
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `${missing} test ${missing === 1 ? "case is" : "cases are"} missing expectations. Fill in non-empty expectations for these test cases and/or provide at least one metric.`,
     );
   if (testCases.length === 0)
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       "Provide at least one metric or test cases with non-empty expectations.",
     );
 }

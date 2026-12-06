@@ -70,7 +70,7 @@ def ensure_event_loop():
 @pytest.fixture(autouse=True)
 def silence_confident_trace(monkeypatch):
     """Keep traces from being exported to Confident AI during tests."""
-    from deepeval.tracing.tracing import trace_manager
+    from bencheval.tracing.tracing import trace_manager
 
     monkeypatch.setattr(trace_manager, "tracing_enabled", False)
 
@@ -78,8 +78,8 @@ def silence_confident_trace(monkeypatch):
 @pytest.fixture(autouse=True)
 def reset_trace_state():
     """Reset trace manager state before and after each test."""
-    from deepeval.tracing.tracing import trace_manager
-    from deepeval.tracing.context import (
+    from bencheval.tracing.tracing import trace_manager
+    from bencheval.tracing.context import (
         current_trace_context,
         current_span_context,
     )
@@ -94,7 +94,7 @@ def reset_trace_state():
     # Reset AFTER each test
     current_trace_context.set(None)
     current_span_context.set(None)
-    from deepeval.tracing.types import EvalSession
+    from bencheval.tracing.types import EvalSession
 
     trace_manager.eval_session = EvalSession()
     trace_manager.clear_traces()
@@ -102,7 +102,7 @@ def reset_trace_state():
 
 def get_active_trace_and_span():
     """Helper to peek at current trace/span via the observer context."""
-    from deepeval.tracing.context import (
+    from bencheval.tracing.context import (
         current_trace_context,
         current_span_context,
     )

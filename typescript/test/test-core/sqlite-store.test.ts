@@ -38,9 +38,9 @@ import {
 import { listStoredRuns } from "@/inspect";
 import { settingsSchema } from "@/config/schema";
 import {
-  DEEPEVAL_LOCAL_STORE,
-  DEEPEVAL_RESULTS_FOLDER,
-  DEEPEVAL_SQLITE_INCLUDE_ROW_JSON,
+  BENCHEVAL_LOCAL_STORE,
+  BENCHEVAL_RESULTS_FOLDER,
+  BENCHEVAL_SQLITE_INCLUDE_ROW_JSON,
 } from "@/constants";
 
 // `node:sqlite` exists (unflagged) from Node 22.13 / 23.4, which is enough to
@@ -58,7 +58,7 @@ const hasNodeSqlite = (() => {
 const describeWithSqlite = hasNodeSqlite ? describe : describe.skip;
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-sqlite-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "bencheval-sqlite-"));
 }
 
 const metric = (name: string, score: number, success = true) => ({
@@ -219,10 +219,10 @@ function query(dbPath: string, sql: string, ...params: unknown[]): unknown[] {
 }
 
 describe("sqlite-store mode / Node gate", () => {
-  const savedMode = process.env[DEEPEVAL_LOCAL_STORE];
+  const savedMode = process.env[BENCHEVAL_LOCAL_STORE];
   afterEach(() => {
-    if (savedMode === undefined) delete process.env[DEEPEVAL_LOCAL_STORE];
-    else process.env[DEEPEVAL_LOCAL_STORE] = savedMode;
+    if (savedMode === undefined) delete process.env[BENCHEVAL_LOCAL_STORE];
+    else process.env[BENCHEVAL_LOCAL_STORE] = savedMode;
     jest.restoreAllMocks();
   });
 
@@ -245,7 +245,7 @@ describe("sqlite-store mode / Node gate", () => {
       SqliteUnsupportedError,
     );
     expect(() => assertSqliteSupported("20.19.0")).toThrow(
-      /DEEPEVAL_LOCAL_STORE=sqlite requires Node\.js 24.*v20\.19\.0.*set it to json/s,
+      /BENCHEVAL_LOCAL_STORE=sqlite requires Node\.js 24.*v20\.19\.0.*set it to json/s,
     );
   });
 
@@ -262,19 +262,19 @@ describe("sqlite-store mode / Node gate", () => {
   test("resolveLocalStoreMode defaults to json and warns on junk", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
     expect(resolveLocalStoreMode({})).toBe("json");
-    expect(resolveLocalStoreMode({ [DEEPEVAL_LOCAL_STORE]: "json" })).toBe(
+    expect(resolveLocalStoreMode({ [BENCHEVAL_LOCAL_STORE]: "json" })).toBe(
       "json",
     );
     expect(warn).not.toHaveBeenCalled();
-    expect(resolveLocalStoreMode({ [DEEPEVAL_LOCAL_STORE]: "postgres" })).toBe(
+    expect(resolveLocalStoreMode({ [BENCHEVAL_LOCAL_STORE]: "postgres" })).toBe(
       "json",
     );
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toMatch(/DEEPEVAL_LOCAL_STORE/);
+    expect(warn.mock.calls[0]![0]).toMatch(/BENCHEVAL_LOCAL_STORE/);
   });
 
   test("resolveLocalStoreMode enforces the Node gate for sqlite", () => {
-    const env = { [DEEPEVAL_LOCAL_STORE]: "sqlite" };
+    const env = { [BENCHEVAL_LOCAL_STORE]: "sqlite" };
     if (isSqliteSupported()) {
       expect(resolveLocalStoreMode(env)).toBe("sqlite");
     } else {
@@ -284,17 +284,17 @@ describe("sqlite-store mode / Node gate", () => {
 
   test("settings schema rejects sqlite on unsupported Node, junk always", () => {
     const junk = settingsSchema.safeParse({
-      [DEEPEVAL_LOCAL_STORE]: "postgres",
+      [BENCHEVAL_LOCAL_STORE]: "postgres",
     });
     expect(junk.success).toBe(false);
 
     const sqlite = settingsSchema.safeParse({
-      [DEEPEVAL_LOCAL_STORE]: "sqlite",
+      [BENCHEVAL_LOCAL_STORE]: "sqlite",
     });
     if (isSqliteSupported()) {
       expect(sqlite.success).toBe(true);
       if (sqlite.success)
-        expect(sqlite.data.DEEPEVAL_LOCAL_STORE).toBe("sqlite");
+        expect(sqlite.data.BENCHEVAL_LOCAL_STORE).toBe("sqlite");
     } else {
       expect(sqlite.success).toBe(false);
       if (!sqlite.success) {
@@ -302,9 +302,9 @@ describe("sqlite-store mode / Node gate", () => {
       }
     }
 
-    const json = settingsSchema.safeParse({ [DEEPEVAL_LOCAL_STORE]: "JSON" });
+    const json = settingsSchema.safeParse({ [BENCHEVAL_LOCAL_STORE]: "JSON" });
     expect(json.success).toBe(true);
-    if (json.success) expect(json.data.DEEPEVAL_LOCAL_STORE).toBe("json");
+    if (json.success) expect(json.data.BENCHEVAL_LOCAL_STORE).toBe("json");
   });
 });
 
@@ -313,12 +313,12 @@ describe("sqlite-store paths / source specs", () => {
     expect(resolveDbPath("/tmp/evals")).toBe(
       path.join("/tmp/evals", DB_FILENAME),
     );
-    expect(resolveDbPath(undefined)).toBe(path.join(".deepeval", DB_FILENAME));
-    expect(resolveDbPath("   ")).toBe(path.join(".deepeval", DB_FILENAME));
+    expect(resolveDbPath(undefined)).toBe(path.join(".bencheval", DB_FILENAME));
+    expect(resolveDbPath("   ")).toBe(path.join(".bencheval", DB_FILENAME));
   });
 
   test("parseSource / formatSource round-trip", () => {
-    const db = "/x/deepeval.db";
+    const db = "/x/bencheval.db";
     expect(parseSource(db)).toEqual({ dbPath: db, runId: null });
     expect(parseSource(`${db}#7`)).toEqual({ dbPath: db, runId: 7 });
     expect(parseSource(`${db}#`)).toEqual({ dbPath: db, runId: null });
@@ -328,8 +328,8 @@ describe("sqlite-store paths / source specs", () => {
   });
 
   test("runIdFromSource", () => {
-    expect(runIdFromSource("/x/deepeval.db#3")).toBe("deepeval.db#3");
-    expect(runIdFromSource("/x/deepeval.db")).toBe("deepeval.db");
+    expect(runIdFromSource("/x/bencheval.db#3")).toBe("bencheval.db#3");
+    expect(runIdFromSource("/x/bencheval.db")).toBe("bencheval.db");
     expect(runIdFromSource("/x/test_run_x.json")).toBe("test_run_x");
   });
 });
@@ -371,7 +371,7 @@ describeWithSqlite("sqlite-store write / read", () => {
     const c = connect(db);
     c.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     c.close();
-    expect(() => connect(db)).toThrow(/newer than this deepeval/);
+    expect(() => connect(db)).toThrow(/newer than this bencheval/);
   });
 
   test("payload round-trips exactly", () => {
@@ -395,16 +395,16 @@ describeWithSqlite("sqlite-store write / read", () => {
       return Number(row!.n);
     });
 
-  describe("DEEPEVAL_SQLITE_INCLUDE_ROW_JSON", () => {
-    const saved = process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON];
+  describe("BENCHEVAL_SQLITE_INCLUDE_ROW_JSON", () => {
+    const saved = process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON];
     afterEach(() => {
       if (saved === undefined)
-        delete process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON];
-      else process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON] = saved;
+        delete process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON];
+      else process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON] = saved;
     });
 
     test("row JSON is off by default", () => {
-      delete process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON];
+      delete process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON];
       expect(resolveIncludeRowJson()).toBe(false);
       const runId = writeTestRun(makeRun(), db);
       expect(rowJsonCounts()).toEqual([0, 0, 0]);
@@ -419,7 +419,7 @@ describeWithSqlite("sqlite-store write / read", () => {
     });
 
     test.each(["1", "true", "YES", " on "])("env %j turns them on", (raw) => {
-      process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON] = raw;
+      process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON] = raw;
       expect(resolveIncludeRowJson()).toBe(true);
       writeTestRun(makeRun(), db);
       const counts = rowJsonCounts();
@@ -435,17 +435,17 @@ describeWithSqlite("sqlite-store write / read", () => {
     });
 
     test.each(["0", "false", "no", ""])("env %j keeps them off", (raw) => {
-      process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON] = raw;
+      process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON] = raw;
       writeTestRun(makeRun(), db);
       expect(rowJsonCounts()).toEqual([0, 0, 0]);
     });
 
     test("includeRowJson option overrides the env", () => {
-      process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON] = "1";
+      process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON] = "1";
       writeTestRun(makeRun(), db, { includeRowJson: false });
       expect(rowJsonCounts()).toEqual([0, 0, 0]);
 
-      delete process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON];
+      delete process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON];
       writeTestRun(makeRun(), db, { includeRowJson: true });
       expect(rowJsonCounts().every((n) => n > 0)).toBe(true);
     });
@@ -702,14 +702,14 @@ describeWithSqlite("sqlite-store write / read", () => {
   });
 
   describe("resolveInspectTarget", () => {
-    const savedMode = process.env[DEEPEVAL_LOCAL_STORE];
-    const savedFolder = process.env[DEEPEVAL_RESULTS_FOLDER];
+    const savedMode = process.env[BENCHEVAL_LOCAL_STORE];
+    const savedFolder = process.env[BENCHEVAL_RESULTS_FOLDER];
     afterEach(() => {
-      if (savedMode === undefined) delete process.env[DEEPEVAL_LOCAL_STORE];
-      else process.env[DEEPEVAL_LOCAL_STORE] = savedMode;
+      if (savedMode === undefined) delete process.env[BENCHEVAL_LOCAL_STORE];
+      else process.env[BENCHEVAL_LOCAL_STORE] = savedMode;
       if (savedFolder === undefined)
-        delete process.env[DEEPEVAL_RESULTS_FOLDER];
-      else process.env[DEEPEVAL_RESULTS_FOLDER] = savedFolder;
+        delete process.env[BENCHEVAL_RESULTS_FOLDER];
+      else process.env[BENCHEVAL_RESULTS_FOLDER] = savedFolder;
     });
 
     test("db path, db#id, --run-id, and folders", () => {
@@ -719,7 +719,7 @@ describeWithSqlite("sqlite-store write / read", () => {
       expect(resolveInspectTarget(`${db}#1`)).toBe(`${db}#1`);
       expect(resolveInspectTarget(db, undefined, { runId: 2 })).toBe(`${db}#2`);
       // Folder with only a DB (no JSON) resolves to the DB in json mode too.
-      delete process.env[DEEPEVAL_LOCAL_STORE];
+      delete process.env[BENCHEVAL_LOCAL_STORE];
       expect(resolveInspectTarget(dir)).toBe(db);
       expect(resolveInspectTarget(dir, undefined, { runId: 1 })).toBe(
         `${db}#1`,
@@ -728,10 +728,10 @@ describeWithSqlite("sqlite-store write / read", () => {
       const jsonFile = path.join(dir, "test_run_20260914_060000.json");
       fs.writeFileSync(jsonFile, JSON.stringify(makeRun()), "utf-8");
       expect(resolveInspectTarget(dir)).toBe(jsonFile);
-      process.env[DEEPEVAL_LOCAL_STORE] = "sqlite";
+      process.env[BENCHEVAL_LOCAL_STORE] = "sqlite";
       expect(resolveInspectTarget(dir)).toBe(db);
       expect(resolveInspectTarget(undefined, dir)).toBe(db);
-      process.env[DEEPEVAL_RESULTS_FOLDER] = dir;
+      process.env[BENCHEVAL_RESULTS_FOLDER] = dir;
       expect(resolveInspectTarget()).toBe(db);
     });
 
@@ -743,20 +743,20 @@ describeWithSqlite("sqlite-store write / read", () => {
   });
 
   describe("exportTestRun", () => {
-    const savedMode = process.env[DEEPEVAL_LOCAL_STORE];
-    const savedFolder = process.env[DEEPEVAL_RESULTS_FOLDER];
+    const savedMode = process.env[BENCHEVAL_LOCAL_STORE];
+    const savedFolder = process.env[BENCHEVAL_RESULTS_FOLDER];
     afterEach(() => {
-      if (savedMode === undefined) delete process.env[DEEPEVAL_LOCAL_STORE];
-      else process.env[DEEPEVAL_LOCAL_STORE] = savedMode;
+      if (savedMode === undefined) delete process.env[BENCHEVAL_LOCAL_STORE];
+      else process.env[BENCHEVAL_LOCAL_STORE] = savedMode;
       if (savedFolder === undefined)
-        delete process.env[DEEPEVAL_RESULTS_FOLDER];
-      else process.env[DEEPEVAL_RESULTS_FOLDER] = savedFolder;
+        delete process.env[BENCHEVAL_RESULTS_FOLDER];
+      else process.env[BENCHEVAL_RESULTS_FOLDER] = savedFolder;
       jest.restoreAllMocks();
     });
 
     test("json mode writes test_run_*.json and no db", () => {
-      process.env[DEEPEVAL_LOCAL_STORE] = "json";
-      process.env[DEEPEVAL_RESULTS_FOLDER] = dir;
+      process.env[BENCHEVAL_LOCAL_STORE] = "json";
+      process.env[BENCHEVAL_RESULTS_FOLDER] = dir;
       const out = exportTestRun(makeRun({}, false));
       expect(out?.mode).toBe("json");
       expect(fs.existsSync(out!.path)).toBe(true);
@@ -765,14 +765,14 @@ describeWithSqlite("sqlite-store write / read", () => {
     });
 
     test("json mode without a folder is a no-op", () => {
-      process.env[DEEPEVAL_LOCAL_STORE] = "json";
-      delete process.env[DEEPEVAL_RESULTS_FOLDER];
+      process.env[BENCHEVAL_LOCAL_STORE] = "json";
+      delete process.env[BENCHEVAL_RESULTS_FOLDER];
       expect(exportTestRun(makeRun({}, false))).toBeNull();
     });
 
-    test("sqlite mode appends to deepeval.db and writes no json", () => {
-      process.env[DEEPEVAL_LOCAL_STORE] = "sqlite";
-      process.env[DEEPEVAL_RESULTS_FOLDER] = dir;
+    test("sqlite mode appends to bencheval.db and writes no json", () => {
+      process.env[BENCHEVAL_LOCAL_STORE] = "sqlite";
+      process.env[BENCHEVAL_RESULTS_FOLDER] = dir;
       if (!isSqliteSupported()) {
         // Below Node 24 the request itself is the error, not a storage hiccup.
         expect(() => exportTestRun(makeRun({}, false))).toThrow(
@@ -952,7 +952,7 @@ describeWithSqlite("sqlite-store schema upgrade", () => {
       ),
     ).toMatchObject({ n: 1 });
     // ...and today's release now refuses the newer file.
-    expect(() => connect(db)).toThrow(/newer than this deepeval/);
+    expect(() => connect(db)).toThrow(/newer than this bencheval/);
   });
 
   test("second upgrade pass is a no-op", () => {
@@ -986,6 +986,6 @@ describeWithSqlite("sqlite-store schema upgrade", () => {
 
   test("refuses a file newer than the target", () => {
     connect(db).close(); // v1
-    expect(() => upgrade(MIGRATIONS, 0)).toThrow(/newer than this deepeval/);
+    expect(() => upgrade(MIGRATIONS, 0)).toThrow(/newer than this bencheval/);
   });
 });

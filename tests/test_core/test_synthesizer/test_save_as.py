@@ -2,15 +2,15 @@ import os
 
 import pytest
 
-from deepeval.dataset.golden import Golden
-from deepeval.synthesizer.synthesizer import Synthesizer
+from bencheval.dataset.golden import Golden
+from bencheval.synthesizer.synthesizer import Synthesizer
 from tests.test_core.test_synthesizer.helpers import make_synthesizer
 
 
 def _synthesizer_with_goldens() -> Synthesizer:
     synthesizer = make_synthesizer()
     synthesizer.synthetic_goldens = [
-        Golden(input="What is DeepEval?", expected_output="An eval library.")
+        Golden(input="What is BenchEval?", expected_output="An eval library.")
     ]
     return synthesizer
 

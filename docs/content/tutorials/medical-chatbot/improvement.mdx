@@ -5,7 +5,7 @@ sidebar_label: Improving Prompts and Models
 languages: [python]
 ---
 
-In this section we'll explore different configurations of our medical chatbot by iterating over different hyperparameters and evaluating these configurations using `deepeval`.
+In this section we'll explore different configurations of our medical chatbot by iterating over different hyperparameters and evaluating these configurations using `bencheval`.
 
 By looking at the evaluation results from various configurations we can improve our chatbot's performance significantly. We can improve our chatbot's performance by using different configurations of hyperparameters. The following are the hyperparameters we'll be iterating over our chatbot:
 
@@ -19,7 +19,7 @@ In the previous section, we've seen [how to create datasets](/tutorials/medical-
 Here's how we can pull datasets from the cloud:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="Medical Chatbot Dataset")
@@ -28,7 +28,7 @@ dataset.pull(alias="Medical Chatbot Dataset")
 The dataset pulled contains goldens, which can be used to create test cases during run time and run evals. This is how we can use our `ConversationalGolden`s and `ConversationSimulator` to generate `ConversationalTestCase`s:
 
 ```python
-from deepeval.simulator import ConversationSimulator
+from bencheval.simulator import ConversationSimulator
 from typing import List, Dict
 from medical_chatbot import MedicalChatbot # Import your chatbot here
 import asyncio
@@ -97,15 +97,15 @@ Your goal is to support users with reliable, respectful healthcare guidance.
 We will now iterate over different models to see which one perfoms best for our chatbot.
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     RoleAdherenceMetric,
     KnowledgeRetentionMetric,
     ConversationalGEval,
 )
-from deepeval.dataset import EvaluationDataset, ConversationalGolden
-from deepeval.simulator import ConversationSimulator
+from bencheval.dataset import EvaluationDataset, ConversationalGolden
+from bencheval.simulator import ConversationSimulator
 from typing import List, Dict
-from deepeval import evaluate
+from bencheval import evaluate
 from medical_chatbot import MedicalChatbot # Import your chatbot here
 
 dataset = EvaluationDataset()
@@ -162,7 +162,7 @@ We have previously seen how to change our parameters, now we'll update cod eof o
 from qdrant_client import models, QdrantClient
 from sentence_transformers import SentenceTransformer
 from langchain_openai import ChatOpenAI
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 class MedicalChatbot:
     def __init__(

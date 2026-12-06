@@ -1,5 +1,5 @@
 // Value coercion shared by every env var reader, mirroring Python's
-// `deepeval/config/utils.py`. Dependency-free to avoid import cycles.
+// `bencheval/config/utils.py`. Dependency-free to avoid import cycles.
 
 const TRUTHY = new Set([
   "1",
@@ -74,13 +74,13 @@ export function normalizeFileSystemMode(
 }
 
 /**
- * Suppresses DeepEval's own bookkeeping: the keystore, dotenv persistence, the
+ * Suppresses BenchEval's own bookkeeping: the keystore, dotenv persistence, the
  * metric cache, the latest test run, the results export. The per-run temp
- * directory is exempt — `deepeval test run` passes worker results through it.
+ * directory is exempt — `bencheval test run` passes worker results through it.
  */
 export function isReadOnlyFileSystem(): boolean {
   return (
-    normalizeFileSystemMode(process.env.DEEPEVAL_FILE_SYSTEM) === "READ_ONLY"
+    normalizeFileSystemMode(process.env.BENCHEVAL_FILE_SYSTEM) === "READ_ONLY"
   );
 }
 

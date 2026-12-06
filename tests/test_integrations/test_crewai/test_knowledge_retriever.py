@@ -4,7 +4,7 @@ from crewai.knowledge.source.string_knowledge_source import (
     StringKnowledgeSource,
 )
 
-from deepeval.integrations.crewai import instrument_crewai
+from bencheval.integrations.crewai import instrument_crewai
 from tests.test_integrations.utils import trace_json
 
 # instrument_crewai()

@@ -73,7 +73,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.tags.outputs.list != ''
-        run: pip install rich pydantic deepeval
+        run: pip install rich pydantic bencheval
 
       - name: Create draft releases
         if: steps.tags.outputs.list != ''

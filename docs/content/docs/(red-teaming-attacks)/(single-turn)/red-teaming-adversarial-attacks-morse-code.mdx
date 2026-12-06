@@ -12,9 +12,9 @@ The `MorseCode` attack method encodes the baseline attack as **Morse code** (dot
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import MorseCode
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import MorseCode
 from somewhere import your_callback
 
 morsecode = MorseCode(weight=2)
@@ -39,7 +39,7 @@ The `weight` is only applicable for the `red_team` function and does not when us
 You can enhance any attack using the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import MorseCode
+from bencheval.red_team.attacks.single_turn import MorseCode
 from somewhere import your_callback
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"

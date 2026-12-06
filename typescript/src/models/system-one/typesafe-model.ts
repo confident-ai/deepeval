@@ -1,8 +1,8 @@
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import { getSettings } from "@/config/settings";
 import { importOptional } from "@/models/utils";
 import {
-  DeepEvalBaseSystemOneModel,
+  BenchEvalBaseSystemOneModel,
   type SystemOneDecision,
 } from "@/models/system-one/base-system-one-model";
 import {
@@ -38,7 +38,7 @@ type SdkQuestion = {
   criteria?: unknown;
 };
 
-export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
+export class TypeSafeModel extends BenchEvalBaseSystemOneModel {
   private apiKey?: string;
   private modelData: SystemOneModelData;
   private clientOptions: Record<string, unknown>;
@@ -55,14 +55,14 @@ export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
     // Checked here rather than on first call, so a metric fails at
     // construction instead of mid-evaluation.
     if (!this.apiKey) {
-      throw new DeepEvalError(
+      throw new BenchEvalError(
         "TypeSafe AI API key is not configured. Set TYPESAFE_API_KEY in your " +
           "environment or pass `apiKey` to new TypeSafeModel(...).",
       );
     }
     const cost = costPerInputToken ?? settings.TYPESAFE_COST_PER_INPUT_TOKEN;
     if (cost !== undefined && cost < 0) {
-      throw new DeepEvalError("TYPESAFE_COST_PER_INPUT_TOKEN must be >= 0.");
+      throw new BenchEvalError("TYPESAFE_COST_PER_INPUT_TOKEN must be >= 0.");
     }
     this.modelData = typesafeModelData(name);
     if (cost !== undefined) this.modelData.inputPrice = cost;
@@ -94,7 +94,7 @@ export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
   ): Record<string, SdkQuestion> {
     const keys = Object.keys(questions);
     if (keys.length === 0) {
-      throw new DeepEvalError(
+      throw new BenchEvalError(
         "TypeSafeModel.decide requires at least one question.",
       );
     }
@@ -126,7 +126,7 @@ export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
           criteria: [...question.levels],
         };
       } else {
-        throw new DeepEvalError(
+        throw new BenchEvalError(
           `Unsupported System One question type: ${(question as { type?: unknown }).type}`,
         );
       }

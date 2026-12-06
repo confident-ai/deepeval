@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import VoiceReliabilityMetric
+from bencheval.metrics import VoiceReliabilityMetric
 from tests.test_metrics.helpers import (
     AGENT_HUNG_UP,
     caller_turn,

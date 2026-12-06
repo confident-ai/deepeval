@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_agent_span, next_llm_span, next_tool_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_agent_span, next_llm_span, next_tool_span
 from tests.test_integrations.utils import (
     assert_trace_json,
     generate_trace_json,
@@ -172,7 +172,7 @@ class TestMultipleToolsApp:
         assert "8:00" in result or "CET" in result
 
 
-class TestDeepEvalFeatures:
+class TestBenchEvalFeatures:
     """Span-level configuration migrates to per-call ``with next_*_span(...)``.
 
     Previously ``init_evals_agentcore`` accepted

@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from deepeval.synthesizer.config import FiltrationConfig, StylingConfig
-from deepeval.synthesizer.schema import (
+from bencheval.synthesizer.config import FiltrationConfig, StylingConfig
+from bencheval.synthesizer.schema import (
     SQLData,
     SyntheticData,
 )
@@ -120,7 +120,7 @@ class TestFromScratchEvolutionsMetadata:
         synth._evolve_input = MagicMock(side_effect=fake_evolve_input)
 
         with patch(
-            "deepeval.synthesizer.synthesizer.synthesizer_progress_context"
+            "bencheval.synthesizer.synthesizer.synthesizer_progress_context"
         ) as mock_ctx:
             progress_mock = MagicMock()
             mock_ctx.return_value.__enter__ = MagicMock(
@@ -129,10 +129,10 @@ class TestFromScratchEvolutionsMetadata:
             mock_ctx.return_value.__exit__ = MagicMock(return_value=False)
 
             with patch(
-                "deepeval.synthesizer.synthesizer.add_pbar",
+                "bencheval.synthesizer.synthesizer.add_pbar",
                 return_value=0,
-            ), patch("deepeval.synthesizer.synthesizer.update_pbar"), patch(
-                "deepeval.synthesizer.synthesizer.remove_pbars"
+            ), patch("bencheval.synthesizer.synthesizer.update_pbar"), patch(
+                "bencheval.synthesizer.synthesizer.remove_pbars"
             ):
                 goldens = synth.generate_goldens_from_scratch(
                     num_goldens=2,
@@ -447,7 +447,7 @@ class TestCosineSimilarity:
 
 class TestSyntheticInputsTemplateGating:
     def test_single_source_file_omits_cross_file_section(self):
-        from deepeval.synthesizer.templates.template import SynthesizerTemplate
+        from bencheval.synthesizer.templates.template import SynthesizerTemplate
 
         prompt = SynthesizerTemplate.generate_synthetic_inputs(
             context=["[SOURCE: a.txt] chunk"],
@@ -462,7 +462,7 @@ class TestSyntheticInputsTemplateGating:
         assert "cross-file" not in prompt
 
     def test_multi_source_files_inject_section_and_example(self):
-        from deepeval.synthesizer.templates.template import SynthesizerTemplate
+        from bencheval.synthesizer.templates.template import SynthesizerTemplate
 
         prompt = SynthesizerTemplate.generate_synthetic_inputs(
             context=["[SOURCE: a.txt] c1", "[SOURCE: b.txt] c2"],
@@ -482,7 +482,7 @@ class TestSyntheticInputsTemplateGating:
 
 class TestSyntheticScenariosTemplateGating:
     def test_single_source_file_omits_cross_file_section(self):
-        from deepeval.synthesizer.templates.template import SynthesizerTemplate
+        from bencheval.synthesizer.templates.template import SynthesizerTemplate
 
         prompt = SynthesizerTemplate.generate_synthetic_scenarios(
             context=["[SOURCE: a.txt] chunk"],
@@ -497,7 +497,7 @@ class TestSyntheticScenariosTemplateGating:
         assert "cross-file" not in prompt
 
     def test_multi_source_files_inject_section_and_example(self):
-        from deepeval.synthesizer.templates.template import SynthesizerTemplate
+        from bencheval.synthesizer.templates.template import SynthesizerTemplate
 
         prompt = SynthesizerTemplate.generate_synthetic_scenarios(
             context=["[SOURCE: a.txt] c1", "[SOURCE: b.txt] c2"],
@@ -523,7 +523,7 @@ class TestRewriteScenariosPreservesSources:
         return feedback
 
     def test_sync_rewrite_keeps_used_source_files(self):
-        from deepeval.synthesizer.schema import ConversationalScenario
+        from bencheval.synthesizer.schema import ConversationalScenario
 
         synth = make_synthesizer()
         synth._generate_schema = MagicMock(
@@ -543,7 +543,7 @@ class TestRewriteScenariosPreservesSources:
 
     @pytest.mark.asyncio
     async def test_async_rewrite_keeps_used_source_files(self):
-        from deepeval.synthesizer.schema import ConversationalScenario
+        from bencheval.synthesizer.schema import ConversationalScenario
 
         synth = make_synthesizer()
         synth._a_generate_schema = AsyncMock(

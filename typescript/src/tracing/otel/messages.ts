@@ -1,4 +1,4 @@
-/** Read GenAI message attributes as deepeval span content. */
+/** Read GenAI message attributes as bencheval span content. */
 
 import type { Attributes } from "@opentelemetry/api";
 

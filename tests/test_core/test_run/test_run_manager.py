@@ -1,12 +1,12 @@
 import os
 import portalocker
 
-import deepeval.test_run.test_run as tr_mod
+import bencheval.test_run.test_run as tr_mod
 
 from types import SimpleNamespace
 
-from deepeval.test_case import LLMTestCase
-from deepeval.test_run.test_run import TestRunManager, LLMApiTestCase
+from bencheval.test_case import LLMTestCase
+from bencheval.test_run.test_run import TestRunManager, LLMApiTestCase
 from tests.test_core.helpers import _make_fake_portalocker
 from tests.test_core.stubs import RecordingPortalockerLock
 

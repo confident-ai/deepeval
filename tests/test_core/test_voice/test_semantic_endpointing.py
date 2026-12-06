@@ -3,16 +3,16 @@ import time
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Audio, Turn
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.transports.base import BaseVoiceConnector
-from deepeval.voice.connectors.types import AgentEvent
-from deepeval.voice.protocol import VoiceProtocol
-from deepeval.voice.duplex import DuplexExchange, _looks_complete
-from deepeval.voice.floor_control import FloorController
+from bencheval.dataset import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Audio, Turn
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.transports.base import BaseVoiceConnector
+from bencheval.voice.connectors.types import AgentEvent
+from bencheval.voice.protocol import VoiceProtocol
+from bencheval.voice.duplex import DuplexExchange, _looks_complete
+from bencheval.voice.floor_control import FloorController
 from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 from tests.test_core.test_voice.helpers import (
     RATE,
@@ -137,7 +137,7 @@ def test_duplex_listen_captures_the_greeting():
             combine_audio_files=False,
         ),
     )
-    from deepeval.simulator.conversation_simulator import _VoiceSession
+    from bencheval.simulator.conversation_simulator import _VoiceSession
 
     async def run():
         connector = _QuietAfterSentence()

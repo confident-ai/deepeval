@@ -2,7 +2,7 @@ import asyncio
 import pytest
 
 
-from deepeval.contextvars import (
+from bencheval.contextvars import (
     set_current_golden,
     get_current_golden,
     reset_current_golden,

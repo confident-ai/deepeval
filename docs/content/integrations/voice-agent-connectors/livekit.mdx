@@ -4,10 +4,10 @@ sidebar_label: LiveKit
 languages: [python]
 ---
 
-In `deepeval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against a LiveKit agent. `deepeval` joins your agent's room as another participant and trades audio with it over WebRTC, so the agent has to be deployed and able to join a room.
+In `bencheval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against a LiveKit agent. `bencheval` joins your agent's room as another participant and trades audio with it over WebRTC, so the agent has to be deployed and able to join a room.
 
 :::note
-Before getting started, make sure you have LiveKit's SDKs installed. They will not be installed automatically with DeepEval, you need to install them separately:
+Before getting started, make sure you have LiveKit's SDKs installed. They will not be installed automatically with BenchEval, you need to install them separately:
 
 ```bash
 pip install livekit livekit-api
@@ -17,7 +17,7 @@ pip install livekit livekit-api
 
 ### Setting Up Your Credentials
 
-A LiveKit agent has no id you can dial — it's a worker [dispatched](https://docs.livekit.io/agents/server/agent-dispatch/) into a [room](https://docs.livekit.io/intro/basics/connect/). So instead of naming the agent, you give `deepeval` credentials for your LiveKit project and it mints a token and creates a room. DeepEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+A LiveKit agent has no id you can dial — it's a worker [dispatched](https://docs.livekit.io/agents/server/agent-dispatch/) into a [room](https://docs.livekit.io/intro/basics/connect/). So instead of naming the agent, you give `bencheval` credentials for your LiveKit project and it mints a token and creates a room. BenchEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
 
 **Recommended (local dev):**
 
@@ -51,7 +51,7 @@ If you're working in a notebook environment (Jupyter or Colab), set your credent
 Pass a `LiveKitConnector` to `VoiceConfig`, naming the agent to dispatch into the room:
 
 ```python
-from deepeval.voice import LiveKitConnector, VoiceConfig
+from bencheval.voice import LiveKitConnector, VoiceConfig
 
 connector = LiveKitConnector(
     url="wss://your-project.livekit.cloud",
@@ -77,7 +77,7 @@ There are **ZERO** mandatory and **ELEVEN** optional parameters when creating a 
 - [Optional] `room`: An [`rtc.Room`](https://docs.livekit.io/reference/python/livekit/rtc/room.html) to use instead of creating one, connected or not. Defaulted to `None`.
 - [Optional] `token`: A LiveKit [access token](https://docs.livekit.io/frontends/reference/tokens-grants/) you minted yourself, used instead of `api_key` and `api_secret`. Defaulted to `None`.
 - [Optional] `room_name`: A string naming the room to join. Defaulted to `None`, which creates a room for the session.
-- [Optional] `identity`: A string participant identity for the simulator. Defaulted to `"deepeval-test"`.
+- [Optional] `identity`: A string participant identity for the simulator. Defaulted to `"bencheval-test"`.
 - [Optional] `agent_name`: A string naming the agent to [dispatch](https://docs.livekit.io/agents/server/agent-dispatch/) into the room. Defaulted to `None`, which leaves your existing routing to place the agent there.
 - [Optional] `turn_detection`: A string preset — `"eager"`, `"balanced"`, or `"patient"` — controlling how long a pause has to last before your agent is considered finished speaking. Defaulted to `"balanced"`.
 - [Optional] `connect_timeout_s`: A float number of seconds to wait when establishing the room connection. Defaulted to `15.0`.
@@ -95,7 +95,7 @@ If your test setup already joined a room, hand that over instead and skip the cr
 
 ```python
 from livekit import rtc
-from deepeval.voice import LiveKitConnector, VoiceConfig
+from bencheval.voice import LiveKitConnector, VoiceConfig
 
 room = rtc.Room()
 await room.connect("wss://your-project.livekit.cloud", your_token)
@@ -108,20 +108,20 @@ voice_config = VoiceConfig(
 
 Concurrent conversations each get their own session, cloned from the connector you passed. A connector holding a `room` you connected yourself, a fixed `room_name` or a `token` (which is minted for one room) can't be cloned: every call would join the same room. The simulator stops with an error before any call starts, so give `VoiceConfig` a zero-argument callable that builds a fresh connector instead, or set `max_concurrent=1`.
 
-`deepeval` publishes a microphone track, listens for the agent, and leaves the room as it found it — a room you connected stays connected afterwards, with just the simulated microphone removed. An unconnected room gets connected using the parameters above.
+`bencheval` publishes a microphone track, listens for the agent, and leaves the room as it found it — a room you connected stays connected afterwards, with just the simulated microphone removed. An unconnected room gets connected using the parameters above.
 
 :::note
-`deepeval` reads your agent's own transcript from LiveKit's [`lk.transcription`](https://docs.livekit.io/agents/multimodality/text/) text stream, so on turns where one arrives within `transcript_grace_s` the words the agent actually spoke become the assistant `Turn.content` and no transcription runs. Turns without one still fall back to your [speech-to-text model](/integrations/stt/openai), which `VoiceConfig` resolves either way — so it still needs to be configured, credentials included, even for an agent that publishes every transcript.
+`bencheval` reads your agent's own transcript from LiveKit's [`lk.transcription`](https://docs.livekit.io/agents/multimodality/text/) text stream, so on turns where one arrives within `transcript_grace_s` the words the agent actually spoke become the assistant `Turn.content` and no transcription runs. Turns without one still fall back to your [speech-to-text model](/integrations/stt/openai), which `VoiceConfig` resolves either way — so it still needs to be configured, credentials included, even for an agent that publishes every transcript.
 :::
 
 For how connectors fit into the simulation loop, and for turn detection in full, see [Voice Connectors](/docs/conversation-simulator-voice-connectors).
 
 ### Calling a Phone Number
 
-When your agent answers a phone line, `deepeval` can call it like a real caller would. A [`PhoneConnector`](/docs/conversation-simulator-voice-connectors#phone-calls) with a `LiveKitProvider` places the call through an [outbound SIP trunk](https://docs.livekit.io/telephony/making-calls/outbound-trunk) on your LiveKit project, waits for your agent to pick up, and hangs up when the conversation ends:
+When your agent answers a phone line, `bencheval` can call it like a real caller would. A [`PhoneConnector`](/docs/conversation-simulator-voice-connectors#phone-calls) with a `LiveKitProvider` places the call through an [outbound SIP trunk](https://docs.livekit.io/telephony/making-calls/outbound-trunk) on your LiveKit project, waits for your agent to pick up, and hangs up when the conversation ends:
 
 ```python
-from deepeval.voice import LiveKitProvider, PhoneConnector, VoiceConfig
+from bencheval.voice import LiveKitProvider, PhoneConnector, VoiceConfig
 
 voice_config = VoiceConfig(
     connector=PhoneConnector(
@@ -151,12 +151,12 @@ If the call can't be placed, the run stops with the reason, such as a busy line,
 An agent reachable at a SIP address (for example a Vapi, Retell or self-hosted SIP endpoint) needs no phone number or trunk. A `SIPConnector` calls the address directly:
 
 ```python
-from deepeval.voice import LiveKitProvider, SIPConnector, VoiceConfig
+from bencheval.voice import LiveKitProvider, SIPConnector, VoiceConfig
 
 voice_config = VoiceConfig(
     connector=SIPConnector(
         "sip:support@sip.example.com",
-        username="deepeval",
+        username="bencheval",
         password="your-sip-password",
         provider=LiveKitProvider(),
     ),
@@ -169,7 +169,7 @@ voice_config = VoiceConfig(
 - `sip_uri`: A string SIP address such as `"sip:support@sip.example.com"`. Add a port (`sip:support@sip.example.com:5060`) or a transport (`;transport=tcp`) when your endpoint needs them, or use `sips:` for TLS.
 - [Optional] `username` and `password`: Strings for SIP digest authentication, when your endpoint asks for it. Defaulted to `None`.
 - [Optional] `transport`: A `SipTransport` (`UDP`, `TCP` or `TLS`) used when the address doesn't name one. Defaulted to `SipTransport.UDP`.
-- [Optional] `caller_id`: A string your agent sees as the caller. Defaulted to `"deepeval"`, because LiveKit won't place a SIP call without one.
+- [Optional] `caller_id`: A string your agent sees as the caller. Defaulted to `"bencheval"`, because LiveKit won't place a SIP call without one.
 
 ### Parallel Phone Calls
 

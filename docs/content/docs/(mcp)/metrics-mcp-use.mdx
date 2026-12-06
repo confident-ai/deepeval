@@ -10,7 +10,7 @@ The MCP Use is a metric that is used to evaluate how effectively an **MCP-based 
 
 ## Required Arguments
 
-To use the `MCPUseMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](https://www.deepeval.com/docs/evaluation-test-cases):
+To use the `MCPUseMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](https://www.bencheval.com/docs/evaluation-test-cases):
 
 - `input`
 - <Term py="actual_output" ts="actualOutput"/>
@@ -22,16 +22,16 @@ You'll also need to supply any <Term py="mcp_tools_called" ts="mcpToolsCalled"/>
 
 <include cwd>snippets/metrics/set-eval-mode.mdx</include>
 
-The `MCPUseMetric` can be used on a single-turn `LLMTestCase` case with MCP parameters. Click here to see [how to create an MCP single-turn test case](https://www.deepeval.com/docs/evaluation-mcp#single-turn).
+The `MCPUseMetric` can be used on a single-turn `LLMTestCase` case with MCP parameters. Click here to see [how to create an MCP single-turn test case](https://www.bencheval.com/docs/evaluation-mcp#single-turn).
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MCPServer
-from deepeval.metrics import MCPUseMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MCPServer
+from bencheval.metrics import MCPUseMetric
+from bencheval import evaluate
 
 test_case = LLMTestCase(
     input="...", # Your input here
@@ -54,9 +54,9 @@ evaluate([test_case], [metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MCPServer } from "deepeval/test-case";
-import { MCPUseMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, MCPServer } from "bencheval/test-case";
+import { MCPUseMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const testCase = new LLMTestCase({
   input: "...", // Your input here
@@ -95,7 +95,7 @@ There are **SIX** optional parameters when creating a `MCPTaskCompletionMetric`:
 </Switch>
 
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
@@ -103,7 +103,7 @@ There are **SIX** optional parameters when creating a `MCPTaskCompletionMetric`:
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 ### As a standalone
@@ -178,7 +178,7 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
       answer: (
         <>
           Use <code>MCPUseMetric</code> for a single-turn{" "}
-          <a href="https://www.deepeval.com/docs/evaluation-test-cases">
+          <a href="https://www.bencheval.com/docs/evaluation-test-cases">
             LLMTestCase
           </a>{" "}
           (one <code>input</code>/<Term py="actual_output" ts="actualOutput"/>). For MCP usage
@@ -196,7 +196,7 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
           <Term py="mcp_servers" ts="mcpServers"/> (the available primitives), plus whichever
           primitives were called — <Term py="mcp_tools_called" ts="mcpToolsCalled"/>,{" "}
           <Term py="mcp_resources_called" ts="mcpResourcesCalled"/>, <Term py="mcp_prompts_called" ts="mcpPromptsCalled"/>. See{" "}
-          <a href="https://www.deepeval.com/docs/evaluation-mcp#single-turn">
+          <a href="https://www.bencheval.com/docs/evaluation-mcp#single-turn">
             creating an MCP single-turn test case
           </a>
           .

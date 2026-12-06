@@ -1,5 +1,5 @@
 import pytest
-from deepeval.tracing.tracing import TraceManager
+from bencheval.tracing.tracing import TraceManager
 
 
 def dummy_mask(data):

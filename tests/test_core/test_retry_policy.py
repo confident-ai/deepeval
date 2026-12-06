@@ -4,8 +4,8 @@ import pytest
 import time
 
 
-from deepeval.models import retry_policy as rp
-from deepeval.models.retry_policy import (
+from bencheval.models import retry_policy as rp
+from bencheval.models.retry_policy import (
     create_retry_decorator,
     dynamic_wait,
     dynamic_stop,
@@ -295,7 +295,7 @@ def test_dynamic_wait_callable(monkeypatch):
 
 def test_dynamic_wait_zeros_with_env(monkeypatch, settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_CAP_SECONDS = 0
+        settings.BENCHEVAL_RETRY_CAP_SECONDS = 0
 
     w = dynamic_wait()
 
@@ -336,7 +336,7 @@ def test_retry_respects_max_attempts_env(monkeypatch, policy, settings):
         return "ok"
 
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 2
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 2
 
     with pytest.raises(NetTimeout):
         flaky_twice_then_ok()
@@ -345,7 +345,7 @@ def test_retry_respects_max_attempts_env(monkeypatch, policy, settings):
     # Case 2
     # allow 3 attempts, now it can succeed on the 3rd call because cap was increased
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 3
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 3
 
     calls["n"] = 0
 
@@ -431,7 +431,7 @@ def test_get_retry_policy_for_respects_sdk_retries_for(monkeypatch, policy):
 
 def test_sdk_retries_for_wildcard(monkeypatch, settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = ["*"]
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = ["*"]
 
     assert sdk_retries_for("anything") is True
     assert sdk_retries_for("azure") is True
@@ -532,11 +532,11 @@ def test_sync_timeout_is_retryable_and_capped(monkeypatch, policy, settings):
         time.sleep(0.05)  # longer than per-attempt timeout
 
     with settings.edit(persist=False):
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = (
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = (
             0.01  # force per-attempt timeout
         )
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 3
-        settings.DEEPEVAL_RETRY_CAP_SECONDS = 0  # keep the test fast
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 3
+        settings.BENCHEVAL_RETRY_CAP_SECONDS = 0  # keep the test fast
 
     with pytest.raises(asyncio.TimeoutError):
         slow()
@@ -562,9 +562,9 @@ def test_dynamic_toggle_sdk_retries_runtime(monkeypatch, policy, settings):
 
     # SDK off -> Tenacity should retry up to cap
     with settings.edit(persist=False):
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = []
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 3
-        settings.DEEPEVAL_RETRY_CAP_SECONDS = 0
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = []
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 3
+        settings.BENCHEVAL_RETRY_CAP_SECONDS = 0
 
     with pytest.raises(NetTimeout):
         flaky()
@@ -573,7 +573,7 @@ def test_dynamic_toggle_sdk_retries_runtime(monkeypatch, policy, settings):
     # SDK on -> no retries; same wrapped function
     calls["n"] = 0
     with settings.edit(persist=False):
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = ["openai"]  # on for this slug
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = ["openai"]  # on for this slug
 
     with pytest.raises(NetTimeout):
         flaky()
@@ -586,7 +586,7 @@ def test_dynamic_toggle_sdk_retries_runtime(monkeypatch, policy, settings):
 
 
 @pytest.mark.skip(
-    reason="Needs update: exc_info now controlled by settings.DEEPEVAL_LOG_STACK_TRACES (not log level)."
+    reason="Needs update: exc_info now controlled by settings.BENCHEVAL_LOG_STACK_TRACES (not log level)."
 )
 def test_retry_logging_levels_change_at_runtime(
     monkeypatch, caplog, policy, settings
@@ -604,11 +604,11 @@ def test_retry_logging_levels_change_at_runtime(
 
     # Before: WARNING for before-sleep, ERROR for after
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_BEFORE_LOG_LEVEL = logging.WARNING
-        settings.DEEPEVAL_RETRY_AFTER_LOG_LEVEL = logging.ERROR
+        settings.BENCHEVAL_RETRY_BEFORE_LOG_LEVEL = logging.WARNING
+        settings.BENCHEVAL_RETRY_AFTER_LOG_LEVEL = logging.ERROR
 
     caplog.clear()
-    with caplog.at_level(logging.INFO, logger=f"deepeval.retry.{slug}"):
+    with caplog.at_level(logging.INFO, logger=f"bencheval.retry.{slug}"):
         with pytest.raises(NetTimeout):
             boom()
 
@@ -624,13 +624,13 @@ def test_retry_logging_levels_change_at_runtime(
 
     # After: INFO for before-sleep, DEBUG for after (no traceback at DEBUG)
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_BEFORE_LOG_LEVEL = logging.INFO
-        settings.DEEPEVAL_RETRY_AFTER_LOG_LEVEL = logging.DEBUG
+        settings.BENCHEVAL_RETRY_BEFORE_LOG_LEVEL = logging.INFO
+        settings.BENCHEVAL_RETRY_AFTER_LOG_LEVEL = logging.DEBUG
 
     caplog.clear()
     # Ensure we have at least 2 attempts so before_sleep runs.
-    monkeypatch.setenv("DEEPEVAL_RETRY_MAX_ATTEMPTS", "2")
-    with caplog.at_level(logging.DEBUG, logger=f"deepeval.retry.{slug}"):
+    monkeypatch.setenv("BENCHEVAL_RETRY_MAX_ATTEMPTS", "2")
+    with caplog.at_level(logging.DEBUG, logger=f"bencheval.retry.{slug}"):
         with pytest.raises(NetTimeout):
             boom()
 

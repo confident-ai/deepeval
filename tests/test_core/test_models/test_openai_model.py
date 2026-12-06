@@ -3,16 +3,16 @@
 import uuid as _uuid
 import time as _time
 import pytest
-import deepeval.models.llms.openai_model as openai_mod
+import bencheval.models.llms.openai_model as openai_mod
 
 from types import SimpleNamespace
 from unittest.mock import Mock, patch, MagicMock
 from pydantic import BaseModel, SecretStr
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.llms.openai_model import OpenAIModel
-from deepeval.tracing.patchers import patch_openai_client
-from deepeval.tracing.types import LlmSpan, TraceSpanStatus
-from deepeval.models.llms.constants import DEFAULT_GPT_MODEL, OPENAI_MODELS_DATA
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.llms.openai_model import OpenAIModel
+from bencheval.tracing.patchers import patch_openai_client
+from bencheval.tracing.types import LlmSpan, TraceSpanStatus
+from bencheval.models.llms.constants import DEFAULT_GPT_MODEL, OPENAI_MODELS_DATA
 from tests.test_core.stubs import _RecordingClient
 
 # ── shared helpers ────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ class TestOpenAIModelCompletionKwargs:
         assert model.generation_kwargs == generation_kwargs
         assert model.kwargs == {"timeout": 30, "max_retries": 5}
 
-    @patch("deepeval.models.llms.openai_model.OpenAI")
+    @patch("bencheval.models.llms.openai_model.OpenAI")
     def test_generate_with_generation_kwargs(self, mock_openai_class, settings):
         # Setup mock
         mock_client = Mock()
@@ -119,7 +119,7 @@ class TestOpenAIModelCompletionKwargs:
         )
         assert output == "test response"
 
-    @patch("deepeval.models.llms.openai_model.OpenAI")
+    @patch("bencheval.models.llms.openai_model.OpenAI")
     def test_generate_without_generation_kwargs(
         self, mock_openai_class, settings
     ):
@@ -153,7 +153,7 @@ class TestOpenAIModelCompletionKwargs:
         )
         assert output == "test response"
 
-    @patch("deepeval.models.llms.openai_model.OpenAI")
+    @patch("bencheval.models.llms.openai_model.OpenAI")
     def test_generate_with_schema_and_generation_kwargs(
         self, mock_openai_class, settings
     ):
@@ -198,7 +198,7 @@ class TestOpenAIModelCompletionKwargs:
         )
         assert output == mock_parsed
 
-    @patch("deepeval.models.llms.openai_model.AsyncOpenAI")
+    @patch("bencheval.models.llms.openai_model.AsyncOpenAI")
     async def test_async_generate_with_generation_kwargs(
         self, mock_async_openai_class, settings
     ):
@@ -250,7 +250,7 @@ class TestOpenAIModelCompletionKwargs:
         assert call_args["reasoning_effort"] == "medium"
         assert call_args["max_tokens"] == 1500
 
-    @patch("deepeval.models.llms.openai_model.AsyncOpenAI")
+    @patch("bencheval.models.llms.openai_model.AsyncOpenAI")
     async def test_async_generate_with_schema_and_generation_kwargs(
         self, mock_async_openai_class, settings
     ):
@@ -303,7 +303,7 @@ class TestOpenAIModelCompletionKwargs:
         assert call_args["reasoning_effort"] == "high"
         assert call_args["seed"] == 42
 
-    @patch("deepeval.models.llms.openai_model.OpenAI")
+    @patch("bencheval.models.llms.openai_model.OpenAI")
     def test_generate_raw_response_with_generation_kwargs(
         self, mock_openai_class, settings
     ):
@@ -349,7 +349,7 @@ class TestOpenAIModelCompletionKwargs:
         )
         assert completion == mock_completion
 
-    @patch("deepeval.models.llms.openai_model.OpenAI")
+    @patch("bencheval.models.llms.openai_model.OpenAI")
     def test_generate_samples_with_generation_kwargs(
         self, mock_openai_class, settings
     ):
@@ -486,7 +486,7 @@ def test_openai_model_accepts_legacy_openai_api_key_keyword_and_uses_it(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -528,7 +528,7 @@ def test_openai_model_uses_explicit_key_over_settings_and_strips_secret(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -599,8 +599,8 @@ class TestOpenAIModelUpdateLlmSpanTokenFields:
     No real OpenAI calls are made — update_llm_span is patched at the module level.
     """
 
-    @patch("deepeval.models.llms.openai_model.update_llm_span")
-    @patch("deepeval.models.llms.openai_model.update_current_span")
+    @patch("bencheval.models.llms.openai_model.update_llm_span")
+    @patch("bencheval.models.llms.openai_model.update_current_span")
     def test_classic_prompt_tokens_read(self, _mock_span, mock_llm, settings):
         """prompt_tokens / completion_tokens (classic chat-completions style) must be read."""
         with settings.edit(persist=False):
@@ -614,8 +614,8 @@ class TestOpenAIModelUpdateLlmSpanTokenFields:
         assert kw["input_token_count"] == 10
         assert kw["output_token_count"] == 20
 
-    @patch("deepeval.models.llms.openai_model.update_llm_span")
-    @patch("deepeval.models.llms.openai_model.update_current_span")
+    @patch("bencheval.models.llms.openai_model.update_llm_span")
+    @patch("bencheval.models.llms.openai_model.update_current_span")
     def test_new_input_tokens_read_for_gpt52(
         self, _mock_span, mock_llm, settings
     ):
@@ -631,8 +631,8 @@ class TestOpenAIModelUpdateLlmSpanTokenFields:
         assert kw["input_token_count"] == 15
         assert kw["output_token_count"] == 30
 
-    @patch("deepeval.models.llms.openai_model.update_llm_span")
-    @patch("deepeval.models.llms.openai_model.update_current_span")
+    @patch("bencheval.models.llms.openai_model.update_llm_span")
+    @patch("bencheval.models.llms.openai_model.update_current_span")
     def test_cost_fields_non_none_for_gpt52(
         self, _mock_span, mock_llm, settings
     ):
@@ -648,8 +648,8 @@ class TestOpenAIModelUpdateLlmSpanTokenFields:
         assert kw["cost_per_input_token"] is not None
         assert kw["cost_per_output_token"] is not None
 
-    @patch("deepeval.models.llms.openai_model.update_llm_span")
-    @patch("deepeval.models.llms.openai_model.update_current_span")
+    @patch("bencheval.models.llms.openai_model.update_llm_span")
+    @patch("bencheval.models.llms.openai_model.update_current_span")
     def test_gpt41_no_regression(self, _mock_span, mock_llm, settings):
         """gpt-4.1 with classic field names must still produce correct counts and costs."""
         with settings.edit(persist=False):
@@ -665,8 +665,8 @@ class TestOpenAIModelUpdateLlmSpanTokenFields:
         assert kw["cost_per_input_token"] is not None
         assert kw["cost_per_output_token"] is not None
 
-    @patch("deepeval.models.llms.openai_model.update_llm_span")
-    @patch("deepeval.models.llms.openai_model.update_current_span")
+    @patch("bencheval.models.llms.openai_model.update_llm_span")
+    @patch("bencheval.models.llms.openai_model.update_current_span")
     def test_zero_prompt_tokens_not_overwritten_by_fallback(
         self, _mock_span, mock_llm, settings
     ):
@@ -704,9 +704,9 @@ class TestPatchOpenaiClientTokenCounts:
         beta_chat = SimpleNamespace(completions=beta_completions)
         return SimpleNamespace(chat=chat, beta=SimpleNamespace(chat=beta_chat))
 
-    @patch("deepeval.tracing.patchers.update_llm_span")
-    @patch("deepeval.tracing.patchers.update_current_span")
-    @patch("deepeval.tracing.patchers.current_span_context")
+    @patch("bencheval.tracing.patchers.update_llm_span")
+    @patch("bencheval.tracing.patchers.update_current_span")
+    @patch("bencheval.tracing.patchers.current_span_context")
     def test_new_field_names_in_patcher_for_gpt52(
         self, mock_ctx, _mock_span, mock_llm
     ):
@@ -724,9 +724,9 @@ class TestPatchOpenaiClientTokenCounts:
         assert kw["input_token_count"] == 12
         assert kw["output_token_count"] == 24
 
-    @patch("deepeval.tracing.patchers.update_llm_span")
-    @patch("deepeval.tracing.patchers.update_current_span")
-    @patch("deepeval.tracing.patchers.current_span_context")
+    @patch("bencheval.tracing.patchers.update_llm_span")
+    @patch("bencheval.tracing.patchers.update_current_span")
+    @patch("bencheval.tracing.patchers.current_span_context")
     def test_cost_populated_in_patcher_for_gpt52(
         self, mock_ctx, _mock_span, mock_llm
     ):
@@ -745,9 +745,9 @@ class TestPatchOpenaiClientTokenCounts:
         assert kw["cost_per_input_token"] == expected.input_price
         assert kw["cost_per_output_token"] == expected.output_price
 
-    @patch("deepeval.tracing.patchers.update_llm_span")
-    @patch("deepeval.tracing.patchers.update_current_span")
-    @patch("deepeval.tracing.patchers.current_span_context")
+    @patch("bencheval.tracing.patchers.update_llm_span")
+    @patch("bencheval.tracing.patchers.update_current_span")
+    @patch("bencheval.tracing.patchers.current_span_context")
     def test_classic_field_names_no_regression_in_patcher(
         self, mock_ctx, _mock_span, mock_llm
     ):
@@ -767,9 +767,9 @@ class TestPatchOpenaiClientTokenCounts:
         assert kw["cost_per_input_token"] is not None
         assert kw["cost_per_output_token"] is not None
 
-    @patch("deepeval.tracing.patchers.update_llm_span")
-    @patch("deepeval.tracing.patchers.update_current_span")
-    @patch("deepeval.tracing.patchers.current_span_context")
+    @patch("bencheval.tracing.patchers.update_llm_span")
+    @patch("bencheval.tracing.patchers.update_current_span")
+    @patch("bencheval.tracing.patchers.current_span_context")
     def test_patcher_unknown_model_does_not_crash(
         self, mock_ctx, _mock_span, mock_llm
     ):
@@ -790,9 +790,9 @@ class TestPatchOpenaiClientTokenCounts:
         assert kw["cost_per_input_token"] is None
         assert kw["cost_per_output_token"] is None
 
-    @patch("deepeval.tracing.patchers.update_llm_span")
-    @patch("deepeval.tracing.patchers.update_current_span")
-    @patch("deepeval.tracing.patchers.current_span_context")
+    @patch("bencheval.tracing.patchers.update_llm_span")
+    @patch("bencheval.tracing.patchers.update_current_span")
+    @patch("bencheval.tracing.patchers.current_span_context")
     def test_patcher_zero_prompt_tokens_not_overwritten(
         self, mock_ctx, _mock_span, mock_llm
     ):
@@ -878,7 +878,7 @@ def test_gpt56_and_gpt6_model_data_matches_openai_docs(
     assert model_data.output_price == output_price / 1e6
 
 
-@patch("deepeval.models.llms.openai_model.OpenAI")
+@patch("bencheval.models.llms.openai_model.OpenAI")
 def test_reasoning_model_uses_structured_outputs_without_temperature(
     mock_openai_class, settings
 ):

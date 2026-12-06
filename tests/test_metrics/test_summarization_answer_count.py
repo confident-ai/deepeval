@@ -3,12 +3,12 @@ import json
 
 import pytest
 
-from deepeval.metrics import SummarizationMetric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import SummarizationMetric
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase
 
 
-class CoverageJudge(DeepEvalBaseLLM):
+class CoverageJudge(BenchEvalBaseLLM):
     def __init__(self, original_answers, summary_answers, structured):
         self.answer_batches = iter([original_answers, summary_answers])
         self.structured = structured

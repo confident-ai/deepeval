@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/argument_correctness/schema.py.
+// Mirrors bencheval/metrics/argument_correctness/schema.py.
 
 export const ArgumentCorrectnessVerdictSchema = z.object({
   verdict: z.enum(["yes", "no", "idk"]),

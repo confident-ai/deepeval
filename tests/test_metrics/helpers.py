@@ -4,8 +4,8 @@ import math
 import random
 from array import array
 
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
-from deepeval.voice.connectors import audio_utils
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.voice.connectors import audio_utils
 
 RATE = 8000
 # speech_like's syllables leave the last quarter second of a clip silent.

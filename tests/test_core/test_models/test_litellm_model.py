@@ -4,8 +4,8 @@ import pytest
 from types import SimpleNamespace
 from pydantic import SecretStr
 
-from deepeval.errors import DeepEvalError
-from deepeval.models.llms.litellm_model import LiteLLMModel  # noqa: E402
+from bencheval.errors import BenchEvalError
+from bencheval.models.llms.litellm_model import LiteLLMModel  # noqa: E402
 
 ############################################################################
 # Stub a fake `litellm` module so LiteLLMModel can import it even when the #
@@ -88,13 +88,13 @@ def test_litellm_defaults_model_api_key_and_base_from_settings(settings):
 def test_litellm_raises_when_model_missing(settings):
     """
     If neither ctor `model` nor Settings.LITELLM_MODEL_NAME is set,
-    LiteLLMModel should raise a DeepEvalError.
+    LiteLLMModel should raise a BenchEvalError.
     """
     # Clear any model name in Settings
     with settings.edit(persist=False):
         settings.LITELLM_MODEL_NAME = None
 
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         LiteLLMModel()
 
 

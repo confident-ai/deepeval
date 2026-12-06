@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer singleTurn={true} custom={true} multimodal={true} />
 
-The arena G-Eval is an adopted version of `deepeval`'s popular [`GEval` metric](/docs/metrics-llm-evals) but for choosing which `LLMTestCase` performed better instead.
+The arena G-Eval is an adopted version of `bencheval`'s popular [`GEval` metric](/docs/metrics-llm-evals) but for choosing which `LLMTestCase` performed better instead.
 
 :::info
 To ensure non-bias, `ArenaGEval` utilizes a blinded, randomized positioned, n-pairwise LLM-as-a-Judge approach to pick the best performing iteration of your LLM app by representing them as "contestants".
@@ -29,9 +29,9 @@ To create a custom metric that chooses the best `LLMTestCase`, simply instantiat
 <Case id="python">
 
 ```python
-from deepeval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams, Contestant
-from deepeval.metrics import ArenaGEval
-from deepeval import compare
+from bencheval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams, Contestant
+from bencheval.metrics import ArenaGEval
+from bencheval import compare
 
 a_test_case = ArenaTestCase(
     contestants=[
@@ -75,9 +75,9 @@ import {
   Contestant,
   LLMTestCase,
   SingleTurnParams,
-} from "deepeval/test-case";
-import { ArenaGEval } from "deepeval/metrics";
-import { compare } from "deepeval";
+} from "bencheval/test-case";
+import { ArenaGEval } from "bencheval/metrics";
+import { compare } from "bencheval";
 
 const aTestCase = new ArenaTestCase({
   contestants: [
@@ -135,7 +135,7 @@ There are **THREE** mandatory and **THREE** optional parameters required when in
 - `criteria`: a description outlining the specific evaluation aspects for each test case.
 - <Term py="evaluation_params" ts="evaluationParams"/>: a list of type `SingleTurnParams`, include only the parameters that are relevant for evaluation..
 - [Optional] <Term py="evaluation_steps" ts="evaluationSteps"/>: a list of strings outlining the exact steps the LLM should take for evaluation. If <Term py="evaluation_steps" ts="evaluationSteps"/> is not provided, `ConversationalGEval` will generate a series of <Term py="evaluation_steps" ts="evaluationSteps"/> on your behalf based on the provided `criteria`. You can only provide either <Term py="evaluation_steps" ts="evaluationSteps"/> **OR** `criteria`, and not both.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - <Only id="python">
     [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
   </Only>

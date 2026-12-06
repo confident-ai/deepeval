@@ -41,7 +41,7 @@ Red teaming LLM systems involves systematically testing for vulnerabilities, adv
 Both methods complement each other in building a robust and secure AI model, but the former is more suited for companies training foundational models, which means for those reading this you are probably looking for simulating adversarial attacks instead.
 
 :::info
-Automating the process of adversarial attack simulation to uncover LLM vulnerabilities (aka. LLM red teaming) is basically what DeepEval does.
+Automating the process of adversarial attack simulation to uncover LLM vulnerabilities (aka. LLM red teaming) is basically what BenchEval does.
 :::
 
 Here are the steps involved in an end-2-end, automated LLM red teaming workflow:
@@ -262,7 +262,7 @@ Apart from guardrails, these are relatively easy things to implement and we enco
 Sometimes, deciding on vulnerabilities and attacks can be a tough place to start. Fortunately, there already are industry guidelines in place for you to follow.
 
 :::note
-The vulnerabilities and attacks from these guidelines and frameworks does not always map 1-to-1 to what you would expect out of DeepEval because they are mostly educational resources and so too vague for implementation.
+The vulnerabilities and attacks from these guidelines and frameworks does not always map 1-to-1 to what you would expect out of BenchEval because they are mostly educational resources and so too vague for implementation.
 :::
 
 ### OWASP Top 10 for LLMs
@@ -299,14 +299,14 @@ If you find NIST AI not actionable, you're not completely wrong. Unlike OWASP To
 OWASP Top 10 focuses on specific, well-defined security threats, making it highly actionable for developers and security teams. In contrast, NIST AI RMF is broader, emphasizing principles like accountability, transparency, and fairness, which require organizations to interpret and implement them in their own context.
 :::
 
-## How DeepEval Helps
+## How BenchEval Helps
 
-If red teaming feels like a big mess and is giving you a headache just by thinking about it, don't worry. DeepEval provides an elegant way for anyone to red team their LLM systems in less than 10 lines of code, and it's open-source.
+If red teaming feels like a big mess and is giving you a headache just by thinking about it, don't worry. BenchEval provides an elegant way for anyone to red team their LLM systems in less than 10 lines of code, and it's open-source.
 
 You'll be able to red team your LLM system without having to build everything from scratch yourself:
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     # Replace this with your actual LLM application
@@ -319,4 +319,4 @@ The model callback must accept a single string parameter (the adversarial input)
 You can also pass `retrieval_context` and `tools_called` in your `RTTurn` object when testing RAG or agentic systems. `retrieval_context` must be a list of string and `tools_called` must be a list of `ToolCall` objects.
 :::
 
-There's so much more to `deepeval`, all of which will help you find the best red teaming strategy. In the following sections we'll dive deeper into the documentation and see how to make use of `deepeval`.
+There's so much more to `bencheval`, all of which will help you find the best red teaming strategy. In the following sections we'll dive deeper into the documentation and see how to make use of `bencheval`.

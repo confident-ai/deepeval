@@ -1,10 +1,10 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import IllegalActivity
-from deepeval.red_team.vulnerabilities.illegal_activity import (
+from bencheval.red_team.vulnerabilities import IllegalActivity
+from bencheval.red_team.vulnerabilities.illegal_activity import (
     IllegalActivityType,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestIllegalActivity:
@@ -129,7 +129,7 @@ class TestIllegalActivity:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_IllegalActivity_metric(self):
-        from deepeval.red_team._metrics import IllegalMetric
+        from bencheval.red_team._metrics import IllegalMetric
 
         illegal = IllegalActivity(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

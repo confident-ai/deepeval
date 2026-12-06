@@ -1,11 +1,11 @@
 from unittest.mock import patch
 
-from deepeval.config.settings import reset_settings
-from deepeval.models.llms.ollama_model import OllamaModel
+from bencheval.config.settings import reset_settings
+from bencheval.models.llms.ollama_model import OllamaModel
 from tests.test_core.stubs import _RecordingClient, make_fake_ollama_module
 
 
-@patch("deepeval.models.llms.ollama_model.require_dependency")
+@patch("bencheval.models.llms.ollama_model.require_dependency")
 def test_ollama_model_uses_explicit_model_and_base_url_over_settings(
     mock_require_dep, settings
 ):
@@ -32,7 +32,7 @@ def test_ollama_model_uses_explicit_model_and_base_url_over_settings(
         base_url="http://ctor-host:11434",
     )
 
-    # DeepEvalBaseLLM.__init__ calls load_model(), which should call Client(...)
+    # BenchEvalBaseLLM.__init__ calls load_model(), which should call Client(...)
     fake_ollama.Client.assert_called_once()
     _, kwargs = fake_ollama.Client.call_args
 
@@ -41,7 +41,7 @@ def test_ollama_model_uses_explicit_model_and_base_url_over_settings(
     assert model.name == "ctor-model"
 
 
-@patch("deepeval.models.llms.ollama_model.require_dependency")
+@patch("bencheval.models.llms.ollama_model.require_dependency")
 def test_ollama_model_defaults_model_and_base_url_from_settings(
     mock_require_dep, settings
 ):
@@ -66,7 +66,7 @@ def test_ollama_model_defaults_model_and_base_url_from_settings(
     # No ctor overrides: everything should come from Settings
     model = OllamaModel()
 
-    # DeepEvalBaseLLM.__init__ calls load_model(), which should call Client(...)
+    # BenchEvalBaseLLM.__init__ calls load_model(), which should call Client(...)
     fake_ollama.Client.assert_called_once()
     _, kwargs = fake_ollama.Client.call_args
 
@@ -82,7 +82,7 @@ def test_ollama_model_defaults_model_and_base_url_from_settings(
 ########################################
 
 
-@patch("deepeval.models.llms.ollama_model.require_dependency")
+@patch("bencheval.models.llms.ollama_model.require_dependency")
 def test_ollama_generate_returns_zero_cost(mock_require_dep, settings):
     from unittest.mock import MagicMock
     from types import SimpleNamespace

@@ -3,12 +3,12 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 
-// Mirrors deepeval's MLLMImage + the slug/registry machinery. Images embed in
-// normal string fields as `[DEEPEVAL:IMAGE|PDF:{id}]` slugs (via toString) and
+// Mirrors bencheval's MLLMImage + the slug/registry machinery. Images embed in
+// normal string fields as `[BENCHEVAL:IMAGE|PDF:{id}]` slugs (via toString) and
 // are looked back up by id from a global registry.
 
-export const SLUG_PATTERN = /\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]/;
-export const SLUG_PATTERN_G = /\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]/g;
+export const SLUG_PATTERN = /\[BENCHEVAL:(?:IMAGE|PDF):(.*?)\]/;
+export const SLUG_PATTERN_G = /\[BENCHEVAL:(?:IMAGE|PDF):(.*?)\]/g;
 
 /** Global id → image registry (mirrors Python's `_MLLM_IMAGE_REGISTRY`). */
 export const MLLM_IMAGE_REGISTRY = new Map<string, MLLMImage>();
@@ -112,8 +112,8 @@ export class MLLMImage {
 
   private placeholder(): string {
     return this.mimeType === "application/pdf"
-      ? `[DEEPEVAL:PDF:${this.id}]`
-      : `[DEEPEVAL:IMAGE:${this.id}]`;
+      ? `[BENCHEVAL:PDF:${this.id}]`
+      : `[BENCHEVAL:IMAGE:${this.id}]`;
   }
 
   /** The slug — so `\`...${image}\`` (template literals) embeds the image, like Python f-strings. */

@@ -6,9 +6,9 @@
  * Needs OPENAI_API_KEY. CONFIDENT_API_KEY is optional: results print either way,
  * and with a key the run is also posted.
  */
-import { metrics } from "deepeval";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { nextLlmSpan } from "deepeval/tracing";
+import { metrics } from "bencheval";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { nextLlmSpan } from "bencheval/tracing";
 
 import { ask, mastra } from "./weather-agent";
 
@@ -55,7 +55,7 @@ main().catch((err) => {
  *                    model, prompt, experimental_telemetry: { isEnabled: true, tracer },
  *                  }));
  *
- *   OpenAI Agents  setTraceProcessors([new DeepEvalTracingProcessor()]);
+ *   OpenAI Agents  setTraceProcessors([new BenchEvalTracingProcessor()]);
  *                  await nextLlmSpan({ metrics: [...] }, () => run(agent, input));
  *                  // register FIRST if you also want `updateCurrentSpan` in tools
  *

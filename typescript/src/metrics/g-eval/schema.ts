@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/g_eval/schema.py.
+// Mirrors bencheval/metrics/g_eval/schema.py.
 
 export const StepsSchema = z.object({ steps: z.array(z.string()) });
 

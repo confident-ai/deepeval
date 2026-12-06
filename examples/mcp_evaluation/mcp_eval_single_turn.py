@@ -6,7 +6,7 @@ from mcp.client.streamable_http import streamablehttp_client
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
-from deepeval.test_case import MCPServer, MCPToolCall, LLMTestCase
+from bencheval.test_case import MCPServer, MCPToolCall, LLMTestCase
 
 load_dotenv()
 

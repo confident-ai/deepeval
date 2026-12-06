@@ -4,13 +4,13 @@ sidebar_label: Twilio
 languages: [python]
 ---
 
-In `deepeval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against any agent that answers a phone number, by calling it through your own Twilio account. The connector places a real call with Twilio's API, and Twilio streams the call audio back to a small server `deepeval` runs on your machine, so the simulated caller can talk and listen at the same time.
+In `bencheval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against any agent that answers a phone number, by calling it through your own Twilio account. The connector places a real call with Twilio's API, and Twilio streams the call audio back to a small server `bencheval` runs on your machine, so the simulated caller can talk and listen at the same time.
 
 No Twilio SDK is needed. If your agent runs on LiveKit, a [`LiveKitProvider`](/integrations/voice-agent-connectors/livekit#calling-a-phone-number) calls it without a public URL.
 
 ### Setting Up Your Credentials
 
-Your account SID and auth token place the call. DeepEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+Your account SID and auth token place the call. BenchEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
 
 **Recommended (local dev):**
 
@@ -29,7 +29,7 @@ export TWILIO_AUTH_TOKEN=<your-auth-token>
 
 ### Exposing the Audio Server
 
-Twilio sends call audio over a [Media Stream](https://www.twilio.com/docs/voice/media-streams), which has to reach `deepeval` at a public `wss://` address. `deepeval` listens on port `8765` by default, so expose that port with a tunnel such as [ngrok](https://ngrok.com/docs/start):
+Twilio sends call audio over a [Media Stream](https://www.twilio.com/docs/voice/media-streams), which has to reach `bencheval` at a public `wss://` address. `bencheval` listens on port `8765` by default, so expose that port with a tunnel such as [ngrok](https://ngrok.com/docs/start):
 
 ```bash
 ngrok http 8765
@@ -40,7 +40,7 @@ Pass the `https://` address the tunnel prints as `public_url`. On a server that'
 ### In Code
 
 ```python
-from deepeval.voice import PhoneConnector, TwilioProvider, VoiceConfig
+from bencheval.voice import PhoneConnector, TwilioProvider, VoiceConfig
 
 voice_config = VoiceConfig(
     connector=PhoneConnector(
@@ -54,7 +54,7 @@ voice_config = VoiceConfig(
 
 With Twilio, `caller_id` is required and must be a number on your Twilio account. `PhoneConnector`'s other parameters, such as `ring_timeout_s` and `silence_timeout_s`, are listed in [Phone Calls](/docs/conversation-simulator-voice-connectors#phone-calls). There are **ONE** mandatory and **FOUR** optional parameters when creating a `TwilioProvider`:
 
-- `public_url`: A string `https://` or `wss://` address that forwards to `deepeval`'s port.
+- `public_url`: A string `https://` or `wss://` address that forwards to `bencheval`'s port.
 - [Optional] `account_sid`: A string Twilio account SID. Defaults to `TWILIO_ACCOUNT_SID`.
 - [Optional] `auth_token`: A string Twilio auth token. Defaults to `TWILIO_AUTH_TOKEN`.
 - [Optional] `host`: A string address the audio server listens on. Defaulted to `"0.0.0.0"`.

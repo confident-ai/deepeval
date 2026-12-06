@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import requests
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     AbruptCutoffMetric,
     AgentInterruptionMetric,
     AgentResponsivenessMetric,
@@ -20,13 +20,13 @@ from deepeval.metrics import (
     UserInterruptionMetric,
     VoiceReliabilityMetric,
 )
-from deepeval.metrics.voice.utils import call_activity as activity_module
-from deepeval.metrics.voice.utils import speech_detection
-from deepeval.metrics.voice.utils.call_activity import (
+from bencheval.metrics.voice.utils import call_activity as activity_module
+from bencheval.metrics.voice.utils import speech_detection
+from bencheval.metrics.voice.utils.call_activity import (
     recording_activity,
     turn_activity,
 )
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, Turn
 from tests.test_metrics.helpers import (
     recording,
     speech_like,
@@ -305,7 +305,7 @@ def test_the_speech_model_is_downloaded_once_and_then_reused(
 ):
     downloads = _serve_model(monkeypatch, tmp_path, b"model")
     path = speech_detection.speech_model_path()
-    assert path == tmp_path / "deepeval" / "models" / "silero_vad.onnx"
+    assert path == tmp_path / "bencheval" / "models" / "silero_vad.onnx"
     assert path.read_bytes() == b"model"
     assert speech_detection.speech_model_path() == path
     assert downloads == [speech_detection.SPEECH_MODEL_URL]
@@ -317,7 +317,7 @@ def test_a_speech_model_with_the_wrong_checksum_is_not_kept(
     _serve_model(monkeypatch, tmp_path, b"tampered")
     with pytest.raises(RuntimeError, match="checksum mismatch"):
         speech_detection.speech_model_path()
-    models = tmp_path / "deepeval" / "models"
+    models = tmp_path / "bencheval" / "models"
     assert not models.exists() or not any(models.iterdir())
 
 
@@ -331,7 +331,7 @@ def test_a_failed_download_names_the_ways_out(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError) as error:
         speech_detection.speech_model_path()
     message = str(error.value)
-    assert str(tmp_path / "deepeval" / "models" / "silero_vad.onnx") in message
+    assert str(tmp_path / "bencheval" / "models" / "silero_vad.onnx") in message
     assert "use_speech_detection=False" in message
 
 

@@ -1,6 +1,6 @@
 name: Setup Wizard Release
 
-# `deepeval setup` and `npx deepeval setup` download the newest published
+# `bencheval setup` and `npx bencheval setup` download the newest published
 # `setup-v<version>` release, whose tag must match setup-wizard/package.json.
 
 on:
@@ -51,17 +51,17 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Build SEA executable
-        run: npm run build:sea -- --output deepeval-setup
+        run: npm run build:sea -- --output bencheval-setup
       # Nothing else proves the injected binary can start on this runner, and a
       # broken one would otherwise reach users as a published asset.
       - name: Smoke test executable
-        run: ./release/deepeval-setup --help
+        run: ./release/bencheval-setup --help
       - name: Create archive
-        run: tar -C release -czf deepeval-setup-${{ matrix.os }}-${{ matrix.arch }}.tar.gz deepeval-setup
+        run: tar -C release -czf bencheval-setup-${{ matrix.os }}-${{ matrix.arch }}.tar.gz bencheval-setup
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.os }}-${{ matrix.arch }}
-          path: setup-wizard/deepeval-setup-${{ matrix.os }}-${{ matrix.arch }}.tar.gz
+          path: setup-wizard/bencheval-setup-${{ matrix.os }}-${{ matrix.arch }}.tar.gz
 
   publish:
     needs: build

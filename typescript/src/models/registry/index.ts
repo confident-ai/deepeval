@@ -1,10 +1,10 @@
-// `models.json` is generated from `deepeval/models/llms/constants.py`, the
+// `models.json` is generated from `bencheval/models/llms/constants.py`, the
 // source of truth. Do not hand-edit it; run:
 //
 //   python scripts/compile_model_registry.py
 import generated from "@/models/registry/models.json";
 
-/** Mirrors Python's `DeepEvalModelData`. */
+/** Mirrors Python's `BenchEvalModelData`. */
 export interface ModelData {
   supportsLogProbs?: boolean;
   maxLogProbs?: number;
@@ -68,7 +68,7 @@ export type DefaultModelNamespace = keyof typeof generated._defaults;
  *
  * Generated from Python's `DEFAULT_MODELS`, so the two SDKs cannot fall back to
  * different judges. Never hardcode a default in a provider — change
- * `deepeval/models/llms/constants.py` and recompile.
+ * `bencheval/models/llms/constants.py` and recompile.
  */
 export function defaultModelName(namespace: DefaultModelNamespace): string {
   return generated._defaults[namespace];

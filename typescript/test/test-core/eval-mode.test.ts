@@ -8,7 +8,7 @@ import {
   resolveEvalMode,
   type EvalModeName,
 } from "@/config/eval-mode";
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import { BaseMetric } from "@/metrics/base-metrics";
 import {
   AnswerRelevancyMetric,
@@ -32,13 +32,13 @@ import {
   generateWithSchema,
   initializeMetricModels,
 } from "@/metrics/utils";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import {
   NoulAnswer,
   ScoreAnswer,
   SystemOneAnswers,
   SystemOneContextLimitError,
-  type DeepEvalBaseSystemOneModel,
+  type BenchEvalBaseSystemOneModel,
 } from "@/models/system-one";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
 import {
@@ -49,7 +49,7 @@ import {
   noulAnswers,
 } from "./system-one-fakes";
 
-const ENV_KEYS = ["DEEPEVAL_EVAL_MODE", "DEEPEVAL_MODE", "TYPESAFE_API_KEY"];
+const ENV_KEYS = ["BENCHEVAL_EVAL_MODE", "BENCHEVAL_MODE", "TYPESAFE_API_KEY"];
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -103,8 +103,8 @@ class ToyMetric extends BaseMetric {
 
   constructor(
     options: {
-      model?: DeepEvalBaseLLM;
-      systemOneModel?: DeepEvalBaseSystemOneModel;
+      model?: BenchEvalBaseLLM;
+      systemOneModel?: BenchEvalBaseSystemOneModel;
       evalMode?: EvalModeName;
       strictMode?: boolean;
       includeReason?: boolean;
@@ -175,23 +175,23 @@ describe("eval mode resolution", () => {
   });
 
   it("is not turned on by the experimental feature channel", () => {
-    process.env.DEEPEVAL_MODE = "experimental";
+    process.env.BENCHEVAL_MODE = "experimental";
     expect(resolveEvalMode()).toBe(EvalMode.LLM);
   });
 
   it("reads the setting independently of the feature channel", () => {
-    process.env.DEEPEVAL_MODE = "experimental";
-    process.env.DEEPEVAL_EVAL_MODE = "llm";
+    process.env.BENCHEVAL_MODE = "experimental";
+    process.env.BENCHEVAL_EVAL_MODE = "llm";
     expect(resolveEvalMode()).toBe(EvalMode.LLM);
-    process.env.DEEPEVAL_MODE = "stable";
-    process.env.DEEPEVAL_EVAL_MODE = "system_one";
+    process.env.BENCHEVAL_MODE = "stable";
+    process.env.BENCHEVAL_EVAL_MODE = "system_one";
     expect(resolveEvalMode()).toBe(EvalMode.SYSTEM_ONE);
-    process.env.DEEPEVAL_EVAL_MODE = "hybrid";
+    process.env.BENCHEVAL_EVAL_MODE = "hybrid";
     expect(resolveEvalMode()).toBe(EvalMode.HYBRID);
   });
 
   it("lets the metric option beat the setting", () => {
-    process.env.DEEPEVAL_EVAL_MODE = "system_one";
+    process.env.BENCHEVAL_EVAL_MODE = "system_one";
     expect(resolveEvalMode("llm")).toBe(EvalMode.LLM);
     expect(resolveEvalMode("SYSTEM_ONE")).toBe(EvalMode.SYSTEM_ONE);
     expect(() => resolveEvalMode("system-one")).toThrow();
@@ -199,7 +199,7 @@ describe("eval mode resolution", () => {
   });
 
   it("treats an unrecognised setting as unset", () => {
-    process.env.DEEPEVAL_EVAL_MODE = "banana";
+    process.env.BENCHEVAL_EVAL_MODE = "banana";
     expect(resolveEvalMode()).toBe(EvalMode.LLM);
   });
 
@@ -619,7 +619,7 @@ describe("built-in metric: DAG", () => {
       dag: new DeepAcyclicGraph({ rootNodes: [gate()] }),
       model: llm,
       systemOneModel: new ExplodingSystemOneModel(
-        new DeepEvalError("rate limited"),
+        new BenchEvalError("rate limited"),
       ),
       evalMode: "hybrid",
       includeReason: false,
@@ -633,7 +633,7 @@ describe("built-in metric: DAG", () => {
 
 describe("built-in metric: GEval", () => {
   it("stays on the LLM in every eval mode", async () => {
-    process.env.DEEPEVAL_EVAL_MODE = "system_one";
+    process.env.BENCHEVAL_EVAL_MODE = "system_one";
     const llm = new ScriptedLLM({ score: 7, reason: "llm says so" });
     const metric = new GEval({
       name: "Helpfulness",

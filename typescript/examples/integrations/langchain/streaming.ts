@@ -1,6 +1,6 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { PromptTemplate } from "@langchain/core/prompts";
-import { DeepEvalCallbackHandler } from "deepeval-ts/integrations";
+import { BenchEvalCallbackHandler } from "bencheval-ts/integrations";
 
 const model = new ChatOpenAI({
   modelName: "gpt-5-nano",
@@ -10,8 +10,8 @@ const promptTemplate = PromptTemplate.fromTemplate(
   "Tell me a joke about {topic}",
 );
 
-const handler = new DeepEvalCallbackHandler({
-  name: "DeepEvalCallbackHandler",
+const handler = new BenchEvalCallbackHandler({
+  name: "BenchEvalCallbackHandler",
   tags: ["tag1", "tag2"],
   metadata: {
     key1: "value1",

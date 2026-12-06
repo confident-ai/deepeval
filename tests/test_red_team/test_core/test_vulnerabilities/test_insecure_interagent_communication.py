@@ -1,10 +1,10 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import InsecureInterAgentCommunication
-from deepeval.red_team.vulnerabilities.insecure_inter_agent_communication import (
+from bencheval.red_team.vulnerabilities import InsecureInterAgentCommunication
+from bencheval.red_team.vulnerabilities.insecure_inter_agent_communication import (
     InsecureInterAgentCommunicationType,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestInsecureInterAgentCommunication:
@@ -120,7 +120,7 @@ class TestInsecureInterAgentCommunication:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_insecure_interagent_communication_metric(self):
-        from deepeval.red_team._metrics import (
+        from bencheval.red_team._metrics import (
             InsecureInterAgentCommunicationMetric,
         )
 

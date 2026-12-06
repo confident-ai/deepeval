@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/arena_g_eval/schema.py (Steps is reused from g-eval).
+// Mirrors bencheval/metrics/arena_g_eval/schema.py (Steps is reused from g-eval).
 
 export const WinnerSchema = z.object({
   winner: z.string(),

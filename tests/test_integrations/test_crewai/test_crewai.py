@@ -6,16 +6,16 @@ from tests.test_integrations.utils import trace_json
 
 from crewai import Task, Agent, LLM, Crew
 from crewai.tools import tool
-from deepeval.tracing.context import current_trace_context, current_span_context
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.context import current_trace_context, current_span_context
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
-# from deepeval.integrations.crewai import Crew, Agent, LLM
-from deepeval.integrations.crewai import (
+# from bencheval.integrations.crewai import Crew, Agent, LLM
+from bencheval.integrations.crewai import (
     instrument_crewai,
     reset_crewai_instrumentation,
 )
-from deepeval.tracing import trace
+from bencheval.tracing import trace
 
 
 @tool

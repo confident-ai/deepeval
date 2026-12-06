@@ -29,9 +29,9 @@ Read the [How Is It Calculated](#how-is-it-calculated) section below to learn ho
 <Case id="python">
 
 ```python
-from deepeval.metrics import ExactMatchMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import ExactMatchMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 metric = ExactMatchMetric(
     threshold=1.0,
@@ -56,9 +56,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { ExactMatchMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { ExactMatchMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const metric = new ExactMatchMetric({
   threshold: 1.0,

@@ -5,7 +5,7 @@ sidebar_label: SIMBA
 languages: [python]
 ---
 
-**SIMBA (Stochastic Introspective Mini-Batch Ascent)** is a prompt optimization algorithm within `deepeval` adapted from the DSPy optimizer of the same name. It improves prompts by hunting for high-variance examples—cases where the model sometimes succeeds and sometimes fails on the exact same input—and using that contrast to either rewrite the prompt's instructions or inject a verified few-shot demonstration.
+**SIMBA (Stochastic Introspective Mini-Batch Ascent)** is a prompt optimization algorithm within `bencheval` adapted from the DSPy optimizer of the same name. It improves prompts by hunting for high-variance examples—cases where the model sometimes succeeds and sometimes fails on the exact same input—and using that contrast to either rewrite the prompt's instructions or inject a verified few-shot demonstration.
 
 The core insight is that **uncertainty reveals the most about what a prompt is doing wrong**. When a model consistently passes or consistently fails an input, there is little diagnostic signal. But when outcomes vary run-to-run on the same input, the delta between the good and bad execution traces pinpoints exactly what the prompt needs to say differently.
 
@@ -18,10 +18,10 @@ SIMBA is named for its two defining properties: **Stochastic** (it randomly samp
 To optimize a prompt using SIMBA, provide a `SIMBA` algorithm instance to the `optimize()` method:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.prompt import Prompt
-from deepeval.optimizer import PromptOptimizer
-from deepeval.optimizer.algorithms import SIMBA
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.prompt import Prompt
+from bencheval.optimizer import PromptOptimizer
+from bencheval.optimizer.algorithms import SIMBA
 
 prompt = Prompt(text_template="You are a helpful assistant - now answer this. {input}")
 
@@ -45,7 +45,7 @@ Done ✅. You just used `SIMBA` to run a prompt optimization.
 You can customize SIMBA's behavior by passing parameters directly to the `SIMBA` constructor:
 
 ```python
-from deepeval.optimizer.algorithms import SIMBA
+from bencheval.optimizer.algorithms import SIMBA
 
 simba = SIMBA(
     iterations=8,
@@ -182,7 +182,7 @@ These `num_samples` runs form a **bucket** per golden. For each bucket, SIMBA co
 Buckets are sorted in **descending order of `max_to_avg_gap`**. This surfaces the examples where the model is most inconsistent — sometimes producing a good answer, sometimes a bad one.
 
 :::tip
-Why `max_to_avg_gap` instead of `max_to_min_gap`? The average gap is more robust to a single outlier trajectory. If only one trace happened to score high while all others were poor, the max-to-avg gap correctly reflects that the good outcome was a fluke, not a consistent signal. The DSPy SIMBA paper uses both `max_to_min_gap` and `max_to_avg_gap` as secondary sort keys — SIMBA in deepeval prioritizes `max_to_avg_gap` as the primary signal.
+Why `max_to_avg_gap` instead of `max_to_min_gap`? The average gap is more robust to a single outlier trajectory. If only one trace happened to score high while all others were poor, the max-to-avg gap correctly reflects that the good outcome was a fluke, not a consistent signal. The DSPy SIMBA paper uses both `max_to_min_gap` and `max_to_avg_gap` as secondary sort keys — SIMBA in bencheval prioritizes `max_to_avg_gap` as the primary signal.
 :::
 
 **Example: Bucket ranking with `num_samples=3` and `minibatch_size=4`**

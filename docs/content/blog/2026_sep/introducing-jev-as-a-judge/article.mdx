@@ -6,9 +6,9 @@ authors: [penguine]
 category: community
 ---
 
-Yesterday, we introduced [Jev in DeepEval](/blog/introducing-jev-in-deepeval) and the idea behind it: language tasks should stay with language models, while bounded decisions should go to a model built to decide.
+Yesterday, we introduced [Jev in BenchEval](/blog/introducing-jev-in-bencheval) and the idea behind it: language tasks should stay with language models, while bounded decisions should go to a model built to decide.
 
-Today, we're taking that idea one step further with **JevEval**, a custom evaluation metric where Jev is not hidden inside someone else's metric. You write the decision points yourself, Jev answers them with calibrated probabilities, and DeepEval turns those answers into a score using fixed math.
+Today, we're taking that idea one step further with **JevEval**, a custom evaluation metric where Jev is not hidden inside someone else's metric. You write the decision points yourself, Jev answers them with calibrated probabilities, and BenchEval turns those answers into a score using fixed math.
 
 This is Jev-as-a-Judge: no generated verdicts, no JSON recovery, and no prompt asking an LLM to invent a number between 1 and 10.
 
@@ -28,7 +28,7 @@ The problem is not that LLMs cannot read the response. It is that we ask generat
 2. Make the decisions.
 3. Calculate the score.
 
-JevEval separates them. **You define the logic, Jev makes the decisions, and DeepEval calculates the score.**
+JevEval separates them. **You define the logic, Jev makes the decisions, and BenchEval calculates the score.**
 
 ## What is JevEval?
 
@@ -38,7 +38,7 @@ JevEval separates them. **You define the logic, Jev makes the decisions, and Dee
 - a list of bounded questions about those fields,
 - and, optionally, a weight for each question.
 
-Jev receives the selected fields as structured state and answers every question in one request. It returns probability distributions rather than generated text. DeepEval then maps each answer onto a value from `0` to `1` and takes a weighted mean:
+Jev receives the selected fields as structured state and answers every question in one request. It returns probability distributions rather than generated text. BenchEval then maps each answer onto a value from `0` to `1` and takes a weighted mean:
 
 <Equation formula="\text{JevEval} = \frac{\displaystyle\sum_{i \in \mathcal{A}} w_i v_i}{\displaystyle\sum_{i \in \mathcal{A}} w_i}" />
 
@@ -48,7 +48,7 @@ The important part is where the score comes from. Jev does not generate it. An L
 
 ## Three ways to ask a decision
 
-JevEval is built from three question types, each matching one of [Jev's decision primitives](/blog/introducing-jev-in-deepeval#understanding-jevs-decision-primitives).
+JevEval is built from three question types, each matching one of [Jev's decision primitives](/blog/introducing-jev-in-bencheval#understanding-jevs-decision-primitives).
 
 ### Noul: is this proposition true?
 
@@ -68,7 +68,7 @@ A `Score` uses descriptive levels arranged from worst to best:
 
 > Fabricated → Mostly fabricated → Mostly grounded → Fully grounded
 
-Jev returns a probability for every level. DeepEval calculates the expected position and normalizes it to `0–1`:
+Jev returns a probability for every level. BenchEval calculates the expected position and normalizes it to `0–1`:
 
 <Equation formula="v_{\text{Score}} = \frac{1}{n-1}\sum_{k=0}^{n-1} kP(k)" />
 
@@ -92,10 +92,10 @@ Suppose an agent calls a weather tool that returns `18°C` and `sunny`, but its 
 <Only id="python">
 
 ```python title="test_tool_faithfulness.py"
-from deepeval.metrics.jev_eval import Choice, Noul, Score
-from deepeval.test_case import LLMTestCase, SingleTurnParams, ToolCall
-from deepeval.metrics import JevEval
-from deepeval import evaluate
+from bencheval.metrics.jev_eval import Choice, Noul, Score
+from bencheval.test_case import LLMTestCase, SingleTurnParams, ToolCall
+from bencheval.metrics import JevEval
+from bencheval import evaluate
 
 tool_faithfulness = JevEval(
     name="Tool Faithfulness",
@@ -171,7 +171,7 @@ Beyond the questions themselves, three settings shape how a JevEval metric behav
 
 ### Debug score breakdown
 
-JevEval sends the state and all four questions to Jev in a single `decide()` call. Jev evaluates the questions in parallel, and DeepEval stores every intermediate result in `score_breakdown`.
+JevEval sends the state and all four questions to Jev in a single `decide()` call. Jev evaluates the questions in parallel, and BenchEval stores every intermediate result in `score_breakdown`.
 
 For each question, you can inspect:
 
@@ -218,14 +218,14 @@ If you do not have conversation test cases yet, start with the [conversation sim
 
 ## Getting started
 
-Install DeepEval and the TypeSafe SDK, then set your API key:
+Install BenchEval and the TypeSafe SDK, then set your API key:
 
 ```bash
-pip install -U deepeval typesafe-sdk
+pip install -U bencheval typesafe-sdk
 export TYPESAFE_API_KEY=<your-typesafe-api-key>
 ```
 
-Then define the state, write the questions, and run JevEval like any other DeepEval metric.
+Then define the state, write the questions, and run JevEval like any other BenchEval metric.
 
 The full [JevEval documentation](/docs/metrics-jev-eval) covers question design, strict mode, score calculation, and a worked example down to every probability. If you're evaluating multi-turn agents, switch to the Multi-Turn tabs on that same page for `ConversationalJevEval`.
 
@@ -235,6 +235,6 @@ Custom evals should tell you more than whether an LLM liked a response. They sho
 
 That is what JevEval is for.
 
-You write the evaluation specification as bounded questions. Jev returns calibrated decisions. DeepEval turns them into a traceable score with fixed math, and the explanation is read straight off those decisions, so nothing generative ever gets a vote.
+You write the evaluation specification as bounded questions. Jev returns calibrated decisions. BenchEval turns them into a traceable score with fixed math, and the explanation is read straight off those decisions, so nothing generative ever gets a vote.
 
 Jev-as-a-Judge is not about replacing language models everywhere. It is about giving language generation fewer decisions it was never designed to make.

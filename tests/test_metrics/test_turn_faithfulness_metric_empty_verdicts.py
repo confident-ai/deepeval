@@ -13,12 +13,12 @@ import asyncio
 
 import pytest
 
-from deepeval.metrics import TurnFaithfulnessMetric
-from deepeval.models.base_model import DeepEvalBaseLLM
+from bencheval.metrics import TurnFaithfulnessMetric
+from bencheval.models.base_model import BenchEvalBaseLLM
 
 
-class _StubLLM(DeepEvalBaseLLM):
-    """Minimal DeepEvalBaseLLM that never calls out to a provider."""
+class _StubLLM(BenchEvalBaseLLM):
+    """Minimal BenchEvalBaseLLM that never calls out to a provider."""
 
     def load_model(self, *args, **kwargs):
         return None

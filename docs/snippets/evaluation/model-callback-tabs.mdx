@@ -7,7 +7,7 @@
 
 ```python title="main.py" showLineNumbers={true}
 from typing import List
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
     response = await your_chatbot(input, turns, thread_id)
@@ -19,7 +19,7 @@ async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
 
 ```python title="main.py" showLineNumbers={true} {6}
 from typing import List
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 from openai import OpenAI
 
 client = OpenAI()
@@ -40,7 +40,7 @@ async def model_callback(input: str, turns: List[Turn]) -> Turn:
 ```python title="main.py" showLineNumbers={true} {10,13}
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 agent = create_agent(
     model="openai:gpt-4o-mini",
@@ -64,7 +64,7 @@ from llama_index.core.storage.chat_store import SimpleChatStore
 from llama_index.llms.openai import OpenAI
 from llama_index.core.chat_engine import SimpleChatEngine
 from llama_index.core.memory import ChatMemoryBuffer
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 chat_store = SimpleChatStore()
 llm = OpenAI(model="gpt-4")
@@ -81,7 +81,7 @@ async def model_callback(input: str, thread_id: str) -> Turn:
 
 ```python title="main.py" showLineNumbers={true} {6}
 from agents import Agent, Runner, SQLiteSession
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 sessions = {}
 agent = Agent(name="Test Assistant", instructions="You are a helpful assistant that answers questions concisely.")
@@ -102,7 +102,7 @@ from typing import List
 from datetime import datetime
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelRequest, ModelResponse, UserPromptPart, TextPart
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 agent = Agent('openai:gpt-4', system_prompt="You are a helpful assistant that answers questions concisely.")
 
@@ -128,7 +128,7 @@ async def model_callback(input: str, turns: List[Turn]) -> Turn:
 <Tab value="TypeScript">
 
 ```typescript title="main.ts" showLineNumbers={true}
-import { Turn } from "deepeval/test-case";
+import { Turn } from "bencheval/test-case";
 
 export const modelCallback = async ({
   input,
@@ -149,7 +149,7 @@ export const modelCallback = async ({
 
 ```typescript title="main.ts" showLineNumbers={true} {16}
 import OpenAI from "openai";
-import { Turn } from "deepeval/test-case";
+import { Turn } from "bencheval/test-case";
 
 const client = new OpenAI();
 
@@ -179,7 +179,7 @@ export const modelCallback = async ({
 ```typescript title="main.ts" showLineNumbers={true} {18-21}
 import { createAgent } from "langchain";
 import { MemorySaver } from "@langchain/langgraph";
-import { Turn } from "deepeval/test-case";
+import { Turn } from "bencheval/test-case";
 
 const agent = createAgent({
   model: "openai:gpt-4o-mini",

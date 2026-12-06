@@ -20,14 +20,14 @@ from langchain_core.language_models.fake import FakeListLLM
 from langgraph.graph import END, START, StateGraph
 from typing_extensions import TypedDict
 
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import BaseMetric
-from deepeval.tracing import (
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import BaseMetric
+from bencheval.tracing import (
     next_llm_span,
     next_span,
     next_tool_span,
 )
-from deepeval.tracing.types import BaseSpan, LlmSpan, ToolSpan
+from bencheval.tracing.types import BaseSpan, LlmSpan, ToolSpan
 from tests.test_integrations.utils import (
     collecting_traces,
     confident_trace_instrumentation,

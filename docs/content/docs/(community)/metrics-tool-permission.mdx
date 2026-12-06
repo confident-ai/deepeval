@@ -24,9 +24,9 @@ Read the [How Is It Calculated](#how-is-it-calculated) section below to learn ho
 ## Usage
 
 ```python
-from deepeval import evaluate
-from deepeval.metrics.community import ToolPermissionMetric
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval import evaluate
+from bencheval.metrics.community import ToolPermissionMetric
+from bencheval.test_case import LLMTestCase, ToolCall
 
 metric = ToolPermissionMetric(
     allowed_tools=["search_kb", "reply_to_customer"],  # allowlist (least privilege)

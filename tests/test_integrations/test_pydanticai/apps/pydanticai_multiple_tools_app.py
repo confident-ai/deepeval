@@ -7,7 +7,7 @@ Uses deterministic settings (temperature=0) for reproducible traces.
 
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai import Agent
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
 
 
 def create_multiple_tools_agent(
@@ -18,7 +18,7 @@ def create_multiple_tools_agent(
     user_id: str = None,
 ) -> Agent:
     """Create a PydanticAI agent with multiple tools and instrumentation settings."""
-    settings = DeepEvalInstrumentationSettings(
+    settings = BenchEvalInstrumentationSettings(
         name=name,
         tags=tags or ["pydanticai", "multiple-tools"],
         metadata=metadata or {"test_type": "multiple_tools"},

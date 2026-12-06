@@ -3,20 +3,20 @@ import os
 import warnings
 
 import pytest
-from deepeval import evaluate
-from deepeval.metrics import DAGMetric, GEval
-from deepeval.metrics.dag import (
+from bencheval import evaluate
+from bencheval.metrics import DAGMetric, GEval
+from bencheval.metrics.dag import (
     TaskNode,
     BinaryJudgementNode,
     NonBinaryJudgementNode,
     VerdictNode,
     DeepAcyclicGraph,
 )
-from deepeval.metrics.g_eval.g_eval import GEvalTemplate
-from deepeval.metrics.g_eval.utils import Rubric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics.dag.utils import (
+from bencheval.metrics.g_eval.g_eval import GEvalTemplate
+from bencheval.metrics.g_eval.utils import Rubric
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics.dag.utils import (
     is_valid_dag_from_roots,
     extract_required_params,
     copy_graph,
@@ -30,7 +30,7 @@ requires_openai = pytest.mark.skipif(
 )
 
 
-class LegacyDAGModel(DeepEvalBaseLLM):
+class LegacyDAGModel(BenchEvalBaseLLM):
     """Deterministic judge for the legacy DAG."""
 
     def __init__(self):
@@ -602,7 +602,7 @@ class TestTopDownBuilder:
         assert {c.score for c in copied_judge.children} == {10, 0}
 
 
-class SharedNodeModel(DeepEvalBaseLLM):
+class SharedNodeModel(BenchEvalBaseLLM):
     """Deterministic judge for shared-node DAGs.
 
     ``a_generate`` yields to the event loop so async runs really interleave;
@@ -1112,7 +1112,7 @@ class GEvalLeafTemplate(GEvalTemplate):
     """Marker template, only here to be recognised on the copied leaf."""
 
 
-class GEvalLeafModel(DeepEvalBaseLLM):
+class GEvalLeafModel(BenchEvalBaseLLM):
     """Deterministic judge: top verdict, and a raw score of 5 either way.
 
     ``score_range`` is both the range the prompt asks for and the divisor
@@ -1148,7 +1148,7 @@ class GEvalLeafModel(DeepEvalBaseLLM):
         return self.name
 
 
-def build_geval_leaf(model: DeepEvalBaseLLM, **kwargs) -> GEval:
+def build_geval_leaf(model: BenchEvalBaseLLM, **kwargs) -> GEval:
     return GEval(
         name="Writing Quality",
         evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],

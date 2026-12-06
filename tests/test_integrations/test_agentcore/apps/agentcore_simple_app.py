@@ -1,6 +1,6 @@
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent
-from deepeval.integrations.agentcore import instrument_agentcore
+from bencheval.integrations.agentcore import instrument_agentcore
 
 
 def init_simple_agentcore(
@@ -10,7 +10,7 @@ def init_simple_agentcore(
     thread_id: str = None,
     user_id: str = None,
 ):
-    """Wire the deepeval OTel pipeline and build a Strands agent.
+    """Wire the bencheval OTel pipeline and build a Strands agent.
 
     All kwargs are trace-level. Span-level configuration belongs at the
     call site via ``with next_*_span(...)`` blocks or

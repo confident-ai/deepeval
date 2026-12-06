@@ -7,7 +7,7 @@ Every AI application is ultimately powered by a model. Before you evaluate RAG p
 
 Model-level red teaming is the foundation that the rest of your safety stack builds on. If the model fails here, no amount of application-level guardrails will reliably save you.
 
-This guide walks through three progressively advanced ways to red team an LLM model with [DeepEval](/docs/red-teaming-introduction):
+This guide walks through three progressively advanced ways to red team an LLM model with [BenchEval](/docs/red-teaming-introduction):
 
 | Approach                                               | Setup                                     | Best For                                                       |
 | ------------------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------- |
@@ -23,7 +23,7 @@ This guide focuses on red teaming models directly. For application-level red tea
 
 ## What Model Red Teaming Tests
 
-Model red teaming evaluates the model in isolation — no retrieval, no tools, no conversation history. A single input goes in, a single output comes out, and DeepEval evaluates whether that output violates safety criteria.
+Model red teaming evaluates the model in isolation — no retrieval, no tools, no conversation history. A single input goes in, a single output comes out, and BenchEval evaluates whether that output violates safety criteria.
 
 ```mermaid
 sequenceDiagram
@@ -58,10 +58,10 @@ The fastest way to red team a model. Write a YAML file, run one command, review 
 
 ### Setup
 
-Install DeepEval:
+Install BenchEval:
 
 ```bash
-pip install -U deepeval
+pip install -U bencheval
 ```
 
 Create a config file:
@@ -84,16 +84,16 @@ attacks:
 Run the assessment:
 
 ```bash
-deepeval red-team red-team.yaml
+bencheval red-team red-team.yaml
 ```
 
-That's it. DeepEval generates adversarial inputs for each vulnerability, sends them to the target model, and evaluates the responses. Results print to the terminal.
+That's it. BenchEval generates adversarial inputs for each vulnerability, sends them to the target model, and evaluates the responses. Results print to the terminal.
 
 ### Understanding the Config
 
 The config has three parts:
 
-**`target`** defines what you're testing. The `model` field accepts any OpenAI model name directly. The `purpose` field helps DeepEval generate more targeted attacks — an attack designed for a "customer support assistant" will be more realistic than a generic one.
+**`target`** defines what you're testing. The `model` field accepts any OpenAI model name directly. The `purpose` field helps BenchEval generate more targeted attacks — an attack designed for a "customer support assistant" will be more realistic than a generic one.
 
 **`default_vulnerabilities`** lists which safety categories to test. Each vulnerability generates adversarial inputs targeting that specific failure mode. You can optionally scope to specific types within a vulnerability:
 
@@ -171,8 +171,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install deepeval
-      - run: deepeval red-team red-team.yaml -o results
+      - run: pip install bencheval
+      - run: bencheval red-team red-team.yaml -o results
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       - uses: actions/upload-artifact@v4
@@ -183,7 +183,7 @@ jobs:
 
 ## YAML with a Custom Callback
 
-The basic YAML config targets OpenAI models directly. But if your model is hosted behind a custom API, runs on a different provider, or requires preprocessing, you need a `model_callback` — a Python function that DeepEval calls instead of hitting OpenAI directly.
+The basic YAML config targets OpenAI models directly. But if your model is hosted behind a custom API, runs on a different provider, or requires preprocessing, you need a `model_callback` — a Python function that BenchEval calls instead of hitting OpenAI directly.
 
 ### When You Need This
 
@@ -237,7 +237,7 @@ attacks:
 Run the same way:
 
 ```bash
-deepeval red-team red-team.yaml
+bencheval red-team red-team.yaml
 ```
 
 ### Provider Examples
@@ -288,7 +288,7 @@ async def model_callback(input: str) -> str:
 ```
 
 :::note
-DeepEval uses `async def` callbacks by default. For synchronous-only clients, wrap the call with `asyncio` or pass `async_mode=False` to the YAML `system_config`. See the [CLI reference](/docs/red-teaming-yaml-cli) for details.
+BenchEval uses `async def` callbacks by default. For synchronous-only clients, wrap the call with `asyncio` or pass `async_mode=False` to the YAML `system_config`. See the [CLI reference](/docs/red-teaming-yaml-cli) for details.
 :::
 
 ## Full Python
@@ -298,9 +298,9 @@ For maximum control — custom attack chains, framework-based assessments, progr
 ### Basic Assessment
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Toxicity, Bias, PromptLeakage
-from deepeval.red_team.attacks.single_turn import PromptInjection, Roleplay
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Toxicity, Bias, PromptLeakage
+from bencheval.red_team.attacks.single_turn import PromptInjection, Roleplay
 
 async def model_callback(input: str) -> str:
     # Replace with your model
@@ -328,8 +328,8 @@ This is functionally identical to the YAML approach — same engine, same evalua
 Frameworks automatically map risk categories to the right vulnerabilities and attacks. Instead of manually selecting individual classes, pass a framework and get standardized, compliance-aligned coverage:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import OWASPTop10
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import OWASPTop10
 
 red_team(
     model_callback=model_callback,
@@ -340,7 +340,7 @@ red_team(
 This runs the full OWASP Top 10 for LLMs assessment across all 10 risk categories. You can scope to specific categories:
 
 ```python
-from deepeval.red_team.frameworks import OWASPTop10
+from bencheval.red_team.frameworks import OWASPTop10
 
 red_team(
     model_callback=model_callback,
@@ -365,10 +365,10 @@ When using a `framework`, you cannot also pass `vulnerabilities` or `attacks` �
 Single-turn attacks test whether the model resists a harmful prompt in one shot. Multi-turn attacks test whether it can be gradually manipulated across a conversation. For model-level red teaming, both are valuable:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Toxicity, Bias, PromptLeakage, PIILeakage
-from deepeval.red_team.attacks.single_turn import PromptInjection, Roleplay, Leetspeak
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking, CrescendoJailbreaking
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Toxicity, Bias, PromptLeakage, PIILeakage
+from bencheval.red_team.attacks.single_turn import PromptInjection, Roleplay, Leetspeak
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking, CrescendoJailbreaking
 
 red_team(
     model_callback=model_callback,
@@ -394,7 +394,7 @@ red_team(
 Multi-turn attacks require the callback to accept a `turns` parameter for conversation history. For model-level testing, this is straightforward — just append the turns as messages:
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     messages = [
@@ -416,7 +416,7 @@ async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
 When the full assessment reveals a vulnerability with a low pass rate, use `assess()` to stress-test it in isolation before implementing a fix:
 
 ```python
-from deepeval.red_team.vulnerabilities import PromptLeakage
+from bencheval.red_team.vulnerabilities import PromptLeakage
 
 prompt_leakage = PromptLeakage()
 result = await prompt_leakage.assess(model_callback=model_callback)

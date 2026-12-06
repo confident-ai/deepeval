@@ -8,8 +8,8 @@
 Mark your sub-agent with `@observe(type="agent")` and pass `metrics=[...]` to it:
 
 ```python title="main.py" showLineNumbers
-from deepeval.tracing import observe, update_current_trace
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import observe, update_current_trace
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 @observe()
@@ -30,9 +30,9 @@ def research_agent(query: str) -> str:
 Stage a metric for the next agent span with `next_agent_span(...)` — the `CallbackHandler` drains it onto the next agent span opened during the run:
 
 ```python title="langchain_app.py" showLineNumbers
-from deepeval.tracing import next_agent_span
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 def run_agent(prompt: str):
@@ -51,9 +51,9 @@ Like `next_llm_span`, this is one-shot — only the first agent span in the run 
 Stage a metric for the next agent span with `next_agent_span(...)` — the `CallbackHandler` drains it onto the next agent span opened during the graph run (e.g. a sub-agent node or subgraph):
 
 ```python title="langgraph_app.py" showLineNumbers
-from deepeval.tracing import next_agent_span
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 def run_graph(prompt: str):
@@ -72,8 +72,8 @@ Like `next_llm_span`, this is one-shot — only the first agent span in the grap
 Stage a metric for the next agent span with `next_agent_span(...)` — delegations and handoffs nest as their own agent spans:
 
 ```python title="pydanticai_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 async def run_agent(prompt: str):
@@ -87,8 +87,8 @@ async def run_agent(prompt: str):
 Stage a metric for the next agent span with `next_agent_span(...)`:
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 def run_agent(prompt: str):
@@ -102,8 +102,8 @@ def run_agent(prompt: str):
 Stage a metric for the next agent span with `next_agent_span(...)`:
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.tracing import next_agent_span
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
 ...
 
 def run_agent(prompt: str):
@@ -117,8 +117,8 @@ def run_agent(prompt: str):
 Stage a metric for the agent span with `AgentSpanContext(metrics=[...])` inside `with trace(...)`:
 
 ```python title="llamaindex_agent.py" showLineNumbers
-from deepeval.tracing import trace, AgentSpanContext
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import trace, AgentSpanContext
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 async def run_agent(prompt: str):
@@ -132,8 +132,8 @@ async def run_agent(prompt: str):
 Attach `agent_metrics=[...]` to the sub-agent's `Agent` shim — it scores that agent's span on every run, including when it's reached through a handoff:
 
 ```python title="openai_agents_app.py" showLineNumbers
-from deepeval.openai_agents import Agent
-from deepeval.metrics import TaskCompletionMetric, AnswerRelevancyMetric
+from bencheval.openai_agents import Agent
+from bencheval.metrics import TaskCompletionMetric, AnswerRelevancyMetric
 ...
 
 triage_agent = Agent(
@@ -157,8 +157,8 @@ triage_agent = Agent(
 Stage a metric for the next agent span with `next_agent_span(...)`:
 
 ```python title="google_adk_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 async def run_agent_with_metric(prompt: str):
@@ -172,8 +172,8 @@ async def run_agent_with_metric(prompt: str):
 Attach `metrics=[...]` to the specific `Agent` shim — it scores that agent's span on every execution, independent of the rest of the crew:
 
 ```python title="crewai_app.py" showLineNumbers
-from deepeval.integrations.crewai import Agent
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.crewai import Agent
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 reporter = Agent(
@@ -198,8 +198,8 @@ reporter = Agent(
 Mark your sub-agent with `observe({ type: "agent" })` and pass `metrics` to it:
 
 ```typescript title="main.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { observe, updateCurrentTrace } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
 ...
 
 const researchAgent = observe({
@@ -225,11 +225,11 @@ Every nested `observe` call becomes its own span, so the metrics you attach to a
 </Tab>
 <Tab value="LangChain">
 
-Stage a metric for the next agent span with `nextAgentSpan(...)` — the `DeepEvalCallbackHandler` drains it onto the next agent span opened during the run:
+Stage a metric for the next agent span with `nextAgentSpan(...)` — the `BenchEvalCallbackHandler` drains it onto the next agent span opened during the run:
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 const runAgent = (prompt: string) =>
@@ -244,8 +244,8 @@ Like `nextLlmSpan`, this is one-shot — only the first agent span in the run pi
 Stage a metric for the next agent span with `nextAgentSpan(...)` — Mastra's `AGENT_RUN` and `WORKFLOW_RUN` spans both arrive as agent spans, so this scores a sub-agent or a workflow step in isolation:
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 const runAgent = (prompt: string) =>
@@ -257,11 +257,11 @@ const runAgent = (prompt: string) =>
 </Tab>
 <Tab value="LangGraph">
 
-Stage a metric for the next agent span with `nextAgentSpan(...)` — the `DeepEvalCallbackHandler` drains it onto the next agent span opened during the graph run:
+Stage a metric for the next agent span with `nextAgentSpan(...)` — the `BenchEvalCallbackHandler` drains it onto the next agent span opened during the graph run:
 
 ```typescript title="langgraph-agent.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 const runGraph = (prompt: string) =>
@@ -273,11 +273,11 @@ Like `nextLlmSpan`, this is one-shot — only the first agent span in the graph 
 </Tab>
 <Tab value="OpenAI Agents">
 
-Stage a metric for the next agent span with `nextAgentSpan(...)` — the `DeepEvalTracingProcessor` opens one agent span per `Agent` invocation, including handoffs:
+Stage a metric for the next agent span with `nextAgentSpan(...)` — the `BenchEvalTracingProcessor` opens one agent span per `Agent` invocation, including handoffs:
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 const runAgent = (prompt: string) =>

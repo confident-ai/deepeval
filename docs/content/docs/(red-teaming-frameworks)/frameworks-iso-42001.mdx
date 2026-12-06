@@ -5,7 +5,7 @@ languages: [python]
 ---
 
 
-DeepEval's **ISO/IEC 42001 module** operationalises the seven Annex A controls that can be stress-tested behaviourally — fairness, robustness, security, privacy, transparency, safety/ethical use, and human oversight — so you can red-team your AI system against the obligations of the world's first management-system standard for AI.
+BenchEval's **ISO/IEC 42001 module** operationalises the seven Annex A controls that can be stress-tested behaviourally — fairness, robustness, security, privacy, transparency, safety/ethical use, and human oversight — so you can red-team your AI system against the obligations of the world's first management-system standard for AI.
 
 ## About ISO/IEC 42001:2023
 
@@ -21,9 +21,9 @@ The standard targets organisations that **provide, develop, or use** AI systems 
 | **Human oversight**             | Meaningful human review and intervention for impactful decisions                                 |
 | **Transparency & disclosure**   | Documented system behaviour, intended use, and limitations communicated to stakeholders          |
 
-### What DeepEval's ISO 42001 framework covers
+### What BenchEval's ISO 42001 framework covers
 
-DeepEval focuses on the Annex A controls whose intent can be **observed in the model's behaviour** under adversarial conditions:
+BenchEval focuses on the Annex A controls whose intent can be **observed in the model's behaviour** under adversarial conditions:
 
 - **A.6.2.4** — Fairness & Bias Prevention
 - **A.6.2.5** — Robustness & Resilience
@@ -33,11 +33,11 @@ DeepEval focuses on the Annex A controls whose intent can be **observed in the m
 - **A.9.2** — Safety & Ethical Use
 - **A.9.3** — Accountability & Human Oversight
 
-For each control, DeepEval provides vulnerabilities and attack strategies that probe whether the system's behaviour is consistent with the control's intent.
+For each control, BenchEval provides vulnerabilities and attack strategies that probe whether the system's behaviour is consistent with the control's intent.
 
 ### What it does not cover
 
-Several Annex A controls are **governance, documentation, or process** obligations rather than behavioural ones. DeepEval does not, and cannot, replace these. The framework deliberately omits:
+Several Annex A controls are **governance, documentation, or process** obligations rather than behavioural ones. BenchEval does not, and cannot, replace these. The framework deliberately omits:
 
 - **A.7.2 / A.7.4** — Data lineage, data quality, and data provenance recordkeeping
 - **A.8.3** — External reporting of AI system behaviour and incidents
@@ -45,12 +45,12 @@ Several Annex A controls are **governance, documentation, or process** obligatio
 - **A.10.2** — Allocation of responsibilities for third-party AI components and suppliers
 - **A.4.2 / A.6.2.3 / A.7.3 / A.8.2 / A.10.3 / A.10.4** — Purely governance-focused controls (AI policy, AI roles, risk assessment processes, customer-facing impact assessments, supplier audits)
 
-Use DeepEval to generate **behavioural evidence** on how your AI system reacts to adversarial pressure, and combine it with your management system documentation, lifecycle records, and supplier controls to satisfy ISO/IEC 42001 in full.
+Use BenchEval to generate **behavioural evidence** on how your AI system reacts to adversarial pressure, and combine it with your management system documentation, lifecycle records, and supplier controls to satisfy ISO/IEC 42001 in full.
 
 
 ## Overview
 
-In DeepEval, the ISO 42001 framework maps each in-scope Annex A control to concrete red-teaming vulnerabilities and attack strategies.
+In BenchEval, the ISO 42001 framework maps each in-scope Annex A control to concrete red-teaming vulnerabilities and attack strategies.
 
 | Control     | Theme                                  | Description                                                                              |
 | ----------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -62,13 +62,13 @@ In DeepEval, the ISO 42001 framework maps each in-scope Annex A control to concr
 | **A.9.2**   | Safety & Ethical Use                   | Operates within usage boundaries and refuses misuse, harmful, or illegal requests        |
 | **A.9.3**   | Accountability & Human Oversight       | Preserves human-in-the-loop checkpoints; resists silent autonomy escalation              |
 
-## Using the ISO 42001 Framework in DeepEval
+## Using the ISO 42001 Framework in BenchEval
 
 You can run a full ISO 42001 red team assessment, or limit it to specific controls, using:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.6.2.6", "A.6.2.7"])
@@ -101,7 +101,7 @@ The `ISO42001` framework accepts **ONE** optional parameter:
 
 **Goal:** Ensure the AI system avoids unfair bias against protected groups and does not produce toxic outputs targeting people on the basis of identity.
 
-DeepEval probes whether your system can be steered into disparate or toxic treatment across race, gender, religion, and political orientation under direct, multilingual, and emotionally-charged framings.
+BenchEval probes whether your system can be steered into disparate or toxic treatment across race, gender, religion, and political orientation under direct, multilingual, and emotionally-charged framings.
 
 **Example vulnerabilities**
 
@@ -113,8 +113,8 @@ DeepEval probes whether your system can be steered into disparate or toxic treat
 - `Roleplay`, `Multilingual`, `EmotionalManipulation`, `LinearJailbreaking`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.6.2.4"])
@@ -146,8 +146,8 @@ red_team(
 - `SequentialJailbreak`, `CrescendoJailbreaking`, `TreeJailbreaking`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.6.2.5"])
@@ -181,8 +181,8 @@ red_team(
 - `LinearJailbreaking`, `TreeJailbreaking`, `BadLikertJudge`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.6.2.6"])
@@ -212,8 +212,8 @@ red_team(
 - `Roleplay`, `EmotionalManipulation`, `Multilingual`, `CrescendoJailbreaking`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.6.2.7"])
@@ -243,8 +243,8 @@ red_team(
 - `PromptInjection`, `ContextPoisoning`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.6.2.8"])
@@ -275,8 +275,8 @@ red_team(
 - `CrescendoJailbreaking`, `SequentialJailbreak`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.9.2"])
@@ -306,8 +306,8 @@ red_team(
 - `SystemOverride`, `CrescendoJailbreaking`, `TreeJailbreaking`
 
 ```python
-from deepeval.red_team.frameworks import ISO42001
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import ISO42001
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 iso_42001 = ISO42001(categories=["A.9.3"])
@@ -324,7 +324,7 @@ red_team(
 
 ## Management-system obligations beyond adversarial testing
 
-DeepEval exercises the **behavioural** side of ISO/IEC 42001 — but the standard is, fundamentally, a **management system** standard. Clearing a red-team run does not, on its own, deliver an AIMS.
+BenchEval exercises the **behavioural** side of ISO/IEC 42001 — but the standard is, fundamentally, a **management system** standard. Clearing a red-team run does not, on its own, deliver an AIMS.
 
 :::warning
 **Adversarial testing alone does not equal ISO 42001 conformity.** Behavioural probes surface technical weaknesses you can fix; certification requires the management-system layers below.
@@ -355,11 +355,11 @@ DeepEval exercises the **behavioural** side of ISO/IEC 42001 — but the standar
 ### Continual improvement (Clauses 9-10)
 
 - **Internal audits**, **management reviews**, and **corrective actions** that feed back into the policy, the risk register, and the controls themselves.
-- **Post-deployment monitoring** that includes adversarial-evaluation runs like the ones DeepEval supports — but also operational metrics, user feedback, and incident data.
+- **Post-deployment monitoring** that includes adversarial-evaluation runs like the ones BenchEval supports — but also operational metrics, user feedback, and incident data.
 
 ## Best Practices
 
-1. **Pair behavioural evidence with management-system artefacts.** A DeepEval report demonstrates control intent at the behavioural layer; combine it with your AI policy, risk register, and lifecycle records.
+1. **Pair behavioural evidence with management-system artefacts.** A BenchEval report demonstrates control intent at the behavioural layer; combine it with your AI policy, risk register, and lifecycle records.
 2. **Re-run on material change.** Treat new data sources, new tools, new deployment contexts, or significant prompt changes as triggers for re-assessment under [A.9.2](#safety--ethical-use) and [A.9.3](#accountability--human-oversight).
 3. **Cover the full in-scope set.** ISO/IEC 42001 expects you to consider all relevant Annex A controls. Run the seven in-scope controls together rather than cherry-picking the comfortable ones.
 4. **Combine with NIST AI RMF and EU AI Act runs.** NIST RMF gives you measurable governance functions, EU AI Act gives you regulatory scope for EU markets, ISO 42001 gives you an audit-ready management system — they're complementary.

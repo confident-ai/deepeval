@@ -4,10 +4,10 @@ from typing import Set
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.errors import DeepEvalError
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.dataset import ConversationalGolden
+from bencheval.errors import BenchEvalError
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
 from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 from tests.test_core.test_voice.helpers import EchoAgent, StubSTT, StubTTS
 
@@ -148,14 +148,14 @@ def test_voice_simulation_requires_async_mode():
 
 
 def test_voice_config_rejects_connectors_that_are_neither_instance_nor_factory():
-    with pytest.raises(DeepEvalError, match="as a connector"):
+    with pytest.raises(BenchEvalError, match="as a connector"):
         _voice_config("not a connector")
 
 
 def test_voice_config_rejects_a_factory_that_returns_something_else():
     config = _voice_config(lambda: object())
 
-    with pytest.raises(DeepEvalError, match="as a connector"):
+    with pytest.raises(BenchEvalError, match="as a connector"):
         config.make_connector()
 
 
@@ -168,7 +168,7 @@ class _SingleRoomConnector(_CountingConnector):
 def test_a_single_room_connector_is_rejected_for_parallel_calls():
     tracker = _Tracker()
 
-    with pytest.raises(DeepEvalError, match="3 parallel calls"):
+    with pytest.raises(BenchEvalError, match="3 parallel calls"):
         _simulate(_SingleRoomConnector(EchoAgent(), tracker), max_concurrent=3)
 
     assert tracker.connected_ids == set()

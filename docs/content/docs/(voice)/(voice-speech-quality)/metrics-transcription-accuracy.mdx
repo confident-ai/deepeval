@@ -39,11 +39,11 @@ Read the [How Is It Calculated](#how-is-it-calculated) section below to learn ho
 The `TranscriptionAccuracyMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode). There, `content` holds what the simulated caller was scripted to say and `provider_transcript` what the agent heard:
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import TranscriptionAccuracyMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import TranscriptionAccuracyMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -65,8 +65,8 @@ evaluate(test_cases=test_cases, metrics=[metric])
 For a recorded call, cut the recording into one clip per turn, attach each as the turn's `audio` with its `start_time`, and set `compare_against="audio"`:
 
 ```python
-from deepeval.metrics import TranscriptionAccuracyMetric
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.metrics import TranscriptionAccuracyMetric
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[
@@ -87,13 +87,13 @@ metric = TranscriptionAccuracyMetric(compare_against="audio")
 
 There are **SEVEN** optional parameters specific to the `TranscriptionAccuracyMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
-- [Optional] `system_one_model`: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used in the `"hybrid"` and `"system_one"` eval modes. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `system_one_model`: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used in the `"hybrid"` and `"system_one"` eval modes. Defaulted to <DefaultSystemOneModel />.
 - [Optional] `eval_mode`: `"llm"`, `"hybrid"` or `"system_one"`, choosing who judges, as in [Eval modes](#eval-modes). Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`"llm"` unless set).
 - [Optional] `use_llm`: a boolean which when set to `False`, counts misheard words instead of asking a judge, as in [Without an LLM](#without-an-llm). Passing `model`, `system_one_model` or `eval_mode` with it raises a `ValueError`. Defaulted to `True`.
 - [Optional] `max_word_error_percent`: the most words in a line, in percent, that may be misheard before the line fails. Only accepted with `use_llm=False`, and must be 0 or more, or a `ValueError` is raised. Defaulted to `20`.
 - [Optional] `compare_against`: `"content"` to check the agent's `provider_transcript` against the caller's `content`, or `"audio"` to check the call's transcript against each turn's re-transcribed `audio`. Defaulted to `"content"`.
-- [Optional] `stt_model`: the speech-to-text model that re-transcribes each clip, as a string or a `DeepEvalBaseSTT`. Only accepted with `compare_against="audio"`, or a `ValueError` is raised. Defaulted to the configured [STT provider](/integrations/stt/openai), which is OpenAI's `gpt-4o-transcribe` unless set.
+- [Optional] `stt_model`: the speech-to-text model that re-transcribes each clip, as a string or a `BenchEvalBaseSTT`. Only accepted with `compare_against="audio"`, or a `ValueError` is raised. Defaulted to the configured [STT provider](/integrations/stt/openai), which is OpenAI's `gpt-4o-transcribe` unless set.
 
 It also takes `async_mode`, a boolean which when set to `True`, enables [concurrent execution within the `measure()` method](/docs/metrics-introduction#using-metrics-async). Defaulted to `True`.
 
@@ -373,7 +373,7 @@ Turn 0 is the agent's greeting with no caller line before it, so it isn't an exc
       answer: (
         <>
           From the voice agent itself, through its connector. It's the agent's
-          own speech-to-text output, not something deepeval transcribed. The{" "}
+          own speech-to-text output, not something bencheval transcribed. The{" "}
           <a href="/integrations/voice-agent-connectors/livekit">LiveKit</a>,{" "}
           <a href="/integrations/voice-agent-connectors/elevenlabs">
             ElevenLabs

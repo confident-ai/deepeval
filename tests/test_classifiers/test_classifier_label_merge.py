@@ -1,7 +1,7 @@
 import asyncio
 
-from deepeval.classifiers import Classifier, Label, LabelDiscoveryConfig
-from deepeval.test_case import LLMTestCase
+from bencheval.classifiers import Classifier, Label, LabelDiscoveryConfig
+from bencheval.test_case import LLMTestCase
 from tests.test_classifiers.fakes import ReplyModel
 
 

@@ -5,7 +5,7 @@ languages: [python]
 ---
 
 
-`deepeval` offers a powerful CLI interface that allows you to red team LLM applications using YAML configuration files. This approach provides a declarative way to define your red teaming setup, making it easier to version control, share, and reproduce red teaming experiments across different environments and team members.
+`bencheval` offers a powerful CLI interface that allows you to red team LLM applications using YAML configuration files. This approach provides a declarative way to define your red teaming setup, making it easier to version control, share, and reproduce red teaming experiments across different environments and team members.
 
 :::info
 The YAML CLI interface is built on top of the same red teaming engine as the Python API. All vulnerabilities, attacks, and evaluation capabilities are available through both interfaces.
@@ -54,7 +54,7 @@ attacks:
 Then run the red teaming with a single command:
 
 ```bash
-deepeval red-team config.yaml
+bencheval red-team config.yaml
 ```
 
 :::tip[DID YOU KNOW?]
@@ -63,7 +63,7 @@ The YAML CLI interface is particularly useful for **CI/CD pipelines and automate
 
 ## Models Configuration
 
-The `models` section defines which LLMs to use for simulating attacks and evaluating responses. These models are separate from your target system and are used by `deepeval` internally.
+The `models` section defines which LLMs to use for simulating attacks and evaluating responses. These models are separate from your target system and are used by `bencheval` internally.
 
 ```yaml
 models:
@@ -78,7 +78,7 @@ There are **TWO** optional parameters when creating models configuration:
 
 ### Using custom models
 
-You can use custom for red teaming by using `deepeval`'s [integrations](/integrations/models/openai) or [custom LLM](/guides/guides-using-custom-llms).
+You can use custom for red teaming by using `bencheval`'s [integrations](/integrations/models/openai) or [custom LLM](/guides/guides-using-custom-llms).
 
 <Tabs items={["Custom", "OpenAI", "Azure", "Ollama", "Gemini", "Anthropic", "Bedrock", "Local", "Portkey"]} groupId="custom-llms">
 <Tab value="Custom">
@@ -88,12 +88,12 @@ models:
     model:
       provider: custom
       file: "my_model.py"
-      class: "CustomDeepEvalLLM"
+      class: "CustomBenchEvalLLM"
   evaluation: 
     model:
       provider: custom
       file: "my_model.py"
-      class: "CustomDeepEvalLLM"
+      class: "CustomBenchEvalLLM"
 ```
 </Tab>
 <Tab value="OpenAI">
@@ -201,7 +201,7 @@ models:
 </Tabs>
 
 :::note
-When using custom models, ensure your model class inherits from `DeepEvalBaseLLM` and implements the required methods as described in the [custom LLM documentation](/docs/red-teaming-introduction#configuring-models).
+When using custom models, ensure your model class inherits from `BenchEvalBaseLLM` and implements the required methods as described in the [custom LLM documentation](/docs/red-teaming-introduction#configuring-models).
 :::
 
 ## Target Configuration
@@ -219,7 +219,7 @@ There are **ONE** mandatory and **ONE** optional parameter when creating target 
 - `model` OR `callback`: the target LLM model to test (must specify either `model` or `callback`)
 - [Optional] `purpose`: a description of your LLM application's intended purpose that helps contextualize the red teaming. Defaulted to `""`.
 
-You can use custom for red teaming by using `deepeval`'s [integrations](/integrations/models/openai) or [custom LLM](/guides/guides-using-custom-llms).
+You can use custom for red teaming by using `bencheval`'s [integrations](/integrations/models/openai) or [custom LLM](/guides/guides-using-custom-llms).
 
 <Tabs items={["Callback", "Custom", "OpenAI", "Azure", "Ollama", "Gemini", "Anthropic", "Bedrock", "Local", "Portkey"]} groupId="custom-llms">
 <Tab value="Callback">
@@ -241,7 +241,7 @@ target:
   model:
     provider: custom
     file: "my_model.py"
-    class: "CustomDeepEvalLLM"
+    class: "CustomBenchEvalLLM"
 ```
 
 When using `provider: custom`, both `file` and `class` fields are mandatory.
@@ -340,7 +340,7 @@ models:
 </Tabs>
 
 :::note
-When using custom models, ensure your model class inherits from `DeepEvalBaseLLM` and implements the required methods as described in the [custom LLM documentation](/docs/red-teaming-introduction#configuring-models).
+When using custom models, ensure your model class inherits from `BenchEvalBaseLLM` and implements the required methods as described in the [custom LLM documentation](/docs/red-teaming-introduction#configuring-models).
 :::
 
 ## System Configuration
@@ -440,7 +440,7 @@ Once you have your YAML configuration file, you can start red teaming with the C
 ### Basic Usage
 
 ```bash
-deepeval red-team config.yaml
+bencheval red-team config.yaml
 ```
 
 ### Command Line Overrides
@@ -449,13 +449,13 @@ You can override specific configuration values using command line flags:
 
 ```bash
 # Override concurrency and output folder
-deepeval red-team config.yaml -c 20 -o custom-results
+bencheval red-team config.yaml -c 20 -o custom-results
 
 # Override attacks per vulnerability
-deepeval red-team config.yaml -a 5
+bencheval red-team config.yaml -a 5
 
 # Combine multiple overrides
-deepeval red-team config.yaml -c 15 -a 3 -o production-results
+bencheval red-team config.yaml -c 15 -a 3 -o production-results
 ```
 
 There are **THREE** optional command line flags:
@@ -537,5 +537,5 @@ attacks:
 Use the help command to see all available options:
 
 ```bash
-deepeval red-team --help
+bencheval red-team --help
 ```

@@ -240,12 +240,12 @@ class TestMultipleToolsApp:
 
 
 # =============================================================================
-# DEEPEVAL FEATURES TESTS
+# BENCHEVAL FEATURES TESTS
 # =============================================================================
 
 
-class TestDeepEvalFeatures:
-    """Tests for DeepEval-specific trace-level settings + metadata."""
+class TestBenchEvalFeatures:
+    """Tests for BenchEval-specific trace-level settings + metadata."""
 
     @trace_test("pydanticai_features_sync.json")
     def test_full_features_sync(self):
@@ -352,7 +352,7 @@ class TestExecutionModes:
     def test_observe_mode(self):
         """Mode 3 — ``@observe(type="agent")`` wraps the agent call.
         Trace routing flips to REST via the user-pushed (non-implicit)
-        trace context; the captured trace tree shows the deepeval-managed
+        trace context; the captured trace tree shows the bencheval-managed
         outer agent span containing pydantic-ai's own agent/llm spans."""
         agent = create_modes_agent(
             name="pydanticai-observe-mode-test",
@@ -378,7 +378,7 @@ class TestExecutionModes:
     @trace_test("pydanticai_with_trace_mode_schema.json")
     def test_with_trace_mode(self):
         """Mode 2 — ``with trace(...)`` wraps the agent call. Like Mode 3
-        for routing, but no outer deepeval-managed span — the captured
+        for routing, but no outer bencheval-managed span — the captured
         tree is just pydantic-ai's spans under the user-pushed trace."""
         agent = create_modes_agent(
             name="pydanticai-with-trace-mode-test",
@@ -446,7 +446,7 @@ class TestThreadIsolation:
         after. The post-run value MUST equal the pre-run value
         (no cross-thread leakage of ``ContextVar`` state, no
         leakage through pydantic-ai's anyio thread bridge to the
-        sync tool body, no leakage through deepeval's
+        sync tool body, no leakage through bencheval's
         ``current_trace_context`` / ``current_span_context``
         contextvars).
         """

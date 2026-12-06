@@ -4,7 +4,7 @@ import warnings
 
 import pytest
 
-from deepeval.models import (
+from bencheval.models import (
     CartesiaSTTModel,
     CartesiaTTSModel,
     DeepgramSTTModel,
@@ -12,27 +12,27 @@ from deepeval.models import (
     ElevenLabsSTTModel,
     ElevenLabsTTSModel,
 )
-from deepeval.models.speech import (
+from bencheval.models.speech import (
     SpeechHTTPError,
     dump_request,
     parse_response,
 )
-from deepeval.models.stt.assemblyai.schema import (
+from bencheval.models.stt.assemblyai.schema import (
     AssemblyAITranscriptRequest,
     AssemblyAITranscriptResponse,
     AssemblyAIUploadResponse,
 )
-from deepeval.models.stt.cartesia.schema import CartesiaSTTResponse
-from deepeval.models.stt.deepgram.schema import (
+from bencheval.models.stt.cartesia.schema import CartesiaSTTResponse
+from bencheval.models.stt.deepgram.schema import (
     DeepgramListenParams,
     DeepgramListenResponse,
 )
-from deepeval.models.stt.elevenlabs.schema import ElevenLabsSTTResponse
-from deepeval.models.tts.cartesia.schema import (
+from bencheval.models.stt.elevenlabs.schema import ElevenLabsSTTResponse
+from bencheval.models.tts.cartesia.schema import (
     CartesiaOutputFormat,
     CartesiaTTSRequest,
 )
-from deepeval.models.tts.elevenlabs.schema import ElevenLabsTTSRequest
+from bencheval.models.tts.elevenlabs.schema import ElevenLabsTTSRequest
 from tests.test_core.test_models.speech_stubs import FakeTransport, wav_audio
 
 
@@ -63,7 +63,7 @@ def test_a_set_optional_field_is_kept():
 
 
 def test_unknown_fields_survive_so_new_provider_params_are_reachable():
-    # This is what makes generation_kwargs useful before deepeval has a field
+    # This is what makes generation_kwargs useful before bencheval has a field
     # for a newly shipped provider parameter.
     dumped = dump_request(
         ElevenLabsTTSRequest(
@@ -178,7 +178,7 @@ def test_transcript_tells_silence_apart_from_a_missing_field(
     schema, silent, absent
 ):
     # Silence is a legitimate answer and comes back as an empty string. `None`
-    # means the field deepeval reads was not in the response at all, which is
+    # means the field bencheval reads was not in the response at all, which is
     # what a changed response format would look like.
     assert schema.model_validate(silent).transcript() == ""
     assert schema.model_validate(absent).transcript() is None

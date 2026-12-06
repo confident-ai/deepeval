@@ -12,17 +12,17 @@ import asyncio
 
 import pytest
 
-from deepeval.metrics import ConversationCompletenessMetric
-from deepeval.metrics.conversation_completeness.schema import (
+from bencheval.metrics import ConversationCompletenessMetric
+from bencheval.metrics.conversation_completeness.schema import (
     ConversationCompletenessVerdict,
     UserIntentions,
 )
-from deepeval.models.base_model import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.models.base_model import BenchEvalBaseLLM
+from bencheval.test_case import ConversationalTestCase, Turn
 
 
-class _StubLLM(DeepEvalBaseLLM):
-    """Minimal DeepEvalBaseLLM that never calls out to a provider."""
+class _StubLLM(BenchEvalBaseLLM):
+    """Minimal BenchEvalBaseLLM that never calls out to a provider."""
 
     def load_model(self, *args, **kwargs):
         return None

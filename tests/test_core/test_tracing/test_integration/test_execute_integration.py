@@ -1,25 +1,25 @@
 import asyncio
 import pytest
 
-from deepeval.contextvars import (
+from bencheval.contextvars import (
     get_current_golden,
 )
-from deepeval.dataset.golden import Golden
-from deepeval.evaluate.execute import (
+from bencheval.dataset.golden import Golden
+from bencheval.evaluate.execute import (
     a_execute_agentic_test_cases_from_loop,
     execute_agentic_test_cases_from_loop,
 )
-from deepeval.tracing.context import update_current_span, update_current_trace
-from deepeval.tracing.tracing import Observer, trace_manager
-from deepeval.test_case.llm_test_case import LLMTestCase
-from deepeval.evaluate.configs import (
+from bencheval.tracing.context import update_current_span, update_current_trace
+from bencheval.tracing.tracing import Observer, trace_manager
+from bencheval.test_case.llm_test_case import LLMTestCase
+from bencheval.evaluate.configs import (
     AsyncConfig,
     DisplayConfig,
     CacheConfig,
     ErrorConfig,
 )
-from deepeval.evaluate import execute as exec_mod
-from deepeval.evaluate.execute import loop as _loop_mod
+from bencheval.evaluate import execute as exec_mod
+from bencheval.evaluate.execute import loop as _loop_mod
 from tests.test_core.test_tracing.conftest import get_active_trace_and_span
 
 
@@ -45,7 +45,7 @@ def _silence_confident_trace(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _reset_eval_state():
-    from deepeval.tracing.types import EvalSession
+    from bencheval.tracing.types import EvalSession
 
     yield
     trace_manager.eval_session = EvalSession()

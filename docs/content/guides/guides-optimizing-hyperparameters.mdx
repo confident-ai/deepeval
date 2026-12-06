@@ -9,7 +9,7 @@ languages: [python]
 Apart from catching regressions and sanity checking your LLM applications, LLM evaluation and testing plays an pivotal role in picking the best hyperparameters for your LLM application.
 
 :::info
-In `deepeval`, hyperparameters refer to independent variables that affect the final `actual_output` of your LLM application, which includes the LLM used, the prompt template, temperature, etc.
+In `bencheval`, hyperparameters refer to independent variables that affect the final `actual_output` of your LLM application, which includes the LLM used, the prompt template, temperature, etc.
 :::
 
 ## Which Hyperparameters Should I Iterate On?
@@ -25,7 +25,7 @@ Here are typically the hyperparameters you should iterate on:
 - **reranking model**: the model used to rerank the retrieved nodes in your `retrieval_context` in a RAG pipeline.
 
 :::tip
-In the previous guide on [RAG Evaluation](/guides/guides-rag-evaluation), you already saw how `deepeval`'s RAG metrics can help iterate on many of the hyperparameters used within a RAG pipeline.
+In the previous guide on [RAG Evaluation](/guides/guides-rag-evaluation), you already saw how `bencheval`'s RAG metrics can help iterate on many of the hyperparameters used within a RAG pipeline.
 :::
 
 ## Finding The Best Hyperparameter Combination
@@ -43,7 +43,7 @@ Let's walkthrough a quick example hypothetical example showing how to find the b
 
 ```python
 from typing import List
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 # Hypothetical helper function to construct LLMTestCases
 def construct_test_cases(model: str, prompt_template: str) : List[LLMTestCase]:
@@ -68,7 +68,7 @@ def construct_test_cases(model: str, prompt_template: str) : List[LLMTestCase]:
 Each `evaluate()` call saves a test run with its hyperparameters attached. Switch to the SQLite [local backend](/docs/evaluation-local-backend-storage) if you want to query scores by model or prompt template across every combination:
 
 ```bash
-deepeval set-local-store sqlite
+bencheval set-local-store sqlite
 ```
 
 :::
@@ -76,8 +76,8 @@ deepeval set-local-store sqlite
 Then, define the `AnswerRelevancyMetric` and use this helper function to construct `LLMTestCase`s:
 
 ```python
-from deepeval import evaluate
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 # Define metric(s)
@@ -109,11 +109,11 @@ Define your test function and log hyperparameters in your test file:
 
 ```python title="test_file.py"
 import pytest
-import deepeval
+import bencheval
 
-from deepeval import assert_test
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 
 test_cases = [...]
 
@@ -128,7 +128,7 @@ def test_customer_chatbot(test_case: LLMTestCase):
 
 
 # You should aim to make these values dynamic
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {
         "model": "gpt-4",
@@ -138,10 +138,10 @@ def hyperparameters():
     }
 ```
 
-Lastly, run `deepeval test run`:
+Lastly, run `bencheval test run`:
 
 ```bash
-deepeval test run test_file.py
+bencheval test run test_file.py
 ```
 
 In the next guide, we'll show you to build your own custom LLM evaluation metrics in case you want more control over evaluation when picking for hyperparameters.

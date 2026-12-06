@@ -1,5 +1,5 @@
 export {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ContentTokenLogProbs,
   type ExtraGenerationParams,
   type GenerationResult,
@@ -23,7 +23,7 @@ export {
 // Shared base for every OpenAI-Chat-Completions-compatible provider/gateway.
 // Exported so advanced users can target any OpenAI-compatible endpoint directly.
 export {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 

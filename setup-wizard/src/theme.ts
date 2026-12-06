@@ -8,7 +8,7 @@ import pc from "picocolors";
 /** Landing `--brand-violet: #760eff`. */
 const BRAND_RGB = [118, 14, 255] as const;
 
-/** DeepEval progress percentage `#00e5ff`. */
+/** BenchEval progress percentage `#00e5ff`. */
 const ACCENT_RGB = [0, 229, 255] as const;
 
 const rgb =
@@ -33,7 +33,7 @@ export const alert = rgb(255, 65, 1);
 /** Landing dark-theme `--text-secondary: #a9afba`, for supporting detail. */
 export const muted = rgb(169, 175, 186);
 
-/** pyfiglet `big_money-ne` "Confident AI", the DeepEval `deepeval login` banner. */
+/** pyfiglet `big_money-ne` "Confident AI", the BenchEval `bencheval login` banner. */
 const WORDMARK_FULL = [
   "  /$$$$$$                       /$$$$$$  /$$       /$$                       /$$            /$$$$$$  /$$$$$$",
   " /$$__  $$                     /$$__  $$|__/      | $$                      | $$           /$$__  $$|_  $$_/",
@@ -70,10 +70,10 @@ const WORDMARK_MARK = [
 ] as const;
 
 /**
- * Same font, "DeepEval", for a run that declines Confident AI. The descender of
+ * Same font, "BenchEval", for a run that declines Confident AI. The descender of
  * its `p` costs three more rows than the Confident AI lockup.
  */
-const DEEPEVAL_WORDMARK = [
+const BENCHEVAL_WORDMARK = [
   " /$$$$$$$                                /$$$$$$$$                  /$$",
   "| $$__  $$                              | $$_____/                 | $$",
   "| $$  \\ $$  /$$$$$$   /$$$$$$   /$$$$$$ | $$    /$$    /$$ /$$$$$$ | $$",
@@ -99,8 +99,8 @@ const CONFIDENT_TIERS: readonly WordmarkTier[] = [
   { columns: 18, rows: WORDMARK_MARK },
 ];
 
-const DEEPEVAL_TIERS: readonly WordmarkTier[] = [
-  { columns: 71, rows: DEEPEVAL_WORDMARK },
+const BENCHEVAL_TIERS: readonly WordmarkTier[] = [
+  { columns: 71, rows: BENCHEVAL_WORDMARK },
 ];
 
 export type WizardStepInfo = { title: string; short: string };
@@ -144,16 +144,16 @@ export const stepHeading = (
   return `${accent(`Step ${current}/${Object.keys(steps).length}`)}  ${title}`;
 };
 
-/** DeepEval `render_login_message`, minus its login-specific wording. */
+/** BenchEval `render_login_message`, minus its login-specific wording. */
 export const welcomeMessage = (useConfidentAi = true): string =>
   useConfidentAi
     ? `🥳 Welcome to ${brand("Confident AI")}, the evals cloud platform 🏡❤️`
-    : `🥳 Welcome to ${accent("DeepEval")} evaluation setup`;
+    : `🥳 Welcome to ${accent("BenchEval")} evaluation setup`;
 
 /**
- * The `deepeval login` banner, stepped down to fit the terminal width, naming
+ * The `bencheval login` banner, stepped down to fit the terminal width, naming
  * whichever product the run is actually setting up. Violet stays with the
- * Confident AI lockup, so DeepEval's takes the accent.
+ * Confident AI lockup, so BenchEval's takes the accent.
  */
 export const banner = (
   columns: number = process.stdout.columns ?? 80,
@@ -161,7 +161,7 @@ export const banner = (
 ): string => {
   const [tiers, paint, plainMark] = useConfidentAi
     ? ([CONFIDENT_TIERS, brand, "CONFIDENT AI"] as const)
-    : ([DEEPEVAL_TIERS, accent, "DEEPEVAL"] as const);
+    : ([BENCHEVAL_TIERS, accent, "BENCHEVAL"] as const);
   const tier = tiers.find((candidate) => columns >= candidate.columns);
   return [
     welcomeMessage(useConfidentAi),

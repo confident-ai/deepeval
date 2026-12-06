@@ -1,6 +1,6 @@
 // Batched System One for `evaluate()`: every metric Jev judges on a test case,
 // asked in as few requests as the token budget allows. Mirrors Python's
-// `deepeval.metrics.utils.system_one_batch`.
+// `bencheval.metrics.utils.system_one_batch`.
 //
 // Under `system_one` a metric's own `measure` sends one request per metric
 // (`runSystemOneEval`), re-sending the same test case each time. Jev evaluates
@@ -249,7 +249,7 @@ function splitCost(cost: number | null, weights: number[]): (number | null)[] {
 async function decide(request: JevRequest) {
   // The runner sends the whole test case, the largest state any metric
   // builds, so it checks the budget itself rather than relying on the model
-  // to (a custom `DeepEvalBaseSystemOneModel` may not).
+  // to (a custom `BenchEvalBaseSystemOneModel` may not).
   checkContextBudget(request.state, request.questions);
   return request.model.decide(request.state, request.questions);
 }

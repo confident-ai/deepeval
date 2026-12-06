@@ -8,16 +8,16 @@ from typing import Dict, Iterable, List, Mapping, Tuple
 from typer.testing import CliRunner
 from dataclasses import dataclass
 
-import deepeval.cli.generate.command as generate_cli
-from deepeval.cli.main import app as cli_app
-from deepeval.cli.utils import (
+import bencheval.cli.generate.command as generate_cli
+from bencheval.cli.main import app as cli_app
+from bencheval.cli.utils import (
     USE_EMBED_KEYS,
     USE_LLM_KEYS,
     USE_STT_KEYS,
     USE_TTS_KEYS,
 )
-from deepeval.config.settings import Settings, reset_settings  # noqa: E402
-from deepeval.config.utils import parse_bool
+from bencheval.config.settings import Settings, reset_settings  # noqa: E402
+from bencheval.config.utils import parse_bool
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 # Box drawing block used by rich panels (┌─┐│└─┘ etc.)
@@ -33,9 +33,9 @@ def _normalize_cli_output(text: str) -> str:
 
 def _read_hidden_store_json(hidden_store_dir: Path) -> Dict[str, object]:
     """
-    The cli_app writes the legacy key/value store to: <cwd>/.deepeval/.deepeval
+    The cli_app writes the legacy key/value store to: <cwd>/.bencheval/.bencheval
     """
-    store_file = hidden_store_dir / ".deepeval"
+    store_file = hidden_store_dir / ".bencheval"
     if not store_file.exists():
         return {}
 
@@ -83,12 +83,12 @@ def _assert_use_flags_exclusive_store(
         if use_key == selected_key:
             assert (
                 stored_value == "YES"
-            ), f"Expected {use_key}=YES in .deepeval store, got {stored_value!r}"
+            ), f"Expected {use_key}=YES in .bencheval store, got {stored_value!r}"
         else:
             # Non-target flags are unset (removed from the store), not
             # written as explicit "NO". A missing flag reads as off.
             assert stored_value is None, (
-                f"Expected {use_key} to be absent from .deepeval store, "
+                f"Expected {use_key} to be absent from .bencheval store, "
                 f"got {stored_value!r}"
             )
 
@@ -228,7 +228,7 @@ def test_settings_list_filters_and_masks_secrets(
     assert env.get("ANTHROPIC_API_KEY") == "sk-test"
 
     # Secrets should never be persisted into the legacy JSON store.
-    store_path = hidden_store_dir / ".deepeval"
+    store_path = hidden_store_dir / ".bencheval"
     store = _read_hidden_store_json(store_path)
     assert "ANTHROPIC_API_KEY" not in store
 
@@ -505,7 +505,7 @@ def test_set_unset_llm_provider_roundtrip(
     for k, v in case.expected_store.items():
         assert (
             store.get(k) == v
-        ), f"Expected {k}={v!r} in .deepeval store, got {store.get(k)!r}"
+        ), f"Expected {k}={v!r} in .bencheval store, got {store.get(k)!r}"
 
     # unset
     result2 = runner.invoke(cli_app, [case.unset_cmd, "--save", save])
@@ -620,7 +620,7 @@ def test_set_unset_embedding_provider_roundtrip(
     for k, v in case.expected_store.items():
         assert (
             store.get(k) == v
-        ), f"Expected {k}={v!r} in .deepeval store, got {store.get(k)!r}"
+        ), f"Expected {k}={v!r} in .bencheval store, got {store.get(k)!r}"
 
     # unset
     result2 = runner.invoke(cli_app, [case.unset_cmd, "--save", save])
@@ -651,16 +651,16 @@ SPEECH_PROVIDER_CASES: List[_ProviderCase] = [
         unset_cmd="unset-tts",
         use_key="USE_DEEPGRAM_TTS",
         set_flags=("deepgram", "--model", "aura-2-thalia-en"),
-        expected_env={"DEEPEVAL_TTS_MODEL": "aura-2-thalia-en"},
-        expected_store={"DEEPEVAL_TTS_MODEL": "aura-2-thalia-en"},
+        expected_env={"BENCHEVAL_TTS_MODEL": "aura-2-thalia-en"},
+        expected_store={"BENCHEVAL_TTS_MODEL": "aura-2-thalia-en"},
     ),
     _ProviderCase(
         set_cmd="set-stt",
         unset_cmd="unset-stt",
         use_key="USE_ASSEMBLYAI_STT",
         set_flags=("assemblyai", "--model", "universal-3-5-pro"),
-        expected_env={"DEEPEVAL_STT_MODEL": "universal-3-5-pro"},
-        expected_store={"DEEPEVAL_STT_MODEL": "universal-3-5-pro"},
+        expected_env={"BENCHEVAL_STT_MODEL": "universal-3-5-pro"},
+        expected_store={"BENCHEVAL_STT_MODEL": "universal-3-5-pro"},
     ),
 ]
 
@@ -729,7 +729,7 @@ def test_speech_and_llm_selections_do_not_clear_each_other(
     for key in ("USE_DEEPGRAM_STT", "USE_ELEVENLABS_TTS", "USE_OPENAI_MODEL"):
         assert store.get(key) == "YES", store
         assert parse_bool(env.get(key)), env
-    assert store.get("DEEPEVAL_STT_MODEL") == "nova-3"
+    assert store.get("BENCHEVAL_STT_MODEL") == "nova-3"
 
     # And unsetting one speech family leaves the other one alone.
     result = runner.invoke(cli_app, ["unset-stt", "--save", save])
@@ -876,7 +876,7 @@ def test_settings_set_writes_to_dotenv_even_if_value_already_in_json_store(
     hidden_store_dir: Path,
 ) -> None:
     # Seed the legacy JSON store with a setting not written to dotenv
-    store_path = hidden_store_dir / ".deepeval"
+    store_path = hidden_store_dir / ".bencheval"
     store_path.write_text(json.dumps({"TEMPERATURE": "0.5"}), encoding="utf-8")
 
     # Settings is a singleton and is already created by autouse fixtures,
@@ -1097,7 +1097,7 @@ def test_generate_cli_dispatches_by_method_and_variation(
     )
     single_turn_goldens_file = tmp_path / "single_goldens.json"
     single_turn_goldens_file.write_text(
-        json.dumps([{"input": "What is DeepEval?", "context": ["docs"]}]),
+        json.dumps([{"input": "What is BenchEval?", "context": ["docs"]}]),
         encoding="utf-8",
     )
     multi_turn_goldens_file = tmp_path / "multi_goldens.json"

@@ -1,9 +1,9 @@
 from pydantic import SecretStr
 
-import deepeval.models.embedding_models.azure_embedding_model as azure_mod
+import bencheval.models.embedding_models.azure_embedding_model as azure_mod
 
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.embedding_models.azure_embedding_model import (
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.embedding_models.azure_embedding_model import (
     AzureOpenAIEmbeddingModel,
 )
 from tests.test_core.stubs import _RecordingClient
@@ -168,7 +168,7 @@ def test_azure_embedding_model_accepts_legacy_api_key_keyword_and_uses_it(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 

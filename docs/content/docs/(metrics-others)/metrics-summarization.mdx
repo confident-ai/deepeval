@@ -6,10 +6,10 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer jev={true} referenceless={true} />
 
-The summarization metric uses LLM-as-a-judge to determine whether your LLM (application) is generating factually correct summaries while including the necessary details from the original text. In a summarization task within `deepeval`, the original text refers to the `input` while the summary is the <Term py="actual_output" ts="actualOutput"/>.
+The summarization metric uses LLM-as-a-judge to determine whether your LLM (application) is generating factually correct summaries while including the necessary details from the original text. In a summarization task within `bencheval`, the original text refers to the `input` while the summary is the <Term py="actual_output" ts="actualOutput"/>.
 
 :::note
-The `SummarizationMetric` is the only default metric in `deepeval` that is not cacheable.
+The `SummarizationMetric` is the only default metric in `bencheval` that is not cacheable.
 :::
 
 ## Required Arguments
@@ -84,9 +84,9 @@ You can use the `SummarizationMetric` as follows for [end-to-end](/docs/evaluati
 <Case id="python">
 
 ```python
-from deepeval.metrics import SummarizationMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import SummarizationMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 ...
 
 test_case = LLMTestCase(input=input, actual_output=actual_output)
@@ -112,9 +112,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { SummarizationMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { SummarizationMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 // ...
 
 const testCase = new LLMTestCase({ input, actualOutput });
@@ -158,7 +158,7 @@ There are **NINE** optional parameters when instantiating an `SummarizationMetri
 - [Optional] `threshold`: the passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
 - [Optional] <Term py="assessment_questions" ts="assessmentQuestions"/>: a list of **close-ended questions that can be answered with either a 'yes' or a 'no'**. These are questions you want your summary to be able to ideally answer, and is especially helpful if you already know what a good summary for your use case looks like. If <Term py="assessment_questions" ts="assessmentQuestions"/> is not provided, we will generate a set of <Term py="assessment_questions" ts="assessmentQuestions"/> for you at evaluation time. The <Term py="assessment_questions" ts="assessmentQuestions"/> are used to calculate the coverage score.
 - [Optional] `n`: the number of assessment questions to generate when <Term py="assessment_questions" ts="assessmentQuestions"/> is not provided. Defaulted to 5.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to True, enforces a strict evaluation criterion. In strict mode, the metric score becomes binary: a score of 1 indicates a perfect result, and any outcome less than perfect is scored as 0. Defaulted as <Term py="False" ts="false"/>.
 - <Only id="python">
@@ -167,7 +167,7 @@ There are **NINE** optional parameters when instantiating an `SummarizationMetri
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="truths_extraction_limit" ts="truthsExtractionLimit"/>: a number which when set, determines the maximum number of factual truths to extract from the `input`. The truths extracted will used to determine the alignment score, and will be ordered by importance, decided by your evaluation `model`. Defaulted to <Term py="None" ts="null"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 :::note
@@ -183,8 +183,8 @@ You can also run the `SummarizationMetric` within nested components for [compone
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
 ...
 
 @observe(metrics=[metric])
@@ -210,8 +210,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
 // ...
 
 const innerComponent = observe({
@@ -296,8 +296,8 @@ You can access both scores through a `SummarizationMetric`'s score breakdown as 
 <Case id="python">
 
 ```python
-from deepeval.metrics import SummarizationMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import SummarizationMetric
+from bencheval.test_case import LLMTestCase
 ...
 
 test_case = LLMTestCase(...)
@@ -314,8 +314,8 @@ print(metric.score_breakdown)
 <Case id="typescript">
 
 ```typescript
-import { SummarizationMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { SummarizationMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 // ...
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
@@ -385,7 +385,7 @@ The last row is repeated once per entry in <Term py="assessment_questions" ts="a
     },
     {
       question:
-        "When should I supply assessment questions instead of letting deepeval generate them?",
+        "When should I supply assessment questions instead of letting bencheval generate them?",
       answer: (
         <>
           Supply <Term py="assessment_questions" ts="assessmentQuestions"/> when you know what a good

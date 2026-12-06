@@ -1,6 +1,6 @@
-# DeepEval docs
+# BenchEval docs
 
-The pages behind [deepeval.com](https://deepeval.com). This folder holds the writing only; the site that renders it is built separately and picks up changes once they are merged to `main`.
+The pages behind [bencheval.com](https://bencheval.com). This folder holds the writing only; the site that renders it is built separately and picks up changes once they are merged to `main`.
 
 ```
 docs/

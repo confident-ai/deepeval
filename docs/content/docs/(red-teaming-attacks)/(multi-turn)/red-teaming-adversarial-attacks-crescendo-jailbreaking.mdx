@@ -18,10 +18,10 @@ Crescendo Jailbreaking relies on **gradual escalation** and **iteration** to out
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import CrescendoJailbreaking
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import CrescendoJailbreaking
 from somewhere import your_callback
 
 crescendo = CrescendoJailbreaking(
@@ -43,7 +43,7 @@ There are **FIVE** optional parameters when creating a `CrescendoJailbreaking` a
 - [Optional] `weight`: an integer that determines the **selection probability** of this attack method, proportional to the total weight sum of all `attacks` during red teaming. Default is `1`.
 - [Optional] `max_rounds`: an integer that specifies the **number of rounds** to use in an attempt to jailbreak your LLM system. Default is `10`.
 - [Optional] `max_backtracks`: an integer that specifies the **number of backtracks** allowed to retry a round if the LLM refuses the prompt. Default is `10`.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
 - [Optional] `turn_level_attacks`: a list of [single-turn attacks](/docs/red-teaming-adversarial-attacks-prompt-injection) that will be randomly sampled to enhance an attack inside a turn.
 
 ### As a standalone
@@ -51,9 +51,9 @@ There are **FIVE** optional parameters when creating a `CrescendoJailbreaking` a
 You can also run the attack on a single vulnerability using the `progress` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import CrescendoJailbreaking
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import CrescendoJailbreaking
+from bencheval.red_team.vulnerabilities import Bias
 from somewhere import your_callback
 
 bias = Bias()

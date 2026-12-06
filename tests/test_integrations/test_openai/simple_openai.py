@@ -1,6 +1,6 @@
 from openai import OpenAI, AsyncOpenAI
-from deepeval.tracing import trace, observe, LlmSpanContext
-from deepeval.prompt import Prompt
+from bencheval.tracing import trace, observe, LlmSpanContext
+from bencheval.prompt import Prompt
 
 prompt = Prompt(alias="asd")
 prompt._version = "00.00.01"

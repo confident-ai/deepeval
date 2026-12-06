@@ -135,7 +135,7 @@ export {
   type MultiTurnMCPUseMetricOptions,
   type MCPTaskCompletionTemplateOverride,
 } from "@/metrics/mcp";
-export { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
+export { BenchEvalError, MissingTestCaseParamsError } from "@/errors";
 export {
   AnswerRelevancyMetric,
   type AnswerRelevancyMetricOptions,

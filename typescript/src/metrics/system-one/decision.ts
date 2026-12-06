@@ -21,7 +21,7 @@ import {
   usesSystemOne,
   type EvalModeName,
 } from "@/config/eval-mode";
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import { SystemOneContextLimitError } from "@/models/system-one/limits";
 import {
@@ -67,10 +67,10 @@ export function systemOneActive(
   if (!usesSystemOne(mode)) return false;
   if (metric._systemOneDisabled) return false;
   if (!metric.systemOneModel) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `${EVAL_MODE_ENV_VAR}=${mode} routes decisions to a System One model, ` +
         `but ${metric.name} has none configured. Set TYPESAFE_API_KEY or ` +
-        `switch back with \`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+        `switch back with \`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
     );
   }
   return true;
@@ -136,7 +136,7 @@ function statusOf(err: any): number | undefined {
  * key) rather than from a bug. Programming errors always propagate.
  */
 function isSystemOneError(err: unknown): boolean {
-  if (err instanceof DeepEvalError) return true;
+  if (err instanceof BenchEvalError) return true;
   if (!(err instanceof Error)) return false;
   const e = err as any;
   if (statusOf(e) !== undefined) return true;
@@ -177,12 +177,12 @@ function describeFailure(err: unknown): string {
 export function contextLimitError(
   metric: BaseMetricCore,
   err: SystemOneContextLimitError,
-): DeepEvalError {
-  return new DeepEvalError(
+): BenchEvalError {
+  return new BenchEvalError(
     `${metric.name} could not run on System One: ${err.message} This test ` +
       `case is too large for Jev to judge in one request. Switch this metric ` +
       `back to the LLM with \`evalMode: "${EvalMode.LLM}"\` or ` +
-      `\`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+      `\`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
   );
 }
 
@@ -258,7 +258,7 @@ async function askOne<A extends { confidence: number }>(
   recordConfidence(metric, result.answers);
   const answer = result.answers.verdict;
   if (!answer) {
-    throw new DeepEvalError("System One model returned no answer for verdict.");
+    throw new BenchEvalError("System One model returned no answer for verdict.");
   }
   return answer;
 }

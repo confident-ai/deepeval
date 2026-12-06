@@ -2,9 +2,9 @@ from array import array
 
 import pytest
 
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.output import _concat_wav_turns, save_conversation_audio
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.output import _concat_wav_turns, save_conversation_audio
 
 
 def test_concat_wav_turns_normalizes_formats_and_skips_missing_audio():
@@ -71,7 +71,7 @@ def test_save_conversation_audio_resamples_at_target_sample_times(
         test_case, output_dir=str(tmp_path), run_label="test"
     )
 
-    combined = (tmp_path / "test" / "deepeval-conversation.wav").read_bytes()
+    combined = (tmp_path / "test" / "bencheval-conversation.wav").read_bytes()
     pcm, rate, channels = audio_utils.wav_bytes_to_pcm16(combined)
     assert (rate, channels) == (target_rate, 1)
     assert array("h", pcm).tolist() == [0, *expected]

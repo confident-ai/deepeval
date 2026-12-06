@@ -8,13 +8,13 @@ download, or API key required.
 
 import pytest
 
-from deepeval.scorer.scorer import Scorer
-from deepeval.benchmarks.schema import MultipleChoiceSchemaLower
-from deepeval.benchmarks.drop.template import DROPTemplate
-from deepeval.benchmarks.drop.drop import DELIMITER
-from deepeval.benchmarks.big_bench_hard.big_bench_hard import BigBenchHard
-from deepeval.benchmarks.tasks import BigBenchHardTask
-from deepeval.dataset import Golden
+from bencheval.scorer.scorer import Scorer
+from bencheval.benchmarks.schema import MultipleChoiceSchemaLower
+from bencheval.benchmarks.drop.template import DROPTemplate
+from bencheval.benchmarks.drop.drop import DELIMITER
+from bencheval.benchmarks.big_bench_hard.big_bench_hard import BigBenchHard
+from bencheval.benchmarks.tasks import BigBenchHardTask
+from bencheval.dataset import Golden
 
 # --------------------------------------------------------------------------- #
 # MathQA: the answer schema must be able to represent option "e"

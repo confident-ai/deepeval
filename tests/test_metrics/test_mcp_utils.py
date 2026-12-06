@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from deepeval.metrics.mcp.utils import turn_mcp_interaction_text
-from deepeval.test_case import MCPToolCall
+from bencheval.metrics.mcp.utils import turn_mcp_interaction_text
+from bencheval.test_case import MCPToolCall
 
 
 def _turn_with_result(result):

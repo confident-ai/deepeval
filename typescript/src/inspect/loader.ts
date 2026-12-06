@@ -3,7 +3,7 @@
 // `parentUuid`.
 //
 // A source is either a `test_run_*.json` file or a SQLite store addressed as
-// `<path>/deepeval.db#<run_id>` (`#<run_id>` optional: latest run). Both
+// `<path>/bencheval.db#<run_id>` (`#<run_id>` optional: latest run). Both
 // resolve to the same run object, so everything below `readPayload` is shared.
 
 import * as fs from "fs";
@@ -11,8 +11,8 @@ import * as path from "path";
 import {
   HIDDEN_DIR,
   LATEST_TEST_RUN_FILE,
-  DEEPEVAL_LOCAL_STORE,
-  DEEPEVAL_RESULTS_FOLDER,
+  BENCHEVAL_LOCAL_STORE,
+  BENCHEVAL_RESULTS_FOLDER,
 } from "@/constants";
 import {
   LOCAL_STORE_SQLITE,
@@ -65,11 +65,11 @@ export function findLatestTestRun(folder: string): string {
   return candidates[0]!.file;
 }
 
-/** Prefer `deepeval.db` in sqlite mode (read without the Node gate: the DB may
+/** Prefer `bencheval.db` in sqlite mode (read without the Node gate: the DB may
  *  have been written elsewhere) or when a run id was requested. */
 function sqliteModeRequested(): boolean {
   return (
-    normalizeLocalStoreMode(process.env[DEEPEVAL_LOCAL_STORE]) ===
+    normalizeLocalStoreMode(process.env[BENCHEVAL_LOCAL_STORE]) ===
     LOCAL_STORE_SQLITE
   );
 }
@@ -82,7 +82,7 @@ function dbSource(dbPath: string, runId?: number | null): string {
 
 /**
  * Latest run inside `folder`: the newest `test_run_*.json`, or the
- * `deepeval.db` inside it when sqlite mode is on, a run id was asked for, or
+ * `bencheval.db` inside it when sqlite mode is on, a run id was asked for, or
  * there are no JSON exports to fall back on.
  */
 function findLatestInFolder(folder: string, runId?: number | null): string {
@@ -125,7 +125,7 @@ export function resolveInspectTarget(
       : target;
   }
 
-  const folder = folderOption || process.env[DEEPEVAL_RESULTS_FOLDER];
+  const folder = folderOption || process.env[BENCHEVAL_RESULTS_FOLDER];
   if (folder && folder.trim() !== "") {
     return findLatestInFolder(folder.trim(), runId);
   }
@@ -146,7 +146,7 @@ export function resolveInspectTarget(
   throw new InspectLoadError(
     `No test run found. Expected ${path.join(HIDDEN_DIR, LATEST_TEST_RUN_FILE)} ` +
       "in the current directory. Run an evaluation first, pass a path " +
-      "explicitly, or set DEEPEVAL_RESULTS_FOLDER.",
+      "explicitly, or set BENCHEVAL_RESULTS_FOLDER.",
   );
 }
 
@@ -200,7 +200,7 @@ function readPayload(source: string): Json {
   }
 }
 
-/** Header label: `test_run_x` for files, `deepeval.db#3` for stored runs. */
+/** Header label: `test_run_x` for files, `bencheval.db#3` for stored runs. */
 export function runIdFromSource(source: string): string {
   const parsed = parseSource(source);
   if (parsed) {
@@ -287,8 +287,8 @@ export function loadTestRun(file: string): InspectTrace[] {
   if (traces.length === 0) {
     throw new NoTracesError(
       `Unable to inspect ${file}: this test run has no traces.\n` +
-        "See stored runs with `npx deepeval inspect --list`, or " +
-        "`npx deepeval inspect --help` for options.",
+        "See stored runs with `npx bencheval inspect --list`, or " +
+        "`npx bencheval inspect --help` for options.",
     );
   }
   return traces;

@@ -1,13 +1,13 @@
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     AudioClippingMetric,
     BackgroundNoiseMetric,
     LoudnessMetric,
     SilentReplyMetric,
     VolumeVarianceMetric,
 )
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 from tests.test_metrics.helpers import (
     agent_speech,
     clean_turns,

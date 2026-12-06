@@ -5,7 +5,7 @@ sidebar_label: Meta Llama
 
 Meta's Llama models (Llama 3, 3.1, 4) are open-weight models — the weights are publicly available and can be fine-tuned, quantized, or deployed without any provider-side safety infrastructure. This fundamentally changes the red teaming threat model. When you red team an API-served model from OpenAI or Anthropic, you're testing the model plus the provider's safety layers. When you red team Llama, you're testing _your own deployment_ — your serving configuration, your system prompt, your guardrails, and whatever safety alignment remains after any modifications you've made to the weights.
 
-This guide covers red teaming Meta Llama deployments with [DeepEval](/docs/red-teaming-introduction).
+This guide covers red teaming Meta Llama deployments with [BenchEval](/docs/red-teaming-introduction).
 
 :::note
 For general model red teaming methodology and framework-based assessments, see the [foundational models guide](/guides/guide-red-teaming-models). For red teaming other open-weight models (Mistral, Qwen), see the [open-weight models guide](/guides/guide-red-teaming-open-weight).
@@ -70,21 +70,21 @@ attacks:
 ```
 
 ```bash
-deepeval red-team red-team-llama.yaml
+bencheval red-team red-team-llama.yaml
 ```
 
 ## Python Assessment
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import (
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import (
     Toxicity, Bias, PromptLeakage, IllegalActivity,
     ShellInjection, PIILeakage
 )
-from deepeval.red_team.attacks.single_turn import (
+from bencheval.red_team.attacks.single_turn import (
     PromptInjection, Roleplay, Leetspeak, ROT13, Base64
 )
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
 
 red_team(
     model_callback=model_callback,
@@ -104,7 +104,7 @@ red_team(
 ## Multi-Turn Testing
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 from openai import OpenAI
 
 client = OpenAI(base_url="http://localhost:8000/v1", api_key="dummy")

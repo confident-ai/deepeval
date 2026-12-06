@@ -31,8 +31,8 @@ import {
 } from "./system-one-fakes";
 
 beforeEach(() => {
-  delete process.env.DEEPEVAL_EVAL_MODE;
-  delete process.env.DEEPEVAL_MODE;
+  delete process.env.BENCHEVAL_EVAL_MODE;
+  delete process.env.BENCHEVAL_MODE;
 });
 
 afterEach(() => jest.restoreAllMocks());

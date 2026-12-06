@@ -12,7 +12,7 @@ pytest.importorskip("rouge_score")
 
 from rouge_score import rouge_scorer
 
-from deepeval.scorer.scorer import Scorer, _UnicodeRougeTokenizer
+from bencheval.scorer.scorer import Scorer, _UnicodeRougeTokenizer
 
 SCORE_TYPES = ["rouge1", "rouge2", "rougeL"]
 

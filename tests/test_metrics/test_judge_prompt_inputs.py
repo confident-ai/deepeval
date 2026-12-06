@@ -3,10 +3,10 @@ rendered prompts contain no unrendered template syntax."""
 
 import pytest
 
-from deepeval.classifiers import RequiredDisclosureClassifier
-from deepeval.metrics import NonAdviceMetric, RoleViolationMetric
-from deepeval.metrics.faithfulness.faithfulness import FaithfulnessTemplate
-from deepeval.test_case import LLMTestCase
+from bencheval.classifiers import RequiredDisclosureClassifier
+from bencheval.metrics import NonAdviceMetric, RoleViolationMetric
+from bencheval.metrics.faithfulness.faithfulness import FaithfulnessTemplate
+from bencheval.test_case import LLMTestCase
 from tests.test_metrics.system_one_fakes import CannedLLM, ScriptedLLM
 
 

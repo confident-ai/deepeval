@@ -11,11 +11,11 @@ import pytest
 import requests
 from typer.testing import CliRunner
 
-from deepeval.cli.main import app
-from deepeval.cli.setup import launcher
+from bencheval.cli.main import app
+from bencheval.cli.setup import launcher
 
 BINARY = b"#!/bin/sh\necho wizard\n"
-ARCHIVE_NAME = "deepeval-setup-linux-arm64.tar.gz"
+ARCHIVE_NAME = "bencheval-setup-linux-arm64.tar.gz"
 VERSION = "0.2.0"
 
 
@@ -102,7 +102,7 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("setup tests must not reach the network")
 
-    monkeypatch.setattr("deepeval.cli.setup.launcher.requests.get", refuse)
+    monkeypatch.setattr("bencheval.cli.setup.launcher.requests.get", refuse)
 
 
 @pytest.fixture
@@ -115,10 +115,10 @@ def cache_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def linux_arm64(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "deepeval.cli.setup.launcher.platform.system", lambda: "Linux"
+        "bencheval.cli.setup.launcher.platform.system", lambda: "Linux"
     )
     monkeypatch.setattr(
-        "deepeval.cli.setup.launcher.platform.machine", lambda: "aarch64"
+        "bencheval.cli.setup.launcher.platform.machine", lambda: "aarch64"
     )
 
 
@@ -126,16 +126,16 @@ def _install(
     monkeypatch: pytest.MonkeyPatch, github: FakeGitHub, runner: FakeRunner
 ) -> None:
     monkeypatch.setattr(
-        "deepeval.cli.setup.launcher._fetch_releases", github.releases
+        "bencheval.cli.setup.launcher._fetch_releases", github.releases
     )
     monkeypatch.setattr(
-        "deepeval.cli.setup.launcher._download", github.download
+        "bencheval.cli.setup.launcher._download", github.download
     )
-    monkeypatch.setattr("deepeval.cli.setup.launcher.subprocess.run", runner)
+    monkeypatch.setattr("bencheval.cli.setup.launcher.subprocess.run", runner)
 
 
 def _binary_path(cache_home: Path, version: str = VERSION) -> Path:
-    return cache_home / "deepeval" / "setup" / version / "deepeval-setup"
+    return cache_home / "bencheval" / "setup" / version / "bencheval-setup"
 
 
 def _cache(cache_home: Path, version: str) -> Path:
@@ -149,7 +149,7 @@ def _cache(cache_home: Path, version: str) -> Path:
 def test_downloads_verifies_caches_and_runs_the_latest_wizard(
     monkeypatch: pytest.MonkeyPatch, cache_home: Path, linux_arm64: None
 ) -> None:
-    archive = _tar_gz({"deepeval-setup": BINARY})
+    archive = _tar_gz({"bencheval-setup": BINARY})
     github = FakeGitHub(archive, _checksums(archive))
     runner = FakeRunner(returncode=7)
     _install(monkeypatch, github, runner)
@@ -162,7 +162,7 @@ def test_downloads_verifies_caches_and_runs_the_latest_wizard(
             "app",
             "--proj-id=project",
             "--from",
-            "deepeval",
+            "bencheval",
             "-h",
         ],
     )
@@ -172,9 +172,9 @@ def test_downloads_verifies_caches_and_runs_the_latest_wizard(
     assert binary.read_bytes() == BINARY
     assert stat.S_IMODE(binary.stat().st_mode) == 0o755
     assert github.requested == [
-        "https://github.com/confident-ai/deepeval/releases/download/"
+        "https://github.com/confident-ai/bencheval/releases/download/"
         f"setup-v{VERSION}/{ARCHIVE_NAME}",
-        "https://github.com/confident-ai/deepeval/releases/download/"
+        "https://github.com/confident-ai/bencheval/releases/download/"
         f"setup-v{VERSION}/SHA256SUMS",
     ]
     assert runner.calls == [
@@ -184,12 +184,12 @@ def test_downloads_verifies_caches_and_runs_the_latest_wizard(
             "app",
             "--proj-id=project",
             "--from",
-            "deepeval",
+            "bencheval",
             "-h",
         ]
     ]
     # Only the binary lands in the cache: no temporary file is left behind.
-    assert os.listdir(binary.parent) == ["deepeval-setup"]
+    assert os.listdir(binary.parent) == ["bencheval-setup"]
 
 
 def test_picks_the_newest_published_release_that_ships_this_platform() -> None:
@@ -241,7 +241,7 @@ def test_a_newer_release_replaces_an_older_cached_wizard(
     monkeypatch: pytest.MonkeyPatch, cache_home: Path, linux_arm64: None
 ) -> None:
     _cache(cache_home, "0.1.0")
-    archive = _tar_gz({"deepeval-setup": BINARY})
+    archive = _tar_gz({"bencheval-setup": BINARY})
     github = FakeGitHub(archive, _checksums(archive))
     runner = FakeRunner()
     _install(monkeypatch, github, runner)
@@ -263,7 +263,7 @@ def test_falls_back_to_the_newest_cached_wizard_when_github_is_down(
 
     github = FakeGitHub(b"", b"")
     _install(monkeypatch, github, runner)
-    monkeypatch.setattr("deepeval.cli.setup.launcher._fetch_releases", offline)
+    monkeypatch.setattr("bencheval.cli.setup.launcher._fetch_releases", offline)
 
     result = CliRunner().invoke(app, ["setup"])
 
@@ -294,8 +294,8 @@ def test_no_release_and_no_cache_exits_1(
 def test_checksum_mismatch_writes_nothing(
     monkeypatch: pytest.MonkeyPatch, cache_home: Path, linux_arm64: None
 ) -> None:
-    archive = _tar_gz({"deepeval-setup": BINARY})
-    tampered = _tar_gz({"deepeval-setup": b"#!/bin/sh\necho evil\n"})
+    archive = _tar_gz({"bencheval-setup": BINARY})
+    tampered = _tar_gz({"bencheval-setup": b"#!/bin/sh\necho evil\n"})
     runner = FakeRunner()
     _install(monkeypatch, FakeGitHub(tampered, _checksums(archive)), runner)
 
@@ -310,9 +310,9 @@ def test_checksum_mismatch_writes_nothing(
 @pytest.mark.parametrize(
     "members",
     [
-        {"../deepeval-setup": BINARY},
-        {"/deepeval-setup": BINARY},
-        {"deepeval-setup": None},
+        {"../bencheval-setup": BINARY},
+        {"/bencheval-setup": BINARY},
+        {"bencheval-setup": None},
         {"other": BINARY},
     ],
 )
@@ -344,10 +344,10 @@ def test_unsupported_platforms_exit_1(
     machine: str,
 ) -> None:
     monkeypatch.setattr(
-        "deepeval.cli.setup.launcher.platform.system", lambda: system
+        "bencheval.cli.setup.launcher.platform.system", lambda: system
     )
     monkeypatch.setattr(
-        "deepeval.cli.setup.launcher.platform.machine", lambda: machine
+        "bencheval.cli.setup.launcher.platform.machine", lambda: machine
     )
     github = FakeGitHub(b"", b"")
     runner = FakeRunner()
@@ -380,7 +380,7 @@ def test_maps_supported_platforms(
 def test_signal_exit_maps_to_shell_convention(
     monkeypatch: pytest.MonkeyPatch, cache_home: Path, linux_arm64: None
 ) -> None:
-    archive = _tar_gz({"./deepeval-setup": BINARY})
+    archive = _tar_gz({"./bencheval-setup": BINARY})
     _install(
         monkeypatch,
         FakeGitHub(archive, _checksums(archive)),
@@ -395,5 +395,5 @@ def test_cache_root_ignores_a_relative_xdg_cache_home(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     assert launcher.cache_root(env={"XDG_CACHE_HOME": "relative"}) == (
-        Path.home() / ".cache" / "deepeval" / "setup"
+        Path.home() / ".cache" / "bencheval" / "setup"
     )

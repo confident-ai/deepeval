@@ -1,4 +1,4 @@
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 from openai import OpenAI
 
 client = OpenAI()
@@ -22,7 +22,7 @@ llm_app("Write me a poem.")
 
 ############################################
 
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 from openai import OpenAI
 
 client = OpenAI()
@@ -45,7 +45,7 @@ def llm_app(query: str):
     return res
 
 
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 from openai import OpenAI
 
 client = OpenAI()

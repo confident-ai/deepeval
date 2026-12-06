@@ -10,10 +10,10 @@ import { createTool } from "@mastra/core/tools";
 import { Observability } from "@mastra/observability";
 import { z } from "zod";
 
-import { metrics } from "deepeval";
-import { ToolCall } from "deepeval/testCase";
-import { DeepEvalExporter } from "deepeval/integrations/mastra";
-import { updateCurrentSpan } from "deepeval/tracing";
+import { metrics } from "bencheval";
+import { ToolCall } from "bencheval/testCase";
+import { BenchEvalExporter } from "bencheval/integrations/mastra";
+import { updateCurrentSpan } from "bencheval/tracing";
 
 const getWeather = createTool({
   id: "get_weather",
@@ -50,9 +50,9 @@ export const mastra = new Mastra({
   agents: { weatherAgent },
   observability: new Observability({
     configs: {
-      deepeval: {
+      bencheval: {
         serviceName: "component-evals-example",
-        exporters: [new DeepEvalExporter({ name: "component-evals-example" })],
+        exporters: [new BenchEvalExporter({ name: "component-evals-example" })],
       },
     },
   }),

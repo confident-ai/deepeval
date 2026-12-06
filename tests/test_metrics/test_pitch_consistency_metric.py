@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import PitchConsistencyMetric
-from deepeval.metrics.voice.utils.analysis import analyze_audio, semitones
+from bencheval.metrics import PitchConsistencyMetric
+from bencheval.metrics.voice.utils.analysis import analyze_audio, semitones
 from tests.test_metrics.helpers import (
     clean_turns,
     edit_reply,

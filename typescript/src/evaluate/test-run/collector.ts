@@ -1,12 +1,12 @@
 import { EvaluatedCase } from "@/evaluate/types";
-import { getIsRunningDeepEval } from "@/utils";
+import { getIsRunningBenchEval } from "@/utils";
 import { persistCase } from "@/evaluate/test-run/store";
 
 class ResultCollector {
   private cases: EvaluatedCase[] = [];
 
   record(evaluatedCase: EvaluatedCase): void {
-    if (getIsRunningDeepEval()) {
+    if (getIsRunningBenchEval()) {
       this.cases.push(evaluatedCase);
       persistCase(evaluatedCase);
     }

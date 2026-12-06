@@ -2,10 +2,10 @@ import time
 import asyncio
 import pytest
 
-from deepeval.evaluate import execute as execute_module
-from deepeval.metrics.base_metric import BaseMetric
-from deepeval.test_case import LLMTestCase
-from deepeval.evaluate.configs import (
+from bencheval.evaluate import execute as execute_module
+from bencheval.metrics.base_metric import BaseMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.evaluate.configs import (
     ErrorConfig,
     DisplayConfig,
     CacheConfig,
@@ -77,9 +77,9 @@ async def test_per_task_timeout_async_path(settings):
     Disable inner per-attempt timeout so the outer timeout exceeds first.
     """
     with settings.edit(persist=False):
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 2
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = None
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 2
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = None
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _SleepyMetric(sleep_s=10)
@@ -107,9 +107,9 @@ def test_per_task_timeout_sync_path(settings):
     Same outer per-task semantics via the sync executor.
     """
     with settings.edit(persist=False):
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 2
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = None
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 2
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = None
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _SleepyMetric(sleep_s=10)
@@ -138,9 +138,9 @@ async def test_per_attempt_timeout_async_path(settings):
     After exhausting attempts, the last attempt's asyncio.TimeoutError is re-raised.
     """
     with settings.edit(persist=False):
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 20
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 1
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 2
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 20
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 1
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 2
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _PerAttemptTimeoutMetric(sleep_s=10)
@@ -174,9 +174,9 @@ def test_per_attempt_timeout_sync_path(settings):
     run_sync_with_timeout inside the retry decorator.
     """
     with settings.edit(persist=False):
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 20
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 1
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 2
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 20
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 1
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 2
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _PerAttemptTimeoutMetric(sleep_s=10)
@@ -207,11 +207,11 @@ def test_per_attempt_timeout_sync_path(settings):
 @pytest.mark.asyncio
 async def test_disable_timeouts_disables_per_task_async(settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_DISABLE_TIMEOUTS = True
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = (
+        settings.BENCHEVAL_DISABLE_TIMEOUTS = True
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = (
             0.1  # would normally trip
         )
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _SleepyMetric(sleep_s=0.2)
@@ -239,9 +239,9 @@ async def test_disable_timeouts_disables_per_task_async(settings):
 
 def test_disable_timeouts_disables_per_task_sync(settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_DISABLE_TIMEOUTS = True
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 0.1
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_DISABLE_TIMEOUTS = True
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 0.1
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _SleepyMetric(sleep_s=0.2)
@@ -264,10 +264,10 @@ def test_disable_timeouts_disables_per_task_sync(settings):
 @pytest.mark.asyncio
 async def test_disable_timeouts_disables_per_attempt_async(settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_DISABLE_TIMEOUTS = True
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 5
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 0.05
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_DISABLE_TIMEOUTS = True
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 5
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 0.05
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _PerAttemptTimeoutMetric(sleep_s=0.2)
@@ -294,10 +294,10 @@ async def test_disable_timeouts_disables_per_attempt_async(settings):
 
 def test_disable_timeouts_disables_per_attempt_sync(settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_DISABLE_TIMEOUTS = True
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 5
-        settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 0.05
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_DISABLE_TIMEOUTS = True
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 5
+        settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE = 0.05
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
 
     tc = LLMTestCase(input="hello", actual_output="test")
     metric = _PerAttemptTimeoutMetric(sleep_s=0.2)

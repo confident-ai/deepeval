@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 import { requireApiKey } from "@/models/utils";
@@ -13,7 +13,7 @@ export interface AzureOpenAIModelOptions extends OpenAICompatibleModelOptions {
   adToken?: string;
 }
 
-export class AzureOpenAIModel extends DeepEvalOpenAICompatibleModel {
+export class AzureOpenAIModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "Azure OpenAI";
   protected apiKeyEnvVar = "AZURE_OPENAI_API_KEY";
   protected registryNamespace: ModelNamespace = "openai";

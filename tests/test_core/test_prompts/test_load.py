@@ -2,8 +2,8 @@ import json
 import pytest
 import os
 import tempfile
-from deepeval.prompt.api import PromptMessage, PromptType
-from deepeval.prompt.prompt import Prompt
+from bencheval.prompt.api import PromptMessage, PromptType
+from bencheval.prompt.prompt import Prompt
 
 
 class TestPromptLoad:

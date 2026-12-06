@@ -18,12 +18,12 @@ const judgeProvider = {
  * failing anything else.
  */
 describe("canonical prompt", () => {
-  it("checks for an outdated DeepEval before working around a failure", () => {
+  it("checks for an outdated BenchEval before working around a failure", () => {
     const prompt = getCanonicalPrompt();
-    expect(prompt).toContain("pip index versions deepeval");
-    expect(prompt).toContain("npm view deepeval version");
+    expect(prompt).toContain("pip index versions bencheval");
+    expect(prompt).toContain("npm view bencheval version");
     expect(prompt).toContain("do not upgrade it yourself");
-    expect(prompt).toContain("npm install deepeval@latest");
+    expect(prompt).toContain("npm install bencheval@latest");
   });
 
   it("arrives whole, with the contract src/result.ts validates against", () => {
@@ -41,8 +41,8 @@ describe("canonical prompt", () => {
       "span",
       "trace",
       "thread",
-      "deepeval-python",
-      "deepeval-typescript",
+      "bencheval-python",
+      "bencheval-typescript",
     ]) {
       expect(prompt).toContain(literal);
     }
@@ -86,14 +86,14 @@ describe("agent prompt", () => {
         shape: "component-level",
       },
     );
-    expect(typescript).toContain("SDK: the DeepEval TypeScript SDK");
+    expect(typescript).toContain("SDK: the BenchEval TypeScript SDK");
     expect(typescript).toContain("Instrument and evaluate in that language");
 
     const python = buildAgentPrompt("/tmp/app", "/tmp/result.json", {}, true, {
       sdk: "python",
       shape: "component-level",
     });
-    expect(python).toContain("SDK: the DeepEval Python SDK");
+    expect(python).toContain("SDK: the BenchEval Python SDK");
   });
 
   it("sends an uninstrumentable project down the black-box path", () => {
@@ -112,7 +112,7 @@ describe("agent prompt", () => {
     );
   });
 
-  it("keeps DeepEval local when Confident AI is declined", () => {
+  it("keeps BenchEval local when Confident AI is declined", () => {
     const prompt = buildAgentPrompt("/tmp/app", "/tmp/result.json", {}, false);
     expect(prompt).toContain("Cloud: local only");
     expect(prompt).not.toContain("A completed result requires testRunId");

@@ -1,11 +1,11 @@
-from deepeval.metrics import GEval
-from deepeval.metrics.g_eval import Rubric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import SingleTurnParams
-from deepeval.test_run.cache import Cache, MetricConfiguration
+from bencheval.metrics import GEval
+from bencheval.metrics.g_eval import Rubric
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import SingleTurnParams
+from bencheval.test_run.cache import Cache, MetricConfiguration
 
 
-class _StaticJudge(DeepEvalBaseLLM):
+class _StaticJudge(BenchEvalBaseLLM):
     def __init__(self):
         pass
 

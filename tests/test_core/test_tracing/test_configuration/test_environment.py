@@ -1,6 +1,6 @@
 import pytest
-from deepeval.tracing.tracing import TraceManager
-from deepeval.tracing.utils import Environment
+from bencheval.tracing.tracing import TraceManager
+from bencheval.tracing.utils import Environment
 
 
 class TestEnvironmentInit:

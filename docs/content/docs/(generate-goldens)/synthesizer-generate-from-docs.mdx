@@ -8,7 +8,7 @@ languages: [python]
 
 If your application is a Retrieval-Augmented Generation (RAG) system, generating Goldens from documents can be particularly useful, especially if you already have access to the **documents that make up your knowledge base**.
 
-By simply providing these documents, `deepeval`'s Synthesizer will automatically handle generating the relevant contexts needed for synthesizing test Goldens.
+By simply providing these documents, `bencheval`'s Synthesizer will automatically handle generating the relevant contexts needed for synthesizing test Goldens.
 
 <div
   style={{
@@ -47,7 +47,7 @@ To generate synthetic single or multi-turn goldens from documents, simply provid
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 goldens = synthesizer.generate_goldens_from_docs(
@@ -66,7 +66,7 @@ There is **ONE** mandatory and **THREE** optional parameters when using the `gen
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 conversational_goldens = synthesizer.generate_conversational_goldens_from_docs(
@@ -97,7 +97,7 @@ You can customize the quality of contexts constructed from documents by providin
 Below shows an example for single-turn generation (also applicable for multi-turn):
 
 ```python
-from deepeval.synthesizer.config import ContextConstructionConfig
+from bencheval.synthesizer.config import ContextConstructionConfig
 
 ...
 synthesizer.generate_goldens_from_docs(
@@ -108,7 +108,7 @@ synthesizer.generate_goldens_from_docs(
 
 There are **FIFTEEN** optional parameters when creating a `ContextConstructionConfig`:
 
-- [Optional] `critic_model`: a string specifying which of OpenAI's GPT models to use to determine context `quality_score`s, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to the **model used in the `Synthesizer`**, else <DefaultLLMModel /> when initialized as a standalone instance.
+- [Optional] `critic_model`: a string specifying which of OpenAI's GPT models to use to determine context `quality_score`s, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to the **model used in the `Synthesizer`**, else <DefaultLLMModel /> when initialized as a standalone instance.
 - [Optional] `encoding`: the encoding to use to decode plain text–based files (`.txt`, `.md`, `.markdown`, `.mdx`). Defaulted to autodetecting the encoding.
 - [Optional] `max_contexts_per_document`: the maximum number of contexts to be generated per document. Defaulted to 3.
 - [Optional] `min_contexts_per_document`: the minimum number of contexts to be generated per document. Defaulted to 1.
@@ -119,7 +119,7 @@ There are **FIFTEEN** optional parameters when creating a `ContextConstructionCo
 - [Optional] `context_quality_threshold`: a float representing the minimum quality threshold for [context selection](synthesizer-generate-from-docs#context-selection). If the context quality is below threshold, the context will be rejected. Defaulted to `0.5`.
 - [Optional] `context_similarity_threshold`: a float representing the minimum similarity score required for [context grouping](synthesizer-generate-from-docs#context-grouping). Contexts with similarity scores below this threshold will be rejected. Defaulted to `0.5`.
 - [Optional] `max_retries`: an integer that specifies the number of times to retry context selection **OR** grouping if it does not meet the required quality **OR** similarity threshold. Defaulted to `3`.
-- [Optional] `embedder`: a string specifying which of OpenAI's embedding models to during document parsing and context grouping, **OR** [any custom embedding model](/guides/guides-using-custom-embedding-models) of type `DeepEvalBaseEmbeddingModel`. Defaulted to 'text-embedding-3-small'.
+- [Optional] `embedder`: a string specifying which of OpenAI's embedding models to during document parsing and context grouping, **OR** [any custom embedding model](/guides/guides-using-custom-embedding-models) of type `BenchEvalBaseEmbeddingModel`. Defaulted to 'text-embedding-3-small'.
 - [Optional] `allow_cross_file_contexts`: a boolean that specifies if context construction is allowed to be sourced from different files. Defaulted to `False`.
 - [Optional] `target_files_per_context`: an integer specifying the exact number of files to be used per context. It cannot be less than 2. Defaulted to `None`.
 - [Optional] `max_files_per_context`: an integer specifying the maximum number of files that can be used per context. It cannot be less than 2. Defaulted to `3`.
@@ -207,7 +207,7 @@ Similar to the context selection step, if the cosine similarity is still lower t
       question: "How are contexts constructed from my documents?",
       answer: (
         <>
-          <code>deepeval</code> parses documents into token-based chunks (via{" "}
+          <code>bencheval</code> parses documents into token-based chunks (via{" "}
           <code>chunk_size</code> and <code>chunk_overlap</code>), selects and
           quality-filters chunks, then groups semantically similar chunks by
           cosine similarity into contexts. Tune this with a{" "}
@@ -220,7 +220,7 @@ Similar to the context selection step, if the cosine similarity is still lower t
       answer: (
         <>
           Use <code>generate_goldens_from_docs</code> when you have raw documents
-          and want <code>deepeval</code> to extract contexts for you. If you
+          and want <code>bencheval</code> to extract contexts for you. If you
           already control chunking, use{" "}
           <a href="/docs/synthesizer-generate-from-contexts">
             generate_goldens_from_contexts

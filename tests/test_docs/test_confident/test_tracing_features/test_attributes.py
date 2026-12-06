@@ -1,4 +1,4 @@
-from deepeval.tracing import observe, update_llm_span
+from bencheval.tracing import observe, update_llm_span
 
 
 @observe(type="llm", model="gpt-4.1")
@@ -17,7 +17,7 @@ generate_response("What is the capital of France?")
 
 ############################################
 
-from deepeval.tracing import observe, update_retriever_span
+from bencheval.tracing import observe, update_retriever_span
 
 
 @observe(type="retriever", embedder="text-embedding-ada-002")

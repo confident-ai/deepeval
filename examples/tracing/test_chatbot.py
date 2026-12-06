@@ -1,4 +1,4 @@
-# from deepeval.tracing import trace, TraceType
+# from bencheval.tracing import trace, TraceType
 # from openai import OpenAI
 
 # client = OpenAI()
@@ -68,9 +68,9 @@
 
 
 # import pytest
-# from deepeval import assert_test
-# from deepeval.test_case import LLMTestCase
-# from deepeval.metrics import HallucinationMetric
+# from bencheval import assert_test
+# from bencheval.test_case import LLMTestCase
+# from bencheval.metrics import HallucinationMetric
 
 # chatbot = Chatbot()
 

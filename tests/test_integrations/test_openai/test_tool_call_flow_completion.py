@@ -2,7 +2,7 @@ import os
 import json
 from typing import Any, Dict
 from openai import OpenAI
-from deepeval.tracing.tracing import observe
+from bencheval.tracing.tracing import observe
 from tests.test_integrations.utils import assert_trace_json, generate_trace_json
 
 # 1) Define a local "tool" implementation (runs in your code)

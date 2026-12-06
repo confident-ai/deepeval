@@ -1,8 +1,8 @@
 /**
- * deepeval's OpenInference integration, built on confident-trace.
+ * bencheval's OpenInference integration, built on confident-trace.
  *
  * Any `@arizeai/openinference-instrumentation-*` instrumentor traces on the
- * global tracer provider, which confident-trace runs once deepeval starts it.
+ * global tracer provider, which confident-trace runs once bencheval starts it.
  * Register your instrumentor after `instrumentOpenInference(...)`.
  */
 
@@ -54,7 +54,7 @@ export interface OpenInferenceInstrumentationOptions {
 
 let currentOptions: OpenInferenceInstrumentationOptions | null = null;
 
-/** Trace whatever OpenInference instrumentors run for deepeval. */
+/** Trace whatever OpenInference instrumentors run for bencheval. */
 export function instrumentOpenInference(
   options: OpenInferenceInstrumentationOptions = {},
 ): void {

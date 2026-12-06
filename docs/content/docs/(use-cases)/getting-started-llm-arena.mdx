@@ -7,7 +7,7 @@ languages: [python, typescript]
 import { ASSETS } from "@site/src/assets";
 import { Bot, FileSearch, MessagesSquare } from 'lucide-react';
 
-Learn how to evaluate different versions of your LLM app using LLM Arena-as-a-Judge in `deepeval`, a comparison-based LLM eval.
+Learn how to evaluate different versions of your LLM app using LLM Arena-as-a-Judge in `bencheval`, a comparison-based LLM eval.
 
 ## Overview
 
@@ -20,7 +20,7 @@ Instead of comparing LLM outputs using a single-output LLM-as-a-Judge method as 
 
 ## Prerequisites
 
-- Install `deepeval`
+- Install `bencheval`
 - Optionally, a Confident AI API key
 
 :::info
@@ -34,9 +34,9 @@ CONFIDENT_API_KEY="confident_us..."
 
 ## Setup LLM Arena
 
-In `deepeval`, arena test cases are used to compare different versions of your LLM app to see which one performs better. Each test case is an arena containing different contestants as different versions of your LLM app which are evaluated based on their corresponding `LLMTestCase`
+In `bencheval`, arena test cases are used to compare different versions of your LLM app to see which one performs better. Each test case is an arena containing different contestants as different versions of your LLM app which are evaluated based on their corresponding `LLMTestCase`
 
-`ArenaGEval` picks its winner with an LLM judge, which defaults to OpenAI. You can judge with any model `deepeval` supports instead:
+`ArenaGEval` picks its winner with an LLM judge, which defaults to OpenAI. You can judge with any model `bencheval` supports instead:
 
 <include cwd>snippets/models/configure-llm-judge-tabs.mdx</include>
 
@@ -53,7 +53,7 @@ Create an `ArenaTestCase` by passing a list of contestants.
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.test_case import ArenaTestCase, LLMTestCase, Contestant
+from bencheval.test_case import ArenaTestCase, LLMTestCase, Contestant
 
 contestant_1 = Contestant(
     name="Version 1",
@@ -90,7 +90,7 @@ test_case = ArenaTestCase(contestants=[contestant_1, contestant_2, contestant_3]
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { ArenaTestCase, Contestant, LLMTestCase } from "deepeval/test-case";
+import { ArenaTestCase, Contestant, LLMTestCase } from "bencheval/test-case";
 
 const contestant1 = new Contestant({
   name: "Version 1",
@@ -128,7 +128,7 @@ const testCase = new ArenaTestCase({
 
 </Switch>
 
-You can learn more about an `ArenaTestCase` [here](https://deepeval.com/docs/evaluation-arena-test-cases).
+You can learn more about an `ArenaTestCase` [here](https://bencheval.com/docs/evaluation-arena-test-cases).
 
 </Step>
 
@@ -136,15 +136,15 @@ You can learn more about an `ArenaTestCase` [here](https://deepeval.com/docs/eva
 ### Define arena metric
 
 
-The [`ArenaGEval`](https://deepeval.com/docs/metrics-arena-g-eval) metric is the only metric that is compatible with `ArenaTestCase`. It picks a winner among the contestants based on the criteria defined.
+The [`ArenaGEval`](https://bencheval.com/docs/metrics-arena-g-eval) metric is the only metric that is compatible with `ArenaTestCase`. It picks a winner among the contestants based on the criteria defined.
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.metrics import ArenaGEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import ArenaGEval
+from bencheval.test_case import SingleTurnParams
 
 arena_geval = ArenaGEval(
     name="Friendly",
@@ -161,8 +161,8 @@ arena_geval = ArenaGEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { ArenaGEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { ArenaGEval } from "bencheval/metrics";
 
 const arenaGEval = new ArenaGEval({
   name: "Friendly",
@@ -200,9 +200,9 @@ You can run arena evals by using the `compare()` function.
 <Case id="python">
 
 ```python {3,11} title="main.py"
-from deepeval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams
-from deepeval.metrics import ArenaGEval
-from deepeval import compare
+from bencheval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams
+from bencheval.metrics import ArenaGEval
+from bencheval import compare
 
 test_case = ArenaTestCase(
     contestants=[...], # Use the same contestants you've created before
@@ -218,9 +218,9 @@ compare(test_cases=[test_case], metric=arena_geval)
 <Case id="typescript">
 
 ```typescript {3,11} title="main.ts"
-import { ArenaTestCase } from "deepeval/test-case";
-import { ArenaGEval } from "deepeval/metrics";
-import { compare } from "deepeval";
+import { ArenaTestCase } from "bencheval/test-case";
+import { ArenaGEval } from "bencheval/metrics";
+import { compare } from "bencheval";
 
 const testCase = new ArenaTestCase({
   contestants: [contestant1, contestant2, contestant3], // Use the same contestants you've created before
@@ -245,8 +245,8 @@ Each contestant carries its own `hyperparameters`, which is how you attribute a 
 <Case id="python">
 
 ```python
-from deepeval.prompt import Prompt, PromptMessage
-from deepeval.test_case import Contestant, LLMTestCase
+from bencheval.prompt import Prompt, PromptMessage
+from bencheval.test_case import Contestant, LLMTestCase
 
 prompt_1 = Prompt(
     alias="First Prompt",
@@ -274,8 +274,8 @@ contestant_2 = Contestant(
 <Case id="typescript">
 
 ```typescript
-import { Contestant, LLMTestCase } from "deepeval/test-case";
-import { Prompt } from "deepeval";
+import { Contestant, LLMTestCase } from "bencheval/test-case";
+import { Prompt } from "bencheval";
 
 const prompt1 = new Prompt({ alias: "First Prompt" });
 const prompt2 = new Prompt({ alias: "Second Prompt" });
@@ -349,9 +349,9 @@ Counter({'Version 3': 1})
 
 🎉🥳 **Congratulations!** You have just ran your first LLM arena-based evaluation. Here's what happened:
 
-- When you call `compare()`, `deepeval` loops through each `ArenaTestCase`
-- For each test case, `deepeval` uses the `ArenaGEval` metric to pick the "winner"
-- To make the arena unbiased, `deepeval` masks the names of each contestant and randomizes their positions
+- When you call `compare()`, `bencheval` loops through each `ArenaTestCase`
+- For each test case, `bencheval` uses the `ArenaGEval` metric to pick the "winner"
+- To make the arena unbiased, `bencheval` masks the names of each contestant and randomizes their positions
 - In the end, you get the number of "wins" each contestant got as the final output.
 
 Unlike single-output LLM-as-a-Judge (which is everything but LLM arena evals), the concept of a "passing" test case does not exist for arena evals.
@@ -368,7 +368,7 @@ If you've set your `CONFIDENT_API_KEY`, your arena comparisons also appear as an
   src={ASSETS.arenaEvalsExperiment}
   confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/experiments"
   label="Experiments on Confident AI"
-  description="Arena comparisons from deepeval, shown as an experiment."
+  description="Arena comparisons from bencheval, shown as an experiment."
 />
 
 </Step>
@@ -424,7 +424,7 @@ Apply custom evaluation metrics to determine winning models in head-to-head comp
   src={ASSETS.arenaEvalsMetricComparisons}
   confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/experiments"
   label="Metric comparisons on Confident AI"
-  description="Declare winners using any deepeval metric, not just ArenaGEval."
+  description="Declare winners using any bencheval metric, not just ArenaGEval."
 />
 
 </Tab>

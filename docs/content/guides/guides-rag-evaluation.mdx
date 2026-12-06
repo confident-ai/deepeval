@@ -70,7 +70,7 @@ Usually you'll find yourself starting with a state-of-the-art model such as `gpt
 
 ## Evaluating Retrieval
 
-`deepeval` offers three LLM evaluation metrics to evaluate retrievals:
+`bencheval` offers three LLM evaluation metrics to evaluate retrievals:
 
 - [`ContextualPrecisionMetric`](/docs/metrics-contextual-precision): evaluates whether the **reranker** in your retriever ranks more relevant nodes in your retrieval context higher than irrelevant ones.
 
@@ -84,10 +84,10 @@ It is no coincidence that these three metrics so happen to cover all major hyper
 
 A **combination of these three metrics are needed** because, you want to make sure the retriever is able to retrieve just the right amount of information, in the right order. RAG evaluation in the retrieval step ensures you are feeding **clean data** to your generator.
 
-Here's how you easily evaluate your retriever using these three metrics in `deepeval`:
+Here's how you easily evaluate your retriever using these three metrics in `bencheval`:
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualPrecisionMetric,
     ContextualRecallMetric,
     ContextualRelevancyMetric
@@ -99,7 +99,7 @@ contextual_relevancy = ContextualRelevancyMetric()
 ```
 
 :::info
-All metrics in `deepeval` allows you to set passing `threshold`s, turn on `strict_mode` and `include_reason`, and use literally **ANY** LLM for evaluation. You can learn about each metric in detail, including the algorithm used to calculate them, on their individual documentation pages:
+All metrics in `bencheval` allows you to set passing `threshold`s, turn on `strict_mode` and `include_reason`, and use literally **ANY** LLM for evaluation. You can learn about each metric in detail, including the algorithm used to calculate them, on their individual documentation pages:
 
 - [`ContextualPrecisionMetric`](/docs/metrics-contextual-precision)
 - [`ContextualRecallMetric`](/docs/metrics-contextual-recall)
@@ -107,10 +107,10 @@ All metrics in `deepeval` allows you to set passing `threshold`s, turn on `stric
 
 :::
 
-Then, define a test case. Note that `deepeval` gives you the flexibility to either begin evaluating with complete datasets, or perform the retrieval and generation at evaluation time.
+Then, define a test case. Note that `bencheval` gives you the flexibility to either begin evaluating with complete datasets, or perform the retrieval and generation at evaluation time.
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="I'm on an F-1 visa, how long can I stay in the US after graduation?",
@@ -150,7 +150,7 @@ print("Reason: ", contextual_relevancy.reason)
 Or in bulk, which is useful if you have a lot of test cases:
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 ...
 
 evaluate(
@@ -163,7 +163,7 @@ Using these metrics, you can easily see how changes to different hyperparameters
 
 ## Evaluating Generation
 
-`deepeval` offers two LLM evaluation metrics to evaluate **generic** generations:
+`bencheval` offers two LLM evaluation metrics to evaluate **generic** generations:
 
 - [`AnswerRelevancyMetric`](/docs/metrics-answer-relevancy): evaluates whether the **prompt template** in your generator is able to instruct your LLM to output relevant and helpful outputs based on the `retrieval_context`.
 - [`FaithfulnessMetric`](/docs/metrics-faithfulness): evaluates whether the **LLM** used in your generator can output information that does not hallucinate **AND** contradict any factual information presented in the `retrieval_context`.
@@ -179,7 +179,7 @@ Similar to retrieval metrics, using these scores in conjunction will best align 
 To begin, define your metrics:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 
 answer_relevancy = AnswerRelevancyMetric()
 faithfulness = FaithfulnessMetric()
@@ -188,7 +188,7 @@ faithfulness = FaithfulnessMetric()
 Then, create a test case (we're reusing the same test case in the previous section):
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="I'm on an F-1 visa, gow long can I stay in the US after graduation?",
@@ -218,7 +218,7 @@ print("Reason: ", faithfulness.reason)
 Or as part of a larger dataset:
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 ...
 
 evaluate(
@@ -241,11 +241,11 @@ Visit their respective metric documentation pages to learn how they calculated:
 
 As mentioned above, these RAG metrics are useful but extremely generic. For example, if I'd like my RAG-based chatbot to answer questions using dark humor, how can I evaluate that?
 
-Here is where you can take advantage of `deepeval`'s `GEval` metric, capable of evaluating LLM outputs on **ANY** criteria.
+Here is where you can take advantage of `bencheval`'s `GEval` metric, capable of evaluating LLM outputs on **ANY** criteria.
 
 ```python
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 ...
 
 dark_humor = GEval(
@@ -284,13 +284,13 @@ evaluate(
 
 ## Unit Testing RAG Systems in CI/CD
 
-With `deepeval`, you can easily unit test RAG applications in CI environments. We'll be using GitHub Actions and GitHub workflow as an example here. First, create a test file:
+With `bencheval`, you can easily unit test RAG applications in CI environments. We'll be using GitHub Actions and GitHub workflow as an example here. First, create a test file:
 
 ```python title="test_rag.py"
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 dataset = EvaluationDataset(goldens=[...])
@@ -306,14 +306,14 @@ def test_rag(test_case: LLMTestCase):
     assert_test(test_case, metrics)
 ```
 
-Then, simply execute `deepeval test run` in the CLI (or run the script directly for TypeScript):
+Then, simply execute `bencheval test run` in the CLI (or run the script directly for TypeScript):
 
 ```bash
-deepeval test run test_rag.py
+bencheval test run test_rag.py
 ```
 
 :::note
-You can learn about everything `deepeval test run` has to offer [here (including parallelization, caching, error handling, etc.).](/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run)
+You can learn about everything `bencheval test run` has to offer [here (including parallelization, caching, error handling, etc.).](/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run)
 :::
 
 Once you have included all the metrics, include it in your GitHub workflow `.YAML` file:
@@ -332,15 +332,15 @@ jobs:
         # Some extra steps to setup and install dependencies,
         # and set OPENAI_API_KEY if you're using GPT models for evaluation
 
-      - name: Run deepeval tests
-        run: poetry run deepeval test run test_rag.py
+      - name: Run bencheval tests
+        run: poetry run bencheval test run test_rag.py
 ```
 
 **And you're done 🎉!** You have now setup a workflow to automatically unit-test RAG application in CI/CD.
 
 :::info
 
-For more on running `deepeval` in a pipeline, including flags for parallelism and caching, see [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd).
+For more on running `bencheval` in a pipeline, including flags for parallelism and caching, see [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd).
 
 :::
 
@@ -356,7 +356,7 @@ In multi-turn RAG, retrieval happens **on every turn**. The user's third questio
 
 ### Multi-Turn RAG Metrics
 
-`deepeval` provides multi-turn equivalents of every single-turn RAG metric. They use a sliding window approach to evaluate retrieval quality in the context of the surrounding conversation:
+`bencheval` provides multi-turn equivalents of every single-turn RAG metric. They use a sliding window approach to evaluate retrieval quality in the context of the surrounding conversation:
 
 | Single-Turn Metric          | Multi-Turn Equivalent           | What It Evaluates Per Turn                                            |
 | --------------------------- | ------------------------------- | --------------------------------------------------------------------- |
@@ -370,9 +370,9 @@ In multi-turn RAG, retrieval happens **on every turn**. The user's third questio
 Multi-turn RAG evaluation uses `ConversationalTestCase` instead of `LLMTestCase`. The key difference is that `retrieval_context` lives on each individual `Turn`, not on the test case itself—because each turn has its own retrieval step.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import (
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import (
     TurnFaithfulnessMetric,
     TurnContextualRelevancyMetric,
     TurnContextualPrecisionMetric,
@@ -418,8 +418,8 @@ evaluate(
 For automated benchmarking, use the `ConversationSimulator` and return `retrieval_context` from your model callback so the metrics have the data they need:
 
 ```python
-from deepeval.test_case import Turn
-from deepeval.simulator import ConversationSimulator
+from bencheval.test_case import Turn
+from bencheval.simulator import ConversationSimulator
 
 async def model_callback(input: str, turns: list, thread_id: str) -> Turn:
     result = await your_rag_app(input, turns)
@@ -441,14 +441,14 @@ For a deeper dive into simulation and callback patterns, see the [Multi-Turn Sim
 
 ## Optimizing On Hyperparameters
 
-In `deepeval`, you can associate hyperparameters such as text chunk size, top-K, embedding model, LLM, etc. to each test run, so you can see how changing different hyperparameters leads to different evaluation results. Add these few lines of code in your test file to start logging hyperparameters with each test run:
+In `bencheval`, you can associate hyperparameters such as text chunk size, top-K, embedding model, LLM, etc. to each test run, so you can see how changing different hyperparameters leads to different evaluation results. Add these few lines of code in your test file to start logging hyperparameters with each test run:
 
 ```python title="test_rag.py"
-import deepeval
+import bencheval
 
 ...
 
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def custom_parameters():
     return {
         "model": "gpt-4",
@@ -466,7 +466,7 @@ You can simply return an empty dictionary `{}` if you don't have any custom para
 
 **Congratulations 🎉!** You've just learnt most of what you need to know for RAG evaluation.
 
-For any addition questions, please come and ask away in the [DeepEval discord server](https://discord.com/invite/a3K9c8GRGt), we'll be happy to have you.
+For any addition questions, please come and ask away in the [BenchEval discord server](https://discord.com/invite/a3K9c8GRGt), we'll be happy to have you.
 
 ## FAQs
 
@@ -475,7 +475,7 @@ For any addition questions, please come and ask away in the [DeepEval discord se
     {
       question: "What is RAG evaluation?",
       answer:
-        "RAG evaluation is the process of measuring how well a Retrieval-Augmented Generation pipeline performs—both the retriever (does it pull the right context?) and the generator (does it produce a faithful, relevant answer using that context?). DeepEval evaluates these layers separately so you can debug failures at the component level.",
+        "RAG evaluation is the process of measuring how well a Retrieval-Augmented Generation pipeline performs—both the retriever (does it pull the right context?) and the generator (does it produce a faithful, relevant answer using that context?). BenchEval evaluates these layers separately so you can debug failures at the component level.",
     },
     {
       question: "Which metrics should I use for RAG?",
@@ -533,7 +533,7 @@ For any addition questions, please come and ask away in the [DeepEval discord se
       answer: (
         <>
           Yes. Use <code>assert_test</code> in your test files and run them
-          with <code>deepeval test run</code> in your CI pipeline. Failing
+          with <code>bencheval test run</code> in your CI pipeline. Failing
           scores break the build, so RAG regressions never reach production.
         </>
       ),
@@ -546,7 +546,7 @@ For any addition questions, please come and ask away in the [DeepEval discord se
           relevancy to chunk size, top-K, and embedding model; faithfulness to
           your LLM choice; answer relevancy to your prompt template. Track
           scores per configuration with{" "}
-          <code>@deepeval.log_hyperparameters</code>, which saves them with
+          <code>@bencheval.log_hyperparameters</code>, which saves them with
           each test run so you can compare which combination performs best.
         </>
       ),

@@ -3,15 +3,15 @@ from importlib import import_module
 
 import pytest
 
-from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
-from deepeval.test_case import ArenaTestCase, Contestant, LLMTestCase
+from bencheval.evaluate.configs import AsyncConfig, DisplayConfig
+from bencheval.test_case import ArenaTestCase, Contestant, LLMTestCase
 
 
 @pytest.mark.parametrize("show_indicator", [True, False])
 def test_async_compare_runs_cases_with_or_without_indicator(
     monkeypatch, show_indicator
 ):
-    compare_module = import_module("deepeval.evaluate.compare")
+    compare_module = import_module("bencheval.evaluate.compare")
     calls = []
 
     class FakeArenaGEval:

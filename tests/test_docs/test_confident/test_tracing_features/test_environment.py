@@ -1,5 +1,5 @@
 from openai import OpenAI
-from deepeval.tracing import observe, trace_manager
+from bencheval.tracing import observe, trace_manager
 
 trace_manager.configure(environment="production")
 client = OpenAI()

@@ -13,17 +13,17 @@ These tests use DummyModel and do not require OPENAI_API_KEY.
 
 import pytest
 from unittest.mock import patch
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.metrics.utils import check_llm_test_case_params
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.errors import MissingTestCaseParamsError
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.metrics.utils import check_llm_test_case_params
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.errors import MissingTestCaseParamsError
 from tests.test_core.stubs import DummyModel
 
 
 def make_metric(*, async_mode: bool = False) -> AnswerRelevancyMetric:
     """Create AnswerRelevancyMetric with DummyModel so no LLM calls are made."""
     with patch(
-        "deepeval.metrics.answer_relevancy.answer_relevancy.initialize_model"
+        "bencheval.metrics.answer_relevancy.answer_relevancy.initialize_model"
     ) as mock_init:
         mock_init.return_value = (DummyModel(), True)
         return AnswerRelevancyMetric(

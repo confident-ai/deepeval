@@ -1,9 +1,9 @@
 import pytest
 
-from deepeval.metrics.base_metric import BaseConversationalMetric
-from deepeval.metrics.utils import check_conversational_test_case_params
-from deepeval.test_case import ConversationalTestCase, MLLMImage, Turn
-from deepeval.test_case.api import create_api_test_case
+from bencheval.metrics.base_metric import BaseConversationalMetric
+from bencheval.metrics.utils import check_conversational_test_case_params
+from bencheval.test_case import ConversationalTestCase, MLLMImage, Turn
+from bencheval.test_case.api import create_api_test_case
 
 
 @pytest.mark.parametrize("extension", ["png", "pdf"])

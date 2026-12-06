@@ -6,7 +6,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { APP_ENV, DEEPEVAL_DISABLE_DOTENV, ENV_DIR_PATH } from "@/constants";
+import { APP_ENV, BENCHEVAL_DISABLE_DOTENV, ENV_DIR_PATH } from "@/constants";
 import { envBool } from "@/env-flags";
 
 let loadedFromFiles = new Set<string>();
@@ -69,7 +69,7 @@ export function loadDotenvFiles(): void {
   loadedFromFiles = new Set();
   loadedPaths = [];
 
-  if (envBool(DEEPEVAL_DISABLE_DOTENV)) return;
+  if (envBool(BENCHEVAL_DISABLE_DOTENV)) return;
 
   const envDir = resolveEnvDir();
   const appEnv = resolveAppEnv(envDir);

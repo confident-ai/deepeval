@@ -1,8 +1,8 @@
 import os
 import pytest
-from deepeval.metrics import JsonCorrectnessMetric
-from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall
-from deepeval import evaluate
+from bencheval.metrics import JsonCorrectnessMetric
+from bencheval.test_case import LLMTestCase, MLLMImage, ToolCall
+from bencheval import evaluate
 from pydantic import BaseModel
 
 

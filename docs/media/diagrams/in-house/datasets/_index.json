@@ -8,7 +8,7 @@
       "height": 137,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/synthesize-from-contexts.svg"
+          "https://bencheval-docs.s3.amazonaws.com/synthesize-from-contexts.svg"
         ]
       }
     },
@@ -20,7 +20,7 @@
       "height": 151,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/synthesize-from-docs.svg"
+          "https://bencheval-docs.s3.amazonaws.com/synthesize-from-docs.svg"
         ]
       }
     },
@@ -32,7 +32,7 @@
       "height": 136,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/goldens_from_goldens.svg"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/goldens_from_goldens.svg"
         ]
       }
     },
@@ -44,7 +44,7 @@
       "height": 148,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/synthesize-from-scratch.svg"
+          "https://bencheval-docs.s3.amazonaws.com/synthesize-from-scratch.svg"
         ]
       }
     },
@@ -56,7 +56,7 @@
       "height": 858,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/docs:evaluation-dataset.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/docs:evaluation-dataset.png"
         ]
       }
     },
@@ -68,7 +68,7 @@
       "height": 310,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/evolutions.svg"
+          "https://bencheval-docs.s3.amazonaws.com/evolutions.svg"
         ]
       }
     },
@@ -80,7 +80,7 @@
       "height": 1889,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/synthesizer.png"
+          "https://bencheval-docs.s3.amazonaws.com/synthesizer.png"
         ]
       }
     },
@@ -92,7 +92,7 @@
       "height": 469,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/filtering_context.svg"
+          "https://bencheval-docs.s3.amazonaws.com/filtering_context.svg"
         ]
       }
     },
@@ -104,7 +104,7 @@
       "height": 206,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/generation-filtration.svg"
+          "https://bencheval-docs.s3.amazonaws.com/generation-filtration.svg"
         ]
       }
     },

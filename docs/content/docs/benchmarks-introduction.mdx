@@ -8,7 +8,7 @@ languages: [python]
 
 ## Quick Summary
 
-LLM benchmarking provides a standardized way to quantify LLM performances across a range of different tasks. `deepeval` offers several state-of-the-art, research-backed benchmarks for you to quickly evaluate **ANY** custom LLM of your choice. These benchmarks include:
+LLM benchmarking provides a standardized way to quantify LLM performances across a range of different tasks. `bencheval` offers several state-of-the-art, research-backed benchmarks for you to quickly evaluate **ANY** custom LLM of your choice. These benchmarks include:
 
 - BIG-Bench Hard
 - HellaSwag
@@ -18,10 +18,10 @@ LLM benchmarking provides a standardized way to quantify LLM performances across
 - HumanEval
 - GSM8K
 
-To benchmark your LLM, you will need to wrap your LLM implementation (which could be anything such as a simple API call to OpenAI, or a Hugging Face transformers model) within `deepeval`'s `DeepEvalBaseLLM` class. Visit the [custom models section](/docs/metrics-introduction#configure-llm-judges) for a detailed guide on how to create a custom model object.
+To benchmark your LLM, you will need to wrap your LLM implementation (which could be anything such as a simple API call to OpenAI, or a Hugging Face transformers model) within `bencheval`'s `BenchEvalBaseLLM` class. Visit the [custom models section](/docs/metrics-introduction#configure-llm-judges) for a detailed guide on how to create a custom model object.
 
 :::info
-In `deepeval`, anyone can benchmark **ANY** LLM of their choice in just a few lines of code. All benchmarks offered by `deepeval` follows the implementation of their original research papers.
+In `bencheval`, anyone can benchmark **ANY** LLM of their choice in just a few lines of code. All benchmarks offered by `bencheval` follows the implementation of their original research papers.
 
 :::
 
@@ -36,7 +36,7 @@ LLM benchmarks are a set of standardized tests designed to evaluate the performa
 The LLM to be evaluated will generate "predictions" for each tasks in a benchmark aided by the outlined prompting techniques, while the scorer will score these predictions by using the target labels as reference. There is no standard way of scoring across different benchmarks, but most simply uses the **exact match scorer** for evaluation.
 
 :::tip
-A target label in a benchmark dataset is simply the `expected_output` in `deepeval` terms.
+A target label in a benchmark dataset is simply the `expected_output` in `bencheval` terms.
 :::
 
 ## Benchmarking Your LLM
@@ -46,20 +46,20 @@ Below is an example of how to evaluate a [Mistral 7B model](https://huggingface.
 :::danger
 Often times, LLMs you're trying to benchmark can fail to generate correctly structured outputs for these public benchmarks to work. These public benchmarks, as you'll learn later, mostly require outputs in the form of single letters as they are often presented in MCQ format, and the failure to generate nothing else but single letters can cause these benchmarks to give faulty results. If you ever run into issues where benchmark scores are absurdly low, it is likely your LLM is not generating valid outputs.
 
-There are a few ways to go around this, such as fine-tuning the model on specific tasks or datasets that closely resemble the target task (e.g., MCQs). However, this is complicated and fortunately in `deepeval` there is no need for this.
+There are a few ways to go around this, such as fine-tuning the model on specific tasks or datasets that closely resemble the target task (e.g., MCQs). However, this is complicated and fortunately in `bencheval` there is no need for this.
 
 **Simply follow [this quick guide](/guides/guides-using-custom-llms#json-confinement-for-custom-llms) to learn how to generate the correct outputs in your custom LLM implementation to benchmark your custom LLM.**
 :::
 
 ### Create A Custom LLM
 
-Start by creating a custom model which **you will be benchmarking** by inheriting the `DeepEvalBaseLLM` class (visit the [custom models section](/docs/metrics-introduction#configure-llm-judges) for a full guide on how to create a custom model):
+Start by creating a custom model which **you will be benchmarking** by inheriting the `BenchEvalBaseLLM` class (visit the [custom models section](/docs/metrics-introduction#configure-llm-judges) for a full guide on how to create a custom model):
 
 ```python
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from deepeval.models.base_model import DeepEvalBaseLLM
+from bencheval.models.base_model import BenchEvalBaseLLM
 
-class Mistral7B(DeepEvalBaseLLM):
+class Mistral7B(BenchEvalBaseLLM):
     def __init__(
         self,
         model,
@@ -113,7 +113,7 @@ Notice you can also **optionally** define a `batch_generate()` method if your LL
 Next, define a MMLU benchmark using the `MMLU` class:
 
 ```python
-from deepeval.benchmarks import MMLU
+from bencheval.benchmarks import MMLU
 ...
 
 benchmark = MMLU()
@@ -130,7 +130,7 @@ results = benchmark.evaluate(model=mistral_7b, batch_size=5)
 print("Overall Score: ", results)
 ```
 
-✅ **Congratulations! You can now evaluate any custom LLM of your choice on all LLM benchmarks offered by `deepeval`.**
+✅ **Congratulations! You can now evaluate any custom LLM of your choice on all LLM benchmarks offered by `bencheval`.**
 
 :::tip
 When you set `batch_size`, outputs for benchmarks will be generated in batches if `batch_generate()` is implemented for your custom LLM. This can speed up benchmarking by a lot.
@@ -187,7 +187,7 @@ The benchmark.predictions attribute also yields a pandas DataFrame containing de
 
 ## Configuring LLM Benchmarks
 
-All benchmarks are configurable in one way or another, and `deepeval` offers an easy interface to do so.
+All benchmarks are configurable in one way or another, and `bencheval` offers an easy interface to do so.
 
 :::note
 You'll notice although tasks and prompting techniques are configurable, scorers are not. This is because the type of scorer is an universal standard within any LLM benchmark.
@@ -198,8 +198,8 @@ You'll notice although tasks and prompting techniques are configurable, scorers 
 A task for an LLM benchmark is a challenge or problem is designed to assess an LLM's capabilities on a specific area of focus. For example, you can specify which **subset** of the the `MMLU` benchmark to evaluate your LLM on by providing a list of `MMLUTASK`:
 
 ```python
-from deepeval.benchmarks import MMLU
-from deepeval.benchmarks.task import MMLUTask
+from bencheval.benchmarks import MMLU
+from bencheval.benchmarks.task import MMLUTask
 
 tasks = [MMLUTask.HIGH_SCHOOL_COMPUTER_SCIENCE, MMLUTask.ASTRONOMY]
 benchmark = MMLU(tasks=tasks)
@@ -210,7 +210,7 @@ In this example, we're only evaluating our Mistral 7B model on the MMLU `HIGH_SC
 :::info
 Each benchmark is associated with a unique **Task** enum which can be found on each benchmark's individual documentation pages. These tasks are 100% drawn from the original research papers for each respective benchmark, and maps one-to-one to the benchmark datasets available on Hugging Face.
 
-By default, `deepeval` will evaluate your LLM on all available tasks for a particular benchmark.
+By default, `bencheval` will evaluate your LLM on all available tasks for a particular benchmark.
 :::
 
 ### Few-Shot Learning
@@ -218,13 +218,13 @@ By default, `deepeval` will evaluate your LLM on all available tasks for a parti
 Few-shot learning, also known as in-context learning, is a prompting technique that involves supplying your LLM a few examples as part of the prompt template to help its generation. These examples can help guide accuracy or behavior. The number of examples to provide, can be specified in the `n_shots` parameter:
 
 ```python
-from deepeval.benchmarks import HellaSwag
+from bencheval.benchmarks import HellaSwag
 
 benchmark = HellaSwag(n_shots=3)
 ```
 
 :::note
-Each benchmark has a range of allowed `n_shots` values. `deepeval` handles all the logic with respect to the `n_shots` value according to the original research papers for each respective benchmark.
+Each benchmark has a range of allowed `n_shots` values. `bencheval` handles all the logic with respect to the `n_shots` value according to the original research papers for each respective benchmark.
 :::
 
 ### CoTs Prompting
@@ -232,7 +232,7 @@ Each benchmark has a range of allowed `n_shots` values. `deepeval` handles all t
 Chain of thought prompting is an approach where the model is prompted to articulate its reasoning process to arrive at an answer. This usually results in an increase in prediction accuracy.
 
 ```python
-from deepeval.benchmarks import BigBenchHard
+from bencheval.benchmarks import BigBenchHard
 
 benchmark = BigBenchHard(enable_cot=True)
 ```
@@ -246,10 +246,10 @@ Not all benchmarks offers CoTs as a prompting technique, but the [original paper
 <FAQs
   qas={[
     {
-      question: "What LLM benchmarks does `deepeval` offer?",
+      question: "What LLM benchmarks does `bencheval` offer?",
       answer: (
         <>
-          <code>deepeval</code> provides several research-backed benchmarks
+          <code>bencheval</code> provides several research-backed benchmarks
           including <a href="/docs/benchmarks-big-bench-hard">BIG-Bench Hard</a>,{" "}
           <a href="/docs/benchmarks-hellaswag">HellaSwag</a>,{" "}
           <a href="/docs/benchmarks-mmlu">MMLU</a>,{" "}
@@ -262,10 +262,10 @@ Not all benchmarks offers CoTs as a prompting technique, but the [original paper
       ),
     },
     {
-      question: "How do I benchmark a custom LLM with `deepeval`?",
+      question: "How do I benchmark a custom LLM with `bencheval`?",
       answer: (
         <>
-          Wrap your model in the <code>DeepEvalBaseLLM</code> class, instantiate
+          Wrap your model in the <code>BenchEvalBaseLLM</code> class, instantiate
           a benchmark (e.g. <code>MMLU()</code>), and call its{" "}
           <code>evaluate()</code> method with your model. This works for any LLM,
           whether it is an API call to OpenAI or a Hugging Face{" "}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/mcp_use_metric/schema.py.
+// Mirrors bencheval/metrics/mcp_use_metric/schema.py.
 
 export const MCPPrimitivesScoreSchema = z.object({
   score: z.number(),

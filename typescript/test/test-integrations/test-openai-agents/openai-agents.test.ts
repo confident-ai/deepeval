@@ -3,7 +3,7 @@ process.env.NODE_ENV = "development";
 
 import * as path from "path";
 import { run, addTraceProcessor } from "@openai/agents";
-import { DeepEvalTracingProcessor } from "@/integrations/openai-agents";
+import { BenchEvalTracingProcessor } from "@/integrations/openai-agents";
 import { traceManager } from "@/tracing/tracing";
 import { setTracingContext } from "@/tracing/trace-context";
 import { Prompt } from "@/prompt";
@@ -24,7 +24,7 @@ describe("OpenAI Agents Integration Tests", () => {
   let processor;
 
   beforeAll(() => {
-    processor = new DeepEvalTracingProcessor();
+    processor = new BenchEvalTracingProcessor();
     addTraceProcessor(processor);
   });
 
@@ -121,7 +121,7 @@ describe("OpenAI Agents Integration Tests", () => {
     }
   }, 30000);
 
-  test("Should capture agent trace with full DeepEval context and metrics", async () => {
+  test("Should capture agent trace with full BenchEval context and metrics", async () => {
     const jsonPath = path.join(
       FIXTURES_DIR,
       "openai_agents_evals_app_schema.json",

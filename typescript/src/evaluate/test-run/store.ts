@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { DEEPEVAL_RESULTS_DIR } from "@/constants";
+import { BENCHEVAL_RESULTS_DIR } from "@/constants";
 import { getDisplay, type TestRunDisplay } from "@/env-flags";
 import {
   buildTestCaseEntry,
@@ -21,7 +21,7 @@ import {
 import { EvaluatedCase, MetricData, TestResult } from "@/evaluate/types";
 
 export function getResultsDir(): string | null {
-  return process.env[DEEPEVAL_RESULTS_DIR] || null;
+  return process.env[BENCHEVAL_RESULTS_DIR] || null;
 }
 
 let workerCaseCount = 0;
@@ -112,7 +112,7 @@ export async function wrapUpTestRun(
     ...summarizeCases(cases),
     cases,
   };
-  // Saved before posting so `deepeval view` can upload it later if the post
+  // Saved before posting so `bencheval view` can upload it later if the post
   // fails or there is no API key yet.
   saveLatestTestRun(run);
 

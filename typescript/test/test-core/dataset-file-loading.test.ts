@@ -9,7 +9,7 @@ describe("Dataset file loading", () => {
   let tempDir: string;
 
   beforeAll(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-dataset-"));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "bencheval-dataset-"));
   });
 
   afterAll(() => {
@@ -105,9 +105,9 @@ describe("Dataset file loading", () => {
   test("rebuilds RetrievedContextData from its serialized marker", async () => {
     const filePath = writeJson("retrieval.json", [
       {
-        input: "What is DeepEval?",
+        input: "What is BenchEval?",
         retrieval_context: [
-          "deepeval_source=docs.md,deepeval_context=An LLM eval framework.",
+          "bencheval_source=docs.md,bencheval_context=An LLM eval framework.",
           "A plain string.",
         ],
       },
@@ -131,7 +131,7 @@ describe("Dataset file loading", () => {
         scenario: "A user asks for help evaluating an LLM app.",
         expected_outcome: "The user understands evaluation datasets.",
         user_description: "A first-time user.",
-        context: ["DeepEval supports evaluation datasets."],
+        context: ["BenchEval supports evaluation datasets."],
         turns: [
           { role: "user", content: "How do I evaluate my app?" },
           {
@@ -157,8 +157,8 @@ describe("Dataset file loading", () => {
 
   test("refuses to mix single-turn and multi-turn goldens", async () => {
     const filePath = writeJson("mixed.json", [
-      { input: "What is DeepEval?" },
-      { scenario: "A user asks about DeepEval." },
+      { input: "What is BenchEval?" },
+      { scenario: "A user asks about BenchEval." },
     ]);
 
     const dataset = new EvaluationDataset();
@@ -171,7 +171,7 @@ describe("Dataset file loading", () => {
     const filePath = write(
       "goldens.jsonl",
       [
-        '{"input": "What is DeepEval?", "expected_output": "A framework."}',
+        '{"input": "What is BenchEval?", "expected_output": "A framework."}',
         "",
         '{"input": "What is a golden?", "context": "a|b"}',
         "",
@@ -223,7 +223,7 @@ describe("Dataset file loading", () => {
 
   test("fails when a test case record has no actual output", async () => {
     const filePath = writeJson("incomplete.json", [
-      { input: "What is DeepEval?" },
+      { input: "What is BenchEval?" },
     ]);
 
     const dataset = new EvaluationDataset();
@@ -257,7 +257,7 @@ describe("Dataset file loading", () => {
   test("leaves a CSV field unset when the file has no such column", async () => {
     const filePath = write(
       "minimal.csv",
-      ["input,actual_output", '"What is DeepEval?","A framework."'].join("\n"),
+      ["input,actual_output", '"What is BenchEval?","A framework."'].join("\n"),
     );
 
     const dataset = new EvaluationDataset();
@@ -275,7 +275,7 @@ describe("Dataset file loading", () => {
       "goldens.csv",
       [
         "input,expected_output,context,retrieval_context,expected_tools,name,custom_column_key_values",
-        '"What is DeepEval?","A framework.","Docs|OSS","deepeval_source=docs.md,deepeval_context=DeepEval evaluates LLMs.","[{""name"": ""search""}]","intro","{""owner"": ""platform""}"',
+        '"What is BenchEval?","A framework.","Docs|OSS","bencheval_source=docs.md,bencheval_context=BenchEval evaluates LLMs.","[{""name"": ""search""}]","intro","{""owner"": ""platform""}"',
       ].join("\n"),
     );
 
@@ -285,7 +285,7 @@ describe("Dataset file loading", () => {
     })) as Golden[];
 
     expect(dataset.goldens.length).toBe(1);
-    expect(golden.input).toBe("What is DeepEval?");
+    expect(golden.input).toBe("What is BenchEval?");
     expect(golden.expectedOutput).toBe("A framework.");
     expect(golden.context).toEqual(["Docs", "OSS"]);
     const retrieved = golden.retrievalContext?.[0] as RetrievedContextData;
@@ -305,14 +305,14 @@ describe("Dataset file loading", () => {
       const dataset = new EvaluationDataset({
         goldens: [
           new Golden({
-            input: "What is DeepEval?",
+            input: "What is BenchEval?",
             actualOutput: "A framework.",
             expectedOutput: "An evaluation framework.",
             context: ["Docs", "OSS"],
             retrievalContext: [
               new RetrievedContextData({
                 source: "docs.md",
-                context: "DeepEval evaluates LLMs.",
+                context: "BenchEval evaluates LLMs.",
               }),
               "A plain chunk.",
             ],
@@ -342,7 +342,7 @@ describe("Dataset file loading", () => {
       else await reloaded.addGoldensFromCSV({ filePath });
 
       const golden = reloaded.goldens[0] as Golden;
-      expect(golden.input).toBe("What is DeepEval?");
+      expect(golden.input).toBe("What is BenchEval?");
       expect(golden.actualOutput).toBe("A framework.");
       expect(golden.expectedOutput).toBe("An evaluation framework.");
       expect(golden.context).toEqual(["Docs", "OSS"]);
@@ -358,7 +358,7 @@ describe("Dataset file loading", () => {
       const retrieved = golden.retrievalContext?.[0] as RetrievedContextData;
       expect(retrieved).toBeInstanceOf(RetrievedContextData);
       expect(retrieved.source).toBe("docs.md");
-      expect(retrieved.context).toBe("DeepEval evaluates LLMs.");
+      expect(retrieved.context).toBe("BenchEval evaluates LLMs.");
       expect(golden.retrievalContext?.[1]).toBe("A plain chunk.");
     },
   );

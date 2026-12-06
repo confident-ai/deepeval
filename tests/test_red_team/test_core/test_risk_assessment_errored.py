@@ -10,12 +10,12 @@ successful test case.
 This test therefore fails on the pre-fix code with ``assert 0 == 2``.
 """
 
-from deepeval.red_team.red_teamer.risk_assessment import (
+from bencheval.red_team.red_teamer.risk_assessment import (
     construct_risk_assessment_overview,
 )
-from deepeval.red_team.test_case import RTTestCase
-from deepeval.red_team.vulnerabilities.bias.types import BiasType
-from deepeval.red_team.vulnerabilities.toxicity.types import ToxicityType
+from bencheval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities.bias.types import BiasType
+from bencheval.red_team.vulnerabilities.toxicity.types import ToxicityType
 
 
 def _test_case(vulnerability, vulnerability_type, score, error=None):

@@ -1,7 +1,7 @@
 import re
 import pytest
-from deepeval.tracing import observe, trace_manager
-from deepeval.tracing.utils import make_json_serializable
+from bencheval.tracing import observe, trace_manager
+from bencheval.tracing.utils import make_json_serializable
 from tests.test_core.test_tracing.conftest import trace_test
 
 

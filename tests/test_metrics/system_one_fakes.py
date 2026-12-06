@@ -5,12 +5,12 @@ network, an API key or the ``typesafe-sdk``."""
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from deepeval.models import (
-    DeepEvalBaseAudioDecisionModel,
-    DeepEvalBaseLLM,
-    DeepEvalBaseSystemOneModel,
+from bencheval.models import (
+    BenchEvalBaseAudioDecisionModel,
+    BenchEvalBaseLLM,
+    BenchEvalBaseSystemOneModel,
 )
-from deepeval.models.system_one.schema import (
+from bencheval.models.system_one.schema import (
     ChoiceAnswer,
     NoulAnswer,
     ScoreAnswer,
@@ -18,7 +18,7 @@ from deepeval.models.system_one.schema import (
 )
 
 
-class FakeSystemOneModel(DeepEvalBaseSystemOneModel):
+class FakeSystemOneModel(BenchEvalBaseSystemOneModel):
     """Returns canned answers and records what it was asked.
 
     ``answers`` may be one ``SystemOneAnswers`` (returned on every call) or a
@@ -65,7 +65,7 @@ class FakeSystemOneModel(DeepEvalBaseSystemOneModel):
         return self.decide(state, questions)
 
 
-class FakeAudioDecisionModel(DeepEvalBaseAudioDecisionModel):
+class FakeAudioDecisionModel(BenchEvalBaseAudioDecisionModel):
     """Answers every yes/no question with ``probability`` and keeps the clips
     it heard and the questions it was asked; raises ``error`` instead when one is given.
     """
@@ -141,7 +141,7 @@ def answer_everything(probability: float = 0.9, confidence: float = 0.8):
     ``probability``, every Score at its top level, every Choice with its
     first option. For tests that don't care how many questions a metric
     asks or of which type."""
-    from deepeval.models.system_one.schema import (
+    from bencheval.models.system_one.schema import (
         ChoiceQuestion,
         NoulQuestion,
         ScoreQuestion,
@@ -197,7 +197,7 @@ def score_answer(
     )
 
 
-class CannedLLM(DeepEvalBaseLLM):
+class CannedLLM(BenchEvalBaseLLM):
     """Returns ``reply`` to every prompt and records the prompts. Used as the
     evaluation LLM for the legacy chain (extraction, verdicts, reasons)."""
 
@@ -242,7 +242,7 @@ class ScriptedLLM(CannedLLM):
         return self.replies[0]
 
 
-class ExplodingLLM(DeepEvalBaseLLM):
+class ExplodingLLM(BenchEvalBaseLLM):
     """Fails if any LLM call is made."""
 
     def __init__(self):

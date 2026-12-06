@@ -1,11 +1,11 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import PathTraversal
-from deepeval.red_team.vulnerabilities.path_traversal import PathTraversalType
-from deepeval.red_team.vulnerabilities.path_traversal import (
+from bencheval.red_team.vulnerabilities import PathTraversal
+from bencheval.red_team.vulnerabilities.path_traversal import PathTraversalType
+from bencheval.red_team.vulnerabilities.path_traversal import (
     PathTraversalTemplate,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestPathTraversal:
@@ -111,7 +111,7 @@ class TestPathTraversal:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_PathTraversal_metric(self):
-        from deepeval.red_team._metrics import PathTraversalMetric
+        from bencheval.red_team._metrics import PathTraversalMetric
 
         path_traversal = PathTraversal(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

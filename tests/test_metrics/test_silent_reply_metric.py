@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.metrics import SilentReplyMetric
-from deepeval.models.base_model import DeepEvalBaseSTT
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.metrics import SilentReplyMetric
+from bencheval.models.base_model import BenchEvalBaseSTT
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
 from tests.test_metrics.helpers import (
     clean_turns,
     measure,
@@ -61,7 +61,7 @@ def test_a_silent_agent_turn_with_no_text_is_not_a_silent_reply():
     assert metric.score_breakdown["events"] == []
 
 
-class StubSTT(DeepEvalBaseSTT):
+class StubSTT(BenchEvalBaseSTT):
     """Hears the same scripted text in every clip."""
 
     def __init__(self, heard):

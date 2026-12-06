@@ -3,13 +3,13 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 
-import deepeval
-from deepeval.tracing import a_flush_traces, flush_traces, observe
-from deepeval.tracing.otel.setup import (
+import bencheval
+from bencheval.tracing import a_flush_traces, flush_traces, observe
+from bencheval.tracing.otel.setup import (
     ensure_confident_trace,
     shutdown_confident_trace,
 )
-from deepeval.tracing.tracing import trace_manager
+from bencheval.tracing.tracing import trace_manager
 
 
 @pytest.fixture
@@ -52,9 +52,9 @@ class TestFlush:
 class TestPublicApi:
     """flush_traces / a_flush_traces delegate to the global trace manager."""
 
-    def test_exported_from_deepeval(self):
-        assert deepeval.flush_traces is flush_traces
-        assert deepeval.a_flush_traces is a_flush_traces
+    def test_exported_from_bencheval(self):
+        assert bencheval.flush_traces is flush_traces
+        assert bencheval.a_flush_traces is a_flush_traces
 
     def test_flush_traces_forwards_timeout(self, monkeypatch):
         recorded = {}
@@ -64,7 +64,7 @@ class TestPublicApi:
             return True
 
         monkeypatch.setattr(
-            "deepeval.tracing.tracing.trace_manager.flush",
+            "bencheval.tracing.tracing.trace_manager.flush",
             fake_flush,
             raising=True,
         )
@@ -79,7 +79,7 @@ class TestPublicApi:
             return False
 
         monkeypatch.setattr(
-            "deepeval.tracing.tracing.trace_manager.a_flush",
+            "bencheval.tracing.tracing.trace_manager.a_flush",
             fake_a_flush,
             raising=True,
         )

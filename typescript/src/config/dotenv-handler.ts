@@ -1,4 +1,4 @@
-// Comment-preserving dotenv writer, ported from deepeval/cli/dotenv_handler.py.
+// Comment-preserving dotenv writer, ported from bencheval/cli/dotenv_handler.py.
 // The `dotenv` package only reads.
 
 import * as fs from "fs";

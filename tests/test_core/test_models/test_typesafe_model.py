@@ -8,10 +8,10 @@ import pytest
 typesafe_sdk = pytest.importorskip("typesafe_sdk")
 httpx2 = pytest.importorskip("httpx2")
 
-from deepeval.errors import ContextWindowExceededError
-from deepeval.models import TypeSafeModel
-from deepeval.models.system_one.limits import SystemOneContextLimitError
-from deepeval.models.system_one.schema import NoulQuestion
+from bencheval.errors import ContextWindowExceededError
+from bencheval.models import TypeSafeModel
+from bencheval.models.system_one.limits import SystemOneContextLimitError
+from bencheval.models.system_one.schema import NoulQuestion
 
 QUESTIONS = {"completed": NoulQuestion(instructions="Was the task done?")}
 

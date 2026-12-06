@@ -154,7 +154,7 @@ describe("Vercel AI SDK Core Integration Tests", () => {
         {
           threadId: "test_thread_id",
           userId: "test_user_id",
-          name: "DeepEval Attributes Trace",
+          name: "BenchEval Attributes Trace",
           tags: ["vercel", "attributes-test", "evaluation"],
           metadata: { custom_business_id: "biz_789" },
           metricCollection: "global-trace-metrics",

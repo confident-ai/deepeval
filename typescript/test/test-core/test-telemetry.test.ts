@@ -73,10 +73,10 @@ function resetTelemetryState(): void {
 
 beforeEach(() => {
   originalCwd = process.cwd();
-  home = fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-telemetry-"));
-  setEnv("DEEPEVAL_TELEMETRY_OPT_OUT", undefined);
-  setEnv("DEEPEVAL_TELEMETRY_ENABLED", undefined);
-  setEnv("DEEPEVAL_HOME", path.join(home, "home"));
+  home = fs.mkdtempSync(path.join(os.tmpdir(), "bencheval-telemetry-"));
+  setEnv("BENCHEVAL_TELEMETRY_OPT_OUT", undefined);
+  setEnv("BENCHEVAL_TELEMETRY_ENABLED", undefined);
+  setEnv("BENCHEVAL_HOME", path.join(home, "home"));
   resetSettings();
   resetTelemetryState();
 
@@ -123,9 +123,9 @@ describe("identity", () => {
 
   it("migrates a legacy cwd store once", () => {
     const project = path.join(home, "project");
-    fs.mkdirSync(path.join(project, ".deepeval"), { recursive: true });
+    fs.mkdirSync(path.join(project, ".bencheval"), { recursive: true });
     fs.writeFileSync(
-      path.join(project, ".deepeval", telemetry.TELEMETRY_DATA_FILE),
+      path.join(project, ".bencheval", telemetry.TELEMETRY_DATA_FILE),
       `${TelemetryKey.ID}=legacy-id-1234\n`,
     );
     process.chdir(project);
@@ -160,7 +160,7 @@ describe("identity", () => {
     fs.mkdirSync(path.dirname(storePath()), { recursive: true });
     fs.writeFileSync(
       storePath(),
-      `${TelemetryKey.ID}=abc\nDEEPEVAL_EVALUATION_STATUS=old\n`,
+      `${TelemetryKey.ID}=abc\nBENCHEVAL_EVALUATION_STATUS=old\n`,
     );
     identity.resetCacheForTesting();
 
@@ -168,7 +168,7 @@ describe("identity", () => {
 
     expect(backend.only()["feature.status"]).toBe(UserStatus.OLD);
     expect(fs.readFileSync(storePath(), "utf-8")).not.toContain(
-      "DEEPEVAL_EVALUATION_STATUS",
+      "BENCHEVAL_EVALUATION_STATUS",
     );
   });
 });
@@ -248,21 +248,21 @@ describe("the Evaluation event", () => {
   });
 
   describe("local store backend", () => {
-    const saved = process.env.DEEPEVAL_LOCAL_STORE;
+    const saved = process.env.BENCHEVAL_LOCAL_STORE;
     afterEach(() => {
-      if (saved === undefined) delete process.env.DEEPEVAL_LOCAL_STORE;
-      else process.env.DEEPEVAL_LOCAL_STORE = saved;
+      if (saved === undefined) delete process.env.BENCHEVAL_LOCAL_STORE;
+      else process.env.BENCHEVAL_LOCAL_STORE = saved;
     });
 
     it("reports json by default", () => {
-      delete process.env.DEEPEVAL_LOCAL_STORE;
+      delete process.env.BENCHEVAL_LOCAL_STORE;
       telemetry.captureEvaluationRun(Entrypoint.EVALUATE, () => {});
       expect(backend.only()["eval.local_store"]).toBe(LocalStore.JSON);
     });
 
     it("reports sqlite when opted in, and nothing about its contents", () => {
       // Read from configuration only, so it must not trip the Node gate.
-      process.env.DEEPEVAL_LOCAL_STORE = "sqlite";
+      process.env.BENCHEVAL_LOCAL_STORE = "sqlite";
       telemetry.captureEvaluationRun(Entrypoint.EVALUATE, () => {});
       const props = backend.only();
       expect(props["eval.local_store"]).toBe(LocalStore.SQLITE);
@@ -272,7 +272,7 @@ describe("the Evaluation event", () => {
     });
 
     it("omits an unrecognised value", () => {
-      process.env.DEEPEVAL_LOCAL_STORE = "postgres";
+      process.env.BENCHEVAL_LOCAL_STORE = "postgres";
       telemetry.captureEvaluationRun(Entrypoint.EVALUATE, () => {});
       expect(backend.only()).not.toHaveProperty("eval.local_store");
     });
@@ -321,7 +321,7 @@ describe("run ids", () => {
   });
 
   it("lets an empty scope stay silent", () => {
-    // The setup file loads in every suite, deepeval tests or not.
+    // The setup file loads in every suite, bencheval tests or not.
     telemetry.captureEvaluationRun(Entrypoint.VITEST, () => {}, {
       skipIfEmpty: true,
     });
@@ -527,7 +527,7 @@ describe("integrations", () => {
 
 describe("opting out", () => {
   it("emits nothing", () => {
-    setEnv("DEEPEVAL_TELEMETRY_OPT_OUT", "1");
+    setEnv("BENCHEVAL_TELEMETRY_OPT_OUT", "1");
     resetSettings();
     identity.resetCacheForTesting();
 
@@ -540,7 +540,7 @@ describe("opting out", () => {
   });
 
   it("honours the deprecated enabled flag being off", () => {
-    setEnv("DEEPEVAL_TELEMETRY_ENABLED", "0");
+    setEnv("BENCHEVAL_TELEMETRY_ENABLED", "0");
     resetSettings();
     identity.resetCacheForTesting();
 
@@ -672,7 +672,7 @@ describe("parity with Python's wire vocabulary", () => {
     for (const key of [
       "telemetry.schema_version",
       "sdk.language",
-      "deepeval.version",
+      "bencheval.version",
       "runtime.kind",
       "user.status",
       "user.unique_id",

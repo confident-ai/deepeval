@@ -55,9 +55,9 @@ Here we build a custom **Tool Faithfulness** metric that checks whether the LLM 
 <Case id="python">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import JevEval
 
 tool_faithfulness = JevEval(
     name="Tool Faithfulness",
@@ -82,8 +82,8 @@ tool_faithfulness = JevEval(
 <Case id="typescript">
 
 ```typescript
-import { JevEval, Noul, Score, Choice } from "deepeval/metrics";
-import { SingleTurnParams } from "deepeval/test-case";
+import { JevEval, Noul, Score, Choice } from "bencheval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
 
 const toolFaithfulness = new JevEval({
   name: "Tool Faithfulness",
@@ -136,9 +136,9 @@ Here we build a custom **Refund Handling** metric that checks how a support chat
 <Case id="python">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalJevEval
 
 refund_handling = ConversationalJevEval(
     name="Refund Handling",
@@ -162,8 +162,8 @@ refund_handling = ConversationalJevEval(
 <Case id="typescript">
 
 ```typescript
-import { ConversationalJevEval, Noul, Score, Choice } from "deepeval/metrics";
-import { MultiTurnParams } from "deepeval/test-case";
+import { ConversationalJevEval, Noul, Score, Choice } from "bencheval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
 
 const refundHandling = new ConversationalJevEval({
   name: "Refund Handling",
@@ -196,7 +196,7 @@ There are **THREE** mandatory and <Switch><Case id="python">**SEVEN**</Case><Cas
 - `name`: name of custom metric.
 - <Term py="evaluation_params" ts="evaluationParams"/>: a list of type `SingleTurnParams` (or `MultiTurnParams` for multi-turn). These fields are the **state** Jev sees; a question can only refer to fields listed here. For single-turn JevEval, omit it to [evaluate the trajectory](#evaluating-the-trajectory) instead.
 - `questions`: a list of [`Noul`](#noul), [`Score`](#score) and [`Choice`](#choice) questions. Each has a `weight` (default `1.0`).
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Defaulted to <DefaultSystemOneModel />.
 - [Optional] `threshold`: the passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 if every applicable question is answered in its best possible way, 0 otherwise. It also overrides the current threshold and sets it to 1. See [strict mode](#strict-mode). Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">[Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.</Only>
@@ -212,7 +212,7 @@ JevEval takes no `model` argument. Nothing in it is generated, the reason includ
 Question text refers to the state by field name: `input`, `actual_output`, `tools_called`, ... for a single turn, or `turns` plus conversation-level fields such as `scenario` or `expected_outcome` for a conversation. A field that is not in <Term py="evaluation_params" ts="evaluationParams"/> is invisible to Jev, so every field your questions mention must be listed.<Only id="typescript"> The state keys are the same in both SDKs, so write `actual_output` in a question even though the test case field is `actualOutput`.</Only>
 :::
 
-As with every `deepeval` metric, JevEval returns a score from 0 - 1 and is successful when that score is equal to or greater than `threshold`. You can access `score`, `reason` and the per-question <Term py="score_breakdown" ts="scoreBreakdown"/>:
+As with every `bencheval` metric, JevEval returns a score from 0 - 1 and is successful when that score is equal to or greater than `threshold`. You can access `score`, `reason` and the per-question <Term py="score_breakdown" ts="scoreBreakdown"/>:
 
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
@@ -222,8 +222,8 @@ As with every `deepeval` metric, JevEval returns a score from 0 - 1 and is succe
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, ToolCall
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, ToolCall
+from bencheval import evaluate
 ...
 
 test_case = LLMTestCase(
@@ -251,8 +251,8 @@ evaluate(test_cases=[test_case], metrics=[tool_faithfulness])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, ToolCall } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { LLMTestCase, ToolCall } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 // ...
 
 const testCase = new LLMTestCase({
@@ -288,8 +288,8 @@ await evaluate([testCase], [toolFaithfulness]);
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn
-from deepeval import evaluate
+from bencheval.test_case import ConversationalTestCase, Turn
+from bencheval import evaluate
 ...
 
 convo_test_case = ConversationalTestCase(
@@ -317,8 +317,8 @@ evaluate(test_cases=[convo_test_case], metrics=[refund_handling])
 <Case id="typescript">
 
 ```typescript
-import { ConversationalTestCase, Turn } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { ConversationalTestCase, Turn } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 // ...
 
 const convoTestCase = new ConversationalTestCase({
@@ -359,10 +359,10 @@ Write the questions about the agent's run, and refer to spans by name where you 
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics.jev_eval import Noul, Choice
-from deepeval.tracing import observe
-from deepeval.metrics import JevEval
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics.jev_eval import Noul, Choice
+from bencheval.tracing import observe
+from bencheval.metrics import JevEval
 
 tool_use = JevEval(
     name="Tool Use",
@@ -394,9 +394,9 @@ for golden in dataset.evals_iterator(metrics=[tool_use]):
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { JevEval, Noul, Choice } from "deepeval/metrics";
-import { observe } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { JevEval, Noul, Choice } from "bencheval/metrics";
+import { observe } from "bencheval/tracing";
 
 const toolUse = new JevEval({
   name: "Tool Use",
@@ -455,7 +455,7 @@ Trajectory mode needs a trace. Running it on a plain `LLMTestCase` through `eval
 
 ## Question Types
 
-JevEval has three question types, drawn directly from Jev's [decision primitives](/blog/introducing-jev-in-deepeval#understanding-jevs-decision-primitives). Each maps its answer onto a value $v \in [0, 1]$ with a fixed rule.
+JevEval has three question types, drawn directly from Jev's [decision primitives](/blog/introducing-jev-in-bencheval#understanding-jevs-decision-primitives). Each maps its answer onto a value $v \in [0, 1]$ with a fixed rule.
 
 | Question type | Best for                                                          | Example                                                          |
 | ------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -474,7 +474,7 @@ A `Noul` is one proposition about the state. Jev returns $P(\text{true})$, and t
 <Case id="python">
 
 ```python
-from deepeval.metrics.jev_eval import Noul
+from bencheval.metrics.jev_eval import Noul
 
 Noul("Every fact and figure in actual_output appears in the output of a tool in tools_called.", weight=2)
 ```
@@ -484,7 +484,7 @@ Noul("Every fact and figure in actual_output appears in the output of a tool in 
 <Case id="typescript">
 
 ```typescript
-import { Noul } from "deepeval/metrics";
+import { Noul } from "bencheval/metrics";
 
 new Noul({
   statement:
@@ -510,7 +510,7 @@ A `Score` is one holistic judgement over ordered descriptive levels, **worst fir
 <Case id="python">
 
 ```python
-from deepeval.metrics.jev_eval import Score
+from bencheval.metrics.jev_eval import Score
 
 Score(
     "How much of actual_output is grounded in the outputs in tools_called?",
@@ -523,7 +523,7 @@ Score(
 <Case id="typescript">
 
 ```typescript
-import { Score } from "deepeval/metrics";
+import { Score } from "bencheval/metrics";
 
 new Score({
   question: "How much of actual_output is grounded in the outputs in tools_called?",
@@ -552,7 +552,7 @@ A `Choice` is one selection from an **unordered** closed set. You attach a **cre
 <Case id="python">
 
 ```python
-from deepeval.metrics.jev_eval import Choice
+from bencheval.metrics.jev_eval import Choice
 
 Choice(
     "What did actual_output do with information the tools did not return?",
@@ -565,7 +565,7 @@ Choice(
 <Case id="typescript">
 
 ```typescript
-import { Choice } from "deepeval/metrics";
+import { Choice } from "bencheval/metrics";
 
 new Choice({
   question: "What did actual_output do with information the tools did not return?",
@@ -687,7 +687,7 @@ Each question becomes one entry in a single Jev request, keyed `q_0` to `q_3`:
 
 - `q_0`, `q_1`: yes/no questions on the two `Noul` statements.
 - `q_2`: a score question over the four `Score` levels.
-- `q_3`: a choice question over the five option **names** only. The credits (`1.0`, `1.0`, `0.5`, `0.0`, `None`) are never sent; they are `deepeval`-side bookkeeping for the next step.
+- `q_3`: a choice question over the five option **names** only. The credits (`1.0`, `1.0`, `0.5`, `0.0`, `None`) are never sent; they are `bencheval`-side bookkeeping for the next step.
 
 One `decide()` call sends the state and all four questions. Jev evaluates them in parallel and returns probabilities, no text.
 

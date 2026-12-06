@@ -2,8 +2,8 @@ import pytest
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 
-from deepeval.tracing import observe, trace_manager
-from deepeval.tracing.context import current_span_context, current_trace_context
+from bencheval.tracing import observe, trace_manager
+from bencheval.tracing.context import current_span_context, current_trace_context
 
 
 @observe(type="tool")

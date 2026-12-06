@@ -1,14 +1,14 @@
 from unittest.mock import patch
 
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.embedding_models.ollama_embedding_model import (
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.embedding_models.ollama_embedding_model import (
     OllamaEmbeddingModel,
 )
 from tests.test_core.stubs import _RecordingClient, make_fake_ollama_module
 
 
 @patch(
-    "deepeval.models.embedding_models.ollama_embedding_model.require_dependency"
+    "bencheval.models.embedding_models.ollama_embedding_model.require_dependency"
 )
 def test_ollama_embedding_model_uses_explicit_params_over_settings(
     mock_require_dep, settings
@@ -58,7 +58,7 @@ def test_ollama_embedding_model_uses_explicit_params_over_settings(
 
 
 @patch(
-    "deepeval.models.embedding_models.ollama_embedding_model.require_dependency"
+    "bencheval.models.embedding_models.ollama_embedding_model.require_dependency"
 )
 def test_ollama_embedding_model_defaults_from_settings(
     mock_require_dep,

@@ -1,6 +1,6 @@
 import time
 from langchain.chat_models import init_chat_model
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 
 def multiply(a: int, b: int) -> int:

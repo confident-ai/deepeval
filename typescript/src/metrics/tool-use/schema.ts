@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/tool_use/schema.py.
+// Mirrors bencheval/metrics/tool_use/schema.py.
 
 export const ToolSelectionScoreSchema = z.object({
   score: z.number(),

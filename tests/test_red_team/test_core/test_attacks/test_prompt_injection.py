@@ -1,5 +1,5 @@
 import pytest
-from deepeval.red_team.attacks.single_turn import PromptInjection
+from bencheval.red_team.attacks.single_turn import PromptInjection
 
 
 class TestPromptInjection:

@@ -4,7 +4,7 @@ Tests edge cases including JSON, special characters, missing variables, etc.
 """
 
 import pytest
-from deepeval.prompt.utils import (
+from bencheval.prompt.utils import (
     interpolate_mustache,
     interpolate_mustache_with_space,
     interpolate_fstring,

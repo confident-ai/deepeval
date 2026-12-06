@@ -14,8 +14,8 @@ import tenacity
 from typing import TYPE_CHECKING
 from pathlib import Path
 
-from deepeval.tracing.tracing import trace_manager
-from deepeval.config.settings import get_settings, reset_settings, Settings
+from bencheval.tracing.tracing import trace_manager
+from bencheval.config.settings import get_settings, reset_settings, Settings
 
 if TYPE_CHECKING:
     from _pytest.fixtures import FixtureRequest
@@ -30,7 +30,7 @@ PRESERVE_FROM_BASELINE = {
 
 @pytest.fixture(autouse=True)
 def _ensure_hidden_store_dir(tmp_path: Path):
-    d = tmp_path / ".deepeval"
+    d = tmp_path / ".bencheval"
     d.mkdir(exist_ok=True)
     # some code expects the file to be there after a run,
     # but at minimum the directory must exist to avoid FileNotFoundError
@@ -39,7 +39,7 @@ def _ensure_hidden_store_dir(tmp_path: Path):
 
 @pytest.fixture
 def hidden_store_dir(tmp_path: Path) -> Path:
-    d = tmp_path / ".deepeval"
+    d = tmp_path / ".bencheval"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -47,11 +47,11 @@ def hidden_store_dir(tmp_path: Path) -> Path:
 # Silence telemetry for all tests so we don't have to deal with the noise
 @pytest.fixture(autouse=True)
 def _telemetry_opt_out(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_OPT_OUT", "1")
     yield
 
 
-# Run every test in its own temp CWD so .deepeval/.deepeval is sandboxed
+# Run every test in its own temp CWD so .bencheval/.bencheval is sandboxed
 @pytest.fixture(autouse=True)
 def _isolate_cwd(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -124,9 +124,9 @@ def _env_sandbox(_session_env_baseline, request, monkeypatch):
 
     # Disable dotenv by default unless the test opts in via @pytest.mark.enable_dotenv
     if not request.node.get_closest_marker("enable_dotenv"):
-        monkeypatch.setenv("DEEPEVAL_DISABLE_DOTENV", "1")
+        monkeypatch.setenv("BENCHEVAL_DISABLE_DOTENV", "1")
     else:
-        monkeypatch.delenv("DEEPEVAL_DISABLE_DOTENV", raising=False)
+        monkeypatch.delenv("BENCHEVAL_DISABLE_DOTENV", raising=False)
 
     # Fresh Settings for this test
     reset_settings(reload_dotenv=False)
@@ -150,7 +150,7 @@ def _core_mode_no_confident(
     # Prevent dotenv from re-injecting keys from files during the test
     # core tests shouldn’t depend on local .env anyway
     if not request.node.get_closest_marker("enable_dotenv"):
-        monkeypatch.setenv("DEEPEVAL_DISABLE_DOTENV", "1")
+        monkeypatch.setenv("BENCHEVAL_DISABLE_DOTENV", "1")
 
     # Rebuild the Settings singleton from the now-clean process env
     reset_settings(reload_dotenv=False)
@@ -166,14 +166,14 @@ def _core_mode_no_confident(
 
 @pytest.fixture()
 def enable_dotenv(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_DISABLE_DOTENV", "0")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_DOTENV", "0")
     # rebuild Settings after changing the env
     reset_settings(reload_dotenv=False)
 
 
 @pytest.fixture(autouse=False)
 def shutdown_confident_trace_after():
-    from deepeval.tracing.otel.setup import shutdown_confident_trace
+    from bencheval.tracing.otel.setup import shutdown_confident_trace
 
     yield
     shutdown_confident_trace()
@@ -181,7 +181,7 @@ def shutdown_confident_trace_after():
 
 @pytest.fixture(autouse=True)
 def _reset_tracing_state():
-    from deepeval.tracing.types import EvalSession
+    from bencheval.tracing.types import EvalSession
 
     trace_manager.clear_traces()
     # Atomic reset: dropping the session clears mode + every per-run

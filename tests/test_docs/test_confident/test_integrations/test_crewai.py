@@ -1,10 +1,10 @@
 import os
 import time
 from crewai import Task, Crew
-from deepeval.integrations.crewai.agent import Agent
-from deepeval.integrations.crewai import instrument_crewai
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.integrations.crewai.agent import Agent
+from bencheval.integrations.crewai import instrument_crewai
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.dataset import EvaluationDataset, Golden
 
 instrument_crewai(api_key="q8/AU3bxv2MX0mBnW9I8ynOVNx/iV3mMH3oqkl2Isu4=")
 

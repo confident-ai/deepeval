@@ -9,7 +9,7 @@ This page covers the most common failure modes and how to debug them quickly.
 
 ## TLS Errors
 
-If `deepeval` fails to upload results to Confident AI with an error like:
+If `bencheval` fails to upload results to Confident AI with an error like:
 
 <Switch>
 
@@ -31,9 +31,9 @@ Error: unable to verify the first certificate (UNABLE_TO_VERIFY_LEAF_SIGNATURE)
 
 </Switch>
 
-it usually means certificate verification is failing in the local environment (not inside `deepeval`).
+it usually means certificate verification is failing in the local environment (not inside `bencheval`).
 
-Run these checks from the same machine and environment where you run `deepeval`.
+Run these checks from the same machine and environment where you run `bencheval`.
 
 1. Check with `curl`
 
@@ -45,7 +45,7 @@ If `curl` reports an SSL / certificate error, copy the full output.
 
 2. Check in code
 
-Reach the API through the same HTTP stack `deepeval` uses:
+Reach the API through the same HTTP stack `bencheval` uses:
 
 <Switch>
 
@@ -86,13 +86,13 @@ export NODE_EXTRA_CA_CERTS=/path/to/your-ca.pem
 
 </Only>
 
-3. Re-run `deepeval`
+3. Re-run `bencheval`
 
-If that snippet succeeds, re-run your `deepeval` evaluation from the same terminal session and see whether the upload still fails. If you still get the TLS error, please include the full error and the output of the two checks above when reporting the issue.
+If that snippet succeeds, re-run your `bencheval` evaluation from the same terminal session and see whether the upload still fails. If you still get the TLS error, please include the full error and the output of the two checks above when reporting the issue.
 
 ### When to disable SSL verification
 
-`CONFIDENT_DISABLE_SSL=1` turns off certificate verification for requests from `deepeval` to the Confident AI API.
+`CONFIDENT_DISABLE_SSL=1` turns off certificate verification for requests from `bencheval` to the Confident AI API.
 
 ::::warning
 Disabling SSL verification should only be a temporary workaround while you fix the trusted certificate chain. Do not use this as a permanent setting, especially outside internal/self-hosted environments.
@@ -100,7 +100,7 @@ Disabling SSL verification should only be a temporary workaround while you fix t
 
 You may need to turn it on when:
 
-- You are using `CONFIDENT_BASE_URL` to point `deepeval` at an internal or self-hosted Confident AI API.
+- You are using `CONFIDENT_BASE_URL` to point `bencheval` at an internal or self-hosted Confident AI API.
 - That endpoint uses a self-signed certificate, private CA, or certificate chain that your runtime's certificate store does not trust.
 - You have confirmed the failure is certificate verification related.
 
@@ -117,7 +117,7 @@ export CONFIDENT_DISABLE_SSL=1
 
 <Case id="python">
 
-`deepeval` uses the standard Python `logging` module. To see logs, your application (or test runner) needs to configure logging output.
+`bencheval` uses the standard Python `logging` module. To see logs, your application (or test runner) needs to configure logging output.
 
 ```python
 import logging
@@ -129,7 +129,7 @@ logging.basicConfig(level=logging.DEBUG)
 
 <Case id="typescript">
 
-`deepeval` writes to the console with no setup, at `WARNING` and above. Lower `LOG_LEVEL` to see the rest.
+`bencheval` writes to the console with no setup, at `WARNING` and above. Lower `LOG_LEVEL` to see the rest.
 
 ```bash
 export LOG_LEVEL=DEBUG
@@ -139,13 +139,13 @@ export LOG_LEVEL=DEBUG
 
 </Switch>
 
-`deepeval` also exposes a few environment flags that can make debugging easier:
+`bencheval` also exposes a few environment flags that can make debugging easier:
 
-- `LOG_LEVEL`: sets the global log level used by `deepeval` (accepts standard names like `DEBUG`, `INFO`, etc.).
-- `DEEPEVAL_VERBOSE_MODE`: enables additional warnings and diagnostics.
-- `DEEPEVAL_LOG_STACK_TRACES`: includes stack traces in retry logs.
-- `DEEPEVAL_RETRY_BEFORE_LOG_LEVEL`: log level for retry "before sleep" messages.
-- `DEEPEVAL_RETRY_AFTER_LOG_LEVEL`: log level for retry "after attempt" messages.
+- `LOG_LEVEL`: sets the global log level used by `bencheval` (accepts standard names like `DEBUG`, `INFO`, etc.).
+- `BENCHEVAL_VERBOSE_MODE`: enables additional warnings and diagnostics.
+- `BENCHEVAL_LOG_STACK_TRACES`: includes stack traces in retry logs.
+- `BENCHEVAL_RETRY_BEFORE_LOG_LEVEL`: log level for retry "before sleep" messages.
+- `BENCHEVAL_RETRY_AFTER_LOG_LEVEL`: log level for retry "after attempt" messages.
 
 Note that retry logging levels are read at call-time.
 
@@ -155,47 +155,47 @@ Note that retry logging levels are read at call-time.
 
 If evaluations frequently time out (or appear to hang), the quickest fix is usually to increase the overall per-task time budget and reduce the number of retries.
 
-`deepeval` uses an outer time budget per task (metric / test case). It can also apply a per-attempt timeout to individual provider calls. If you don’t set a per-attempt override, `deepeval` may derive one from the outer budget and the retry settings.
+`bencheval` uses an outer time budget per task (metric / test case). It can also apply a per-attempt timeout to individual provider calls. If you don’t set a per-attempt override, `bencheval` may derive one from the outer budget and the retry settings.
 
 Key settings:
 
-- `DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`: total time budget per task (seconds), including retries.
-- `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE`: per-attempt timeout for provider calls (seconds).
-- `DEEPEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE`: extra buffer reserved for async gather / cleanup.
-- `DEEPEVAL_RETRY_MAX_ATTEMPTS`: total attempts (first try + retries).
-- `DEEPEVAL_RETRY_INITIAL_SECONDS`, `DEEPEVAL_RETRY_EXP_BASE`, `DEEPEVAL_RETRY_JITTER`, `DEEPEVAL_RETRY_CAP_SECONDS`: retry backoff tuning.
-- `DEEPEVAL_SDK_RETRY_PROVIDERS`: list of provider slugs that should use SDK-managed retries instead of `deepeval` retries (use `['*']` for all).
+- `BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`: total time budget per task (seconds), including retries.
+- `BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE`: per-attempt timeout for provider calls (seconds).
+- `BENCHEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE`: extra buffer reserved for async gather / cleanup.
+- `BENCHEVAL_RETRY_MAX_ATTEMPTS`: total attempts (first try + retries).
+- `BENCHEVAL_RETRY_INITIAL_SECONDS`, `BENCHEVAL_RETRY_EXP_BASE`, `BENCHEVAL_RETRY_JITTER`, `BENCHEVAL_RETRY_CAP_SECONDS`: retry backoff tuning.
+- `BENCHEVAL_SDK_RETRY_PROVIDERS`: list of provider slugs that should use SDK-managed retries instead of `bencheval` retries (use `['*']` for all).
 
 A common debugging setup is to temporarily increase budgets:
 
 ```bash
 export LOG_LEVEL=DEBUG
-export DEEPEVAL_VERBOSE_MODE=1
-export DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE=600
-export DEEPEVAL_RETRY_MAX_ATTEMPTS=2
+export BENCHEVAL_VERBOSE_MODE=1
+export BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE=600
+export BENCHEVAL_RETRY_MAX_ATTEMPTS=2
 
 ```
 
 :::tip
-On a high-latency or heavily rate-limited network, increasing the outer budget (`DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`) is usually the safest starting point.
+On a high-latency or heavily rate-limited network, increasing the outer budget (`BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`) is usually the safest starting point.
 :::
 
 :::note
-If you only set `DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`, `deepeval` may derive a per-attempt timeout from the total budget and retry settings.
-If the per-attempt timeout is unset or resolves to `0`, `deepeval` skips the inner `asyncio.wait_for` and relies on the outer per-task budget.
-For sync timeouts, `deepeval` uses a bounded semaphore. See `DEEPEVAL_TIMEOUT_THREAD_LIMIT` and `DEEPEVAL_TIMEOUT_SEMAPHORE_WARN_AFTER_SECONDS`.
+If you only set `BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`, `bencheval` may derive a per-attempt timeout from the total budget and retry settings.
+If the per-attempt timeout is unset or resolves to `0`, `bencheval` skips the inner `asyncio.wait_for` and relies on the outer per-task budget.
+For sync timeouts, `bencheval` uses a bounded semaphore. See `BENCHEVAL_TIMEOUT_THREAD_LIMIT` and `BENCHEVAL_TIMEOUT_SEMAPHORE_WARN_AFTER_SECONDS`.
 :::
 
 </Only>
 
 ## Dotenv Loading
 
-`deepeval` loads dotenv files the first time it is imported, which can pull in a project `.env` you didn’t intend to load when running your test suite. Dotenv never overrides existing process env vars. Lowest to highest: `.env`, `.env.{APP_ENV}`, `.env.local`.
+`bencheval` loads dotenv files the first time it is imported, which can pull in a project `.env` you didn’t intend to load when running your test suite. Dotenv never overrides existing process env vars. Lowest to highest: `.env`, `.env.{APP_ENV}`, `.env.local`.
 
-Controls: `DEEPEVAL_DISABLE_DOTENV=1` (skip) and `ENV_DIR_PATH` (dotenv directory, default: current working directory).
+Controls: `BENCHEVAL_DISABLE_DOTENV=1` (skip) and `ENV_DIR_PATH` (dotenv directory, default: current working directory).
 
 :::tip
-Set `DEEPEVAL_DISABLE_DOTENV=1` **before** anything imports `deepeval`.
+Set `BENCHEVAL_DISABLE_DOTENV=1` **before** anything imports `bencheval`.
 :::
 
 <Switch>
@@ -203,7 +203,7 @@ Set `DEEPEVAL_DISABLE_DOTENV=1` **before** anything imports `deepeval`.
 <Case id="python">
 
 ```bash
-DEEPEVAL_DISABLE_DOTENV=1 pytest -q
+BENCHEVAL_DISABLE_DOTENV=1 pytest -q
 ENV_DIR_PATH=/path/to/project pytest -q
 APP_ENV=production pytest -q
 ```
@@ -213,9 +213,9 @@ APP_ENV=production pytest -q
 <Case id="typescript">
 
 ```bash
-DEEPEVAL_DISABLE_DOTENV=1 npx deepeval test run tests/evals
-ENV_DIR_PATH=/path/to/project npx deepeval test run tests/evals
-APP_ENV=production npx deepeval test run tests/evals
+BENCHEVAL_DISABLE_DOTENV=1 npx bencheval test run tests/evals
+ENV_DIR_PATH=/path/to/project npx bencheval test run tests/evals
+APP_ENV=production npx bencheval test run tests/evals
 ```
 
 </Case>
@@ -224,7 +224,7 @@ APP_ENV=production npx deepeval test run tests/evals
 
 ## Save Config
 
-`deepeval` settings are cached. If you change environment variables at runtime and don’t see the change, restart the process.
+`bencheval` settings are cached. If you change environment variables at runtime and don’t see the change, restart the process.
 
 <Switch>
 
@@ -233,7 +233,7 @@ APP_ENV=production npx deepeval test run tests/evals
 You can also reload them in place:
 
 ```python
-from deepeval.config.settings import reset_settings
+from bencheval.config.settings import reset_settings
 
 reset_settings(reload_dotenv=True)
 ```
@@ -241,11 +241,11 @@ reset_settings(reload_dotenv=True)
 To persist settings changes from code, use `edit()`:
 
 ```python
-from deepeval.config.settings import get_settings
+from bencheval.config.settings import get_settings
 
 settings = get_settings()
 with settings.edit(save="dotenv"):
-    settings.DEEPEVAL_VERBOSE_MODE = True
+    settings.BENCHEVAL_VERBOSE_MODE = True
 ```
 
 Computed fields (like the derived timeout settings) are not persisted.
@@ -257,7 +257,7 @@ Computed fields (like the derived timeout settings) are not persisted.
 To persist a setting instead of exporting it every session, write it to your dotenv file with the CLI:
 
 ```bash
-npx deepeval settings --set DEEPEVAL_VERBOSE_MODE=1 --save
+npx bencheval settings --set BENCHEVAL_VERBOSE_MODE=1 --save
 ```
 
 </Case>
@@ -268,11 +268,11 @@ npx deepeval settings --set DEEPEVAL_VERBOSE_MODE=1 --save
 
 If you open a GitHub issue, please include:
 
-- `deepeval` version
+- `bencheval` version
 - Your OS, plus the output of <Term py="python --version" ts="node --version"/>
 - A minimal repro script
 - Full stack trace
 - Logs with `LOG_LEVEL=DEBUG`
-- Any non-default `deepeval` env vars you have set
+- Any non-default `bencheval` env vars you have set
 
 Please redact API keys and any other secrets.

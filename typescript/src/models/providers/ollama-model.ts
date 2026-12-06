@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 import {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
@@ -20,7 +20,7 @@ export interface OllamaModelOptions extends ExtraGenerationParams {
   costPerOutputToken?: number;
 }
 
-export class OllamaModel extends DeepEvalBaseLLM {
+export class OllamaModel extends BenchEvalBaseLLM {
   private readonly baseURL: string;
   private readonly extraParams: ExtraGenerationParams;
   private client?: any;

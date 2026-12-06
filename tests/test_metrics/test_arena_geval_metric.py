@@ -1,14 +1,14 @@
 import os
 import pytest
-from deepeval.metrics import ArenaGEval
-from deepeval.test_case import (
+from bencheval.metrics import ArenaGEval
+from bencheval.test_case import (
     LLMTestCase,
     MLLMImage,
     ArenaTestCase,
     SingleTurnParams,
     Contestant,
 )
-from deepeval import compare
+from bencheval import compare
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

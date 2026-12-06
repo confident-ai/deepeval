@@ -11,8 +11,8 @@ In the development section of this tutorial, we've already added `@observe` deco
 
 ## Setup Tracing
 
-`deepeval` offers an `@observe` decorator for you to apply metrics at any point in your LLM app to evaluate any [LLM interaction](https://deepeval.com/docs/evaluation-test-cases#what-is-an-llm-interaction),
-this provides full visibility for debugging internal components of your LLM application. [Learn more about tracing here](https://deepeval.com/docs/evaluation-llm-tracing).
+`bencheval` offers an `@observe` decorator for you to apply metrics at any point in your LLM app to evaluate any [LLM interaction](https://bencheval.com/docs/evaluation-test-cases#what-is-an-llm-interaction),
+this provides full visibility for debugging internal components of your LLM application. [Learn more about tracing here](https://bencheval.com/docs/evaluation-llm-tracing).
 
 To add metrics and spans to your traces, modify your `MedicalChatbot` class like this:
 
@@ -20,8 +20,8 @@ To add metrics and spans to your traces, modify your `MedicalChatbot` class like
 from qdrant_client import models, QdrantClient
 from sentence_transformers import SentenceTransformer
 from langchain_openai import ChatOpenAI
-from deepeval.tracing import observe, update_current_span, update_current_trace
-from deepeval.metrics import ContextualRelevancyMetric
+from bencheval.tracing import observe, update_current_span, update_current_trace
+from bencheval.metrics import ContextualRelevancyMetric
 
 class MedicalChatbot:
     def __init__(
@@ -89,7 +89,7 @@ class MedicalChatbot:
             print("Agent Response:", response["output"])
 ```
 
-This tracing setup is done for the `interactive_session()` method, for your chatbot in production, you would observe your main callback function. Here's the docs to [learn more about tracing](https://deepeval.com/docs/evaluation-llm-tracing).
+This tracing setup is done for the `interactive_session()` method, for your chatbot in production, you would observe your main callback function. Here's the docs to [learn more about tracing](https://bencheval.com/docs/evaluation-llm-tracing).
 
 :::tip
 Adding `@observe` tag to all your functions is also helpul in evaluating your entire workflow, this also does not interrupt your application. You can see the entire workflow with just a single line of code.
@@ -101,7 +101,7 @@ From the previous tracing code we've seen how to setup trace spans, here's how y
 
 ```python {2,5,19-23}
 ...
-from deepeval.tracing import observe, update_current_span, update_current_trace
+from bencheval.tracing import observe, update_current_span, update_current_trace
 ...
 
 @observe(type="agent")
@@ -129,7 +129,7 @@ def interactive_session(self, session_id):
 You can now use this thread id to evaluate this trace with the following code:
 
 ```python
-from deepeval.tracing import evaluate_thread
+from bencheval.tracing import evaluate_thread
 
 # Use your <thread id> here
 evaluate_thread(thread_id="your-thread-id", metric_collection="Metric Collection")

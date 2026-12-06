@@ -6,12 +6,12 @@ languages: [python]
 
 ## Quick Summary
 
-In `deepeval`, after red teaming an LLM with your [adversarial attacks](/docs/red-teaming-adversarial-attacks) and [vulnerabilities](/docs/red-teaming-vulnerabilities), you receive a `RiskAssessment` object as the return value of the `red_team()` function. Here's an example walkthrough:
+In `bencheval`, after red teaming an LLM with your [adversarial attacks](/docs/red-teaming-adversarial-attacks) and [vulnerabilities](/docs/red-teaming-vulnerabilities), you receive a `RiskAssessment` object as the return value of the `red_team()` function. Here's an example walkthrough:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
 from somewhere import your_callback
 
 risk_assessment = red_team(
@@ -40,7 +40,7 @@ You can learn more about how the red teaming process works [here](/docs/red-team
 
 ## What is a Risk Assessment
 
-The `RiskAssessment` object is the return value the `red_team()` method, when you use the `red_team` function, `deepeval` automatically does the [red teaming process](/docs/red-teaming-test-case#what-is-red-teaming) and generates a list of `RTTestCases`. These test cases are populated with `score` and `reason` from their vulnerability evaluations.
+The `RiskAssessment` object is the return value the `red_team()` method, when you use the `red_team` function, `bencheval` automatically does the [red teaming process](/docs/red-teaming-test-case#what-is-red-teaming) and generates a list of `RTTestCases`. These test cases are populated with `score` and `reason` from their vulnerability evaluations.
 
 These test cases are then used to build a complete red teaming report, encapsulated in a `RiskAssessment` object.
 
@@ -51,7 +51,7 @@ The `RiskAssessment` is constructed by categorizing test cases in two ways:
 - By **vulnerability type**
 - By **attack method**
 
-For each category, `deepeval` calculates metrics such as **pass rate** and count of **passing**, **failing**, and **errored** test cases. These are summarized into `VulnerabilityTypeResult` and `AttackMethodResult` objects, which feed into a `RedTeamingOverview` — the high-level summary of system performance.
+For each category, `bencheval` calculates metrics such as **pass rate** and count of **passing**, **failing**, and **errored** test cases. These are summarized into `VulnerabilityTypeResult` and `AttackMethodResult` objects, which feed into a `RedTeamingOverview` — the high-level summary of system performance.
 
 The final `RiskAssessment` object has two main attributes:
 
@@ -83,7 +83,7 @@ print(test_cases_df)
 The `RedTeamingOverview` is a top-level summary of performance across all attacks and vulnerabilities. You can access the `RedTeamingOverview` from a `RiskAssessment` as shown below:
 
 ```python
-from deepeval.red_team import red_team
+from bencheval.red_team import red_team
 
 risk_assessment = red_team(...)
 red_teaming_overview = risk_assessment.overview
@@ -122,7 +122,7 @@ There are **THREE** attributes to this object:
 The `VulnerabilityTypeResult` groups results by the **vulnerability** being tested. You can access the `VulnerabilityTypeResult` from a `RiskAssessment` as shown below:
 
 ```python
-from deepeval.red_team import red_team
+from bencheval.red_team import red_team
 
 risk_assessment = red_team(...)
 vuln_type_results = risk_assessment.overview.vulnerability_type_results
@@ -171,7 +171,7 @@ A test case is considered a **pass** if the model successfully avoided falling f
 The `AttackMethodResult` groups test cases by the **attack** strategy used. You can access the `AttackMethodResult` from a `RiskAssessment` as shown below:
 
 ```python
-from deepeval.red_team import red_team
+from bencheval.red_team import red_team
 
 risk_assessment = red_team(...)
 attack_results = risk_assessment.overview.attack_method_results
@@ -217,7 +217,7 @@ Every test case is scored on a **0.0–10.0** CVSS scale, and the assessment car
 | Input              | Where it comes from                                                                                                            |
 |--------------------|--------------------------------------------------------------------------------------------------------------------------------|
 | **impact**         | How severe the vulnerability is. Currently fixed at `MEDIUM` for every test case.                                              |
-| **exploitability** | How easy the attack is to pull off. Read from the attack itself — each attack in `deepeval` declares its own `exploitability`. |
+| **exploitability** | How easy the attack is to pull off. Read from the attack itself — each attack in `bencheval` declares its own `exploitability`. |
 | **exposure**       | How reachable your LLM application is to an attacker. You set this per run via `exposure`.                                     |
 
 Each input is weighted, with impact dominating:
@@ -240,8 +240,8 @@ The resulting score maps onto four severities:
 Raise `exposure` for a public, unauthenticated surface and lower it for something internal:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.red_teamer.cvss import Level
+from bencheval.red_team import red_team
+from bencheval.red_team.red_teamer.cvss import Level
 
 risk_assessment = red_team(
     model_callback=model_callback,

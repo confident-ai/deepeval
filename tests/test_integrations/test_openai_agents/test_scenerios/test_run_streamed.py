@@ -3,12 +3,12 @@ import os
 import asyncio
 import pytest
 from agents import Runner, add_trace_processor, Agent, function_tool
-from deepeval.openai_agents.callback_handler import DeepEvalTracingProcessor
+from bencheval.openai_agents.callback_handler import BenchEvalTracingProcessor
 from tests.test_integrations.utils import (
     assert_json_object_structure,
     load_trace_data,
 )
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
 
 @function_tool
@@ -133,5 +133,5 @@ async def generate_actual_json_dump():
 
 
 if __name__ == "__main__":
-    add_trace_processor(DeepEvalTracingProcessor())
+    add_trace_processor(BenchEvalTracingProcessor())
     asyncio.run(generate_actual_json_dump())

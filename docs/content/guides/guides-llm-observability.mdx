@@ -41,8 +41,8 @@ LLM observability can greatly reduce these risks by **automatically detecting is
 
 ## Turning Failing Production Traces Into Evals
 
-Monitoring only pays off when what it catches makes your next release better. Each production trace records the full path a request took through your application, so a trace that fails tells you which component broke and gives you the exact input that broke it. Run `deepeval` on that input in development and you have a test case your dataset was missing.
+Monitoring only pays off when what it catches makes your next release better. Each production trace records the full path a request took through your application, so a trace that fails tells you which component broke and gives you the exact input that broke it. Run `bencheval` on that input in development and you have a test case your dataset was missing.
 
 [Confident AI](https://www.confident-ai.com/products/llm-observability) is AI monitoring built around that loop. It surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, routes them to the right annotators, and turns them into goldens for your next eval. Once you've written an eval for a failure mode, it can run on every production trace from then on and flag new failures as they happen.
 
-Traces reach Confident AI through the same `@observe` decorators and integrations `deepeval` uses for [component-level evals](/docs/evaluation-component-level-llm-evals), so instrumenting your application once covers both development and production. Run `deepeval login` and follow the [Confident AI LLM tracing setup guide](https://www.confident-ai.com/docs/llm-tracing/quickstart) to get started.
+Traces reach Confident AI through the same `@observe` decorators and integrations `bencheval` uses for [component-level evals](/docs/evaluation-component-level-llm-evals), so instrumenting your application once covers both development and production. Run `bencheval login` and follow the [Confident AI LLM tracing setup guide](https://www.confident-ai.com/docs/llm-tracing/quickstart) to get started.

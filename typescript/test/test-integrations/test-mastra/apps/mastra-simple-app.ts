@@ -1,5 +1,5 @@
 import { Agent } from "@mastra/core/agent";
-import type { DeepEvalExporter } from "@/integrations/mastra";
+import type { BenchEvalExporter } from "@/integrations/mastra";
 import { buildMastra } from "./mastra-harness";
 
 const simpleAgent = new Agent({
@@ -9,7 +9,7 @@ const simpleAgent = new Agent({
   model: "openai/gpt-4o-mini",
 });
 
-export async function runSimpleApp(exporter: DeepEvalExporter, prompt: string) {
+export async function runSimpleApp(exporter: BenchEvalExporter, prompt: string) {
   const mastra = buildMastra(exporter, { agents: { simpleAgent } });
   return await mastra.getAgent("simpleAgent").generate(prompt);
 }

@@ -2,7 +2,7 @@ import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import type { TracingOptions } from "@mastra/core/observability";
 import { z } from "zod";
-import type { DeepEvalExporter } from "@/integrations/mastra";
+import type { BenchEvalExporter } from "@/integrations/mastra";
 import { buildMastra } from "./mastra-harness";
 
 const WEATHER: Record<string, string> = {
@@ -32,13 +32,13 @@ const weatherAgent = new Agent({
   tools: { get_weather: getWeather },
 });
 
-export async function runToolApp(exporter: DeepEvalExporter, prompt: string) {
+export async function runToolApp(exporter: BenchEvalExporter, prompt: string) {
   const mastra = buildMastra(exporter, { agents: { weatherAgent } });
   return await mastra.getAgent("weatherAgent").generate(prompt);
 }
 
 export async function runToolAppWithTracing(
-  exporter: DeepEvalExporter,
+  exporter: BenchEvalExporter,
   prompt: string,
   tracingOptions: TracingOptions,
 ) {

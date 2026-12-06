@@ -9,7 +9,7 @@ differs from Python, and what's missing. Intended as raw material for the docs.
   `ToolPermissionMetric`. (The DAG metrics, previously out of scope, **are** now
   ported — see the DAG section below.)
 - Each metric lives in its own folder: `metrics/<name>/{<name>.ts, schema.ts, index.ts}`,
-  mirroring the Python `deepeval/metrics/<name>/` layout.
+  mirroring the Python `bencheval/metrics/<name>/` layout.
 - All metrics reuse the shared, language-agnostic prompt templates
   (`templates/metrics/templates.json`, rendered through the Nunjucks resolver) — the
   same JSON the Python package compiles. Only the **orchestration** (`measure()`) and
@@ -19,8 +19,8 @@ differs from Python, and what's missing. Intended as raw material for the docs.
 ## The API in one breath
 
 ```ts
-import { metrics } from "deepeval";
-import { LLMTestCase } from "deepeval/test-case";
+import { metrics } from "bencheval";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
 const metric = new metrics.AnswerRelevancyMetric({
@@ -64,7 +64,7 @@ flaky?, evaluationTemplate? }`.
   `error`, `evaluationCost`, `verboseLogs`, `skipped`, plus `scoreBreakdown` on some.
   `success` is `undefined` (not `false`) in score-only mode.
 - **Model resolution** (`initializeModel`): a metric's `model` may be a
-  `DeepEvalBaseLLM` instance, a model-name string, or omitted. A string or an omitted
+  `BenchEvalBaseLLM` instance, a model-name string, or omitted. A string or an omitted
   model goes to whichever provider `selectProvider()` picks from the `USE_*` settings,
   falling back to `OpenAIModel`. The judge it lands on is generated from Python's
   `DEFAULT_MODELS` (see `src/models/README.md`), so both SDKs default to the same model.
@@ -114,7 +114,7 @@ Run via `dataset.evalsIterator(...)` over `observe`-wrapped agents (they read
 
 ### Multimodal / vision (5)
 
-Images embed as slugs (`[DEEPEVAL:IMAGE|PDF:{id}]`) inside normal string fields; the
+Images embed as slugs (`[BENCHEVAL:IMAGE|PDF:{id}]`) inside normal string fields; the
 model layer splits them into text+image parts. Require a vision-capable model.
 
 | Metric            | Class                    |
@@ -189,7 +189,7 @@ metric, so these two take no `evaluationTemplate`.
 
 ## Multimodal (images & PDFs)
 
-Images embed as slugs (`[DEEPEVAL:IMAGE|PDF:{id}]`) inside ordinary string fields.
+Images embed as slugs (`[BENCHEVAL:IMAGE|PDF:{id}]`) inside ordinary string fields.
 Two independent things then happen:
 
 1. **Delivery** — `models/multimodal.ts` splits any slug-bearing prompt into
@@ -309,7 +309,7 @@ await m.measure(new LLMTestCase({ input, actualOutput, expectedOutput }));
 ### Through the batch runner
 
 ```ts
-import { evaluate } from "deepeval";
+import { evaluate } from "bencheval";
 
 await evaluate({
   testCases: [tc1, tc2],
@@ -324,7 +324,7 @@ await evaluate({
 ### Conversational
 
 ```ts
-import { ConversationalTestCase, Turn } from "deepeval/test-case";
+import { ConversationalTestCase, Turn } from "bencheval/test-case";
 
 const convo = new ConversationalTestCase({
   turns: [new Turn({ role: "user", content: "..." }) /* ... */],
@@ -335,7 +335,7 @@ await new TurnRelevancyMetric({ threshold: 0.5 }).measure(convo);
 ### Arena
 
 ```ts
-import { compare } from "deepeval";
+import { compare } from "bencheval";
 const wins = await compare({
   arenaTestCases,
   metric: new ArenaGEval({

@@ -81,11 +81,11 @@ jobs:
             exit 0
           fi
           title="docs(community): add event ${EVENT_ID}"
-          body=$(printf 'Adds the community event from #%s to deepeval.com/community.\n\n%s\n\nCloses #%s\n' \
+          body=$(printf 'Adds the community event from #%s to bencheval.com/community.\n\n%s\n\nCloses #%s\n' \
             "$ISSUE_NUMBER" "$COVER_NOTE" "$ISSUE_NUMBER")
           query="expand=1&title=$(jq -rn --arg v "$title" '$v|@uri')&body=$(jq -rn --arg v "$body" '$v|@uri')"
           compare="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?${query}"
-          gh issue comment "$ISSUE_NUMBER" --body "Approved. Maintainers: [open the listing PR](${compare}) (one click, the text is filled in). The event appears on https://deepeval.com/community after the merge."
+          gh issue comment "$ISSUE_NUMBER" --body "Approved. Maintainers: [open the listing PR](${compare}) (one click, the text is filled in). The event appears on https://bencheval.com/community after the merge."
 
       - name: Report invalid input to the organizer
         if: failure() && steps.add.outputs.exit == '1'

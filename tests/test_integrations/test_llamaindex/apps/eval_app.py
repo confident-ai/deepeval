@@ -1,6 +1,6 @@
 """
-DeepEval Features LlamaIndex App
-Based on official DeepEval + LlamaIndex documentation using FunctionAgent.
+BenchEval Features LlamaIndex App
+Based on official BenchEval + LlamaIndex documentation using FunctionAgent.
 """
 
 import nest_asyncio

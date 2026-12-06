@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import UnexpectedCallEndMetric
+from bencheval.metrics import UnexpectedCallEndMetric
 from tests.test_metrics.helpers import (
     AGENT_HUNG_UP,
     agent_turn,

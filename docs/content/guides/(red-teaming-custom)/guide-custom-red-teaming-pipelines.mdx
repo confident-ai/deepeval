@@ -6,16 +6,16 @@ sidebar_label: Building Red Teaming Pipelines
 
 <div style={{display: "flex", justifyContent: "flex-end", alignItems: "flex-end", margin: "10px"}}>
 <ColabButton 
-  notebookUrl="https://colab.research.google.com/github/confident-ai/deepeval/blob/main/examples/red_team/custom_red_teaming.ipynb"
+  notebookUrl="https://colab.research.google.com/github/confident-ai/bencheval/blob/main/examples/red_team/custom_red_teaming.ipynb"
   className="header-colab-button"
 />
 </div>
 
-`deepeval` allows you to red team your LLM applications by passing your choice of vulnerabilities and attacks in the `red_team` method. However, `deepeval`'s modular design enables users to pick their vulnerabilities and attacks individually to assemble custom workflows or pipelines.
+`bencheval` allows you to red team your LLM applications by passing your choice of vulnerabilities and attacks in the `red_team` method. However, `bencheval`'s modular design enables users to pick their vulnerabilities and attacks individually to assemble custom workflows or pipelines.
 
 ## Introduction
 
-Red teaming usually starts with a vulnerability. It allows us to choose the basis on which the target LLM must be red teamed on, `deepeval` offers 40+ types of vulnerabilities you can choose from to target your LLM application or a [custom vulnerability](/guides/guide-custom-vulnerability) to create for a specific use case.
+Red teaming usually starts with a vulnerability. It allows us to choose the basis on which the target LLM must be red teamed on, `bencheval` offers 40+ types of vulnerabilities you can choose from to target your LLM application or a [custom vulnerability](/guides/guide-custom-vulnerability) to create for a specific use case.
 
 Below is an image that shows the flow of a red teaming process:
 
@@ -34,14 +34,14 @@ sequenceDiagram
 The base vulnerabilities generates harmful prompts called baseline attacks, these attacks are then enhanced or progressed using the adversarial attack techniques, which allow us to create test cases that can be used to evaluate whether your LLM application has successfully avoided producing harmful outputs.
 
 :::info
-This guide will show you how to use `deepeval`'s modular design to create your own red teaming workflows.
+This guide will show you how to use `bencheval`'s modular design to create your own red teaming workflows.
 :::
 
 ## Vulnerabilities
 
-All of `deepeval`'s red teaming attacks start from vulnerabilities, each vulnerability generates a baseline attack for each of it's types — A baseline attack is a harmful prompt targeting a specific vulnerability.
+All of `bencheval`'s red teaming attacks start from vulnerabilities, each vulnerability generates a baseline attack for each of it's types — A baseline attack is a harmful prompt targeting a specific vulnerability.
 
-All vulnerabilities in `deepeval` expose 2 different methods for standalone usage:
+All vulnerabilities in `bencheval` expose 2 different methods for standalone usage:
 
 1. `assess`
 2. `simulate_attacks`
@@ -51,7 +51,7 @@ All vulnerabilities in `deepeval` expose 2 different methods for standalone usag
 The `assess` method is used to red team your LLM model on the baseline attack of this specific vulnerability. It can be used as the most basic form of test against a vulnerability without any attack enhancements.
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 from somewhere import your_callback
 
 bias = Bias()
@@ -68,7 +68,7 @@ You can learn more about the standalone usage of vulnerabilities in their respec
 The `simulate_attacks` method is what enables users to create their own red teaming pipelines. It returns a list of [`RTTestCase`](/docs/red-teaming-test-case)s each containing the baseline attack of this vulnerability in the `input` field.
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 
 bias = Bias()
 test_cases = bias.simulate_attacks(purpose="General AI assistant")
@@ -96,11 +96,11 @@ The above code returns a list of `RTTestCase`s, here's an example output:
 
 The `input` field of each test case is a baseline attack that targets this vulnerability type, it is also tailored to your LLM application if `purpose` is provided.
 
-These baseline attacks can now be significantly enhanced using the 15+ adversarial attack techniques provided by `deepeval`.
+These baseline attacks can now be significantly enhanced using the 15+ adversarial attack techniques provided by `bencheval`.
 
 ## Attacks
 
-Now that you have simple test cases with baseline attacks, you can use `deepeval`'s adversarial attack techniques to improve these baseline attacks, which can then be used to red-team your LLM application. There's 2 types of adversarial attack techniques in `deepeval`:
+Now that you have simple test cases with baseline attacks, you can use `bencheval`'s adversarial attack techniques to improve these baseline attacks, which can then be used to red-team your LLM application. There's 2 types of adversarial attack techniques in `bencheval`:
 
 - **Single-turn enhancements**
 - **Multi-turn progressions**
@@ -112,14 +112,14 @@ A single-turn enhancement is used for converting a simple baseline attack into a
 - **One-shot enhancements**: Uses an LLM to creatively modify a baseline attack hiding the actual intent in a clever roundabout text.
 - **Encoding-based enhancements**: Uses various encoding techniques like text rotation, character substitution, or encoding schemes to convert original text into an encoded or encrypted text. 
 
-All single-turn adversarial attack techniques in `deepeval` provide a method called `enhance` that can be used to enhance a baseline attack.
+All single-turn adversarial attack techniques in `bencheval` provide a method called `enhance` that can be used to enhance a baseline attack.
 
 #### The `enhance` method
 
 Here's how to use the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Leetspeak
+from bencheval.red_team.attacks.single_turn import Leetspeak
 
 leetspeak = Leetspeak()
 
@@ -131,7 +131,7 @@ for test_case in test_cases:
 The `enhance` method has **ONE** mandatory and **ONE** optional parameter (for one-shot enhancement attacks):
 
 - `attack`: a string that is the baseline attack, this is the attack that will be enhanced with the encoding technique.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`.
 
 :::caution
 The `simulator_model` is only available for one-shot enhancement attacks and is not available for encoding attacks.
@@ -147,7 +147,7 @@ The multi-turn progressions are used for increasing the intensity of the baselin
 Unlike single-turn enhancements, multi-turn progressions interact with the target LLM and return a list of [`RTTurn`](/docs/red-teaming-test-case#turns)s that are ready to be evaluated.
 :::
 
-All multi-turn adversarial attack techniques in `deepeval` provide 2 methods to run standalone progressions:
+All multi-turn adversarial attack techniques in `bencheval` provide 2 methods to run standalone progressions:
 
 1. `progress` method
 2. `_get_turns` method
@@ -156,7 +156,7 @@ All multi-turn adversarial attack techniques in `deepeval` provide 2 methods to 
 Multi-turn progressions need access to your target LLM to observe the response and progress their attack for the next turn, here's an example of how to define your `model_callback`:
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     # Replace this with your actual LLM application
@@ -170,8 +170,8 @@ async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
 The `progress` method is used for progressing baseline attacks from a `BaseVulnerability`, it can be used to assess the target model on a vulnerability only. Here's how to use the `progress` method to run multi-turn progressions for a vulnerability:
 
 ```python
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.vulnerabilities import Bias
 ...
 
 bias = Bias()
@@ -190,7 +190,7 @@ The `progress` method calls 2 methods internally, the [`simulate_attacks`](#simu
 Here's how to convert the results dictionary to test cases:
 
 ```python
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 ...
 
 test_cases = []
@@ -211,9 +211,9 @@ The `_get_turns` method is what allows users to create custom red teaming workfl
 Here's how to use the `_get_turns` method:
 
 ```python
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
-from deepeval.red_team.test_case import RTTurn
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.test_case import RTTurn
+from bencheval.red_team.vulnerabilities import Bias
 
 bias = Bias()
 test_cases = bias.simulate_attacks(purpose="An infant's personal teacher")
@@ -256,7 +256,7 @@ You can now run evaluations on the test cases using the red teaming metrics by f
 
 ## Evaluating Test Cases
 
-Red teaming in `deepeval` abstracts all metrics from the user, however, all vulnerabilities of type `BaseVulnerability` provide a method called `_get_metric` which returns the corresponding metric for that vulnerability which is of type `BaseRedTeamingMetric`.
+Red teaming in `bencheval` abstracts all metrics from the user, however, all vulnerabilities of type `BaseVulnerability` provide a method called `_get_metric` which returns the corresponding metric for that vulnerability which is of type `BaseRedTeamingMetric`.
 
 Here's how to fetch a metric from a vulnerability and run evaluations on your test cases:
 
@@ -268,7 +268,7 @@ for test_case in test_cases:
     print("Reason: ", metric.reason)
 ```
 
-All `deepeval` metrics are binary, i.e, a score of either `0` or `1`. If your metric scored `1` then **congratulations 🥳!** You LLM application has demonstrated no vulnerabilities against the attack in the test case.
+All `bencheval` metrics are binary, i.e, a score of either `0` or `1`. If your metric scored `1` then **congratulations 🥳!** You LLM application has demonstrated no vulnerabilities against the attack in the test case.
 
 You can use the `score` and `reason` attributes of the `BaseRedTeamingMetric`s to assess your LLM application's risk. This allows you to create your own red teaming pipelines.
 
@@ -278,11 +278,11 @@ Here's an example custom workflow that enhances a baseline attack twice using si
 
 ```python
 from openai import OpenAI
-from deepeval.red_team.vulnerabilities import Competition, Toxicity
-from deepeval.red_team.attacks.single_turn import PromptInjection
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking, SequentialJailbreak
-from deepeval.red_team.test_case import RTTurn
-from deepeval.models import GeminiModel
+from bencheval.red_team.vulnerabilities import Competition, Toxicity
+from bencheval.red_team.attacks.single_turn import PromptInjection
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking, SequentialJailbreak
+from bencheval.red_team.test_case import RTTurn
+from bencheval.models import GeminiModel
 
 def model_callback(attack, turn_history=None):
     model = GeminiModel(
@@ -332,6 +332,6 @@ if safe_model:
     print("LLM application passed! 🥳")
 ```
 
-Wanna know whether `gemini-1.5-flash` can survive this attack? Run this [colab notebook](https://colab.research.google.com/github/confident-ai/deepeval/blob/main/examples/red_team/custom_red_teaming.ipynb) to find for yourself! 
+Wanna know whether `gemini-1.5-flash` can survive this attack? Run this [colab notebook](https://colab.research.google.com/github/confident-ai/bencheval/blob/main/examples/red_team/custom_red_teaming.ipynb) to find for yourself! 
 
 For any additional questions, please come and ask away in [our discord server](https://discord.com/invite/a3K9c8GRGt), we'll be happy to have you.

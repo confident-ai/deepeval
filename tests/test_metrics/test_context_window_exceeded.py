@@ -10,10 +10,10 @@ import pytest
 import tenacity
 from google.genai import errors as genai_errors
 
-from deepeval.errors import ContextWindowExceededError
-from deepeval.metrics import AnswerRelevancyMetric, GEval, TaskCompletionMetric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from bencheval.errors import ContextWindowExceededError
+from bencheval.metrics import AnswerRelevancyMetric, GEval, TaskCompletionMetric
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase
 
 
 TRACE = {
@@ -90,7 +90,7 @@ OVERFLOWS = [
 ]
 
 
-class RaisingLLM(DeepEvalBaseLLM):
+class RaisingLLM(BenchEvalBaseLLM):
     def __init__(self, error: Exception):
         super().__init__("raising-llm")
         self.error = error

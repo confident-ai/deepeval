@@ -1,8 +1,8 @@
 import re
 from pathlib import Path
-from deepeval.evaluate.console_report import EvaluationConsoleReport
-from deepeval.evaluate.types import TestResult as EvalTestResult
-from deepeval.test_run.api import Classification, MetricData
+from bencheval.evaluate.console_report import EvaluationConsoleReport
+from bencheval.evaluate.types import TestResult as EvalTestResult
+from bencheval.test_run.api import Classification, MetricData
 
 
 def test_evaluation_console_report_exports(tmp_path: Path):
@@ -40,7 +40,7 @@ def test_evaluation_console_report_exports(tmp_path: Path):
     html_files = list(tmp_path.glob("test_eval_*.html"))
     assert len(html_files) == 1
     html_content = html_files[0].read_text()
-    assert "DeepEval Evaluation Results" in html_content
+    assert "BenchEval Evaluation Results" in html_content
     assert "demo" in html_content
     assert "Answer Relevancy" in html_content
     assert "Aggregate Metrics" in html_content
@@ -52,7 +52,7 @@ def test_evaluation_console_report_exports(tmp_path: Path):
     md_files = list(tmp_path.glob("test_eval_*.md"))
     assert len(md_files) == 1
     md_content = md_files[0].read_text()
-    assert "DeepEval Evaluation Results" in md_content
+    assert "BenchEval Evaluation Results" in md_content
     assert "demo" in md_content
     assert "Answer Relevancy" in md_content
     assert "Aggregate Metrics" in md_content
@@ -170,7 +170,7 @@ def _render_text(report: EvaluationConsoleReport, **kwargs) -> str:
 
 
 def test_display_option_failing_hides_passing_cases():
-    from deepeval.test_run.test_run import TestRunResultDisplay
+    from bencheval.test_run.test_run import TestRunResultDisplay
 
     report = EvaluationConsoleReport(
         [_make_case("passing_case", True), _make_case("failing_case", False)]
@@ -189,7 +189,7 @@ def test_display_option_failing_hides_passing_cases():
 
 
 def test_display_option_passing_hides_failing_cases():
-    from deepeval.test_run.test_run import TestRunResultDisplay
+    from bencheval.test_run.test_run import TestRunResultDisplay
 
     report = EvaluationConsoleReport(
         [_make_case("passing_case", True), _make_case("failing_case", False)]
@@ -206,7 +206,7 @@ def test_display_option_passing_hides_failing_cases():
 
 
 def test_display_option_all_shows_every_case():
-    from deepeval.test_run.test_run import TestRunResultDisplay
+    from bencheval.test_run.test_run import TestRunResultDisplay
 
     report = EvaluationConsoleReport(
         [_make_case("passing_case", True), _make_case("failing_case", False)]
@@ -225,7 +225,7 @@ def test_display_option_all_shows_every_case():
 
 
 def test_display_option_failing_all_hidden_shows_all_passed_note():
-    from deepeval.test_run.test_run import TestRunResultDisplay
+    from bencheval.test_run.test_run import TestRunResultDisplay
 
     report = EvaluationConsoleReport(
         [_make_case("passing_case_1", True), _make_case("passing_case_2", True)]
@@ -242,7 +242,7 @@ def test_display_option_failing_all_hidden_shows_all_passed_note():
 
 
 def test_display_option_passing_all_hidden_shows_all_failed_note():
-    from deepeval.test_run.test_run import TestRunResultDisplay
+    from bencheval.test_run.test_run import TestRunResultDisplay
 
     report = EvaluationConsoleReport([_make_case("failing_case", False)])
 

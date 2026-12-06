@@ -1,6 +1,6 @@
 import * as path from "path";
 import { expect } from "@jest/globals";
-import { DeepEvalExporter } from "@/integrations/mastra";
+import { BenchEvalExporter } from "@/integrations/mastra";
 import { traceManager } from "@/tracing/tracing";
 import { Environment } from "@/tracing/utils";
 import { asEvaluation, generateTraceJson, assertTraceJson } from "../utils";
@@ -48,7 +48,7 @@ describe("Mastra Integration Tests", () => {
 
   test("Should capture simple agent trace", async () => {
     await traceTest("mastra_simple_schema.json", async () => {
-      const exporter = new DeepEvalExporter({
+      const exporter = new BenchEvalExporter({
         name: "mastra-simple-test",
         tags: ["mastra", "simple"],
         metadata: { test_type: "simple" },
@@ -63,7 +63,7 @@ describe("Mastra Integration Tests", () => {
 
   test("Should capture single tool agent trace", async () => {
     await traceTest("mastra_tool_schema.json", async () => {
-      const exporter = new DeepEvalExporter({
+      const exporter = new BenchEvalExporter({
         name: "mastra-tool-test",
         tags: ["mastra", "tool"],
       });
@@ -78,7 +78,7 @@ describe("Mastra Integration Tests", () => {
 
   test("Should capture multi-tool agent trace", async () => {
     await traceTest("mastra_multi_tool_schema.json", async () => {
-      const exporter = new DeepEvalExporter({
+      const exporter = new BenchEvalExporter({
         name: "mastra-multi-tool-test",
         tags: ["mastra", "multi-tool"],
       });
@@ -91,9 +91,9 @@ describe("Mastra Integration Tests", () => {
     });
   }, 60000);
 
-  test("Should capture agent trace with full DeepEval attributes and metric collections", async () => {
+  test("Should capture agent trace with full BenchEval attributes and metric collections", async () => {
     await traceTest("mastra_full_attributes_schema.json", async () => {
-      const exporter = new DeepEvalExporter({
+      const exporter = new BenchEvalExporter({
         name: "Mastra Full Attributes Trace",
         threadId: "thread-xyz-789",
         userId: "user-alpha-123",
@@ -118,7 +118,7 @@ describe("Mastra Integration Tests", () => {
   test("Should apply per-request tracing context over config defaults", async () => {
     traceManager.clearTraces();
 
-    const exporter = new DeepEvalExporter({
+    const exporter = new BenchEvalExporter({
       // config defaults that per-request values should override
       threadId: "config-thread",
       userId: "config-user",

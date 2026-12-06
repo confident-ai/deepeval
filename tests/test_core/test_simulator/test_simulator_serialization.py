@@ -1,7 +1,7 @@
 import json
 
-from deepeval.simulator.utils import serialize_turns_for_prompt
-from deepeval.test_case import Audio, Turn
+from bencheval.simulator.utils import serialize_turns_for_prompt
+from bencheval.test_case import Audio, Turn
 
 
 def test_serialize_turns_for_prompt_excludes_audio_only():

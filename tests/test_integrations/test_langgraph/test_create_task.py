@@ -18,9 +18,9 @@ from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
 from typing_extensions import TypedDict
 
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.tracing import observe, trace_manager
-from deepeval.tracing.types import LlmSpan, TraceSpanStatus
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.tracing import observe, trace_manager
+from bencheval.tracing.types import LlmSpan, TraceSpanStatus
 from tests.test_integrations.utils import (
     collecting_traces,
     confident_trace_instrumentation,

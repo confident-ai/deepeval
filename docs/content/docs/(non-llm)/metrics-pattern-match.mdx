@@ -28,9 +28,9 @@ Read the [How Is It Calculated](#how-is-it-calculated) section below to learn ho
 <Case id="python">
 
 ```python
-from deepeval.metrics import PatternMatchMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import PatternMatchMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 # Pattern: expects a valid email format
 metric = PatternMatchMetric(
@@ -57,9 +57,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { PatternMatchMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { PatternMatchMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 // Pattern: expects a valid email format
 const metric = new PatternMatchMetric({

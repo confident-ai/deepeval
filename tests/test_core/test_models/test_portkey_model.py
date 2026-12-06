@@ -2,8 +2,8 @@ import pytest
 from unittest.mock import Mock, MagicMock, patch
 from pydantic import BaseModel
 
-from deepeval.errors import DeepEvalError
-from deepeval.models.llms.portkey_model import PortkeyModel
+from bencheval.errors import BenchEvalError
+from bencheval.models.llms.portkey_model import PortkeyModel
 
 
 class SampleSchema(BaseModel):
@@ -65,7 +65,7 @@ def test_portkey_model_raises_if_model_missing(settings):
     with settings.edit(persist=False):
         settings.PORTKEY_MODEL_NAME = None
 
-    with pytest.raises(DeepEvalError) as exc:
+    with pytest.raises(BenchEvalError) as exc:
         PortkeyModel(model=None)
 
     msg = str(exc.value)
@@ -79,7 +79,7 @@ def test_portkey_model_raises_if_base_url_missing(settings):
     with settings.edit(persist=False):
         settings.PORTKEY_BASE_URL = None
 
-    with pytest.raises(DeepEvalError) as exc:
+    with pytest.raises(BenchEvalError) as exc:
         PortkeyModel(model="gpt-4o-mini", base_url=None)
 
     msg = str(exc.value)
@@ -93,7 +93,7 @@ def test_portkey_model_raises_if_provider_missing(settings):
     with settings.edit(persist=False):
         settings.PORTKEY_PROVIDER_NAME = None
 
-    with pytest.raises(DeepEvalError) as exc:
+    with pytest.raises(BenchEvalError) as exc:
         PortkeyModel(model="gpt-4o-mini", base_url="https://api.portkey.ai/v1")
 
     msg = str(exc.value)
@@ -113,7 +113,7 @@ def test_portkey_get_model_name(settings):
 ##############
 
 
-@patch("deepeval.models.llms.gateway_model.AsyncOpenAI")
+@patch("bencheval.models.llms.gateway_model.AsyncOpenAI")
 def test_portkey_generate_returns_output_and_cost_tuple(
     mock_async_openai_class, settings
 ):
@@ -135,7 +135,7 @@ def test_portkey_generate_returns_output_and_cost_tuple(
     mock_client.chat.completions.create = async_create
 
     model = PortkeyModel()
-    result = model.generate("Hello from DeepEval")
+    result = model.generate("Hello from BenchEval")
 
     # Standard gateway contract: (output, cost) tuple
     assert isinstance(result, tuple) and len(result) == 2
@@ -143,11 +143,11 @@ def test_portkey_generate_returns_output_and_cost_tuple(
     assert output == "Portkey says hi!"
     assert call_args["model"] == "gpt-4o-mini"
     assert call_args["messages"] == [
-        {"role": "user", "content": "Hello from DeepEval"}
+        {"role": "user", "content": "Hello from BenchEval"}
     ]
 
 
-@patch("deepeval.models.llms.gateway_model.AsyncOpenAI")
+@patch("bencheval.models.llms.gateway_model.AsyncOpenAI")
 async def test_portkey_a_generate_returns_output_and_cost_tuple(
     mock_async_openai_class, settings
 ):
@@ -166,12 +166,12 @@ async def test_portkey_a_generate_returns_output_and_cost_tuple(
     mock_client.chat.completions.create = async_create
 
     model = PortkeyModel()
-    output, _cost = await model.a_generate("Hello from async DeepEval")
+    output, _cost = await model.a_generate("Hello from async BenchEval")
 
     assert output == "Portkey async hi!"
 
 
-@patch("deepeval.models.llms.gateway_model.AsyncOpenAI")
+@patch("bencheval.models.llms.gateway_model.AsyncOpenAI")
 def test_portkey_generate_with_structured_outputs(
     mock_async_openai_class, settings
 ):
@@ -208,7 +208,7 @@ def test_portkey_generate_with_structured_outputs(
 ###################
 
 
-@patch("deepeval.models.llms.gateway_model.OpenAI")
+@patch("bencheval.models.llms.gateway_model.OpenAI")
 def test_portkey_build_client_sets_auth_headers(mock_openai_class, settings):
     _seed_settings(settings)
 
@@ -223,7 +223,7 @@ def test_portkey_build_client_sets_auth_headers(mock_openai_class, settings):
 
 
 def test_portkey_is_recognized_as_native_model(settings):
-    from deepeval.metrics.utils import initialize_model, is_native_model
+    from bencheval.metrics.utils import initialize_model, is_native_model
 
     _seed_settings(settings)
     model = PortkeyModel()

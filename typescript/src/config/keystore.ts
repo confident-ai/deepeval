@@ -1,4 +1,4 @@
-// The `.deepeval/.deepeval` JSON store, ported from deepeval/key_handler.py.
+// The `.bencheval/.bencheval` JSON store, ported from bencheval/key_handler.py.
 // Non-secret settings live here so they survive across shells without a dotenv
 // file.
 

@@ -7,12 +7,12 @@ languages: [python, typescript]
 
 <MetricTagsDisplayer singleTurn={true} multiTurn={true} custom={true} />
 
-G-Eval is a framework that uses LLM-as-a-judge with chain-of-thoughts (CoT) to evaluate LLM outputs based on **ANY** custom criteria. The G-Eval metric is the most versatile type of metric `deepeval` has to offer, and is capable of evaluating almost any use case with human-like accuracy.
+G-Eval is a framework that uses LLM-as-a-judge with chain-of-thoughts (CoT) to evaluate LLM outputs based on **ANY** custom criteria. The G-Eval metric is the most versatile type of metric `bencheval` has to offer, and is capable of evaluating almost any use case with human-like accuracy.
 
 Usually, a `GEval` metric will be used alongside one of the other metrics that are more system specific (such as `ContextualRelevancyMetric` for RAG, and `TaskCompletionMetric` for agents). This is because `G-Eval` is a custom metric best for subjective, use case specific evaluation.
 
 :::tip
-If you want custom but extremely deterministic metric scores, you can checkout `deepeval`'s [`DAGMetric`](/docs/metrics-dag) instead. It is also a custom metric, but allows you to run evaluations by constructing a LLM-powered decision trees.
+If you want custom but extremely deterministic metric scores, you can checkout `bencheval`'s [`DAGMetric`](/docs/metrics-dag) instead. It is also a custom metric, but allows you to run evaluations by constructing a LLM-powered decision trees.
 
 :::
 
@@ -28,8 +28,8 @@ To create a custom metric that uses LLMs for evaluation, simply instantiate a G-
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 correctness_metric = GEval(
     name="Correctness",
@@ -49,8 +49,8 @@ correctness_metric = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const correctnessMetric = new GEval({
   name: "Correctness",
@@ -77,8 +77,8 @@ const correctnessMetric = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
 
 professionalism_metric = ConversationalGEval(
     name="Professionalism",
@@ -98,8 +98,8 @@ professionalism_metric = ConversationalGEval(
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 const professionalismMetric = new ConversationalGEval({
   name: "Professionalism",
@@ -143,20 +143,20 @@ There are **THREE** mandatory and **SEVEN** optional parameters required when in
 - [Optional] <Term py="evaluation_steps" ts="evaluationSteps"/>: a list of strings outlining the exact steps the LLM should take for evaluation. If <Term py="evaluation_steps" ts="evaluationSteps"/> is not provided, G-Eval will generate a series of <Term py="evaluation_steps" ts="evaluationSteps"/> on your behalf based on the provided `criteria`.
 - [Optional] `rubric`: a list of `Rubric`s that allows you to [confine the range](/docs/metrics-llm-evals#rubric) of the final metric score.
 - [Optional] `threshold`: the passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
     [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="evaluation_template" ts="evaluationTemplate"/>: a class of type `GEvalTemplate`, which allows you to [override the default prompts](#customize-your-template) used to compute the G-Eval score. Defaulted to `deepeval`'s `GEvalTemplate`.
+- [Optional] <Term py="evaluation_template" ts="evaluationTemplate"/>: a class of type `GEvalTemplate`, which allows you to [override the default prompts](#customize-your-template) used to compute the G-Eval score. Defaulted to `bencheval`'s `GEvalTemplate`.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
 
 :::danger
 For accurate and valid results, only the parameters that are mentioned in `criteria`/<Term py="evaluation_steps" ts="evaluationSteps"/> should be included as a member of <Term py="evaluation_params" ts="evaluationParams"/>.
 :::
 
-As mentioned in the [metrics introduction section](/docs/metrics-introduction), all of `deepeval`'s metrics return a score ranging from 0 - 1, and a metric is only successful if the evaluation score is equal to or greater than `threshold`, and G-Eval is no exception. You can access the `score` and `reason` for each individual metric:
+As mentioned in the [metrics introduction section](/docs/metrics-introduction), all of `bencheval`'s metrics return a score ranging from 0 - 1, and a metric is only successful if the evaluation score is equal to or greater than `threshold`, and G-Eval is no exception. You can access the `score` and `reason` for each individual metric:
 
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
@@ -166,8 +166,8 @@ As mentioned in the [metrics introduction section](/docs/metrics-introduction), 
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 ...
 
 test_case = LLMTestCase(
@@ -188,8 +188,8 @@ evaluate(test_cases=[test_case], metrics=[correctness_metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 // ...
 
 const testCase = new LLMTestCase({
@@ -217,8 +217,8 @@ await evaluate([testCase], [correctnessMetric]);
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn
-from deepeval import evaluate
+from bencheval.test_case import ConversationalTestCase, Turn
+from bencheval import evaluate
 ...
 
 convo_test_case = ConversationalTestCase(
@@ -242,8 +242,8 @@ evaluate(test_cases=[convo_test_case], metrics=[professionalism_metric])
 <Case id="typescript">
 
 ```typescript
-import { ConversationalTestCase, Turn } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { ConversationalTestCase, Turn } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 // ...
 
 const convoTestCase = new ConversationalTestCase({
@@ -394,7 +394,7 @@ You can provide a list of `Rubric`s through the `rubric` argument to confine you
 <Case id="python">
 
 ```python
-from deepeval.metrics.g_eval import Rubric
+from bencheval.metrics.g_eval import Rubric
 ...
 
 correctness_metric = GEval(
@@ -442,7 +442,7 @@ const correctnessMetric = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.metrics.g_eval import Rubric
+from bencheval.metrics.g_eval import Rubric
 ...
 
 professionalism_metric = ConversationalGEval(
@@ -488,7 +488,7 @@ const professionalismMetric = new ConversationalGEval({
 Note that <Term py="score_range" ts="scoreRange"/> ranges from **0 - 10, inclusive** and different `Rubric`s must not have overlapping <Term py="score_range" ts="scoreRange"/>s. You can also specify <Term py="score_range" ts="scoreRange"/>s where the start and end values are the same to represent a single score.
 
 :::tip
-This is an optional improvement done by `deepeval` in addition to the original implementation in the G-Eval paper.
+This is an optional improvement done by `bencheval` in addition to the original implementation in the G-Eval paper.
 :::
 
 ### Within components
@@ -500,8 +500,8 @@ You can also run `GEval` within nested components for [component-level](/docs/ev
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
 ...
 
 @observe(metrics=[correctness_metric])
@@ -525,8 +525,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
 // ...
 
 const innerComponent = observe({
@@ -566,9 +566,9 @@ When you leave out <Term py="evaluation_params" ts="evaluationParams"/>, single-
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe
-from deepeval.metrics import GEval
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe
+from bencheval.metrics import GEval
 
 trajectory = GEval(
     name="Tool Use",
@@ -593,9 +593,9 @@ for golden in dataset.evals_iterator(metrics=[trajectory]):
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe } from "deepeval/tracing";
-import { GEval } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe } from "bencheval/tracing";
+import { GEval } from "bencheval/metrics";
 
 const trajectory = new GEval({
   name: "Tool Use",
@@ -727,7 +727,7 @@ Although G-Eval is great it many ways as a custom, task-specific metric, it is *
 
 ## How Is It Calculated?
 
-Since G-Eval is a two-step algorithm that generates chain of thoughts (CoTs) for better evaluation, in `deepeval` this means first generating a series of <Term py="evaluation_steps" ts="evaluationSteps"/> using CoT based on the given `criteria`, before using the generated steps to determine the final score using the parameters presented in the test case.
+Since G-Eval is a two-step algorithm that generates chain of thoughts (CoTs) for better evaluation, in `bencheval` this means first generating a series of <Term py="evaluation_steps" ts="evaluationSteps"/> using CoT based on the given `criteria`, before using the generated steps to determine the final score using the parameters presented in the test case.
 
 <div style={{textAlign: 'center', margin: "2rem 0"}}>
 
@@ -752,7 +752,7 @@ The only difference between single-turn and multi-turn G-Eval is what the judge 
 :::tip[Did Your Know?]
 In the original G-Eval paper, the authors used the probabilities of the LLM output tokens to normalize the score by calculating a weighted summation.
 
-This step was introduced in the paper because it minimizes bias in LLM scoring. **This normalization step is automatically handled by `deepeval` by default** (unless you're using a custom model).
+This step was introduced in the paper because it minimizes bias in LLM scoring. **This normalization step is automatically handled by `bencheval` by default** (unless you're using a custom model).
 
 <details>
 
@@ -762,12 +762,12 @@ This step was introduced in the paper because it minimizes bias in LLM scoring. 
 
 <Case id="python">
 
-To enable weighted summation for a custom model, implement `a_generate_raw_response` (and optionally `generate_raw_response`) on your `DeepEvalBaseLLM` subclass. The method must return a tuple of `(ChatCompletion, cost)` where the `ChatCompletion` object contains `logprobs` in its response:
+To enable weighted summation for a custom model, implement `a_generate_raw_response` (and optionally `generate_raw_response`) on your `BenchEvalBaseLLM` subclass. The method must return a tuple of `(ChatCompletion, cost)` where the `ChatCompletion` object contains `logprobs` in its response:
 
 ```python
 from openai.types.chat import ChatCompletion
 
-class MyCustomModel(DeepEvalBaseLLM):
+class MyCustomModel(BenchEvalBaseLLM):
     async def a_generate_raw_response(self, prompt: str, **kwargs) -> tuple:
         # Call your LLM with logprobs enabled (top_logprobs is passed via kwargs)
         response: ChatCompletion = await self.client.chat.completions.create(
@@ -780,18 +780,18 @@ class MyCustomModel(DeepEvalBaseLLM):
         return response, cost
 ```
 
-`deepeval` will automatically use the `logprobs` in the returned `ChatCompletion` to compute the weighted summation score. If `a_generate_raw_response` is not implemented, `deepeval` falls back to the raw integer score from `a_generate`.
+`bencheval` will automatically use the `logprobs` in the returned `ChatCompletion` to compute the weighted summation score. If `a_generate_raw_response` is not implemented, `bencheval` falls back to the raw integer score from `a_generate`.
 
 </Case>
 
 <Case id="typescript">
 
-To enable weighted summation for a custom model, implement the optional `generateRaw` method on your `DeepEvalBaseLLM` subclass. It returns a `RawGenerationResult`, so you normalize your provider's response into `logProbs` yourself rather than handing back the provider's own object:
+To enable weighted summation for a custom model, implement the optional `generateRaw` method on your `BenchEvalBaseLLM` subclass. It returns a `RawGenerationResult`, so you normalize your provider's response into `logProbs` yourself rather than handing back the provider's own object:
 
 ```typescript
-import { DeepEvalBaseLLM, type RawGenerationResult } from "deepeval/models";
+import { BenchEvalBaseLLM, type RawGenerationResult } from "bencheval/models";
 
-class MyCustomModel extends DeepEvalBaseLLM {
+class MyCustomModel extends BenchEvalBaseLLM {
   async generateRaw(
     prompt: string,
     options?: { topLogprobs?: number },
@@ -817,7 +817,7 @@ class MyCustomModel extends DeepEvalBaseLLM {
 }
 ```
 
-`deepeval` will automatically use `logProbs` to compute the weighted summation score. Because `generateRaw` is optional, leaving it off is how the metric learns your provider cannot do log probabilities — it then falls back to the raw integer score from `generate`.
+`bencheval` will automatically use `logProbs` to compute the weighted summation score. Because `generateRaw` is optional, leaving it off is how the metric learns your provider cannot do log probabilities — it then falls back to the raw integer score from `generate`.
 
 </Case>
 
@@ -829,7 +829,7 @@ class MyCustomModel extends DeepEvalBaseLLM {
 
 ## Examples
 
-`deepeval` runs more than **10 million G-Eval metrics a day** (we wrote a blog about it [here](/blog/top-5-geval-use-cases)), and in this section we will list out the two most common use cases we see. The rest, each in single-turn and multi-turn form, live in the [G-Eval examples guide](/guides/guides-g-eval-examples).
+`bencheval` runs more than **10 million G-Eval metrics a day** (we wrote a blog about it [here](/blog/top-5-geval-use-cases)), and in this section we will list out the two most common use cases we see. The rest, each in single-turn and multi-turn form, live in the [G-Eval examples guide](/guides/guides-g-eval-examples).
 
 :::caution
 Please do not directly copy and paste examples below without first assessing their fit for your use case.
@@ -844,8 +844,8 @@ Answer correctness is the most used G-Eval metric of all and usually involves co
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 correctness = GEval(
     name="Correctness",
@@ -863,8 +863,8 @@ correctness = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const correctness = new GEval({
   name: "Correctness",
@@ -892,8 +892,8 @@ Coherence is usually a referenceless metric that covers several criteria such as
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 clarity = GEval(
     name="Clarity",
@@ -912,8 +912,8 @@ clarity = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const clarity = new GEval({
   name: "Clarity",
@@ -937,13 +937,13 @@ For tonality, safety, and custom RAG metrics, see the [G-Eval examples guide](/g
 
 ## Customize Your Template
 
-Since `deepeval`'s G-Eval is evaluated by LLM-as-a-judge, you can likely improve your metric accuracy by [overriding `deepeval`'s default prompt templates](/docs/metrics-introduction#customize-metric-prompts). This is especially helpful if:
+Since `bencheval`'s G-Eval is evaluated by LLM-as-a-judge, you can likely improve your metric accuracy by [overriding `bencheval`'s default prompt templates](/docs/metrics-introduction#customize-metric-prompts). This is especially helpful if:
 
 - You're using a [custom evaluation LLM](/guides/guides-using-custom-llms), especially for smaller models that have weaker instruction following capabilities.
 - You want to customize the examples used in the default `GEvalTemplate` to better align with your expectations.
 
 :::tip
-You can learn what the default templates look like on GitHub: [`GEvalTemplate`](https://github.com/confident-ai/deepeval/blob/main/deepeval/metrics/g_eval/template.py) and [`ConversationalGEvalTemplate`](https://github.com/confident-ai/deepeval/blob/main/deepeval/metrics/conversational_g_eval/template.py). Read the [How Is It Calculated](#how-is-it-calculated) section above to understand how you can tailor them to your needs.
+You can learn what the default templates look like on GitHub: [`GEvalTemplate`](https://github.com/confident-ai/bencheval/blob/main/bencheval/metrics/g_eval/template.py) and [`ConversationalGEvalTemplate`](https://github.com/confident-ai/bencheval/blob/main/bencheval/metrics/conversational_g_eval/template.py). Read the [How Is It Calculated](#how-is-it-calculated) section above to understand how you can tailor them to your needs.
 :::
 
 Here's a quick example of how you can override the process of generating evaluation steps in the G-Eval algorithm:
@@ -956,8 +956,8 @@ Here's a quick example of how you can override the process of generating evaluat
 <Case id="python">
 
 ```python
-from deepeval.metrics.g_eval import GEvalTemplate
-from deepeval.metrics import GEval
+from bencheval.metrics.g_eval import GEvalTemplate
+from bencheval.metrics import GEval
 import textwrap
 
 # Define custom template
@@ -995,8 +995,8 @@ metric.measure(...)
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 // Inject custom template to metric
 const metric = new GEval({
@@ -1053,8 +1053,8 @@ const metric = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.metrics.conversational_g_eval import ConversationalGEvalTemplate
-from deepeval.metrics import ConversationalGEval
+from bencheval.metrics.conversational_g_eval import ConversationalGEvalTemplate
+from bencheval.metrics import ConversationalGEval
 import textwrap
 
 # Define custom template
@@ -1092,8 +1092,8 @@ metric.measure(...)
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 // Inject custom template to metric
 const metric = new ConversationalGEval({

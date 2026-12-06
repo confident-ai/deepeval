@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualRelevancyMetric,
     FaithfulnessMetric,
@@ -24,16 +24,16 @@ from deepeval.metrics import (
     TurnContextualRelevancyMetric,
     TurnFaithfulnessMetric,
 )
-from deepeval.metrics.retrieval_context_display import (
+from bencheval.metrics.retrieval_context_display import (
     retrieval_context_to_strings,
 )
-from deepeval.test_case import (
+from bencheval.test_case import (
     ConversationalTestCase,
     LLMTestCase,
     MLLMImage,
     Turn,
 )
-from deepeval.test_case.llm_test_case import RetrievedContextData
+from bencheval.test_case.llm_test_case import RetrievedContextData
 from tests.test_metrics.system_one_fakes import CannedLLM, MultimodalCannedLLM
 
 FACT = "Paris is the capital of France."

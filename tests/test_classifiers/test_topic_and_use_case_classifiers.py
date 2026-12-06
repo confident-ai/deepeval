@@ -1,11 +1,11 @@
 import pytest
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     AgentProfile,
     TopicClassifier,
     UseCaseClassifier,
 )
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 CASE = LLMTestCase(
     input="How much is the Pro plan?", actual_output="Pro is $20 a month."
@@ -89,7 +89,7 @@ def test_copies_keep_their_class_and_template():
 
 
 def test_cache_tells_topic_and_use_case_classifiers_apart():
-    from deepeval.test_run.cache import Cache
+    from bencheval.test_run.cache import Cache
 
     configurations = [
         Cache.create_classifier_configuration(

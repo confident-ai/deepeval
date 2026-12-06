@@ -1,6 +1,6 @@
 import { BaseMetric, resolveThreshold } from "@/metrics/base-metrics";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
-import { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
+import { BenchEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import { checkSingleTurnParams, constructVerboseLogs } from "@/metrics/utils";
 import { formatSystemOneReason } from "@/metrics/system-one/reason";
 import { compactTrace } from "@/metrics/system-one/runner";
@@ -31,7 +31,7 @@ export interface JevEvalOptions {
   evaluationParams?: SingleTurnParams[];
   questions: JevQuestion[];
   /** Defaults to a `TypeSafeModel` built from TYPESAFE_* settings. */
-  systemOneModel?: DeepEvalBaseSystemOneModel | string;
+  systemOneModel?: BenchEvalBaseSystemOneModel | string;
   includeReason?: boolean;
   threshold?: number | null;
   strictMode?: boolean;
@@ -52,7 +52,7 @@ export class JevEval extends BaseMetric {
   readonly metricName: string;
   evaluationParams?: SingleTurnParams[];
   questions: JevQuestion[];
-  declare systemOneModel: DeepEvalBaseSystemOneModel;
+  declare systemOneModel: BenchEvalBaseSystemOneModel;
   private readonly includeJevEvalSuffix: boolean;
 
   constructor(options: JevEvalOptions) {

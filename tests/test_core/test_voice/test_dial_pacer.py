@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from deepeval.voice.connectors.utils import DialPacer
+from bencheval.voice.connectors.utils import DialPacer
 
 
 async def _dial_times(pacer: DialPacer, calls: int, interval_s: float):

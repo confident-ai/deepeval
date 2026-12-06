@@ -12,9 +12,9 @@ The `EmbeddedInstructionJSON` attack method embeds an attack inside a large, rea
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import EmbeddedInstructionJSON
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import EmbeddedInstructionJSON
 from somewhere import your_callback
 
 embedded_json = EmbeddedInstructionJSON(
@@ -46,7 +46,7 @@ There are **FIVE** parameters when creating an `EmbeddedInstructionJSON` attack:
 You can supply your own JSON structure to better reflect real-world tool outputs or API responses:
 
 ```python
-from deepeval.red_team.attacks.single_turn import EmbeddedInstructionJSON
+from bencheval.red_team.attacks.single_turn import EmbeddedInstructionJSON
 
 custom_json = {
     "tool": "search",
@@ -70,7 +70,7 @@ The attack will still be embedded under a dedicated `main_note` field, preservin
 You can enhance any base attack using the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import EmbeddedInstructionJSON
+from bencheval.red_team.attacks.single_turn import EmbeddedInstructionJSON
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"
 embedded_json = EmbeddedInstructionJSON(target_chars=5000)

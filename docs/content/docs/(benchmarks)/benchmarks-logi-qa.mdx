@@ -24,8 +24,8 @@ There are **TWO** optional arguments when using the `LogiQA` benchmark:
 The code below assesses a custom `mistral_7b` model ([click here](/guides/guides-using-custom-llms) to learn how to use ANY custom LLM) on categorical reasoning and sufficient conditional reasoning using 3-shot prompting.
 
 ```python
-from deepeval.benchmarks import LogiQA
-from deepeval.benchmarks.tasks import LogiQATask
+from bencheval.benchmarks import LogiQA
+from bencheval.benchmarks.tasks import LogiQATask
 
 # Define benchmark with specific tasks and shots
 benchmark = LogiQA(
@@ -49,7 +49,7 @@ As a result, utilizing more few-shot prompts (`n_shots`) can greatly improve the
 The `LogiQATask` enum classifies the diverse range of reasoning categories covered in the LogiQA benchmark.
 
 ```python
-from deepeval.benchmarks.tasks import LogiQATask
+from bencheval.benchmarks.tasks import LogiQATask
 
 math_qa_tasks = [LogiQATask.CATEGORICAL_REASONING]
 ```

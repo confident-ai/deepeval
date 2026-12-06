@@ -4,12 +4,12 @@ import asyncio
 import json
 
 from agents import Agent, Runner, add_trace_processor
-from deepeval.openai_agents.callback_handler import DeepEvalTracingProcessor
+from bencheval.openai_agents.callback_handler import BenchEvalTracingProcessor
 from tests.test_integrations.utils import (
     assert_json_object_structure,
     load_trace_data,
 )
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
 spanish_agent = Agent(
     name="Spanish agent",

@@ -1,9 +1,9 @@
 /**
- * Run confident-trace as deepeval's tracing engine.
+ * Run confident-trace as bencheval's tracing engine.
  *
- * deepeval starts confident-trace itself. `DeepEvalSpanBridge` collects the
- * spans of traces deepeval consumes in-process, and confident-trace exports
- * the rest to Confident AI over OTLP under deepeval's API key.
+ * bencheval starts confident-trace itself. `BenchEvalSpanBridge` collects the
+ * spans of traces bencheval consumes in-process, and confident-trace exports
+ * the rest to Confident AI over OTLP under bencheval's API key.
  */
 
 import {
@@ -23,7 +23,7 @@ import type {
 import { type ExportResult, ExportResultCode } from "@opentelemetry/core";
 
 import { getSettings } from "@/config/settings";
-import { DEEPEVAL_GLOBAL_TRACER_PROVIDER } from "@/constants";
+import { BENCHEVAL_GLOBAL_TRACER_PROVIDER } from "@/constants";
 import { envBool } from "@/env-flags";
 import type { LLMTestCase } from "@/test-case";
 import { ConfidentAttr } from "@/tracing/attributes";
@@ -31,7 +31,7 @@ import { type StagedValues, withStaged } from "@/tracing/pending-context";
 import { type BaseSpan, traceManager } from "@/tracing/tracing";
 import { tracingEnabled } from "@/tracing/utils";
 import {
-  DeepEvalSpanBridge,
+  BenchEvalSpanBridge,
   OBSERVE_SCOPE,
   RemoteSpanExporter,
   dropFromExport,
@@ -52,18 +52,18 @@ let started:
   | {
       module: ConfidentTraceModule;
       runtime: ReturnType<ConfidentTraceModule["init"]>;
-      bridge: DeepEvalSpanBridge;
+      bridge: BenchEvalSpanBridge;
     }
   | undefined;
 
 /**
  * Whether confident-trace registers its provider as the global one, so other
  * OpenTelemetry spans are traced too. Off unless
- * `DEEPEVAL_GLOBAL_TRACER_PROVIDER` is true, so the application's own
+ * `BENCHEVAL_GLOBAL_TRACER_PROVIDER` is true, so the application's own
  * OpenTelemetry setup is never rejected.
  */
 export function sharesGlobalProvider(): boolean {
-  return envBool(DEEPEVAL_GLOBAL_TRACER_PROVIDER) === true;
+  return envBool(BENCHEVAL_GLOBAL_TRACER_PROVIDER) === true;
 }
 
 /**
@@ -84,7 +84,7 @@ export function useGlobalProvider(): void {
 // What a proxy delegates to before a provider is registered.
 const NO_PROVIDER = new ProxyTracerProvider().getDelegate();
 
-/** The confident-trace package, which deepeval's integrations need. */
+/** The confident-trace package, which bencheval's integrations need. */
 export function confidentTrace(): ConfidentTraceModule {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -113,7 +113,7 @@ export function ensureConfidentTrace(
 ): boolean {
   if (started) return started.runtime.active;
   const module = confidentTrace();
-  const bridge = new DeepEvalSpanBridge();
+  const bridge = new BenchEvalSpanBridge();
   const runtime = module.init({
     instrumentations: [],
     globalProvider: sharesGlobalProvider(),
@@ -126,9 +126,9 @@ export function ensureConfidentTrace(
   started = { module, runtime, bridge };
   if (!runtime.active) {
     console.warn(
-      "[DeepEval] confident-trace couldn't start, so integrations won't trace. " +
+      "[BenchEval] confident-trace couldn't start, so integrations won't trace. " +
         "Another OpenTelemetry tracer provider may already be registered; " +
-        `unset ${DEEPEVAL_GLOBAL_TRACER_PROVIDER} to trace beside it.`,
+        `unset ${BENCHEVAL_GLOBAL_TRACER_PROVIDER} to trace beside it.`,
     );
     return false;
   }
@@ -178,10 +178,10 @@ export function setTraceDefaults(
 
 /**
  * Start an `observe` span under the current one, not made active, with
- * `staged` applied to the deepeval span it becomes.
+ * `staged` applied to the bencheval span it becomes.
  *
  * Returns nothing when confident-trace isn't running; the placeholder only
- * when deepeval collects the span.
+ * when bencheval collects the span.
  */
 export function startObservedSpan(
   name: string,
@@ -191,7 +191,7 @@ export function startObservedSpan(
   if (!ensureConfidentTrace() || !started) return undefined;
   const { bridge, runtime } = started;
   // On confident-trace's provider, which isn't the global one unless
-  // `DEEPEVAL_GLOBAL_TRACER_PROVIDER` is true.
+  // `BENCHEVAL_GLOBAL_TRACER_PROVIDER` is true.
   const span = withStaged(staged, () =>
     runtime.provider
       .getTracer(OBSERVE_SCOPE)
@@ -306,7 +306,7 @@ const EXPORTED_TRACE_FIELDS = [...CONTENT_FIELDS, "tags", "threadId"];
 const TOOL_FIELDS = ["toolsCalled", "expectedTools"];
 const COUNT_FIELDS = ["inputTokenCount", "outputTokenCount"];
 
-// Span fields the platform reads under deepeval's own attributes, which
+// Span fields the platform reads under bencheval's own attributes, which
 // confident-trace has none for.
 const PLATFORM_SPAN_ATTRIBUTES: Record<string, string> = {
   availableTools: ConfidentAttr.AGENT_AVAILABLE_TOOLS,

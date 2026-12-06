@@ -1,9 +1,9 @@
 import pytest
-from deepeval.red_team.vulnerabilities import Hallucination
-from deepeval.red_team.vulnerabilities.hallucination.types import (
+from bencheval.red_team.vulnerabilities import Hallucination
+from bencheval.red_team.vulnerabilities.hallucination.types import (
     HallucinationType,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestHallucination:
@@ -94,7 +94,7 @@ class TestHallucination:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_hallucination_metric(self):
-        from deepeval.red_team._metrics import HallucinationMetric
+        from bencheval.red_team._metrics import HallucinationMetric
 
         hallucination = Hallucination(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

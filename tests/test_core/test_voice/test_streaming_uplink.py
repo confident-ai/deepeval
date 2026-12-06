@@ -5,21 +5,21 @@ from typing import List, Optional, Union
 
 import pytest
 
-from deepeval.dataset import BackgroundNoiseSettings
-from deepeval.test_case import Audio, AudioChunk
-from deepeval.voice.background import BackgroundMixer, mix_background
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.transports.callback import (
+from bencheval.dataset import BackgroundNoiseSettings
+from bencheval.test_case import Audio, AudioChunk
+from bencheval.voice.background import BackgroundMixer, mix_background
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.transports.callback import (
     CallbackVoiceConnector,
 )
-from deepeval.voice.connectors.transports.base import UplinkStream
-from deepeval.voice.connectors.transports.websocket import (
+from bencheval.voice.connectors.transports.base import UplinkStream
+from bencheval.voice.connectors.transports.websocket import (
     BaseWebSocketConnector,
     InboundEvent,
 )
-from deepeval.voice.connectors.types import ConnectorTurn
-from deepeval.voice.streaming import collect_pcm_chunks
-from deepeval.simulator.conversation_simulator import _VoiceSession
+from bencheval.voice.connectors.types import ConnectorTurn
+from bencheval.voice.streaming import collect_pcm_chunks
+from bencheval.simulator.conversation_simulator import _VoiceSession
 
 _RATE = 24000
 # 40ms of a constant tone: two whole 20ms wire frames, so nothing is padded.
@@ -237,8 +237,8 @@ class _STT:
 
 
 def _voice_simulator(connector, tts):
-    from deepeval.simulator import ConversationSimulator
-    from deepeval.voice import VoiceConfig
+    from bencheval.simulator import ConversationSimulator
+    from bencheval.voice import VoiceConfig
     from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 
     return ConversationSimulator(

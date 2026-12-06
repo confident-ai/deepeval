@@ -4,16 +4,16 @@ from array import array
 
 import pytest
 
-from deepeval.metrics.voice import (
+from bencheval.metrics.voice import (
     _RELEASED_PATHS,
     AgentResponsivenessMetric,
     AudioIntegrityMetric,
     SpeechIntelligibilityMetric,
     VoiceReliabilityMetric,
 )
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.timeline import render_timeline_wav
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.timeline import render_timeline_wav
 
 
 def make_tone(
@@ -159,7 +159,7 @@ def test_audio_integrity_fails_undecodable_assistant_audio():
 def test_audio_analysis_without_numpy_says_numpy_is_required(monkeypatch):
     import builtins
 
-    from deepeval.metrics.voice.utils import analysis as _analysis
+    from bencheval.metrics.voice.utils import analysis as _analysis
 
     real_import = builtins.__import__
 
@@ -177,4 +177,4 @@ def test_audio_analysis_without_numpy_says_numpy_is_required(monkeypatch):
 
 @pytest.mark.parametrize("old_path", sorted(_RELEASED_PATHS))
 def test_released_import_paths_still_load(old_path):
-    importlib.import_module(f"deepeval.metrics.{old_path}")
+    importlib.import_module(f"bencheval.metrics.{old_path}")

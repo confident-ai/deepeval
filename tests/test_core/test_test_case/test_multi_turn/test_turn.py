@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from deepeval.test_case import Turn, ToolCall
+from bencheval.test_case import Turn, ToolCall
 
 
 class TestTurnInitialization:

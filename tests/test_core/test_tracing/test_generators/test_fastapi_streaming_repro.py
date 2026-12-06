@@ -18,13 +18,13 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 
-from deepeval.tracing import (
+from bencheval.tracing import (
     observe,
     trace,
     update_llm_span,
     update_retriever_span,
 )
-from deepeval.tracing.tracing import trace_manager
+from bencheval.tracing.tracing import trace_manager
 from tests.test_core.test_tracing.conftest import trace_test
 
 # ── leaf spans (retriever + LLM) ──────────────────────────────────────

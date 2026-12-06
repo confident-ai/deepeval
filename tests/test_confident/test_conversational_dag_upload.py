@@ -1,15 +1,15 @@
 import uuid
 import pytest
-from deepeval.metrics import ConversationalDAGMetric, ConversationalGEval
-from deepeval.metrics.dag import DeepAcyclicGraph
-from deepeval.metrics.conversational_dag import (
+from bencheval.metrics import ConversationalDAGMetric, ConversationalGEval
+from bencheval.metrics.dag import DeepAcyclicGraph
+from bencheval.metrics.conversational_dag import (
     ConversationalTaskNode,
     ConversationalBinaryJudgementNode,
     ConversationalNonBinaryJudgementNode,
 )
-from deepeval.test_case import MultiTurnParams
-from deepeval.confident.api import Api, HttpMethods, Endpoints
-from deepeval.confident.types import ConfidentApiError
+from bencheval.test_case import MultiTurnParams
+from bencheval.confident.api import Api, HttpMethods, Endpoints
+from bencheval.confident.types import ConfidentApiError
 
 
 def _fetch_all_metrics():

@@ -4,13 +4,13 @@ from time import perf_counter
 
 import pytest
 
-from deepeval.dataset import Golden
-from deepeval.metrics import BaseMetric
-from deepeval.test_run import TestRunManager
-from deepeval.tracing.types import LlmSpan, Trace, TraceSpanStatus
+from bencheval.dataset import Golden
+from bencheval.metrics import BaseMetric
+from bencheval.test_run import TestRunManager
+from bencheval.tracing.types import LlmSpan, Trace, TraceSpanStatus
 from tests.test_core.stubs import make_span_api_like
 
-exec_mod = import_module("deepeval.evaluate.execute")
+exec_mod = import_module("bencheval.evaluate.execute")
 
 
 class BarrierIsolationMetric(BaseMetric):

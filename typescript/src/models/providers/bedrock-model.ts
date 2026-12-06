@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 import {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
@@ -23,7 +23,7 @@ export interface AmazonBedrockModelOptions extends ExtraGenerationParams {
   costPerOutputToken?: number;
 }
 
-export class AmazonBedrockModel extends DeepEvalBaseLLM {
+export class AmazonBedrockModel extends BenchEvalBaseLLM {
   private readonly region: string;
   private readonly awsAccessKeyId?: string;
   private readonly awsSecretAccessKey?: string;

@@ -4,15 +4,15 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def deepeval_isolated_no_disk(tmp_path, monkeypatch):
-    hidden = tmp_path / ".deepeval"
+def bencheval_isolated_no_disk(tmp_path, monkeypatch):
+    hidden = tmp_path / ".bencheval"
     hidden.mkdir(parents=True, exist_ok=True)
 
     # import the modules we need to patch
-    import deepeval.constants as consts
-    import deepeval.key_handler as keyh
-    import deepeval.test_run.test_run as tr
-    import deepeval.dataset.dataset as ds
+    import bencheval.constants as consts
+    import bencheval.key_handler as keyh
+    import bencheval.test_run.test_run as tr
+    import bencheval.dataset.dataset as ds
 
     # point both constants modules at our isolated dir
     monkeypatch.setattr(consts, "HIDDEN_DIR", str(hidden), raising=False)

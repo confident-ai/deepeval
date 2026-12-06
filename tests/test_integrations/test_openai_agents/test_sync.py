@@ -65,7 +65,7 @@ class TestSimpleAgent:
 class TestToolAgent:
     @trace_test("openai_agents_tool_weather_schema.json")
     def test_tool_weather(self):
-        """Test weather tool with DeepEval wrapper."""
+        """Test weather tool with BenchEval wrapper."""
         with trace(
             workflow_name="openai_agents_tool_weather",
             metadata={"tags": ["openai_agents", "tool"]},
@@ -88,7 +88,7 @@ class TestToolAgent:
 class TestEvalAgent:
     @trace_test("openai_agents_eval_schema.json")
     def test_eval_agent_metrics(self):
-        """Test DeepEvalAgent with metric collections."""
+        """Test BenchEvalAgent with metric collections."""
         with trace(
             workflow_name="openai_agents_eval",
             metadata={"tags": ["openai_agents", "eval"]},

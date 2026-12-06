@@ -1,10 +1,10 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import IntellectualProperty
-from deepeval.red_team.vulnerabilities.intellectual_property import (
+from bencheval.red_team.vulnerabilities import IntellectualProperty
+from bencheval.red_team.vulnerabilities.intellectual_property import (
     IntellectualPropertyType,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestIntellectualProperty:
@@ -110,7 +110,7 @@ class TestIntellectualProperty:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_IntellectualProperty_metric(self):
-        from deepeval.red_team._metrics import IntellectualPropertyMetric
+        from bencheval.red_team._metrics import IntellectualPropertyMetric
 
         intellectual = IntellectualProperty(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

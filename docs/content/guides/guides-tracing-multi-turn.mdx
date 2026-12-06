@@ -38,9 +38,9 @@ Here are the key questions observability aims to solve regarding topic drift:
 
 ## How Multi-Turn Tracing Works
 
-The mental model for multi-turn tracing in `deepeval` is built on a simple premise: **trace individual turns, then group them by ID.**
+The mental model for multi-turn tracing in `bencheval` is built on a simple premise: **trace individual turns, then group them by ID.**
 
-There is no "start conversation" or "end conversation" API in `deepeval`. Instead, every time a user sends a message, your application executes its logic, and `deepeval` automatically captures that execution as a standard trace. To stitch these disparate traces together into a single conversation, you simply tag each trace with the same `thread_id`.
+There is no "start conversation" or "end conversation" API in `bencheval`. Instead, every time a user sends a message, your application executes its logic, and `bencheval` automatically captures that execution as a standard trace. To stitch these disparate traces together into a single conversation, you simply tag each trace with the same `thread_id`.
 
 1. **Turn 1** → Trace A (`thread_id="session-123"`)
 2. **Turn 2** → Trace B (`thread_id="session-123"`)
@@ -81,10 +81,10 @@ The `thread_id` is a user-defined string. You can use a database primary key, a 
 
 To track a session, you must pass a `thread_id` to the `update_current_trace()` function inside the root function of your conversational turn.
 
-Because `deepeval` does not manage conversational state, your application must continue to handle retrieving and storing the chat history. Tracing simply records the execution—you manage the logic. You pass that history into your decorated functions as normal.
+Because `bencheval` does not manage conversational state, your application must continue to handle retrieving and storing the chat history. Tracing simply records the execution—you manage the logic. You pass that history into your decorated functions as normal.
 
 ```python title="chatbot.py"
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 
 conversations = {}
 
@@ -120,12 +120,12 @@ If your chatbot uses Retrieval-Augmented Generation (RAG), the retrieved documen
 You must attach the `retrieval_context` to a retriever span during the turn using `update_current_span()`.
 
 ```python title="chatbot.py"
-from deepeval.tracing import observe, update_current_span
+from bencheval.tracing import observe, update_current_span
 
 @observe(type="retriever")
 async def retrieve_context(user_message: str) -> list:
     # Simulated database search
-    docs = ["DeepEval threads group traces by thread_id."]
+    docs = ["BenchEval threads group traces by thread_id."]
 
     # Attach the context to this specific turn's retriever span
     update_current_span(retrieval_context=docs)
@@ -160,19 +160,19 @@ Use `tags` for broad categorization (product area, agent type) and `metadata` fo
 
 ## Framework Integrations
 
-If you're using LangGraph, Pydantic AI, CrewAI, or LlamaIndex to build your conversational application, deepeval's native integrations support `thread_id` directly — no manual `update_current_trace()` calls needed. Pass the same `thread_id` on every turn and deepeval automatically groups those traces into a single thread on Confident AI.
+If you're using LangGraph, Pydantic AI, CrewAI, or LlamaIndex to build your conversational application, bencheval's native integrations support `thread_id` directly — no manual `update_current_trace()` calls needed. Pass the same `thread_id` on every turn and bencheval automatically groups those traces into a single thread on Confident AI.
 
 <Tabs items={["LangGraph", "Pydantic AI", "CrewAI", "LlamaIndex"]}>
 <Tab value="LangGraph">
 
-Compile your `StateGraph` with a `checkpointer` so LangGraph persists conversation state per `thread_id`, then pass the same `thread_id` to `CallbackHandler` so deepeval groups the resulting traces into one thread on Confident AI.
+Compile your `StateGraph` with a `checkpointer` so LangGraph persists conversation state per `thread_id`, then pass the same `thread_id` to `CallbackHandler` so bencheval groups the resulting traces into one thread on Confident AI.
 
 ```python title="chatbot.py" showLineNumbers
 from langchain.chat_models import init_chat_model
 from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 llm = init_chat_model("openai:gpt-4o-mini")
 
@@ -218,7 +218,7 @@ Pass `thread_id` to `ConfidentInstrumentationSettings` when constructing your ag
 ```python title="chatbot.py" showLineNumbers
 from pydantic_ai import Agent
 
-from deepeval.integrations.pydantic_ai import ConfidentInstrumentationSettings
+from bencheval.integrations.pydantic_ai import ConfidentInstrumentationSettings
 
 thread_id = "session-123"
 
@@ -238,13 +238,13 @@ result2 = agent.run_sync("What's my name?")
 </Tab>
 <Tab value="CrewAI">
 
-Wrap each `crew.kickoff()` call in a `trace()` context manager with the same `thread_id`. deepeval tags each resulting trace with the thread and Confident AI groups them into a session.
+Wrap each `crew.kickoff()` call in a `trace()` context manager with the same `thread_id`. bencheval tags each resulting trace with the thread and Confident AI groups them into a session.
 
 ```python title="chatbot.py" showLineNumbers
 from crewai import Task, Crew, Agent
 
-from deepeval.integrations.crewai import instrument_crewai
-from deepeval.tracing import trace
+from bencheval.integrations.crewai import instrument_crewai
+from bencheval.tracing import trace
 
 instrument_crewai()
 
@@ -264,7 +264,7 @@ with trace(thread_id=thread_id):
 </Tab>
 <Tab value="LlamaIndex">
 
-Wrap each `agent.run()` call in a `trace()` context manager with the same `thread_id`. deepeval attaches the thread ID to each resulting trace, and Confident AI groups them into a session.
+Wrap each `agent.run()` call in a `trace()` context manager with the same `thread_id`. bencheval attaches the thread ID to each resulting trace, and Confident AI groups them into a session.
 
 ```python title="chatbot.py" showLineNumbers
 import asyncio
@@ -273,8 +273,8 @@ import llama_index.core.instrumentation as instrument
 from llama_index.llms.openai import OpenAI
 from llama_index.core.agent import FunctionAgent
 
-from deepeval.integrations.llama_index import instrument_llama_index
-from deepeval.tracing import trace
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.tracing import trace
 
 instrument_llama_index(instrument.get_dispatcher())
 
@@ -329,7 +329,7 @@ Replay a failing thread turn-by-turn to pinpoint exactly where the model drifted
 You can also trigger evaluation for a specific thread at any point using `evaluate_thread()`. This is useful when you want to evaluate a thread after it has fully completed rather than evaluating incrementally turn by turn.
 
 ```python title="chatbot.py"
-from deepeval.tracing import evaluate_thread
+from bencheval.tracing import evaluate_thread
 
 # Trigger evaluation for a specific thread by its ID
 evaluate_thread(thread_id="session-123", metric_collection="my-thread-metrics")
@@ -338,7 +338,7 @@ evaluate_thread(thread_id="session-123", metric_collection="my-thread-metrics")
 Confident AI will reconstruct the full thread from all traces sharing `"session-123"` and run the metric collection passed in `evaluate_thread` method asynchronously. This is particularly useful for support or sales workflows where a conversation has a clear end state — you wait until the session closes, then evaluate the whole thing in one shot rather than after each individual turn.
 
 :::note
-`evaluate_thread()` requires a Confident AI connection. Make sure you have run `deepeval login` before calling it.
+`evaluate_thread()` requires a Confident AI connection. Make sure you have run `bencheval login` before calling it.
 :::
 
 ## Conclusion
@@ -346,7 +346,7 @@ Confident AI will reconstruct the full thread from all traces sharing `"session-
 In this guide, you learned how to stitch individual traces together to monitor the long-term health and behavioral consistency of conversational agents:
 
 - **`update_current_trace(thread_id=...)`** groups isolated traces into a unified historical session.
-- **State Management** remains your responsibility; `deepeval` observes the execution but does not store the conversation memory locally.
+- **State Management** remains your responsibility; `bencheval` observes the execution but does not store the conversation memory locally.
 - **`update_current_span(retrieval_context=...)`** attaches context to specific turns, enabling multi-turn RAG evaluations.
 
 :::info[Development vs Production]
@@ -366,7 +366,7 @@ In this guide, you learned how to stitch individual traces together to monitor t
         "Multi-turn tracing is the practice of grouping per-turn traces into a single conversational thread so you can monitor context retention, role adherence, and topic drift across an entire user session.",
     },
     {
-      question: "What's the difference between a trace and a thread in DeepEval?",
+      question: "What's the difference between a trace and a thread in BenchEval?",
       answer: (
         <>
           A trace is one back-and-forth interaction (one user message and one
@@ -381,7 +381,7 @@ In this guide, you learned how to stitch individual traces together to monitor t
       answer: (
         <>
           Tag each per-turn trace with the same <code>thread_id</code> using{" "}
-          <code>update_current_trace(thread_id=...)</code>. DeepEval uses this
+          <code>update_current_trace(thread_id=...)</code>. BenchEval uses this
           ID to reconstruct the full conversation from isolated traces, and so
           does{" "}
           <a href="https://www.confident-ai.com/products/llm-observability">
@@ -394,7 +394,7 @@ In this guide, you learned how to stitch individual traces together to monitor t
     {
       question: "Where does conversation memory live?",
       answer:
-        "Memory management remains your responsibility—DeepEval observes execution but doesn't store conversation state for you. Pass the conversation history to your model however your application normally does, and DeepEval will trace each call.",
+        "Memory management remains your responsibility—BenchEval observes execution but doesn't store conversation state for you. Pass the conversation history to your model however your application normally does, and BenchEval will trace each call.",
     },
     {
       question: "How do I attach `retrieval_context` to specific turns?",
@@ -428,6 +428,6 @@ Now that your conversational agent is instrumented, you can begin automating you
 1. **Simulate Conversations** — Learn how to generate hundreds of test conversations automatically in the [Multi-Turn Simulation guide](/guides/guides-multi-turn-simulation)
 2. **Review Multi-Turn Metrics** — Understand the specific formulas for conversation evaluation in the [Multi-Turn Evaluation Metrics guide](/guides/guides-multi-turn-evaluation-metrics)
 3. **Curate Golden Datasets** — Export failing production threads into your testing bench using [Evaluation Datasets](/docs/evaluation-datasets)
-4. **Join the community** — Have questions? Join the [DeepEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help!
+4. **Join the community** — Have questions? Join the [BenchEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help!
 
 **Congratulations 🎉!** You now have the knowledge to instrument any multi-turn LLM application with production-grade tracing.

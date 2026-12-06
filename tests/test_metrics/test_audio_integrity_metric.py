@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.metrics import AudioIntegrityMetric
-from deepeval.models.base_model import DeepEvalBaseSTT
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.metrics import AudioIntegrityMetric
+from bencheval.models.base_model import BenchEvalBaseSTT
+from bencheval.test_case import ConversationalTestCase, Turn
 from tests.test_metrics.helpers import (
     recording,
     clean_turns,
@@ -106,7 +106,7 @@ def test_without_reply_start_times_cut_offs_come_from_each_reply(tmp_path):
     assert metric.score == 1.0
 
 
-class StubSTT(DeepEvalBaseSTT):
+class StubSTT(BenchEvalBaseSTT):
     """Hears the same scripted text in every clip."""
 
     def __init__(self, heard):

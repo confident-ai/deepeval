@@ -5,7 +5,7 @@ sidebar_label: Vercel AI SDK
 languages: [typescript]
 ---
 
-`deepeval` supports using any [Vercel AI SDK](https://ai-sdk.dev/) `LanguageModel` to power its evaluation metrics. This lets you evaluate with the exact same model instance your application already generates with, including providers that have no dedicated `deepeval` class of their own.
+`bencheval` supports using any [Vercel AI SDK](https://ai-sdk.dev/) `LanguageModel` to power its evaluation metrics. This lets you evaluate with the exact same model instance your application already generates with, including providers that have no dedicated `bencheval` class of their own.
 
 :::tip[Tracing your AI SDK app]
 This page covers **judge models** (`AISDKModel`). To trace and evaluate `generateText`, tools, streaming, and embeddings, see the [Vercel AI SDK framework integration](/integrations/frameworks/ai-sdk).
@@ -31,8 +31,8 @@ OPENAI_API_KEY=<your-openai-api-key>
 Wrap any AI SDK `LanguageModel` in an `AISDKModel` and pass it to a metric.
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { AISDKModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { AISDKModel } from "bencheval/models";
 import { openai } from "@ai-sdk/openai";
 
 const model = new AISDKModel({
@@ -47,10 +47,10 @@ There are **ONE** mandatory and **FOUR** optional parameters when creating an `A
 - [Mandatory] `model`: A Vercel AI SDK `LanguageModel` instance, such as `openai("gpt-4o")` from `@ai-sdk/openai`.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
 - [Optional] `maxOutputTokens`: A number specifying the maximum number of tokens to generate.
-- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is forwarded as-is to the underlying `generateText(...)` and `generateObject(...)` calls, so parameters the AI SDK accepts but `deepeval` does not name go inline alongside the rest:
+Any other key you pass is forwarded as-is to the underlying `generateText(...)` and `generateObject(...)` calls, so parameters the AI SDK accepts but `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new AISDKModel({
@@ -63,11 +63,11 @@ const model = new AISDKModel({
 
 ### Pricing
 
-Models reached through the AI SDK are priced from `deepeval`'s model cost registry, so `gpt-4o` costs the same whether you reach it through `AISDKModel` or `OpenAIModel`. Providers the registry does not cover report a `null` cost until you supply `costPerInputToken` and `costPerOutputToken` yourself:
+Models reached through the AI SDK are priced from `bencheval`'s model cost registry, so `gpt-4o` costs the same whether you reach it through `AISDKModel` or `OpenAIModel`. Providers the registry does not cover report a `null` cost until you supply `costPerInputToken` and `costPerOutputToken` yourself:
 
 ```typescript
 import { mistral } from "@ai-sdk/mistral";
-import { AISDKModel } from "deepeval/models";
+import { AISDKModel } from "bencheval/models";
 
 const model = new AISDKModel({
   model: mistral("mistral-large-latest"),

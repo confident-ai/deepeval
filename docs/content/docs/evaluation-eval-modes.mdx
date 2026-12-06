@@ -5,7 +5,7 @@ sidebar_label: Eval Modes
 languages: [python, typescript]
 ---
 
-In `deepeval`, the **eval mode** decides who judges your LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>: an LLM alone, an LLM and Jev together, or Jev alone. Jev is TypeSafe AI's System One model. Instead of generating text, it answers bounded questions (yes/no, a rating on a scale, one option from a set) with calibrated probabilities.
+In `bencheval`, the **eval mode** decides who judges your LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>: an LLM alone, an LLM and Jev together, or Jev alone. Jev is TypeSafe AI's System One model. Instead of generating text, it answers bounded questions (yes/no, a rating on a scale, one option from a set) with calibrated probabilities.
 
 ## Quick Summary
 
@@ -32,7 +32,7 @@ Under `llm`, each box is an LLM call (except the score, which is an equation). U
 The eval mode is resolved per metric, in this order:
 
 1. The <Term py="eval_mode" ts="evalMode"/> argument on the metric.
-2. The `DEEPEVAL_EVAL_MODE` setting, set with the CLI or your environment.
+2. The `BENCHEVAL_EVAL_MODE` setting, set with the CLI or your environment.
 3. The default fallback (`llm`).
 
 Set it for every metric with the CLI (add `--save=dotenv` to persist it in `.env.local`):
@@ -42,9 +42,9 @@ Set it for every metric with the CLI (add `--save=dotenv` to persist it in `.env
 <Case id="python">
 
 ```bash
-deepeval set-eval-mode hybrid
-deepeval set-eval-mode system_one
-deepeval set-eval-mode llm  # back to the default
+bencheval set-eval-mode hybrid
+bencheval set-eval-mode system_one
+bencheval set-eval-mode llm  # back to the default
 ```
 
 </Case>
@@ -52,9 +52,9 @@ deepeval set-eval-mode llm  # back to the default
 <Case id="typescript">
 
 ```bash
-npx deepeval set-eval-mode hybrid
-npx deepeval set-eval-mode system_one
-npx deepeval set-eval-mode llm  # back to the default
+npx bencheval set-eval-mode hybrid
+npx bencheval set-eval-mode system_one
+npx bencheval set-eval-mode llm  # back to the default
 ```
 
 </Case>
@@ -68,7 +68,7 @@ Or override it for a single metric, which lets you mix modes in one run:
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 
 metrics = [
     FaithfulnessMetric(eval_mode="system_one"),
@@ -81,7 +81,7 @@ metrics = [
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
 
 const metrics = [
   new FaithfulnessMetric({ evalMode: "system_one" }),
@@ -96,7 +96,7 @@ const metrics = [
 <Only id="python">
 
 :::caution
-[Classifiers](/docs/classifiers-introduction) have no `hybrid` mode. Under `deepeval set-eval-mode hybrid` they run as `llm`.
+[Classifiers](/docs/classifiers-introduction) have no `hybrid` mode. Under `bencheval set-eval-mode hybrid` they run as `llm`.
 :::
 
 </Only>
@@ -113,11 +113,11 @@ You can also pass an `OpenAIDecisionModel` as the `system_one_model` to make the
 
 <Case id="typescript">
 
-The TypeScript SDK talks to Jev through TypeSafe AI's official client, an optional peer dependency. Install it alongside `deepeval`, then configure your key:
+The TypeScript SDK talks to Jev through TypeSafe AI's official client, an optional peer dependency. Install it alongside `bencheval`, then configure your key:
 
 ```bash
 npm install @typesafe-ai/sdk
-npx deepeval set-typesafe --prompt-api-key
+npx bencheval set-typesafe --prompt-api-key
 ```
 
 </Case>

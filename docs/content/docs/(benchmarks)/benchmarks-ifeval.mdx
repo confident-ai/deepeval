@@ -11,7 +11,7 @@ It tests various aspects of instruction following including format compliance, c
 adherence, output structure requirements, and specific instruction types.
 
 :::tip
-`deepeval`'s `IFEval` implementation is based on the [original research paper](https://arxiv.org/abs/2311.07911) by Google.
+`bencheval`'s `IFEval` implementation is based on the [original research paper](https://arxiv.org/abs/2311.07911) by Google.
 :::
 
 ## Arguments
@@ -25,7 +25,7 @@ There is **ONE** optional argument when using the `IFEval` benchmark:
 The code below evaluates a custom `mistral_7b` model ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) and assesses its performance on High School Computer Science and Astronomy using 3-shot learning.
 
 ```python
-from deepeval.benchmarks import IFEval
+from bencheval.benchmarks import IFEval
 
 # Define benchmark with 'n_problems'
 benchmark = IFEval(n_problems=5)
@@ -73,10 +73,10 @@ print(benchmark.overall_score)
       ),
     },
     {
-      question: "What research is deepeval's `IFEval` implementation based on?",
+      question: "What research is bencheval's `IFEval` implementation based on?",
       answer: (
         <>
-          deepeval's <code>IFEval</code> implementation is based on the original
+          bencheval's <code>IFEval</code> implementation is based on the original
           research paper by Google. You can read more in the{" "}
           <a href="/docs/benchmarks-introduction">benchmarks introduction</a>.
         </>

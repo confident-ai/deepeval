@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
-from deepeval.test_case import Audio
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.types import ConnectorTurn
+from bencheval.test_case import Audio
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.types import ConnectorTurn
 
 RATE = 24000
 

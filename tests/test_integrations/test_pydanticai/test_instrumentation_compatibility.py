@@ -6,13 +6,13 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.test import TestModel as PydanticTestModel
 
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.tracing.context import (
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.tracing.context import (
     current_span_context,
     current_trace_context,
     update_current_trace,
 )
-from deepeval.tracing.types import AgentSpan, LlmSpan, ToolSpan
+from bencheval.tracing.types import AgentSpan, LlmSpan, ToolSpan
 from tests.test_integrations.utils import (
     collecting_traces,
     confident_trace_instrumentation,
@@ -32,7 +32,7 @@ def traces():
 
 @pytest.fixture
 def agent(traces):
-    settings = DeepEvalInstrumentationSettings(name="compatibility")
+    settings = BenchEvalInstrumentationSettings(name="compatibility")
     try:
         from pydantic_ai.capabilities import Instrumentation
     except ImportError:

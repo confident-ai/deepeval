@@ -1,10 +1,10 @@
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.dataset.utils import convert_convo_goldens_to_convo_test_cases
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.metrics import ConversationToolCorrectnessMetric
-from deepeval.test_case import (
+from bencheval.dataset import ConversationalGolden
+from bencheval.dataset.utils import convert_convo_goldens_to_convo_test_cases
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.metrics import ConversationToolCorrectnessMetric
+from bencheval.test_case import (
     ConversationalTestCase,
     ToolCall,
     ToolCallParams,
@@ -159,7 +159,7 @@ def test_golden_expected_tools_reach_the_test_case():
 
 
 def test_expected_tools_round_trips_through_aliases_and_api():
-    from deepeval.test_case.api import create_api_test_case
+    from bencheval.test_case.api import create_api_test_case
 
     test_case = ConversationalTestCase.model_validate(
         {

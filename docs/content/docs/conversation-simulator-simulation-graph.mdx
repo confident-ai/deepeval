@@ -8,7 +8,7 @@ languages: [python]
 By default, `ConversationSimulator` generates every simulated user turn with a single LLM call against a fixed prompt template. That works for fuzzy exploration but breaks down when you need the simulated user to follow a specific trajectory — e.g., "first ask about pricing, push back if the assistant cites policy, escalate after three pushbacks, accept any compromise".
 
 ```python title="main.py"
-from deepeval.simulator import ConversationSimulator, SimulationNode
+from bencheval.simulator import ConversationSimulator, SimulationNode
 
 def ask_for_refund(turns, golden):
     return "Hi, I'd like a refund for order #1234. It arrived broken."
@@ -98,7 +98,7 @@ A node's `action(...)` returns either a `str` (wrapped as `Turn(role="user", con
 | `language`            | The simulator's configured language.                                                                                                  |
 | `simulator`           | The live `ConversationSimulator` instance (use this to call `simulator.a_generate_first_user_input(golden)` etc. from within a node). |
 
-Actions may be sync or async — `deepeval` detects which.
+Actions may be sync or async — `bencheval` detects which.
 
 ## Terminal Nodes and `max_visits`
 
@@ -137,11 +137,11 @@ They are complementary — both can be active in the same run, and whichever fir
 
 `default_simulation_node()` returns a `SimulationNode` whose action delegates to `ConversationSimulator`'s built-in `simulator_model` + `SimulationTemplate` path — i.e., today's LLM-driven exploratory behavior. Use it:
 
-- Implicitly: when you don't pass `simulation_graph`, `deepeval` constructs `default_simulation_node()` for you.
+- Implicitly: when you don't pass `simulation_graph`, `bencheval` constructs `default_simulation_node()` for you.
 - Explicitly: drop it into a branch of your custom graph to delegate that branch back to the LLM, optionally with a custom prompt template.
 
 ```python
-from deepeval.simulator import default_simulation_node
+from bencheval.simulator import default_simulation_node
 
 default_simulation_node(
     template=None,        # Optional[Type[SimulationTemplate]]
@@ -161,7 +161,7 @@ All arguments are optional and keyword-only:
 | `name`       | Debug name shown in graph traces.                                                                                                                                                                                                                                                                           |
 
 ```python
-from deepeval.simulator import SimulationNode, default_simulation_node
+from bencheval.simulator import SimulationNode, default_simulation_node
 
 scripted_root = SimulationNode(
     action=lambda: "I have a quick question.",

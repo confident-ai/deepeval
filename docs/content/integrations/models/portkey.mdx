@@ -5,14 +5,14 @@ sidebar_label: Portkey
 languages: [python, typescript]
 ---
 
-`deepeval`'s integration with Portkey AI allows you to use the portkey gateway to connect to any model to power all of `deepeval`'s metrics.
+`bencheval`'s integration with Portkey AI allows you to use the portkey gateway to connect to any model to power all of `bencheval`'s metrics.
 
 ### Command Line
 
 To configure your Portkey model through the CLI, run the following command:
 
 ```bash
-deepeval set-portkey \
+bencheval set-portkey \
     --model "your-model" \ # Ex: gpt-4.1
     --provider "your-provider" \ # Ex: openai
     --base-url "your-base-url" \
@@ -23,7 +23,7 @@ deepeval set-portkey \
 The CLI command above sets Portkey as the default provider for all metrics, unless overridden in code. To use a different default model provider, you must first unset Portkey:
 
 ```bash
-deepeval unset-portkey
+bencheval unset-portkey
 ```
 
 :::
@@ -45,8 +45,8 @@ Alternatively, you can define `PortkeyModel` directly in code:
 <Tab value="Python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.models import PortkeyModel
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import PortkeyModel
 
 model = PortkeyModel(
     model="gpt-4.1",
@@ -76,10 +76,10 @@ Pass generation parameters such as `max_tokens` via `generation_kwargs` (they ar
 </Tab>
 <Tab value="ENV">
 
-To use any Portkey model directly in `deepeval`, set the `USE_PORTKEY_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+To use any Portkey model directly in `bencheval`, set the `USE_PORTKEY_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
     model="gpt-4.1",
@@ -99,8 +99,8 @@ You should also set the other necessary vars like `PORTKEY_API_KEY` to be able t
 <Tab value="TypeScript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { PortkeyModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { PortkeyModel } from "bencheval/models";
 
 const model = new PortkeyModel({
   model: "gpt-4.1",
@@ -120,10 +120,10 @@ There are **ZERO** mandatory and **EIGHT** optional parameters when creating a `
 - [Optional] `baseURL`: A string specifying the base URL for the model API. Defaults to `PORTKEY_BASE_URL` if not passed; falls back to `https://api.portkey.ai/v1` if unset.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
 - [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
-- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is forwarded as-is to Portkey's `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest:
+Any other key you pass is forwarded as-is to Portkey's `chat.completions.create(...)` call, so generation parameters `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new PortkeyModel({
@@ -138,11 +138,11 @@ We recommend double-checking the parameters supported by your chosen model and p
 </Tab>
 <Tab value="ENV">
 
-To use any Portkey model directly in `deepeval`, set `PORTKEY_MODEL_NAME`, `PORTKEY_PROVIDER_NAME`, and `PORTKEY_API_KEY` in your `env` and create a `PortkeyModel` with no arguments:
+To use any Portkey model directly in `bencheval`, set `PORTKEY_MODEL_NAME`, `PORTKEY_PROVIDER_NAME`, and `PORTKEY_API_KEY` in your `env` and create a `PortkeyModel` with no arguments:
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { PortkeyModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { PortkeyModel } from "bencheval/models";
 
 const answerRelevancy = new AnswerRelevancyMetric({
   model: new PortkeyModel(),

@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/judge.py`. The provider is the model's own class
+// Port of `bencheval/telemetry/judge.py`. The provider is the model's own class
 // name, bounded by checking the class against the ones this package exports;
 // the model name is checked against the generated registry. An unfiltered
 // `modelName` is an unbounded-cardinality leak -- a custom subclass can set it

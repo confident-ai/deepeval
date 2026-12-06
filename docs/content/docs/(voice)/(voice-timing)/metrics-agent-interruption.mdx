@@ -34,11 +34,11 @@ See [How Is It Calculated](#how-is-it-calculated) for how each is used.
 The `AgentInterruptionMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import AgentInterruptionMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import AgentInterruptionMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(

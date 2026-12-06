@@ -3,24 +3,24 @@ import os
 import warnings
 
 import pytest
-from deepeval import evaluate
-from deepeval.metrics import ConversationalDAGMetric, ConversationalGEval
-from deepeval.metrics.dag import (
+from bencheval import evaluate
+from bencheval.metrics import ConversationalDAGMetric, ConversationalGEval
+from bencheval.metrics.dag import (
     DeepAcyclicGraph,
 )
-from deepeval.metrics.conversational_dag import (
+from bencheval.metrics.conversational_dag import (
     ConversationalTaskNode,
     ConversationalBinaryJudgementNode,
     ConversationalNonBinaryJudgementNode,
     ConversationalVerdictNode,
 )
-from deepeval.metrics.conversational_g_eval.conversational_g_eval import (
+from bencheval.metrics.conversational_g_eval.conversational_g_eval import (
     ConversationalGEvalTemplate,
 )
-from deepeval.metrics.g_eval.utils import Rubric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
-from deepeval.metrics.dag.utils import (
+from bencheval.metrics.g_eval.utils import Rubric
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import ConversationalTestCase, MultiTurnParams, Turn
+from bencheval.metrics.dag.utils import (
     is_valid_dag_from_roots,
     extract_required_params,
     copy_graph,
@@ -542,7 +542,7 @@ class TestConversationalDAGMetric:
         evaluate([self._test_case()], [metric])
 
 
-class ConversationalSharedNodeModel(DeepEvalBaseLLM):
+class ConversationalSharedNodeModel(BenchEvalBaseLLM):
     """Deterministic judge for conversational shared-node DAGs."""
 
     def __init__(
@@ -634,7 +634,7 @@ class ConversationalGEvalLeafTemplate(ConversationalGEvalTemplate):
     """Marker template, only here to be recognised on the copied leaf."""
 
 
-class ConversationalGEvalLeafModel(DeepEvalBaseLLM):
+class ConversationalGEvalLeafModel(BenchEvalBaseLLM):
     """Deterministic judge that scores on the rubric it was shown.
 
     ``ConversationalGEval`` has no ``score_range``, always divides by 10,
@@ -672,7 +672,7 @@ class ConversationalGEvalLeafModel(DeepEvalBaseLLM):
 
 
 def build_conversational_geval_leaf(
-    model: DeepEvalBaseLLM, **kwargs
+    model: BenchEvalBaseLLM, **kwargs
 ) -> ConversationalGEval:
     return ConversationalGEval(
         name="Tone",

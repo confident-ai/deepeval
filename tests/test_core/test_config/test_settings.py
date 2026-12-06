@@ -3,8 +3,8 @@ import os
 import pytest
 from pathlib import Path
 
-from deepeval.config.utils import parse_bool
-from deepeval.config.settings import (
+from bencheval.config.utils import parse_bool
+from bencheval.config.settings import (
     _family_of_use_flag,
     autoload_dotenv,
     get_settings,
@@ -28,7 +28,7 @@ def test_autoload_dotenv_precedence(monkeypatch, env_dir: Path):
 @pytest.mark.enable_dotenv
 def test_autoload_respects_disable_flag(monkeypatch, env_dir: Path):
     (env_dir / ".env").write_text("FOO=base\n")
-    monkeypatch.setenv("DEEPEVAL_DISABLE_DOTENV", "1")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_DOTENV", "1")
     autoload_dotenv()
     assert "FOO" not in os.environ  # skipped
 
@@ -60,7 +60,7 @@ def test_defaults():
 
 
 def test_env_mutation_after_init_triggers_auto_refresh(monkeypatch):
-    from deepeval.config.settings import get_settings
+    from bencheval.config.settings import get_settings
 
     s1 = get_settings()
     old = s1.USE_OPENAI_MODEL
@@ -82,7 +82,7 @@ def test_edit_runtime_only_persist_false_updates_env_not_files(
     tmp_path: Path, monkeypatch
 ):
     # spy on legacy JSON to ensure no writes when persist=False
-    import deepeval.key_handler as key_handler_mod
+    import bencheval.key_handler as key_handler_mod
 
     writes = []
     monkeypatch.setattr(
@@ -98,11 +98,11 @@ def test_edit_runtime_only_persist_false_updates_env_not_files(
 
     s = get_settings()
     with s.edit(persist=False):
-        s.DEEPEVAL_IDENTIFIER = "abc123"
+        s.BENCHEVAL_IDENTIFIER = "abc123"
         s.USE_OPENAI_MODEL = True
 
     # runtime env reflects changes
-    assert os.environ.get("DEEPEVAL_IDENTIFIER") == "abc123"
+    assert os.environ.get("BENCHEVAL_IDENTIFIER") == "abc123"
     assert os.environ.get("USE_OPENAI_MODEL") == "1"
 
     # no files created and no JSON writes
@@ -114,10 +114,10 @@ def test_edit_runtime_only_persist_false_updates_env_not_files(
 def test_edit_respects_default_save_writes_dotenv(monkeypatch, env_dir: Path):
     # configure default save to a specific file
     dotenv_path = env_dir / ".env"
-    monkeypatch.setenv("DEEPEVAL_DEFAULT_SAVE", f"dotenv:{dotenv_path}")
+    monkeypatch.setenv("BENCHEVAL_DEFAULT_SAVE", f"dotenv:{dotenv_path}")
 
     s = get_settings()
-    with s.edit():  # uses DEEPEVAL_DEFAULT_SAVE
+    with s.edit():  # uses BENCHEVAL_DEFAULT_SAVE
         s.GRPC_VERBOSITY = "ERROR"
 
     assert dotenv_path.exists()
@@ -128,7 +128,7 @@ def test_edit_respects_default_save_writes_dotenv(monkeypatch, env_dir: Path):
 @pytest.mark.enable_dotenv
 def test_edit_explicit_save_overrides_default(monkeypatch, env_dir: Path):
     monkeypatch.setenv(
-        "DEEPEVAL_DEFAULT_SAVE", f"dotenv:{env_dir / 'ignored.env'}"
+        "BENCHEVAL_DEFAULT_SAVE", f"dotenv:{env_dir / 'ignored.env'}"
     )
     explicit = env_dir / "chosen.env"
 
@@ -158,7 +158,7 @@ def test_switch_model_provider_flips_only_target():
 @pytest.mark.enable_dotenv
 def test_edit_unset_removes_from_env_and_dotenv(monkeypatch, env_dir: Path):
     dotenv_path = env_dir / ".env"
-    monkeypatch.setenv("DEEPEVAL_DEFAULT_SAVE", f"dotenv:{dotenv_path}")
+    monkeypatch.setenv("BENCHEVAL_DEFAULT_SAVE", f"dotenv:{dotenv_path}")
 
     # seed a value via settings so it ends up in dotenv
     s = get_settings()
@@ -175,7 +175,7 @@ def test_edit_unset_removes_from_env_and_dotenv(monkeypatch, env_dir: Path):
 
 def test_secret_not_persisted_to_json(monkeypatch):
     # spy on legacy JSON methods
-    import deepeval.key_handler as key_handler_mod
+    import bencheval.key_handler as key_handler_mod
 
     calls = []
     monkeypatch.setattr(
@@ -211,9 +211,9 @@ def test_env_dir_path_expanduser(monkeypatch, tmp_path: Path):
 def test_results_folder_expandvars(monkeypatch, tmp_path: Path):
     outdir = tmp_path / "outdir"
     monkeypatch.setenv("MYDIR", str(outdir))
-    monkeypatch.setenv("DEEPEVAL_RESULTS_FOLDER", "$MYDIR")
+    monkeypatch.setenv("BENCHEVAL_RESULTS_FOLDER", "$MYDIR")
     s = get_settings()
-    assert s.DEEPEVAL_RESULTS_FOLDER == outdir
+    assert s.BENCHEVAL_RESULTS_FOLDER == outdir
 
 
 def test_env_dir_path_empty_string_is_none(monkeypatch):
@@ -224,13 +224,13 @@ def test_env_dir_path_empty_string_is_none(monkeypatch):
 
 @pytest.mark.parametrize("val", ["readonly", "Read-Only", "READONLY", "RO"])
 def test_filesystem_aliases_normalized(monkeypatch, val):
-    monkeypatch.setenv("DEEPEVAL_FILE_SYSTEM", val)
+    monkeypatch.setenv("BENCHEVAL_FILE_SYSTEM", val)
     s = get_settings()
-    assert s.DEEPEVAL_FILE_SYSTEM == "READ_ONLY"
+    assert s.BENCHEVAL_FILE_SYSTEM == "READ_ONLY"
 
 
 def test_filesystem_invalid_raises(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_FILE_SYSTEM", "WRITABLE")
+    monkeypatch.setenv("BENCHEVAL_FILE_SYSTEM", "WRITABLE")
     with pytest.raises(ValueError):
         get_settings()
 
@@ -252,12 +252,12 @@ def test_filesystem_invalid_raises(monkeypatch):
 def test_boolean_coercion_opt_in_with_autoload_dotenv(
     monkeypatch, env_path: Path, opt_out, expected
 ):
-    monkeypatch.delenv("DEEPEVAL_TELEMETRY_OPT_OUT", raising=False)
-    env_path.write_text(f"DEEPEVAL_TELEMETRY_OPT_OUT={opt_out}\n")
+    monkeypatch.delenv("BENCHEVAL_TELEMETRY_OPT_OUT", raising=False)
+    env_path.write_text(f"BENCHEVAL_TELEMETRY_OPT_OUT={opt_out}\n")
     autoload_dotenv()
     settings = get_settings()
-    assert parse_bool(os.environ["DEEPEVAL_TELEMETRY_OPT_OUT"]) is expected
-    assert settings.DEEPEVAL_TELEMETRY_OPT_OUT is expected
+    assert parse_bool(os.environ["BENCHEVAL_TELEMETRY_OPT_OUT"]) is expected
+    assert settings.BENCHEVAL_TELEMETRY_OPT_OUT is expected
 
 
 @pytest.mark.parametrize(
@@ -276,8 +276,8 @@ def test_boolean_coercion_opt_in_with_autoload_dotenv(
 def test_boolean_coercion_opt_out_with_dotenv(monkeypatch, opt_out, expected):
     s = get_settings()
     with s.edit(persist=False):
-        s.DEEPEVAL_TELEMETRY_OPT_OUT = opt_out
-    assert s.DEEPEVAL_TELEMETRY_OPT_OUT is expected
+        s.BENCHEVAL_TELEMETRY_OPT_OUT = opt_out
+    assert s.BENCHEVAL_TELEMETRY_OPT_OUT is expected
 
 
 def test_boolean_reset_settings_after_environ_update(monkeypatch):
@@ -344,53 +344,53 @@ def test_switch_model_provider_flips_use_flags_within_family_only(settings):
 
 
 ############################################################
-# DEEPEVAL_TELEMETRY_ENABLED -> alias for *_OPT_OUT (secure)
+# BENCHEVAL_TELEMETRY_ENABLED -> alias for *_OPT_OUT (secure)
 ############################################################
 
 
 def _clear_telemetry_env(monkeypatch):
-    monkeypatch.delenv("DEEPEVAL_TELEMETRY_OPT_OUT", raising=False)
-    monkeypatch.delenv("DEEPEVAL_TELEMETRY_ENABLED", raising=False)
+    monkeypatch.delenv("BENCHEVAL_TELEMETRY_OPT_OUT", raising=False)
+    monkeypatch.delenv("BENCHEVAL_TELEMETRY_ENABLED", raising=False)
 
 
 def test_alias_only_enabled_yes_sets_opt_out_false(monkeypatch):
     _clear_telemetry_env(monkeypatch)
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_ENABLED", "YES")
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_ENABLED", "YES")
     reset_settings(reload_dotenv=False)
 
     s = get_settings()
-    assert s.DEEPEVAL_TELEMETRY_OPT_OUT is False  # ON
+    assert s.BENCHEVAL_TELEMETRY_OPT_OUT is False  # ON
 
 
 def test_alias_only_enabled_no_sets_opt_out_true(monkeypatch):
     _clear_telemetry_env(monkeypatch)
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_ENABLED", "no")
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_ENABLED", "no")
     reset_settings(reload_dotenv=False)
 
     settings = get_settings()
-    assert settings.DEEPEVAL_TELEMETRY_OPT_OUT is True
+    assert settings.BENCHEVAL_TELEMETRY_OPT_OUT is True
 
 
 def test_alias_both_present_opt_out_wins(monkeypatch):
     # Conflict: OPT_OUT says OFF, legacy says ON means OFF wins
     _clear_telemetry_env(monkeypatch)
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")  # OFF
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_ENABLED", "YES")  # ON
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_OPT_OUT", "1")  # OFF
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_ENABLED", "YES")  # ON
     reset_settings(reload_dotenv=False)
 
     settings = get_settings()
-    assert settings.DEEPEVAL_TELEMETRY_OPT_OUT is True
+    assert settings.BENCHEVAL_TELEMETRY_OPT_OUT is True
 
 
 def test_alias_both_present_enabled_false_forces_opt_out(monkeypatch):
     # Conflict: OPT_OUT says ON, legacy says OFF means OFF wins
     _clear_telemetry_env(monkeypatch)
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "no")  # ON
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_ENABLED", "0")  # OFF
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_OPT_OUT", "no")  # ON
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_ENABLED", "0")  # OFF
     reset_settings(reload_dotenv=False)
 
     settings = get_settings()
-    assert settings.DEEPEVAL_TELEMETRY_OPT_OUT is True
+    assert settings.BENCHEVAL_TELEMETRY_OPT_OUT is True
 
 
 def test_neither_set_defaults_on(monkeypatch):
@@ -399,11 +399,11 @@ def test_neither_set_defaults_on(monkeypatch):
     reset_settings(reload_dotenv=False)
 
     settings = get_settings()
-    assert settings.DEEPEVAL_TELEMETRY_OPT_OUT is False  # ON by default
+    assert settings.BENCHEVAL_TELEMETRY_OPT_OUT is False  # ON by default
 
 
 ##################################################
-# Do not persist DEEPEVAL_TELEMETRY_ENABLED
+# Do not persist BENCHEVAL_TELEMETRY_ENABLED
 ##################################################
 
 
@@ -412,44 +412,44 @@ def test_legacy_enabled_alias_not_persisted_to_dotenv(
     monkeypatch, env_dir: Path
 ):
     """
-    We persist DEEPEVAL_TELEMETRY_OPT_OUT, but never the legacy DEEPEVAL_TELEMETRY_ENABLED.
+    We persist BENCHEVAL_TELEMETRY_OPT_OUT, but never the legacy BENCHEVAL_TELEMETRY_ENABLED.
     """
     dotenv_path = env_dir / ".env"
-    monkeypatch.setenv("DEEPEVAL_DEFAULT_SAVE", f"dotenv:{dotenv_path}")
+    monkeypatch.setenv("BENCHEVAL_DEFAULT_SAVE", f"dotenv:{dotenv_path}")
 
     _clear_telemetry_env(monkeypatch)
     # Seed legacy alias to YES so OPT_OUT starts as False.
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_ENABLED", "YES")
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_ENABLED", "YES")
     reset_settings(reload_dotenv=False)
 
     settings = get_settings()
     # _ENABLED is ON -> OPT_OUT False
-    assert settings.DEEPEVAL_TELEMETRY_OPT_OUT is False
+    assert settings.BENCHEVAL_TELEMETRY_OPT_OUT is False
 
     with settings.edit() as ctx:
         # Now flip it so a diff is recorded and persisted
-        settings.DEEPEVAL_TELEMETRY_OPT_OUT = True  # OFF
-        settings.DEEPEVAL_VERBOSE_MODE = True
+        settings.BENCHEVAL_TELEMETRY_OPT_OUT = True  # OFF
+        settings.BENCHEVAL_VERBOSE_MODE = True
 
     assert ctx.result is not None
     updated = ctx.result.updated
 
-    # Legacy DEEPEVAL_TELEMETRY_ENABLED must not appear in the persisted updates
-    assert "DEEPEVAL_TELEMETRY_ENABLED" not in updated
+    # Legacy BENCHEVAL_TELEMETRY_ENABLED must not appear in the persisted updates
+    assert "BENCHEVAL_TELEMETRY_ENABLED" not in updated
     # but other fields should
-    assert "DEEPEVAL_TELEMETRY_OPT_OUT" in updated
-    assert "DEEPEVAL_VERBOSE_MODE" in updated
+    assert "BENCHEVAL_TELEMETRY_OPT_OUT" in updated
+    assert "BENCHEVAL_VERBOSE_MODE" in updated
 
-    # Dotenv should not contain DEEPEVAL_TELEMETRY_ENABLED
+    # Dotenv should not contain BENCHEVAL_TELEMETRY_ENABLED
     content = dotenv_path.read_text()
-    assert "DEEPEVAL_TELEMETRY_ENABLED" not in content
+    assert "BENCHEVAL_TELEMETRY_ENABLED" not in content
     # Booleans are persisted as 1 or 0
-    assert "DEEPEVAL_TELEMETRY_OPT_OUT=1" in content
-    assert "DEEPEVAL_VERBOSE_MODE=1" in content
+    assert "BENCHEVAL_TELEMETRY_OPT_OUT=1" in content
+    assert "BENCHEVAL_VERBOSE_MODE=1" in content
 
 
 ##########################################
-# Legacy .deepeval JSON -> Settings shim #
+# Legacy .bencheval JSON -> Settings shim #
 ##########################################
 
 
@@ -458,17 +458,17 @@ def test_legacy_keyfile_populates_openai_api_key_when_env_missing(
 ):
     """
     Backwards compatibility: if OPENAI_API_KEY only exists in the legacy
-    .deepeval/.deepeval JSON store (and not in the process env), Settings
+    .bencheval/.bencheval JSON store (and not in the process env), Settings
     should surface it as Settings.OPENAI_API_KEY.
     """
     from pydantic import SecretStr
-    from deepeval.constants import KEY_FILE
-    from deepeval.config.settings import get_settings, reset_settings
+    from bencheval.constants import KEY_FILE
+    from bencheval.config.settings import get_settings, reset_settings
 
     # Make sure the process env does NOT shadow the legacy value
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    # Simulate an older DeepEval that persisted the key into the hidden store
+    # Simulate an older BenchEval that persisted the key into the hidden store
     keyfile_path = hidden_store_dir / KEY_FILE
     keyfile_path.write_text(json.dumps({"OPENAI_API_KEY": "legacy-json-key"}))
 
@@ -485,12 +485,12 @@ def test_env_openai_api_key_takes_precedence_over_legacy_keyfile(
     monkeypatch, hidden_store_dir: Path
 ):
     """
-    Env vars must always win over the legacy .deepeval/.deepeval JSON store.
+    Env vars must always win over the legacy .bencheval/.bencheval JSON store.
     If both are present, Settings.OPENAI_API_KEY should use the env value.
     """
     from pydantic import SecretStr
-    from deepeval.constants import KEY_FILE
-    from deepeval.config.settings import get_settings, reset_settings
+    from bencheval.constants import KEY_FILE
+    from bencheval.config.settings import get_settings, reset_settings
 
     # Seed the legacy keyfile with one value
     keyfile_path = hidden_store_dir / KEY_FILE

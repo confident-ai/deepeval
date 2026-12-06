@@ -1,5 +1,5 @@
 /**
- * Late-bound links from deepeval's tracing API to confident-trace.
+ * Late-bound links from bencheval's tracing API to confident-trace.
  *
  * `setup.ts` fills them in once confident-trace runs, since it needs the
  * tracing core loaded first.
@@ -10,7 +10,7 @@ import type { BaseSpan, Trace } from "@/tracing/tracing";
 export type ExportedScope = "span" | "trace";
 
 export const otelHooks: {
-  /** The span deepeval collects for the active OTel span. */
+  /** The span bencheval collects for the active OTel span. */
   collectedSpan?: () => BaseSpan | undefined;
   /** The trace of the active collected span. */
   collectedTrace?: () => Trace | undefined;

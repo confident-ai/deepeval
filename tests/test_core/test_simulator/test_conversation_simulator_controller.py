@@ -1,6 +1,6 @@
-from deepeval.dataset.golden import ConversationalGolden
-from deepeval.simulator import ConversationSimulator
-from deepeval.simulator.controller import end, proceed
+from bencheval.dataset.golden import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.simulator.controller import end, proceed
 from tests.test_core.test_simulator.helpers import (
     StaticSimulatorModel,
     async_static_callback,

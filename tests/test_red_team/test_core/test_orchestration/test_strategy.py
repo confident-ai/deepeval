@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from deepeval.red_team.attacks.multi_turn.progression import Probe
-from deepeval.red_team.orchestration.strategy import (
+from bencheval.red_team.attacks.multi_turn.progression import Probe
+from bencheval.red_team.orchestration.strategy import (
     AntiRefusalStrategy,
     Base64Strategy,
     Effectiveness,
@@ -15,7 +15,7 @@ from deepeval.red_team.orchestration.strategy import (
     build_strategy,
     strategy_catalog,
 )
-from deepeval.red_team.test_case.test_case import RTTurn
+from bencheval.red_team.test_case.test_case import RTTurn
 
 
 def run(coro):

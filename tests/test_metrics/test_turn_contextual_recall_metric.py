@@ -1,13 +1,13 @@
 import os
 import pytest
-from deepeval.metrics import TurnContextualRecallMetric
-from deepeval.test_case import (
+from bencheval.metrics import TurnContextualRecallMetric
+from bencheval.test_case import (
     ConversationalTestCase,
     MLLMImage,
     MultiTurnParams,
     Turn,
 )
-from deepeval import evaluate
+from bencheval import evaluate
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

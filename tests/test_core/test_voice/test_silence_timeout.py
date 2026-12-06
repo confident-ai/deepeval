@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
-from deepeval.voice import SilenceTimeoutMixin
-from deepeval.voice.connectors.transports import silence
-from deepeval.voice.connectors.types import AgentEvent
+from bencheval.voice import SilenceTimeoutMixin
+from bencheval.voice.connectors.transports import silence
+from bencheval.voice.connectors.types import AgentEvent
 
 QUIET = b"\x00\x00" * 160
 VOICED = b"\xe8\x03" * 160

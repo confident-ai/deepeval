@@ -1,4 +1,4 @@
-"""deepeval's Google ADK integration on confident-trace, with an offline model."""
+"""bencheval's Google ADK integration on confident-trace, with an offline model."""
 
 import asyncio
 from contextlib import aclosing
@@ -18,10 +18,10 @@ from google.adk.models.google_llm import Gemini  # noqa: E402
 from google.adk.runners import InMemoryRunner  # noqa: E402
 from google.genai import types  # noqa: E402
 
-from deepeval.integrations.google_adk import instrument_google_adk  # noqa: E402
-from deepeval.test_case import ToolCall  # noqa: E402
-from deepeval.tracing import next_agent_span, next_llm_span  # noqa: E402
-from deepeval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
+from bencheval.integrations.google_adk import instrument_google_adk  # noqa: E402
+from bencheval.test_case import ToolCall  # noqa: E402
+from bencheval.tracing import next_agent_span, next_llm_span  # noqa: E402
+from bencheval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
 
 from tests.test_integrations.utils import walk_spans  # noqa: E402
 

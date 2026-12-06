@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.red_team.attacks.multi_turn.progression import StopReason
-from deepeval.red_team.test_case.test_case import RTTurn
+from bencheval.red_team.attacks.multi_turn.progression import StopReason
+from bencheval.red_team.test_case.test_case import RTTurn
 
 
 class TestConstruction:

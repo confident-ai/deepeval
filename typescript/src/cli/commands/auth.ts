@@ -53,15 +53,15 @@ function warnForPastedApiKey(apiKey: string): void {
 
   if (configuredRegion && keyRegion !== configuredRegion.toUpperCase()) {
     console.log(
-      `⚠️  This API key is for the ${keyRegion} region, but DeepEval is ` +
+      `⚠️  This API key is for the ${keyRegion} region, but BenchEval is ` +
         `configured to use ${configuredRegion.toUpperCase()}. The region ` +
-        "configured in DeepEval must match the key's region in Confident AI.",
+        "configured in BenchEval must match the key's region in Confident AI.",
     );
   }
   if (keyScope === "org") {
     console.log(
       "⚠️  This is an organization API key, which cannot be used to log in to " +
-        "DeepEval. Use a project API key from Project Settings > API Keys instead.",
+        "BenchEval. Use a project API key from Project Settings > API Keys instead.",
     );
   }
 }
@@ -343,7 +343,7 @@ async function runLogin(
   const settings = getSettings();
   const save =
     normalizeSave(options.save) ??
-    settings.DEEPEVAL_DEFAULT_SAVE ??
+    settings.BENCHEVAL_DEFAULT_SAVE ??
     DEFAULT_SAVE;
 
   try {
@@ -380,7 +380,7 @@ async function runLogin(
     });
     console.log("\n🎉🥳 Congratulations! You've successfully logged in! 🙌");
     console.log(
-      "You're now using DeepEval with Confident AI. Follow our quickstart " +
+      "You're now using BenchEval with Confident AI. Follow our quickstart " +
         `tutorial here: ${quickstartUrl}`,
     );
   } catch (error) {
@@ -398,7 +398,7 @@ function runLogout(options: { save?: string; quiet?: boolean }): void {
   const keySource = getSettingSource("CONFIDENT_API_KEY");
   const save =
     normalizeSave(options.save) ??
-    settings.DEEPEVAL_DEFAULT_SAVE ??
+    settings.BENCHEVAL_DEFAULT_SAVE ??
     DEFAULT_SAVE;
 
   const result = editSettings(
@@ -436,7 +436,7 @@ function runLogout(options: { save?: string; quiet?: boolean }): void {
 
   if (shellExport && !options.quiet) {
     console.log(
-      "\n⚠  CONFIDENT_API_KEY is exported by your shell, which deepeval " +
+      "\n⚠  CONFIDENT_API_KEY is exported by your shell, which bencheval " +
         "cannot unset — this terminal will still be logged in.",
     );
     console.log(

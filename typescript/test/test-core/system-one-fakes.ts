@@ -3,10 +3,10 @@
 // `@typesafe-ai/sdk`.
 
 import type { ZodType } from "zod";
-import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
+import { BenchEvalBaseLLM, type GenerationResult } from "@/models";
 import {
   ChoiceAnswer,
-  DeepEvalBaseSystemOneModel,
+  BenchEvalBaseSystemOneModel,
   NoulAnswer,
   ScoreAnswer,
   SystemOneAnswers,
@@ -23,7 +23,7 @@ export type AnswerFn = (
  * `SystemOneAnswers` (returned on every call) or a list consumed one per
  * call; `answerFn` answers however many questions a metric happens to ask.
  */
-export class FakeSystemOneModel extends DeepEvalBaseSystemOneModel {
+export class FakeSystemOneModel extends BenchEvalBaseSystemOneModel {
   calls: Array<{
     state: any;
     questions: Record<string, SystemOneQuestion>;
@@ -135,7 +135,7 @@ export type Reply = unknown | ((prompt: string) => unknown);
  * The evaluation LLM for the legacy chain. `reply` answers every prompt;
  * a function reply picks the answer from the prompt. Records every prompt.
  */
-export class ScriptedLLM extends DeepEvalBaseLLM {
+export class ScriptedLLM extends BenchEvalBaseLLM {
   prompts: string[] = [];
 
   constructor(
@@ -163,7 +163,7 @@ export class ScriptedLLM extends DeepEvalBaseLLM {
 }
 
 /** Fails if any LLM call is made. */
-export class ExplodingLLM extends DeepEvalBaseLLM {
+export class ExplodingLLM extends BenchEvalBaseLLM {
   constructor() {
     super("exploding-llm");
   }

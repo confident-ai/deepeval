@@ -5,14 +5,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.models import OpenAIAudioDecisionModel
-from deepeval.models.llms.openai_model import OpenAIModel
-from deepeval.models.system_one.openai_audio_model import (
+from bencheval.errors import BenchEvalError
+from bencheval.models import OpenAIAudioDecisionModel
+from bencheval.models.llms.openai_model import OpenAIModel
+from bencheval.models.system_one.openai_audio_model import (
     AUDIO_DECISION_SYSTEM_PROMPT,
     AudioVerdict,
 )
-from deepeval.models.system_one.schema import ChoiceQuestion, NoulQuestion
+from bencheval.models.system_one.schema import ChoiceQuestion, NoulQuestion
 
 
 def _completion(reply):
@@ -119,7 +119,7 @@ def test_answers_several_questions_and_adds_their_costs(monkeypatch):
 
 def test_a_refusal_instead_of_json_fails_the_check(monkeypatch):
     _replying(monkeypatch, ["I'm sorry, but I can't listen to audio."])
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         OpenAIAudioDecisionModel(api_key="k").decide(
             b"clip", {"event": NoulQuestion(instructions="Is it real?")}
         )
@@ -127,7 +127,7 @@ def test_a_refusal_instead_of_json_fails_the_check(monkeypatch):
 
 def test_rejects_pick_one_questions(monkeypatch):
     requests = _replying(monkeypatch, [])
-    with pytest.raises(DeepEvalError, match="yes/no questions only"):
+    with pytest.raises(BenchEvalError, match="yes/no questions only"):
         OpenAIAudioDecisionModel(api_key="k").decide(
             b"clip",
             {

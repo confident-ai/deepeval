@@ -1,7 +1,7 @@
 import { BaseMetric, resolveThreshold } from "@/metrics/base-metrics";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
-import type { DeepEvalBaseSystemOneModel } from "@/models/system-one";
+import { BenchEvalBaseLLM } from "@/models";
+import type { BenchEvalBaseSystemOneModel } from "@/models/system-one";
 import type { EvalModeName } from "@/config/eval-mode";
 import {
   initializeMetricModels,
@@ -38,10 +38,10 @@ export type ContextualRecallTemplateOverride =
 export interface ContextualRecallMetricOptions {
   threshold?: number | null;
   flaky?: boolean;
-  model?: DeepEvalBaseLLM | string;
+  model?: BenchEvalBaseLLM | string;
   /** The System One model (Jev) used under `hybrid` / `system_one`. */
-  systemOneModel?: DeepEvalBaseSystemOneModel | string;
-  /** Who decides; defaults to `DEEPEVAL_EVAL_MODE`, then `llm`. */
+  systemOneModel?: BenchEvalBaseSystemOneModel | string;
+  /** Who decides; defaults to `BENCHEVAL_EVAL_MODE`, then `llm`. */
   evalMode?: EvalModeName;
   includeReason?: boolean;
   strictMode?: boolean;

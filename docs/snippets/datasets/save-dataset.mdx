@@ -8,7 +8,7 @@ You can push your dataset to Confident AI with the `push()` method:
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.push(alias="My dataset")
@@ -19,7 +19,7 @@ dataset.push(alias="My dataset")
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.push({ alias: "My dataset" });
@@ -71,12 +71,12 @@ You can also push multi-turn datasets exactly the same way.
 You can save your dataset locally to a JSON file by using the `save_as()` method:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.save_as(
     file_type="json",
-    directory="./deepeval-test-dataset",
+    directory="./bencheval-test-dataset",
 )
 ```
 
@@ -98,12 +98,12 @@ By default the `save_as()` method only saves the `Golden`s within your `Evaluati
 You can save your dataset locally to a JSON file by using the `saveAs()` method:
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.saveAs({
   fileType: "json",
-  directory: "./deepeval-test-dataset",
+  directory: "./bencheval-test-dataset",
 });
 ```
 
@@ -134,12 +134,12 @@ By default the `saveAs()` method only saves the `Golden`s within your `Evaluatio
 You can save your dataset locally to a CSV file by using the `save_as()` method:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.save_as(
     file_type="csv",
-    directory="./deepeval-test-dataset",
+    directory="./bencheval-test-dataset",
 )
 ```
 
@@ -161,12 +161,12 @@ By default the `save_as()` method only saves the `Golden`s within your `Evaluati
 You can save your dataset locally to a CSV file by using the `saveAs()` method:
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.saveAs({
   fileType: "csv",
-  directory: "./deepeval-test-dataset",
+  directory: "./bencheval-test-dataset",
 });
 ```
 
@@ -197,12 +197,12 @@ By default the `saveAs()` method only saves the `Golden`s within your `Evaluatio
 You can save your dataset locally to a JSONL file by using the `save_as()` method:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.save_as(
     file_type="jsonl",
-    directory="./deepeval-test-dataset",
+    directory="./bencheval-test-dataset",
 )
 ```
 
@@ -219,12 +219,12 @@ By default the `save_as()` method only saves the `Golden`s within your `Evaluati
 You can save your dataset locally to a JSONL file by using the `saveAs()` method:
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.saveAs({
   fileType: "jsonl",
-  directory: "./deepeval-test-dataset",
+  directory: "./bencheval-test-dataset",
 });
 ```
 

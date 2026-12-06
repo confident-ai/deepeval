@@ -3,16 +3,16 @@ System One model. No LLM is involved anywhere."""
 
 import pytest
 
-from deepeval.metrics import ConversationalJevEval
-from deepeval.metrics.jev_eval import Choice, Noul, Score
-from deepeval.metrics.jev_eval.utils import construct_multi_turn_state
-from deepeval.models.system_one.schema import (
+from bencheval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Choice, Noul, Score
+from bencheval.metrics.jev_eval.utils import construct_multi_turn_state
+from bencheval.models.system_one.schema import (
     ChoiceAnswer,
     NoulAnswer,
     ScoreAnswer,
     SystemOneAnswers,
 )
-from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
+from bencheval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from tests.test_metrics.system_one_fakes import FakeSystemOneModel
 
 TEST_CASE = ConversationalTestCase(

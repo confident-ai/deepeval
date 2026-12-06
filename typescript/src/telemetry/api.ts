@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/api.py`. Evaluations capture on the way out, once
+// Port of `bencheval/telemetry/api.py`. Evaluations capture on the way out, once
 // the totals and outcome are known, so a hard crash mid-run loses the event.
 // Python's context managers become callbacks here, since that is what
 // `AsyncLocalStorage` can bound; each takes a sync or async body.
@@ -84,7 +84,7 @@ export interface EvaluationRunOptions {
    * report one session as a single run.
    */
   runId?: string;
-  /** Suppress the event when the scope saw no deepeval work. */
+  /** Suppress the event when the scope saw no bencheval work. */
   skipIfEmpty?: boolean;
 }
 
@@ -278,7 +278,7 @@ export function captureLoginPromptShownOnce(surface: LoginPromptSurface): void {
   captureLoginPromptShown(surface);
 }
 
-/** A login that happened outside `deepeval login`, e.g. inline in `view`. */
+/** A login that happened outside `bencheval login`, e.g. inline in `view`. */
 export function recordLoginCompleted(surface: LoginPromptSurface): void {
   if (telemetryOptOut()) return;
   capture(Event.LOGIN, {

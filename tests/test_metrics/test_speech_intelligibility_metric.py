@@ -1,4 +1,4 @@
-from deepeval.metrics import SpeechIntelligibilityMetric
+from bencheval.metrics import SpeechIntelligibilityMetric
 from tests.test_metrics.helpers import (
     agent_speech,
     measure,

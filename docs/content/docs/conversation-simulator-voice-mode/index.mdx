@@ -8,7 +8,7 @@ beta: true
 
 Voice mode lets the `ConversationSimulator` talk to **voice agents** instead of text chatbots. Rather than wrapping your application in a `model_callback`, you pass a `VoiceConfig`: each simulated user turn is spoken aloud (text-to-speech), streamed to your agent over a live connection, and your agent's spoken reply is recorded and transcribed (speech-to-text) back into the conversation.
 
-The result is the same list of `ConversationalTestCase`s you get from a text simulation — ready for `deepeval`'s multi-turn metrics — except every `Turn` also carries the actual audio that was spoken, and every assistant `Turn` records how long your agent took to respond.
+The result is the same list of `ConversationalTestCase`s you get from a text simulation — ready for `bencheval`'s multi-turn metrics — except every `Turn` also carries the actual audio that was spoken, and every assistant `Turn` records how long your agent took to respond.
 
 ::::tip
 New to voice evaluation? [Voice](/docs/evaluation-voice) in the concepts section explains the ideas this page builds on — speech models, transports, connectors, voice fields on `ConversationalTestCase`s, and interruptions.
@@ -50,15 +50,15 @@ Everything else about the simulation — scenario-driven user turns, [stopping l
 
 ## Setup Voice Mode
 
-In `deepeval`'s `ConversationSimulator`, `voice_config` and `model_callback` are mutually exclusive: provide exactly one.
+In `bencheval`'s `ConversationSimulator`, `voice_config` and `model_callback` are mutually exclusive: provide exactly one.
 
-Start by choosing the connector that matches your deployed voice agent. `deepeval` provides connectors for ElevenLabs conversational agents, LiveKit agents, compatible raw-audio WebSockets, and in-process Python callables. You only need to implement a custom connector when none of these can reach your agent; see [Voice Connectors](/docs/conversation-simulator-voice-connectors).
+Start by choosing the connector that matches your deployed voice agent. `bencheval` provides connectors for ElevenLabs conversational agents, LiveKit agents, compatible raw-audio WebSockets, and in-process Python callables. You only need to implement a custom connector when none of these can reach your agent; see [Voice Connectors](/docs/conversation-simulator-voice-connectors).
 
 The example below connects to an existing **ElevenLabs conversational agent**. `ElevenLabsConnector` is the bridge to that agent — it is not the TTS or STT model used by the simulator.
 
 ```python
-from deepeval.voice import VoiceConfig, ElevenLabsConnector
-from deepeval.simulator import ConversationSimulator
+from bencheval.voice import VoiceConfig, ElevenLabsConnector
+from bencheval.simulator import ConversationSimulator
 
 voice_config = VoiceConfig(
     connector=ElevenLabsConnector(agent_id="your-agent-id"),
@@ -70,9 +70,9 @@ simulator = ConversationSimulator(voice_config=voice_config)
 There are **ONE** mandatory and **FIVE** optional parameters when creating a `VoiceConfig`:
 
 - `connector`: a [`BaseVoiceConnector`](/docs/conversation-simulator-voice-connectors) that carries audio to and from your voice agent.
-- [Optional] `tts_model`: a [`DeepEvalBaseTTS`](#tts-and-stt-models) that speaks the simulated user's messages. Defaulted to `OpenAITTSModel`.
-- [Optional] `stt_model`: a [`DeepEvalBaseSTT`](#tts-and-stt-models) that transcribes your agent's spoken replies. Defaulted to `OpenAISTTModel`.
-- [Optional] `output_dir`: a string directory to save conversation audio files into, or `None` to skip writing audio to disk. Left unset, it falls back to the `DEEPEVAL_VOICE_FOLDER` [environment variable](/docs/environment-variables) and then to `".deepeval-voice-simulations"`.
+- [Optional] `tts_model`: a [`BenchEvalBaseTTS`](#tts-and-stt-models) that speaks the simulated user's messages. Defaulted to `OpenAITTSModel`.
+- [Optional] `stt_model`: a [`BenchEvalBaseSTT`](#tts-and-stt-models) that transcribes your agent's spoken replies. Defaulted to `OpenAISTTModel`.
+- [Optional] `output_dir`: a string directory to save conversation audio files into, or `None` to skip writing audio to disk. Left unset, it falls back to the `BENCHEVAL_VOICE_FOLDER` [environment variable](/docs/environment-variables) and then to `".bencheval-voice-simulations"`.
 - [Optional] `combine_audio_files`: a boolean which when set to `True` (and `output_dir` is set), also writes a single stitched WAV of the full conversation alongside the per-turn files. Has no effect when `output_dir` is `None`. Defaulted to `True`.
 - [Optional] `record_call`: a boolean which when set to `True`, records the whole call as it happened — both sides, in real time — and exposes it as [`audio`](#what-a-voice-simulation-produces) on each `ConversationalTestCase`. Defaulted to `False`.
 
@@ -81,7 +81,7 @@ There are **ONE** mandatory and **FIVE** optional parameters when creating a `Vo
 :::
 
 ::::tip
-The connector in `VoiceConfig` determines how `deepeval` reaches your agent. The [`Persona`](/docs/conversation-simulator-voice-personas) on each `ConversationalGolden` determines who calls it — their voice, background noise, whether they interrupt, whether they speak first, and when they hang up.
+The connector in `VoiceConfig` determines how `bencheval` reaches your agent. The [`Persona`](/docs/conversation-simulator-voice-personas) on each `ConversationalGolden` determines who calls it — their voice, background noise, whether they interrupt, whether they speak first, and when they hang up.
 ::::
 
 ::::note
@@ -100,8 +100,8 @@ Voice mode introduces two speech models that sit on opposite sides of the connec
 
 | Config field | Base class        | Role                                                            | Default                                       | Its quality affects                                                                                                             |
 | ------------ | ----------------- | --------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `tts_model`  | `DeepEvalBaseTTS` | Speaks the **simulated user's** messages to your agent          | `OpenAITTSModel` (`gpt-4o-mini-tts`, `alloy`) | What your agent hears. Unclear or unnatural speech degrades your agent's own speech recognition and skews the whole simulation. |
-| `stt_model`  | `DeepEvalBaseSTT` | Transcribes **your agent's** spoken replies into `Turn.content` | `OpenAISTTModel` (`gpt-4o-transcribe`)        | Transcript fidelity. Every multi-turn metric judges this transcript, so STT accuracy directly bounds evaluation quality.        |
+| `tts_model`  | `BenchEvalBaseTTS` | Speaks the **simulated user's** messages to your agent          | `OpenAITTSModel` (`gpt-4o-mini-tts`, `alloy`) | What your agent hears. Unclear or unnatural speech degrades your agent's own speech recognition and skews the whole simulation. |
+| `stt_model`  | `BenchEvalBaseSTT` | Transcribes **your agent's** spoken replies into `Turn.content` | `OpenAISTTModel` (`gpt-4o-transcribe`)        | Transcript fidelity. Every multi-turn metric judges this transcript, so STT accuracy directly bounds evaluation quality.        |
 
 STT is skipped when the connector already carries a transcript. Some platforms, including ElevenLabs, send the agent's transcript alongside its audio. When present, it becomes `Turn.content` directly and the `stt_model` is not called for that turn.
 
@@ -112,10 +112,10 @@ Speech costs are tracked separately from the simulator model's LLM cost. After a
 The OpenAI defaults are convenient, but dedicated speech providers (Deepgram, AssemblyAI, ElevenLabs, Cartesia, etc.) often matter more here than for LLM evals — especially STT, since transcription accuracy caps how faithfully your metrics see the conversation. To use one, subclass the corresponding base class:
 
 ```python
-from deepeval.models.base_model import DeepEvalBaseTTS, DeepEvalBaseSTT
-from deepeval.test_case import Audio
+from bencheval.models.base_model import BenchEvalBaseTTS, BenchEvalBaseSTT
+from bencheval.test_case import Audio
 
-class MyTTSModel(DeepEvalBaseTTS):
+class MyTTSModel(BenchEvalBaseTTS):
     def synthesize(self, text: str, **kwargs) -> tuple[Audio, float | None]:
         audio_bytes = my_tts_provider.speak(text)
         return Audio.from_bytes(audio_bytes, mimeType="audio/wav"), None
@@ -130,7 +130,7 @@ class MyTTSModel(DeepEvalBaseTTS):
         return "my-tts-model"
 
 
-class MySTTModel(DeepEvalBaseSTT):
+class MySTTModel(BenchEvalBaseSTT):
     def transcribe(self, audio: Audio, **kwargs) -> tuple[str, float | None]:
         return my_stt_provider.transcribe(audio.get_bytes()), None
 
@@ -149,7 +149,7 @@ Both `synthesize` and `transcribe` return a tuple of the result and an optional 
 STT models also carry one voice-specific knob, `truncated_audio_pad_seconds`. When an [interruption](/docs/conversation-simulator-voice-interruptions) cuts your agent off mid-word, autoregressive transcribers tend to finish the clipped word and punctuate the sentence — putting speech in `Turn.content` that the caller never heard. Appending a little silence presents the clip as a whole utterance and curbs the guessing:
 
 ```python
-class MySTTModel(DeepEvalBaseSTT):
+class MySTTModel(BenchEvalBaseSTT):
     truncated_audio_pad_seconds = 0.3  # 0.0 (the default) transcribes as-is
 ```
 
@@ -165,24 +165,24 @@ Each simulated conversation is returned as a regular `ConversationalTestCase`, e
 - When [interruptions](/docs/conversation-simulator-voice-interruptions) are enabled, an assistant turn cut short by a barge-in gets `interrupted=True`. Frustrated barges can also surface on user turns via `metadata`.
 - When `record_call=True`, the test case's `audio` holds a stereo WAV of the entire call — caller on the left channel, your agent on the right.
 
-Unless `output_dir` is `None`, the audio is also written to disk — one file per turn, plus a combined recording of the whole conversation when `combine_audio_files=True`, plus the full-call recording as `deepeval-call-recording.wav` when `record_call=True`:
+Unless `output_dir` is `None`, the audio is also written to disk — one file per turn, plus a combined recording of the whole conversation when `combine_audio_files=True`, plus the full-call recording as `bencheval-call-recording.wav` when `record_call=True`:
 
 ```text
-.deepeval-voice-simulations/
+.bencheval-voice-simulations/
 └── simulation-2026-08-10_12-30-00/
-    ├── deepeval-turn-1-user.wav
-    ├── deepeval-turn-1-assistant.wav
-    ├── deepeval-turn-2-user.wav
-    ├── deepeval-turn-2-assistant.wav
-    ├── deepeval-conversation.wav
-    └── deepeval-call-recording.wav
+    ├── bencheval-turn-1-user.wav
+    ├── bencheval-turn-1-assistant.wav
+    ├── bencheval-turn-2-user.wav
+    ├── bencheval-turn-2-assistant.wav
+    ├── bencheval-conversation.wav
+    └── bencheval-call-recording.wav
 ```
 
 When simulating multiple goldens in one run, each conversation gets its own sub-folder named after the golden's `name` (or `conversation-<index>` when unnamed).
 
-Each conversation also logs one `INFO` line from `deepeval.simulator` with the agent's and the caller's average and worst reply times, so you can read latency without opening every `Turn`.
+Each conversation also logs one `INFO` line from `bencheval.simulator` with the agent's and the caller's average and worst reply times, so you can read latency without opening every `Turn`.
 
-Set `DEEPEVAL_VOICE_FOLDER` to keep recordings somewhere else — a scratch disk, or a path outside the repo — without changing code. An explicit `VoiceConfig(output_dir=...)` overrides it, and `DEEPEVAL_FILE_SYSTEM=READ_ONLY` overrides both, writing nothing at all.
+Set `BENCHEVAL_VOICE_FOLDER` to keep recordings somewhere else — a scratch disk, or a path outside the repo — without changing code. An explicit `VoiceConfig(output_dir=...)` overrides it, and `BENCHEVAL_FILE_SYSTEM=READ_ONLY` overrides both, writing nothing at all.
 
 ::::tip
 Because the output is a standard `ConversationalTestCase`, you can evaluate simulated voice conversations with the same multi-turn metrics you already use for text — the transcript lives in each `Turn`'s `content`.
@@ -210,8 +210,8 @@ Because the output is a standard `ConversationalTestCase`, you can evaluate simu
           OpenAI's — <code>OpenAITTSModel</code> speaks the simulated user and{" "}
           <code>OpenAISTTModel</code> transcribes your agent's replies, both
           using your <code>OPENAI_API_KEY</code>. Swap in any custom model by
-          subclassing <code>DeepEvalBaseTTS</code> or{" "}
-          <code>DeepEvalBaseSTT</code> and passing it to{" "}
+          subclassing <code>BenchEvalBaseTTS</code> or{" "}
+          <code>BenchEvalBaseSTT</code> and passing it to{" "}
           <code>VoiceConfig</code>.
         </>
       ),

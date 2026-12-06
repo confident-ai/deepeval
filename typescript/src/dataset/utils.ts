@@ -234,14 +234,14 @@ export const safeJsonParse = <T>(
 
 /** Keeps a `RetrievedContextData`'s source on disk. Matches Python's marker. */
 const RETRIEVED_CONTEXT_MARKER =
-  /^deepeval_source=([\s\S]*?),deepeval_context=([\s\S]*)$/;
+  /^bencheval_source=([\s\S]*?),bencheval_context=([\s\S]*)$/;
 
 export function serializeRetrievalContext(
   retrievalContext: (string | RetrievedContextData)[] | undefined,
 ): string[] | undefined {
   return retrievalContext?.map((item) =>
     item instanceof RetrievedContextData
-      ? `deepeval_source=${item.source},deepeval_context=${item.context}`
+      ? `bencheval_source=${item.source},bencheval_context=${item.context}`
       : item,
   );
 }

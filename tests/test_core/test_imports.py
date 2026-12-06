@@ -3,7 +3,7 @@ import pytest
 
 def test_metrics_imports():
     """Test that all metrics can be imported."""
-    from deepeval.metrics import (
+    from bencheval.metrics import (
         # Base classes
         BaseMetric,
         BaseConversationalMetric,
@@ -129,13 +129,13 @@ def test_metrics_imports():
 
 
 def test_g_eval_imports():
-    from deepeval.metrics.g_eval import Rubric
+    from bencheval.metrics.g_eval import Rubric
 
     assert Rubric is not None
 
 
 def test_dag_imports():
-    from deepeval.metrics.dag import (
+    from bencheval.metrics.dag import (
         DeepAcyclicGraph,
         TaskNode,
         BinaryJudgementNode,
@@ -151,7 +151,7 @@ def test_dag_imports():
 
 
 def test_conversational_dag_imports():
-    from deepeval.metrics.conversational_dag import (
+    from bencheval.metrics.conversational_dag import (
         ConversationalTaskNode,
         ConversationalBinaryJudgementNode,
         ConversationalNonBinaryJudgementNode,
@@ -166,46 +166,46 @@ def test_conversational_dag_imports():
 
 def test_core_modules_import(shutdown_confident_trace_after):
     """Test that core modules can be imported."""
-    import deepeval
-    import deepeval.metrics
-    import deepeval.test_case
-    import deepeval.test_run
-    import deepeval.evaluate
-    import deepeval.dataset
-    import deepeval.synthesizer
-    import deepeval.tracing
-    import deepeval.models
-    import deepeval.prompt
-    import deepeval.annotation
-    import deepeval.confident
-    import deepeval.scorer
-    import deepeval.simulator
-    import deepeval.plugins
-    import deepeval.openai
-    import deepeval.cli
+    import bencheval
+    import bencheval.metrics
+    import bencheval.test_case
+    import bencheval.test_run
+    import bencheval.evaluate
+    import bencheval.dataset
+    import bencheval.synthesizer
+    import bencheval.tracing
+    import bencheval.models
+    import bencheval.prompt
+    import bencheval.annotation
+    import bencheval.confident
+    import bencheval.scorer
+    import bencheval.simulator
+    import bencheval.plugins
+    import bencheval.openai
+    import bencheval.cli
 
     # Verify modules exist
-    assert deepeval is not None
-    assert deepeval.metrics is not None
-    assert deepeval.test_case is not None
-    assert deepeval.test_run is not None
-    assert deepeval.evaluate is not None
-    assert deepeval.dataset is not None
-    assert deepeval.synthesizer is not None
-    assert deepeval.tracing is not None
-    assert deepeval.models is not None
-    assert deepeval.prompt is not None
-    assert deepeval.annotation is not None
-    assert deepeval.confident is not None
-    assert deepeval.scorer is not None
-    assert deepeval.simulator is not None
-    assert deepeval.plugins is not None
-    assert deepeval.openai is not None
-    assert deepeval.cli is not None
+    assert bencheval is not None
+    assert bencheval.metrics is not None
+    assert bencheval.test_case is not None
+    assert bencheval.test_run is not None
+    assert bencheval.evaluate is not None
+    assert bencheval.dataset is not None
+    assert bencheval.synthesizer is not None
+    assert bencheval.tracing is not None
+    assert bencheval.models is not None
+    assert bencheval.prompt is not None
+    assert bencheval.annotation is not None
+    assert bencheval.confident is not None
+    assert bencheval.scorer is not None
+    assert bencheval.simulator is not None
+    assert bencheval.plugins is not None
+    assert bencheval.openai is not None
+    assert bencheval.cli is not None
 
 
 def test_test_case_imports():
-    from deepeval.test_case import (
+    from bencheval.test_case import (
         LLMTestCase,
         ConversationalTestCase,
         ArenaTestCase,
@@ -238,13 +238,13 @@ def test_test_case_imports():
 
 def test_evaluate_imports():
     """Test that evaluation functions can be imported."""
-    from deepeval import evaluate, assert_test, compare
+    from bencheval import evaluate, assert_test, compare
 
     assert evaluate is not None
     assert assert_test is not None
     assert compare is not None
 
-    from deepeval.evaluate.configs import (
+    from bencheval.evaluate.configs import (
         AsyncConfig,
         DisplayConfig,
         CacheConfig,
@@ -259,7 +259,7 @@ def test_evaluate_imports():
 
 def test_dataset_imports():
     """Test that dataset classes can be imported."""
-    from deepeval.dataset import (
+    from bencheval.dataset import (
         EvaluationDataset,
         Golden,
         ConversationalGolden,
@@ -272,10 +272,10 @@ def test_dataset_imports():
 
 def test_models_imports():
     """Test that model classes can be imported."""
-    from deepeval.models import (
-        DeepEvalBaseModel,
-        DeepEvalBaseLLM,
-        DeepEvalBaseEmbeddingModel,
+    from bencheval.models import (
+        BenchEvalBaseModel,
+        BenchEvalBaseLLM,
+        BenchEvalBaseEmbeddingModel,
         OpenAIModel,
         AzureOpenAIModel,
         LocalModel,
@@ -296,9 +296,9 @@ def test_models_imports():
 
     # Verify all model classes can be imported
     model_classes = [
-        DeepEvalBaseModel,
-        DeepEvalBaseLLM,
-        DeepEvalBaseEmbeddingModel,
+        BenchEvalBaseModel,
+        BenchEvalBaseLLM,
+        BenchEvalBaseEmbeddingModel,
         OpenAIModel,
         AzureOpenAIModel,
         LocalModel,
@@ -324,16 +324,16 @@ def test_models_imports():
 @pytest.mark.parametrize(
     "module_name",
     [
-        "deepeval.models",
-        "deepeval.models.llms",
-        "deepeval.models.llms.openai_model",
+        "bencheval.models",
+        "bencheval.models.llms",
+        "bencheval.models.llms.openai_model",
     ],
 )
 def test_gpt_model_alias_is_deprecated(module_name):
     """'GPTModel' still resolves to 'OpenAIModel', but warns."""
     import importlib
 
-    from deepeval.models import OpenAIModel
+    from bencheval.models import OpenAIModel
 
     module = importlib.import_module(module_name)
     with pytest.warns(DeprecationWarning, match="GPTModel"):
@@ -342,7 +342,7 @@ def test_gpt_model_alias_is_deprecated(module_name):
 
 def test_benchmarks_imports():
     """Test that benchmark modules can be imported."""
-    from deepeval.benchmarks import (
+    from bencheval.benchmarks import (
         MMLU,
         BigBenchHard,
         ARC,
@@ -380,7 +380,7 @@ def test_benchmarks_imports():
 
 
 def test_tracing_imports():
-    from deepeval.tracing import (
+    from bencheval.tracing import (
         update_current_span,
         update_current_trace,
         BaseSpan,
@@ -404,16 +404,16 @@ def test_tracing_imports():
 
 
 def test_evaluate_configs_submodule_accessible_via_dotted_import():
-    """`deepeval.evaluate` is reassigned to the `evaluate` callable, so
-    `deepeval.evaluate.configs` must still resolve to the configs submodule
-    for `import deepeval.evaluate.configs` to keep working (see #2216)."""
-    import deepeval
-    import deepeval.evaluate.configs
+    """`bencheval.evaluate` is reassigned to the `evaluate` callable, so
+    `bencheval.evaluate.configs` must still resolve to the configs submodule
+    for `import bencheval.evaluate.configs` to keep working (see #2216)."""
+    import bencheval
+    import bencheval.evaluate.configs
 
-    assert deepeval.evaluate.configs.AsyncConfig() is not None
-    assert deepeval.evaluate.configs.DisplayConfig() is not None
-    assert deepeval.evaluate.configs.CacheConfig() is not None
-    assert deepeval.evaluate.configs.ErrorConfig() is not None
+    assert bencheval.evaluate.configs.AsyncConfig() is not None
+    assert bencheval.evaluate.configs.DisplayConfig() is not None
+    assert bencheval.evaluate.configs.CacheConfig() is not None
+    assert bencheval.evaluate.configs.ErrorConfig() is not None
 
     # The primary calling convention must keep working too.
-    assert callable(deepeval.evaluate)
+    assert callable(bencheval.evaluate)

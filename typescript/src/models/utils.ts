@@ -63,7 +63,7 @@ export async function importOptional(
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "MODULE_NOT_FOUND" || code === "ERR_MODULE_NOT_FOUND") {
       throw new Error(
-        `The '${pkg}' package is required to use ${provider} with deepeval. Install it with: npm install ${pkg}`,
+        `The '${pkg}' package is required to use ${provider} with bencheval. Install it with: npm install ${pkg}`,
       );
     }
     throw err;

@@ -5,7 +5,7 @@ sidebar_label: COPRO
 languages: [python]
 ---
 
-**COPRO (Co-operative Prompt Optimizer)** is a prompt optimization algorithm within `deepeval` adapted from the DSPy optimizer of the same name. It uses **Coordinate Ascent** to iteratively improve a prompt — evaluating a batch of candidates at each depth step, committing the best performer as the new baseline, and using the scored history plus metric feedback to generate an increasingly targeted next batch.
+**COPRO (Co-operative Prompt Optimizer)** is a prompt optimization algorithm within `bencheval` adapted from the DSPy optimizer of the same name. It uses **Coordinate Ascent** to iteratively improve a prompt — evaluating a batch of candidates at each depth step, committing the best performer as the new baseline, and using the scored history plus metric feedback to generate an increasingly targeted next batch.
 
 The core insight is that prompt optimization is most efficient when each new generation of candidates is **informed by what failed before** and **why it failed**. Rather than generating variations blindly, COPRO feeds the optimizer LLM a full diagnostic history — every past prompt attempt, its score, and the specific metric feedback explaining where points were lost — so each subsequent batch of candidates directly addresses known weaknesses.
 
@@ -18,10 +18,10 @@ The term **Coordinate Ascent** comes from mathematical optimization. In classica
 To optimize a prompt using COPRO, provide a `COPRO` algorithm instance to the `optimize()` method:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.prompt import Prompt
-from deepeval.optimizer import PromptOptimizer
-from deepeval.optimizer.algorithms import COPRO
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.prompt import Prompt
+from bencheval.optimizer import PromptOptimizer
+from bencheval.optimizer.algorithms import COPRO
 
 prompt = Prompt(text_template="You are a helpful assistant - now answer this. {input}")
 
@@ -45,7 +45,7 @@ Done ✅. You just used `COPRO` to run a prompt optimization.
 You can customize COPRO's behavior by passing parameters directly to the `COPRO` constructor:
 
 ```python
-from deepeval.optimizer.algorithms import COPRO
+from bencheval.optimizer.algorithms import COPRO
 
 copro = COPRO(
     depth=4,

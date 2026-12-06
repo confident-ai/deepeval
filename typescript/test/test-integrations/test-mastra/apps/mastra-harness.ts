@@ -1,17 +1,17 @@
 import { Mastra } from "@mastra/core/mastra";
 import { Observability } from "@mastra/observability";
-import type { DeepEvalExporter } from "@/integrations/mastra";
+import type { BenchEvalExporter } from "@/integrations/mastra";
 
 export function buildMastra(
-  exporter: DeepEvalExporter,
+  exporter: BenchEvalExporter,
   config: Record<string, any>,
 ) {
   return new Mastra({
     ...config,
     observability: new Observability({
       configs: {
-        deepeval: {
-          serviceName: "deepeval-mastra-test",
+        bencheval: {
+          serviceName: "bencheval-mastra-test",
           exporters: [exporter],
         },
       },

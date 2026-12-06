@@ -1,5 +1,5 @@
 import * as path from "path";
-import { DeepEvalCallbackHandler } from "@/integrations/langchain";
+import { BenchEvalCallbackHandler } from "@/integrations/langchain";
 import { traceManager } from "@/tracing/tracing";
 import { Environment } from "@/tracing/utils";
 import { generateTraceJson, assertTraceJson } from "../utils";
@@ -44,7 +44,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture simple LLM app trace", async () => {
     await traceTest("langchain_simple_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-simple-test",
         tags: ["langchain", "simple"],
         metadata: { test_type: "simple" },
@@ -65,7 +65,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture single tool app trace", async () => {
     await traceTest("langchain_single_tool_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-single-tool-test",
         tags: ["langchain", "single-tool"],
         threadId: "single-tool-123",
@@ -88,7 +88,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture multi-tool app trace", async () => {
     await traceTest("langchain_multiple_tools_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-multi-tool-test",
         tags: ["langchain", "multiple-tools"],
       });
@@ -106,7 +106,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture streaming app trace", async () => {
     await traceTest("langchain_streaming_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-streaming-test",
         tags: ["langchain", "streaming"],
       });
@@ -124,7 +124,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture conditional routing app trace", async () => {
     await traceTest("langchain_conditional_research_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-conditional-test",
         tags: ["langchain", "conditional"],
       });
@@ -145,7 +145,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture parallel tool app trace", async () => {
     await traceTest("langchain_parallel_weather_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-parallel-test",
         tags: ["langchain", "parallel"],
       });
@@ -166,7 +166,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture RAG app trace", async () => {
     await traceTest("langchain_retriever_python_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-rag-test",
         tags: ["langchain", "rag"],
       });
@@ -182,7 +182,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture multi-step agent app trace", async () => {
     await traceTest("langchain_agent_multi_step_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "langchain-agent-test",
         tags: ["langchain", "agent"],
       });
@@ -203,7 +203,7 @@ describe("LangChain Integration Tests", () => {
 
   test("Should capture all Confident AI attributes in LangChain trace", async () => {
     await traceTest("langchain_metric_collection_schema.json", async () => {
-      const callback = new DeepEvalCallbackHandler({
+      const callback = new BenchEvalCallbackHandler({
         name: "LangChain Full Attributes Trace",
         threadId: "thread-xyz-789",
         userId: "user-alpha-123",

@@ -2,7 +2,7 @@
   "_meta": {
     "doNotEdit": true,
     "generated_by": "scripts/compile_telemetry_vocabulary.py",
-    "source": "deepeval/telemetry/"
+    "source": "bencheval/telemetry/"
   },
   "entrypoints": [
     "agentic_red_team",
@@ -43,7 +43,7 @@
     "process_exit",
     "threshold"
   ],
-  "identityFileName": ".deepeval_telemetry.txt",
+  "identityFileName": ".bencheval_telemetry.txt",
   "integrations": [
     "AI SDK",
     "AgentCore",
@@ -144,7 +144,7 @@
     "benchmark.name",
     "benchmark.num_tasks",
     "cli.command",
-    "deepeval.version",
+    "bencheval.version",
     "eval.async_mode",
     "eval.entrypoint",
     "eval.error_type",
@@ -225,7 +225,7 @@
     "runtime": "runtime.kind",
     "schema_version": "telemetry.schema_version",
     "sdk_language": "sdk.language",
-    "sdk_version": "deepeval.version",
+    "sdk_version": "bencheval.version",
     "synth_evolutions": "synthesizer.evolutions",
     "synth_max_generations": "synthesizer.max_generations",
     "synth_method": "synthesizer.method",
@@ -238,7 +238,7 @@
     "user_id": "user.unique_id",
     "user_status": "user.status"
   },
-  "runIdEnvVar": "DEEPEVAL_TELEMETRY_RUN_ID",
+  "runIdEnvVar": "BENCHEVAL_TELEMETRY_RUN_ID",
   "runtimes": [
     "ci_github",
     "ci_gitlab",
@@ -255,10 +255,10 @@
     "unknownModel": "other"
   },
   "telemetryKeys": [
-    "DEEPEVAL_ID",
-    "DEEPEVAL_LAST_FEATURE",
-    "DEEPEVAL_SEEN_FEATURES",
-    "DEEPEVAL_STATUS",
+    "BENCHEVAL_ID",
+    "BENCHEVAL_LAST_FEATURE",
+    "BENCHEVAL_SEEN_FEATURES",
+    "BENCHEVAL_STATUS",
     "LOGGED_IN_WITH"
   ],
   "turnKinds": [

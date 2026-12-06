@@ -1,9 +1,9 @@
-import deepeval.models.llms.local_model as local_mod
+import bencheval.models.llms.local_model as local_mod
 
 from pydantic import SecretStr
 
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.llms.local_model import LocalModel
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.llms.local_model import LocalModel
 from tests.test_core.stubs import _RecordingClient
 
 
@@ -52,7 +52,7 @@ def test_local_model_uses_explicit_params_over_settings_and_strips_secret(
         format="ctor-format",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     kw = client.kwargs
 
@@ -96,7 +96,7 @@ def test_local_model_defaults_from_settings(monkeypatch):
     # No ctor args: everything should come from Settings
     model = LocalModel()
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     kw = client.kwargs
 

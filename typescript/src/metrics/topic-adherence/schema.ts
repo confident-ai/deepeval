@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/topic_adherence/schema.py.
+// Mirrors bencheval/metrics/topic_adherence/schema.py.
 
 export const QAPairSchema = z.object({
   question: z.string(),

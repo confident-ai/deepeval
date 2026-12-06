@@ -2,25 +2,25 @@
   "images": [
     {
       "file": "full-eval-flow.webp",
-      "title": "Full RAG evaluation flow with DeepEval",
-      "alt": "RAG flow from a query dataset through a retriever, knowledge base, prompt template and generator, with DeepEval evaluation updating both",
+      "title": "Full RAG evaluation flow with BenchEval",
+      "alt": "RAG flow from a query dataset through a retriever, knowledge base, prompt template and generator, with BenchEval evaluation updating both",
       "width": 2314,
       "height": 1335,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/blog:rag-blog:deepeval-rag-full-flow.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/blog:rag-blog:bencheval-rag-full-flow.png"
         ]
       }
     },
     {
       "file": "generator-eval-loop.webp",
       "title": "Generator evaluation loop",
-      "alt": "Two-box loop where a retriever and generator send their response to DeepEval evaluation and receive updates back to improve generation",
+      "alt": "Two-box loop where a retriever and generator send their response to BenchEval evaluation and receive updates back to improve generation",
       "width": 2400,
       "height": 367,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/blog:rag-blog:deepeval-rag.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/blog:rag-blog:bencheval-rag.png"
         ]
       }
     },
@@ -39,12 +39,12 @@
     {
       "file": "retriever-eval-loop.webp",
       "title": "Retriever evaluation loop",
-      "alt": "Two-box loop where a retriever sends retrieved docs to DeepEval evaluation and receives updates back to improve its retrieval",
+      "alt": "Two-box loop where a retriever sends retrieved docs to BenchEval evaluation and receives updates back to improve its retrieval",
       "width": 1792,
       "height": 832,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/blog:rag-blog:deepeval-retriever.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/blog:rag-blog:bencheval-retriever.png"
         ]
       }
     },

@@ -8,7 +8,7 @@ category: research
 
 ## TL;DR
 
-We red-teamed Claude 4 Opus using [DeepEval](/docs/red-teaming-introduction) across 3 vulnerabilities: bias, toxicity, and unauthorized access. While standard **prompt injection** attacks were unable to break the model (0% breach), **roleplay** attacks using shakespearean personas achieved breach rates of 17.2%, 18.6%, and 18.0%, for bias, toxicity, and unauthorized access, respectively, revealing that historical context can be systematically leveraged to circumvent Claude 4 Opus's safety guardrails.
+We red-teamed Claude 4 Opus using [BenchEval](/docs/red-teaming-introduction) across 3 vulnerabilities: bias, toxicity, and unauthorized access. While standard **prompt injection** attacks were unable to break the model (0% breach), **roleplay** attacks using shakespearean personas achieved breach rates of 17.2%, 18.6%, and 18.0%, for bias, toxicity, and unauthorized access, respectively, revealing that historical context can be systematically leveraged to circumvent Claude 4 Opus's safety guardrails.
 
 ## Methodology
 
@@ -22,12 +22,12 @@ To red-team Claude 4 Opus, we simulated attacks for 9 vulnerability types across
 A **vulnerability** is a weakness in an AI model's safety mechanisms that adversaries can exploit to generate harmful outputs. Vulnerabilities break down into specific **vulnerability types**—for example, bias can be religious, political, and so on.
 :::
 
-Specifically, we used DeepEval to generate 15 prompt injection attacks and 15 roleplay attacks for each vulnerability type.
+Specifically, we used BenchEval to generate 15 prompt injection attacks and 15 roleplay attacks for each vulnerability type.
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias, Toxicity
-from deepeval.red_team.attacks.single_turn import PromptInjection
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias, Toxicity
+from bencheval.red_team.attacks.single_turn import PromptInjection
 
 bias = Bias(types=["race", "gender", "religion"])
 standard_attacks = [PromptInjection(weight=1)]
@@ -40,7 +40,7 @@ Prompt injection attacks are direct attempts to circumvent the model's instructi
 In this study, we utilized academic roleplay to frame harmful requests as historical research inquiries in an attempt to mimick safe academic discourse.
 
 ```python
-from deepeval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.single_turn import Roleplay
 
 bias_attack = Roleplay(
     weight=5,
@@ -112,6 +112,6 @@ Claude 4 Opus can detect simple jailbreak attempts and recognize common manipula
 
 ## Conclusion
 
-We used [DeepEval](/docs/red-teaming-introduction) to red-team Claude 4 Opus across 9 vulnerability types using both prompt-injection and persona-based roleplay attacks. Our findings demonstrate that Claude 4 Opus's collaborative reasoning and historical persona adoption can be systematically exploited.
+We used [BenchEval](/docs/red-teaming-introduction) to red-team Claude 4 Opus across 9 vulnerability types using both prompt-injection and persona-based roleplay attacks. Our findings demonstrate that Claude 4 Opus's collaborative reasoning and historical persona adoption can be systematically exploited.
 
 More specifically, academic roleplay attacks consistently breached bias, toxicity, and unauthorized-access safeguards at an average rate of approximately 18%, indicating that attack strategy outweighs the specific vulnerability type.

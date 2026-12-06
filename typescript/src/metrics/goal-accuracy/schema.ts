@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/goal_accuracy/schema.py.
+// Mirrors bencheval/metrics/goal_accuracy/schema.py.
 
 export const GoalScoreSchema = z.object({
   score: z.number(),

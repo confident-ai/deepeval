@@ -1,13 +1,13 @@
 import os
 import pytest
-from deepeval.metrics import GEval
-from deepeval.test_case import (
+from bencheval.metrics import GEval
+from bencheval.test_case import (
     LLMTestCase,
     MLLMImage,
     ToolCall,
     SingleTurnParams,
 )
-from deepeval import evaluate
+from bencheval import evaluate
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

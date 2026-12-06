@@ -308,7 +308,7 @@ describe("JevEval request shape", () => {
     });
   });
 
-  it("keeps credits on the DeepEval side", () => {
+  it("keeps credits on the BenchEval side", () => {
     const questions = buildQuestions(QUESTIONS);
     expect(Object.keys(questions)).toEqual(["q_0", "q_1", "q_2", "q_3"]);
     expect(questions.q_0.type).toBe("noul");

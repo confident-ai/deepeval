@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-import deepeval.telemetry as telemetry
-from deepeval.telemetry import (
+import bencheval.telemetry as telemetry
+from bencheval.telemetry import (
     Entrypoint,
     Event,
     EventProperties,
@@ -16,8 +16,8 @@ from deepeval.telemetry import (
     TelemetryKey,
     UserStatus,
 )
-from deepeval.telemetry import context as context_mod
-from deepeval.telemetry import identity as identity_mod
+from bencheval.telemetry import context as context_mod
+from bencheval.telemetry import identity as identity_mod
 
 
 class FakeBackend:
@@ -39,8 +39,8 @@ class FakeBackend:
 
 @pytest.fixture
 def backend(tmp_path, monkeypatch):
-    monkeypatch.delenv("DEEPEVAL_TELEMETRY_OPT_OUT", raising=False)
-    monkeypatch.setenv("DEEPEVAL_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("BENCHEVAL_TELEMETRY_OPT_OUT", raising=False)
+    monkeypatch.setenv("BENCHEVAL_HOME", str(tmp_path / "home"))
     identity_mod.reset_cache_for_testing()
     context_mod.reset_for_testing()
 
@@ -75,7 +75,7 @@ class TestIdentity:
     def test_a_legacy_cwd_store_is_migrated_once(
         self, backend, tmp_path, monkeypatch
     ):
-        legacy_dir = tmp_path / "project" / ".deepeval"
+        legacy_dir = tmp_path / "project" / ".bencheval"
         legacy_dir.mkdir(parents=True)
         (legacy_dir / telemetry.TELEMETRY_DATA_FILE).write_text(
             f"{TelemetryKey.ID.value}=legacy-id-1234\n"
@@ -113,7 +113,7 @@ class TestIdentity:
         store = tmp_path / "home" / telemetry.TELEMETRY_DATA_FILE
         store.parent.mkdir(parents=True, exist_ok=True)
         store.write_text(
-            f"{TelemetryKey.ID.value}=abc\n" "DEEPEVAL_EVALUATION_STATUS=old\n"
+            f"{TelemetryKey.ID.value}=abc\n" "BENCHEVAL_EVALUATION_STATUS=old\n"
         )
         identity_mod.reset_cache_for_testing()
 
@@ -121,7 +121,7 @@ class TestIdentity:
             pass
 
         assert backend.only()["feature.status"] == UserStatus.OLD.value
-        assert "DEEPEVAL_EVALUATION_STATUS" not in store.read_text()
+        assert "BENCHEVAL_EVALUATION_STATUS" not in store.read_text()
 
 
 class TestEvaluationEvent:
@@ -168,7 +168,7 @@ class TestEvaluationEvent:
         assert [k for k in backend.only() if k.startswith("$")] == []
 
     def test_reports_the_json_backend_by_default(self, backend, monkeypatch):
-        monkeypatch.delenv("DEEPEVAL_LOCAL_STORE", raising=False)
+        monkeypatch.delenv("BENCHEVAL_LOCAL_STORE", raising=False)
         with telemetry.capture_evaluation_run(Entrypoint.EVALUATE):
             pass
         assert backend.only()["eval.local_store"] == LocalStore.JSON.value
@@ -177,7 +177,7 @@ class TestEvaluationEvent:
         self, backend, monkeypatch
     ):
         """Only which backend is configured goes out -- never what it holds."""
-        monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", "sqlite")
+        monkeypatch.setenv("BENCHEVAL_LOCAL_STORE", "sqlite")
         with telemetry.capture_evaluation_run(Entrypoint.EVALUATE):
             pass
         props = backend.only()
@@ -187,7 +187,7 @@ class TestEvaluationEvent:
     def test_an_unrecognised_backend_value_is_omitted(self, monkeypatch):
         """Settings rejects a bad value before any run starts; the telemetry
         reader is still defensive and stays quiet rather than guessing."""
-        monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", "postgres")
+        monkeypatch.setenv("BENCHEVAL_LOCAL_STORE", "postgres")
         assert context_mod._local_store_state() is None
 
 
@@ -216,7 +216,7 @@ class TestRunId:
         assert sum(e[2]["eval.test_case_count"] for e in backend.events) == 4
 
     def test_an_empty_scope_can_stay_silent(self, backend):
-        """A pytest session with no deepeval tests is not an evaluation, and
+        """A pytest session with no bencheval tests is not an evaluation, and
         the plugin loads in every suite on the machine."""
         with telemetry.capture_evaluation_run(
             Entrypoint.PYTEST, skip_if_empty=True
@@ -262,7 +262,7 @@ class TestSdkLogging:
     def test_redirects_only_our_clients_log_lines(self):
         import logging
 
-        from deepeval.telemetry import client as client_mod
+        from bencheval.telemetry import client as client_mod
 
         shared = logging.getLogger("posthog")
         before = (shared.level, list(shared.handlers), list(shared.filters))
@@ -284,7 +284,7 @@ class TestSdkLogging:
         ) == before
 
     def test_tolerates_unknown_sdk_internals(self):
-        from deepeval.telemetry import client as client_mod
+        from bencheval.telemetry import client as client_mod
 
         client_mod._quiet_sdk_logging(object())  # no attributes to set
 
@@ -318,10 +318,10 @@ def shipped_model(class_name: str, model_name: str):
     """Stand-in for a model class the library ships.
 
     `judge.provider` is bounded by where the class is defined, so a stub has to
-    claim a `deepeval.` module to be treated as one of ours.
+    claim a `bencheval.` module to be treated as one of ours.
     """
     model_class = type(class_name, (), {"name": model_name})
-    model_class.__module__ = "deepeval.models.llms.openai_model"
+    model_class.__module__ = "bencheval.models.llms.openai_model"
     return model_class()
 
 
@@ -443,7 +443,7 @@ class TestStandaloneMetrics:
 
 class TestIntegrations:
     def test_an_integration_is_reported_once_per_process(self, backend):
-        from deepeval.tracing.integrations import Integration
+        from bencheval.tracing.integrations import Integration
 
         for _ in range(3):
             with telemetry.capture_tracing_integration(Integration.LANGCHAIN):
@@ -457,7 +457,7 @@ class TestIntegrations:
 def shipped_red_team_component(class_name: str):
     """Stand-in for a vulnerability, attack or guard class the library ships."""
     component_class = type(class_name, (), {})
-    component_class.__module__ = "deepeval.red_team.vulnerabilities.bias.bias"
+    component_class.__module__ = "bencheval.red_team.vulnerabilities.bias.bias"
     return component_class()
 
 
@@ -596,12 +596,12 @@ class TestOptOut:
     def test_the_former_red_teaming_flag_still_opts_out(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.delenv("DEEPEVAL_TELEMETRY_OPT_OUT", raising=False)
+        monkeypatch.delenv("BENCHEVAL_TELEMETRY_OPT_OUT", raising=False)
         monkeypatch.setenv("DEEPTEAM_TELEMETRY_OPT_OUT", "YES")
-        monkeypatch.setenv("DEEPEVAL_HOME", str(tmp_path / "home"))
+        monkeypatch.setenv("BENCHEVAL_HOME", str(tmp_path / "home"))
         identity_mod.reset_cache_for_testing()
 
-        from deepeval.config.settings import reset_settings
+        from bencheval.config.settings import reset_settings
 
         reset_settings()
 
@@ -617,11 +617,11 @@ class TestOptOut:
             identity_mod.reset_cache_for_testing()
 
     def test_nothing_is_emitted_when_opted_out(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
-        monkeypatch.setenv("DEEPEVAL_HOME", str(tmp_path / "home"))
+        monkeypatch.setenv("BENCHEVAL_TELEMETRY_OPT_OUT", "1")
+        monkeypatch.setenv("BENCHEVAL_HOME", str(tmp_path / "home"))
         identity_mod.reset_cache_for_testing()
 
-        from deepeval.config.settings import reset_settings
+        from bencheval.config.settings import reset_settings
 
         reset_settings()
 
@@ -633,7 +633,7 @@ class TestOptOut:
             assert fake.events == []
             assert telemetry.get_unique_id() == "telemetry-opted-out"
         finally:
-            monkeypatch.delenv("DEEPEVAL_TELEMETRY_OPT_OUT", raising=False)
+            monkeypatch.delenv("BENCHEVAL_TELEMETRY_OPT_OUT", raising=False)
             reset_settings()
             identity_mod.reset_cache_for_testing()
 
@@ -645,7 +645,7 @@ class TestTypeSafety:
         A new contributor adding a capture elsewhere is how the old sprawl
         happened, and this is also what keeps a vendor swap to one class.
         """
-        root = Path(__file__).resolve().parents[2] / "deepeval"
+        root = Path(__file__).resolve().parents[2] / "bencheval"
         imports = re.compile(r"^\s*(from posthog import|import posthog)", re.M)
         calls = re.compile(r"\.capture\(\s*\n?\s*distinct_id=")
 
@@ -661,7 +661,7 @@ class TestTypeSafety:
         assert callers == ["telemetry/client.py"], callers
 
     def test_every_property_key_is_namespaced(self):
-        from deepeval.telemetry.properties import Prop
+        from bencheval.telemetry.properties import Prop
 
         assert all("." in prop.value for prop in Prop)
         assert all(prop.value.islower() for prop in Prop)
@@ -669,19 +669,19 @@ class TestTypeSafety:
     def test_every_dataclass_field_maps_to_a_property_key(self):
         from dataclasses import fields
 
-        from deepeval.telemetry.properties import _FIELD_TO_PROP
+        from bencheval.telemetry.properties import _FIELD_TO_PROP
 
         assert {f.name for f in fields(EventProperties)} == set(_FIELD_TO_PROP)
 
     def test_every_registered_command_reports_itself(self, backend):
         """No list to drift: a command is valid because the CLI dispatches it.
 
-        Registering `deepeval whatever` is the only step needed for it to be
+        Registering `bencheval whatever` is the only step needed for it to be
         reported as `whatever`.
         """
         import typer
 
-        from deepeval.cli.main import app
+        from bencheval.cli.main import app
 
         dispatch_table = typer.main.get_command(app).commands
         assert {"test", "login", "view"} <= set(dispatch_table)
@@ -750,13 +750,13 @@ class TestTypeScriptParity:
             == compiler.render()
         ), (
             f"{compiler.VOCABULARY_JSON} is out of date with "
-            "deepeval/telemetry/. Re-run "
+            "bencheval/telemetry/. Re-run "
             "`python scripts/compile_telemetry_vocabulary.py`."
         )
 
     def test_the_vocabulary_covers_every_wire_string(self):
         """Adding an enum without exporting it would leave TS free to drift."""
-        from deepeval.telemetry.properties import Prop
+        from bencheval.telemetry.properties import Prop
 
         compiler = self._load_compiler()
         vocabulary = compiler.build()
@@ -768,7 +768,7 @@ class TestTypeScriptParity:
 
 class TestRuntime:
     def test_github_actions_is_detected(self, monkeypatch):
-        from deepeval.telemetry.runtime import detect_runtime
+        from bencheval.telemetry.runtime import detect_runtime
 
         detect_runtime.cache_clear()
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
@@ -778,7 +778,7 @@ class TestRuntime:
             detect_runtime.cache_clear()
 
     def test_a_plain_ci_variable_falls_back_to_ci_other(self, monkeypatch):
-        from deepeval.telemetry.runtime import detect_runtime
+        from bencheval.telemetry.runtime import detect_runtime
 
         detect_runtime.cache_clear()
         monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
@@ -797,7 +797,7 @@ class TestRuntime:
         """
         import sys as sys_mod
 
-        from deepeval.telemetry import runtime as runtime_mod
+        from bencheval.telemetry import runtime as runtime_mod
 
         for var in (
             "GITHUB_ACTIONS",
@@ -817,7 +817,7 @@ class TestRuntime:
     def test_a_repl_prompt_is_interactive(self, monkeypatch):
         import sys as sys_mod
 
-        from deepeval.telemetry import runtime as runtime_mod
+        from bencheval.telemetry import runtime as runtime_mod
 
         for var in (
             "GITHUB_ACTIONS",

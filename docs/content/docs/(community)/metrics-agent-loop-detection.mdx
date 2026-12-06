@@ -25,9 +25,9 @@ The `AgentLoopDetectionMetric` is a **trace-only** metric. It reads from the age
 To begin, [set up tracing](/docs/evaluation-llm-tracing) and supply the `AgentLoopDetectionMetric()` to your `evals_iterator`.
 
 ```python
-from deepeval.tracing import observe, update_current_trace
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics.community import AgentLoopDetectionMetric
+from bencheval.tracing import observe, update_current_trace
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics.community import AgentLoopDetectionMetric
 
 
 @observe()
@@ -77,9 +77,9 @@ To learn more about how the `evals_iterator` works, [click here.](/docs/evaluati
 You can also run `AgentLoopDetectionMetric` within nested components for [component-level](/docs/evaluation-component-level-llm-evals) evaluation:
 
 ```python
-from deepeval.tracing import observe, update_current_span
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics.community import AgentLoopDetectionMetric
+from bencheval.tracing import observe, update_current_span
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics.community import AgentLoopDetectionMetric
 
 loop_metric = AgentLoopDetectionMetric(threshold=0.5)
 
@@ -100,8 +100,8 @@ def outer_agent(input: str) -> str:
 You can also run `AgentLoopDetectionMetric` on a single test case as a standalone, one-off execution:
 
 ```python
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics.community import AgentLoopDetectionMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics.community import AgentLoopDetectionMetric
 
 # test_case._trace_dict must be populated from @observe tracing
 metric = AgentLoopDetectionMetric(threshold=0.5)
@@ -271,5 +271,5 @@ This is strictly better than either signal alone, but it will still miss outputs
 ---
 
 ::::note[Community Metric]
-`AgentLoopDetectionMetric` was contributed by [Jeel Thummar](https://github.com/Jeel3011), author of [AGeval](https://pypi.org/project/ageval/) — an episodic evaluation framework for LangGraph agents. The loop detection patterns here are drawn directly from production experience with ReAct and LangGraph agents. See [issue #2643](https://github.com/confident-ai/deepeval/issues/2643) for the original proposal and design discussion.
+`AgentLoopDetectionMetric` was contributed by [Jeel Thummar](https://github.com/Jeel3011), author of [AGeval](https://pypi.org/project/ageval/) — an episodic evaluation framework for LangGraph agents. The loop detection patterns here are drawn directly from production experience with ReAct and LangGraph agents. See [issue #2643](https://github.com/confident-ai/bencheval/issues/2643) for the original proposal and design discussion.
 ::::

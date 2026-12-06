@@ -1,15 +1,15 @@
 import uuid
 import pytest
-from deepeval.metrics import DAGMetric, GEval
-from deepeval.metrics.dag import (
+from bencheval.metrics import DAGMetric, GEval
+from bencheval.metrics.dag import (
     TaskNode,
     BinaryJudgementNode,
     NonBinaryJudgementNode,
     DeepAcyclicGraph,
 )
-from deepeval.test_case import SingleTurnParams
-from deepeval.confident.api import Api, HttpMethods, Endpoints
-from deepeval.confident.types import ConfidentApiError
+from bencheval.test_case import SingleTurnParams
+from bencheval.confident.api import Api, HttpMethods, Endpoints
+from bencheval.confident.types import ConfidentApiError
 
 
 def _fetch_all_metrics():

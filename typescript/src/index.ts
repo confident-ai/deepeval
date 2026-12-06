@@ -42,8 +42,8 @@ export {
 } from "@/governance";
 export {
   isExperimental,
-  resolveDeepEvalMode,
-  type DeepEvalMode,
+  resolveBenchEvalMode,
+  type BenchEvalMode,
 } from "@/config/mode";
 export {
   EvalMode,

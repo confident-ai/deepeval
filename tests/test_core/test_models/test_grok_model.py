@@ -5,12 +5,12 @@ import sys
 import types
 from types import SimpleNamespace
 
-import deepeval.models.llms.grok_model as grok_mod
+import bencheval.models.llms.grok_model as grok_mod
 
 from pydantic import SecretStr
 
-from deepeval.models.llms.grok_model import GrokModel
-from deepeval.test_case import MLLMImage
+from bencheval.models.llms.grok_model import GrokModel
+from bencheval.test_case import MLLMImage
 from tests.test_core.stubs import _RecordingClient
 
 

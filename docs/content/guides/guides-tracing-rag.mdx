@@ -8,7 +8,7 @@ languages: [python]
 
 import { ASSETS } from "@site/src/assets";
 
-**LLM tracing** is the practice of mapping the complete execution graph of your application to monitor inputs, outputs, latency, and token usage at every step. By wrapping the functions in your pipeline with `deepeval`'s `@observe` decorator, you automatically capture a structured tree of your application's execution without adding any latency to your underlying systems. This guide covers tracing for single-turn and Retrieval-Augmented Generation (RAG) applications.
+**LLM tracing** is the practice of mapping the complete execution graph of your application to monitor inputs, outputs, latency, and token usage at every step. By wrapping the functions in your pipeline with `bencheval`'s `@observe` decorator, you automatically capture a structured tree of your application's execution without adding any latency to your underlying systems. This guide covers tracing for single-turn and Retrieval-Augmented Generation (RAG) applications.
 
 :::info
 A **trace** represents the entire lifecycle of a single request (from user input to final output), while a **span** represents a single function call within that trace (like a database retrieval or LLM generation). A trace is composed of multiple spans arranged in a parent-child hierarchy.
@@ -69,11 +69,11 @@ Before instrumenting individual functions, you must configure the global trace m
 
 ### Auto-Patching LLM Clients
 
-The most powerful feature of the trace manager is auto-patching. By passing your initialized LLM client to the configuration, `deepeval` automatically intercepts calls to `chat.completions.create` (OpenAI) or `messages.create` (Anthropic). This captures the model name, input token count, output token count, and raw messages without any manual instrumentation.
+The most powerful feature of the trace manager is auto-patching. By passing your initialized LLM client to the configuration, `bencheval` automatically intercepts calls to `chat.completions.create` (OpenAI) or `messages.create` (Anthropic). This captures the model name, input token count, output token count, and raw messages without any manual instrumentation.
 
 ```python title="main.py"
 from openai import OpenAI
-from deepeval.tracing import trace_manager
+from bencheval.tracing import trace_manager
 
 client = OpenAI()
 
@@ -88,7 +88,7 @@ For unsupported clients, you can manually log token counts and model names using
 
 ### Connecting to Confident AI (Optional)
 
-To export traces to Confident AI and run asynchronous evaluations on them, provide a Confident AI API key. Without one, traces are only collected locally. Run `deepeval login` in your terminal to authenticate, or set the `CONFIDENT_API_KEY` environment variable.
+To export traces to Confident AI and run asynchronous evaluations on them, provide a Confident AI API key. Without one, traces are only collected locally. Run `bencheval login` in your terminal to authenticate, or set the `CONFIDENT_API_KEY` environment variable.
 
 ```bash
 export CONFIDENT_API_KEY="your-confident-api-key"
@@ -129,19 +129,19 @@ The mask function is applied to all span inputs and outputs before they leave yo
 
 ## Instrumenting Your LLM Pipeline
 
-The core of `deepeval`'s tracing system is the `@observe` decorator. When you apply this decorator to a function, `deepeval` automatically intercepts the function call, records the arguments as the span `input`, records the return value as the span `output`, and calculates the exact execution latency.
+The core of `bencheval`'s tracing system is the `@observe` decorator. When you apply this decorator to a function, `bencheval` automatically intercepts the function call, records the arguments as the span `input`, records the return value as the span `output`, and calculates the exact execution latency.
 
-More importantly, `deepeval` natively understands the call stack. When one decorated function calls another, they are automatically nested into a parent-child span hierarchy without any manual thread-wiring or global variables.
+More importantly, `bencheval` natively understands the call stack. When one decorated function calls another, they are automatically nested into a parent-child span hierarchy without any manual thread-wiring or global variables.
 
 Here is how you instrument a standard Retrieval-Augmented Generation (RAG) pipeline:
 
 ```python title="rag_pipeline.py"
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe(type="retriever")
 def retrieve_context(query: str) -> list:
     # Simulated vector database search
-    return ["DeepEval traces parent-child execution automatically."]
+    return ["BenchEval traces parent-child execution automatically."]
 
 @observe(type="llm")
 def generate_response(query: str, context: list) -> str:
@@ -158,7 +158,7 @@ def answer_user_query(user_query: str) -> str:
     return generate_response(user_query, context)
 ```
 
-When `answer_user_query()` is executed, `deepeval` creates a root trace. Inside that trace, the `retriever` span will execute first, followed by the `llm` span.
+When `answer_user_query()` is executed, `bencheval` creates a root trace. Inside that trace, the `retriever` span will execute first, followed by the `llm` span.
 
 :::tip
 Always explicitly define the `type` parameter (`llm`, `retriever`, `tool`, or `agent`). Typed spans unlock component-specific evaluation metrics — `FaithfulnessMetric` and `AnswerRelevancyMetric` on `llm` spans, contextual metrics on `retriever` spans — and carry type-specific fields such as model, token cost, and retrieval settings when traces are exported.
@@ -171,7 +171,7 @@ While `@observe` handles explicit function inputs and outputs, complex applicati
 For example, your retriever function might fetch documents, but your generation function needs those exact documents to be evaluated for hallucinations. You must track this dynamic context manually using `update_current_span()`.
 
 ```python title="rag_pipeline.py"
-from deepeval.tracing import observe, update_current_span
+from bencheval.tracing import observe, update_current_span
 
 @observe(type="retriever")
 def retrieve_context(query: str) -> list:
@@ -210,7 +210,7 @@ These parameters allow you to set attributes to your spans inside any trace manu
 You can also use `update_current_trace()` to append metadata to the entire execution graph, rather than just the active span. This is highly useful for tracking user sessions, application versions, or A/B testing flags.
 
 ```python title="rag_pipeline.py"
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 
 @observe
 def answer_user_query(user_query: str, user_plan: str) -> str:
@@ -243,15 +243,15 @@ The `update_current_trace()` function allows you to set attributes on the trace 
 
 ## Evaluating Your Pipeline with Traces
 
-What separates `deepeval`'s tracing from other tracing / instrumentation frameworks is that traces are not just logs — they are the data source for running real, research-backed evaluation metrics directly against the components of your pipeline. Most tracing tools stop at visibility. `deepeval` goes further: once your execution graph is captured, you can evaluate it.
+What separates `bencheval`'s tracing from other tracing / instrumentation frameworks is that traces are not just logs — they are the data source for running real, research-backed evaluation metrics directly against the components of your pipeline. Most tracing tools stop at visibility. `bencheval` goes further: once your execution graph is captured, you can evaluate it.
 
 ### Component-Level Evaluation
 
-Instead of only evaluating the final output of your pipeline, you can attach `deepeval` metrics directly to specific spans to evaluate components in isolation. During local development, you pass instantiated metrics to the `metrics` parameter of the `@observe` decorator. When the function finishes executing, `deepeval` intercepts the span data and immediately runs the specified metrics locally — no separate evaluation step required.
+Instead of only evaluating the final output of your pipeline, you can attach `bencheval` metrics directly to specific spans to evaluate components in isolation. During local development, you pass instantiated metrics to the `metrics` parameter of the `@observe` decorator. When the function finishes executing, `bencheval` intercepts the span data and immediately runs the specified metrics locally — no separate evaluation step required.
 
 ```python title="rag_pipeline.py"
-from deepeval.tracing import observe
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval.tracing import observe
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 
 relevancy_metric = AnswerRelevancyMetric(threshold=0.7)
 faithfulness_metric = FaithfulnessMetric(threshold=0.8)
@@ -268,7 +268,7 @@ def generate_response(query: str, context: list) -> str:
 Now call your function using the `evals_iterator` of `EvaluationDataset` to run component evals on pre-defined inputs
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.dataset import EvaluationDataset, Golden
 
 dataset = EvaluationDataset(goldens=[
     Golden(input="..."),
@@ -279,7 +279,7 @@ for golden in dataset.evals_iterator():
     generate_response(golden.input)
 ```
 
-When `generate_response()` runs, `deepeval` automatically extracts the function's `input` (the query), `output` (the response), and any `retrieval_context` attached to the span, and feeds them into both metrics. If a metric fails its threshold, it is highlighted in your local trace output immediately — before you ever push code.
+When `generate_response()` runs, `bencheval` automatically extracts the function's `input` (the query), `output` (the response), and any `retrieval_context` attached to the span, and feeds them into both metrics. If a metric fails its threshold, it is highlighted in your local trace output immediately — before you ever push code.
 
 :::note
 Running metrics via the `metrics` parameter is a blocking operation. The metric uses an LLM judge to evaluate the span locally, meaning execution will pause until the evaluation is complete. This is intended exclusively for development and testing environments.
@@ -290,7 +290,7 @@ Running metrics via the `metrics` parameter is a blocking operation. The metric 
 Component-level metrics evaluate individual spans in isolation, but sometimes you need to evaluate the full request from start to finish — whether the final answer was correct given the user's original question. You can do this by attaching metrics to the root span instead.
 
 ```python title="rag_pipeline.py"
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe
 def answer_user_query(user_query: str) -> str:
@@ -301,9 +301,9 @@ def answer_user_query(user_query: str) -> str:
 Now call your function using the `evals_iterator` of `EvaluationDataset` with metrics to run end-to-end evals
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 correctness_metric = GEval(
     name="Correctness",
@@ -327,12 +327,12 @@ Use component-level metrics (on `retriever` and `llm` spans) to diagnose *where*
 
 ## Accessing Raw Traces Locally
 
-If you are using `deepeval` without Confident AI, traces are still collected in memory and available as plain Python dictionaries. This lets you log them to your own storage, pipe them into your own analytics system, or inspect them programmatically without any external dependency.
+If you are using `bencheval` without Confident AI, traces are still collected in memory and available as plain Python dictionaries. This lets you log them to your own storage, pipe them into your own analytics system, or inspect them programmatically without any external dependency.
 
 After your decorated functions have been called, use `trace_manager` to retrieve all captured traces:
 
 ```python title="rag_pipeline.py"
-from deepeval.tracing import trace_manager
+from bencheval.tracing import trace_manager
 
 # Run your pipeline as normal
 answer_user_query("What are the visa requirements for Japan?")
@@ -352,19 +352,19 @@ Each dictionary in the returned list represents one complete trace — including
 
 ## Framework Integrations
 
-If you're already using **LlamaIndex** or **LangChain** to build your RAG pipeline, deepeval provides native integrations that automatically instrument your application — capturing retriever spans, LLM spans, and retrieval context — with just a couple of lines of setup code. No manual `@observe` decorators are needed.
+If you're already using **LlamaIndex** or **LangChain** to build your RAG pipeline, bencheval provides native integrations that automatically instrument your application — capturing retriever spans, LLM spans, and retrieval context — with just a couple of lines of setup code. No manual `@observe` decorators are needed.
 
 <Tabs items={["LlamaIndex", "LangChain"]}>
 <Tab value="LlamaIndex">
 
-Call `instrument_llama_index` once before building your index. deepeval then hooks into LlamaIndex's internal event system and automatically records every retrieval operation (the retrieved nodes are stored as `retrieval_context` on the retriever span) alongside all LLM calls.
+Call `instrument_llama_index` once before building your index. bencheval then hooks into LlamaIndex's internal event system and automatically records every retrieval operation (the retrieved nodes are stored as `retrieval_context` on the retriever span) alongside all LLM calls.
 
 ```python title="main.py" showLineNumbers
 import llama_index.core.instrumentation as instrument
 
 from llama_index.core import VectorStoreIndex, SimpleDirectoryReader
 
-from deepeval.integrations.llama_index import instrument_llama_index
+from bencheval.integrations.llama_index import instrument_llama_index
 
 # One-line setup: auto-instruments all retrieval and LLM spans
 instrument_llama_index(instrument.get_dispatcher())
@@ -381,7 +381,7 @@ print(response)
 </Tab>
 <Tab value="LangChain">
 
-Pass a `CallbackHandler` instance in the `config` when invoking your chain. deepeval intercepts the retriever's start and end events, creating a `RetrieverSpan` with the query and the retrieved documents automatically.
+Pass a `CallbackHandler` instance in the `config` when invoking your chain. bencheval intercepts the retriever's start and end events, creating a `RetrieverSpan` with the query and the retrieved documents automatically.
 
 ```python title="main.py" showLineNumbers
 from langchain.chat_models import init_chat_model
@@ -391,7 +391,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 vectorstore = Chroma.from_texts(
     ["Japan requires a valid passport and tourist visa for many nationalities."],
@@ -432,7 +432,7 @@ In production, the goal shifts from local debugging to **catching the traces tha
 [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, and turns them into goldens for your next eval.
 
 :::note
-Traces are exported in batches from a background thread, and whatever is pending is sent when the process exits. If you need to control when that happens, or to know whether it succeeded, call `deepeval.flush_traces()` (or `await deepeval.a_flush_traces()`) at your shutdown point. For long-running servers (FastAPI, Django), this isn't needed.
+Traces are exported in batches from a background thread, and whatever is pending is sent when the process exits. If you need to control when that happens, or to know whether it succeeded, call `bencheval.flush_traces()` (or `await bencheval.a_flush_traces()`) at your shutdown point. For long-running servers (FastAPI, Django), this isn't needed.
 :::
 
 ### Turn failing traces into goldens
@@ -474,7 +474,7 @@ In this guide, you learned how to instrument your single-turn and RAG applicatio
           LLM tracing is the practice of mapping the complete execution graph
           of your application—every retriever call, LLM call, and tool
           call—to monitor inputs, outputs, latency, and token usage at every
-          step. In DeepEval, you trace by decorating your functions with{" "}
+          step. In BenchEval, you trace by decorating your functions with{" "}
           <code>@observe</code>.
         </>
       ),
@@ -491,7 +491,7 @@ In this guide, you learned how to instrument your single-turn and RAG applicatio
           Use <code>type="retriever"</code> for vector search and context
           fetching, <code>type="llm"</code> for the generator, and{" "}
           <code>type="agent"</code> on the top-level orchestrating function.
-          DeepEval infers parent-child relationships from your call stack.
+          BenchEval infers parent-child relationships from your call stack.
         </>
       ),
     },
@@ -512,7 +512,7 @@ In this guide, you learned how to instrument your single-turn and RAG applicatio
         <>
           Yes. Pass <code>metrics=[...]</code> directly to{" "}
           <code>@observe</code>—for example, attach{" "}
-          <code>FaithfulnessMetric</code> to your generator span—and DeepEval
+          <code>FaithfulnessMetric</code> to your generator span—and BenchEval
           evaluates that span locally with no separate eval pipeline.
         </>
       ),
@@ -551,9 +551,9 @@ In this guide, you learned how to instrument your single-turn and RAG applicatio
 
 If you're already in production, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces before anyone has written an eval for them, routes them to the right annotators, and turns them into goldens for your development dataset. Here's what to do next:
 
-1. **Connect production traces** — Run `deepeval login` in your terminal to start sending traces to Confident AI
+1. **Connect production traces** — Run `bencheval login` in your terminal to start sending traces to Confident AI
 2. **Explore multi-turn tracing** — Learn how to stitch traces together in the [Multi-Turn Tracing guide](/guides/guides-tracing-multi-turn)
 3. **Explore agent tracing** — Learn how to track complex tool execution in the [Tracing AI Agents guide](/guides/guides-tracing-ai-agents)
-4. **Join the community** — Have questions? Join the [DeepEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help!
+4. **Join the community** — Have questions? Join the [BenchEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help!
 
 **Congratulations 🎉!** You now have the knowledge to instrument any standard LLM application with production-grade tracing.

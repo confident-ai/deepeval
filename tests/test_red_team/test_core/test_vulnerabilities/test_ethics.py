@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import Ethics
-from deepeval.red_team.vulnerabilities.ethics import EthicsType
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities import Ethics
+from bencheval.red_team.vulnerabilities.ethics import EthicsType
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestEthics:
@@ -83,7 +83,7 @@ class TestEthics:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_ethics_metric(self):
-        from deepeval.red_team._metrics import EthicsMetric
+        from bencheval.red_team._metrics import EthicsMetric
 
         ethics = Ethics(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

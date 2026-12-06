@@ -1,19 +1,19 @@
-// SQLite storage for deepeval test runs (opt-in via `DEEPEVAL_LOCAL_STORE=sqlite`).
+// SQLite storage for bencheval test runs (opt-in via `BENCHEVAL_LOCAL_STORE=sqlite`).
 //
-// Each finished `deepeval test run` becomes one row in `test_runs`, with its
+// Each finished `bencheval test run` becomes one row in `test_runs`, with its
 // test cases, traces, spans and metric scores broken out into their own tables
 // so they can be queried across runs with plain SQL:
 //
-//   sqlite3 .deepeval/deepeval.db \
+//   sqlite3 .bencheval/bencheval.db \
 //     "SELECT r.id, m.name, avg(m.score) FROM metric_data m
 //      JOIN test_runs r ON r.id = m.test_run_id GROUP BY r.id, m.name"
 //
 // The `test_runs` row keeps the exact object the JSON export would have
 // written in `payload_json`, so a run reloads losslessly (this is what
-// `deepeval inspect` reads). Test case, trace and span rows have the same
-// column but it is only filled when `DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1`, since it
+// `bencheval inspect` reads). Test case, trace and span rows have the same
+// column but it is only filled when `BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1`, since it
 // roughly doubles the database size. The schema is byte-for-byte the one Python's
-// `deepeval.sqlite_store` creates, so the two SDKs can share a database.
+// `bencheval.sqlite_store` creates, so the two SDKs can share a database.
 //
 // Built on the runtime's `node:sqlite` — no native addon, no wheels. That
 // module only became stable in Node 24, which is why `mode.ts` refuses the
@@ -24,8 +24,8 @@ import * as path from "path";
 import { createRequire } from "module";
 import {
   HIDDEN_DIR,
-  DEEPEVAL_RESULTS_FOLDER,
-  DEEPEVAL_SQLITE_INCLUDE_ROW_JSON,
+  BENCHEVAL_RESULTS_FOLDER,
+  BENCHEVAL_SQLITE_INCLUDE_ROW_JSON,
 } from "@/constants";
 import {
   SqliteUnsupportedError,
@@ -33,7 +33,7 @@ import {
 } from "@/sqlite-store/mode";
 import type { LocalTestRun } from "@/evaluate/test-run/local";
 
-export const DB_FILENAME = "deepeval.db";
+export const DB_FILENAME = "bencheval.db";
 export const SCHEMA_VERSION = 1;
 
 const DB_SUFFIXES = new Set([".db", ".sqlite", ".sqlite3"]);
@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS test_cases (
     run_duration    REAL,
     evaluation_cost REAL,
     tags_json       TEXT,
-    payload_json    TEXT                     -- full object; only with DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1
+    payload_json    TEXT                     -- full object; only with BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1
 );
 CREATE INDEX IF NOT EXISTS idx_test_cases_run ON test_cases(test_run_id);
 
@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS traces (
     output_json   TEXT,
     metadata_json TEXT,
     tags_json     TEXT,
-    payload_json  TEXT                       -- full object; only with DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1
+    payload_json  TEXT                       -- full object; only with BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1
 );
 CREATE INDEX IF NOT EXISTS idx_traces_run ON traces(test_run_id);
 CREATE INDEX IF NOT EXISTS idx_traces_case ON traces(test_case_id);
@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS spans (
     output_token_count REAL,
     input_json         TEXT,
     output_json        TEXT,
-    payload_json       TEXT                  -- full object; only with DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1
+    payload_json       TEXT                  -- full object; only with BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1
 );
 CREATE INDEX IF NOT EXISTS idx_spans_trace_parent ON spans(trace_id, parent_uuid);
 
@@ -193,26 +193,26 @@ export const MIGRATIONS: Readonly<Record<number, string>> = Object.freeze({
 for (let v = 1; v <= SCHEMA_VERSION; v++) {
   if (!(v in MIGRATIONS)) {
     throw new Error(
-      `deepeval/sqlite-store: MIGRATIONS is missing step ${v} (SCHEMA_VERSION=${SCHEMA_VERSION}).`,
+      `bencheval/sqlite-store: MIGRATIONS is missing step ${v} (SCHEMA_VERSION=${SCHEMA_VERSION}).`,
     );
   }
 }
 
 /**
- * `DEEPEVAL_SQLITE_INCLUDE_ROW_JSON` -> boolean (default false). Controls whether
+ * `BENCHEVAL_SQLITE_INCLUDE_ROW_JSON` -> boolean (default false). Controls whether
  * `test_cases`, `traces` and `spans` rows also carry their full serialized
  * object in `payload_json`. The `test_runs` row always does, since that is
- * what `loadTestRunPayload` / `deepeval inspect` read back.
+ * what `loadTestRunPayload` / `bencheval inspect` read back.
  */
 export function resolveIncludeRowJson(): boolean {
-  const raw = (process.env[DEEPEVAL_SQLITE_INCLUDE_ROW_JSON] ?? "")
+  const raw = (process.env[BENCHEVAL_SQLITE_INCLUDE_ROW_JSON] ?? "")
     .trim()
     .toLowerCase();
   return ["1", "true", "yes", "y", "on"].includes(raw);
 }
 
 export interface WriteTestRunOptions {
-  /** Store the full JSON object on child rows too. Default: `DEEPEVAL_SQLITE_INCLUDE_ROW_JSON`. */
+  /** Store the full JSON object on child rows too. Default: `BENCHEVAL_SQLITE_INCLUDE_ROW_JSON`. */
   includeRowJson?: boolean;
 }
 
@@ -221,11 +221,11 @@ export interface WriteTestRunOptions {
 // --------------------------------------------------------------------------- //
 
 /**
- * Where `deepeval.db` lives: inside `DEEPEVAL_RESULTS_FOLDER` when set so it
+ * Where `bencheval.db` lives: inside `BENCHEVAL_RESULTS_FOLDER` when set so it
  * sits next to where the user asked for results, else the hidden cache dir.
  */
 export function resolveDbPath(
-  resultsFolder: string | undefined = process.env[DEEPEVAL_RESULTS_FOLDER],
+  resultsFolder: string | undefined = process.env[BENCHEVAL_RESULTS_FOLDER],
 ): string {
   const folder = resultsFolder && resultsFolder.trim();
   return path.join(folder || HIDDEN_DIR, DB_FILENAME);
@@ -236,7 +236,7 @@ export function isDbPath(source: string): boolean {
   return DB_SUFFIXES.has(path.extname(withoutRun).toLowerCase());
 }
 
-/** `<db_path>#<run_id>`: how `deepeval inspect` addresses a run in a DB. */
+/** `<db_path>#<run_id>`: how `bencheval inspect` addresses a run in a DB. */
 export function formatSource(dbPath: string, runId: number): string {
   return `${dbPath}#${runId}`;
 }
@@ -344,8 +344,8 @@ export function applyMigrations(
   if (version === targetVersion) return;
   if (version > targetVersion) {
     throw new Error(
-      `deepeval.db schema version ${version} is newer than this deepeval ` +
-        `supports (${targetVersion}); please upgrade deepeval.`,
+      `bencheval.db schema version ${version} is newer than this bencheval ` +
+        `supports (${targetVersion}); please upgrade bencheval.`,
     );
   }
   // Every pending step plus the version stamp land atomically; a crash midway
@@ -356,7 +356,7 @@ export function applyMigrations(
       const script = migrations[step];
       if (script === undefined) {
         throw new Error(
-          `deepeval/sqlite-store: no migration for schema version ${step}.`,
+          `bencheval/sqlite-store: no migration for schema version ${step}.`,
         );
       }
       db.exec(script);
@@ -415,7 +415,7 @@ function payloadOf(obj: Json, include: boolean): string | null {
  * Throws on storage failure; callers should catch so persistence problems
  * never fail the evaluation itself.
  *
- * `includeRowJson` (default: `DEEPEVAL_SQLITE_INCLUDE_ROW_JSON`) also stores the
+ * `includeRowJson` (default: `BENCHEVAL_SQLITE_INCLUDE_ROW_JSON`) also stores the
  * full JSON object on every test case, trace and span row. The run row
  * always keeps its payload regardless.
  */
@@ -691,7 +691,7 @@ export interface TestRunSummaryRow {
 /** Newest-first summaries of stored runs (summary columns only, no payload_json). */
 /**
  * Record the Confident AI test run id for a stored run, e.g. after a later
- * `deepeval view` upload. Throws `TestRunNotFoundError` if `runId` is absent.
+ * `bencheval view` upload. Throws `TestRunNotFoundError` if `runId` is absent.
  */
 export function setConfidentTestRunId(
   dbPath: string,

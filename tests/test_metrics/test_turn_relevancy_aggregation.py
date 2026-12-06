@@ -18,16 +18,16 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from deepeval.metrics import TurnRelevancyMetric
-from deepeval.metrics.turn_relevancy.schema import (
+from bencheval.metrics import TurnRelevancyMetric
+from bencheval.metrics.turn_relevancy.schema import (
     TurnRelevancyVerdict,
     TurnRelevancyScoreReason,
 )
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import ConversationalTestCase, Turn
 
 
-class ScriptedJudge(DeepEvalBaseLLM):
+class ScriptedJudge(BenchEvalBaseLLM):
     """Returns pre-scripted verdicts in order and records prompts."""
 
     def __init__(self, verdicts):
@@ -57,7 +57,7 @@ class ScriptedJudge(DeepEvalBaseLLM):
         return "scripted-judge"
 
 
-class RawJsonJudge(DeepEvalBaseLLM):
+class RawJsonJudge(BenchEvalBaseLLM):
     """Non-native judge that returns raw JSON *strings*, exercising the
     string-extraction path that real custom/local models go through
     (as opposed to returning schema instances directly)."""

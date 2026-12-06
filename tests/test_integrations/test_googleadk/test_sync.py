@@ -1,7 +1,7 @@
 """Synchronous end-to-end traces for the Google ADK integration.
 
 Mirrors the AgentCore ``test_sync.py`` class layout: ``TestSimpleApp``,
-``TestToolApp``, ``TestMultipleToolsApp``, ``TestDeepEvalFeatures``.
+``TestToolApp``, ``TestMultipleToolsApp``, ``TestBenchEvalFeatures``.
 Each test produces a real trace via the ADK ``InMemoryRunner`` (which
 runs the agent on Gemini under the hood) and asserts its shape against
 a JSON schema in ``schemas/``.
@@ -19,8 +19,8 @@ import os
 
 import pytest
 
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_agent_span, next_llm_span, next_tool_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_agent_span, next_llm_span, next_tool_span
 
 from tests.test_integrations.test_googleadk.apps.googleadk_simple_app import (
     init_simple_googleadk,
@@ -175,7 +175,7 @@ class TestMultipleToolsApp:
         assert "8:00" in result or "CET" in result
 
 
-class TestDeepEvalFeatures:
+class TestBenchEvalFeatures:
     """Span-level configuration migrates to per-call ``with next_*_span(...)``.
 
     Previously ``init_evals_googleadk`` accepted

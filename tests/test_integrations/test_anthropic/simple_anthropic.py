@@ -1,6 +1,6 @@
 from anthropic import Anthropic, AsyncAnthropic
-from deepeval.tracing import LlmSpanContext, trace, observe
-from deepeval.prompt import Prompt
+from bencheval.tracing import LlmSpanContext, trace, observe
+from bencheval.prompt import Prompt
 
 prompt = Prompt(alias="asd")
 prompt._version = "00.00.01"

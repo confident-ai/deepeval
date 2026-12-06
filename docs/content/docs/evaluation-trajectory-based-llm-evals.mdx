@@ -251,7 +251,7 @@ Each evaluation task produces one trace containing the agent's complete executio
 1. <Term py="evals_iterator()" ts="evalsIterator()" /> yields a golden containing
    the agent's task.
 2. Your instrumented agent runs the task and emits a trace of its internal steps.
-3. `deepeval` associates the completed trace with that golden.
+3. `bencheval` associates the completed trace with that golden.
 4. Trajectory metrics analyze the full trace and return a score and reason.
 5. The trajectory and its metric results are stored together in the test run.
 
@@ -287,7 +287,7 @@ Create an [`EvaluationDataset`](/docs/evaluation-datasets) containing representa
 
 ### Instrument Agent
 
-Instrument your agent using `deepeval`'s native tracing or the integration for your framework. Every decision, tool call, and nested operation captured as a span becomes part of the trajectory available to the metrics.
+Instrument your agent using `bencheval`'s native tracing or the integration for your framework. Every decision, tool call, and nested operation captured as a span becomes part of the trajectory available to the metrics.
 
 <include cwd>snippets/evaluation/end-to-end-agent-framework-tabs.mdx</include>
 
@@ -306,7 +306,7 @@ Pass trajectory metrics to <Term py="evals_iterator()" ts="evalsIterator()"/>, t
 <Case id="python">
 
 ```python title="evaluate_agent.py" showLineNumbers
-from deepeval.metrics import (
+from bencheval.metrics import (
     TaskCompletionMetric,
     StepEfficiencyMetric,
     PlanAdherenceMetric,
@@ -331,7 +331,7 @@ import {
   TaskCompletionMetric,
   StepEfficiencyMetric,
   PlanAdherenceMetric,
-} from "deepeval/metrics";
+} from "bencheval/metrics";
 
 const metrics = [
   new TaskCompletionMetric(),
@@ -358,7 +358,7 @@ Leave out <Term py="evaluation_params" ts="evaluationParams"/> and [G-Eval](/doc
 <Case id="python">
 
 ```python title="evaluate_agent.py" showLineNumbers
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 
 tool_use = GEval(
     name="Tool Use",
@@ -374,7 +374,7 @@ for golden in dataset.evals_iterator(metrics=[tool_use]):
 <Case id="typescript">
 
 ```typescript title="evaluate-agent.ts" showLineNumbers
-import { GEval } from "deepeval/metrics";
+import { GEval } from "bencheval/metrics";
 
 const toolUse = new GEval({
   name: "Tool Use",
@@ -401,8 +401,8 @@ Leave out <Term py="evaluation_params" ts="evaluationParams"/> and [JevEval](/do
 <Case id="python">
 
 ```python title="evaluate_agent.py" showLineNumbers
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.metrics import JevEval
 
 tool_use = JevEval(
     name="Tool Use",
@@ -425,7 +425,7 @@ for golden in dataset.evals_iterator(metrics=[tool_use]):
 <Case id="typescript">
 
 ```typescript title="evaluate-agent.ts" showLineNumbers
-import { JevEval, Noul, Score } from "deepeval/metrics";
+import { JevEval, Noul, Score } from "bencheval/metrics";
 
 const toolUse = new JevEval({
   name: "Tool Use",
@@ -474,13 +474,13 @@ Run trajectory-based evals on every pull request by moving the same dataset, tra
 <Case id="python">
 
 ```python title="test_agent_trajectory.py" showLineNumbers
-from deepeval.metrics import (
+from bencheval.metrics import (
     TaskCompletionMetric,
     StepEfficiencyMetric,
     PlanAdherenceMetric,
 )
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval import assert_test
 from app import my_ai_agent
 import pytest
 
@@ -500,7 +500,7 @@ def test_agent_trajectory(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_agent_trajectory.py
+bencheval test run test_agent_trajectory.py
 ```
 
 </Case>
@@ -512,11 +512,11 @@ import {
   TaskCompletionMetric,
   StepEfficiencyMetric,
   PlanAdherenceMetric,
-} from "deepeval/metrics";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+} from "bencheval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 import { myAiAgent } from "./app";
 import { expect, it } from "vitest";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "Plan a three-day trip to Paris" })],
@@ -538,7 +538,7 @@ it.each(dataset.goldens as Golden[])(
 ```
 
 ```bash
-npx deepeval test run agent-trajectory.test.ts
+npx bencheval test run agent-trajectory.test.ts
 ```
 
 </Case>
@@ -553,9 +553,9 @@ npx deepeval test run agent-trajectory.test.ts
 <Case id="python">
 
 ```python title="test_agent_trajectory.py" showLineNumbers
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import GEval
-from deepeval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import GEval
+from bencheval import assert_test
 from app import my_ai_agent
 import pytest
 
@@ -574,7 +574,7 @@ def test_agent_trajectory(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_agent_trajectory.py
+bencheval test run test_agent_trajectory.py
 ```
 
 </Case>
@@ -582,11 +582,11 @@ deepeval test run test_agent_trajectory.py
 <Case id="typescript">
 
 ```typescript title="agent-trajectory.test.ts" showLineNumbers
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { GEval } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { GEval } from "bencheval/metrics";
 import { myAiAgent } from "./app";
 import { expect, it } from "vitest";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "Plan a three-day trip to Paris" })],
@@ -608,7 +608,7 @@ it.each(dataset.goldens as Golden[])(
 ```
 
 ```bash
-npx deepeval test run agent-trajectory.test.ts
+npx bencheval test run agent-trajectory.test.ts
 ```
 
 </Case>
@@ -623,10 +623,10 @@ npx deepeval test run agent-trajectory.test.ts
 <Case id="python">
 
 ```python title="test_agent_trajectory.py" showLineNumbers
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.metrics import JevEval
-from deepeval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.metrics import JevEval
+from bencheval import assert_test
 from app import my_ai_agent
 import pytest
 
@@ -652,7 +652,7 @@ def test_agent_trajectory(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_agent_trajectory.py
+bencheval test run test_agent_trajectory.py
 ```
 
 </Case>
@@ -660,11 +660,11 @@ deepeval test run test_agent_trajectory.py
 <Case id="typescript">
 
 ```typescript title="agent-trajectory.test.ts" showLineNumbers
-import { JevEval, Noul, Score } from "deepeval/metrics";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { JevEval, Noul, Score } from "bencheval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 import { myAiAgent } from "./app";
 import { expect, it } from "vitest";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [new Golden({ input: "Plan a three-day trip to Paris" })],
@@ -698,7 +698,7 @@ it.each(dataset.goldens as Golden[])(
 ```
 
 ```bash
-npx deepeval test run agent-trajectory.test.ts
+npx bencheval test run agent-trajectory.test.ts
 ```
 
 </Case>

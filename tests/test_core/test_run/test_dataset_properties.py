@@ -1,5 +1,5 @@
-from deepeval.test_case import LLMTestCase
-from deepeval.test_run.test_run import TestRun
+from bencheval.test_case import LLMTestCase
+from bencheval.test_run.test_run import TestRun
 
 
 def _test_case(dataset_id=None, dataset_version=None) -> LLMTestCase:

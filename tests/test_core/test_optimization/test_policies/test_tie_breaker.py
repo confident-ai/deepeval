@@ -2,8 +2,8 @@ import random
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.optimizer.policies import (
+from bencheval.errors import BenchEvalError
+from bencheval.optimizer.policies import (
     TieBreaker,
     pick_best_with_ties,
 )
@@ -30,13 +30,13 @@ def test_pick_best_with_ties_single_candidate():
 
 def test_pick_best_with_ties_raises_on_empty_totals():
     """
-    When there are no candidates, DeepEvalError should be raised.
+    When there are no candidates, BenchEvalError should be raised.
     """
     totals = {}
     parents_by_id = {}
     rng = random.Random(123)
 
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         pick_best_with_ties(
             totals,
             parents_by_id,

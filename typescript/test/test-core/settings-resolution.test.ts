@@ -27,7 +27,7 @@ const TOUCHED = [
   "OPENAI_COST_PER_OUTPUT_TOKEN",
   "ANTHROPIC_COST_PER_INPUT_TOKEN",
   "TEMPERATURE",
-  "DEEPEVAL_FILE_SYSTEM",
+  "BENCHEVAL_FILE_SYSTEM",
 ];
 
 describe("per-provider cost environment variables", () => {
@@ -156,16 +156,16 @@ describe("boolean parsing", () => {
 
   it("parses booleans the same way through the schema", () => {
     const parsed = settingsSchema.parse({
-      DEEPEVAL_VERBOSE_MODE: "yes",
+      BENCHEVAL_VERBOSE_MODE: "yes",
       CONFIDENT_TRACE_FLUSH: "0",
     });
-    expect(parsed.DEEPEVAL_VERBOSE_MODE).toBe(true);
+    expect(parsed.BENCHEVAL_VERBOSE_MODE).toBe(true);
     expect(parsed.CONFIDENT_TRACE_FLUSH).toBe(false);
   });
 
   it("rejects an unrecognized boolean so the caller can warn and drop it", () => {
     expect(
-      settingsSchema.safeParse({ DEEPEVAL_VERBOSE_MODE: "2" }).success,
+      settingsSchema.safeParse({ BENCHEVAL_VERBOSE_MODE: "2" }).success,
     ).toBe(false);
   });
 
@@ -176,9 +176,9 @@ describe("boolean parsing", () => {
 
 describe("flags renamed to match Python", () => {
   const names = [
-    "IGNORE_DEEPEVAL_ERRORS",
-    "SKIP_DEEPEVAL_MISSING_PARAMS",
-    "ENABLE_DEEPEVAL_CACHE",
+    "IGNORE_BENCHEVAL_ERRORS",
+    "SKIP_BENCHEVAL_MISSING_PARAMS",
+    "ENABLE_BENCHEVAL_CACHE",
   ] as const;
   const readers = [
     shouldIgnoreErrors,
@@ -211,9 +211,9 @@ describe("flags renamed to match Python", () => {
   );
 
   it("no longer answers to the old TypeScript-only names", () => {
-    process.env.DEEPEVAL_IGNORE_ERRORS = "1";
+    process.env.BENCHEVAL_IGNORE_ERRORS = "1";
     expect(shouldIgnoreErrors()).toBe(false);
-    delete process.env.DEEPEVAL_IGNORE_ERRORS;
+    delete process.env.BENCHEVAL_IGNORE_ERRORS;
   });
 });
 
@@ -260,11 +260,11 @@ describe("Confident AI base URL", () => {
   });
 });
 
-describe("DEEPEVAL_FILE_SYSTEM", () => {
-  const original = process.env.DEEPEVAL_FILE_SYSTEM;
+describe("BENCHEVAL_FILE_SYSTEM", () => {
+  const original = process.env.BENCHEVAL_FILE_SYSTEM;
   afterEach(() => {
-    if (original === undefined) delete process.env.DEEPEVAL_FILE_SYSTEM;
-    else process.env.DEEPEVAL_FILE_SYSTEM = original;
+    if (original === undefined) delete process.env.BENCHEVAL_FILE_SYSTEM;
+    else process.env.BENCHEVAL_FILE_SYSTEM = original;
   });
 
   it("accepts the same aliases Python does", () => {
@@ -275,18 +275,18 @@ describe("DEEPEVAL_FILE_SYSTEM", () => {
   });
 
   it("is off unless set", () => {
-    delete process.env.DEEPEVAL_FILE_SYSTEM;
+    delete process.env.BENCHEVAL_FILE_SYSTEM;
     expect(isReadOnlyFileSystem()).toBe(false);
-    process.env.DEEPEVAL_FILE_SYSTEM = "RO";
+    process.env.BENCHEVAL_FILE_SYSTEM = "RO";
     expect(isReadOnlyFileSystem()).toBe(true);
   });
 
   it("rejects a value that is not a read-only alias", () => {
     expect(
-      settingsSchema.safeParse({ DEEPEVAL_FILE_SYSTEM: "WRITABLE" }).success,
+      settingsSchema.safeParse({ BENCHEVAL_FILE_SYSTEM: "WRITABLE" }).success,
     ).toBe(false);
     expect(
-      settingsSchema.parse({ DEEPEVAL_FILE_SYSTEM: "ro" }).DEEPEVAL_FILE_SYSTEM,
+      settingsSchema.parse({ BENCHEVAL_FILE_SYSTEM: "ro" }).BENCHEVAL_FILE_SYSTEM,
     ).toBe("READ_ONLY");
   });
 });

@@ -26,8 +26,8 @@ import {
 import { resolveDbPath, resolveIncludeRowJson } from "@/sqlite-store/store";
 import {
   MODE_EXPERIMENTAL,
-  resolveDeepEvalMode,
-  type DeepEvalMode,
+  resolveBenchEvalMode,
+  type BenchEvalMode,
 } from "@/config/mode";
 import {
   EvalMode,
@@ -47,12 +47,12 @@ const RELEVANT_MARKERS = [
   "_BASE_URL",
   "_ENDPOINT",
   "TEMPERATURE",
-  "DEEPEVAL_DEFAULT_SAVE",
-  "DEEPEVAL_RESULTS_FOLDER",
-  "DEEPEVAL_LOCAL_STORE",
-  "DEEPEVAL_SQLITE_INCLUDE_ROW_JSON",
-  "DEEPEVAL_MODE",
-  "DEEPEVAL_EVAL_MODE",
+  "BENCHEVAL_DEFAULT_SAVE",
+  "BENCHEVAL_RESULTS_FOLDER",
+  "BENCHEVAL_LOCAL_STORE",
+  "BENCHEVAL_SQLITE_INCLUDE_ROW_JSON",
+  "BENCHEVAL_MODE",
+  "BENCHEVAL_EVAL_MODE",
   "TYPESAFE_",
 ];
 
@@ -89,7 +89,7 @@ function resolveActiveProvider(): {
 }
 
 interface DiagnoseReport {
-  deepeval: { version: string; node: string; platform: string };
+  bencheval: { version: string; node: string; platform: string };
   confident: {
     loggedIn: boolean;
     apiKey: string;
@@ -107,7 +107,7 @@ interface DiagnoseReport {
     includeRowJson?: boolean;
     error?: string;
   };
-  mode: { mode: DeepEvalMode; modeSource: string };
+  mode: { mode: BenchEvalMode; modeSource: string };
   evalMode: {
     mode: EvalModeName;
     modeSource: string;
@@ -127,20 +127,20 @@ interface DiagnoseReport {
 function localStorageSection(
   settings: Record<string, unknown>,
 ): DiagnoseReport["localStorage"] {
-  const configured = settings.DEEPEVAL_LOCAL_STORE as string | undefined;
+  const configured = settings.BENCHEVAL_LOCAL_STORE as string | undefined;
   const backend = normalizeLocalStoreMode(configured ?? "") ?? LOCAL_STORE_JSON;
   const backendSource =
     configured === undefined || configured === ""
       ? "built-in default"
-      : getSettingSource("DEEPEVAL_LOCAL_STORE");
+      : getSettingSource("BENCHEVAL_LOCAL_STORE");
   const resultsFolder =
-    (settings.DEEPEVAL_RESULTS_FOLDER as string | undefined)?.trim() || null;
+    (settings.BENCHEVAL_RESULTS_FOLDER as string | undefined)?.trim() || null;
   const base = {
     backend,
     backendSource,
     resultsFolder,
     resultsFolderSource: resultsFolder
-      ? getSettingSource("DEEPEVAL_RESULTS_FOLDER")
+      ? getSettingSource("BENCHEVAL_RESULTS_FOLDER")
       : null,
   };
   if (backend === LOCAL_STORE_SQLITE) {
@@ -163,13 +163,13 @@ function localStorageSection(
 function modeSection(
   settings: Record<string, unknown>,
 ): DiagnoseReport["mode"] {
-  const configured = settings.DEEPEVAL_MODE as string | undefined;
+  const configured = settings.BENCHEVAL_MODE as string | undefined;
   return {
-    mode: resolveDeepEvalMode(),
+    mode: resolveBenchEvalMode(),
     modeSource:
       configured === undefined || configured === ""
         ? "built-in default"
-        : getSettingSource("DEEPEVAL_MODE"),
+        : getSettingSource("BENCHEVAL_MODE"),
   };
 }
 
@@ -177,14 +177,14 @@ function modeSection(
 function evalModeSection(
   settings: Record<string, unknown>,
 ): DiagnoseReport["evalMode"] {
-  const configured = settings.DEEPEVAL_EVAL_MODE as string | undefined;
+  const configured = settings.BENCHEVAL_EVAL_MODE as string | undefined;
   const apiKey = (settings.TYPESAFE_API_KEY as string | undefined) ?? "";
   return {
     mode: resolveEvalMode(),
     modeSource:
       configured === undefined || configured === ""
         ? "built-in default"
-        : getSettingSource("DEEPEVAL_EVAL_MODE"),
+        : getSettingSource("BENCHEVAL_EVAL_MODE"),
     systemOneModel:
       (settings.TYPESAFE_MODEL_NAME as string | undefined) ||
       DEFAULT_TYPESAFE_MODEL,
@@ -204,7 +204,7 @@ function buildReport(): DiagnoseReport {
   });
 
   return {
-    deepeval: {
+    bencheval: {
       version: getVersion(),
       node: process.version,
       platform: `${os.type()} ${os.release()} (${os.arch()})`,
@@ -248,10 +248,10 @@ function printReport(report: DiagnoseReport): void {
   const BOLD = "\x1b[1m";
   const RESET = "\x1b[0m";
 
-  console.log(`\n${BOLD}DeepEval${RESET}`);
-  console.log(`  version    ${report.deepeval.version}`);
-  console.log(`  node       ${report.deepeval.node}`);
-  console.log(`  platform   ${report.deepeval.platform}`);
+  console.log(`\n${BOLD}BenchEval${RESET}`);
+  console.log(`  version    ${report.bencheval.version}`);
+  console.log(`  node       ${report.bencheval.node}`);
+  console.log(`  platform   ${report.bencheval.platform}`);
 
   console.log(`\n${BOLD}Confident AI${RESET}`);
   console.log(`  logged in  ${report.confident.loggedIn ? "yes" : "no"}`);
@@ -286,7 +286,7 @@ function printReport(report: DiagnoseReport): void {
   }
   if (storage.error) console.log(`  ⚠ ${storage.error}`);
   console.log(
-    "  change with `npx deepeval set-local-store <json|sqlite> --save=dotenv`",
+    "  change with `npx bencheval set-local-store <json|sqlite> --save=dotenv`",
   );
 
   console.log(`\n${BOLD}Mode${RESET}`);
@@ -294,8 +294,8 @@ function printReport(report: DiagnoseReport): void {
   console.log(
     report.mode.mode === MODE_EXPERIMENTAL
       ? "  ⚠ experimental features may change or break between releases; " +
-          "opt out with `npx deepeval set-mode stable --save=dotenv`"
-      : "  change with `npx deepeval set-mode <stable|experimental> --save=dotenv`",
+          "opt out with `npx bencheval set-mode stable --save=dotenv`"
+      : "  change with `npx bencheval set-mode <stable|experimental> --save=dotenv`",
   );
 
   const evalMode = report.evalMode;
@@ -309,12 +309,12 @@ function printReport(report: DiagnoseReport): void {
     if (!evalMode.typesafeApiKeySet) {
       console.log(
         "  ⚠ TYPESAFE_API_KEY is not set; metrics will fail until you run " +
-          "`npx deepeval set-typesafe --prompt-api-key`",
+          "`npx bencheval set-typesafe --prompt-api-key`",
       );
     }
   }
   console.log(
-    `  change with \`npx deepeval set-eval-mode <${EvalMode.LLM}|${EvalMode.HYBRID}|${EvalMode.SYSTEM_ONE}> --save=dotenv\``,
+    `  change with \`npx bencheval set-eval-mode <${EvalMode.LLM}|${EvalMode.HYBRID}|${EvalMode.SYSTEM_ONE}> --save=dotenv\``,
   );
 
   console.log(`\n${BOLD}Configuration sources${RESET}`);
@@ -338,7 +338,7 @@ function printReport(report: DiagnoseReport): void {
       "Configured settings",
     );
   } else {
-    console.log("\nNo DeepEval settings are configured.\n");
+    console.log("\nNo BenchEval settings are configured.\n");
   }
 }
 
@@ -346,7 +346,7 @@ export function registerDiagnoseCommand(program: Command): void {
   program
     .command("diagnose")
     .description(
-      "Report the effective DeepEval configuration: evaluation model, where " +
+      "Report the effective BenchEval configuration: evaluation model, where " +
         "each setting came from, and Confident AI login status.",
     )
     .option("--json", "Output the report as JSON (secrets are masked).")

@@ -2,19 +2,19 @@ import httpx
 import openai
 import pytest
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     ReviewConfig,
     Classifier,
     EvidenceConfig,
     Label,
     LabelDiscoveryConfig,
 )
-from deepeval.classifiers.classifier.schema import EvidenceItem
-from deepeval.classifiers.classifier.steps.evidence import (
+from bencheval.classifiers.classifier.schema import EvidenceItem
+from bencheval.classifiers.classifier.steps.evidence import (
     blames_truncation_marker,
 )
-from deepeval.classifiers.utils import _is_absence_label
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.classifiers.utils import _is_absence_label
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
 from tests.test_classifiers.fakes import ReplyModel, WordEmbedding
 
 CASE = LLMTestCase(input="How much is Pro?", actual_output="Pro is $20.")

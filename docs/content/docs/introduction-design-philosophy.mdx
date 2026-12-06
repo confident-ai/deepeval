@@ -10,7 +10,7 @@ import ClaudeCodeTerminal from "@site/src/sections/home/ClaudeCodeTerminal";
 import TraceLoopConnector from "@site/src/sections/home/TraceLoopConnector";
 import VibeCodingLoop from "@site/src/sections/home/VibeCodingLoop";
 
-DeepEval was designed around around a simple idea: evaluation should fit the way your team actually iterates.
+BenchEval was designed around around a simple idea: evaluation should fit the way your team actually iterates.
 
 <Cards>
   <Card
@@ -37,7 +37,7 @@ DeepEval was designed around around a simple idea: evaluation should fit the way
 
 ## Modular By Design
 
-DeepEval gives you the building blocks to assemble your own eval pipeline:
+BenchEval gives you the building blocks to assemble your own eval pipeline:
 
 - [Test cases](/docs/evaluation-test-cases): structure the inputs, outputs,
   expected behavior, context, tools, and metadata you want to evaluate.
@@ -50,15 +50,15 @@ DeepEval gives you the building blocks to assemble your own eval pipeline:
 - [Synthetic data generation](/docs/synthetic-data-generation-introduction): generate test data when
   you do not have enough examples yet.
 
-You can use them together through DeepEval's built-in workflows, or compose them
+You can use them together through BenchEval's built-in workflows, or compose them
 yourself when your system needs something more specific. The framework is opinionated enough to make evals repeatable, but it does not
 force you into one rigid pipeline.
 
 ## No More Vibe Coding AI
 
-For vibe coders building AI, DeepEval is the validation layer in your iteration loop.
+For vibe coders building AI, BenchEval is the validation layer in your iteration loop.
 
-Instead of asking Claude Code, Codex, etc. to change your agent runtime from LangChain to Pydantic AI, or switch a model and modify a prompt, DeepEval gives you qualitative results required so coding agents can automate the iteration loop on auto-pilot.
+Instead of asking Claude Code, Codex, etc. to change your agent runtime from LangChain to Pydantic AI, or switch a model and modify a prompt, BenchEval gives you qualitative results required so coding agents can automate the iteration loop on auto-pilot.
 
 <VibeCodingLoop />
 
@@ -85,7 +85,7 @@ Have your coding agent drive this loop instead. **[Learn how →](/docs/vibe-cod
 
 ## Flexible Evaluation Models
 
-DeepEval is designed around two complementary models. Both can produce
+BenchEval is designed around two complementary models. Both can produce
 end-to-end evals, and both can support component-level evals when you need more
 granularity.
 
@@ -107,16 +107,16 @@ The goal is not to choose one forever. Start with test cases when you need a
 simple quality gate. Add traces when you need to understand how your application
 arrived at the result.
 
-<ImageDisplayer id="screenshots/deepeval/inspect-trace-tree" />
+<ImageDisplayer id="screenshots/bencheval/inspect-trace-tree" />
 
 :::info
 Already using another observability tool? Visit [Comparisons](/docs/introduction-comparisons)
-to understand the pros and cons of using DeepEval for trace-based evals.
+to understand the pros and cons of using BenchEval for trace-based evals.
 :::
 
 ## Pytest-Native
 
-DeepEval has first-class Pytest integration. You can write evals
+BenchEval has first-class Pytest integration. You can write evals
 beside your application code, run them locally, and use pass/fail results in
 CI/CD. Evals can start as quick experiments, then become regression tests that
 protect future changes.
@@ -129,7 +129,7 @@ agent.
 ## Voice-Native Evals
 
 A voice agent is a live call, not a text chatbot with a microphone attached, so
-DeepEval evaluates it voice-natively. Metrics read the audio on each turn of a
+BenchEval evaluates it voice-natively. Metrics read the audio on each turn of a
 conversation to score how your agent sounded and when it spoke, alongside the
 multi-turn metrics that judge what was said. Simulated callers speak to your
 deployed agent through connectors like Vapi, LiveKit, and Pipecat, and the calls
@@ -159,7 +159,7 @@ goldens for your next eval.
 
 ## Opinionated Primitives, Simple API
 
-AI is fast-moving, so evals need stable concepts underneath them. DeepEval keeps
+AI is fast-moving, so evals need stable concepts underneath them. BenchEval keeps
 the primitives opinionated: test cases describe what happened, metrics describe
 how to score it, and `assert_test()` turns the result into a test.
 

@@ -3,7 +3,7 @@ import base64
 import pytest
 import requests
 
-from deepeval.test_case import Audio
+from bencheval.test_case import Audio
 
 
 class _Response:

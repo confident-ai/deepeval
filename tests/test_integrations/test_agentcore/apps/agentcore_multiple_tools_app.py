@@ -1,7 +1,7 @@
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent, tool
 
-from deepeval.integrations.agentcore import instrument_agentcore
+from bencheval.integrations.agentcore import instrument_agentcore
 
 
 @tool

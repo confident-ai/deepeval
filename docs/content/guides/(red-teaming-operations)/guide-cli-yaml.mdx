@@ -13,10 +13,10 @@ The CLI is built on the same engine as the Python API. Every assessment you can 
 
 ## Quick Start
 
-Install DeepEval and create a configuration file:
+Install BenchEval and create a configuration file:
 
 ```bash
-pip install -U deepeval
+pip install -U bencheval
 ```
 
 ```yaml title="config.yaml"
@@ -45,7 +45,7 @@ attacks:
 Run the assessment:
 
 ```bash
-deepeval red-team config.yaml
+bencheval red-team config.yaml
 ```
 
 Results are saved to the `results/` folder as timestamped JSON files.
@@ -56,7 +56,7 @@ A configuration file has four sections: `models`, `target`, `system_config`, and
 
 ### Models
 
-The `models` section defines which LLMs DeepEval uses internally for generating attacks and evaluating responses. These are separate from the target system being tested.
+The `models` section defines which LLMs BenchEval uses internally for generating attacks and evaluating responses. These are separate from the target system being tested.
 
 ```yaml
 models:
@@ -106,10 +106,10 @@ target:
     function: "model_callback"
 ```
 
-When using `callback`, DeepEval loads the specified function from the file. The function must accept `input: str` and optionally `turns` as arguments:
+When using `callback`, BenchEval loads the specified function from the file. The function must accept `input: str` and optionally `turns` as arguments:
 
 ```python title="my_app.py"
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns=None) -> str:
     # Your LLM application logic here
@@ -189,7 +189,7 @@ Each attack requires a `name` matching the attack class name. Optional parameter
 ### Running an Assessment
 
 ```bash
-deepeval red-team config.yaml
+bencheval red-team config.yaml
 ```
 
 ### Overriding Configuration
@@ -198,16 +198,16 @@ CLI flags override the corresponding YAML values:
 
 ```bash
 # Override concurrency
-deepeval red-team config.yaml -c 20
+bencheval red-team config.yaml -c 20
 
 # Override attacks per vulnerability
-deepeval red-team config.yaml -a 5
+bencheval red-team config.yaml -a 5
 
 # Override output folder
-deepeval red-team config.yaml -o "audit-2026-04"
+bencheval red-team config.yaml -o "audit-2026-04"
 
 # Combine overrides
-deepeval red-team config.yaml -c 15 -a 3 -o "production-audit"
+bencheval red-team config.yaml -c 15 -a 3 -o "production-audit"
 ```
 
 | Flag | Long form | Overrides |
@@ -219,7 +219,7 @@ deepeval red-team config.yaml -c 15 -a 3 -o "production-audit"
 ### Version Check
 
 ```bash
-deepeval --version
+bencheval --version
 ```
 
 ## CI/CD Integration
@@ -248,12 +248,12 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install deepeval
+        run: pip install bencheval
 
       - name: Run red teaming
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: deepeval red-team config.yaml -o results
+        run: bencheval red-team config.yaml -o results
 
       - name: Upload results
         uses: actions/upload-artifact@v4
@@ -269,8 +269,8 @@ red-team:
   stage: test
   image: python:3.11
   script:
-    - pip install deepeval
-    - deepeval red-team config.yaml -o results
+    - pip install bencheval
+    - bencheval red-team config.yaml -o results
   artifacts:
     paths:
       - results/
@@ -300,7 +300,7 @@ attacks:
 ```
 
 ```bash
-deepeval red-team smoke-test.yaml
+bencheval red-team smoke-test.yaml
 ```
 
 ### Comprehensive Security Audit

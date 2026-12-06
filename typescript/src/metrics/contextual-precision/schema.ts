@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/contextual_precision/schema.py.
+// Mirrors bencheval/metrics/contextual_precision/schema.py.
 
 export const ContextualPrecisionVerdictSchema = z.object({
   verdict: z.string(),

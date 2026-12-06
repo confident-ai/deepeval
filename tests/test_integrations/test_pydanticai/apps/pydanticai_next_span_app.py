@@ -21,8 +21,8 @@ from typing import Dict, List, Optional
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai import Agent
 
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.tracing import next_agent_span, next_llm_span
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.tracing import next_agent_span, next_llm_span
 
 
 def create_next_span_agent(
@@ -35,7 +35,7 @@ def create_next_span_agent(
     """A plain LLM-only agent. We deliberately do NOT bake
     ``metric_collection`` into settings so the staged LLM-span value
     has no trace-level peer to confuse precedence."""
-    settings = DeepEvalInstrumentationSettings(
+    settings = BenchEvalInstrumentationSettings(
         name=name,
         tags=tags or ["pydanticai", "next-span"],
         metadata=metadata or {"test_type": "next_span"},

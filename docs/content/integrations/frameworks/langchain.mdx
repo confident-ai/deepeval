@@ -9,17 +9,17 @@ languages: [python, typescript]
 
 [LangChain](https://www.langchain.com/) is an open-source framework for building LLM applications with models, prompts, tools, retrievers, and agents (via <Term py="create_agent" ts="createAgent"/>).
 
-The `deepeval` integration traces LangChain runs through a <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> that you pass into LangChain's `config`. Every agent run, model call, tool call, and retriever call becomes a span you can inspect, without rewriting your LangChain app.
+The `bencheval` integration traces LangChain runs through a <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> that you pass into LangChain's `config`. Every agent run, model call, tool call, and retriever call becomes a span you can inspect, without rewriting your LangChain app.
 
 <Switch>
 
 <Case id="python">
 
 <AgentTraceTerminal
-  title="langchain_agent · deepeval"
+  title="langchain_agent · bencheval"
   ariaLabel="Example LangChain agent trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_langchain_agent.py" },
+    { kind: "cmd", name: "bencheval test run test_langchain_agent.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_langchain_agent" },
     { kind: "blank", prefix: "│" },
@@ -70,10 +70,10 @@ The `deepeval` integration traces LangChain runs through a <Term py="CallbackHan
 <Case id="typescript">
 
 <AgentTraceTerminal
-  title="langchain_agent · deepeval"
+  title="langchain_agent · bencheval"
   ariaLabel="Example LangChain agent trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "npx deepeval test run langchain-agent.test.ts" },
+    { kind: "cmd", name: "npx bencheval test run langchain-agent.test.ts" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "langchain_agent" },
     { kind: "blank", prefix: "│" },
@@ -123,11 +123,11 @@ The `deepeval` integration traces LangChain runs through a <Term py="CallbackHan
 
 </Switch>
 
-`deepeval`'s LangChain integration enables you to:
+`bencheval`'s LangChain integration enables you to:
 
-- **Trace any LangChain run** — pass a <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> through LangChain's callbacks config per call.
+- **Trace any LangChain run** — pass a <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> through LangChain's callbacks config per call.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** — score the sequence across all applicable agent, LLM, tool, and retriever spans.
-- **Evaluate traces or individual components** with `deepeval` metrics.
+- **Evaluate traces or individual components** with `bencheval` metrics.
 - **Run evals from scripts or CI/CD** — same callback, different surfaces.
 - **Customize trace and span data** through callback kwargs and <Term py="next_*_span" ts="next*Span"/> staging.
 
@@ -139,7 +139,7 @@ The `deepeval` integration traces LangChain runs through a <Term py="CallbackHan
 Historical version mappings are not available. The pair below is the exact version tested in CI.
 :::
 
-| LangChain package | Compatible `deepeval` versions |
+| LangChain package | Compatible `bencheval` versions |
 | --- | --- |
 | `@langchain/core==1.1.31` | `0.9.11` |
 
@@ -158,7 +158,7 @@ Historical version mappings are not available. The pair below is the exact versi
 <Case id="python">
 
 ```bash
-pip install -U deepeval langchain langchain-openai
+pip install -U bencheval langchain langchain-openai
 ```
 
 LangChain is instrumented per-call: you decide which runs are traced by passing `CallbackHandler(...)` into LangChain's runtime config.
@@ -168,10 +168,10 @@ LangChain is instrumented per-call: you decide which runs are traced by passing 
 <Case id="typescript">
 
 ```bash
-npm install -D deepeval langchain @langchain/core @langchain/openai
+npm install -D bencheval langchain @langchain/core @langchain/openai
 ```
 
-LangChain is instrumented per-call: you decide which runs are traced by passing `new DeepEvalCallbackHandler({})` into LangChain's runtime config.
+LangChain is instrumented per-call: you decide which runs are traced by passing `new BenchEvalCallbackHandler({})` into LangChain's runtime config.
 
 </Case>
 
@@ -183,7 +183,7 @@ LangChain is instrumented per-call: you decide which runs are traced by passing 
 
 ### Instrument and evaluate
 
-Create a <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> and pass it to the agent's `invoke` method.
+Create a <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> and pass it to the agent's `invoke` method.
 
 <Switch>
 
@@ -191,9 +191,9 @@ Create a <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> and pass it t
 
 ```python title="langchain_agent.py" showLineNumbers
 from langchain.agents import create_agent
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 def multiply(a: int, b: int) -> int:
     """Multiply two numbers."""
@@ -225,9 +225,9 @@ import { createAgent } from "langchain";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 
-import { DeepEvalCallbackHandler } from "deepeval/integrations/langchain";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 
 const multiply = tool(
   ({ a, b }) => a * b,
@@ -244,7 +244,7 @@ const agent = createAgent({
   systemPrompt: "Be concise.",
 });
 
-const handler = new DeepEvalCallbackHandler({});
+const handler = new BenchEvalCallbackHandler({});
 
 const ask = (input: string) =>
   agent.invoke(
@@ -269,7 +269,7 @@ for await (const golden of dataset.evalsIterator({
 
 </Switch>
 
-Done ✅. You've run your first eval with full traceability into LangChain via `deepeval`.
+Done ✅. You've run your first eval with full traceability into LangChain via `bencheval`.
 
 </Step>
 
@@ -277,7 +277,7 @@ Done ✅. You've run your first eval with full traceability into LangChain via `
 
 ## What gets traced
 
-Each LangChain call that receives a <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> produces a **trace** — the end-to-end unit your user observes. Inside that trace are **component spans** for each callback LangChain emits:
+Each LangChain call that receives a <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> produces a **trace** — the end-to-end unit your user observes. Inside that trace are **component spans** for each callback LangChain emits:
 
 - **Agent span** — the top-level <Term py="create_agent" ts="createAgent"/> / runnable `invoke(...)` call (the root of the tree).
 - **LLM spans** — chat model and completion calls.
@@ -321,15 +321,15 @@ There are two surfaces for running evals against a LangChain app. Pick by where 
 
 <Case id="python">
 
-Use the `deepeval` `pytest` integration. Each parametrized test invocation becomes one LangChain run; failing metrics fail the test, which fails the build.
+Use the `bencheval` `pytest` integration. Each parametrized test invocation becomes one LangChain run; failing metrics fail the test, which fails the build.
 
 ```python title="test_langchain_agent.py" showLineNumbers
 import pytest
 from langchain.agents import create_agent
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
-from deepeval import assert_test
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+from bencheval import assert_test
 
 def multiply(a: int, b: int) -> int:
     """Multiply two numbers."""
@@ -353,7 +353,7 @@ def test_langchain_agent(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_langchain_agent.py
+bencheval test run test_langchain_agent.py
 ```
 
 </Case>
@@ -364,10 +364,10 @@ Use the `toPass()` matcher. The golden is the subject; `task` produces the trace
 
 ```typescript title="langchain-agent.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 import { ask } from "./langchain-agent";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -389,7 +389,7 @@ it.each(dataset.goldens as Golden[])(
 Run it with:
 
 ```bash
-npx deepeval test run langchain-agent.test.ts
+npx bencheval test run langchain-agent.test.ts
 ```
 
 </Case>
@@ -451,9 +451,9 @@ Pass trajectory metrics to <Term py="evals_iterator" ts="evalsIterator"/> so eac
 <Case id="python">
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
 ...
 
 dataset = EvaluationDataset(goldens=[Golden(input="What is 8 multiplied by 6?")])
@@ -471,9 +471,9 @@ for golden in dataset.evals_iterator(metrics=metrics):
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric } from "deepeval/metrics";
-import { DeepEvalCallbackHandler } from "deepeval/integrations/langchain";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric } from "bencheval/metrics";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 ...
 
 const dataset = new EvaluationDataset({
@@ -488,7 +488,7 @@ const metrics = [
 for await (const golden of dataset.evalsIterator({ metrics })) {
   await agent.invoke(
     { messages: [{ role: "user", content: (golden as Golden).input }] },
-    { callbacks: [new DeepEvalCallbackHandler({})] },
+    { callbacks: [new BenchEvalCallbackHandler({})] },
   );
 }
 ```
@@ -505,16 +505,16 @@ Passing metrics to <Term py="evals_iterator" ts="evalsIterator"/> evaluates the 
 
 ### Agent spans
 
-Wrap the invocation in <Term py="next_agent_span" ts="nextAgentSpan"/>. The <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> drains the staged metric onto the **root agent span** opened by `invoke(...)` — useful when you want a span-level score on the agent itself rather than the whole trace.
+Wrap the invocation in <Term py="next_agent_span" ts="nextAgentSpan"/>. The <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> drains the staged metric onto the **root agent span** opened by `invoke(...)` — useful when you want a span-level score on the agent itself rather than the whole trace.
 
 <Switch>
 
 <Case id="python">
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.tracing import next_agent_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
 ...
 
 for golden in dataset.evals_iterator():
@@ -530,8 +530,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -547,7 +547,7 @@ for await (const golden of dataset.evalsIterator()) {
 
 ### LLM calls
 
-Wrap the invocation in <Term py="next_llm_span" ts="nextLlmSpan"/>. The <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> drains the staged metric onto the **first LLM span** it opens inside the block; later LLM calls in the same run get nothing.
+Wrap the invocation in <Term py="next_llm_span" ts="nextLlmSpan"/>. The <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> drains the staged metric onto the **first LLM span** it opens inside the block; later LLM calls in the same run get nothing.
 
 <Switch>
 
@@ -555,9 +555,9 @@ Wrap the invocation in <Term py="next_llm_span" ts="nextLlmSpan"/>. The <Term py
 
 ```python title="langchain_agent.py" showLineNumbers
 from langchain.agents import create_agent
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_llm_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
 ...
 
 agent = create_agent(model="openai:gpt-4o-mini", tools=[multiply], system_prompt="Be concise.")
@@ -575,8 +575,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -603,9 +603,9 @@ Wrap the invocation in <Term py="next_retriever_span" ts="nextRetrieverSpan"/> t
 <Case id="python">
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import ContextualRelevancyMetric
-from deepeval.tracing import next_retriever_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import ContextualRelevancyMetric
+from bencheval.tracing import next_retriever_span
 ...
 
 for golden in dataset.evals_iterator():
@@ -621,8 +621,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { ContextualRelevancyMetric } from "deepeval/metrics";
-import { nextRetrieverSpan } from "deepeval/tracing";
+import { ContextualRelevancyMetric } from "bencheval/metrics";
+import { nextRetrieverSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -644,12 +644,12 @@ For deterministic tool calls, use tool spans for traceability, inputs, outputs, 
 
 <Case id="python">
 
-Use `deepeval`'s patched `tool` decorator when you want to attach metrics from the tool definition:
+Use `bencheval`'s patched `tool` decorator when you want to attach metrics from the tool definition:
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.integrations.langchain import tool
-from deepeval.metrics import GEval
-from deepeval.test_case import SingleTurnParams
+from bencheval.integrations.langchain import tool
+from bencheval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
 
 @tool(metrics=[GEval(
     name="Correct Product",
@@ -668,7 +668,7 @@ def multiply(a: int, b: int) -> int:
 Inside a tool body your code **is** the tool span, so reach it with `updateCurrentSpan(...)`:
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { updateCurrentSpan } from "deepeval/tracing";
+import { updateCurrentSpan } from "bencheval/tracing";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 ...
@@ -698,7 +698,7 @@ const multiply = tool(
 
 LangChain is instrumented per-call through callbacks, so customization happens at the callback or span-staging boundary.
 
-- Use <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> kwargs for trace-level defaults like `name`, `tags`, `metadata`, and <Term py="thread_id" ts="threadId"/>.
+- Use <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> kwargs for trace-level defaults like `name`, `tags`, `metadata`, and <Term py="thread_id" ts="threadId"/>.
 - Use <Term py="next_agent_span" ts="nextAgentSpan"/> / <Term py="next_llm_span" ts="nextLlmSpan"/> / <Term py="next_retriever_span" ts="nextRetrieverSpan"/> / <Term py="next_tool_span" ts="nextToolSpan"/> to stage component-level fields onto the next span the callback opens.
 - Use tool bodies (or Python's patched `tool` decorator) for deterministic traceability, inputs, outputs, and metadata.
 
@@ -724,7 +724,7 @@ agent.invoke(
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-const handler = new DeepEvalCallbackHandler({
+const handler = new BenchEvalCallbackHandler({
   name: "math-agent",
   tags: ["langchain", "math"],
   metadata: { team: "support" },
@@ -742,7 +742,7 @@ await agent.invoke(
 
 ## Advanced patterns
 
-The primitives above — <Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> and <Term py="next_*_span" ts="next*Span"/> — compose around one boundary: LangChain owns the callback lifecycle, and your code chooses where to stage component config for the next span the callback opens.
+The primitives above — <Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> and <Term py="next_*_span" ts="next*Span"/> — compose around one boundary: LangChain owns the callback lifecycle, and your code chooses where to stage component config for the next span the callback opens.
 
 ### Score every matching span
 
@@ -753,8 +753,8 @@ Where <Term py="next_*_span" ts="next*Span"/> is one-shot, a scope-wide context 
 <Case id="python">
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.tracing import LlmSpanContext, trace
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import LlmSpanContext, trace
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 with trace(llm_span_context=LlmSpanContext(metrics=[AnswerRelevancyMetric()])):
@@ -769,8 +769,8 @@ with trace(llm_span_context=LlmSpanContext(metrics=[AnswerRelevancyMetric()])):
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { setTracingContext } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
 ...
 
 await setTracingContext(
@@ -796,8 +796,8 @@ Stage a metric on an LLM (or retriever) span, then run CI/CD or scripts without 
 <Case id="python">
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_llm_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
 ...
 
 def run_agent(prompt: str):
@@ -817,7 +817,7 @@ This is how you'd run it:
 
 ```python title="test_langchain_agent.py" showLineNumbers
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -827,7 +827,7 @@ def test_component_metrics(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_langchain_agent.py
+bencheval test run test_langchain_agent.py
 ```
 
 </Tab>
@@ -848,8 +848,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript title="langchain-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 const runAgent = (prompt: string) =>
@@ -865,8 +865,8 @@ This is how you'd run it:
 
 ```typescript title="langchain-agent.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { Golden } from "deepeval/dataset";
-import "deepeval/vitest";
+import { Golden } from "bencheval/dataset";
+import "bencheval/vitest";
 ...
 
 it.each(dataset.goldens as Golden[])(
@@ -880,7 +880,7 @@ it.each(dataset.goldens as Golden[])(
 ```
 
 ```bash
-npx deepeval test run langchain-agent.test.ts
+npx bencheval test run langchain-agent.test.ts
 ```
 
 </Tab>
@@ -908,7 +908,7 @@ for await (const golden of dataset.evalsIterator()) {
 When the LangChain call is part of a larger operation, decorate the outer function with `@observe`. LangChain spans nest under your observed span when the callback runs inside it.
 
 ```python title="langchain_agent.py" showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="respond_to_user")
@@ -924,7 +924,7 @@ def respond_to_user(prompt: str) -> str:
 
 ## API reference
 
-<Term py="CallbackHandler" ts="DeepEvalCallbackHandler"/> accepts the following trace-level kwargs. Each one is a default for runs that use that callback.
+<Term py="CallbackHandler" ts="BenchEvalCallbackHandler"/> accepts the following trace-level kwargs. Each one is a default for runs that use that callback.
 
 | Kwarg | Type | Description |
 | --- | --- | --- |
@@ -948,7 +948,7 @@ For native tracing helpers (<Term py="@observe" ts="observe()"/>, <Term py="upda
           <Term py="next_agent_span" ts="nextAgentSpan" /> /{" "}
           <Term py="next_llm_span" ts="nextLlmSpan" /> (or the retriever / tool
           helpers) around <code>agent.invoke(...)</code>. The{" "}
-          <Term py="CallbackHandler" ts="DeepEvalCallbackHandler" /> drains it
+          <Term py="CallbackHandler" ts="BenchEvalCallbackHandler" /> drains it
           onto the first matching span. It is one-shot per run, so to score
           every step use a scope-wide context (
           <Term py="trace(...)" ts="setTracingContext(...)" />) or trace-level
@@ -967,16 +967,16 @@ For native tracing helpers (<Term py="@observe" ts="observe()"/>, <Term py="upda
               <code>config</code> inside a parametrized <code>pytest</code>{" "}
               test, then call{" "}
               <code>assert_test(golden=golden, metrics=[...])</code> and run{" "}
-              <code>deepeval test run</code>.
+              <code>bencheval test run</code>.
             </Case>
             <Case id="typescript">
               Use{" "}
               <code>
                 expect(golden).toPass([...], {"{ task: (g) => ask(g.input) }"})
               </code>{" "}
-              with a <code>DeepEvalCallbackHandler</code> inside{" "}
+              with a <code>BenchEvalCallbackHandler</code> inside{" "}
               <code>ask</code>, then run{" "}
-              <code>npx deepeval test run</code>.
+              <code>npx bencheval test run</code>.
             </Case>
           </Switch>
         </>
@@ -987,7 +987,7 @@ For native tracing helpers (<Term py="@observe" ts="observe()"/>, <Term py="upda
       answer: (
         <>
           Yes. Keep the{" "}
-          <Term py="CallbackHandler" ts="DeepEvalCallbackHandler" /> in your
+          <Term py="CallbackHandler" ts="BenchEvalCallbackHandler" /> in your
           production calls and set{" "}
           <Term py="thread_id" ts="threadId" /> for grouping.{" "}
           <a href="https://www.confident-ai.com/products/llm-observability">Confident AI</a> flags failing chain and agent

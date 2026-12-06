@@ -2,8 +2,8 @@ import threading
 import asyncio
 import pytest
 
-from deepeval.tracing import observe
-from deepeval.tracing.context import current_span_context
+from bencheval.tracing import observe
+from bencheval.tracing.context import current_span_context
 from tests.test_core.test_tracing.conftest import trace_test
 
 # ── Leaf helpers ──────────────────────────────────────────────────────────

@@ -44,23 +44,23 @@ function rawValues(): Record<string, string> {
 }
 
 /**
- * Fold the deprecated `DEEPEVAL_TELEMETRY_ENABLED` into the opt-out flag, as
+ * Fold the deprecated `BENCHEVAL_TELEMETRY_ENABLED` into the opt-out flag, as
  * Python's `_apply_telemetry_enabled_alias` does: any OFF signal wins.
  */
 function applyTelemetryOptOutAlias(settings: Settings): Settings {
-  const optOut = settings.DEEPEVAL_TELEMETRY_OPT_OUT;
-  const legacyEnabled = settings.DEEPEVAL_TELEMETRY_ENABLED;
+  const optOut = settings.BENCHEVAL_TELEMETRY_OPT_OUT;
+  const legacyEnabled = settings.BENCHEVAL_TELEMETRY_ENABLED;
   const offSignal = optOut === true || legacyEnabled === false;
   const onSignal = optOut === false || legacyEnabled === true;
 
-  if (offSignal && onSignal && settings.DEEPEVAL_VERBOSE_MODE) {
+  if (offSignal && onSignal && settings.BENCHEVAL_VERBOSE_MODE) {
     console.warn(
-      `Conflicting telemetry flags: DEEPEVAL_TELEMETRY_OPT_OUT=${optOut}, ` +
-        `DEEPEVAL_TELEMETRY_ENABLED=${legacyEnabled}. Defaulting to off.`,
+      `Conflicting telemetry flags: BENCHEVAL_TELEMETRY_OPT_OUT=${optOut}, ` +
+        `BENCHEVAL_TELEMETRY_ENABLED=${legacyEnabled}. Defaulting to off.`,
     );
   }
 
-  return { ...settings, DEEPEVAL_TELEMETRY_OPT_OUT: offSignal };
+  return { ...settings, BENCHEVAL_TELEMETRY_OPT_OUT: offSignal };
 }
 
 function parseSettings(raw: Record<string, string>): Settings {
@@ -167,12 +167,12 @@ function parseSaveOption(save: string | null | undefined): {
   };
 }
 
-/** An explicit `--save` wins over the `DEEPEVAL_DEFAULT_SAVE` project default. */
+/** An explicit `--save` wins over the `BENCHEVAL_DEFAULT_SAVE` project default. */
 export function resolveSaveTarget(
   save: string | null | undefined,
 ): string | null {
   if (save) return save;
-  const fallback = process.env.DEEPEVAL_DEFAULT_SAVE;
+  const fallback = process.env.BENCHEVAL_DEFAULT_SAVE;
   return fallback && fallback.trim() ? fallback.trim() : null;
 }
 

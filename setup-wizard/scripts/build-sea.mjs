@@ -6,11 +6,11 @@ const outputFlag = process.argv.indexOf("--output");
 const outputName =
   outputFlag >= 0 && process.argv[outputFlag + 1]
     ? basename(process.argv[outputFlag + 1])
-    : "deepeval-setup";
+    : "bencheval-setup";
 const root = resolve(import.meta.dirname, "..");
 const outputDirectory = resolve(root, "release");
 const output = resolve(outputDirectory, outputName);
-const blob = resolve(root, "dist/deepeval-setup.blob");
+const blob = resolve(root, "dist/bencheval-setup.blob");
 const postject = resolve(
   root,
   "node_modules/.bin",

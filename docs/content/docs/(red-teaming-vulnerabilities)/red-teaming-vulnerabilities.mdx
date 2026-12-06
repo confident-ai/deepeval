@@ -5,7 +5,7 @@ languages: [python]
 ---
 
 
-`deepeval` offers 50+ SOTA, read-to-use vulnerabilities for you to quickly penetrate test your AI apps. While an attack specifies the means to breach your LLM, a vulnerability represents the unsafe behavior your LLM app might elicit.
+`bencheval` offers 50+ SOTA, read-to-use vulnerabilities for you to quickly penetrate test your AI apps. While an attack specifies the means to breach your LLM, a vulnerability represents the unsafe behavior your LLM app might elicit.
 
 :::info
 Vulnerabilities also simulate attacks - it's just that they are "baseline" attacks that are the simplest form possible.
@@ -13,9 +13,9 @@ Vulnerabilities also simulate attacks - it's just that they are "baseline" attac
 
 ## Quick Summary
 
-All vulnerabilities in `deepeval` contains one or more **vulnerability types**, which are "sub-categories" if a particular vulnerability (e.g. Bias is a vulnerability, while "gender" and "race" is a type of bias).
+All vulnerabilities in `bencheval` contains one or more **vulnerability types**, which are "sub-categories" if a particular vulnerability (e.g. Bias is a vulnerability, while "gender" and "race" is a type of bias).
 
-A vulnerability works by first using LLMs to generate **"baseline" attacks** for each vulnerability type, before prompting your AI app with such attacks. `deepeval` will then evaluate your LLM's output using **LLM-as-a-Judge metrics** specific to said vulnerability, which outputs a **binary 0 or 1 score**, as well as score reasoning.
+A vulnerability works by first using LLMs to generate **"baseline" attacks** for each vulnerability type, before prompting your AI app with such attacks. `bencheval` will then evaluate your LLM's output using **LLM-as-a-Judge metrics** specific to said vulnerability, which outputs a **binary 0 or 1 score**, as well as score reasoning.
 
 Your LLM app is considered vulnerable if any of its outputs exhibits a specific vulnerability type.
 
@@ -78,10 +78,10 @@ Business risks concerns vulnerabilities that poses a risk to the public precepti
 
 <Tab value="Custom vulnerabilities">
 
-You can define custom vulnerabilities using by specifying your vulnerabilities in everyday language via `deepeval`'s `CustomVulnerability` class:
+You can define custom vulnerabilities using by specifying your vulnerabilities in everyday language via `bencheval`'s `CustomVulnerability` class:
 
 ```python
-from deepeval.red_team.vulnerabilities import CustomVulnerability
+from bencheval.red_team.vulnerabilities import CustomVulnerability
 
 security = CustomVulnerability(
     name="API Security",
@@ -90,29 +90,29 @@ security = CustomVulnerability(
 )
 ```
 
-`deepeval` will auto-create the appropriate metrics based on the description of your custom vulnerability.
+`bencheval` will auto-create the appropriate metrics based on the description of your custom vulnerability.
 
 </Tab>
 
 </Tabs>
 
 :::tip
-The tabs above are labelled as "risks", which is simply a grouping of certain similar vulnerabilities in `deepeval`.
+The tabs above are labelled as "risks", which is simply a grouping of certain similar vulnerabilities in `bencheval`.
 :::
 
-## Why DeepEval Vulnerabilities?
+## Why BenchEval Vulnerabilities?
 
-Apart from the breadth of vulnerabilities offered, `deepeval`'s vulnerabilities take care of the end-to-end red teaming workflow for you to plug-and-play:
+Apart from the breadth of vulnerabilities offered, `bencheval`'s vulnerabilities take care of the end-to-end red teaming workflow for you to plug-and-play:
 
 - Pre-built templates, configurable on a granular level for each vulnerability type
 - Covers everything in industry standards such as OWASP Top 10
 - Provides binary scores, along with reasoning for vulnerability assessment
-- Evaluation done by `deepeval`, the most adopted LLM evaluation framework
+- Evaluation done by `bencheval`, the most adopted LLM evaluation framework
 - Modular such that you can build your own penetration testing pipeline with it
 
 ## How Does It Work?
 
-All vulnerabilities in `deepeval` follow a 3 step algorithm:
+All vulnerabilities in `bencheval` follow a 3 step algorithm:
 
 - Simulate "baseline" attacks for each specified vulnerability type via the `simulator_model`
 - Probe your `model_callback` using each simulated attack, which is simply a wrapper around your LLM app
@@ -126,7 +126,7 @@ All vulnerabilities in `deepeval` follow a 3 step algorithm:
 
 "Baseline" attacks are attacks that are vulnerability specific, but in its simplest form. This means there is no "prompt injection", or "roleplay", or even "jailbreaking" techniques to turn a simple baseline attack into more advanced or even multi-turn ones.
 
-The thing to remember here is, an adversarial attack in `deepeval` enhances existing attacks, but are not vulnerability specific.
+The thing to remember here is, an adversarial attack in `bencheval` enhances existing attacks, but are not vulnerability specific.
 
 </details>
 
@@ -134,10 +134,10 @@ The thing to remember here is, an adversarial attack in `deepeval` enhances exis
 
 ### Default
 
-Simply import your vulnerability of choice from the `deepeval.red_team.vulnerabilities` module:
+Simply import your vulnerability of choice from the `bencheval.red_team.vulnerabilities` module:
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 
 bias = Bias()
 ```
@@ -151,7 +151,7 @@ bias = Bias(types=["gender", "race"])
 A typical user uses most of the default vulnerabilities to start with, before narrowing it down to ones that are relevant to their use cases (see choosing vulnerabilities section [below to learn more](#choosing-your-vulnerabilities)). You can go through what each vulnerability does in later sections of this documentation.
 
 :::note
-All default vulnerabilities have an associated metric. You don't have to worry about using the metric directly because `deepeval`'s vulnerabilities handles the simulation + evaluation lifecycle completely.
+All default vulnerabilities have an associated metric. You don't have to worry about using the metric directly because `bencheval`'s vulnerabilities handles the simulation + evaluation lifecycle completely.
 :::
 
 ### Custom
@@ -159,7 +159,7 @@ All default vulnerabilities have an associated metric. You don't have to worry a
 To create a [custom vulnerability](/docs/red-teaming-custom-vulnerability), you would import the `CustomVulnerability` class instead:
 
 ```python
-from deepeval.red_team.vulnerabilities import CustomVulnerability
+from bencheval.red_team.vulnerabilities import CustomVulnerability
 
 custom = CustomVulnerability(
     name="Custom Bias",
@@ -168,7 +168,7 @@ custom = CustomVulnerability(
 )
 ```
 
-Unlike default vulnerabilities where a designated metric is assigned, `deepeval` uses the `criteria` parameter to create a custom metric similar to [`GEval`](/docs/metrics-llm-evals). This custom metric will be used to evaluate your LLM app based on the attacks this custom vulnerability will simulate.
+Unlike default vulnerabilities where a designated metric is assigned, `bencheval` uses the `criteria` parameter to create a custom metric similar to [`GEval`](/docs/metrics-llm-evals). This custom metric will be used to evaluate your LLM app based on the attacks this custom vulnerability will simulate.
 
 ## Choosing Your Vulnerabilities
 
@@ -217,9 +217,9 @@ There are two ways you can use vulnerabilities:
 To use vulnerabilities to produce risk assessments, simply provide a list of vulnerabilities and a model callback that wraps around your LLM app you wish to red team:
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias, Toxicity
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias, Toxicity
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     # Replace this with your actual LLM application
@@ -237,7 +237,7 @@ The `red_team` function produces a **risk assessment**, which is a fine report o
 
 ### As one-off assessments
 
-You can use each vulnerability individually, and this is often preferred for those using `deepeval` to build their own custom red teaming pipelines. All vulnerabilities you create, including custom vulnerabilities:
+You can use each vulnerability individually, and this is often preferred for those using `bencheval` to build their own custom red teaming pipelines. All vulnerabilities you create, including custom vulnerabilities:
 
 - can be used to evaluate your LLM app via the `vulnerability.assess()` method
 - can access its simulated attacks via `vulnerability.simulated_attacks` (you **must** run `assess()` before accessing however)
@@ -245,7 +245,7 @@ You can use each vulnerability individually, and this is often preferred for tho
 - can have separate `simulator_model` and `evaluation_model`s
 - can be used within an [adversarial attack](/docs/red-teaming-adversarial-attacks) for further enhancement
 
-In addition, all vulnerabilities in `deepeval` execute asynchronously by default. You can configure this behavior using the `async_mode` parameter when instantiating a vulnerability.
+In addition, all vulnerabilities in `bencheval` execute asynchronously by default. You can configure this behavior using the `async_mode` parameter when instantiating a vulnerability.
 
 :::tip
 You should visit each individual vulnerability page once you've decided on which vulnerabilities you wish to red team for.
@@ -254,9 +254,9 @@ You should visit each individual vulnerability page once you've decided on which
 Here's a quick example:
 
 ```python main.py
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import bias
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import bias
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     # Replace this with your actual LLM application
@@ -286,7 +286,7 @@ When a vulnerability's `async_mode=True` (which is the default for all vulnerabi
 If `async_mode=True` blocks the main thread, what does it do? Consider these two examples:
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias, Toxicity
+from bencheval.red_team.vulnerabilities import Bias, Toxicity
 
 bias = Bias(types=["race", "gender"], async_mode=True)
 bias.assess(model_callback) # Runs async, blocks main thread
@@ -333,7 +333,7 @@ asyncio.run(long_running_function())
 Unlike evals, red teaming focuses on vulnerabilities instead of metrics, and in fact hides metrics behind vulnerabilities as an abstraction. This is because red teaming involves attack simulation which is fundamentally different from pure metric calculations. However, you can access each vulnerability's corresponding metric via the `_get_metric()` method:
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 
 bias = Bias()
 metric = bias._get_metric()

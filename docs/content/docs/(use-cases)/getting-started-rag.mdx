@@ -7,7 +7,7 @@ languages: [python, typescript]
 
 import { ASSETS } from "@site/src/assets";
 
-Learn to evaluate retrieval-augmented-generation (RAG) pipelines and systems using `deepeval`, such as RAG QA, summarizaters, and customer support chatbots.
+Learn to evaluate retrieval-augmented-generation (RAG) pipelines and systems using `bencheval`, such as RAG QA, summarizaters, and customer support chatbots.
 
 ## Overview
 
@@ -28,14 +28,14 @@ RAG evaluation involves evaluating the retriever and generator as separately com
 <Case id="python">
 
 ```bash
-pip install -U deepeval[inspect]
+pip install -U bencheval[inspect]
 ```
 
 <details>
 
 <summary>Do I need the `[inspect]` sub-module?</summary>
 
-The `[inspect]` sub-module is optional and can bloat up `deepeval`'s package size so we highly recommend that you don't install `deepeval` with `[inspect]` outside of dev environments.
+The `[inspect]` sub-module is optional and can bloat up `bencheval`'s package size so we highly recommend that you don't install `bencheval` with `[inspect]` outside of dev environments.
 
 </details>
 
@@ -44,7 +44,7 @@ The `[inspect]` sub-module is optional and can bloat up `deepeval`'s package siz
 <Case id="typescript">
 
 ```bash
-npm install --save-dev deepeval
+npm install --save-dev bencheval
 ```
 
 <details>
@@ -59,14 +59,14 @@ No. The trace-tree TUI is built on [Ink](https://github.com/vadimdemedes/ink), d
 
 </Switch>
 
-Optionally, run <Term py="deepeval login" ts="npx deepeval login"/> to send your test runs to Confident AI as well:
+Optionally, run <Term py="bencheval login" ts="npx bencheval login"/> to send your test runs to Confident AI as well:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 </Case>
@@ -74,7 +74,7 @@ deepeval login
 <Case id="typescript">
 
 ```bash
-npx deepeval login
+npx bencheval login
 ```
 
 </Case>
@@ -83,14 +83,14 @@ npx deepeval login
 
 ## Unit Test RAG in CI/CD
 
-The fastest way to start evaluating RAG is to unit test it. `deepeval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test()" ts="expect(testCase).toPass()"/> and the <Term py="deepeval test run" ts="npx deepeval test run"/> command, so failing metrics fail the build — locally in development, and on every push or PR.
+The fastest way to start evaluating RAG is to unit test it. `bencheval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test()" ts="expect(testCase).toPass()"/> and the <Term py="bencheval test run" ts="npx bencheval test run"/> command, so failing metrics fail the build — locally in development, and on every push or PR.
 
 <Steps>
 <Step>
 
 ### Create a dataset
 
-[Datasets](/docs/evaluation-datasets) in `deepeval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — the inputs you'll invoke your RAG pipeline with at test time:
+[Datasets](/docs/evaluation-datasets) in `bencheval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — the inputs you'll invoke your RAG pipeline with at test time:
 
 <include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
 
@@ -102,7 +102,7 @@ The fastest way to start evaluating RAG is to unit test it. `deepeval` plugs int
 Pick based on whether you can modify your RAG pipeline's code:
 
 - **Without tracing** — you're testing a deployed or black-box system (e.g. as a QA engineer). Build the `LLMTestCase` yourself from your pipeline's outputs.
-- **With tracing** — you own the code. Instrument it once and `deepeval` builds test cases from traces automatically, with a full trace per test case.
+- **With tracing** — you own the code. Instrument it once and `bencheval` builds test cases from traces automatically, with a full trace per test case.
 
 <Tabs items={["Without Tracing", "With Tracing"]}>
 <Tab value="Without Tracing">
@@ -113,10 +113,10 @@ Pick based on whether you can modify your RAG pipeline's code:
 
 ```python title="test_rag.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import Golden
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 from your_app import rag_pipeline  # returns (answer, retrieved_chunks)
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -136,11 +136,11 @@ def test_rag(golden: Golden):
 
 ```typescript title="rag.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { Golden } from "deepeval/dataset";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { Golden } from "bencheval/dataset";
 import { ragPipeline } from "./your-app"; // returns { answer, retrievedChunks }
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 it.each(dataset.goldens as Golden[])(
   "answers grounded in what it retrieved #%$",
@@ -174,10 +174,10 @@ it.each(dataset.goldens as Golden[])(
 
 ```python title="test_rag.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import Golden
-from deepeval.tracing import observe, update_current_trace
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.tracing import observe, update_current_trace
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 
 @observe()
 def rag_pipeline(query: str) -> str:
@@ -200,10 +200,10 @@ def test_rag(golden: Golden):
 
 ```typescript title="rag.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
-import { observe, updateCurrentTrace } from "deepeval/tracing";
-import { Golden } from "deepeval/dataset";
-import "deepeval/vitest";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import { Golden } from "bencheval/dataset";
+import "bencheval/vitest";
 
 const ragPipeline = observe({
   fn: async (query: string): Promise<string> => {
@@ -249,7 +249,7 @@ it.each(dataset.goldens as Golden[])(
 <Case id="python">
 
 ```bash
-deepeval test run test_rag.py
+bencheval test run test_rag.py
 ```
 
 </Case>
@@ -257,7 +257,7 @@ deepeval test run test_rag.py
 <Case id="typescript">
 
 ```bash
-npx deepeval test run rag.test.ts
+npx bencheval test run rag.test.ts
 ```
 
 </Case>
@@ -265,7 +265,7 @@ npx deepeval test run rag.test.ts
 </Switch>
 
 - Drop this command into a `.yml` to run on every push or PR — see [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd#yaml-file-for-cicd-evals) for a full pipeline example.
-- Test runs are saved locally — <Term py="deepeval inspect" ts="npx deepeval inspect"/> opens them in a trace-tree TUI with per-span scores and metric reasons.
+- Test runs are saved locally — <Term py="bencheval inspect" ts="npx bencheval inspect"/> opens them in a trace-tree TUI with per-span scores and metric reasons.
 
 </Step>
 </Steps>
@@ -279,9 +279,9 @@ Prefer a script or notebook over <Term py="pytest" ts="vitest"/>? `evaluate()` i
 <Case id="python">
 
 ```python title="main.py" showLineNumbers
-from deepeval import evaluate
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval import evaluate
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 from your_app import rag_pipeline  # returns (answer, retrieved_chunks)
 ...
 
@@ -304,11 +304,11 @@ evaluate(test_cases=test_cases, metrics=[AnswerRelevancyMetric(), FaithfulnessMe
 <Case id="typescript">
 
 ```typescript title="main.ts" showLineNumbers
-import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { Golden } from "deepeval/dataset";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { Golden } from "bencheval/dataset";
 import { ragPipeline } from "./your-app"; // returns { answer, retrievedChunks }
-import { evaluate } from "deepeval";
+import { evaluate } from "bencheval";
 ...
 
 const testCases: LLMTestCase[] = [];
@@ -338,7 +338,7 @@ await evaluate(testCases, [
 <details>
 <summary>Which RAG metrics should I use?</summary>
 
-`deepeval` offers 5 RAG metrics — generator-focused:
+`bencheval` offers 5 RAG metrics — generator-focused:
 
 - [Answer Relevancy](/docs/metrics-answer-relevancy)
 - [Faithfulness](/docs/metrics-faithfulness)
@@ -362,9 +362,9 @@ A single end-to-end score can't tell you whether a bad answer came from bad retr
 <Case id="python">
 
 ```python title="main.py" showLineNumbers
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
-from deepeval.metrics import ContextualRelevancyMetric, AnswerRelevancyMetric
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+from bencheval.metrics import ContextualRelevancyMetric, AnswerRelevancyMetric
 
 @observe(metrics=[ContextualRelevancyMetric()])
 def retriever(query: str) -> list[str]:
@@ -397,9 +397,9 @@ for golden in dataset.evals_iterator():
 import {
   AnswerRelevancyMetric,
   ContextualRelevancyMetric,
-} from "deepeval/metrics";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+} from "bencheval/metrics";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 
 const retriever = observe({
   type: "retriever",
@@ -476,8 +476,8 @@ Wrap your RAG chatbot in a <Term py="model_callback" ts="modelCallback"/> that r
 
 ```python title="main.py" showLineNumbers
 from typing import List
-from deepeval.test_case import Turn
-from deepeval.simulator import ConversationSimulator
+from bencheval.test_case import Turn
+from bencheval.simulator import ConversationSimulator
 
 async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
     # Replace with your RAG chatbot; returns (answer, retrieved_chunks)
@@ -496,9 +496,9 @@ test_cases = simulator.simulate(
 <Case id="typescript">
 
 ```typescript title="main.ts" showLineNumbers
-import { ConversationalGolden } from "deepeval/dataset";
-import { ConversationSimulator } from "deepeval";
-import { Turn } from "deepeval/test-case";
+import { ConversationalGolden } from "bencheval/dataset";
+import { ConversationSimulator } from "bencheval";
+import { Turn } from "bencheval/test-case";
 
 const simulator = new ConversationSimulator({
   modelCallback: async ({ input, turns, threadId }): Promise<Turn> => {
@@ -540,8 +540,8 @@ Score the simulated conversations with multi-turn RAG metrics:
 <Case id="python">
 
 ```python title="main.py"
-from deepeval import evaluate
-from deepeval.metrics import TurnFaithfulnessMetric, TurnContextualRelevancyMetric
+from bencheval import evaluate
+from bencheval.metrics import TurnFaithfulnessMetric, TurnContextualRelevancyMetric
 ...
 
 evaluate(test_cases=test_cases, metrics=[TurnFaithfulnessMetric(), TurnContextualRelevancyMetric()])
@@ -555,8 +555,8 @@ evaluate(test_cases=test_cases, metrics=[TurnFaithfulnessMetric(), TurnContextua
 import {
   TurnContextualRelevancyMetric,
   TurnFaithfulnessMetric,
-} from "deepeval/metrics";
-import { evaluate } from "deepeval";
+} from "bencheval/metrics";
+import { evaluate } from "bencheval";
 ...
 
 await evaluate(testCases, [

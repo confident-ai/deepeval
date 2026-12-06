@@ -5,16 +5,16 @@ from typing import List
 
 import pytest
 
-from deepeval.models import (
+from bencheval.models import (
     AssemblyAISTTModel,
     CartesiaSTTModel,
     DeepgramSTTModel,
     ElevenLabsSTTModel,
     OpenAISTTModel,
 )
-from deepeval.models.speech import SpeechHTTPError
-from deepeval.models.stt.assemblyai.assemblyai import SYNC_URL
-from deepeval.test_case import AudioChunk
+from bencheval.models.speech import SpeechHTTPError
+from bencheval.models.stt.assemblyai.assemblyai import SYNC_URL
+from bencheval.test_case import AudioChunk
 from tests.test_core.test_models.speech_stubs import FakeTransport, wav_audio
 
 

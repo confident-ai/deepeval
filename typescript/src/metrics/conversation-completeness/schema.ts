@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/conversation_completeness/schema.py.
+// Mirrors bencheval/metrics/conversation_completeness/schema.py.
 
 export const UserIntentionsSchema = z.object({
   intentions: z.array(z.string()),

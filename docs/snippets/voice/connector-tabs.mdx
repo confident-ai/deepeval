@@ -4,7 +4,7 @@
 Your agent lives in the ElevenLabs dashboard, so the connector only needs its `agent_id`. It speaks ElevenLabs' WebSocket API directly, so the `elevenlabs` package isn't required. Private agents also need an API key.
 
 ```python
-from deepeval.voice import ElevenLabsConnector
+from bencheval.voice import ElevenLabsConnector
 
 connector = ElevenLabsConnector(agent_id="your-agent-id")
 ```
@@ -17,7 +17,7 @@ Client tools, per-conversation overrides, and every parameter are on the [Eleven
 Your assistant lives in Vapi, so the connector needs its `assistant_id` and an API key to create the call with. Phone parameters are rejected on Vapi's WebSocket transport, so the simulator is the only caller and no Vapi SDK is required.
 
 ```python
-from deepeval.voice import VapiConnector
+from bencheval.voice import VapiConnector
 
 connector = VapiConnector(assistant_id="your-assistant-id")
 ```
@@ -34,7 +34,7 @@ pip install livekit livekit-api
 ```
 
 ```python
-from deepeval.voice import LiveKitConnector
+from bencheval.voice import LiveKitConnector
 
 connector = LiveKitConnector(
     url="wss://your-project.livekit.cloud",
@@ -52,7 +52,7 @@ Bringing your own room, transcripts, and every parameter are on the [LiveKit int
 Your pipeline is self-hosted, so the connector needs the URL its WebSocket transport is serving on and nothing else. It speaks the protobuf frames Pipecat serializes by default, so `pipecat-ai` isn't required to run the simulation.
 
 ```python
-from deepeval.voice import PipecatConnector
+from bencheval.voice import PipecatConnector
 
 connector = PipecatConnector(url="ws://localhost:8765/ws")
 ```
@@ -65,7 +65,7 @@ Serving your pipeline, RTVI turn signals, and every parameter are on the [Pipeca
 For a custom agent that accepts and emits raw audio over a WebSocket, describe its message shape — which JSON keys carry audio in and out, whether frames are binary, and what marks the end of a turn.
 
 ```python
-from deepeval.voice import WebSocketConnector
+from bencheval.voice import WebSocketConnector
 
 connector = WebSocketConnector(
     url="wss://your-agent.example.com/audio",
@@ -83,7 +83,7 @@ Every parameter is under [Generic WebSocket](#generic-websocket) below.
 Wraps an in-process Python callable, so you can exercise the full TTS to agent to STT pipeline with no network transport at all.
 
 ```python
-from deepeval.voice import CallbackVoiceConnector
+from bencheval.voice import CallbackVoiceConnector
 
 connector = CallbackVoiceConnector(my_agent)
 ```

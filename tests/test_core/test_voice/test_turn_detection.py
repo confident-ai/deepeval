@@ -1,9 +1,9 @@
 import pytest
 
-from deepeval.voice.connectors.transports.callback import (
+from bencheval.voice.connectors.transports.callback import (
     CallbackVoiceConnector,
 )
-from deepeval.voice.turn_detection import turn_detection_timing
+from bencheval.voice.turn_detection import turn_detection_timing
 
 
 async def _agent(_audio):

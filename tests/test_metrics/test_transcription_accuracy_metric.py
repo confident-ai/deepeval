@@ -8,32 +8,32 @@ and the refusal to run on a conversation that carries no transcription at all.
 
 import pytest
 
-from deepeval.metrics import TranscriptionAccuracyMetric
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.metrics.voice.speech_quality.transcription_accuracy.schema import (
+from bencheval.metrics import TranscriptionAccuracyMetric
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.metrics.voice.speech_quality.transcription_accuracy.schema import (
     TranscriptionAccuracyScoreReason,
     TranscriptionAccuracyVerdict,
     Verdicts,
 )
-from deepeval.metrics.base_metric import Verdict
-from deepeval.metrics.voice.speech_quality.transcription_accuracy.transcription_accuracy import (
+from bencheval.metrics.base_metric import Verdict
+from bencheval.metrics.voice.speech_quality.transcription_accuracy.transcription_accuracy import (
     VERBATIM_TRANSCRIPTION_PROMPT,
     _verdict_for_audio_exchange,
     get_audio_exchanges,
     get_transcribed_exchanges,
 )
-from deepeval.metrics.voice.speech_quality.transcription_accuracy.utils import (
+from bencheval.metrics.voice.speech_quality.transcription_accuracy.utils import (
     word_errors,
     words_for_error_rate,
 )
-from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSTT, OpenAISTTModel
-from deepeval.test_case import (
+from bencheval.models import BenchEvalBaseLLM, BenchEvalBaseSTT, OpenAISTTModel
+from bencheval.test_case import (
     Audio,
     ConversationalTestCase,
     MultiTurnParams,
     Turn,
 )
-from deepeval.voice.connectors import audio_utils
+from bencheval.voice.connectors import audio_utils
 from tests.test_metrics.helpers import recording, stereo_recording
 from tests.test_metrics.system_one_fakes import (
     ExplodingSystemOneModel,
@@ -42,7 +42,7 @@ from tests.test_metrics.system_one_fakes import (
 )
 
 
-class ScriptedJudge(DeepEvalBaseLLM):
+class ScriptedJudge(BenchEvalBaseLLM):
     """Returns one scripted verdict per exchange and records its prompts."""
 
     def __init__(self, verdicts):
@@ -294,7 +294,7 @@ def test_one_transcribed_turn_is_enough_to_run():
 # --------------------------------------------------------------- audio mode
 
 
-class StubSTT(DeepEvalBaseSTT):
+class StubSTT(BenchEvalBaseSTT):
     """Returns one scripted transcription per clip and records the clips."""
 
     def __init__(self, heard, cost=None):

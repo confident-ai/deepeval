@@ -2,8 +2,8 @@
 
 import pytest
 
-from deepeval.tracing import observe, trace_manager
-from deepeval.tracing.context import current_span_context, current_trace_context
+from bencheval.tracing import observe, trace_manager
+from bencheval.tracing.context import current_span_context, current_trace_context
 
 
 @observe(type="agent")
@@ -69,7 +69,7 @@ class TestTraceRetentionDuringEvaluation:
 
     @pytest.fixture(autouse=True)
     def _evaluation_mode(self):
-        from deepeval.tracing.types import EvalMode, EvalSession
+        from bencheval.tracing.types import EvalMode, EvalSession
 
         trace_manager.eval_session = EvalSession(mode=EvalMode.EVALUATE)
         yield

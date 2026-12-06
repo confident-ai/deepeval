@@ -6,7 +6,7 @@
 // metric's verdict vocabulary. A Jev call that fails at runtime hands the
 // verdicts to the LLM instead (see decision.ts).
 
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
 import type { NoulQuestion } from "@/models/system-one/schema";
 import { jsonable } from "@/metrics/jev-eval/utils";
@@ -113,7 +113,7 @@ export async function systemOneVerdicts<Item, V>(
   return s.items.map((item, i) => {
     const answer = result.answers[questionKey(s, i)];
     if (!answer) {
-      throw new DeepEvalError(
+      throw new BenchEvalError(
         `System One model returned no answer for ${s.itemKey} ${i}.`,
       );
     }

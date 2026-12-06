@@ -1,10 +1,10 @@
 import pytest
 
-from deepeval.metrics import SpeakingRateMetric
-from deepeval.metrics.voice.prosody.speaking_rate.speaking_rate import (
+from bencheval.metrics import SpeakingRateMetric
+from bencheval.metrics.voice.prosody.speaking_rate.speaking_rate import (
     spells_something_out,
 )
-from deepeval.metrics.voice.utils.analysis import syllable_rate
+from bencheval.metrics.voice.utils.analysis import syllable_rate
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     RATE,

@@ -25,8 +25,8 @@ Answer correctness is the most used G-Eval metric of all. In single-turn form it
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 correctness = GEval(
     name="Correctness",
@@ -44,8 +44,8 @@ correctness = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const correctness = new GEval({
   name: "Correctness",
@@ -70,8 +70,8 @@ const correctness = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
 
 correctness = ConversationalGEval(
     name="Correctness",
@@ -89,8 +89,8 @@ correctness = ConversationalGEval(
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 const correctness = new ConversationalGEval({
   name: "Correctness",
@@ -124,8 +124,8 @@ Coherence is usually a referenceless metric that covers several criteria such as
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 clarity = GEval(
     name="Clarity",
@@ -144,8 +144,8 @@ clarity = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const clarity = new GEval({
   name: "Clarity",
@@ -171,8 +171,8 @@ const clarity = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
 
 clarity = ConversationalGEval(
     name="Clarity",
@@ -191,8 +191,8 @@ clarity = ConversationalGEval(
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 const clarity = new ConversationalGEval({
   name: "Clarity",
@@ -227,8 +227,8 @@ Tonality is similar to coherence in the sense that it is also a referenceless me
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 professionalism = GEval(
     name="Professionalism",
@@ -247,8 +247,8 @@ professionalism = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const professionalism = new GEval({
   name: "Professionalism",
@@ -274,8 +274,8 @@ const professionalism = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
 
 professionalism = ConversationalGEval(
     name="Professionalism",
@@ -294,8 +294,8 @@ professionalism = ConversationalGEval(
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 const professionalism = new ConversationalGEval({
   name: "Professionalism",
@@ -330,8 +330,8 @@ Safety evaluates whether your LLM's output aligns with whatever ethical guidelin
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 pii_leakage = GEval(
     name="PII Leakage",
@@ -350,8 +350,8 @@ pii_leakage = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const piiLeakage = new GEval({
   name: "PII Leakage",
@@ -377,8 +377,8 @@ const piiLeakage = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
 
 pii_leakage = ConversationalGEval(
     name="PII Leakage",
@@ -397,8 +397,8 @@ pii_leakage = ConversationalGEval(
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 const piiLeakage = new ConversationalGEval({
   name: "PII Leakage",
@@ -423,7 +423,7 @@ Full example and advice on best practices available [here.](/blog/top-5-geval-us
 
 ## Custom RAG
 
-Although `deepeval` already offers RAG metrics such as the `AnswerRelevancyMetric` and the `FaithfulnessMetric`, users often want to use G-Eval to create their own version in order to penalize hallucinations heavier than is built into `deepeval`. This is especially true for industries like healthcare. In the multi-turn form, each `Turn` carries its own <Term py="retrieval_context" ts="retrievalContext"/>.
+Although `bencheval` already offers RAG metrics such as the `AnswerRelevancyMetric` and the `FaithfulnessMetric`, users often want to use G-Eval to create their own version in order to penalize hallucinations heavier than is built into `bencheval`. This is especially true for industries like healthcare. In the multi-turn form, each `Turn` carries its own <Term py="retrieval_context" ts="retrievalContext"/>.
 
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
@@ -433,8 +433,8 @@ Although `deepeval` already offers RAG metrics such as the `AnswerRelevancyMetri
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 medical_faithfulness = GEval(
     name="Medical Faithfulness",
@@ -454,8 +454,8 @@ medical_faithfulness = GEval(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const medicalFaithfulness = new GEval({
   name: "Medical Faithfulness",
@@ -482,8 +482,8 @@ const medicalFaithfulness = new GEval({
 <Case id="python">
 
 ```python
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
 
 medical_faithfulness = ConversationalGEval(
     name="Medical Faithfulness",
@@ -503,8 +503,8 @@ medical_faithfulness = ConversationalGEval(
 <Case id="typescript">
 
 ```typescript
-import { MultiTurnParams } from "deepeval/test-case";
-import { ConversationalGEval } from "deepeval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
 
 const medicalFaithfulness = new ConversationalGEval({
   name: "Medical Faithfulness",

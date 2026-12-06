@@ -77,13 +77,13 @@ actual_output = generate(prompt) # hypothetical function, replace with your own 
 Then, simply run `evaluate()`:
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualPrecisionMetric,
     ContextualRelevancyMetric,
 )
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 ...
 test_case = LLMTestCase(

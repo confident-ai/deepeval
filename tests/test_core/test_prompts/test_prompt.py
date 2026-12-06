@@ -3,7 +3,7 @@ import types
 import pytest
 
 from tests.test_core.stubs import RecordingPortalockerLock
-import deepeval.prompt.prompt as prompt_mod
+import bencheval.prompt.prompt as prompt_mod
 from tests.test_core.helpers import _make_fake_portalocker
 
 

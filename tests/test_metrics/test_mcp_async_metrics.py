@@ -2,10 +2,10 @@ import json
 import pytest
 from mcp.types import CallToolResult, TextContent
 
-from deepeval.metrics import MCPTaskCompletionMetric, MultiTurnMCPUseMetric
-from deepeval.metrics.mcp.schema import Reason
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import (
+from bencheval.metrics import MCPTaskCompletionMetric, MultiTurnMCPUseMetric
+from bencheval.metrics.mcp.schema import Reason
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import (
     ConversationalTestCase,
     MCPServer,
     MCPToolCall,
@@ -13,7 +13,7 @@ from deepeval.test_case import (
 )
 
 
-class _FakeMCPLLM(DeepEvalBaseLLM):
+class _FakeMCPLLM(BenchEvalBaseLLM):
     def __init__(self, *, allow_sync: bool = False, step_score: float = 1.0):
         self.allow_sync = allow_sync
         self.step_score = step_score

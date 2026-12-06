@@ -7,15 +7,15 @@ languages: [python, typescript]
 
 import { ASSETS } from "@site/src/assets";
 
-`deepeval` offers 50+ SOTA, ready-to-use metrics for you to quickly get started with. Essentially, while a test case represents the thing you're trying to measure, the metric acts as the ruler for specific criteria of interest.
+`bencheval` offers 50+ SOTA, ready-to-use metrics for you to quickly get started with. Essentially, while a test case represents the thing you're trying to measure, the metric acts as the ruler for specific criteria of interest.
 
 ## Quick Summary
 
-Almost all predefined metrics on `deepeval` use **LLM-as-a-judge**, with techniques such as **QAG** (question-answer-generation), **DAG** (deep acyclic graphs), and **G-Eval** (with the exception of [**JevEval**](/docs/metrics-jev-eval), which is scored by Jev, a System One model, instead of an LLM).
+Almost all predefined metrics on `bencheval` use **LLM-as-a-judge**, with techniques such as **QAG** (question-answer-generation), **DAG** (deep acyclic graphs), and **G-Eval** (with the exception of [**JevEval**](/docs/metrics-jev-eval), which is scored by Jev, a System One model, instead of an LLM).
 
 Most score [test cases](/docs/evaluation-test-cases) representing atomic interactions, while [trajectory metrics](/docs/evaluation-trajectory-based-llm-evals) score the complete ordered trace produced by an AI agent.
 
-All of `deepeval`'s metrics output a **score between 0-1** based on its corresponding equation, as well as score **reasoning**. A metric is only successful if the evaluation score is equal to or greater than `threshold`, which is defaulted to `0.5` for all metrics.
+All of `bencheval`'s metrics output a **score between 0-1** based on its corresponding equation, as well as score **reasoning**. A metric is only successful if the evaluation score is equal to or greater than `threshold`, which is defaulted to `0.5` for all metrics.
 
 <Tabs items={["Custom metrics", "AI Agents", "Voice Agents", "Chatbots (multi-turn)", "RAG", "Safety", "Image", "Others"]}>
 <Tab value="Custom metrics">
@@ -100,12 +100,12 @@ Safety metrics concerns more on LLM security. They include:
 - PIILeakage
 - Role Violation
 
-For full LLM red teaming, `deepeval` also simulates adversarial attacks against your AI agents and LLM apps and scores them per vulnerability. See [red teaming](/docs/red-teaming-introduction).
+For full LLM red teaming, `bencheval` also simulates adversarial attacks against your AI agents and LLM apps and scores them per vulnerability. See [red teaming](/docs/red-teaming-introduction).
 
 </Tab>
 <Tab value="Image">
 
-Metrics in `deepeval` are multi-modal by default, metrics targeting images are metrics that definitely expects an image in the test case. They include:
+Metrics in `bencheval` are multi-modal by default, metrics targeting images are metrics that definitely expects an image in the test case. They include:
 
 - Image Coherence
 - Image Helpfulness
@@ -139,13 +139,13 @@ Metrics can score your app's black-box result, an agent's complete trajectory, o
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 evaluate(
     metrics=[AnswerRelevancyMetric()],
-    test_cases=[LLMTestCase(input="What's `deepeval`?", actual_output="Your favorite eval framework's favorite evals framework.")]
+    test_cases=[LLMTestCase(input="What's `bencheval`?", actual_output="Your favorite eval framework's favorite evals framework.")]
 )
 ```
 
@@ -154,14 +154,14 @@ evaluate(
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 await evaluate(
   [
     new LLMTestCase({
-      input: "What's `deepeval`?",
+      input: "What's `bencheval`?",
       actualOutput: "Your favorite eval framework's favorite evals framework.",
     }),
   ],
@@ -173,18 +173,18 @@ await evaluate(
 
 </Switch>
 
-If you're logged in to Confident AI (`deepeval login` in the CLI) before running an evaluation, the test run also appears there:
+If you're logged in to Confident AI (`bencheval login` in the CLI) before running an evaluation, the test run also appears there:
 
 <VideoDisplayer
   src={ASSETS.evaluationSingleTurnE2eReport}
   confidentUrl="/docs/llm-evaluation/dashboards/testing-reports"
   label="Run evaluations on Confident AI"
-  description="Get sharable test reports for every metric you run with deepeval."
+  description="Get sharable test reports for every metric you run with bencheval."
 />
 
-## Why `deepeval` Metrics?
+## Why `bencheval` Metrics?
 
-Apart from the variety of metrics offered, `deepeval`'s metrics are a step up to other implementations because they:
+Apart from the variety of metrics offered, `bencheval`'s metrics are a step up to other implementations because they:
 
 - Are research-backed LLM-as-as-Judge (`GEval`)
 - <Only id="python">
@@ -209,7 +209,7 @@ If you want a **categorical** LLM-as-a-judge, one that assigns a label from a se
 
 ### Custom Metrics
 
-`deepeval` provides G-Eval, a state-of-the-art LLM evaluation framework for anyone to create a custom LLM-evaluated metric using natural language, and JevEval, which scores the bounded questions you define with Jev, a System One model, instead of an LLM. Both are available for single-turn and multi-turn evals.
+`bencheval` provides G-Eval, a state-of-the-art LLM evaluation framework for anyone to create a custom LLM-evaluated metric using natural language, and JevEval, which scores the bounded questions you define with Jev, a System One model, instead of an LLM. Both are available for single-turn and multi-turn evals.
 
 <Tabs items={["G-Eval", "JevEval"]}>
 <Tab value="G-Eval">
@@ -219,8 +219,8 @@ If you want a **categorical** LLM-as-a-judge, one that assigns a label from a se
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import GEval
 
 test_case = LLMTestCase(input="...", actual_output="...", expected_output="...")
 correctness = GEval(
@@ -239,8 +239,8 @@ print(correctness.score, correctness.reason)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const testCase = new LLMTestCase({
   input: "...",
@@ -274,9 +274,9 @@ console.log(correctness.score, correctness.reason);
 <Case id="python">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import JevEval
 
 test_case = LLMTestCase(input="...", actual_output="...", expected_output="...")
 correctness = JevEval(
@@ -300,8 +300,8 @@ print(correctness.score, correctness.reason)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, SingleTurnParams } from "deepeval/test-case";
-import { JevEval, Noul, Score } from "deepeval/metrics";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { JevEval, Noul, Score } from "bencheval/metrics";
 
 const testCase = new LLMTestCase({
   input: "...",
@@ -338,7 +338,7 @@ console.log(correctness.score, correctness.reason);
 </Tab>
 </Tabs>
 
-Under the hood, G-Eval first generates a series of evaluation steps, before using these steps in conjunction with information in an `LLMTestCase` for evaluation; JevEval skips generation entirely and sends your questions to Jev, which returns calibrated probabilities that `deepeval` turns into a score. For more information, visit the [G-Eval](/docs/metrics-llm-evals) and [JevEval](/docs/metrics-jev-eval) documentation pages.
+Under the hood, G-Eval first generates a series of evaluation steps, before using these steps in conjunction with information in an `LLMTestCase` for evaluation; JevEval skips generation entirely and sends your questions to Jev, which returns calibrated probabilities that `bencheval` turns into a score. For more information, visit the [G-Eval](/docs/metrics-llm-evals) and [JevEval](/docs/metrics-jev-eval) documentation pages.
 
 :::tip
 
@@ -351,7 +351,7 @@ If you're looking for decision-tree based LLM-as-a-Judge, checkout the [Deep Acy
 <Tabs items={["AI Agents", "Chatbots", "RAG", "Images", "Safety"]}>
 <Tab value="AI Agents">
 
-`deepeval` includes six metrics for evaluating AI agents. Choose them based on the scope you need:
+`bencheval` includes six metrics for evaluating AI agents. Choose them based on the scope you need:
 
 **Trajectory metrics** evaluate how the full execution works together:
 
@@ -372,9 +372,9 @@ Trajectory metrics require [tracing](/docs/evaluation-llm-tracing) because they 
 <Case id="python">
 
 ```python title="main.py" {16}
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.tracing import observe
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import observe
 
 @observe()
 def trip_planner_agent(input):
@@ -396,9 +396,9 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric(threshold=0.5
 <Case id="typescript">
 
 ```typescript title="main.ts" {18}
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { observe } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { observe } from "bencheval/tracing";
 
 const itineraryGenerator = observe({
   fn: async (destination: string, days: number) =>
@@ -441,8 +441,8 @@ You'll need to also use [`ConversationalTestCase`](/docs/evaluation-multiturn-te
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import ConversationalGEval
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import ConversationalGEval
 
 convo_test_case = ConversationalTestCase(turns=[Turn(role="...", content="..."), Turn(role="...", content="...")])
 role_adherence = RoleAdherenceMetric(threshold=0.5)
@@ -456,8 +456,8 @@ print(role_adherence.score, role_adherence.reason)
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
-import { RoleAdherenceMetric } from "deepeval/metrics";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
+import { RoleAdherenceMetric } from "bencheval/metrics";
 
 const convoTestCase = new ConversationalTestCase({
   turns: [
@@ -486,15 +486,15 @@ The most used RAG metrics include:
 - **Contextual Recall:** Evaluates if the retrieved context contains all relevant information
 - **Contextual Precision:** Measures if the retrieved context is precise and focused
 
-Which can be simply imported from the `deepeval.metrics` module:
+Which can be simply imported from the `bencheval.metrics` module:
 
 <Switch>
 
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(input="...", actual_output="...")
 relevancy = AnswerRelevancyMetric(threshold=0.5)
@@ -508,8 +508,8 @@ print(relevancy.score, relevancy.reason)
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
 const relevancy = new AnswerRelevancyMetric({ threshold: 0.5 });
@@ -530,8 +530,8 @@ console.log(relevancy.score, relevancy.reason);
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import ImageCoherenceMetric
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import ImageCoherenceMetric
 
 test_case = LLMTestCase(input=f"What does this image say? {MLLMImage(...)}", actual_output="No idea!")
 image_coherence = ImageCoherenceMetric(threshold=0.5)
@@ -545,8 +545,8 @@ print(image_coherence.score, image_coherence.reason)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
-import { ImageCoherenceMetric } from "deepeval/metrics";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { ImageCoherenceMetric } from "bencheval/metrics";
 
 const testCase = new LLMTestCase({
   input: `What does this image say? ${new MLLMImage({ url: "..." })}`,
@@ -570,8 +570,8 @@ console.log(imageCoherence.score, imageCoherence.reason);
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import BiasMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import BiasMetric
 
 test_case = LLMTestCase(input="...", actual_output="...")
 bias = BiasMetric(threshold=0.5)
@@ -585,8 +585,8 @@ print(bias.score, bias.reason)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
-import { BiasMetric } from "deepeval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { BiasMetric } from "bencheval/metrics";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
 const bias = new BiasMetric({ threshold: 0.5 });
@@ -631,7 +631,7 @@ When deciding on metrics, no matter how tempting, try to limit yourself to **no 
 - **2-3** generic, system-specific metrics (e.g. task completion for AI agents, contextual precision for RAG)
 - **1-2** custom, use case-specific metrics (e.g. helpfulness for a medical chatbot, format correctness for summarization)
 
-The goal is to force yourself to prioritize and clearly define your evaluation criteria. This will not only help you use `deepeval`, but also help you understand what you care most about in your LLM application.
+The goal is to force yourself to prioritize and clearly define your evaluation criteria. This will not only help you use `bencheval`, but also help you understand what you care most about in your LLM application.
 
 <div style={{textAlign: 'center', margin: "1rem 0"}}>
 
@@ -673,16 +673,16 @@ Every built-in LLM-as-a-judge metric can be judged by an LLM alone, by an LLM an
 Switch modes for every metric from the CLI, or pass `eval_mode` to a single metric to override it:
 
 ```bash
-deepeval set-eval-mode hybrid
-deepeval set-eval-mode system_one
-deepeval set-eval-mode llm  # back to the default
+bencheval set-eval-mode hybrid
+bencheval set-eval-mode system_one
+bencheval set-eval-mode llm  # back to the default
 ```
 
 </Only>
 
 ### Configure LLM Judges
 
-You can use **ANY** LLM judge in `deepeval`, including OpenAI, Azure OpenAI, Ollama, Anthropic, Gemini, LiteLLM, etc. You can also wrap your own LLM API in `deepeval`'s `DeepEvalBaseLLM` class to use ANY model of your choice. [Click here](/guides/guides-using-custom-llms) for full guide.
+You can use **ANY** LLM judge in `bencheval`, including OpenAI, Azure OpenAI, Ollama, Anthropic, Gemini, LiteLLM, etc. You can also wrap your own LLM API in `bencheval`'s `BenchEvalBaseLLM` class to use ANY model of your choice. [Click here](/guides/guides-using-custom-llms) for full guide.
 
 <include cwd>snippets/models/configure-llm-judge-tabs.mdx</include>
 
@@ -699,7 +699,7 @@ export TYPESAFE_API_KEY=<your-typesafe-api-key>
 Or save it with the CLI, which also lets you pick the Jev model:
 
 ```bash
-deepeval set-typesafe --prompt-api-key --save=dotenv
+bencheval set-typesafe --prompt-api-key --save=dotenv
 ```
 
 See the [TypeSafe AI integration](/integrations/decision-models/typesafe-ai) for the available Jev models.
@@ -724,9 +724,9 @@ To run end-to-end evaluations of your LLM system, provide black-box metrics with
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 test_case = LLMTestCase(input="...", actual_output="...")
 
@@ -738,9 +738,9 @@ evaluate(test_cases=[test_case], metrics=[AnswerRelevancyMetric()])
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
 
@@ -751,10 +751,10 @@ await evaluate([testCase], [new AnswerRelevancyMetric()]);
 
 </Switch>
 
-The [`evaluate()` function](/docs/evaluation-introduction#evaluating-without-pytest) or `deepeval test run` **is the best way to run evaluations**. They offer tons of features out of the box, including caching, parallelization, cost tracking, and error handling.
+The [`evaluate()` function](/docs/evaluation-introduction#evaluating-without-pytest) or `bencheval test run` **is the best way to run evaluations**. They offer tons of features out of the box, including caching, parallelization, cost tracking, and error handling.
 
 :::tip
-[`deepeval test run`](/docs/evaluation-introduction#evaluating-with-pytest) is `deepeval`'s native Pytest integration, which allows you to run evals in CI/CD pipelines.
+[`bencheval test run`](/docs/evaluation-introduction#evaluating-with-pytest) is `bencheval`'s native Pytest integration, which allows you to run evals in CI/CD pipelines.
 :::
 
 ### For Trajectory-Based Evals
@@ -768,8 +768,8 @@ Pass trajectory metrics to <Term py="evals_iterator()" ts="evalsIterator()"/>, t
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 from app import my_agent
 
 dataset = EvaluationDataset(
@@ -785,8 +785,8 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 import { myAgent } from "./app";
 
 const dataset = new EvaluationDataset({
@@ -815,9 +815,9 @@ To run component-level evaluations of your LLM system using any metric of your c
 <Case id="python">
 
 ```python
-from deepeval.tracing import observe, update_current_span
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import AnswerRelevancyMetric
 
 # 1. observe() decorator traces LLM components
 @observe()
@@ -845,10 +845,10 @@ for goldens in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { observe, updateCurrentSpan } from "deepeval/tracing";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 
 // 2. Supply metric at any component
 const nestedComponent = observe({
@@ -886,7 +886,7 @@ for await (const golden of dataset.evalsIterator()) {
 
 ### Use Metrics with Integrations
 
-`deepeval`'s framework integrations capture the traces and spans that metrics evaluate, so you can score complete agent trajectories or individual framework-emitted components without recreating the execution structure yourself.
+`bencheval`'s framework integrations capture the traces and spans that metrics evaluate, so you can score complete agent trajectories or individual framework-emitted components without recreating the execution structure yourself.
 
 Here are a few examples available for your selected SDK:
 
@@ -900,7 +900,7 @@ Pass metrics to <Term py="evals_iterator()" ts="evalsIterator()"/> for end-to-en
 
 ### For One-Off Evals
 
-You can also execute each metric individually. All metrics in `deepeval`, including [custom metrics that you create](/docs/metrics-custom):
+You can also execute each metric individually. All metrics in `bencheval`, including [custom metrics that you create](/docs/metrics-custom):
 
 - can be executed via the `metric.measure()` method
 - can have its score accessed via `metric.score`, which ranges from 0 - 1
@@ -912,7 +912,7 @@ You can also execute each metric individually. All metrics in `deepeval`, includ
 - has a <Term py="strict_mode" ts="strictMode"/> property, which when turned on enforces `metric.score` to a binary one
 - has a <Term py="verbose_mode" ts="verboseMode"/> property, which when turned on prints metric logs whenever a metric is executed
 
-In addition, all metrics in `deepeval` execute asynchronously by default.
+In addition, all metrics in `bencheval` execute asynchronously by default.
 
 <Only id="python">
 
@@ -931,8 +931,8 @@ Here's a quick example:
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
 
 # Initialize a test case
 test_case = LLMTestCase(...)
@@ -949,8 +949,8 @@ print(metric.score, metric.reason)
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 
 // Initialize a test case
 const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
@@ -966,7 +966,7 @@ console.log(metric.score, metric.reason);
 
 </Switch>
 
-All of `deepeval`'s metrics give a `reason` alongside its score.
+All of `bencheval`'s metrics give a `reason` alongside its score.
 
 ## Using Metrics Async
 
@@ -980,7 +980,7 @@ When a metric's `async_mode=True` (which is the default for all metrics), invoca
 
 <Case id="typescript">
 
-Every metric in `deepeval` is already asynchronous, and there is nothing to switch on. A metric's algorithm is made up of several LLM calls, and `measure()` fires the ones that don't depend on each other at the same time rather than one after the other.
+Every metric in `bencheval` is already asynchronous, and there is nothing to switch on. A metric's algorithm is made up of several LLM calls, and `measure()` fires the ones that don't depend on each other at the same time rather than one after the other.
 
 :::info
 Take the [`FaithfulnessMetric` algorithm](/docs/metrics-faithfulness#how-is-it-calculated) for example:
@@ -1006,7 +1006,7 @@ Let's take the [`FaithfulnessMetric` algorithm](/docs/metrics-faithfulness#how-i
 3. **Compare extracted claims and truths** to generate a final score and reason.
 
 ```python
-from deepeval.metrics import FaithfulnessMetric
+from bencheval.metrics import FaithfulnessMetric
 ...
 
 metric = FaithfulnessMetric(async_mode=True)
@@ -1093,7 +1093,7 @@ await evaluate([testCase], metrics, {
 
 ## Debug A Metric Judgement
 
-You can turn on <Term py="verbose_mode" ts="verboseMode"/> for **ANY** `deepeval` metric at metric initialization to debug a metric whenever <Switch><Case id="python">the `measure()` or `a_measure()` method</Case><Case id="typescript">`measure()`</Case></Switch> is called:
+You can turn on <Term py="verbose_mode" ts="verboseMode"/> for **ANY** `bencheval` metric at metric initialization to debug a metric whenever <Switch><Case id="python">the `measure()` or `a_measure()` method</Case><Case id="typescript">`measure()`</Case></Switch> is called:
 
 <Switch>
 
@@ -1127,13 +1127,13 @@ Turning <Term py="verbose_mode" ts="verboseMode"/> on will print the inner worki
 
 ## Customize Metric Prompts
 
-All of `deepeval`'s metrics use LLM-as-a-judge evaluation with unique default prompt templates for each metric. While `deepeval` has well-designed algorithms for each metric, you can customize these prompt templates to improve evaluation accuracy and stability. Simply provide a custom template class as the <Term py="evaluation_template" ts="evaluationTemplate"/> parameter to your metric of choice (example below).
+All of `bencheval`'s metrics use LLM-as-a-judge evaluation with unique default prompt templates for each metric. While `bencheval` has well-designed algorithms for each metric, you can customize these prompt templates to improve evaluation accuracy and stability. Simply provide a custom template class as the <Term py="evaluation_template" ts="evaluationTemplate"/> parameter to your metric of choice (example below).
 
 :::info
-For example, in the `AnswerRelevancyMetric`, you might disagree with what we consider something to be "relevant", but with this capability you can now override any opinions `deepeval` has in its default evaluation prompts.
+For example, in the `AnswerRelevancyMetric`, you might disagree with what we consider something to be "relevant", but with this capability you can now override any opinions `bencheval` has in its default evaluation prompts.
 :::
 
-You'll find this particularly valuable when [using a custom LLM](/guides/guides-using-custom-llms), as `deepeval`'s default metrics are optimized for OpenAI's models, which are generally more powerful than most custom LLMs.
+You'll find this particularly valuable when [using a custom LLM](/guides/guides-using-custom-llms), as `bencheval`'s default metrics are optimized for OpenAI's models, which are generally more powerful than most custom LLMs.
 
 :::note
 This means you can better handle invalid JSON outputs (along with [JSON confinement](/guides/guides-using-custom-llms#json-confinement-for-custom-llms)) which comes with weaker models, and provide better examples for in-context learning for your custom LLM judges for better metric accuracy.
@@ -1146,8 +1146,8 @@ Here's a quick example of how you can define a custom `AnswerRelevancyTemplate` 
 <Case id="python">
 
 ```python
-from deepeval.metrics.answer_relevancy import AnswerRelevancyTemplate
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics.answer_relevancy import AnswerRelevancyTemplate
+from bencheval.metrics import AnswerRelevancyMetric
 
 # Define custom template
 class CustomTemplate(AnswerRelevancyTemplate):
@@ -1181,7 +1181,7 @@ metric.measure(...)
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 
 // Inject custom template to metric
 const metric = new AnswerRelevancyMetric({
@@ -1214,7 +1214,7 @@ await metric.measure(testCase);
 </Switch>
 
 :::tip
-You can find examples of how this can be done in more detail on the **Customize Your Template** section of each individual metric page, which shows code examples, and a link to `deepeval`'s GitHub showing the default templates currently used.
+You can find examples of how this can be done in more detail on the **Customize Your Template** section of each individual metric page, which shows code examples, and a link to `bencheval`'s GitHub showing the default templates currently used.
 :::
 
 ## Metric Thresholds
@@ -1226,7 +1226,7 @@ Every metric accepts a `threshold` parameter (defaulted to `0.5`) that decides w
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 metric = AnswerRelevancyMetric(threshold=0.7)
 ```
@@ -1236,7 +1236,7 @@ metric = AnswerRelevancyMetric(threshold=0.7)
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 
 const metric = new AnswerRelevancyMetric({ threshold: 0.7 });
 ```
@@ -1288,7 +1288,7 @@ Every metric also accepts a `flaky` parameter (defaulted to <Term py="False" ts=
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 metric = AnswerRelevancyMetric(threshold=0.7, flaky=True)
 ```
@@ -1298,7 +1298,7 @@ metric = AnswerRelevancyMetric(threshold=0.7, flaky=True)
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 
 const metric = new AnswerRelevancyMetric({ threshold: 0.7, flaky: true });
 ```
@@ -1317,13 +1317,13 @@ Test cases can also be [marked as flaky](/docs/evaluation-test-cases#mark-test-c
 
 <Only id="python">
 
-If you want custom criteria judged without a language model at all, use [`JevEval`](/docs/metrics-jev-eval). You write the questions, Jev, a System One model, answers each with calibrated probabilities, and `deepeval` turns them into a score with a fixed equation, so there's no chain-of-thought, no generated text, and no score to parse.
+If you want custom criteria judged without a language model at all, use [`JevEval`](/docs/metrics-jev-eval). You write the questions, Jev, a System One model, answers each with calibrated probabilities, and `bencheval` turns them into a score with a fixed equation, so there's no chain-of-thought, no generated text, and no score to parse.
 
 </Only>
 
-If you're looking to use something like **ROUGE**, **BLEU**, or **BLEURT**, etc. you can create a custom metric and use the `scorer` module available in `deepeval` for scoring by following [this guide](/docs/metrics-custom).
+If you're looking to use something like **ROUGE**, **BLEU**, or **BLEURT**, etc. you can create a custom metric and use the `scorer` module available in `bencheval` for scoring by following [this guide](/docs/metrics-custom).
 
-The [`scorer` module](https://github.com/confident-ai/deepeval/blob/main/deepeval/scorer/scorer.py) is available but not documented because our experience tells us these scorers are not useful as LLM metrics where outputs require a high level of reasoning to evaluate.
+The [`scorer` module](https://github.com/confident-ai/bencheval/blob/main/bencheval/scorer/scorer.py) is available but not documented because our experience tells us these scorers are not useful as LLM metrics where outputs require a high level of reasoning to evaluate.
 
 ## FAQs
 
@@ -1341,7 +1341,7 @@ The [`scorer` module](https://github.com/confident-ai/deepeval/blob/main/deepeva
       ),
     },
     {
-      question: "Do all of deepeval's metrics use an LLM?",
+      question: "Do all of bencheval's metrics use an LLM?",
       answer: (
         <>
           Most do — they're <strong>LLM-as-a-judge</strong> (QAG, G-Eval).{" "}
@@ -1384,7 +1384,7 @@ The [`scorer` module](https://github.com/confident-ai/deepeval/blob/main/deepeva
         <>
           Yes. Pass any model via the <code>model</code> param — OpenAI, Azure,
           Ollama, Gemini, LiteLLM — or wrap your own by subclassing{" "}
-          <code>DeepEvalBaseLLM</code>. See the{" "}
+          <code>BenchEvalBaseLLM</code>. See the{" "}
           <a href="/guides/guides-using-custom-llms">custom LLM guide</a>.
         </>
       ),

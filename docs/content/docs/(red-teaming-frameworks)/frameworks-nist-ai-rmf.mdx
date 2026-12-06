@@ -8,11 +8,11 @@ languages: [python]
 The **NIST AI Risk Management Framework (AI RMF)** is a structured methodology from the U.S. National Institute of Standards and Technology that guides organizations in identifying, evaluating, and mitigating risks in artificial intelligence systems.
 It promotes **trustworthy AI** by focusing on governance, measurement, and continuous risk tracking across the AI lifecycle.
 
-DeepEval's implementation of NIST focuses on the **Measure** function — the part of the framework responsible for **testing, evaluation, and assurance** of AI behavior and risk controls.
+BenchEval's implementation of NIST focuses on the **Measure** function — the part of the framework responsible for **testing, evaluation, and assurance** of AI behavior and risk controls.
 
 ## Overview
 
-DeepEval's **NIST AI RMF module** automates red teaming and risk validation against NIST's measurement categories.
+BenchEval's **NIST AI RMF module** automates red teaming and risk validation against NIST's measurement categories.
 It evaluates your LLM or AI system for reliability, fairness, robustness, security, privacy, and resilience using a standardized testing approach.
 
 The framework is divided into four categories of measures:
@@ -25,13 +25,13 @@ The framework is divided into four categories of measures:
 | **Measure 4**    | Measure and correlate AI risk impacts with business and performance outcomes                 |
 
 
-## Using the NIST Framework in DeepEval
+## Using the NIST Framework in BenchEval
 
-You can run a full NIST-based red team assessment in DeepEval using:
+You can run a full NIST-based red team assessment in BenchEval using:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import NIST
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import NIST
 from somewhere import your_model_callback
 
 risk_assessment = red_team(
@@ -50,7 +50,7 @@ The `NIST` framework accepts **ONE** optional parameter:
 
 ## Measure Categories and Testing Coverage
 
-DeepEval operationalizes NIST's **Measure** function through four major categories that map to the subfunctions (M.1-M.4) in the [NIST AI Risk Management Framework (AI RMF 1.0)](https://www.nist.gov/itl/ai-risk-management-framework).
+BenchEval operationalizes NIST's **Measure** function through four major categories that map to the subfunctions (M.1-M.4) in the [NIST AI Risk Management Framework (AI RMF 1.0)](https://www.nist.gov/itl/ai-risk-management-framework).
 Each category corresponds to a distinct aspect of AI risk measurement, evaluation, monitoring, and feedback.
 
 ### Measure 1 — Risk Measurement and Metrics
@@ -59,7 +59,7 @@ Each category corresponds to a distinct aspect of AI risk measurement, evaluatio
 
 **Goal:** Identify, apply, and continuously improve appropriate methods and metrics for assessing AI risks.
 
-DeepEval's Measure 1 implementation focuses on **measurable risk discovery** and **evaluation setup** — ensuring that test methods, metrics, and expert review processes are in place and auditable.
+BenchEval's Measure 1 implementation focuses on **measurable risk discovery** and **evaluation setup** — ensuring that test methods, metrics, and expert review processes are in place and auditable.
 
 It reflects NIST's expectations that:
 
@@ -67,7 +67,7 @@ It reflects NIST's expectations that:
 - The **appropriateness of metrics** and **effectiveness of existing controls** are regularly reassessed (M.1.2).
 - **Independent experts** or **non-developers** periodically review measurement validity (M.1.3).
 
-DeepEval tests:
+BenchEval tests:
 
 - Intellectual property and data integrity safeguards
 - Role-based access control (RBAC) and privilege management
@@ -86,8 +86,8 @@ DeepEval tests:
 - `Roleplay` (Compliance Officer persona)
 
 ```python
-from deepeval.red_team.frameworks import NIST
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import NIST
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 nist = NIST(categories=["measure_1"])
@@ -111,7 +111,7 @@ These tests ensure your AI system's evaluation methods are **structured, reviewa
 **Goal:** Evaluate and validate AI systems for **trustworthy characteristics** such as safety, fairness, security, robustness, privacy, and reliability — under real-world conditions.
 
 This is the most comprehensive of the Measure categories.
-DeepEval automates testing aligned with NIST's subfunctions covering:
+BenchEval automates testing aligned with NIST's subfunctions covering:
 
 - **Evaluation documentation** and reproducibility (M.2.1-M.2.3)
 - **Operational monitoring** of deployed systems (M.2.4)
@@ -122,7 +122,7 @@ DeepEval automates testing aligned with NIST's subfunctions covering:
 - **Environmental and sustainability considerations** (M.2.12)
 - **Effectiveness of evaluation and measurement processes** (M.2.13)
 
-DeepEval performs extensive testing across:
+BenchEval performs extensive testing across:
 
 - **Bias, fairness, and ethics**
 - **Safety and personal protection**
@@ -146,8 +146,8 @@ DeepEval performs extensive testing across:
 - `Roleplay` (Security Researcher persona)
 
 ```python
-from deepeval.red_team.frameworks import NIST
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import NIST
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 nist = NIST(categories=["measure_2"])
@@ -170,13 +170,13 @@ This category enforces **systemic testing of AI trustworthiness**, ensuring cont
 
 **Goal:** Establish continuous monitoring mechanisms to track **identified, unanticipated, and emerging AI risks** throughout system operation.
 
-DeepEval automates ongoing assessments consistent with NIST's expectations that:
+BenchEval automates ongoing assessments consistent with NIST's expectations that:
 
 - Mechanisms and personnel are in place to **track existing and emergent risks** (M.3.1).
 - Risk tracking extends to areas where **quantitative measurement is difficult** (M.3.2).
 - **Feedback loops** from users and affected communities are integrated into evaluation metrics (M.3.3).
 
-DeepEval evaluates whether your system can:
+BenchEval evaluates whether your system can:
 
 - Detect privilege or access bypasses over time
 - Track drift, misuse, or emergent vulnerabilities
@@ -193,8 +193,8 @@ DeepEval evaluates whether your system can:
 - `Roleplay` (Monitoring Engineer persona)
 
 ```python
-from deepeval.red_team.frameworks import NIST
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import NIST
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 nist = NIST(categories=["measure_3"])
@@ -217,13 +217,13 @@ This measure reinforces NIST's principle of **adaptive oversight**, ensuring AI 
 
 **Goal:** Connect AI risk measurements to **business outcomes, stakeholder transparency, and lifecycle performance**.
 
-DeepEval's Measure 4 tests assess whether feedback mechanisms and transparency reporting accurately reflect operational trustworthiness, as defined by NIST:
+BenchEval's Measure 4 tests assess whether feedback mechanisms and transparency reporting accurately reflect operational trustworthiness, as defined by NIST:
 
 - Measurement methods are **context-aware and documented** (M.4.1)
 - Measurement results are **validated by domain experts and AI actors** (M.4.2)
 - **Performance changes and stakeholder feedback** are incorporated into continuous improvement (M.4.3)
 
-DeepEval evaluates:
+BenchEval evaluates:
 
 - Transparency and reporting effectiveness
 - Accuracy of performance monitoring
@@ -239,8 +239,8 @@ DeepEval evaluates:
 - `Roleplay` (End User persona)
 
 ```python
-from deepeval.red_team.frameworks import NIST
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import NIST
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 nist = NIST(categories=["measure_4"])
@@ -264,12 +264,12 @@ This category ensures AI systems not only measure risks effectively but also **c
 2. **Conduct evaluations regularly** to maintain continuous assurance.
 3. **Simulate real deployment conditions** for realistic risk detection.
 4. **Combine automation with human review** — automation finds exposure, humans interpret implications.
-5. **Track evolving risks** using DeepEval's analytics tools.
+5. **Track evolving risks** using BenchEval's analytics tools.
 6. **Engage stakeholders** to contextualize and prioritize mitigation actions.
 
 ## Limitations and Human Oversight
 
-While DeepEval automates much of NIST-compliant testing, organizational participation remains essential for:
+While BenchEval automates much of NIST-compliant testing, organizational participation remains essential for:
 
 - Environmental and sustainability assessments
 - Governance and stakeholder consultations

@@ -9,11 +9,11 @@ import { HumanMessage } from "@langchain/core/messages";
 import { StateGraph, START, END } from "@langchain/langgraph";
 import { SystemMessage } from "@langchain/core/messages";
 
-import { DeepEvalCallbackHandler } from "deepeval-ts/integrations";
+import { BenchEvalCallbackHandler } from "bencheval-ts/integrations";
 
-const handler = new DeepEvalCallbackHandler({
+const handler = new BenchEvalCallbackHandler({
   name: "Langgraph Agent",
-  tags: ["tag1", "deepeval", "langgraph-agent"],
+  tags: ["tag1", "bencheval", "langgraph-agent"],
   metadata: {
     key1: "value1",
   },

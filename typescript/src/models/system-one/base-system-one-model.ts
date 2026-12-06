@@ -18,9 +18,9 @@ export interface SystemOneDecision {
  * A model that answers typed questions about a `state` with calibrated
  * probabilities instead of generating text. Metrics use it for decisions
  * only; extraction and reasons stay on the LLM. Separate from
- * `DeepEvalBaseLLM` on purpose: it cannot generate, and an LLM cannot decide.
+ * `BenchEvalBaseLLM` on purpose: it cannot generate, and an LLM cannot decide.
  */
-export abstract class DeepEvalBaseSystemOneModel {
+export abstract class BenchEvalBaseSystemOneModel {
   modelName: string;
 
   constructor(modelName: string) {

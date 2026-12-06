@@ -28,8 +28,8 @@ Notice unlike `BIGBenchHard`, there is no CoT prompting for the `DROP` benchmark
 The code below assesses a custom mistral_7b model ([click here](/guides/guides-using-custom-llms) to learn how to use ANY custom LLM) on `HISTORY_1002` and `NFL_649` in DROP using 3-shot prompting.
 
 ```python
-from deepeval.benchmarks import DROP
-from deepeval.benchmarks.tasks import DROPTask
+from bencheval.benchmarks import DROP
+from bencheval.benchmarks.tasks import DROPTask
 
 # Define benchmark with specific tasks and shots
 benchmark = DROP(
@@ -51,7 +51,7 @@ As a result, utilizing more few-shot prompts (`n_shots`) can greatly improve the
 The DROPTask enum classifies the diverse range of categories covered in the DROP benchmark.
 
 ```python
-from deepeval.benchmarks.tasks import DROPTask
+from bencheval.benchmarks.tasks import DROPTask
 
 drop_tasks = [NFL_649]
 ```
@@ -706,7 +706,7 @@ Below is the comprehensive list of available tasks:
       question: "How do I run `DROP` on a custom LLM?",
       answer: (
         <>
-          Wrap your model in <code>DeepEvalBaseLLM</code>, create a benchmark
+          Wrap your model in <code>BenchEvalBaseLLM</code>, create a benchmark
           with <code>DROP(tasks=[...], n_shots=3)</code>, and call{" "}
           <code>benchmark.evaluate(model=mistral_7b)</code> before reading{" "}
           <code>benchmark.overall_score</code>. See the{" "}

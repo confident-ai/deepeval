@@ -12,7 +12,7 @@ import {
 import { wrapText, durationMs, metricTally } from "@/inspect/ui/styling";
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-inspect-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "bencheval-inspect-"));
 }
 
 function writeJson(file: string, data: unknown): string {

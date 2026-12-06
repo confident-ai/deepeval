@@ -1,7 +1,7 @@
 import pytest
 import openai
 import httpx
-from deepeval.models.llms.openai_model import OpenAIModel
+from bencheval.models.llms.openai_model import OpenAIModel
 
 
 class AlwaysLengthLimitClient:
@@ -84,8 +84,8 @@ def gpt_model_length_limit(monkeypatch, settings):
         return AlwaysLengthLimitClient(counter)
 
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 5
-        settings.DEEPEVAL_RETRY_CAP_SECONDS = 0
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 5
+        settings.BENCHEVAL_RETRY_CAP_SECONDS = 0
 
     monkeypatch.setattr(OpenAIModel, "load_model", _fake_loader, raising=True)
     return OpenAIModel(model="gpt-4o-mini"), counter
@@ -95,7 +95,7 @@ def test_retry_respects_max_attempts(
     monkeypatch, gpt_model_retryable, settings
 ):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 4
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 4
 
     gpt, counter = gpt_model_retryable
 

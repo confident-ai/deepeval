@@ -21,7 +21,7 @@ def test_request_succeeds_by_auto_routing_eu_key_when_region_unset(monkeypatch):
       - Region unset + api key prefix confident_eu_ => route EU
       - Request succeeds (200) against EU endpoint
     """
-    from deepeval.confident import api as confident_api
+    from bencheval.confident import api as confident_api
 
     # Settings: no explicit base url override; EU api key present
     class DummySettings:
@@ -29,7 +29,7 @@ def test_request_succeeds_by_auto_routing_eu_key_when_region_unset(monkeypatch):
         CONFIDENT_REGION = None
         CONFIDENT_API_KEY = SecretStr("confident_eu_6M_dummy")
         API_KEY = None
-        DEEPEVAL_DEFAULT_SAVE = None
+        BENCHEVAL_DEFAULT_SAVE = None
         CONFIDENT_DISABLE_SSL = None
 
     monkeypatch.setattr(confident_api, "get_settings", lambda: DummySettings())

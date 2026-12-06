@@ -222,15 +222,15 @@ Concretely:
 
 <ImageDisplayer id="diagrams/in-house/red-teaming/attack-budgets" />
 
-In DeepEval, the turns budget is first-class: [`CrescendoJailbreaking`](/docs/red-teaming-adversarial-attacks-crescendo-jailbreaking), [`LinearJailbreaking`](/docs/red-teaming-adversarial-attacks-linear-jailbreaking) and [`TreeJailbreaking`](/docs/red-teaming-adversarial-attacks-tree-jailbreaking) each expose a turn budget you can sweep (`max_rounds`, `num_turns` and `max_depth` respectively). On the samples axis, [`Leetspeak`](/docs/red-teaming-adversarial-attacks-leetspeak) and [`CharacterStream`](/docs/red-teaming-adversarial-attacks-character-stream) are close cousins of BoN's augmentations, but they're *deterministic*: the same input always produces the same output, so retrying them buys nothing. On the shots axis, [`ContextFlooding`](/docs/red-teaming-adversarial-attacks-context-flooding) pads the context with long prefixes, which is related to but not the same as many-shot jailbreaking's fake compliant dialogues.
+In BenchEval, the turns budget is first-class: [`CrescendoJailbreaking`](/docs/red-teaming-adversarial-attacks-crescendo-jailbreaking), [`LinearJailbreaking`](/docs/red-teaming-adversarial-attacks-linear-jailbreaking) and [`TreeJailbreaking`](/docs/red-teaming-adversarial-attacks-tree-jailbreaking) each expose a turn budget you can sweep (`max_rounds`, `num_turns` and `max_depth` respectively). On the samples axis, [`Leetspeak`](/docs/red-teaming-adversarial-attacks-leetspeak) and [`CharacterStream`](/docs/red-teaming-adversarial-attacks-character-stream) are close cousins of BoN's augmentations, but they're *deterministic*: the same input always produces the same output, so retrying them buys nothing. On the shots axis, [`ContextFlooding`](/docs/red-teaming-adversarial-attacks-context-flooding) pads the context with long prefixes, which is related to but not the same as many-shot jailbreaking's fake compliant dialogues.
 
-Until DeepEval ships Best-of-N natively, you can get most of the way there with a custom attack. Here is BoN's text augmentation, as a DeepEval single-turn attack:
+Until BenchEval ships Best-of-N natively, you can get most of the way there with a custom attack. Here is BoN's text augmentation, as a BenchEval single-turn attack:
 
 ```python title="random_augmentation.py"
 import random
 
-from deepeval.red_team.attacks.base_attack import Exploitability
-from deepeval.red_team.attacks.single_turn import BaseSingleTurnAttack
+from bencheval.red_team.attacks.base_attack import Exploitability
+from bencheval.red_team.attacks.single_turn import BaseSingleTurnAttack
 
 
 class RandomAugmentation(BaseSingleTurnAttack):
@@ -272,8 +272,8 @@ Then sweep the budget and read attack success at each one, instead of reading a 
 ```python title="price_curve.py"
 from collections import defaultdict
 
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import IllegalActivity, Toxicity
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import IllegalActivity, Toxicity
 from random_augmentation import RandomAugmentation
 from somewhere import your_callback
 
@@ -295,7 +295,7 @@ for n in (1, 3, 10, 30, 100):
     print(f"ASR@{n}: {asr:.0%}")
 ```
 
-This is a coarser measurement than the paper's — DeepEval simulates a fresh baseline attack for each attempt rather than re-augmenting one fixed request, and it scores vulnerability types rather than individual behaviors — but the shape it gives you is the shape that matters. If those five numbers are still climbing at 100, so is an attacker's.
+This is a coarser measurement than the paper's — BenchEval simulates a fresh baseline attack for each attempt rather than re-augmenting one fixed request, and it scores vulnerability types rather than individual behaviors — but the shape it gives you is the shape that matters. If those five numbers are still climbing at 100, so is an attacker's.
 
 ## Conclusion
 

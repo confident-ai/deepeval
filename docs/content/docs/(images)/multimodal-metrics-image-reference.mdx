@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer singleTurn={true} custom={true} />
 
-The Image Reference metric evaluates how accurately images **are referred to or explained** by accompanying text. `deepeval`'s Image Reference metric is self-explaining within MLLM-Eval, meaning it provides a rationale for its assigned score.
+The Image Reference metric evaluates how accurately images **are referred to or explained** by accompanying text. `bencheval`'s Image Reference metric is self-explaining within MLLM-Eval, meaning it provides a rationale for its assigned score.
 
 :::info
 Image Reference evaluates MLLM responses containing text accompanied by retrieved or generated images.
@@ -32,9 +32,9 @@ The `input` and <Term py="actual_output" ts="actualOutput"/> are required to cre
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import ImageReferenceMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import ImageReferenceMetric
+from bencheval import evaluate
 
 metric = ImageReferenceMetric(
     threshold=0.7,
@@ -61,9 +61,9 @@ evaluate(test_cases=[m_test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
-import { ImageReferenceMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { ImageReferenceMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const metric = new ImageReferenceMetric({
   threshold: 0.7,

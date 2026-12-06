@@ -1,6 +1,6 @@
 import pytest
 import asyncio
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 from tests.test_core.test_tracing.conftest import trace_test
 
 

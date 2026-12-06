@@ -1,7 +1,7 @@
 import asyncio
 
-from deepeval.metrics import AnswerRelevancyMetric, TaskCompletionMetric
-from deepeval.tracing import (
+from bencheval.metrics import AnswerRelevancyMetric, TaskCompletionMetric
+from bencheval.tracing import (
     observe,
     update_current_span,
     update_llm_span,

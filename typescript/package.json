@@ -1,16 +1,16 @@
 {
-  "name": "deepeval",
+  "name": "bencheval",
   "version": "0.9.26",
   "description": "The LLM Evaluation Framework for TypeScript",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/confident-ai/deepeval.git",
+    "url": "git+https://github.com/confident-ai/bencheval.git",
     "directory": "typescript"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "deepeval": "dist/cli/index.js"
+    "bencheval": "dist/cli/index.js"
   },
   "exports": {
     ".": {
@@ -168,9 +168,9 @@
     "build:inspect-ui": "tsc -p tsconfig.inspect.json && node scripts/mark-inspect-ui-esm.mjs",
     "prepublishOnly": "npm run build",
     "test": "jest",
-    "test:e2e": "node dist/cli/index.js test run tests/deepeval-test-run-test/suites --identifier ts-e2e",
-    "test:e2e:conversational": "node dist/cli/index.js test run tests/deepeval-test-run-test/conversational --identifier ts-e2e-conversational",
-    "test:e2e:negative": "node dist/cli/index.js test run tests/deepeval-test-run-test/negative",
+    "test:e2e": "node dist/cli/index.js test run tests/bencheval-test-run-test/suites --identifier ts-e2e",
+    "test:e2e:conversational": "node dist/cli/index.js test run tests/bencheval-test-run-test/conversational --identifier ts-e2e-conversational",
+    "test:e2e:negative": "node dist/cli/index.js test run tests/bencheval-test-run-test/negative",
     "typecheck:test": "tsc -p tsconfig.test.json",
     "check:env-parity": "node scripts/check-env-parity.mjs",
     "lint": "eslint",

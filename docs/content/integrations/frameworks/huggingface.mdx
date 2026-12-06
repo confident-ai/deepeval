@@ -28,7 +28,7 @@ print(tokenizer.batch_decode(generated_ids)[0])
 
 ## Evals During Fine-Tuning
 
-`deepeval` integrates with Hugging Face's `transformers.Trainer` module through the `DeepEvalHuggingFaceCallback`, enabling real-time evaluation of LLM outputs during model fine-tuning for each epoch.
+`bencheval` integrates with Hugging Face's `transformers.Trainer` module through the `BenchEvalHuggingFaceCallback`, enabling real-time evaluation of LLM outputs during model fine-tuning for each epoch.
 
 :::info
 In this section, we'll walkthrough an example of fine-tuning Mistral's 7B model.
@@ -96,12 +96,12 @@ trainer = Trainer(
 
 ### Define Evaluation Criteria
 
-Use `deepeval` to define an `EvaluationDataset` and the metrics you want to evaluate your LLM on:
+Use `bencheval` to define an `EvaluationDataset` and the metrics you want to evaluate your LLM on:
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import GEval
 
 first_golden = Golden(input="...")
 second_golden = Golden(input="...")
@@ -120,35 +120,35 @@ We initialize an `EvaluationDataset` with [goldens instead of test cases](/docs/
 
 ### Fine-tune and Evaluate
 
-Then, create a `DeepEvalHuggingFaceCallback`:
+Then, create a `BenchEvalHuggingFaceCallback`:
 
 ```python
-from deepeval.integrations.hugging_face import DeepEvalHuggingFaceCallback
+from bencheval.integrations.hugging_face import BenchEvalHuggingFaceCallback
 ...
 
-deepeval_hugging_face_callback = DeepEvalHuggingFaceCallback(
+bencheval_hugging_face_callback = BenchEvalHuggingFaceCallback(
     evaluation_dataset=dataset,
     metrics=[coherence_metric],
     trainer=trainer
 )
 ```
 
-The `DeepEvalHuggingFaceCallback` accepts the following arguments:
+The `BenchEvalHuggingFaceCallback` accepts the following arguments:
 
-- `metrics`: the `deepeval` evaluation metrics you wish to leverage.
-- `evaluation_dataset`: a `deepeval` `EvaluationDataset`.
+- `metrics`: the `bencheval` evaluation metrics you wish to leverage.
+- `evaluation_dataset`: a `bencheval` `EvaluationDataset`.
 - `aggregation_method`: a string of either 'avg', 'min', or 'max' to determine how metric scores are aggregated.
 - `trainer`: a `transformers.trainer` instance.
 - `tokenizer_args`: Arguments for the tokenizer.
 
-Lastly, add `deepeval_hugging_face_callback` to your `transformers.Trainer`, and begin fine-tuning:
+Lastly, add `bencheval_hugging_face_callback` to your `transformers.Trainer`, and begin fine-tuning:
 
 ```python
 ...
 #############################
-### Add DeepEval Callback ###
+### Add BenchEval Callback ###
 #############################
-trainer.add_callback(deepeval_hugging_face_callback)
+trainer.add_callback(bencheval_hugging_face_callback)
 
 #########################
 ### Start Fine-tuning ###

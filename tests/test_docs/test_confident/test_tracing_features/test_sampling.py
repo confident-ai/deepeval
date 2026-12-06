@@ -1,4 +1,4 @@
-from deepeval.tracing import observe, trace_manager
+from bencheval.tracing import observe, trace_manager
 from openai import OpenAI
 
 client = OpenAI()

@@ -1,7 +1,7 @@
 import type { ZodType } from "zod";
 import { parseBool, parseNumber } from "@/config/utils";
 import {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
@@ -22,7 +22,7 @@ export interface GeminiModelOptions extends ExtraGenerationParams {
   costPerOutputToken?: number;
 }
 
-export class GeminiModel extends DeepEvalBaseLLM {
+export class GeminiModel extends BenchEvalBaseLLM {
   private readonly apiKey: string;
   private readonly useVertexAI: boolean;
   private readonly project?: string;

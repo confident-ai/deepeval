@@ -4,12 +4,12 @@ import pytest
 from importlib import import_module
 from types import SimpleNamespace
 
-from deepeval.dataset import Golden
-from deepeval.evaluate.configs import ErrorConfig, DisplayConfig, AsyncConfig
-from deepeval.evaluate.types import TestResult
-from deepeval.tracing import observe
-from deepeval.tracing.types import TraceSpanStatus
-from deepeval.tracing.tracing import trace_manager, Observer
+from bencheval.dataset import Golden
+from bencheval.evaluate.configs import ErrorConfig, DisplayConfig, AsyncConfig
+from bencheval.evaluate.types import TestResult
+from bencheval.tracing import observe
+from bencheval.tracing.types import TraceSpanStatus
+from bencheval.tracing.tracing import trace_manager, Observer
 from tests.test_core.stubs import (
     _DummyMetric,
     _DummyTaskCompletionMetric,
@@ -19,11 +19,11 @@ from tests.test_core.stubs import (
 from tests.test_core.helpers import make_trace_api
 
 # module under test
-exec_mod = import_module("deepeval.evaluate.execute")
+exec_mod = import_module("bencheval.evaluate.execute")
 # after the execute.py split, monkeypatches for names looked up inside
 # function bodies must target the submodule that owns the binding.
-_agentic_mod = import_module("deepeval.evaluate.execute.agentic")
-_loop_mod = import_module("deepeval.evaluate.execute.loop")
+_agentic_mod = import_module("bencheval.evaluate.execute.agentic")
+_loop_mod = import_module("bencheval.evaluate.execute.loop")
 
 
 @pytest.fixture(autouse=True)
@@ -280,11 +280,11 @@ def test_task_exception_logs_error_when_debug_enabled(
 ):
 
     with settings.edit(persist=False):
-        settings.DEEPEVAL_DEBUG_ASYNC = True
-        settings.DEEPEVAL_LOG_STACK_TRACES = True
+        settings.BENCHEVAL_DEBUG_ASYNC = True
+        settings.BENCHEVAL_LOG_STACK_TRACES = True
 
-    # Capture logs from deepeval.evaluate.execute
-    caplog.set_level(logging.INFO, logger="deepeval.evaluate.execute")
+    # Capture logs from bencheval.evaluate.execute
+    caplog.set_level(logging.INFO, logger="bencheval.evaluate.execute")
 
     # do not expect metrics to run in this scenario
     calls = {"measurements": 0}
@@ -351,10 +351,10 @@ def test_task_exception_logs_error_when_debug_enabled(
 
 
 def test_task_error_after_observe_marks_existing_trace(monkeypatch):
-    from deepeval.tracing.tracing import trace_manager
-    from deepeval.tracing.context import current_trace_context
-    from deepeval.dataset import Golden
-    from deepeval.evaluate.configs import (
+    from bencheval.tracing.tracing import trace_manager
+    from bencheval.tracing.context import current_trace_context
+    from bencheval.dataset import Golden
+    from bencheval.evaluate.configs import (
         DisplayConfig,
         AsyncConfig,
         ErrorConfig,
@@ -434,11 +434,11 @@ def test_task_error_after_observe_marks_existing_trace(monkeypatch):
 
 
 def test_task_cancel_after_observe_marks_existing_trace(monkeypatch):
-    from deepeval.tracing.tracing import trace_manager
-    from deepeval.tracing.context import current_trace_context
+    from bencheval.tracing.tracing import trace_manager
+    from bencheval.tracing.context import current_trace_context
 
     try:
-        from deepeval.tracing.tracing import update_current_trace
+        from bencheval.tracing.tracing import update_current_trace
     except Exception:
         update_current_trace = None
 
@@ -566,15 +566,15 @@ async def test_cancelled_task_marks_trace_error(completed_traces):
 def test_task_cancelled_without_observe_logs_and_marks_nothing(
     monkeypatch, caplog, settings
 ):
-    from deepeval.evaluate.configs import (
+    from bencheval.evaluate.configs import (
         DisplayConfig,
         AsyncConfig,
         ErrorConfig,
     )
 
     with settings.edit(persist=False):
-        settings.DEEPEVAL_DEBUG_ASYNC = 1
-    caplog.set_level(logging.INFO, logger="deepeval.evaluate.execute")
+        settings.BENCHEVAL_DEBUG_ASYNC = 1
+    caplog.set_level(logging.INFO, logger="bencheval.evaluate.execute")
 
     loop = asyncio.new_event_loop()
     try:
@@ -631,7 +631,7 @@ def test_task_cancelled_without_observe_logs_and_marks_nothing(
 def test_fallback_marks_open_root_when_multiple_roots(monkeypatch):
     # Build a real Trace with two root spans
     # first closed, second open
-    from deepeval.tracing.types import Trace, BaseSpan, TraceSpanStatus
+    from bencheval.tracing.types import Trace, BaseSpan, TraceSpanStatus
     import time
 
     tr = Trace(
@@ -730,7 +730,7 @@ def test_fallback_marks_open_root_when_multiple_roots(monkeypatch):
 
 
 def test_error_after_observe_does_not_overwrite_root_end_time(monkeypatch):
-    from deepeval.tracing.context import current_trace_context
+    from bencheval.tracing.context import current_trace_context
 
     loop = asyncio.new_event_loop()
     try:
@@ -788,7 +788,7 @@ async def test_span_errored_skips_span_metrics(
     patched_api_layer, record_measure_calls
 ):
     # Build a trace whose root span is ERRORED and has metrics
-    from deepeval.tracing.types import TraceSpanStatus
+    from bencheval.tracing.types import TraceSpanStatus
 
     span_metrics = [_DummyMetric(name="m1")]
     root = _FakeSpan(
@@ -826,7 +826,7 @@ async def test_span_errored_skips_span_metrics(
 async def test_trace_errored_skips_trace_metrics(
     patched_api_layer, record_measure_calls
 ):
-    from deepeval.tracing.types import TraceSpanStatus
+    from bencheval.tracing.types import TraceSpanStatus
 
     trace_metrics = [_DummyMetric(name="tm")]
     root = _FakeSpan(input="in", output="out", metrics=[], children=[])

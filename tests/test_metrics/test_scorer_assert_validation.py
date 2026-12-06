@@ -26,7 +26,7 @@ from unittest.mock import patch
 
 import pytest
 
-from deepeval.scorer.scorer import Scorer
+from bencheval.scorer.scorer import Scorer
 
 
 # --------------------------------------------------------------------------- #
@@ -117,10 +117,10 @@ def _fake_sentence_transformers_modules():
 
 
 def _fake_answer_relevancy_model_modules():
-    arm = types.ModuleType("deepeval.models.answer_relevancy_model")
+    arm = types.ModuleType("bencheval.models.answer_relevancy_model")
     arm.AnswerRelevancyModel = _FakeSelfEncoderModel
     arm.CrossEncoderAnswerRelevancyModel = _FakeCrossEncoderModel
-    return {"deepeval.models.answer_relevancy_model": arm}
+    return {"bencheval.models.answer_relevancy_model": arm}
 
 
 # --------------------------------------------------------------------------- #
@@ -139,7 +139,7 @@ class TestRougeScoreValidation:
     @pytest.mark.parametrize("score_type", ["rouge1", "rouge2", "rougeL"])
     def test_valid_score_type_not_rejected(self, score_type):
         with patch.dict(sys.modules, _fake_rouge_modules()), patch(
-            "deepeval.scorer.scorer._UnicodeRougeTokenizer"
+            "bencheval.scorer.scorer._UnicodeRougeTokenizer"
         ):
             score = Scorer.rouge_score(
                 "target text", "prediction text", score_type
@@ -252,7 +252,7 @@ def test_validation_fires_under_python_optimized():
     code = (
         "import sys\n"
         "sys.path.insert(0, '.')\n"
-        "from deepeval.scorer.scorer import Scorer\n"
+        "from bencheval.scorer.scorer import Scorer\n"
         "try:\n"
         "    Scorer.rouge_score('target', 'prediction', 'bogus_type')\n"
         "except ValueError:\n"

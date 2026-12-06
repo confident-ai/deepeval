@@ -1,4 +1,4 @@
-"""deepeval's LangChain integration on confident-trace, with offline runnables."""
+"""bencheval's LangChain integration on confident-trace, with offline runnables."""
 
 import json
 from typing import TypedDict
@@ -16,10 +16,10 @@ from langchain_core.output_parsers import StrOutputParser  # noqa: E402
 from langchain_core.prompts import ChatPromptTemplate  # noqa: E402
 from langchain_core.retrievers import BaseRetriever  # noqa: E402
 
-from deepeval.integrations.langchain import CallbackHandler, tool  # noqa: E402
-from deepeval.tracing import next_agent_span, trace  # noqa: E402
-from deepeval.tracing.otel.setup import ensure_confident_trace  # noqa: E402
-from deepeval.tracing.types import (  # noqa: E402
+from bencheval.integrations.langchain import CallbackHandler, tool  # noqa: E402
+from bencheval.tracing import next_agent_span, trace  # noqa: E402
+from bencheval.tracing.otel.setup import ensure_confident_trace  # noqa: E402
+from bencheval.tracing.types import (  # noqa: E402
     AgentSpan,
     LlmSpan,
     RetrieverSpan,

@@ -9,7 +9,7 @@ import {
 } from "@/test-case";
 import type { Hyperparameters } from "@/evaluate/hyperparameters";
 
-// Mirrors deepeval/evaluate/types.py (+ test_run MetricData), trimmed to what
+// Mirrors bencheval/evaluate/types.py (+ test_run MetricData), trimmed to what
 // the local runner needs today. Extend toward the Python shape as we grow.
 
 export enum ExpectationKind {

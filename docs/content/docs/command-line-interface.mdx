@@ -7,22 +7,22 @@ languages: [python, typescript]
 
 ## Quick Summary
 
-`deepeval` provides a CLI for managing common tasks directly from the terminal. You can use it for:
+`bencheval` provides a CLI for managing common tasks directly from the terminal. You can use it for:
 
-- Setting up a first evaluation with a coding agent (<Term py="deepeval setup" ts="npx deepeval setup"/>)
+- Setting up a first evaluation with a coding agent (<Term py="bencheval setup" ts="npx bencheval setup"/>)
 - Logging in/out and viewing test runs
 - Running evaluations from test files
-- Checking a project against its governance policy (<Term py="deepeval gate" ts="npx deepeval gate"/>)
-- Diagnosing your environment (<Term py="deepeval diagnose" ts="npx deepeval diagnose"/>): default models, effective settings, and where each value comes from
+- Checking a project against its governance policy (<Term py="bencheval gate" ts="npx bencheval gate"/>)
+- Diagnosing your environment (<Term py="bencheval diagnose" ts="npx bencheval diagnose"/>): default models, effective settings, and where each value comes from
 - Enabling/disabling debug
-- Opting into experimental features (<Term py="deepeval set-mode experimental" ts="npx deepeval set-mode experimental"/>)
-- Choosing who decides in LLM-as-a-judge metrics: the LLM, or a System One model (<Term py="deepeval set-eval-mode" ts="npx deepeval set-eval-mode"/>)
-- Choosing whether voice metrics double-check flagged events with an audio decision model (`deepeval set-voice-eval-mode`)
+- Opting into experimental features (<Term py="bencheval set-mode experimental" ts="npx bencheval set-mode experimental"/>)
+- Choosing who decides in LLM-as-a-judge metrics: the LLM, or a System One model (<Term py="bencheval set-eval-mode" ts="npx bencheval set-eval-mode"/>)
+- Choosing whether voice metrics double-check flagged events with an audio decision model (`bencheval set-voice-eval-mode`)
 - Selecting an LLM provider (OpenAI, Azure OpenAI, Gemini, Grok, DeepSeek, OpenRouter, local/Ollama)
 - Setting/unsetting provider-specific options (model, endpoint, deployment, etc.)
-- Listing and updating any deepeval setting (<Term py="deepeval settings -l" ts="npx deepeval settings -l"/>, <Term py="deepeval settings --set KEY=VALUE" ts="npx deepeval settings --set KEY=VALUE"/>)
+- Listing and updating any bencheval setting (<Term py="bencheval settings -l" ts="npx bencheval settings -l"/>, <Term py="bencheval settings --set KEY=VALUE" ts="npx bencheval settings --set KEY=VALUE"/>)
 - Saving settings and secrets persistently to `.env` files
-- Inspecting saved test runs in a terminal TUI (<Term py="deepeval inspect" ts="npx deepeval inspect"/>)
+- Inspecting saved test runs in a terminal TUI (<Term py="bencheval inspect" ts="npx bencheval inspect"/>)
 
 <Only id="python">
 
@@ -42,13 +42,13 @@ For the full and most up-to-date list of flags for any command, append `--help` 
 <Case id="python">
 
 ```bash
-pip install -U deepeval
+pip install -U bencheval
 ```
 
 To review available commands consult the CLI built in help:
 
 ```bash
-deepeval --help
+bencheval --help
 ```
 
 </Case>
@@ -56,13 +56,13 @@ deepeval --help
 <Case id="typescript">
 
 ```bash
-npm install --save-dev deepeval
+npm install --save-dev bencheval
 ```
 
-The package ships a `deepeval` binary, so every command below runs through `npx`. To review available commands consult the CLI built in help:
+The package ships a `bencheval` binary, so every command below runs through `npx`. To review available commands consult the CLI built in help:
 
 ```bash
-npx deepeval --help
+npx bencheval --help
 ```
 
 </Case>
@@ -71,19 +71,19 @@ npx deepeval --help
 
 ## Read & Write Settings
 
-deepeval reads settings from dotenv files in the current working directory, without overriding existing process environment variables. Dotenv precedence (lowest → highest) is: `.env` → `.env.<APP_ENV>` → `.env.local`.
+bencheval reads settings from dotenv files in the current working directory, without overriding existing process environment variables. Dotenv precedence (lowest → highest) is: `.env` → `.env.<APP_ENV>` → `.env.local`.
 
-deepeval also uses a legacy JSON keystore at `.deepeval/.deepeval` for **non-secret** keys. This keystore is treated as a fallback (dotenv/process env take precedence). Secrets are never written to the JSON keystore.
+bencheval also uses a legacy JSON keystore at `.bencheval/.bencheval` for **non-secret** keys. This keystore is treated as a fallback (dotenv/process env take precedence). Secrets are never written to the JSON keystore.
 
 :::tip
-Point `deepeval` at a different directory with `ENV_DIR_PATH=/path/to/project`, or disable dotenv autoloading entirely with `DEEPEVAL_DISABLE_DOTENV=1` (useful in CI to avoid loading local `.env*` files on import).
+Point `bencheval` at a different directory with `ENV_DIR_PATH=/path/to/project`, or disable dotenv autoloading entirely with `BENCHEVAL_DISABLE_DOTENV=1` (useful in CI to avoid loading local `.env*` files on import).
 :::
 
 ## Core Commands
 
 ### `setup`
 
-Use <Term py="deepeval setup" ts="npx deepeval setup"/> to set up a first evaluation for your project with a coding agent. It downloads the newest setup wizard from GitHub releases (macOS and Linux), verifies its checksum, caches it, and runs it from an interactive terminal. See the [Vibe Coder Quickstart](/docs/vibe-coder-quickstart#run-the-setup-wizard) for what it does. Wizard options are passed straight through:
+Use <Term py="bencheval setup" ts="npx bencheval setup"/> to set up a first evaluation for your project with a coding agent. It downloads the newest setup wizard from GitHub releases (macOS and Linux), verifies its checksum, caches it, and runs it from an interactive terminal. See the [Vibe Coder Quickstart](/docs/vibe-coder-quickstart#run-the-setup-wizard) for what it does. Wizard options are passed straight through:
 
 | Option                 | Description                                                  |
 | ---------------------- | ------------------------------------------------------------ |
@@ -95,7 +95,7 @@ Use <Term py="deepeval setup" ts="npx deepeval setup"/> to set up a first evalua
 
 ### `generate`
 
-Use `deepeval generate` to generate synthetic goldens from the terminal with the Golden Synthesizer. The command requires two selectors:
+Use `bencheval generate` to generate synthetic goldens from the terminal with the Golden Synthesizer. The command requires two selectors:
 
 - `--method`: where goldens come from: `docs`, `contexts`, `scratch`, or `goldens`
 - `--variation`: what to generate: `single-turn` or `multi-turn`
@@ -103,7 +103,7 @@ Use `deepeval generate` to generate synthetic goldens from the terminal with the
 Generate single-turn goldens from documents:
 
 ```bash
-deepeval generate \
+bencheval generate \
   --method docs \
   --variation single-turn \
   --documents example.txt \
@@ -114,7 +114,7 @@ deepeval generate \
 Generate multi-turn goldens from scratch:
 
 ```bash
-deepeval generate \
+bencheval generate \
   --method scratch \
   --variation multi-turn \
   --num-goldens 25 \
@@ -157,52 +157,52 @@ For a deeper walkthrough, see the [Golden Synthesizer](/docs/golden-synthesizer#
 
 <Case id="python">
 
-Use `deepeval test run` to run evaluation test files through `pytest` with the `deepeval` pytest plugin enabled.
+Use `bencheval test run` to run evaluation test files through `pytest` with the `bencheval` pytest plugin enabled.
 
 ```bash
-deepeval test --help
-deepeval test run --help
+bencheval test --help
+bencheval test run --help
 ```
 
 Run a single test file:
 
 ```bash
-deepeval test run test_chatbot.py
+bencheval test run test_chatbot.py
 ```
 
 Run a test directory:
 
 ```bash
-deepeval test run tests/evals
+bencheval test run tests/evals
 ```
 
 Run a specific test:
 
 ```bash
-deepeval test run test_chatbot.py::test_answer_relevancy
+bencheval test run test_chatbot.py::test_answer_relevancy
 ```
 
 Useful options:
 
 | Option                           | Description                                                    |
 | -------------------------------- | -------------------------------------------------------------- |
-| `--verbose`, `-v`                | Show verbose pytest output and turn on `deepeval` verbose mode.|
+| `--verbose`, `-v`                | Show verbose pytest output and turn on `bencheval` verbose mode.|
 | `--exit-on-first-failure`, `-x`  | Stop after the first failed test.                              |
 | `--show-warnings`, `-w`          | Show pytest warnings instead of disabling them.                |
 | `--identifier`, `-id`            | Attach an identifier to the test run.                          |
 | `--num-processes`, `-n`          | Run tests with multiple pytest-xdist processes.                |
 | `--repeat`, `-r`                 | Rerun each test case the specified number of times.            |
 | `--use-cache`, `-c`              | Use cached evaluation results when `--repeat` is not set.      |
-| `--ignore-errors`, `-i`          | Continue when `deepeval` evaluation errors occur.              |
+| `--ignore-errors`, `-i`          | Continue when `bencheval` evaluation errors occur.              |
 | `--skip-on-missing-params`, `-s` | Skip test cases with missing metric parameters.                |
 | `--display`, `-d`                | Control final result display. Defaults to showing all results. |
 | `--mark`, `-m`                   | Run tests matching a pytest marker expression.                 |
 | `--official`, `-o`               | Mark this test run as the official baseline on Confident AI.   |
 
-You can pass additional pytest flags after the `deepeval` options. For example:
+You can pass additional pytest flags after the `bencheval` options. For example:
 
 ```bash
-deepeval test run tests/evals \
+bencheval test run tests/evals \
   --mark "not slow" \
   --exit-on-first-failure \
   -- --tb=short
@@ -212,23 +212,23 @@ deepeval test run tests/evals \
 
 <Case id="typescript">
 
-Use `npx deepeval test run` to run evaluation test files through [Vitest](https://vitest.dev) with the `deepeval` reporter enabled.
+Use `npx bencheval test run` to run evaluation test files through [Vitest](https://vitest.dev) with the `bencheval` reporter enabled.
 
 ```bash
-npx deepeval test --help
-npx deepeval test run --help
+npx bencheval test --help
+npx bencheval test run --help
 ```
 
 Run a single test file:
 
 ```bash
-npx deepeval test run chatbot.test.ts
+npx bencheval test run chatbot.test.ts
 ```
 
 Run a test directory:
 
 ```bash
-npx deepeval test run tests/evals
+npx bencheval test run tests/evals
 ```
 
 Useful options:
@@ -238,7 +238,7 @@ Useful options:
 | `--verbose`, `-v`                | Turn on verbose logs for every metric.                       |
 | `--identifier`, `-i`             | Attach an identifier to the test run.                        |
 | `--use-cache`, `-c`              | Reuse cached metric results where possible.                  |
-| `--ignore-errors`                | Continue when `deepeval` evaluation errors occur.            |
+| `--ignore-errors`                | Continue when `bencheval` evaluation errors occur.            |
 | `--skip-on-missing-params`, `-s` | Skip test cases with missing metric parameters.              |
 | `--display`, `-d`                | Control final result display (`all`, `passing`, `failing`).  |
 | `--max-concurrent`               | Maximum number of metrics evaluated at once (default: 100).  |
@@ -256,28 +256,28 @@ For anything Vitest already handles — stopping on first failure, filtering by 
 
 ### `inspect`
 
-Use <Term py="deepeval inspect" ts="npx deepeval inspect"/> to open a saved test run inside a terminal TUI — a trace-tree viewer for metric scores, reasons, inputs/outputs, tool calls, and retriever context, all without leaving the terminal.
+Use <Term py="bencheval inspect" ts="npx bencheval inspect"/> to open a saved test run inside a terminal TUI — a trace-tree viewer for metric scores, reasons, inputs/outputs, tool calls, and retriever context, all without leaving the terminal.
 
-The TUI is a **trace** viewer, so it's only useful for runs whose test cases captured a trace from an instrumented app. Every such run writes a rolling snapshot into the gitignored `.deepeval` cache dir, so the zero-arg form picks up the most recent one automatically:
+The TUI is a **trace** viewer, so it's only useful for runs whose test cases captured a trace from an instrumented app. Every such run writes a rolling snapshot into the gitignored `.bencheval` cache dir, so the zero-arg form picks up the most recent one automatically:
 
 <Switch>
 
 <Case id="python">
 
-Traces come from `evals_iterator()` against an agent instrumented with `@observe` (see [single-turn end-to-end evals](/docs/evaluation-end-to-end-single-turn#approach-1-evals_iterator-with-tracing-recommended)). Each call rewrites `.deepeval/.latest_run_full.json`.
+Traces come from `evals_iterator()` against an agent instrumented with `@observe` (see [single-turn end-to-end evals](/docs/evaluation-end-to-end-single-turn#approach-1-evals_iterator-with-tracing-recommended)). Each call rewrites `.bencheval/.latest_run_full.json`.
 
 ```bash
-deepeval inspect
+bencheval inspect
 ```
 
 </Case>
 
 <Case id="typescript">
 
-Traces come from an app instrumented with `observe()` (see [single-turn end-to-end evals](/docs/evaluation-end-to-end-single-turn#approach-1-evals_iterator-with-tracing-recommended)). Each run rewrites `.deepeval/.latest_test_run.json`.
+Traces come from an app instrumented with `observe()` (see [single-turn end-to-end evals](/docs/evaluation-end-to-end-single-turn#approach-1-evals_iterator-with-tracing-recommended)). Each run rewrites `.bencheval/.latest_test_run.json`.
 
 ```bash
-npx deepeval inspect
+npx bencheval inspect
 ```
 
 </Case>
@@ -291,9 +291,9 @@ You can also point it at a specific file or folder:
 <Case id="python">
 
 ```bash
-deepeval inspect ./experiments/test_run_20260512_174200.json
-deepeval inspect ./experiments          # latest test_run_*.json inside
-deepeval inspect --folder ./experiments # same, via explicit flag
+bencheval inspect ./experiments/test_run_20260512_174200.json
+bencheval inspect ./experiments          # latest test_run_*.json inside
+bencheval inspect --folder ./experiments # same, via explicit flag
 ```
 
 </Case>
@@ -301,9 +301,9 @@ deepeval inspect --folder ./experiments # same, via explicit flag
 <Case id="typescript">
 
 ```bash
-npx deepeval inspect ./experiments/test_run_20260512_174200.json
-npx deepeval inspect ./experiments          # latest test_run_*.json inside
-npx deepeval inspect --folder ./experiments # same, via explicit flag
+npx bencheval inspect ./experiments/test_run_20260512_174200.json
+npx bencheval inspect ./experiments          # latest test_run_*.json inside
+npx bencheval inspect --folder ./experiments # same, via explicit flag
 ```
 
 </Case>
@@ -313,7 +313,7 @@ npx deepeval inspect --folder ./experiments # same, via explicit flag
 This allows you to inspect traces and spans locally on your machine:
 
 <ImageDisplayer
-  id="screenshots/deepeval/inspect-trace-tree"
+  id="screenshots/bencheval/inspect-trace-tree"
 />
 
 <Switch>
@@ -322,12 +322,12 @@ This allows you to inspect traces and spans locally on your machine:
 
 Move with `↑`/`↓` or `j`/`k`, fold a span with `h`/`l`, and cycle between traces with `←`/`→` or `n`/`p`. Press `/` to filter spans by name, `y` to copy the selected node as JSON (`Y` for the whole trace), `?` for the keybinding list, and `q` to quit.
 
-Resolution order when no path is passed: `--folder` → `DEEPEVAL_RESULTS_FOLDER` → `.deepeval/deepeval.db` (when `DEEPEVAL_LOCAL_STORE=sqlite`) → `.deepeval/.latest_run_full.json` → `./experiments` (legacy fallback).
+Resolution order when no path is passed: `--folder` → `BENCHEVAL_RESULTS_FOLDER` → `.bencheval/bencheval.db` (when `BENCHEVAL_LOCAL_STORE=sqlite`) → `.bencheval/.latest_run_full.json` → `./experiments` (legacy fallback).
 
 The TUI needs an optional extras bundle (Textual + clipboard support):
 
 ```bash
-pip install 'deepeval[inspect]'
+pip install 'bencheval[inspect]'
 ```
 
 </Case>
@@ -336,7 +336,7 @@ pip install 'deepeval[inspect]'
 
 Move with `↑`/`↓` or `j`/`k`, fold a span with `←`/`→` or `h`/`l`, and cycle between traces with `n`/`p`. Press `PgUp`/`PgDn` to scroll a long detail pane, `g`/`G` to jump to the top or bottom, and `q` to quit. The footer lists the full set.
 
-Resolution order when no path is passed: `--folder` → `DEEPEVAL_RESULTS_FOLDER` → `.deepeval/deepeval.db` (when `DEEPEVAL_LOCAL_STORE=sqlite`) → `.deepeval/.latest_test_run.json`.
+Resolution order when no path is passed: `--folder` → `BENCHEVAL_RESULTS_FOLDER` → `.bencheval/bencheval.db` (when `BENCHEVAL_LOCAL_STORE=sqlite`) → `.bencheval/.latest_test_run.json`.
 
 The TUI is built on [Ink](https://github.com/vadimdemedes/ink), declared as an optional dependency. `npm install` pulls it in by default, so there's usually nothing extra to do — but if you installed with `--omit=optional`, add it back:
 
@@ -348,17 +348,17 @@ npm install ink react
 
 </Switch>
 
-When runs are saved with [`DEEPEVAL_LOCAL_STORE=sqlite`](/docs/environment-variables#sqlite-local-store), `inspect` reads from the database instead (how the JSON and SQLite backends differ is explained [here](/docs/evaluation-local-backend-storage)). The zero-arg form opens the latest run, and a folder argument prefers the `deepeval.db` inside it:
+When runs are saved with [`BENCHEVAL_LOCAL_STORE=sqlite`](/docs/environment-variables#sqlite-local-store), `inspect` reads from the database instead (how the JSON and SQLite backends differ is explained [here](/docs/evaluation-local-backend-storage)). The zero-arg form opens the latest run, and a folder argument prefers the `bencheval.db` inside it:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval inspect --list                       # table of stored runs: id, time, pass/fail, cost
-deepeval inspect --run-id 7                   # open a specific run
-deepeval inspect ./evals/deepeval.db#7        # same, addressing the run inline
-deepeval inspect ./evals --run-id 7           # folder containing a deepeval.db
+bencheval inspect --list                       # table of stored runs: id, time, pass/fail, cost
+bencheval inspect --run-id 7                   # open a specific run
+bencheval inspect ./evals/bencheval.db#7        # same, addressing the run inline
+bencheval inspect ./evals --run-id 7           # folder containing a bencheval.db
 ```
 
 </Case>
@@ -366,10 +366,10 @@ deepeval inspect ./evals --run-id 7           # folder containing a deepeval.db
 <Case id="typescript">
 
 ```bash
-npx deepeval inspect --list                   # table of stored runs: id, time, pass/fail, cost
-npx deepeval inspect --run-id 7               # open a specific run
-npx deepeval inspect ./evals/deepeval.db#7    # same, addressing the run inline
-npx deepeval inspect ./evals --run-id 7       # folder containing a deepeval.db
+npx bencheval inspect --list                   # table of stored runs: id, time, pass/fail, cost
+npx bencheval inspect --run-id 7               # open a specific run
+npx bencheval inspect ./evals/bencheval.db#7    # same, addressing the run inline
+npx bencheval inspect ./evals --run-id 7       # folder containing a bencheval.db
 ```
 
 </Case>
@@ -378,28 +378,28 @@ npx deepeval inspect ./evals --run-id 7       # folder containing a deepeval.db
 
 | Option              | Description                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------------- |
-| `-f`, `--folder`    | Folder to scan for the latest run. Overrides `DEEPEVAL_RESULTS_FOLDER`.                          |
+| `-f`, `--folder`    | Folder to scan for the latest run. Overrides `BENCHEVAL_RESULTS_FOLDER`.                          |
 | `--run-id <id>`     | Open this run id from the SQLite store instead of the latest one.                               |
 | `--list`            | Print the runs in the resolved SQLite store and exit (no TUI).                                  |
 
 <Only id="python">
 
 :::tip
-When an `evals_iterator()` run finishes in an interactive terminal and at least one test case captured a trace, deepeval offers to open it in the TUI for you. Disable per-call with `DisplayConfig(inspect_after_run=False)` or globally with `DEEPEVAL_NO_INSPECT_PROMPT=1` (e.g. in CI). See [display configs](/docs/evaluation-flags-and-configs#display-configs).
+When an `evals_iterator()` run finishes in an interactive terminal and at least one test case captured a trace, bencheval offers to open it in the TUI for you. Disable per-call with `DisplayConfig(inspect_after_run=False)` or globally with `BENCHEVAL_NO_INSPECT_PROMPT=1` (e.g. in CI). See [display configs](/docs/evaluation-flags-and-configs#display-configs).
 :::
 
 </Only>
 
 ### `diagnose`
 
-Use <Term py="deepeval diagnose" ts="npx deepeval diagnose"/> to print the configuration your environment actually resolves to — and where each value comes from. Reach for it when evals are using the wrong model, credentials, or data region, or when you're not sure which `.env` file is winning.
+Use <Term py="bencheval diagnose" ts="npx bencheval diagnose"/> to print the configuration your environment actually resolves to — and where each value comes from. Reach for it when evals are using the wrong model, credentials, or data region, or when you're not sure which `.env` file is winning.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval diagnose
+bencheval diagnose
 ```
 
 </Case>
@@ -407,7 +407,7 @@ deepeval diagnose
 <Case id="typescript">
 
 ```bash
-npx deepeval diagnose
+npx bencheval diagnose
 ```
 
 </Case>
@@ -416,11 +416,11 @@ npx deepeval diagnose
 
 The report shows:
 
-- **Versions**: `deepeval` and the runtime it's running on.
-- **Evaluation model**: the model `deepeval` will use when a metric<Only id="python"> (or synthesizer, simulator, etc.)</Only> is constructed without an explicit model, plus the reason it won.<Only id="python"> The default embedding model is listed alongside it, and the selected text-to-speech and speech-to-text models below those, with what each is used by.</Only>
+- **Versions**: `bencheval` and the runtime it's running on.
+- **Evaluation model**: the model `bencheval` will use when a metric<Only id="python"> (or synthesizer, simulator, etc.)</Only> is constructed without an explicit model, plus the reason it won.<Only id="python"> The default embedding model is listed alongside it, and the selected text-to-speech and speech-to-text models below those, with what each is used by.</Only>
 - **Configuration sources**: the precedence order every variable is resolved against, independently (process environment → `.env.local` → `.env.<APP_ENV>` → `.env` → JSON keystore → built-in defaults), which dotenv files were loaded, and where the keystore lives.
-- **Configured settings**: every deepeval setting that is explicitly set, with secrets masked (only the last 6 characters shown) and the **winning source** for each — the report uses the same resolvers as the runtime, so what you see is what your evals get. Storage settings are included here too: `DEEPEVAL_RESULTS_FOLDER` and [`DEEPEVAL_LOCAL_STORE`](/docs/environment-variables#sqlite-local-store), so if runs are landing in `deepeval.db` instead of `test_run_*.json` files (or vice versa), this is where to confirm which value won and where it came from. <Switch><Case id="python">An unrecognised `DEEPEVAL_LOCAL_STORE` value falls back to `json` at run time with a warning on stderr, so a typo shows up here as the value that lost.</Case><Case id="typescript">A `DEEPEVAL_LOCAL_STORE=sqlite` that this Node version cannot honour (anything below Node 24) is reported as an ignored invalid value with the reason, rather than silently dropped.</Case></Switch>
-- <Switch><Case id="python">**Eval mode**: the [eval mode](/docs/evaluation-eval-modes) in effect — `llm` (default), `hybrid` or `system_one` — and where it was set. An unrecognised [`DEEPEVAL_EVAL_MODE`](/docs/environment-variables#deepeval-eval-mode) value is reported as `llm`, since that is what the runtime falls back to.</Case><Case id="typescript">**Mode**: the feature channel in effect — `stable` (default) or `experimental` — and where it was set. An unrecognised [`DEEPEVAL_MODE`](/docs/environment-variables#deepeval-mode) value is reported as `stable`, since that is what the runtime falls back to. **Eval mode**: the [eval mode](/docs/evaluation-eval-modes) in effect — `llm` (default), `hybrid` or `system_one` — and where it was set, plus the Jev model and whether `TYPESAFE_API_KEY` is set when the mode uses Jev.</Case></Switch>
+- **Configured settings**: every bencheval setting that is explicitly set, with secrets masked (only the last 6 characters shown) and the **winning source** for each — the report uses the same resolvers as the runtime, so what you see is what your evals get. Storage settings are included here too: `BENCHEVAL_RESULTS_FOLDER` and [`BENCHEVAL_LOCAL_STORE`](/docs/environment-variables#sqlite-local-store), so if runs are landing in `bencheval.db` instead of `test_run_*.json` files (or vice versa), this is where to confirm which value won and where it came from. <Switch><Case id="python">An unrecognised `BENCHEVAL_LOCAL_STORE` value falls back to `json` at run time with a warning on stderr, so a typo shows up here as the value that lost.</Case><Case id="typescript">A `BENCHEVAL_LOCAL_STORE=sqlite` that this Node version cannot honour (anything below Node 24) is reported as an ignored invalid value with the reason, rather than silently dropped.</Case></Switch>
+- <Switch><Case id="python">**Eval mode**: the [eval mode](/docs/evaluation-eval-modes) in effect — `llm` (default), `hybrid` or `system_one` — and where it was set. An unrecognised [`BENCHEVAL_EVAL_MODE`](/docs/environment-variables#bencheval-eval-mode) value is reported as `llm`, since that is what the runtime falls back to.</Case><Case id="typescript">**Mode**: the feature channel in effect — `stable` (default) or `experimental` — and where it was set. An unrecognised [`BENCHEVAL_MODE`](/docs/environment-variables#bencheval-mode) value is reported as `stable`, since that is what the runtime falls back to. **Eval mode**: the [eval mode](/docs/evaluation-eval-modes) in effect — `llm` (default), `hybrid` or `system_one` — and where it was set, plus the Jev model and whether `TYPESAFE_API_KEY` is set when the mode uses Jev.</Case></Switch>
 - **Confident AI**: login status, masked API key, data region, and the API endpoint.<Only id="python"> The OTEL endpoint is shown too, with warnings if either endpoint looks like it belongs to a different region than your API key.</Only>
 
 Options:
@@ -435,37 +435,37 @@ Adding `--json` is handy in CI or bug reports — it's safe to share since all s
 
 ## Confident AI Commands
 
-Use these commands to connect `deepeval` to [Confident AI](https://www.confident-ai.com/products/llm-observability), AI monitoring for apps in production. Once connected, test runs are uploaded there as well. If you don’t have an account yet, [sign up here](https://cloud.confident-ai.com?utm_source=deepeval&utm_medium=docs&utm_content=cli_confident_commands_signup&ref_page=/docs/command-line-interface).
+Use these commands to connect `bencheval` to [Confident AI](https://www.confident-ai.com/products/llm-observability), AI monitoring for apps in production. Once connected, test runs are uploaded there as well. If you don’t have an account yet, [sign up here](https://cloud.confident-ai.com?utm_source=bencheval&utm_medium=docs&utm_content=cli_confident_commands_signup&ref_page=/docs/command-line-interface).
 
 ### `login` & `logout`
 
 - <Term
-    py="deepeval login [--api-key ...] [--save=dotenv[:path]]"
-    ts="npx deepeval login [--api-key ...] [--save=dotenv[:path]]"
+    py="bencheval login [--api-key ...] [--save=dotenv[:path]]"
+    ts="npx bencheval login [--api-key ...] [--save=dotenv[:path]]"
   />
   : Log in to Confident AI. The interactive flow opens a browser for
   authentication, then returns to the terminal to create an organization and
-  first project or select an existing project. `deepeval` creates a dedicated
+  first project or select an existing project. `bencheval` creates a dedicated
   project API key and saves it as `CONFIDENT_API_KEY`. Use `--api-key` for CI,
   headless automation, or manual fallback.
-- <Term py="deepeval logout [--save=dotenv[:path]]" ts="npx deepeval logout [--save=dotenv[:path]]"/>: Remove your Confident AI credentials from local persistence — the JSON keystore and every dotenv file deepeval auto-loads (`.env`, `.env.<APP_ENV>`, `.env.local`). If `CONFIDENT_API_KEY` is exported by your shell itself, deepeval cannot unset it and will tell you to run `unset CONFIDENT_API_KEY`.
+- <Term py="bencheval logout [--save=dotenv[:path]]" ts="npx bencheval logout [--save=dotenv[:path]]"/>: Remove your Confident AI credentials from local persistence — the JSON keystore and every dotenv file bencheval auto-loads (`.env`, `.env.<APP_ENV>`, `.env.local`). If `CONFIDENT_API_KEY` is exported by your shell itself, bencheval cannot unset it and will tell you to run `unset CONFIDENT_API_KEY`.
 
 ### `view`
 
-<Term py="deepeval view" ts="npx deepeval view" /> opens the latest test run on Confident
+<Term py="bencheval view" ts="npx bencheval view" /> opens the latest test run on Confident
 AI in your browser. If needed, it uploads the cached run artifacts first. It takes
 no flags.
 
 ### `set-confident-region`
 
-Set the data region your project's data lives in, which also determines the Confident AI endpoint deepeval talks to. See [data residency](https://www.confident-ai.com/docs/settings/data-residency?utm_source=deepeval&utm_medium=docs&utm_content=cli_set_confident_region&ref_page=/docs/command-line-interface) for what each region means.
+Set the data region your project's data lives in, which also determines the Confident AI endpoint bencheval talks to. See [data residency](https://www.confident-ai.com/docs/settings/data-residency?utm_source=bencheval&utm_medium=docs&utm_content=cli_set_confident_region&ref_page=/docs/command-line-interface) for what each region means.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval set-confident-region EU --save=dotenv
+bencheval set-confident-region EU --save=dotenv
 ```
 
 </Case>
@@ -473,7 +473,7 @@ deepeval set-confident-region EU --save=dotenv
 <Case id="typescript">
 
 ```bash
-npx deepeval set-confident-region EU --save=dotenv
+npx bencheval set-confident-region EU --save=dotenv
 ```
 
 </Case>
@@ -490,14 +490,14 @@ npx deepeval set-confident-region EU --save=dotenv
 
 Choose where finished test runs are saved locally: `json` files (the default) or a single SQLite database. See [local backend storage](/docs/evaluation-local-backend-storage) for what each backend gives you.
 
-Under the hood this sets the [`DEEPEVAL_LOCAL_STORE`](/docs/environment-variables#sqlite-local-store) environment variable; the command is preferred because it validates the value for you.
+Under the hood this sets the [`BENCHEVAL_LOCAL_STORE`](/docs/environment-variables#sqlite-local-store) environment variable; the command is preferred because it validates the value for you.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval set-local-store sqlite --save=dotenv
+bencheval set-local-store sqlite --save=dotenv
 ```
 
 </Case>
@@ -505,7 +505,7 @@ deepeval set-local-store sqlite --save=dotenv
 <Case id="typescript">
 
 ```bash
-npx deepeval set-local-store sqlite --save=dotenv
+npx bencheval set-local-store sqlite --save=dotenv
 ```
 
 Requires Node.js 24 or newer for `sqlite`; on an older Node the command exits with an error and leaves your settings unchanged.
@@ -517,25 +517,25 @@ Requires Node.js 24 or newer for `sqlite`; on an older Node the command exits wi
 | Option          | Description                                                               |
 | --------------- | ------------------------------------------------------------------------- |
 | `BACKEND`       | Positional argument. One of `json` or `sqlite`.                           |
-| `--save`, `-s`  | Persist `DEEPEVAL_LOCAL_STORE` to a dotenv file. Usage: `dotenv[:path]`.  |
+| `--save`, `-s`  | Persist `BENCHEVAL_LOCAL_STORE` to a dotenv file. Usage: `dotenv[:path]`.  |
 | `--quiet`, `-q` | Suppress printing to the terminal (useful for CI).                        |
 
 :::caution
-Your API key is issued for a single region. Pointing `deepeval` at a region your key doesn't belong to will fail to authenticate. Run `diagnose` to see the region and endpoint currently in effect.
+Your API key is issued for a single region. Pointing `bencheval` at a region your key doesn't belong to will fail to authenticate. Run `diagnose` to see the region and endpoint currently in effect.
 :::
 
 ### `set-mode`
 
-Choose the deepeval feature channel. `stable` (the default) only runs finalised behaviour; `experimental` opts you into the newest features before they are finalised, so anything gated on it may change or break between releases.
+Choose the bencheval feature channel. `stable` (the default) only runs finalised behaviour; `experimental` opts you into the newest features before they are finalised, so anything gated on it may change or break between releases.
 
-Under the hood this sets the [`DEEPEVAL_MODE`](/docs/environment-variables#deepeval-mode) environment variable; the command is preferred because it validates the value for you. Unset or unrecognised values always mean `stable`.
+Under the hood this sets the [`BENCHEVAL_MODE`](/docs/environment-variables#bencheval-mode) environment variable; the command is preferred because it validates the value for you. Unset or unrecognised values always mean `stable`.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval set-mode experimental --save=dotenv
+bencheval set-mode experimental --save=dotenv
 ```
 
 </Case>
@@ -543,7 +543,7 @@ deepeval set-mode experimental --save=dotenv
 <Case id="typescript">
 
 ```bash
-npx deepeval set-mode experimental --save=dotenv
+npx bencheval set-mode experimental --save=dotenv
 ```
 
 </Case>
@@ -553,27 +553,27 @@ npx deepeval set-mode experimental --save=dotenv
 | Option          | Description                                                          |
 | --------------- | -------------------------------------------------------------------- |
 | `MODE`          | Positional argument. One of `stable` or `experimental`.              |
-| `--save`, `-s`  | Persist `DEEPEVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`.    |
+| `--save`, `-s`  | Persist `BENCHEVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`.    |
 | `--quiet`, `-q` | Suppress printing to the terminal (useful for CI).                   |
 
-To opt out, run <Term py="deepeval set-mode stable" ts="npx deepeval set-mode stable"/>.
+To opt out, run <Term py="bencheval set-mode stable" ts="npx bencheval set-mode stable"/>.
 
 ### `set-eval-mode`
 
-Set the [eval mode](/docs/evaluation-eval-modes), which chooses who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>. This is how you bring [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, into an eval:
+Set the [eval mode](/docs/evaluation-eval-modes), which chooses who decides in `bencheval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>. This is how you bring [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, into an eval:
 
 - `llm` (the default): the LLM runs the whole metric, end to end.
 - `hybrid`: the LLM extracts and writes the reason; Jev answers the decision points. If a Jev call fails mid-run, the LLM makes that one decision instead. A missing `TYPESAFE_API_KEY`<Only id="python"> or SDK</Only> still fails when the metric is created.
 - `system_one`: Jev runs the whole metric in one request over the raw test case and the reason is built from its answers. No LLM is built or called, so no LLM key is needed. A test case too large for Jev fails with a message telling you to run it with `llm`, and any other Jev error is raised as-is.
 
-Under the hood this sets [`DEEPEVAL_EVAL_MODE`](/docs/environment-variables#deepeval-eval-mode). Unset, it means `llm`; the [feature channel](#set-mode) has no effect on it. An <Term py="eval_mode" ts="evalMode"/> argument on a metric overrides it. Run <Term py="deepeval diagnose" ts="npx deepeval diagnose"/> to see the eval mode currently in effect and where it came from.
+Under the hood this sets [`BENCHEVAL_EVAL_MODE`](/docs/environment-variables#bencheval-eval-mode). Unset, it means `llm`; the [feature channel](#set-mode) has no effect on it. An <Term py="eval_mode" ts="evalMode"/> argument on a metric overrides it. Run <Term py="bencheval diagnose" ts="npx bencheval diagnose"/> to see the eval mode currently in effect and where it came from.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval set-eval-mode system_one --save=dotenv
+bencheval set-eval-mode system_one --save=dotenv
 ```
 
 </Case>
@@ -581,7 +581,7 @@ deepeval set-eval-mode system_one --save=dotenv
 <Case id="typescript">
 
 ```bash
-npx deepeval set-eval-mode system_one --save=dotenv
+npx bencheval set-eval-mode system_one --save=dotenv
 ```
 
 </Case>
@@ -591,7 +591,7 @@ npx deepeval set-eval-mode system_one --save=dotenv
 | Option          | Description                                                             |
 | --------------- | ----------------------------------------------------------------------- |
 | `MODE`          | Positional argument. One of `llm`, `hybrid` or `system_one`.            |
-| `--save`, `-s`  | Persist `DEEPEVAL_EVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`. |
+| `--save`, `-s`  | Persist `BENCHEVAL_EVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`. |
 | `--quiet`, `-q` | Suppress printing to the terminal (useful for CI).                      |
 
 Every built-in LLM-as-a-judge metric<Only id="python"> and classifier</Only> follows the eval mode. `GEval`, `ConversationalGEval` and `ArenaGEval` are LLM-as-a-judge by definition and ignore it; use [`JevEval`](/docs/metrics-jev-eval) for a custom metric decided by Jev. The DAG metrics' task nodes need the LLM, so under `system_one` they run as `hybrid`.
@@ -603,28 +603,28 @@ Set how the voice metrics with an audio check (Echo, Abrupt Cut-off, Background 
 - `deterministic` (the default): the metric's own detector decides. No model is called.
 - `hybrid`: an audio decision model hears a short clip of each flagged event and dismisses the ones it judges not real. `HumeDecisionModel` is used unless the metric is given another `audio_decision_model`, and a missing `HUME_API_KEY` fails when the metric is created.
 
-Under the hood this sets [`DEEPEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#deepeval-voice-eval-mode). An `eval_mode` argument on a metric overrides it. It is separate from [`set-eval-mode`](#set-eval-mode), which the voice metrics above ignore.
+Under the hood this sets [`BENCHEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#bencheval-voice-eval-mode). An `eval_mode` argument on a metric overrides it. It is separate from [`set-eval-mode`](#set-eval-mode), which the voice metrics above ignore.
 
 ```bash
-deepeval set-voice-eval-mode hybrid --save=dotenv
+bencheval set-voice-eval-mode hybrid --save=dotenv
 ```
 
 | Option          | Description                                                                  |
 | --------------- | ---------------------------------------------------------------------------- |
 | `MODE`          | Positional argument. One of `deterministic` or `hybrid`.                     |
-| `--save`, `-s`  | Persist `DEEPEVAL_VOICE_EVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`. |
+| `--save`, `-s`  | Persist `BENCHEVAL_VOICE_EVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`. |
 | `--quiet`, `-q` | Suppress printing to the terminal (useful for CI).                           |
 
 ### `gate`
 
-Check your project against its governance policy and exit with a non-zero code when it doesn't pass, which makes it usable as a CI gate. See [policies](https://www.confident-ai.com/docs/ai-governance/policies?utm_source=deepeval&utm_medium=docs&utm_content=cli_gate&ref_page=/docs/command-line-interface) for how to define one.
+Check your project against its governance policy and exit with a non-zero code when it doesn't pass, which makes it usable as a CI gate. See [policies](https://www.confident-ai.com/docs/ai-governance/policies?utm_source=bencheval&utm_medium=docs&utm_content=cli_gate&ref_page=/docs/command-line-interface) for how to define one.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval gate
+bencheval gate
 ```
 
 </Case>
@@ -632,7 +632,7 @@ deepeval gate
 <Case id="typescript">
 
 ```bash
-npx deepeval gate
+npx bencheval gate
 ```
 
 </Case>
@@ -651,14 +651,14 @@ Your project must be associated with a governance policy. If it isn't, the comma
 
 All `set-*` / `unset-*` commands follow the same rules:
 
-- Non-secrets (model name, endpoint, deployment, etc.) may be mirrored into `.deepeval/.deepeval`.
-- Secrets (API keys) are never written to `.deepeval/.deepeval`.
+- Non-secrets (model name, endpoint, deployment, etc.) may be mirrored into `.bencheval/.bencheval`.
+- Secrets (API keys) are never written to `.bencheval/.bencheval`.
 - Pass `--save=dotenv[:path]` to write settings (including secrets) to a dotenv file (default: `.env.local`).
-- If `--save` is omitted, `deepeval` will use `DEEPEVAL_DEFAULT_SAVE` if set; otherwise it won’t write a dotenv file (some commands like `login` still default to `.env.local`).
+- If `--save` is omitted, `bencheval` will use `BENCHEVAL_DEFAULT_SAVE` if set; otherwise it won’t write a dotenv file (some commands like `login` still default to `.env.local`).
 - Unsetting one provider only removes that provider’s keys. Leftover credentials from other providers (e.g. `OPENAI_API_KEY`) don’t select anything on their own — the `USE_*` flags decide which provider is active.
 
 :::tip
-You can set a default save target via `DEEPEVAL_DEFAULT_SAVE=dotenv:.env.local` so you don’t have to pass `--save` each time.
+You can set a default save target via `BENCHEVAL_DEFAULT_SAVE=dotenv:.env.local` so you don’t have to pass `--save` each time.
 :::
 
 :::info
@@ -673,13 +673,13 @@ To set the model and token cost for Anthropic, and then view the settings it wro
 <Case id="python">
 
 ```bash
-deepeval set-anthropic -m claude-3-7-sonnet-latest -i 0.000003 -o 0.000015 --save=dotenv
+bencheval set-anthropic -m claude-3-7-sonnet-latest -i 0.000003 -o 0.000015 --save=dotenv
 Saved environment variables to .env.local (ensure it's git-ignored).
 🙌 Congratulations! You're now using Anthropic `claude-3-7-sonnet-latest` for all evals that require an LLM.
 ```
 
 ```bash
-deepeval settings -l anthropic
+bencheval settings -l anthropic
                                                                                 Settings
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Name                            ┃ Value                    ┃ Description                                                                                      ┃
@@ -697,13 +697,13 @@ deepeval settings -l anthropic
 <Case id="typescript">
 
 ```bash
-npx deepeval set-anthropic -m claude-3-7-sonnet-latest -i 0.000003 -o 0.000015 --save=dotenv
+npx bencheval set-anthropic -m claude-3-7-sonnet-latest -i 0.000003 -o 0.000015 --save=dotenv
 Saved environment variables to .env.local (ensure it's git-ignored).
 🙌 Congratulations! You're now using Anthropic `claude-3-7-sonnet-latest` for all evals that require an LLM.
 ```
 
 ```bash
-npx deepeval settings -l anthropic
+npx bencheval settings -l anthropic
 
 Settings
 Name                              Value                      Description
@@ -730,7 +730,7 @@ Use these to turn on structured logs, gRPC wire tracing, and Confident tracing (
 <Case id="python">
 
 ```bash
-deepeval set-debug \
+bencheval set-debug \
   --log-level DEBUG \
   --debug-async \
   --retry-before-level INFO \
@@ -745,7 +745,7 @@ deepeval set-debug \
 <Case id="typescript">
 
 ```bash
-npx deepeval set-debug \
+npx bencheval set-debug \
   --log-level DEBUG \
   --log-stack-traces \
   --retry-before-level INFO \
@@ -764,7 +764,7 @@ npx deepeval set-debug \
 - **No-op guard**: If nothing would change, you’ll see **No changes to save …** (and nothing is written).
 
 :::info
-To see all available debug flags, run <Term py="deepeval set-debug --help" ts="npx deepeval set-debug --help"/>.
+To see all available debug flags, run <Term py="bencheval set-debug --help" ts="npx bencheval set-debug --help"/>.
 :::
 
 To filter (substring match) settings by name, displaying each setting's current value and description, pass the filter to `settings -l`:
@@ -774,13 +774,13 @@ To filter (substring match) settings by name, displaying each setting's current 
 <Case id="python">
 
 ```bash
-deepeval settings -l log-level
+bencheval settings -l log-level
                                                             Settings
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Name                            ┃ Value ┃ Description                                                                  ┃
 ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ DEEPEVAL_RETRY_AFTER_LOG_LEVEL  │ 20    │ Log level for 'after retry' logs (defaults to ERROR).                        │
-│ DEEPEVAL_RETRY_BEFORE_LOG_LEVEL │ 20    │ Log level for 'before retry' logs (defaults to LOG_LEVEL if set, else INFO). │
+│ BENCHEVAL_RETRY_AFTER_LOG_LEVEL  │ 20    │ Log level for 'after retry' logs (defaults to ERROR).                        │
+│ BENCHEVAL_RETRY_BEFORE_LOG_LEVEL │ 20    │ Log level for 'before retry' logs (defaults to LOG_LEVEL if set, else INFO). │
 │ LOG_LEVEL                       │ 40    │ Global logging level (e.g. DEBUG/INFO/WARNING/ERROR/CRITICAL or numeric).    │
 └─────────────────────────────────┴───────┴──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -790,14 +790,14 @@ deepeval settings -l log-level
 <Case id="typescript">
 
 ```bash
-npx deepeval settings -l log-level
+npx bencheval settings -l log-level
 
 Settings
 Name                              Value   Description
 ──────────────────────────────────────────────────────────────────────────────
-DEEPEVAL_RETRY_AFTER_LOG_LEVEL    ERROR   Log level used when retries are
+BENCHEVAL_RETRY_AFTER_LOG_LEVEL    ERROR   Log level used when retries are
                                           exhausted (defaults to ERROR).
-DEEPEVAL_RETRY_BEFORE_LOG_LEVEL   INFO    Log level used before a retry attempt
+BENCHEVAL_RETRY_BEFORE_LOG_LEVEL   INFO    Log level used before a retry attempt
                                           (defaults to LOG_LEVEL, else INFO).
 LOG_LEVEL                         DEBUG   Global log level
                                           (DEBUG|INFO|WARNING|ERROR|CRITICAL|NOTSET).
@@ -814,7 +814,7 @@ To restore defaults and clean persisted values:
 <Case id="python">
 
 ```bash
-deepeval unset-debug --save=dotenv
+bencheval unset-debug --save=dotenv
 ```
 
 </Case>
@@ -822,7 +822,7 @@ deepeval unset-debug --save=dotenv
 <Case id="typescript">
 
 ```bash
-npx deepeval unset-debug --save=dotenv
+npx bencheval unset-debug --save=dotenv
 ```
 
 </Case>
@@ -837,15 +837,15 @@ All provider commands come in pairs:
 
 <Case id="python">
 
-- `deepeval set-<provider> [provider-specific flags] [--save=dotenv[:path]] [--quiet]`
-- `deepeval unset-<provider> [--save=dotenv[:path]] [--quiet]`
+- `bencheval set-<provider> [provider-specific flags] [--save=dotenv[:path]] [--quiet]`
+- `bencheval unset-<provider> [--save=dotenv[:path]] [--quiet]`
 
 </Case>
 
 <Case id="typescript">
 
-- `npx deepeval set-<provider> [provider-specific flags] [--save=dotenv[:path]] [--quiet]`
-- `npx deepeval unset-<provider> [--save=dotenv[:path]] [--quiet]`
+- `npx bencheval set-<provider> [provider-specific flags] [--save=dotenv[:path]] [--quiet]`
+- `npx bencheval unset-<provider> [--save=dotenv[:path]] [--quiet]`
 
 </Case>
 
@@ -860,13 +860,13 @@ This switches the active provider **within its family**:
 
 <Case id="python">
 
-The four families are the LLM judge, embeddings, text-to-speech and speech-to-text. They are independent, so `deepeval set-openai` leaves a configured embedding or speech provider exactly as it was, and each family falls back to OpenAI when none of its flags are set.
+The four families are the LLM judge, embeddings, text-to-speech and speech-to-text. They are independent, so `bencheval set-openai` leaves a configured embedding or speech provider exactly as it was, and each family falls back to OpenAI when none of its flags are set.
 
 </Case>
 
 <Case id="typescript">
 
-Every `USE_*` flag here belongs to the LLM family, so setting one provider turns off all the others. With none set, `deepeval` falls back to OpenAI.
+Every `USE_*` flag here belongs to the LLM family, so setting one provider turns off all the others. With none set, `bencheval` falls back to OpenAI.
 
 </Case>
 
@@ -875,9 +875,9 @@ Every `USE_*` flag here belongs to the LLM family, so setting one provider turns
 When you **unset** a provider, it disables only that provider’s `USE_*` flag and leaves all others untouched. If you manually set env vars (or edit dotenv files) it’s possible to end up with multiple `USE_*` flags enabled within one family.
 
 :::caution
-Because of how `deepeval` manages your model related environment variables, **using the CLI is 100% the recommended way to configure evaluation models in `deepeval`.** It handles all the necessary environment variables for you, ensuring consistent and correct setup across different providers.
+Because of how `bencheval` manages your model related environment variables, **using the CLI is 100% the recommended way to configure evaluation models in `bencheval`.** It handles all the necessary environment variables for you, ensuring consistent and correct setup across different providers.
 
-If you want to see what environment variables `deepeval` manages under the hood, refer to the [Model Settings](/docs/environment-variables#model-settings) documentation.
+If you want to see what environment variables `bencheval` manages under the hood, refer to the [Model Settings](/docs/environment-variables#model-settings) documentation.
 :::
 
 ### Full model list
@@ -920,7 +920,7 @@ Speech takes the provider as an argument instead of a command per provider, and 
 | Speech-to-text | `set-stt <openai\|elevenlabs\|cartesia\|deepgram\|assemblyai>`  | `unset-stt`  |
 
 ```bash
-deepeval set-stt deepgram --model nova-3
+bencheval set-stt deepgram --model nova-3
 ```
 
 The model name is optional and defaults to that provider's own default. `unset-tts` and `unset-stt` clear their whole family rather than one provider, since the provider is an argument rather than part of the command name.
@@ -957,7 +957,7 @@ For provider-specific flags, run any of the `set-*` commands above with `--help`
 ## Common Issues
 
 - **Nothing printed?** For `set-*` / `unset-*` / `set-debug`, a clean exit with no output often means you are passing the `--quiet` / `-q` flag.
-- **Provider still active after unsetting?** Unsetting turns off that provider's `USE_*` flag only; if another provider in the same family still has its flag on, it becomes the active one for that family. With no flag enabled in a family, `deepeval` falls back to OpenAI for it. To force a provider, run the corresponding `set-<provider>` command.
-- **Dotenv edits not picked up?** `deepeval` loads dotenv files from the current working directory by default, or `ENV_DIR_PATH` if set. Ensure your process runs in that context.
+- **Provider still active after unsetting?** Unsetting turns off that provider's `USE_*` flag only; if another provider in the same family still has its flag on, it becomes the active one for that family. With no flag enabled in a family, `bencheval` falls back to OpenAI for it. To force a provider, run the corresponding `set-<provider>` command.
+- **Dotenv edits not picked up?** `bencheval` loads dotenv files from the current working directory by default, or `ENV_DIR_PATH` if set. Ensure your process runs in that context.
 
 If you’re still stuck, the dedicated [Troubleshooting](/docs/troubleshooting) page covers deeper debugging (TLS errors, logging, timeouts, dotenv loading, and config caching).

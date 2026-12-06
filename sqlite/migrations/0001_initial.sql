@@ -1,6 +1,6 @@
 -- Migration 0001: initial schema (brings PRAGMA user_version to 1).
 --
--- Applied by both SDKs when they open a deepeval.db whose user_version is 0.
+-- Applied by both SDKs when they open a bencheval.db whose user_version is 0.
 -- Never edit a migration after it has shipped; add the next NNNN_<slug>.sql
 -- and update sqlite/schema.sql to match the result of applying them all.
 
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS test_cases (
     run_duration    REAL,
     evaluation_cost REAL,
     tags_json       TEXT,
-    payload_json    TEXT                     -- full object; only with DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1
+    payload_json    TEXT                     -- full object; only with BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1
 );
 CREATE INDEX IF NOT EXISTS idx_test_cases_run ON test_cases(test_run_id);
 
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS traces (
     output_json   TEXT,
     metadata_json TEXT,
     tags_json     TEXT,
-    payload_json  TEXT                       -- full object; only with DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1
+    payload_json  TEXT                       -- full object; only with BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1
 );
 CREATE INDEX IF NOT EXISTS idx_traces_run ON traces(test_run_id);
 CREATE INDEX IF NOT EXISTS idx_traces_case ON traces(test_case_id);
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS spans (
     output_token_count REAL,
     input_json         TEXT,
     output_json        TEXT,
-    payload_json       TEXT                  -- full object; only with DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1
+    payload_json       TEXT                  -- full object; only with BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1
 );
 CREATE INDEX IF NOT EXISTS idx_spans_trace_parent ON spans(trace_id, parent_uuid);
 

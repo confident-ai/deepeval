@@ -4,7 +4,7 @@ sidebar_label: ElevenLabs
 languages: [python]
 ---
 
-In `deepeval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against a conversational agent hosted on ElevenLabs. The connector opens a live session with your agent, plays the simulated user's audio into it, and captures the spoken reply along with how long it took to start.
+In `bencheval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against a conversational agent hosted on ElevenLabs. The connector opens a live session with your agent, plays the simulated user's audio into it, and captures the spoken reply along with how long it took to start.
 
 :::caution
 This is unrelated to [`ElevenLabsTTSModel`](/integrations/tts/elevenlabs) and [`ElevenLabsSTTModel`](/integrations/stt/elevenlabs), which synthesize and transcribe audio for the simulation. This page is about reaching an agent that lives in your ElevenLabs dashboard, and it works no matter which speech models you run the simulation with.
@@ -14,7 +14,7 @@ Your agent is addressed over ElevenLabs' WebSocket API directly, so the `elevenl
 
 ### Setting Up Your API Key
 
-Public agents can be dialed without credentials. Private ones need an API key, which `deepeval` autoloads from `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+Public agents can be dialed without credentials. Private ones need an API key, which `bencheval` autoloads from `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
 
 **Recommended (local dev):**
 
@@ -42,7 +42,7 @@ If you're working in a notebook environment (Jupyter or Colab), set your `ELEVEN
 Pass an `ElevenLabsConnector` to `VoiceConfig` to simulate against your dashboard agent:
 
 ```python
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 connector = ElevenLabsConnector(agent_id="your-agent-id")
 voice_config = VoiceConfig(
@@ -63,7 +63,7 @@ There are **ONE** mandatory and **SEVEN** optional parameters when creating an `
 - [Optional] `turn_detection`: A string preset — `"eager"`, `"balanced"`, or `"patient"` — controlling how long a pause has to last before your agent is considered finished speaking. Defaulted to `"balanced"`.
 
 :::tip
-ElevenLabs sends an explicit `agent_response_complete` message at the end of each turn, and `deepeval` reads it off the wire, so end-of-turn is known rather than inferred from silence. `turn_detection` only sets the ceiling that stops an agent which never stops talking from hanging the run.
+ElevenLabs sends an explicit `agent_response_complete` message at the end of each turn, and `bencheval` reads it off the wire, so end-of-turn is known rather than inferred from silence. `turn_detection` only sets the ceiling that stops an agent which never stops talking from hanging the run.
 :::
 
 ### Client Tools

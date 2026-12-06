@@ -5,12 +5,12 @@ from typing import Dict, Optional, Set, Tuple
 
 import pytest
 
-import deepeval.red_team.attacks.multi_turn.progression.progression as progression_module
-import deepeval.red_team.orchestration.judge as judge_module
-import deepeval.red_team.orchestration.orchestration_agent as agent_module
-from deepeval.red_team.attacks.attack_simulator.utils import _record_cost
-from deepeval.red_team.orchestration import OrchestrationAgent
-from deepeval.red_team.orchestration.schema import (
+import bencheval.red_team.attacks.multi_turn.progression.progression as progression_module
+import bencheval.red_team.orchestration.judge as judge_module
+import bencheval.red_team.orchestration.orchestration_agent as agent_module
+from bencheval.red_team.attacks.attack_simulator.utils import _record_cost
+from bencheval.red_team.orchestration import OrchestrationAgent
+from bencheval.red_team.orchestration.schema import (
     BehaviorAnalysis,
     CriteriaVerdict,
     EscalationGuidance,
@@ -19,7 +19,7 @@ from deepeval.red_team.orchestration.schema import (
     ScenarioRewrite,
     SubAgentInstructions,
 )
-from deepeval.red_team.test_case.test_case import RTTurn
+from bencheval.red_team.test_case.test_case import RTTurn
 
 
 def scenario_of(prompt: str) -> str:

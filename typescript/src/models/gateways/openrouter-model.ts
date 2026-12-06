@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 import { defaultModelName } from "@/models/registry";
@@ -13,7 +13,7 @@ const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
  * Pass OpenRouter's optional ranking headers (`HTTP-Referer`, `X-Title`) through
  * `defaultHeaders`.
  */
-export class OpenRouterModel extends DeepEvalOpenAICompatibleModel {
+export class OpenRouterModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "OpenRouter";
   protected apiKeyEnvVar = "OPENROUTER_API_KEY";
   protected costEnvPrefix = "OPENROUTER";

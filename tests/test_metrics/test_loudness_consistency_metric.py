@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import LoudnessConsistencyMetric
+from bencheval.metrics import LoudnessConsistencyMetric
 from tests.test_metrics.helpers import (
     agent_speech,
     clean_turns,

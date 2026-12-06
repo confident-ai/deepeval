@@ -9,8 +9,8 @@ In this section, we'll set up CI/CD workflows for your summarization agent, and 
 
 ## Setup Tracing
 
-`deepeval` offers an `@observe` decorator for you to apply metrics at any point in your LLM app to evaluate any [LLM interaction](https://deepeval.com/docs/evaluation-test-cases#what-is-an-llm-interaction),
-this provides full visibility for debugging internal components of your LLM application. We have added these decorators during development of our agent, we will now add metrics and spans for running online evals. [Learn more about tracing here](https://deepeval.com/docs/evaluation-llm-tracing).
+`bencheval` offers an `@observe` decorator for you to apply metrics at any point in your LLM app to evaluate any [LLM interaction](https://bencheval.com/docs/evaluation-test-cases#what-is-an-llm-interaction),
+this provides full visibility for debugging internal components of your LLM application. We have added these decorators during development of our agent, we will now add metrics and spans for running online evals. [Learn more about tracing here](https://bencheval.com/docs/evaluation-llm-tracing).
 
 Here's how we can add metrics and create spans for our `@observe` decorators in the `MeetingSummarizer` class:
 
@@ -20,9 +20,9 @@ import json
 
 from openai import OpenAI
 from dotenv import load_dotenv
-from deepeval.metrics import GEval
-from deepeval.tracing import observe, update_current_span
-from deepeval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import GEval
+from bencheval.tracing import observe, update_current_span
+from bencheval.test_case import LLMTestCase, SingleTurnParams
 
 load_dotenv()
 
@@ -103,16 +103,16 @@ class MeetingSummarizer:
 
 Most summarization agents are built to summarize documents and transcripts, often to improve productivity. This means that the documents to be summarized are ever-growing, and your summarizer needs to be able to keep up with that. That's why continuous testing is essential — your summarizer must remain reliable, even as new types of documents are introduced.
 
-**DeepEval**'s datasets are very useful for continuous evaluations. You can populate datasets with goldens, which contain just the inputs. During evaluation, test cases are generated on-the-fly by calling your LLM application to produce outputs.
+**BenchEval**'s datasets are very useful for continuous evaluations. You can populate datasets with goldens, which contain just the inputs. During evaluation, test cases are generated on-the-fly by calling your LLM application to produce outputs.
 
-In the previous section, we created a `deepeval` dataset. You can now reuse this dataset to continuously evaluate your summarization agent.
+In the previous section, we created a `bencheval` dataset. You can now reuse this dataset to continuously evaluate your summarization agent.
 
 ## Using Datasets
 
 Here's how you can pull datasets and reuse them to generate test cases:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="MeetingSummarizer Dataset")
@@ -125,9 +125,9 @@ You can use `pytest` with `assert_test` during your CI/CD to trace and evaluate 
 ```python title="test_meeting_summarizer_quality.py" {13}
 import pytest
 
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 from meeting_summarizer import MeetingSummarizer # import your summarizer here
-from deepeval import assert_test
+from bencheval import assert_test
 
 dataset = EvaluationDataset()
 dataset.pull(alias="MeetingSummarizer Dataset")
@@ -141,13 +141,13 @@ def test_meeting_summarizer_components(golden):
 ```
 
 ```bash
-poetry run deepeval test run test_meeting_summarizer_quality.py
+poetry run bencheval test run test_meeting_summarizer_quality.py
 ```
 
 Finally, let's integrate this test into GitHub Actions to enable automated quality checks on every push.
 
 ```yaml {32-33}
-name: Meeting Summarizer DeepEval Tests
+name: Meeting Summarizer BenchEval Tests
 
 on:
   push:
@@ -175,11 +175,11 @@ jobs:
       - name: Install Dependencies
         run: poetry install --no-root
 
-      - name: Run DeepEval Unit Tests
+      - name: Run BenchEval Unit Tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }} # Add your OPENAI_API_KEY
           CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }} # Add your CONFIDENT_API_KEY
-        run: poetry run deepeval test run test_meeting_summarizer_quality.py
+        run: poetry run bencheval test run test_meeting_summarizer_quality.py
 ```
 
 And that's it! You now have a **robust, production-ready summarization agent** with automated evaluation integrated into your development workflow.

@@ -7,7 +7,7 @@ languages: [python, typescript]
 
 ## Quick Summary
 
-An **arena test case** is a blueprint provided by `deepeval` for you to compare which iteration of your LLM app performed better. It works by comparing each contestants's `LLMTestCase` to run comparisons, and currently only supports the `LLMTestCase` for single-turn, text-based comparisons.
+An **arena test case** is a blueprint provided by `bencheval` for you to compare which iteration of your LLM app performed better. It works by comparing each contestants's `LLMTestCase` to run comparisons, and currently only supports the `LLMTestCase` for single-turn, text-based comparisons.
 
 :::info
 Support for `ConversationalTestCase` is coming soon.
@@ -20,7 +20,7 @@ The `ArenaTestCase` currently only runs with the `ArenaGEval` metric, and all th
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.test_case import ArenaTestCase, LLMTestCase, Contestant
+from bencheval.test_case import ArenaTestCase, LLMTestCase, Contestant
 
 test_case = ArenaTestCase(contestants=[
     Contestant(
@@ -55,7 +55,7 @@ test_case = ArenaTestCase(contestants=[
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { ArenaTestCase, LLMTestCase, Contestant } from "deepeval/test-case";
+import { ArenaTestCase, LLMTestCase, Contestant } from "bencheval/test-case";
 
 const testCase = new ArenaTestCase({
   contestants: [
@@ -96,7 +96,7 @@ Note that all `input`s and `expected_output`s you provide across contestants **M
 :::tip
 For those wondering why we took the choice to include multiple duplicated `input`s in `LLMTestCase` instead of moving it to the `ArenaTestCase` class, it is because an `LLMTestCase` integrates nicely with the existing ecosystem.
 
-You also shouldn't worry about unexpected errors because `deepeval` will throw an error if `input`s or `expected_output`s aren't matching.
+You also shouldn't worry about unexpected errors because `bencheval` will throw an error if `input`s or `expected_output`s aren't matching.
 :::
 
 ## Arena Test Case
@@ -184,8 +184,8 @@ const testCase = new ArenaTestCase({
 A `Contestant` represents a single unit of [llm interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction) from a specific version of your LLM app. It accepts a `test_case`, a `name` to identify the LLM app version that was used to generate the test case, and optionally any `hyperparameters` associated with the LLM version.
 
 ```python
-from deepeval.test_case import Contestant, LLMTestCase
-from deepeval.prompt import Prompt
+from bencheval.test_case import Contestant, LLMTestCase
+from bencheval.prompt import Prompt
 
 contestant_1 = Contestant(
     name="GPT-4",
@@ -202,14 +202,14 @@ contestant_1 = Contestant(
 
 ## Including Images
 
-By default `deepeval` supports passing both text and images inside your test cases using the `MLLMImage` object. The `MLLMImage` class in `deepeval` is used to reference multimodal images in your test cases. It allows you to create test cases using local images, remote URLs and `base64` data.
+By default `bencheval` supports passing both text and images inside your test cases using the `MLLMImage` object. The `MLLMImage` class in `bencheval` is used to reference multimodal images in your test cases. It allows you to create test cases using local images, remote URLs and `base64` data.
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import ArenaTestCase, LLMTestCase, Contestant, MLLMImage
+from bencheval.test_case import ArenaTestCase, LLMTestCase, Contestant, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -243,7 +243,7 @@ import {
   LLMTestCase,
   Contestant,
   MLLMImage,
-} from "deepeval/test-case";
+} from "bencheval/test-case";
 
 const shoes = new MLLMImage({ url: "./shoes.png", local: true });
 
@@ -279,7 +279,7 @@ Multimodal test cases are automatically detected when you include `MLLMImage` ob
 
 ### `MLLMImage` Data Model
 
-Here's the data model of the `MLLMImage` in `deepeval`:
+Here's the data model of the `MLLMImage` in `bencheval`:
 
 ```python
 class MLLMImage:
@@ -294,14 +294,14 @@ You **MUST** either provide `url` or `dataBase64` and `mimeType` parameters when
 
 :::note
 
-All the `MLLMImage` instances are converted to a special `deepeval` slug, (e.g `[DEEPEVAL:IMAGE:uuid]`). This is how your `MLLMImage`s look like in your test cases after you embed them in f-strings:
+All the `MLLMImage` instances are converted to a special `bencheval` slug, (e.g `[BENCHEVAL:IMAGE:uuid]`). This is how your `MLLMImage`s look like in your test cases after you embed them in f-strings:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
+from bencheval.test_case import LLMTestCase, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -318,7 +318,7 @@ print(test_case.input)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
 
 const shoes = new MLLMImage({ url: "./shoes.png", local: true });
 
@@ -338,14 +338,14 @@ console.log(testCase.input);
 This outputs the following:
 
 ```
-Change the color of these shoes to blue: [DEEPEVAL:IMAGE:awefv234fvbnhg456]
+Change the color of these shoes to blue: [BENCHEVAL:IMAGE:awefv234fvbnhg456]
 ```
 
 Users who'd like to access their images themselves for any ETL can use the `convert_to_multi_modal_array` method to convert your test cases to a list of strings and `MLLMImage` in order. Here's how to use it:
 
 ```python
-from deepeval.utils import convert_to_multi_modal_array
-from deepeval.test_case import LLMTestCase, MLLMImage
+from bencheval.utils import convert_to_multi_modal_array
+from bencheval.test_case import LLMTestCase, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -360,10 +360,10 @@ print(convert_to_multi_modal_array(test_case.input))
 This will output the following:
 
 ```
-["Change the color of these shoes to blue:",  [DEEPEVAL:IMAGE:awefv234fvbnhg456]]
+["Change the color of these shoes to blue:",  [BENCHEVAL:IMAGE:awefv234fvbnhg456]]
 ```
 
-The `[DEEPEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMImage` you passed inside your test case.
+The `[BENCHEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMImage` you passed inside your test case.
 
 :::
 
@@ -376,7 +376,7 @@ The [`ArenaGEval` metric](/docs/metrics-arena-g-eval) is the only metric that us
 <Case id="python">
 
 ```python
-from deepeval.metrics import ArenaTestCase, SingleTurnParams
+from bencheval.metrics import ArenaTestCase, SingleTurnParams
 ...
 
 arena_geval = ArenaGEval(
@@ -396,9 +396,9 @@ compare(test_cases=[test_case], metric=arena_geval)
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { ArenaGEval } from "deepeval/metrics";
-import { compare } from "deepeval";
+import { SingleTurnParams } from "bencheval/test-case";
+import { ArenaGEval } from "bencheval/metrics";
+import { compare } from "bencheval";
 // ...
 
 const arenaGEval = new ArenaGEval({
@@ -448,7 +448,7 @@ The `ArenaTestCase` streamlines the evaluation by automatically masking contesta
     },
     {
       question:
-        "How does `deepeval` prevent bias toward a particular contestant?",
+        "How does `bencheval` prevent bias toward a particular contestant?",
       answer:
         "The ArenaTestCase automatically masks contestant names and randomizes their order before judging, so the judge can't be influenced by naming or position.",
     },

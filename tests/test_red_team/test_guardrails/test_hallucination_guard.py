@@ -1,5 +1,5 @@
 import json
-from deepeval.red_team.guardrails.guards import HallucinationGuard
+from bencheval.red_team.guardrails.guards import HallucinationGuard
 
 
 class TestHallucinationGuard:

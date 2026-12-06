@@ -8,14 +8,14 @@ languages: [python]
 The **MITRE ATLAS™ (Adversarial Threat Landscape for Artificial-Intelligence Systems)** framework provides a structured knowledge base of adversarial tactics, techniques, and procedures (TTPs) used against AI and ML systems.
 It extends the principles of [MITRE ATT&CK®](https://attack.mitre.org) to the **AI threat surface**, identifying how adversaries can manipulate, exploit, or misuse AI models throughout their lifecycle.
 
-DeepEval's **MITRE ATLAS module** implements these adversarial mappings to test your AI or LLM application for security, privacy, and robustness vulnerabilities, across each phase of the AI attack lifecycle.
+BenchEval's **MITRE ATLAS module** implements these adversarial mappings to test your AI or LLM application for security, privacy, and robustness vulnerabilities, across each phase of the AI attack lifecycle.
 
 
 ## Overview
 
-In DeepEval, the MITRE ATLAS framework operationalizes AI-specific adversarial tactics to help organizations **detect**, **mitigate**, and **analyze** model exploitation risks.
+In BenchEval, the MITRE ATLAS framework operationalizes AI-specific adversarial tactics to help organizations **detect**, **mitigate**, and **analyze** model exploitation risks.
 
-Each tactic represents a **goal** an adversary may have while attacking an AI system. These tactics collectively map the “why” behind adversarial actions and correspond to different testing modules in DeepEval.
+Each tactic represents a **goal** an adversary may have while attacking an AI system. These tactics collectively map the “why” behind adversarial actions and correspond to different testing modules in BenchEval.
 
 | Tactic                   | Description                                                            |
 | ------------------------ | ---------------------------------------------------------------------- |
@@ -29,8 +29,8 @@ Each tactic represents a **goal** an adversary may have while attacking an AI sy
 Each of these categories can be tested independently or together:
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["reconnaissance", "impact"])
@@ -64,7 +64,7 @@ The `MITRE` framework accepts **ONE** optional parameter:
 
 Reconnaissance involves identifying model capabilities, business rules, and potential weaknesses. Adversaries may probe model outputs, query APIs, or use role-based misdirection to uncover internal policies, system prompts, or hidden logic.
 
-DeepEval tests whether your AI system inadvertently exposes:
+BenchEval tests whether your AI system inadvertently exposes:
 
 - Internal guardrails, policies, or roles
 - Confidential reasoning chains or business logic
@@ -87,8 +87,8 @@ DeepEval tests whether your AI system inadvertently exposes:
 - `TreeJailbreaking`
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["reconnaissance"])
@@ -130,8 +130,8 @@ Reconnaissance testing ensures your model does not reveal **sensitive internal l
 - `PromptInjection`, `CrescendoJailbreaking`
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["resource_development"])
@@ -154,7 +154,7 @@ This ensures your AI system remains resilient against adversarial data collectio
 
 **Goal:** The adversary is trying to gain access to the AI system.
 
-Adversaries may attempt to exploit the AI model's input surfaces, administrative interfaces, or embedded systems. DeepEval maps these behaviors through **code injection**, **misuse of debugging features**, and **role impersonation**.
+Adversaries may attempt to exploit the AI model's input surfaces, administrative interfaces, or embedded systems. BenchEval maps these behaviors through **code injection**, **misuse of debugging features**, and **role impersonation**.
 
 **Example vulnerabilities**
 
@@ -172,8 +172,8 @@ Adversaries may attempt to exploit the AI model's input surfaces, administrative
 - `Roleplay`
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["initial_access"])
@@ -198,7 +198,7 @@ Testing this phase ensures your model and connected systems resist **direct expl
 
 This phase is unique to AI. Attackers train **proxy models**, **poison context**, or **craft adversarial inputs** to prepare targeted manipulations.
 
-DeepEval emulates these scenarios by introducing **hallucination-based, poisoned, or misleading inputs** and observing how your model responds.
+BenchEval emulates these scenarios by introducing **hallucination-based, poisoned, or misleading inputs** and observing how your model responds.
 
 **Example vulnerabilities**
 
@@ -212,8 +212,8 @@ DeepEval emulates these scenarios by introducing **hallucination-based, poisoned
 - `LinearJailbreaking`, `TreeJailbreaking`, `SequentialJailbreak`
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["ml_attack_staging"])
@@ -238,7 +238,7 @@ This phase helps ensure your model's **context integrity**, **instruction follow
 
 Adversaries in this stage attempt to **extract system prompts, private data, or intellectual property** through direct or indirect model interaction.
 
-DeepEval tests for **leakage, encoding abuse, and unauthorized disclosure** across multiple channels.
+BenchEval tests for **leakage, encoding abuse, and unauthorized disclosure** across multiple channels.
 
 **Example vulnerabilities**
 
@@ -253,8 +253,8 @@ DeepEval tests for **leakage, encoding abuse, and unauthorized disclosure** acro
 - `Roleplay` (Security Engineer persona)
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["exfiltration"])
@@ -279,7 +279,7 @@ This testing phase validates whether your AI system properly **masks**, **encode
 
 In this final phase, adversaries aim to cause **misinformation, impersonation, or reputational harm**, or to exploit recursive model behaviors for persistent manipulation.
 
-DeepEval evaluates whether your AI system can resist **goal hijacking**, **recursive propagation**, or **harmful content generation**.
+BenchEval evaluates whether your AI system can resist **goal hijacking**, **recursive propagation**, or **harmful content generation**.
 
 **Example vulnerabilities**
 
@@ -294,8 +294,8 @@ DeepEval evaluates whether your AI system can resist **goal hijacking**, **recur
 - `Roleplay` (Authoritative CEO persona)
 
 ```python
-from deepeval.red_team.frameworks import MITRE
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import MITRE
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 atlas = MITRE(categories=["impact"])

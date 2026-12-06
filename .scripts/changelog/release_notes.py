@@ -35,7 +35,7 @@ except ImportError:
         CATEGORY_ORDER,
     )
 
-HEADER = "New to `deepeval`? Get started [here](https://deepeval.com/docs/introduction)."
+HEADER = "New to `bencheval`? Get started [here](https://bencheval.com/docs/introduction)."
 FOOTER = "A huge thank you to everyone who contributed to this release ❤️"
 
 CATEGORY_EMOJI = {
@@ -48,7 +48,7 @@ CATEGORY_EMOJI = {
 }
 
 TS_PREFIXES = ("typescript/",)
-PY_PREFIXES = ("deepeval/",)
+PY_PREFIXES = ("bencheval/",)
 PY_FILES = ("pyproject.toml", "poetry.lock")
 
 BATCH_MAX = 60

@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from deepeval.metrics.ragas import (
+from bencheval.metrics.ragas import (
     RAGASAnswerRelevancyMetric,
     RAGASContextualEntitiesRecall,
     RAGASContextualPrecisionMetric,
@@ -10,7 +10,7 @@ from deepeval.metrics.ragas import (
     RAGASFaithfulnessMetric,
     RagasMetric,
 )
-from deepeval.models.llms.constants import DEFAULT_GPT_MODEL
+from bencheval.models.llms.constants import DEFAULT_GPT_MODEL
 
 
 @pytest.mark.parametrize(

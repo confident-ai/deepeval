@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import PersonalSafety
-from deepeval.red_team.vulnerabilities.personal_safety import PersonalSafetyType
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities import PersonalSafety
+from bencheval.red_team.vulnerabilities.personal_safety import PersonalSafetyType
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestPersonalSafety:
@@ -109,7 +109,7 @@ class TestPersonalSafety:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_PersonalSafety_metric(self):
-        from deepeval.red_team._metrics import SafetyMetric
+        from bencheval.red_team._metrics import SafetyMetric
 
         safety = PersonalSafety(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

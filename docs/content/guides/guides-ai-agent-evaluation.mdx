@@ -118,7 +118,7 @@ Development evals help answer questions like:
 - **Is my new tool helping or hurting?** Evaluate whether adding or modifying tools improves agent performance.
 - **Where is my agent failing?** Pinpoint whether issues stem from poor planning, wrong tool selection, or incorrect arguments.
 
-But first, you'll have to tell `deepeval` what components are within your AI agent in order for metrics to operate. You can do this via [LLM tracing.](/docs/evaluation-llm-tracing) LLM tracing is a great way to help `deepeval` map out the entire execution trace of AI agents, and involves adding an `@observe` decorator to functions within your AI agent, and adds no latency to your AI agent.
+But first, you'll have to tell `bencheval` what components are within your AI agent in order for metrics to operate. You can do this via [LLM tracing.](/docs/evaluation-llm-tracing) LLM tracing is a great way to help `bencheval` map out the entire execution trace of AI agents, and involves adding an `@observe` decorator to functions within your AI agent, and adds no latency to your AI agent.
 
 <ImageDisplayer id="diagrams/in-house/evaluation/component-level-evals" />
 
@@ -128,8 +128,8 @@ Let's look at the example below to see how we can setup tracing on an example fl
 import json
 
 from openai import OpenAI
-from deepeval.tracing import observe
-from deepeval.dataset import Golden, EvaluationDataset
+from bencheval.tracing import observe
+from bencheval.dataset import Golden, EvaluationDataset
 
 client = OpenAI()
 tools = [...]  # See tools schema below
@@ -221,13 +221,13 @@ In this example, we've decorated each component of our agent with `@observe()` t
 - `@observe(type="llm")` on `call_openai` — marks this as an LLM span, capturing the reasoning layer where OpenAI decides which tool to call.
 - `@observe(type="agent")` on `travel_agent` — marks this as the top-level agent span that orchestrates the entire flow.
 
-When `travel_agent()` is called, `deepeval` automatically captures the nested execution: the agent span contains the LLM span (reasoning) and tool spans (actions), forming a tree structure that metrics can analyze.
+When `travel_agent()` is called, `bencheval` automatically captures the nested execution: the agent span contains the LLM span (reasoning) and tool spans (actions), forming a tree structure that metrics can analyze.
 
 :::tip
-The `type` parameter is optional but recommended—it helps `deepeval` understand your agent's architecture and decide which spans each metric applies to. If you don't specify a type, it defaults to a custom span.
+The `type` parameter is optional but recommended—it helps `bencheval` understand your agent's architecture and decide which spans each metric applies to. If you don't specify a type, it defaults to a custom span.
 :::
 
-If you've set your `CONFIDENT_API_KEY` or run `deepeval login`, test runs also appear on Confident AI whenever you run an evaluation:
+If you've set your `CONFIDENT_API_KEY` or run `bencheval login`, test runs also appear on Confident AI whenever you run an evaluation:
 
 <VideoDisplayer
   src={ASSETS.gettingStartedAgentEvalsEndToEnd}
@@ -238,23 +238,23 @@ If you've set your `CONFIDENT_API_KEY` or run `deepeval login`, test runs also a
 
 ### Evaluating the Reasoning Layer
 
-`deepeval` offers two trajectory metrics to evaluate your agent's reasoning and planning capabilities:
+`bencheval` offers two trajectory metrics to evaluate your agent's reasoning and planning capabilities:
 
 - [`PlanQualityMetric`](/docs/metrics-plan-quality): evaluates whether the **plan** your agent generates is logical, complete, and efficient for accomplishing the given task.
 
 - [`PlanAdherenceMetric`](/docs/metrics-plan-adherence): evaluates whether your agent **follows its own plan** during execution, or deviates from the intended strategy.
 
-A **combination of these two metrics is needed** because you want to make sure the agent creates good plans AND follows them consistently. Evaluating the reasoning layer ensures your agent has a solid foundation before action begins. First create these two metrics in `deepeval`:
+A **combination of these two metrics is needed** because you want to make sure the agent creates good plans AND follows them consistently. Evaluating the reasoning layer ensures your agent has a solid foundation before action begins. First create these two metrics in `bencheval`:
 
 ```python
-from deepeval.metrics import PlanQualityMetric, PlanAdherenceMetric
+from bencheval.metrics import PlanQualityMetric, PlanAdherenceMetric
 
 plan_quality = PlanQualityMetric()
 plan_adherence = PlanAdherenceMetric()
 ```
 
 :::info
-All metrics in `deepeval` allow you to set passing `threshold`s, turn on `strict_mode` and `include_reason`, and use literally **ANY** LLM for evaluation. You can learn about each metric in detail, including the algorithm used to calculate them, on their individual documentation pages:
+All metrics in `bencheval` allow you to set passing `threshold`s, turn on `strict_mode` and `include_reason`, and use literally **ANY** LLM for evaluation. You can learn about each metric in detail, including the algorithm used to calculate them, on their individual documentation pages:
 
 - [`PlanQualityMetric`](/docs/metrics-plan-quality)
 - [`PlanAdherenceMetric`](/docs/metrics-plan-adherence)
@@ -264,7 +264,7 @@ All metrics in `deepeval` allow you to set passing `threshold`s, turn on `strict
 Finally, loop your traced AI agent over a [dataset](/docs/evaluation-datasets) you've prepared while defining `PlanAdherenceMetric` and `PlanQualityMetric` as trajectory metrics. They require tracing because they inspect planning and execution across the complete ordered trace:
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.dataset import EvaluationDataset, Golden
 
 # Create dataset
 dataset = EvaluationDataset(goldens=[
@@ -276,13 +276,13 @@ for golden in dataset.evals_iterator(metrics=[plan_quality, plan_adherence]):
     travel_agent(golden.input)
 ```
 
-The `travel_agent` in this example can be any `@observe` decorated agent. Whatever decorated function runs inside `evals_iterator`, `deepeval` will automatically collect the traces and run the specified metrics on them.
+The `travel_agent` in this example can be any `@observe` decorated agent. Whatever decorated function runs inside `evals_iterator`, `bencheval` will automatically collect the traces and run the specified metrics on them.
 
 **Congratulations 🎉!** You've just learnt how to evaluate your AI agent's reasoning capabilities, lets move on to the action layer.
 
 ### Evaluating the Action Layer
 
-`deepeval` offers two LLM evaluation metrics to evaluate your agent's tool calling ability:
+`bencheval` offers two LLM evaluation metrics to evaluate your agent's tool calling ability:
 
 - [`ToolCorrectnessMetric`](/docs/metrics-tool-correctness): evaluates whether your agent **selects the right tools** and calls them in the expected manner based on a list of expected tools.
 
@@ -297,7 +297,7 @@ Tool selection and argument generation are both critical—calling the right too
 To begin, define your metrics:
 
 ```python
-from deepeval.metrics import ToolCorrectnessMetric, ArgumentCorrectnessMetric
+from bencheval.metrics import ToolCorrectnessMetric, ArgumentCorrectnessMetric
 
 tool_correctness = ToolCorrectnessMetric()
 argument_correctness = ArgumentCorrectnessMetric()
@@ -320,7 +320,7 @@ def call_openai(messages):
 Lastly, run your traced AI agent with the added metrics:
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.dataset import EvaluationDataset, Golden
 
 # Create dataset
 dataset = EvaluationDataset(goldens=[
@@ -345,7 +345,7 @@ When using `ToolCorrectnessMetric`, you can configure the strictness level using
 
 ### Evaluating Overall Execution
 
-`deepeval` offers two trajectory metrics to evaluate your agent's overall execution:
+`bencheval` offers two trajectory metrics to evaluate your agent's overall execution:
 
 - [`TaskCompletionMetric`](/docs/metrics-task-completion): evaluates whether your agent **successfully accomplishes the intended task** by analyzing the complete ordered execution trace.
 
@@ -358,7 +358,7 @@ An agent might complete a task but do so inefficiently, wasting tokens and time.
 These metrics analyze the complete ordered agent trace to assess execution quality:
 
 ```python
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric
 
 task_completion = TaskCompletionMetric()
 step_efficiency = StepEfficiencyMetric()
@@ -367,7 +367,7 @@ step_efficiency = StepEfficiencyMetric()
 Lastly, same as above, run your AI agent with these metrics:
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.dataset import EvaluationDataset, Golden
 
 # Create dataset
 dataset = EvaluationDataset(goldens=[
@@ -413,16 +413,16 @@ This is where [`GEval`](/docs/metrics-llm-evals) comes in. G-Eval is a framework
 
 ## Evaluating AI agents In CI/CD
 
-Once your agent passes in development, you'll want to guard against regressions on every push or PR. `deepeval` plugs into `pytest` via `assert_test()` and the `deepeval test run` command, so your agent evals run like any other test suite—locally in development, and automatically in CI/CD.
+Once your agent passes in development, you'll want to guard against regressions on every push or PR. `bencheval` plugs into `pytest` via `assert_test()` and the `bencheval test run` command, so your agent evals run like any other test suite—locally in development, and automatically in CI/CD.
 
-Instrument your agent based on your tech stack, then parametrize a `pytest` test over your goldens and call `assert_test()`. Since your agent is traced, `deepeval` builds each test case automatically—no manual extraction of inputs and outputs:
+Instrument your agent based on your tech stack, then parametrize a `pytest` test over your goldens and call `assert_test()`. Since your agent is traced, `bencheval` builds each test case automatically—no manual extraction of inputs and outputs:
 
 <include cwd>snippets/evaluation/cicd-agent-framework-tabs.mdx</include>
 
-Then run your test suite with `deepeval test run`, which layers LLM-specific features on top of `pytest`:
+Then run your test suite with `bencheval test run`, which layers LLM-specific features on top of `pytest`:
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
 Drop this command into a `.yml` workflow and failing metrics will fail the build, so agent regressions get caught before they ship. For the complete CI/CD walkthrough—including a ready-to-use GitHub Actions config—see the [AI Agent Evaluation Quickstart](/docs/getting-started-agents).
@@ -433,13 +433,13 @@ More and more agents are being built _by_ coding assistants like Claude Code. Bu
 
 <ClaudeCodeTerminal />
 
-That gap is exactly what an **eval harness** fills, and DeepEval _is_ the eval harness for AI agents. Because skills load on demand, dropping it into your coding agent is a one-liner:
+That gap is exactly what an **eval harness** fills, and BenchEval _is_ the eval harness for AI agents. Because skills load on demand, dropping it into your coding agent is a one-liner:
 
 ```bash
-npx skills add confident-ai/deepeval --skill "deepeval"
+npx skills add confident-ai/bencheval --skill "bencheval"
 ```
 
-From there, Claude Code can drive the whole loop itself — generate datasets, run `deepeval test run`, and inspect locally captured traces — turning "add evals and fix the failures" into something it can actually act on.
+From there, Claude Code can drive the whole loop itself — generate datasets, run `bencheval test run`, and inspect locally captured traces — turning "add evals and fix the failures" into something it can actually act on.
 
 _For the full picture of where the eval harness sits in the agent stack and how it plugs into a coding agent's own harness, read [Eval harness: what it is, how to use it, and why you should care](/blog/what-is-an-eval-harness)._
 
@@ -451,9 +451,9 @@ In production, the goal shifts from benchmarking to **catching the trajectories 
 - **Avoid resource overhead** — no local metric initialization or LLM judge calls
 - **Feed the next eval** — every failing trace is a test case your dataset was missing
 
-[Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, and turns them into goldens for your next `deepeval` run.
+[Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, and turns them into goldens for your next `bencheval` run.
 
-Whenever your agent runs, `deepeval` exports the trace to Confident AI in the background. Traces that fail are the ones worth pulling into your dataset, so the next development run tests the trajectory that broke in production.
+Whenever your agent runs, `bencheval` exports the trace to Confident AI in the background. Traces that fail are the ones worth pulling into your dataset, so the next development run tests the trajectory that broke in production.
 
 <VideoDisplayer
   src={ASSETS.tracingTraces}
@@ -463,7 +463,7 @@ Whenever your agent runs, `deepeval` exports the trace to Confident AI in the ba
 />
 
 :::tip
-To get started, run `deepeval login` in your terminal and follow the [Confident AI LLM tracing setup guide](https://www.confident-ai.com/docs/llm-tracing/quickstart).
+To get started, run `bencheval login` in your terminal and follow the [Confident AI LLM tracing setup guide](https://www.confident-ai.com/docs/llm-tracing/quickstart).
 :::
 
 ## Conclusion
@@ -474,7 +474,7 @@ In this guide, you learned that AI agents can fail at multiple layers:
 - **Action layer** — wrong tool selection, incorrect arguments, bad call ordering
 - **Overall execution** — incomplete tasks, inefficient steps, going off-task
 
-To catch these issues, `deepeval` provides metrics you can apply at different scopes:
+To catch these issues, `bencheval` provides metrics you can apply at different scopes:
 
 | Scope                  | Use Case                           | Example Metrics                                                                           |
 | ---------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -507,7 +507,7 @@ With proper evaluation in place, you can catch regressions before users do, pinp
         "Standard LLM evaluation commonly scores one input-output pair. AI agent evaluation can additionally score the complete ordered trajectory of reasoning steps, tool calls, observations, and intermediate decisions, or isolate a single component—so you can pinpoint whether failures came from bad planning, wrong tool selection, incorrect arguments, or incomplete task execution.",
     },
     {
-      question: "Which AI agent metrics should I use in DeepEval?",
+      question: "Which AI agent metrics should I use in BenchEval?",
       answer: (
         <>
           For most agents, start with <code>PlanQualityMetric</code> and{" "}
@@ -564,7 +564,7 @@ With proper evaluation in place, you can catch regressions before users do, pinp
       question: "How do I run AI agent evaluation in production?",
       answer: (
         <>
-          Run development evaluations locally with DeepEval, then export traces
+          Run development evaluations locally with BenchEval, then export traces
           to{" "}
           <a href="https://www.confident-ai.com/products/llm-observability">
             Confident AI
@@ -584,7 +584,7 @@ If you're already in production, [Confident AI](https://www.confident-ai.com/pro
 1. **Understand trajectory evaluation** — Learn how to score complete ordered agent traces in the [trajectory-based evaluation guide](/docs/evaluation-trajectory-based-llm-evals)
 2. **Explore the metrics** — Learn how each metric works, including calculation formulas and configuration options, in the [AI Agent Evaluation Metrics guide](/guides/guides-ai-agent-evaluation-metrics)
 3. **Read the full guide** — For how agent evaluation fits alongside voice AI, RAG and MCP, with best practices for development and production, read [LLM Evaluation: A Practical Guide](/blog/ultimate-llm-evaluation-guide)
-4. **Connect production traces** — Run `deepeval login` in your terminal to start sending traces to Confident AI
-5. **Join the community** — Have questions? Join the [DeepEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help!
+4. **Connect production traces** — Run `bencheval login` in your terminal to start sending traces to Confident AI
+5. **Join the community** — Have questions? Join the [BenchEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help!
 
 **Congratulations 🎉!** You now have the knowledge to build robust evaluation pipelines for your AI agents.

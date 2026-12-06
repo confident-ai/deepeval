@@ -1,7 +1,7 @@
 import type { ZodType } from "zod";
 import { BaseMetric, resolveThreshold } from "@/metrics/base-metrics";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import type { EvalModeName } from "@/config/eval-mode";
 import { toJsonSchema } from "@/models/utils";
 import {
@@ -25,8 +25,8 @@ export interface JsonCorrectnessMetricOptions {
   expectedSchema: ZodType;
   threshold?: number | null;
   flaky?: boolean;
-  model?: DeepEvalBaseLLM | string;
-  /** Who decides; defaults to `DEEPEVAL_EVAL_MODE`, then `llm`. */
+  model?: BenchEvalBaseLLM | string;
+  /** Who decides; defaults to `BENCHEVAL_EVAL_MODE`, then `llm`. */
   evalMode?: EvalModeName;
   includeReason?: boolean;
   /** Defaults to true (matches Python): requires a perfectly valid JSON. */

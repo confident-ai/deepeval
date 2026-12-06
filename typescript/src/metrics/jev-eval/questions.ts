@@ -216,7 +216,7 @@ export class Choice {
   }
 
   toSystemOne(): ChoiceQuestion {
-    // Credits stay on the DeepEval side; Jev only sees the option names.
+    // Credits stay on the BenchEval side; Jev only sees the option names.
     const options: Record<string, null> = {};
     for (const name of Object.keys(this.options)) options[name] = null;
     return { type: "choice", instructions: this.question, options };

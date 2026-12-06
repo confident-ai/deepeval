@@ -20,7 +20,7 @@
       "height": 1308,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/tutorials:rag-qa-agent:eval-results.png"
+          "https://bencheval-docs.s3.amazonaws.com/tutorials:rag-qa-agent:eval-results.png"
         ]
       }
     },
@@ -56,7 +56,7 @@
       "height": 1308,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/tutorials:summarization-agent:eval-results.png"
+          "https://bencheval-docs.s3.amazonaws.com/tutorials:summarization-agent:eval-results.png"
         ]
       }
     }

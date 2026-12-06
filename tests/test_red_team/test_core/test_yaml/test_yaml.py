@@ -1,13 +1,13 @@
 import pytest
 import os
-from deepeval.cli.red_team.run import (
+from bencheval.cli.red_team.run import (
     run,
     _load_config,
     _load_callback_from_file,
 )
-from deepeval.cli.red_team.model_callback import load_model
-from deepeval.red_team.red_teamer.risk_assessment import RiskAssessment
-from deepeval.models import DeepEvalBaseLLM
+from bencheval.cli.red_team.model_callback import load_model
+from bencheval.red_team.red_teamer.risk_assessment import RiskAssessment
+from bencheval.models import BenchEvalBaseLLM
 
 
 def test_cli_run_return_both_risk_and_file(tmp_path):
@@ -73,5 +73,5 @@ def test_models_loads_from_yaml_class():
     assert (
         _simulator_model_spec is not None and _evaluation_model_spec is not None
     )
-    assert isinstance(simulator_model, DeepEvalBaseLLM)
-    assert isinstance(evaluation_model, DeepEvalBaseLLM)
+    assert isinstance(simulator_model, BenchEvalBaseLLM)
+    assert isinstance(evaluation_model, BenchEvalBaseLLM)

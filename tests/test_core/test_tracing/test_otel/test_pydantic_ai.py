@@ -1,4 +1,4 @@
-"""deepeval's Pydantic AI integration on confident-trace, with an offline model."""
+"""bencheval's Pydantic AI integration on confident-trace, with an offline model."""
 
 import json
 import warnings
@@ -11,18 +11,18 @@ pytest.importorskip("confident_trace")
 from pydantic_ai import Agent  # noqa: E402
 from pydantic_ai.models.test import TestModel  # noqa: E402
 
-from deepeval.integrations.pydantic_ai import (  # noqa: E402
+from bencheval.integrations.pydantic_ai import (  # noqa: E402
     ConfidentInstrumentationSettings,
-    DeepEvalInstrumentationSettings,
+    BenchEvalInstrumentationSettings,
 )
-from deepeval.tracing import (  # noqa: E402
+from bencheval.tracing import (  # noqa: E402
     next_agent_span,
     next_llm_span,
     observe,
     update_current_span,
 )
-from deepeval.tracing.tracing import trace_manager  # noqa: E402
-from deepeval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
+from bencheval.tracing.tracing import trace_manager  # noqa: E402
+from bencheval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
 
 from tests.test_integrations.utils import walk_spans  # noqa: E402
 
@@ -58,7 +58,7 @@ def spans_of(collected, span_type):
 
 def test_staged_fields_reach_their_spans(exporter, async_evaluation):
     agent_metric = RecordingMetric()
-    agent = weather_agent(DeepEvalInstrumentationSettings())
+    agent = weather_agent(BenchEvalInstrumentationSettings())
 
     with next_agent_span(metrics=[agent_metric]):
         with next_llm_span(expected_output="sunny"):
@@ -76,7 +76,7 @@ def test_staged_fields_reach_their_spans(exporter, async_evaluation):
 
 def test_an_observed_agent_nests_under_observe(exporter, ended):
     agent = weather_agent(
-        DeepEvalInstrumentationSettings(name="weather", thread_id="thread")
+        BenchEvalInstrumentationSettings(name="weather", thread_id="thread")
     )
 
     @observe(name="endpoint")
@@ -96,7 +96,7 @@ def test_an_observed_agent_nests_under_observe(exporter, ended):
 
 def test_settings_reach_an_exported_trace(exporter, ended):
     agent = weather_agent(
-        DeepEvalInstrumentationSettings(
+        BenchEvalInstrumentationSettings(
             name="weather", thread_id="thread", metadata={"team": "geo"}
         )
     )
@@ -118,7 +118,7 @@ def test_settings_reach_an_exported_trace(exporter, ended):
 
 
 def test_platform_settings_are_accepted_and_ignored(exporter):
-    DeepEvalInstrumentationSettings(
+    BenchEvalInstrumentationSettings(
         api_key="key",
         metric_collection="collection",
         test_case_id="case",
@@ -139,7 +139,7 @@ def test_platform_settings_are_accepted_and_ignored(exporter):
 )
 def test_span_kwargs_are_not_settings(exporter, kwarg):
     with pytest.raises(TypeError):
-        DeepEvalInstrumentationSettings(**{kwarg: object()})
+        BenchEvalInstrumentationSettings(**{kwarg: object()})
 
 
 def test_the_confident_alias_warns(exporter):
@@ -147,7 +147,7 @@ def test_the_confident_alias_warns(exporter):
         warnings.simplefilter("always")
         settings = ConfidentInstrumentationSettings()
 
-    assert isinstance(settings, DeepEvalInstrumentationSettings)
+    assert isinstance(settings, BenchEvalInstrumentationSettings)
     assert any(
         issubclass(warning.category, DeprecationWarning) for warning in caught
     )

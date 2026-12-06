@@ -2,11 +2,11 @@ import pytest
 import logging
 from pydantic import SecretStr
 
-from deepeval.errors import DeepEvalError
-from deepeval.models.base_model import DeepEvalModelData
+from bencheval.errors import BenchEvalError
+from bencheval.models.base_model import BenchEvalModelData
 from types import SimpleNamespace
 
-from deepeval.models.utils import (
+from bencheval.models.utils import (
     require_secret_api_key,
     require_costs,
     normalize_kwargs_and_extract_aliases,
@@ -16,7 +16,7 @@ from deepeval.models.utils import (
 
 
 def test_require_secret_api_key_raises_when_none():
-    with pytest.raises(DeepEvalError, match="not configured"):
+    with pytest.raises(BenchEvalError, match="not configured"):
         require_secret_api_key(
             None,
             provider_label="Anthropic",
@@ -26,7 +26,7 @@ def test_require_secret_api_key_raises_when_none():
 
 
 def test_require_secret_api_key_raises_when_empty():
-    with pytest.raises(DeepEvalError, match="empty"):
+    with pytest.raises(BenchEvalError, match="empty"):
         require_secret_api_key(
             SecretStr(""),
             provider_label="Anthropic",
@@ -111,7 +111,7 @@ def test_normalize_kwargs_and_extract_aliases_no_alias_usage_no_logs(caplog):
 
 
 def test_require_costs_returns_registry_prices_when_both_present():
-    model_data = DeepEvalModelData(input_price=0.01, output_price=0.02)
+    model_data = BenchEvalModelData(input_price=0.01, output_price=0.02)
     inp, out = require_costs(
         model_data,
         model_name="test-model",
@@ -123,7 +123,7 @@ def test_require_costs_returns_registry_prices_when_both_present():
 
 
 def test_require_costs_registry_prices_win_over_constructor_args():
-    model_data = DeepEvalModelData(input_price=0.01, output_price=0.02)
+    model_data = BenchEvalModelData(input_price=0.01, output_price=0.02)
     inp, out = require_costs(
         model_data,
         model_name="test-model",
@@ -137,7 +137,7 @@ def test_require_costs_registry_prices_win_over_constructor_args():
 
 
 def test_require_costs_uses_constructor_args_when_registry_missing():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
     inp, out = require_costs(
         model_data,
         model_name="unknown-model",
@@ -151,7 +151,7 @@ def test_require_costs_uses_constructor_args_when_registry_missing():
 
 
 def test_require_costs_returns_none_when_registry_and_constructor_missing():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
     inp, out = require_costs(
         model_data,
         model_name="unknown-model",
@@ -163,7 +163,7 @@ def test_require_costs_returns_none_when_registry_and_constructor_missing():
 
 
 def test_require_costs_returns_none_when_only_input_constructor_arg():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
     inp, out = require_costs(
         model_data,
         model_name="unknown-model",
@@ -176,7 +176,7 @@ def test_require_costs_returns_none_when_only_input_constructor_arg():
 
 
 def test_require_costs_returns_none_when_only_output_constructor_arg():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
     inp, out = require_costs(
         model_data,
         model_name="unknown-model",
@@ -189,8 +189,8 @@ def test_require_costs_returns_none_when_only_output_constructor_arg():
 
 
 def test_require_costs_raises_on_negative_input_cost():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
-    with pytest.raises(DeepEvalError, match="must be >= 0"):
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
+    with pytest.raises(BenchEvalError, match="must be >= 0"):
         require_costs(
             model_data,
             model_name="test-model",
@@ -202,8 +202,8 @@ def test_require_costs_raises_on_negative_input_cost():
 
 
 def test_require_costs_raises_on_negative_output_cost():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
-    with pytest.raises(DeepEvalError, match="must be >= 0"):
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
+    with pytest.raises(BenchEvalError, match="must be >= 0"):
         require_costs(
             model_data,
             model_name="test-model",
@@ -215,7 +215,7 @@ def test_require_costs_raises_on_negative_output_cost():
 
 
 def test_require_costs_accepts_zero_values():
-    model_data = DeepEvalModelData(input_price=None, output_price=None)
+    model_data = BenchEvalModelData(input_price=None, output_price=None)
     inp, out = require_costs(
         model_data,
         model_name="test-model",
@@ -229,7 +229,7 @@ def test_require_costs_accepts_zero_values():
 
 
 def test_require_costs_partial_registry_falls_back_to_constructor():
-    model_data = DeepEvalModelData(input_price=0.01, output_price=None)
+    model_data = BenchEvalModelData(input_price=0.01, output_price=None)
     inp, out = require_costs(
         model_data,
         model_name="partial-model",
@@ -243,7 +243,7 @@ def test_require_costs_partial_registry_falls_back_to_constructor():
 
 
 def _priced(audio_input_price=None):
-    return DeepEvalModelData(
+    return BenchEvalModelData(
         input_price=2.0e-6,
         output_price=10.0e-6,
         audio_input_price=audio_input_price,
@@ -272,7 +272,7 @@ def test_token_cost_is_unknown_for_audio_without_an_audio_price():
 
 
 def test_token_cost_is_none_for_an_unpriced_model():
-    assert token_cost(DeepEvalModelData(), 1000, 100, 600) is None
+    assert token_cost(BenchEvalModelData(), 1000, 100, 600) is None
 
 
 def test_prompt_audio_tokens_reads_openai_usage():

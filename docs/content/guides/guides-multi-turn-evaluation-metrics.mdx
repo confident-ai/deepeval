@@ -11,7 +11,7 @@ These metrics matter because multi-turn systems fail in ways single-turn systems
 For a broader overview of multi-turn evaluation concepts and workflows, see the [Multi-Turn Evaluation guide](/guides/guides-multi-turn-evaluation).
 
 :::info
-Multi-turn evaluation metrics in `deepeval` operate on **`ConversationalTestCase`s**—the full record of a conversation's turns. See [multi-turn test cases](/docs/evaluation-multiturn-test-cases) for how to set these up.
+Multi-turn evaluation metrics in `bencheval` operate on **`ConversationalTestCase`s**—the full record of a conversation's turns. See [multi-turn test cases](/docs/evaluation-multiturn-test-cases) for how to set these up.
 :::
 
 ## Categories of Multi-Turn Metrics
@@ -37,9 +37,9 @@ These are the most fundamental multi-turn metrics. They evaluate whether the con
 The `ConversationCompletenessMetric` evaluates whether your LLM **satisfies all user intentions** throughout a conversation. A conversation is only "complete" if every user need is addressed.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import ConversationCompletenessMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import ConversationCompletenessMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -69,9 +69,9 @@ The metric extracts high-level user intentions from `"user"` turns, then checks 
 The `TurnRelevancyMetric` evaluates whether each assistant response is **relevant to the conversational context** that preceded it. A single off-topic response can derail an entire conversation.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import TurnRelevancyMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import TurnRelevancyMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -101,9 +101,9 @@ The metric uses a sliding window approach—for each assistant turn, it evaluate
 The `KnowledgeRetentionMetric` evaluates whether your LLM **retains factual information** presented by the user throughout the conversation. Forgetting a user's name, preferences, or previously stated requirements is a critical failure.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import KnowledgeRetentionMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import KnowledgeRetentionMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -137,9 +137,9 @@ These metrics ensure the assistant stays within its designated boundaries—both
 The `RoleAdherenceMetric` evaluates whether your LLM **stays in character** and follows its assigned role throughout the conversation. A customer support bot that suddenly starts giving legal advice has violated its role.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import RoleAdherenceMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import RoleAdherenceMetric
 
 convo_test_case = ConversationalTestCase(
     chatbot_role="A friendly restaurant booking assistant that only helps with reservations.",
@@ -174,9 +174,9 @@ The metric evaluates each assistant turn against the specified `chatbot_role`, u
 The `TopicAdherenceMetric` evaluates whether your LLM **only answers questions that fall within relevant topics** and correctly refuses off-topic requests.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import TopicAdherenceMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import TopicAdherenceMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -213,9 +213,9 @@ These metrics evaluate tool-using and goal-oriented behavior within multi-turn c
 The `GoalAccuracyMetric` evaluates your LLM's ability to **plan and execute tasks to reach a goal** across conversational turns. It assesses both the quality of the plan and how accurately it was followed.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase, ToolCall
-from deepeval.metrics import GoalAccuracyMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase, ToolCall
+from bencheval.metrics import GoalAccuracyMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -248,9 +248,9 @@ The metric extracts goals from user messages, identifies the steps taken by the 
 The `ToolUseMetric` evaluates your LLM's **tool selection and argument generation** across a multi-turn conversation. It combines tool selection quality with argument correctness.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase, ToolCall
-from deepeval.metrics import ToolUseMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase, ToolCall
+from bencheval.metrics import ToolUseMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -300,9 +300,9 @@ RAG multi-turn metrics require `retrieval_context` to be provided on assistant [
 Here's an example using `TurnFaithfulnessMetric`:
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import TurnFaithfulnessMetric
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import TurnFaithfulnessMetric
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -331,7 +331,7 @@ All RAG multi-turn metrics use a **sliding window** approach—for each turn, th
 
 ## Custom Multi-Turn Metrics
 
-The built-in metrics cover common failure modes, but your application likely has domain-specific requirements. `deepeval` offers two ways to build custom multi-turn metrics:
+The built-in metrics cover common failure modes, but your application likely has domain-specific requirements. `bencheval` offers two ways to build custom multi-turn metrics:
 
 - **`ConversationalGEval`** — Define evaluation criteria in plain English and let an LLM judge score the conversation.
 - **`ConversationalDAGMetric`** — Build a deterministic decision tree (DAG) for structured, multi-step evaluation logic.
@@ -341,9 +341,9 @@ The built-in metrics cover common failure modes, but your application likely has
 `ConversationalGEval` is the multi-turn equivalent of [`GEval`](/docs/metrics-llm-evals). It uses LLM-as-a-judge to evaluate entire conversations against any criteria you define.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase
-from deepeval.metrics import ConversationalGEval
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import ConversationalGEval
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -378,11 +378,11 @@ evaluate(test_cases=[convo_test_case], metrics=[empathy, de_escalation])
 The `ConversationalDAGMetric` lets you build **deterministic decision trees** for multi-turn evaluation. Instead of a single criteria string, you construct a directed acyclic graph (DAG) of task nodes, judgement nodes, and verdict nodes that the metric traverses step by step.
 
 ```python
-from deepeval import evaluate
-from deepeval.test_case import Turn, ConversationalTestCase, MultiTurnParams
-from deepeval.metrics import ConversationalDAGMetric
-from deepeval.metrics.dag import DeepAcyclicGraph
-from deepeval.metrics.conversational_dag import (
+from bencheval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase, MultiTurnParams
+from bencheval.metrics import ConversationalDAGMetric
+from bencheval.metrics.dag import DeepAcyclicGraph
+from bencheval.metrics.conversational_dag import (
     ConversationalTaskNode,
     ConversationalBinaryJudgementNode,
     ConversationalNonBinaryJudgementNode,
@@ -428,7 +428,7 @@ metric = ConversationalDAGMetric(name="Playful Chatbot", dag=dag)
 evaluate(test_cases=[convo_test_case], metrics=[metric])
 ```
 
-**When to use it:** When you need structured, deterministic evaluation logic—for example, first checking if the user's goal was met, then branching into tone analysis only if it was. DAGs are more powerful (and more verbose) than `ConversationalGEval`, and you can even embed other `deepeval` metrics as leaf nodes.
+**When to use it:** When you need structured, deterministic evaluation logic—for example, first checking if the user's goal was met, then branching into tone analysis only if it was. DAGs are more powerful (and more verbose) than `ConversationalGEval`, and you can even embed other `bencheval` metrics as leaf nodes.
 
 **How it's calculated:** The metric traverses the DAG in topological order, using LLM-as-a-judge at each judgement node to decide which branch to follow, ultimately arriving at a verdict node with a score.
 
@@ -448,7 +448,7 @@ Not every application needs every metric. Here's a decision framework:
 | Has domain-specific quality requirements    | `ConversationalGEval`, `ConversationalDAGMetric`          |
 
 :::info
-All multi-turn metrics in `deepeval` support custom LLM judges, configurable thresholds, strict mode for binary scoring, and detailed reasoning explanations. See each metric's documentation for full configuration options.
+All multi-turn metrics in `bencheval` support custom LLM judges, configurable thresholds, strict mode for binary scoring, and detailed reasoning explanations. See each metric's documentation for full configuration options.
 :::
 
 ## FAQs
@@ -460,7 +460,7 @@ All multi-turn metrics in `deepeval` support custom LLM judges, configurable thr
       answer: (
         <>
           Multi-turn evaluation metrics score a full conversation rather than a
-          single response. In DeepEval, they operate on{" "}
+          single response. In BenchEval, they operate on{" "}
           <code>ConversationalTestCase</code>s and cover conversation quality,
           behavioral compliance, agentic outcomes, multi-turn RAG, and custom
           criteria.
@@ -501,7 +501,7 @@ All multi-turn metrics in `deepeval` support custom LLM judges, configurable thr
       ),
     },
     {
-      question: "Can I evaluate multi-turn RAG with DeepEval?",
+      question: "Can I evaluate multi-turn RAG with BenchEval?",
       answer: (
         <>
           Yes. Use <code>TurnFaithfulnessMetric</code>,{" "}

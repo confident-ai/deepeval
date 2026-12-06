@@ -9,10 +9,10 @@ languages: [python]
 
 **Chroma** is one of the most popular open-source AI application databases, and supports many retrieval features such as embeddings storage, vector search, document storage, metadata filtering, and multi-modal retrieval.
 
-DeepEval allows you to easily evaluate and optimize your Chroma retriever by **tuning hyperparameters** like `n_results` (more commonly known as top-K) and the `embedding model` used in your Chroma retrieval pipeline.
+BenchEval allows you to easily evaluate and optimize your Chroma retriever by **tuning hyperparameters** like `n_results` (more commonly known as top-K) and the `embedding model` used in your Chroma retrieval pipeline.
 
 :::caution
-Chroma is not only an optional retriever you can evaluate, it is also a **required dependency** for the `deepeval.synthesizer.generate_goldens_from_docs()` method.
+Chroma is not only an optional retriever you can evaluate, it is also a **required dependency** for the `bencheval.synthesizer.generate_goldens_from_docs()` method.
 This method uses Chroma as its built-in backend for chunk storage and retrieval during context construction. If you plan to generate goldens from documents, make sure to install `chromadb`:
 :::
 
@@ -82,7 +82,7 @@ To evaluate your Chroma retriever, you'll first need to prepare an `input` query
 By default, `input` and `actual_output` are required for all metrics. However, `retrieval_context`, `context`, and `expected_output` are optional, and different metrics may or may not require additional parameters. To check the specific requirements, [visit the metrics section](/docs/metrics-introduction).
 :::
 
-After you've prepared your `LLMTestCase`, evaluating your Chroma retriever is as easy passing the test case along with your selection of metrics into DeepEval's `evaluate` function.
+After you've prepared your `LLMTestCase`, evaluating your Chroma retriever is as easy passing the test case along with your selection of metrics into BenchEval's `evaluate` function.
 
 ### Preparing your Test Case
 
@@ -140,7 +140,7 @@ Chroma is an open-source vector database that enables fast retrieval using cosin
 With all the elements ready, we'll create an `LLMTestCase` by providing the input and expected output, along with the actual output and retrieved context.
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 ...
 
@@ -161,7 +161,7 @@ To learn more about how these metrics are calculated and why they're relevant to
 :::
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualPrecisionMetric,
     ContextualRecallMetric,
     ContextualRelevancyMetric,
@@ -175,7 +175,7 @@ contextual_relevancy = ContextualRelevancyMetric()
 To run evaluations, simply pass the prepared test case you've prepared into the `evaluate` function, along with the retriever metrics you defined.
 
 ```
-from deepeval import evaluate
+from bencheval import evaluate
 
 ...
 

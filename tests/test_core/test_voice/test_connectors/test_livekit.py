@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.voice import LiveKitConnector
-from deepeval.voice.connectors.providers.livekit import (
+from bencheval.voice import LiveKitConnector
+from bencheval.voice.connectors.providers.livekit import (
     connector as livekit_module,
 )
 from tests.test_core.test_voice.helpers import install_fake_livekit
@@ -296,7 +296,7 @@ def _audio(connector, seconds, voiced):
     import struct
     import time
 
-    from deepeval.voice.connectors.types import AgentEvent
+    from bencheval.voice.connectors.types import AgentEvent
 
     rate = connector.recv_sample_rate
     amplitude = 8000 if voiced else 0
@@ -318,9 +318,9 @@ async def test_a_reply_with_a_tool_call_pause_is_one_assistant_turn(
 ):
     import time
 
-    from deepeval.dataset import ConversationalGolden
-    from deepeval.voice.duplex import DuplexExchange
-    from deepeval.voice.floor_control import FloorController
+    from bencheval.dataset import ConversationalGolden
+    from bencheval.voice.duplex import DuplexExchange
+    from bencheval.voice.floor_control import FloorController
 
     connector = await _state_watching_connector(monkeypatch)
     connector._on_agent_state("listening")

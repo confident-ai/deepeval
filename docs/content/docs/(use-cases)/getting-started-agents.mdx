@@ -7,7 +7,7 @@ languages: [python, typescript]
 
 import { ASSETS } from "@site/src/assets";
 
-Learn how to evaluate AI Agents using `deepeval`, including multi-agent systems and tool-using agents.
+Learn how to evaluate AI Agents using `bencheval`, including multi-agent systems and tool-using agents.
 
 ## Overview
 
@@ -20,7 +20,7 @@ AI agent evaluation is different from other types of evals because agentic workf
 
 ## How It Works
 
-Agent evals in `deepeval` are powered by **tracing**:
+Agent evals in `bencheval` are powered by **tracing**:
 
 1. **Instrument your agent once** — with <Term py="@observe" ts="observe()"/> or a [framework integration](/integrations/frameworks/openai).
 2. **Every run emits a trace** — with a span per component: LLM calls, tools, retrievers, sub-agents.
@@ -37,14 +37,14 @@ Test cases are built from traces automatically, and everything in this quickstar
 <Case id="python">
 
 ```bash
-pip install -U deepeval[inspect]
+pip install -U bencheval[inspect]
 ```
 
 <details>
 
 <summary>Do I need the `[inspect]` sub-module?</summary>
 
-The `[inspect]` sub-module is optional and can bloat up `deepeval`'s package size so we highly recommend that you don't install `deepeval` with `[inspect]` outside of dev environments.
+The `[inspect]` sub-module is optional and can bloat up `bencheval`'s package size so we highly recommend that you don't install `bencheval` with `[inspect]` outside of dev environments.
 
 </details>
 
@@ -53,7 +53,7 @@ The `[inspect]` sub-module is optional and can bloat up `deepeval`'s package siz
 <Case id="typescript">
 
 ```bash
-npm install deepeval
+npm install bencheval
 ```
 
 The trace-tree TUI ships with the package, so there's no extra sub-module to install.
@@ -69,7 +69,7 @@ Optionally, log in to send your test runs to Confident AI as well:
 <Case id="python">
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 </Case>
@@ -77,7 +77,7 @@ deepeval login
 <Case id="typescript">
 
 ```bash
-npx deepeval login
+npx bencheval login
 ```
 
 </Case>
@@ -97,14 +97,14 @@ If you're already in production, [Confident AI](https://www.confident-ai.com/pro
 
 ## Unit Test Agents in CI/CD
 
-The fastest way to start evaluating your agent is to unit test it. `deepeval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test(golden=golden)" ts="expect(golden).toPass()"/> and the <Term py="deepeval test run" ts="npx deepeval test run"/> command, so your agent evals run like any other test suite — locally in development, and on every push or PR.
+The fastest way to start evaluating your agent is to unit test it. `bencheval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test(golden=golden)" ts="expect(golden).toPass()"/> and the <Term py="bencheval test run" ts="npx bencheval test run"/> command, so your agent evals run like any other test suite — locally in development, and on every push or PR.
 
 <Steps>
 <Step>
 
 ### Create a dataset
 
-[Datasets](/docs/evaluation-datasets) in `deepeval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — the inputs you'll invoke your agent with at test time:
+[Datasets](/docs/evaluation-datasets) in `bencheval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — the inputs you'll invoke your agent with at test time:
 
 <include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
 
@@ -113,7 +113,7 @@ The fastest way to start evaluating your agent is to unit test it. `deepeval` pl
 
 ### Write your test file
 
-Instrument your agent based on your tech stack, then loop a <Term py="pytest" ts="vitest"/> test over your goldens and call <Term py="assert_test(golden=golden)" ts="expect(golden).toPass()"/>. Since your agent is traced, `deepeval` builds each test case automatically — no manual extraction of inputs and outputs:
+Instrument your agent based on your tech stack, then loop a <Term py="pytest" ts="vitest"/> test over your goldens and call <Term py="assert_test(golden=golden)" ts="expect(golden).toPass()"/>. Since your agent is traced, `bencheval` builds each test case automatically — no manual extraction of inputs and outputs:
 
 <include cwd>snippets/evaluation/cicd-agent-framework-tabs.mdx</include>
 
@@ -148,11 +148,11 @@ The golden goes to `expect()`, and `toPass()` takes one optional argument:
 <Case id="python">
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
 :::caution
-The plain `pytest` command works but is highly not recommended. `deepeval test run` adds a range of functionalities on top of Pytest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run) — async behavior, error handling, repeats, identifiers, and more.
+The plain `pytest` command works but is highly not recommended. `bencheval test run` adds a range of functionalities on top of Pytest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run) — async behavior, error handling, repeats, identifiers, and more.
 :::
 
 </Case>
@@ -160,25 +160,25 @@ The plain `pytest` command works but is highly not recommended. `deepeval test r
 <Case id="typescript">
 
 ```bash
-npx deepeval test run llm_app.test.ts
+npx bencheval test run llm_app.test.ts
 ```
 
 :::caution
-The plain `vitest` command works but is highly not recommended. `npx deepeval test run` adds a range of functionalities on top of Vitest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run) — error handling, repeats, identifiers, and more. It also injects the `toPass()` matcher for you.
+The plain `vitest` command works but is highly not recommended. `npx bencheval test run` adds a range of functionalities on top of Vitest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run) — error handling, repeats, identifiers, and more. It also injects the `toPass()` matcher for you.
 :::
 
 </Case>
 
 </Switch>
 
-Every test run is also saved locally. Run <Term py="deepeval inspect" ts="npx deepeval inspect"/> to view your agent's full execution trace — per-span scores and metric reasons included — right in your terminal:
+Every test run is also saved locally. Run <Term py="bencheval inspect" ts="npx bencheval inspect"/> to view your agent's full execution trace — per-span scores and metric reasons included — right in your terminal:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval inspect
+bencheval inspect
 ```
 
 </Case>
@@ -186,7 +186,7 @@ deepeval inspect
 <Case id="typescript">
 
 ```bash
-npx deepeval inspect
+npx bencheval inspect
 ```
 
 </Case>
@@ -194,12 +194,12 @@ npx deepeval inspect
 </Switch>
 
 <ImageDisplayer
-  id="screenshots/deepeval/inspect-trace-tree"
+  id="screenshots/bencheval/inspect-trace-tree"
 />
 
 <Only id="python">
 
-This is what the `[inspect]` sub-module you installed earlier is for — full details in the [`deepeval inspect` reference](/docs/command-line-interface#inspect).
+This is what the `[inspect]` sub-module you installed earlier is for — full details in the [`bencheval inspect` reference](/docs/command-line-interface#inspect).
 
 </Only>
 
@@ -208,14 +208,14 @@ This is what the `[inspect]` sub-module you installed earlier is for — full de
 
 ### Add it to your CI/CD pipeline
 
-Drop <Term py="deepeval test run" ts="npx deepeval test run"/> into a `.yml` to unit test your agent on every push or PR. This example uses `OPENAI_API_KEY` as your LLM judge to run evals locally. Add `CONFIDENT_API_KEY` to send results to Confident AI.
+Drop <Term py="bencheval test run" ts="npx bencheval test run"/> into a `.yml` to unit test your agent on every push or PR. This example uses `OPENAI_API_KEY` as your LLM judge to run evals locally. Add `CONFIDENT_API_KEY` to send results to Confident AI.
 
 <Switch>
 
 <Case id="python">
 
 ```yaml {32-33}
-name: AI Agent `deepeval` Tests
+name: AI Agent `bencheval` Tests
 
 on:
   push:
@@ -243,11 +243,11 @@ jobs:
       - name: Install Dependencies
         run: poetry install --no-root
 
-      - name: Run `deepeval` Unit Tests
+      - name: Run `bencheval` Unit Tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
-        run: poetry run deepeval test run test_llm_app.py
+        run: poetry run bencheval test run test_llm_app.py
 ```
 
 </Case>
@@ -255,7 +255,7 @@ jobs:
 <Case id="typescript">
 
 ```yaml {24-25}
-name: AI Agent `deepeval` Tests
+name: AI Agent `bencheval` Tests
 
 on:
   push:
@@ -278,11 +278,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run `deepeval` Unit Tests
+      - name: Run `bencheval` Unit Tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
-        run: npx deepeval test run llm_app.test.ts
+        run: npx bencheval test run llm_app.test.ts
 ```
 
 </Case>
@@ -310,7 +310,7 @@ Unit testing is built for CI/CD, but during development you'll usually iterate o
 <Case id="python">
 
 ```python
-from deepeval.dataset import Golden, EvaluationDataset
+from bencheval.dataset import Golden, EvaluationDataset
 
 goldens = [
     Golden(input="What is your name?"),
@@ -326,7 +326,7 @@ dataset = EvaluationDataset(goldens=goldens)
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 
 const goldens = [
   new Golden({ input: "What is your name?" }),
@@ -361,14 +361,14 @@ Every integration comes in an **Async** and a **Sync** flavor:
 
 ✅ Done. The `metrics` you pass to <Term py="evals_iterator()" ts="evalsIterator()"/> score each trace end-to-end; for its other optional arguments, see the [single-turn end-to-end guide](/docs/evaluation-end-to-end-single-turn#approach-1-evals_iterator-with-tracing-recommended).
 
-Like <Term py="deepeval test run" ts="npx deepeval test run"/>, every <Term py="evals_iterator()" ts="evalsIterator()"/> run is saved locally — view the full execution trace in the same trace-tree TUI:
+Like <Term py="bencheval test run" ts="npx bencheval test run"/>, every <Term py="evals_iterator()" ts="evalsIterator()"/> run is saved locally — view the full execution trace in the same trace-tree TUI:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-deepeval inspect
+bencheval inspect
 ```
 
 </Case>
@@ -376,7 +376,7 @@ deepeval inspect
 <Case id="typescript">
 
 ```bash
-npx deepeval inspect
+npx bencheval inspect
 ```
 
 </Case>

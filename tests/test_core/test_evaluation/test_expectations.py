@@ -5,30 +5,30 @@ from unittest.mock import Mock
 import pytest
 from pydantic import ValidationError
 
-from deepeval import assert_test, evaluate
-from deepeval.dataset import EvaluationDataset, Golden, ConversationalGolden
-from deepeval.dataset.utils import (
+from bencheval import assert_test, evaluate
+from bencheval.dataset import EvaluationDataset, Golden, ConversationalGolden
+from bencheval.dataset.utils import (
     convert_goldens_to_test_cases,
     convert_test_cases_to_goldens,
     convert_convo_goldens_to_convo_test_cases,
     convert_convo_test_cases_to_convo_goldens,
 )
-from deepeval.evaluate.configs import (
+from bencheval.evaluate.configs import (
     AsyncConfig,
     CacheConfig,
     DisplayConfig,
     ErrorConfig,
 )
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import (
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import (
     Expectations,
     LLMTestCase,
     ConversationalTestCase,
     ToolCall,
     Turn,
 )
-from deepeval.test_run import global_test_run_manager
-from deepeval.test_run.cache import (
+from bencheval.test_run import global_test_run_manager
+from bencheval.test_run.cache import (
     CachedTestCase,
     CachedTestRun,
     TestRunCacheManager,
@@ -94,14 +94,14 @@ class PassingMetric(BaseMetric):
 
 @pytest.fixture(autouse=True)
 def expectation_mode(monkeypatch):
-    from deepeval.config.settings import get_settings
+    from bencheval.config.settings import get_settings
 
-    monkeypatch.setattr(get_settings(), "DEEPEVAL_EVAL_MODE", None)
+    monkeypatch.setattr(get_settings(), "BENCHEVAL_EVAL_MODE", None)
 
 
 @pytest.fixture
 def judge(monkeypatch):
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     judge = Judge()
     monkeypatch.setattr(
         module, "initialize_model", lambda *args, **kwargs: (judge, False)
@@ -318,7 +318,7 @@ def test_invalid_judge_response_is_error(judge):
 
 
 def test_empty_expectations_do_not_initialize_judge(monkeypatch):
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     initialize = Mock(side_effect=AssertionError("must not initialize judge"))
     monkeypatch.setattr(module, "initialize_model", initialize)
     with pytest.raises(ValueError, match="expectations"):
@@ -355,7 +355,7 @@ def test_dataset_roundtrip(tmp_path, conversational, file_type):
 
 
 def test_cache_invalidated_by_requirements_and_actions(monkeypatch):
-    import deepeval.test_run.cache as module
+    import bencheval.test_run.cache as module
 
     monkeypatch.setattr(module, "portalocker", object())
     manager = TestRunCacheManager()
@@ -385,11 +385,11 @@ def test_cache_invalidated_by_requirements_and_actions(monkeypatch):
 
 def test_trace_scoped_assert_uses_golden_expectations(judge, monkeypatch):
     from time import perf_counter
-    from deepeval.evaluate.execute.trace_scope import (
+    from bencheval.evaluate.execute.trace_scope import (
         _assert_test_from_current_trace,
     )
-    from deepeval.tracing.context import current_trace_context
-    from deepeval.tracing.types import BaseSpan, TraceSpanStatus
+    from bencheval.tracing.context import current_trace_context
+    from bencheval.tracing.types import BaseSpan, TraceSpanStatus
     from tests.test_core.test_evaluation.test_trace_scope_assert_test import (
         _make_pytest_wrapped_trace,
     )
@@ -428,7 +428,7 @@ def test_golden_iterator_evaluates_expectations(
     judge, run_async, explicit_metrics
 ):
     import asyncio
-    from deepeval.tracing import observe, update_current_trace
+    from bencheval.tracing import observe, update_current_trace
 
     @observe()
     def app(value):
@@ -458,7 +458,7 @@ def test_golden_iterator_evaluates_expectations(
 
 @pytest.mark.parametrize("run_async", [False, True])
 def test_expectations_and_classifiers_both_affect_success(judge, run_async):
-    from deepeval.classifiers.base_classifier import BaseClassifier, Label
+    from bencheval.classifiers.base_classifier import BaseClassifier, Label
 
     class Classifier(BaseClassifier):
         name = "Greeting"
@@ -526,10 +526,10 @@ def test_expectations_only_run_rejects_uncovered_cases(
 
 @pytest.mark.parametrize("run_async", [False, True])
 def test_each_case_uses_its_own_model(judge, monkeypatch, run_async):
-    from deepeval.metrics.utils import initialize_model
+    from bencheval.metrics.utils import initialize_model
     from tests.test_metrics.system_one_fakes import ScriptedLLM
 
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     monkeypatch.setattr(module, "initialize_model", initialize_model)
     models = [
         ScriptedLLM(
@@ -577,7 +577,7 @@ def test_each_case_uses_its_own_model(judge, monkeypatch, run_async):
 
 
 def test_measure_exposes_verdicts_in_condition_order(judge):
-    from deepeval.evaluate.expectations import _SingleTurnExpectations
+    from bencheval.evaluate.expectations import _SingleTurnExpectations
 
     case = LLMTestCase(
         input="hello",
@@ -597,14 +597,14 @@ def test_measure_exposes_verdicts_in_condition_order(judge):
 @pytest.mark.parametrize("run_async", [False, True])
 @pytest.mark.parametrize("conversational", [False, True])
 def test_system_one_mode(judge, monkeypatch, run_async, conversational):
-    from deepeval.metrics.utils import initialize_model
+    from bencheval.metrics.utils import initialize_model
     from tests.test_metrics.system_one_fakes import (
         FakeSystemOneModel,
         answer_everything,
         ExplodingLLM,
     )
 
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     system_one = FakeSystemOneModel(answer_fn=answer_everything())
     monkeypatch.setattr(module, "initialize_model", initialize_model)
     monkeypatch.setattr(
@@ -644,16 +644,16 @@ def test_system_one_mode(judge, monkeypatch, run_async, conversational):
 def test_global_mode_overrides_object(
     judge, monkeypatch, global_mode, local_mode
 ):
-    from deepeval.config.settings import get_settings
-    from deepeval.config.eval_mode import EvalMode
+    from bencheval.config.settings import get_settings
+    from bencheval.config.eval_mode import EvalMode
     from tests.test_metrics.system_one_fakes import (
         FakeSystemOneModel,
         answer_everything,
     )
-    from deepeval.evaluate.expectations import _SingleTurnExpectations
+    from bencheval.evaluate.expectations import _SingleTurnExpectations
 
-    monkeypatch.setattr(get_settings(), "DEEPEVAL_EVAL_MODE", global_mode)
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    monkeypatch.setattr(get_settings(), "BENCHEVAL_EVAL_MODE", global_mode)
+    module = importlib.import_module("bencheval.evaluate.expectations")
     fake = FakeSystemOneModel(answer_fn=answer_everything())
     monkeypatch.setattr(
         module, "initialize_system_one_model", lambda *args: fake
@@ -670,8 +670,8 @@ def test_global_mode_overrides_object(
 
 @pytest.mark.parametrize("run_async", [False, True])
 def test_system_one_missing_evidence_is_an_error(judge, monkeypatch, run_async):
-    from deepeval.metrics.utils import initialize_model
-    from deepeval.models.system_one.schema import ChoiceAnswer, SystemOneAnswers
+    from bencheval.metrics.utils import initialize_model
+    from bencheval.models.system_one.schema import ChoiceAnswer, SystemOneAnswers
     from tests.test_metrics.system_one_fakes import (
         FakeSystemOneModel,
         ExplodingLLM,
@@ -693,7 +693,7 @@ def test_system_one_missing_evidence_is_an_error(judge, monkeypatch, run_async):
             }
         )
 
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     monkeypatch.setattr(module, "initialize_model", initialize_model)
     monkeypatch.setattr(
         module,
@@ -716,13 +716,13 @@ def test_system_one_missing_evidence_is_an_error(judge, monkeypatch, run_async):
 
 @pytest.mark.parametrize("run_async", [False, True])
 def test_system_one_failure_does_not_fall_back(judge, monkeypatch, run_async):
-    from deepeval.metrics.utils import initialize_model
+    from bencheval.metrics.utils import initialize_model
     from tests.test_metrics.system_one_fakes import (
         CannedLLM,
         ExplodingSystemOneModel,
     )
 
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     llm = CannedLLM('{"verdict":"pass","reason":"fallback"}')
     system_one = ExplodingSystemOneModel(ConnectionError("unavailable"))
     monkeypatch.setattr(module, "initialize_model", initialize_model)
@@ -760,14 +760,14 @@ def test_expectation_judge_config_validation_and_serialization():
 
 
 def test_cache_does_not_share_judge_modes(judge, monkeypatch):
-    from deepeval.evaluate.expectations import _SingleTurnExpectations
-    from deepeval.test_run.cache import Cache
+    from bencheval.evaluate.expectations import _SingleTurnExpectations
+    from bencheval.test_run.cache import Cache
     from tests.test_metrics.system_one_fakes import (
         FakeSystemOneModel,
         answer_everything,
     )
 
-    module = importlib.import_module("deepeval.evaluate.expectations")
+    module = importlib.import_module("bencheval.evaluate.expectations")
     monkeypatch.setattr(
         module,
         "initialize_system_one_model",
@@ -838,8 +838,8 @@ def test_expectations_only_run_requires_cases(judge, cases):
 
 
 def test_trace_scoped_assert_requires_evaluator_or_expectations(judge):
-    from deepeval.tracing.context import current_trace_context
-    from deepeval.tracing.types import Trace, TraceSpanStatus
+    from bencheval.tracing.context import current_trace_context
+    from bencheval.tracing.types import Trace, TraceSpanStatus
 
     trace = Trace(
         uuid="empty-trace",
@@ -859,7 +859,7 @@ def test_trace_scoped_assert_requires_evaluator_or_expectations(judge):
 
 @pytest.mark.parametrize("count", [1, 4])
 def test_missing_expectations_error_leads_with_count(count):
-    from deepeval.evaluate.utils import validate_expectation_coverage
+    from bencheval.evaluate.utils import validate_expectation_coverage
 
     cases = [LLMTestCase(input="hello") for _ in range(count)]
     cases.insert(
@@ -938,8 +938,8 @@ def test_upload_keeps_verdicts_when_expectations_error(judge):
 
 
 def test_cached_expectations_upload_with_zero_cost():
-    from deepeval.test_run.api import LLMApiTestCase
-    from deepeval.tracing.api import ExpectationsData, MetricData
+    from bencheval.test_run.api import LLMApiTestCase
+    from bencheval.tracing.api import ExpectationsData, MetricData
 
     metric_data = MetricData(
         name="Expectations",
@@ -960,7 +960,7 @@ def test_cached_expectations_upload_with_zero_cost():
 
 
 def test_trace_upload_drops_expectations_metric():
-    from deepeval.tracing.api import ExpectationsData, MetricData, TraceApi
+    from bencheval.tracing.api import ExpectationsData, MetricData, TraceApi
 
     trace = TraceApi(
         uuid="trace",
@@ -994,7 +994,7 @@ class _CapturingApi:
 
 @pytest.mark.parametrize("conversational", [False, True])
 def test_push_and_queue_keep_judge_config_local(monkeypatch, conversational):
-    import deepeval.dataset.dataset as dataset_module
+    import bencheval.dataset.dataset as dataset_module
 
     api = _CapturingApi()
     monkeypatch.setattr(dataset_module, "Api", api)
@@ -1029,7 +1029,7 @@ def test_push_and_queue_keep_judge_config_local(monkeypatch, conversational):
 
 @pytest.mark.parametrize("conversational", [False, True])
 def test_pull_reads_expectations(monkeypatch, conversational):
-    import deepeval.dataset.dataset as dataset_module
+    import bencheval.dataset.dataset as dataset_module
 
     golden = {
         "expectations": {"must": ["Cite a source"], "mustNot": ["Insult"]}

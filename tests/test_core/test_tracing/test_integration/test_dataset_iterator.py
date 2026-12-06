@@ -14,17 +14,17 @@ from tests.test_core.test_tracing.apps.async_app import (
 )
 from tests.test_core.test_tracing.apps.sync_app import meta_agent
 
-from deepeval.errors import NoMetricsError
-from deepeval.evaluate.configs import (
+from bencheval.errors import NoMetricsError
+from bencheval.evaluate.configs import (
     AsyncConfig,
     DisplayConfig,
     CacheConfig,
     ErrorConfig,
 )
-from deepeval.evaluate import execute as exec_mod
-from deepeval.evaluate.execute import loop as _loop_mod
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe
+from bencheval.evaluate import execute as exec_mod
+from bencheval.evaluate.execute import loop as _loop_mod
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe
 
 # Define golden inputs
 goldens = [

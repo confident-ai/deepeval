@@ -8,7 +8,7 @@ import {
   EvaluationDataset,
 } from "@/dataset";
 import { LLMTestCase, ConversationalTestCase, Turn } from "@/test-case";
-import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
+import { BenchEvalBaseLLM, type GenerationResult } from "@/models";
 import { evaluate } from "@/evaluate";
 import { evaluateCase } from "@/evaluate/test-run/run-metrics";
 import { buildTestCaseEntry } from "@/evaluate/confident";
@@ -23,7 +23,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 
-class Judge extends DeepEvalBaseLLM {
+class Judge extends BenchEvalBaseLLM {
   prompts: string[] = [];
   reasonPrompts: string[] = [];
   constructor(
@@ -65,7 +65,7 @@ const options = {
   cacheConfig: { useCache: false, writeCache: false },
 };
 beforeEach(() => {
-  delete process.env.DEEPEVAL_EVAL_MODE;
+  delete process.env.BENCHEVAL_EVAL_MODE;
   jest.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
@@ -148,7 +148,7 @@ test("assertion runner allows expectations alone", async () => {
 });
 
 test("global mode overrides local mode and hybrid maps to llm", () => {
-  process.env.DEEPEVAL_EVAL_MODE = "hybrid";
+  process.env.BENCHEVAL_EVAL_MODE = "hybrid";
   const tc = single(
     new Expectations({
       must: ["Greet"],
@@ -187,7 +187,7 @@ test.each(["pass", "unable_to_evaluate"])(
       .mockImplementation((metric, options) =>
         initialize(metric, { ...options, systemOneModel: jev }),
       );
-    process.env.DEEPEVAL_EVAL_MODE = "system_one";
+    process.env.BENCHEVAL_EVAL_MODE = "system_one";
     const model = new Judge();
     const result = await evaluate(
       [single(new Expectations({ must: ["Greet"], model, evalMode: "llm" }))],

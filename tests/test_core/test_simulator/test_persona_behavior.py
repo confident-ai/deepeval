@@ -4,20 +4,20 @@ from typing import List, Optional
 
 import pytest
 
-from deepeval.dataset import (
+from bencheval.dataset import (
     BackgroundNoiseSettings,
     ConversationalGolden,
     InterruptionBehavior,
     Persona,
 )
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Audio
-from deepeval.voice import VoiceConfig
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.transports.callback import (
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Audio
+from bencheval.voice import VoiceConfig
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.transports.callback import (
     CallbackVoiceConnector,
 )
-from deepeval.voice.connectors.types import ConnectorTurn
+from bencheval.voice.connectors.types import ConnectorTurn
 from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 
 

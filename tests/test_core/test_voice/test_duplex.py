@@ -3,17 +3,17 @@ import time
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.test_case import Audio, Turn
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.transports.base import BaseVoiceConnector
-from deepeval.voice.connectors.transports.callback import CallbackVoiceConnector
-from deepeval.voice.connectors.types import AgentEvent, ConnectorTurn
-from deepeval.voice.duplex import DuplexExchange, _spoken_prefix
-from deepeval.voice.floor_control import FloorController
-from deepeval.voice.interruption import InterruptionSchedule
-from deepeval.voice.protocol import VoiceProtocol
-from deepeval.voice.timeline import audio_duration
+from bencheval.dataset import ConversationalGolden
+from bencheval.test_case import Audio, Turn
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.transports.base import BaseVoiceConnector
+from bencheval.voice.connectors.transports.callback import CallbackVoiceConnector
+from bencheval.voice.connectors.types import AgentEvent, ConnectorTurn
+from bencheval.voice.duplex import DuplexExchange, _spoken_prefix
+from bencheval.voice.floor_control import FloorController
+from bencheval.voice.interruption import InterruptionSchedule
+from bencheval.voice.protocol import VoiceProtocol
+from bencheval.voice.timeline import audio_duration
 
 
 class FailIfCalledSTT:

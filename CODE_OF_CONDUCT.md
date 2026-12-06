@@ -56,8 +56,8 @@ Examples of representing our community include using an official e-mail address,
 posting via an official social media account, or acting as an appointed
 representative at an online or offline event.
 
-For DeepEval, community spaces include this repository, the DeepEval Discord
-server, and every meetup listed on https://deepeval.com/community.
+For BenchEval, community spaces include this repository, the BenchEval Discord
+server, and every meetup listed on https://bencheval.com/community.
 
 ## Enforcement
 

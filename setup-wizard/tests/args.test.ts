@@ -15,17 +15,17 @@ describe("parseArgs", () => {
     });
   });
 
-  it("labels the entry point deepeval unless --from names another", () => {
-    expect(parseArgs([], "/repo").from).toBe("deepeval");
-    // deepeval.com/setup.sh still passes this flag explicitly.
-    expect(parseArgs(["--from", "deepeval"], "/repo").from).toBe("deepeval");
+  it("labels the entry point bencheval unless --from names another", () => {
+    expect(parseArgs([], "/repo").from).toBe("bencheval");
+    // bencheval.com/setup.sh still passes this flag explicitly.
+    expect(parseArgs(["--from", "bencheval"], "/repo").from).toBe("bencheval");
     expect(() => parseArgs(["--from", "not valid"], "/repo")).toThrow();
   });
 
-  it("documents the deepeval-setup binary and its entry points", () => {
-    expect(helpText).toContain("Usage: deepeval-setup [options]");
-    expect(helpText).toContain("deepeval setup");
-    expect(helpText).toContain("npx deepeval setup");
+  it("documents the bencheval-setup binary and its entry points", () => {
+    expect(helpText).toContain("Usage: bencheval-setup [options]");
+    expect(helpText).toContain("bencheval setup");
+    expect(helpText).toContain("npx bencheval setup");
   });
 
   it("parses IDs and strips URL trailing slashes", () => {

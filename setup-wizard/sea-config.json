@@ -1,6 +1,6 @@
 {
   "main": "dist/sea.cjs",
-  "output": "dist/deepeval-setup.blob",
+  "output": "dist/bencheval-setup.blob",
   "disableExperimentalSEAWarning": true,
   "useSnapshot": false,
   "useCodeCache": false

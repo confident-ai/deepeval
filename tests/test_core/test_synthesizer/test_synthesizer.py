@@ -4,16 +4,16 @@ import os
 
 from typing import List
 
-from deepeval.synthesizer.synthesizer import Synthesizer
-from deepeval.synthesizer.config import (
+from bencheval.synthesizer.synthesizer import Synthesizer
+from bencheval.synthesizer.config import (
     EvolutionConfig,
     StylingConfig,
     ConversationalStylingConfig,
     ContextConstructionConfig,
     Evolution,
 )
-import deepeval.synthesizer.synthesizer as synth_mod
-from deepeval.dataset import Golden, ConversationalGolden
+import bencheval.synthesizer.synthesizer as synth_mod
+from bencheval.dataset import Golden, ConversationalGolden
 from tests.test_core.stubs import (
     DummyModel,
     DummyProgress,

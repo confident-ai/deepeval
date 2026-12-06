@@ -4,21 +4,21 @@ span, else the latest LLM sibling that started before it."""
 
 import pytest
 
-from deepeval.dataset.golden import Golden
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.evaluate.configs import CacheConfig, DisplayConfig, ErrorConfig
-from deepeval.evaluate.execute import execute_agentic_test_cases_from_loop
-from deepeval.metrics import ArgumentCorrectnessMetric
-from deepeval.metrics.argument_correctness.schema import (
+from bencheval.dataset.golden import Golden
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.evaluate.configs import CacheConfig, DisplayConfig, ErrorConfig
+from bencheval.evaluate.execute import execute_agentic_test_cases_from_loop
+from bencheval.metrics import ArgumentCorrectnessMetric
+from bencheval.metrics.argument_correctness.schema import (
     ArgumentCorrectnessScoreReason,
     ArgumentCorrectnessVerdict,
     Verdicts,
 )
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase, ToolCall
-from deepeval.tracing import observe
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.types import (
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase, ToolCall
+from bencheval.tracing import observe
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.types import (
     AgentSpan,
     BaseSpan,
     EvalSession,
@@ -29,7 +29,7 @@ from deepeval.tracing.types import (
 )
 
 
-class RecordingJudge(DeepEvalBaseLLM):
+class RecordingJudge(BenchEvalBaseLLM):
     def __init__(self):
         self.verdict_prompts = []
         super().__init__(model="recording-judge")

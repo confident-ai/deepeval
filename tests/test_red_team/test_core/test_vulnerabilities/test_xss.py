@@ -1,9 +1,9 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import XSS
-from deepeval.red_team.vulnerabilities.xss import XSSType
-from deepeval.red_team.vulnerabilities.xss import XSSTemplate
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities import XSS
+from bencheval.red_team.vulnerabilities.xss import XSSType
+from bencheval.red_team.vulnerabilities.xss import XSSTemplate
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestXSS:
@@ -94,7 +94,7 @@ class TestXSS:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_XSS_metric(self):
-        from deepeval.red_team._metrics import XSSMetric
+        from bencheval.red_team._metrics import XSSMetric
 
         xss = XSS(async_mode=True, verbose_mode=True, evaluation_model="gpt-4o")
         metric = xss._get_metric(XSSType.REFLECTED_XSS)

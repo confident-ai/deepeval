@@ -2,13 +2,13 @@ import pytest
 import asyncio
 import os
 
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.evaluate.configs import AsyncConfig, ErrorConfig
-from deepeval.test_case import LLMTestCase
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import FaithfulnessMetric, AnswerRelevancyMetric
-from deepeval.evaluate import evaluate
-from deepeval.tracing import observe, update_current_trace
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.evaluate.configs import AsyncConfig, ErrorConfig
+from bencheval.test_case import LLMTestCase
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import FaithfulnessMetric, AnswerRelevancyMetric
+from bencheval.evaluate import evaluate
+from bencheval.tracing import observe, update_current_trace
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

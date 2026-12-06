@@ -1,8 +1,8 @@
 import types
 
 
-import deepeval.test_run.test_run as tr
-import deepeval.test_run.cache as cache_mod
+import bencheval.test_run.test_run as tr
+import bencheval.test_run.cache as cache_mod
 from tests.test_core.stubs import RecordingFile
 
 

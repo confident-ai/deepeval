@@ -18,14 +18,14 @@ import {
   type RunResult,
 } from "@/cli/setup/launcher";
 
-const ARCHIVE = "deepeval-setup-linux-arm64.tar.gz";
+const ARCHIVE = "bencheval-setup-linux-arm64.tar.gz";
 const BINARY = "#!/bin/sh\necho wizard\n";
 const VERSION = "0.2.0";
 
 let scratch: string;
 
 beforeEach(() => {
-  scratch = fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-setup-test-"));
+  scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bencheval-setup-test-"));
 });
 
 afterEach(() => {
@@ -118,7 +118,7 @@ function release(archive: Buffer, sums: Buffer = checksums(archive)) {
 }
 
 const binaryPath = (version = VERSION) =>
-  path.join(scratch, "cache", "deepeval", "setup", version, "deepeval-setup");
+  path.join(scratch, "cache", "bencheval", "setup", version, "bencheval-setup");
 
 function cacheBinary(version = VERSION): string {
   const binary = binaryPath(version);
@@ -127,9 +127,9 @@ function cacheBinary(version = VERSION): string {
   return binary;
 }
 
-describe("deepeval setup launcher", () => {
+describe("bencheval setup launcher", () => {
   it("downloads, verifies, caches and runs the latest wizard", async () => {
-    const archive = makeArchive("deepeval-setup");
+    const archive = makeArchive("bencheval-setup");
     const fake = fakeDependencies(release(archive), {
       status: 7,
       signal: null,
@@ -143,12 +143,12 @@ describe("deepeval setup launcher", () => {
     expect(fs.readFileSync(binary, "utf8")).toBe(BINARY);
     expect(fs.statSync(binary).mode & 0o777).toBe(0o755);
     expect(fake.requested).toEqual([
-      `https://github.com/confident-ai/deepeval/releases/download/setup-v${VERSION}/${ARCHIVE}`,
-      `https://github.com/confident-ai/deepeval/releases/download/setup-v${VERSION}/SHA256SUMS`,
+      `https://github.com/confident-ai/bencheval/releases/download/setup-v${VERSION}/${ARCHIVE}`,
+      `https://github.com/confident-ai/bencheval/releases/download/setup-v${VERSION}/SHA256SUMS`,
     ]);
     expect(fake.runs).toEqual([{ binary, args: ["--proj-id", "p"] }]);
     // Only the binary lands in the cache: the staging directory is gone.
-    expect(fs.readdirSync(path.dirname(binary))).toEqual(["deepeval-setup"]);
+    expect(fs.readdirSync(path.dirname(binary))).toEqual(["bencheval-setup"]);
   });
 
   it("picks the newest published release that ships this platform", async () => {
@@ -200,7 +200,7 @@ describe("deepeval setup launcher", () => {
 
   it("replaces an older cached wizard with a newer release", async () => {
     cacheBinary("0.1.0");
-    const archive = makeArchive("deepeval-setup");
+    const archive = makeArchive("bencheval-setup");
     const fake = fakeDependencies(release(archive));
 
     await expect(runSetup([], fake.dependencies)).resolves.toBe(0);
@@ -239,8 +239,8 @@ describe("deepeval setup launcher", () => {
   });
 
   it("writes nothing when the checksum does not match", async () => {
-    const archive = makeArchive("deepeval-setup");
-    const tampered = makeArchive("deepeval-setup", { body: "echo evil\n" });
+    const archive = makeArchive("bencheval-setup");
+    const tampered = makeArchive("bencheval-setup", { body: "echo evil\n" });
     const fake = fakeDependencies(release(tampered, checksums(archive)));
 
     await expect(runSetup([], fake.dependencies)).resolves.toBe(1);
@@ -251,7 +251,7 @@ describe("deepeval setup launcher", () => {
   });
 
   it("rejects an archive whose binary is not a regular file", async () => {
-    const archive = makeArchive("deepeval-setup", { link: true });
+    const archive = makeArchive("bencheval-setup", { link: true });
     const fake = fakeDependencies(release(archive));
 
     await expect(runSetup([], fake.dependencies)).resolves.toBe(1);
@@ -315,7 +315,7 @@ describe("deepeval setup launcher", () => {
 
   it("ignores a relative XDG_CACHE_HOME", () => {
     expect(cacheRoot({ XDG_CACHE_HOME: "relative" }, "/home/me")).toBe(
-      path.join("/home/me", ".cache", "deepeval", "setup"),
+      path.join("/home/me", ".cache", "bencheval", "setup"),
     );
   });
 
@@ -334,7 +334,7 @@ describe("deepeval setup launcher", () => {
           "app",
           "--proj-id=project",
           "--from",
-          "deepeval",
+          "bencheval",
           "-h",
         ],
         { from: "user" },
@@ -352,7 +352,7 @@ describe("deepeval setup launcher", () => {
           "app",
           "--proj-id=project",
           "--from",
-          "deepeval",
+          "bencheval",
           "-h",
         ],
       },

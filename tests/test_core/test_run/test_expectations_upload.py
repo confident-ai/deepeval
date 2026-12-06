@@ -2,10 +2,10 @@ from unittest.mock import Mock
 
 import pytest
 
-import deepeval.test_run.test_run as tr_mod
-from deepeval.dataset import Expectations
-from deepeval.test_run.api import LLMApiTestCase, ConversationalApiTestCase
-from deepeval.tracing.api import ExpectationsData, MetricData
+import bencheval.test_run.test_run as tr_mod
+from bencheval.dataset import Expectations
+from bencheval.test_run.api import LLMApiTestCase, ConversationalApiTestCase
+from bencheval.tracing.api import ExpectationsData, MetricData
 
 
 def expectations_metric_data():
@@ -46,7 +46,7 @@ def test_post_uploads_expectations_data(monkeypatch, kind):
     api = Mock()
     api.send_request.return_value = ({"id": "run-id"}, "link")
     monkeypatch.setattr(tr_mod, "Api", Mock(return_value=api))
-    monkeypatch.setattr(tr_mod, "get_is_running_deepeval", lambda: False)
+    monkeypatch.setattr(tr_mod, "get_is_running_bencheval", lambda: False)
 
     tr_mod.TestRunManager().post_test_run(run)
 

@@ -1,8 +1,8 @@
 /**
- * deepeval's LangChain and LangGraph integration, built on confident-trace.
+ * bencheval's LangChain and LangGraph integration, built on confident-trace.
  *
- * `DeepEvalCallbackHandler` is confident-trace's LangChain handler, so it
- * traces every run it is passed to. It adds what only deepeval knows: the
+ * `BenchEvalCallbackHandler` is confident-trace's LangChain handler, so it
+ * traces every run it is passed to. It adds what only bencheval knows: the
  * trace's settings and metrics, and the metrics a model's `metadata` names. The
  * run you invoke is an agent span, which `nextAgentSpan(...)` lands on.
  */
@@ -25,7 +25,7 @@ type LangChainAdapter = typeof import("confident-trace/langchain");
 const { ConfidentLangChainCallbackHandler } =
   confidentTraceModule<LangChainAdapter>("langchain");
 
-export interface DeepEvalCallbackHandlerOptions {
+export interface BenchEvalCallbackHandlerOptions {
   name?: string;
   tags?: string[];
   metadata?: Record<string, any>;
@@ -52,8 +52,8 @@ function llmFields(metadata: unknown): PendingPayload {
   return { metrics: field(metadata, "metrics") };
 }
 
-export class DeepEvalCallbackHandler extends ConfidentLangChainCallbackHandler {
-  constructor(options: DeepEvalCallbackHandlerOptions = {}) {
+export class BenchEvalCallbackHandler extends ConfidentLangChainCallbackHandler {
+  constructor(options: BenchEvalCallbackHandlerOptions = {}) {
     ensureConfidentTrace();
     super({ rootSpanType: "agent" });
     recordTracingIntegration(Integration.LANGCHAIN);

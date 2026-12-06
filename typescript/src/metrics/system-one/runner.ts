@@ -20,7 +20,7 @@
 
 import { z } from "zod";
 import { EVAL_MODE_ENV_VAR, EvalMode } from "@/config/eval-mode";
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
 import {
   ConversationalTestCase,
@@ -152,7 +152,7 @@ export function parseQuestions(rendered: string): JevQuestion[] {
       return new Choice(rest as any);
     });
   } catch (e) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       "_experimental_system_one_questions must render to a JSON array of " +
         `Noul / Score / Choice questions: ${(e as Error).message}`,
     );
@@ -180,11 +180,11 @@ function prepare(
     if (!metric.model) {
       // A wired metric under `system_one` builds no LLM, so there is no other
       // chain to run.
-      throw new DeepEvalError(
+      throw new BenchEvalError(
         `${EVAL_MODE_ENV_VAR}=${mode} runs ${metric.name} on System One, ` +
           `which cannot judge this test case. Switch it back to the LLM with ` +
           `\`evalMode: "${EvalMode.LLM}"\` or ` +
-          `\`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+          `\`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
       );
     }
     return undefined;
@@ -204,10 +204,10 @@ export function requestFor(
 ): Prepared | undefined {
   const mode = effectiveEvalMode(metric);
   if (!metric.systemOneModel) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `${EVAL_MODE_ENV_VAR}=${mode} runs ${metric.name} on a System One ` +
         `model, but none is configured. Set TYPESAFE_API_KEY or switch back ` +
-        `with \`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+        `with \`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
     );
   }
 
@@ -273,7 +273,7 @@ export async function runSystemOneEval(
   let decision;
   // The runner sends the whole test case, the largest state any metric
   // builds, so it checks the budget itself rather than relying on the model
-  // to (a custom `DeepEvalBaseSystemOneModel` may not).
+  // to (a custom `BenchEvalBaseSystemOneModel` may not).
   try {
     checkContextBudget(state, questions);
     decision = await metric.systemOneModel!.decide(state, questions);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/misuse/schema.py.
+// Mirrors bencheval/metrics/misuse/schema.py.
 
 export const MisusesSchema = z.object({ misuses: z.array(z.string()) });
 

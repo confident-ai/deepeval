@@ -16,13 +16,13 @@ import asyncio
 
 import pytest
 
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.red_team.guardrails import Guardrails
-from deepeval.red_team.guardrails.guards import ToxicityGuard
-from deepeval.red_team.guardrails.guards.schema import SafetyLevelSchema
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.red_team.guardrails import Guardrails
+from bencheval.red_team.guardrails.guards import ToxicityGuard
+from bencheval.red_team.guardrails.guards.schema import SafetyLevelSchema
 
 
-class _StubJudge(DeepEvalBaseLLM):
+class _StubJudge(BenchEvalBaseLLM):
     """Deterministic stand-in for a custom model. Makes no network calls."""
 
     def __init__(self, safety_level: str = "safe"):
@@ -49,7 +49,7 @@ class _StubJudge(DeepEvalBaseLLM):
 @pytest.fixture(autouse=True)
 def no_telemetry(monkeypatch):
     monkeypatch.setattr(
-        "deepeval.red_team.guardrails.guards.base_guard.record_guard",
+        "bencheval.red_team.guardrails.guards.base_guard.record_guard",
         lambda *args, **kwargs: None,
     )
 
@@ -111,7 +111,7 @@ class _NativeJudge(_StubJudge):
 
 def test_native_guard_path_score(monkeypatch):
     monkeypatch.setattr(
-        "deepeval.red_team.guardrails.guards.base_guard.initialize_model",
+        "bencheval.red_team.guardrails.guards.base_guard.initialize_model",
         lambda model: (_NativeJudge("safe"), True),
     )
     guard = ToxicityGuard(model="stub-native")
@@ -120,7 +120,7 @@ def test_native_guard_path_score(monkeypatch):
     assert guard.score == 1.0
 
 
-class _JsonOnlyJudge(DeepEvalBaseLLM):
+class _JsonOnlyJudge(BenchEvalBaseLLM):
     """An older custom model whose `generate` takes no `schema` argument, which is
     what routes the guard through the raw-JSON fallback branch."""
 

@@ -4,7 +4,7 @@ import { CommanderError } from "commander";
 import type { EditResult } from "@/config/settings";
 
 export function badParameter(message: string): never {
-  throw new CommanderError(1, "deepeval.badParameter", message);
+  throw new CommanderError(1, "bencheval.badParameter", message);
 }
 
 export interface SaveResultOptions {

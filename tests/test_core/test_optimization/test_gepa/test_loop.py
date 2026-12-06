@@ -5,15 +5,15 @@ from tests.test_core.stubs import (
     SuffixRewriter,
     _DummyRewriter,
 )
-from deepeval.errors import DeepEvalError
-from deepeval.optimizer.algorithms import GEPA
-from deepeval.optimizer.types import (
+from bencheval.errors import BenchEvalError
+from bencheval.optimizer.algorithms import GEPA
+from bencheval.optimizer.types import (
     AcceptedIteration,
     OptimizationReport,
     PromptConfiguration,
     RunnerStatusType,
 )
-from deepeval.prompt.prompt import Prompt
+from bencheval.prompt.prompt import Prompt
 
 ##########################
 # execute / a_execute    #
@@ -29,7 +29,7 @@ def test_execute_requires_at_least_two_goldens() -> None:
     )
     prompt = Prompt(text_template="base")
 
-    with pytest.raises(DeepEvalError, match="requires at least 2 goldens"):
+    with pytest.raises(BenchEvalError, match="requires at least 2 goldens"):
         runner.execute(prompt=prompt, goldens=[object()])
 
 
@@ -43,7 +43,7 @@ async def test_a_execute_requires_at_least_two_goldens() -> None:
     )
     prompt = Prompt(text_template="base")
 
-    with pytest.raises(DeepEvalError, match="requires at least 2 goldens"):
+    with pytest.raises(BenchEvalError, match="requires at least 2 goldens"):
         await runner.a_execute(prompt=prompt, goldens=[object()])
 
 
@@ -52,7 +52,7 @@ def test_execute_raises_without_scorer() -> None:
     prompt = Prompt(text_template="base")
     goldens = [object(), object()]
 
-    with pytest.raises((DeepEvalError, AttributeError)):
+    with pytest.raises((BenchEvalError, AttributeError)):
         runner.execute(prompt=prompt, goldens=goldens)
 
 

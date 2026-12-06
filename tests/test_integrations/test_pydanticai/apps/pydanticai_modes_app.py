@@ -4,10 +4,10 @@
     `update_current_span` from inside a tool body. The trace the bridge
     collects for the run is the write target. Mirrors
     ``pydantic_after_bare.py``.
-  - Mode 2 — ``with trace(...)`` wrapper. The deepeval-managed trace owns the
+  - Mode 2 — ``with trace(...)`` wrapper. The bencheval-managed trace owns the
     lifecycle and the agent's spans join it.
   - Mode 3 — ``@observe`` decorator. Symmetric to Mode 2 from this integration's
-    perspective; adds an outer deepeval span around the agent call. Mirrors
+    perspective; adds an outer bencheval span around the agent call. Mirrors
     ``pydantic_after.py``.
 
 Uses deterministic settings for reproducible traces. The tool body in the
@@ -21,8 +21,8 @@ from typing import Dict, List, Optional
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai import Agent
 
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.tracing import (
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.tracing import (
     observe,
     trace,
     update_current_span,
@@ -42,7 +42,7 @@ def create_modes_agent(
     No tools — these tests only need to validate the trace-shape under
     each mode's routing path, not tool behavior.
     """
-    settings = DeepEvalInstrumentationSettings(
+    settings = BenchEvalInstrumentationSettings(
         name=name,
         tags=tags or ["pydanticai", "modes"],
         metadata=metadata or {"test_type": "modes"},
@@ -76,7 +76,7 @@ def invoke_in_observe_mode(
     placeholder, which isn't pushed because there's already a real one).
 
     Returns the agent's output. The outer span will appear as the
-    deepeval-managed agent-type root in the resulting trace JSON,
+    bencheval-managed agent-type root in the resulting trace JSON,
     with pydantic-ai's own agent/llm spans nested underneath.
     """
 
@@ -105,7 +105,7 @@ def invoke_in_with_trace_mode(
     """Run the agent inside ``with trace(...)``.
 
     Same routing outcome as ``@observe`` (REST), but no outer
-    deepeval-managed span — the trace tree is just pydantic-ai's
+    bencheval-managed span — the trace tree is just pydantic-ai's
     own agent/llm spans under the user-pushed ``Trace``.
     """
     with trace(
@@ -135,7 +135,7 @@ def create_enrichment_agent(
     into ``confident.trace.*`` OTel attrs, and the captured trace JSON
     reflects it.
     """
-    settings = DeepEvalInstrumentationSettings(
+    settings = BenchEvalInstrumentationSettings(
         name=name,
         tags=tags or ["pydanticai", "enrichment"],
         metadata=metadata or {"test_type": "bare_tool_enrichment"},

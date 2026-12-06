@@ -9,17 +9,17 @@ languages: [python, typescript]
 
 [OpenAI](https://platform.openai.com/docs/) provides chat completions and responses APIs for building LLM applications.
 
-The `deepeval` integration instruments OpenAI's client in place. Every `client.chat.completions.create(...)` and `client.responses.create(...)` call becomes an LLM span you can evaluate, without rewriting how you call the API.
+The `bencheval` integration instruments OpenAI's client in place. Every `client.chat.completions.create(...)` and `client.responses.create(...)` call becomes an LLM span you can evaluate, without rewriting how you call the API.
 
 <Switch>
 
 <Case id="python">
 
 <AgentTraceTerminal
-  title="openai_app · deepeval"
+  title="openai_app · bencheval"
   ariaLabel="Example OpenAI client trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_openai_app.py" },
+    { kind: "cmd", name: "bencheval test run test_openai_app.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_openai_app" },
     { kind: "blank", prefix: "│" },
@@ -55,10 +55,10 @@ The `deepeval` integration instruments OpenAI's client in place. Every `client.c
 <Case id="typescript">
 
 <AgentTraceTerminal
-  title="openai_app · deepeval"
+  title="openai_app · bencheval"
   ariaLabel="Example OpenAI client trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "npx deepeval test run openai-app.test.ts" },
+    { kind: "cmd", name: "npx bencheval test run openai-app.test.ts" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "openai_app" },
     { kind: "blank", prefix: "│" },
@@ -93,10 +93,10 @@ The `deepeval` integration instruments OpenAI's client in place. Every `client.c
 
 </Switch>
 
-`deepeval`'s OpenAI integration enables you to:
+`bencheval`'s OpenAI integration enables you to:
 
-- <Switch><Case id="python">**Drop in `deepeval.openai.OpenAI`** — every chat completion or response produces an LLM span with input, output, and `tools_called` captured automatically.</Case><Case id="typescript">**Patch your client with `instrumentOpenAI(client)`** — every chat completion or response produces an LLM span with input, output, and `toolsCalled` captured automatically.</Case></Switch>
-- **Evaluate LLM calls** with any `deepeval` metric through `LlmSpanContext`.
+- <Switch><Case id="python">**Drop in `bencheval.openai.OpenAI`** — every chat completion or response produces an LLM span with input, output, and `tools_called` captured automatically.</Case><Case id="typescript">**Patch your client with `instrumentOpenAI(client)`** — every chat completion or response produces an LLM span with input, output, and `toolsCalled` captured automatically.</Case></Switch>
+- **Evaluate LLM calls** with any `bencheval` metric through `LlmSpanContext`.
 - **Run evals from scripts or CI/CD** — same client, different surfaces.
 - **Compose with <Term py="@observe" ts="observe()"/> and <Term py="with trace(...)" ts="setTracingContext(...)"/>** to evaluate larger flows that wrap one or more OpenAI calls.
 
@@ -108,7 +108,7 @@ The `deepeval` integration instruments OpenAI's client in place. Every `client.c
 Historical version mappings are not available. The pair below is the exact version tested in CI.
 :::
 
-| OpenAI version | Compatible `deepeval` versions |
+| OpenAI version | Compatible `bencheval` versions |
 | --- | --- |
 | `6.22.0` | `0.9.11` |
 
@@ -127,17 +127,17 @@ Historical version mappings are not available. The pair below is the exact versi
 <Case id="python">
 
 ```bash
-pip install -U deepeval openai
+pip install -U bencheval openai
 ```
 
-`deepeval.openai.OpenAI` and `deepeval.openai.AsyncOpenAI` import OpenAI's classes and patch them in place. Existing kwargs, async paths, streaming, and tool-calling behavior all work unchanged.
+`bencheval.openai.OpenAI` and `bencheval.openai.AsyncOpenAI` import OpenAI's classes and patch them in place. Existing kwargs, async paths, streaming, and tool-calling behavior all work unchanged.
 
 </Case>
 
 <Case id="typescript">
 
 ```bash
-npm install -D deepeval openai
+npm install -D bencheval openai
 ```
 
 `instrumentOpenAI(client)` patches the client you hand it in place. Existing options, streaming, and tool-calling behavior all work unchanged.
@@ -156,13 +156,13 @@ npm install -D deepeval openai
 
 <Case id="python">
 
-Replace `from openai import OpenAI` with `from deepeval.openai import OpenAI`. Wrap each call you want to evaluate in `with trace(llm_span_context=LlmSpanContext(metrics=[...]))`.
+Replace `from openai import OpenAI` with `from bencheval.openai import OpenAI`. Wrap each call you want to evaluate in `with trace(llm_span_context=LlmSpanContext(metrics=[...]))`.
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.openai import OpenAI
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.openai import OpenAI
 
 client = OpenAI()
 
@@ -189,10 +189,10 @@ Call `instrumentOpenAI(client)` once on the client you already construct. Wrap e
 ```typescript title="openai-app.ts" showLineNumbers
 import { OpenAI } from "openai";
 
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { setTracingContext } from "deepeval/tracing";
-import { instrumentOpenAI } from "deepeval/openai";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
+import { instrumentOpenAI } from "bencheval/openai";
 
 const client = new OpenAI();
 instrumentOpenAI(client);
@@ -224,7 +224,7 @@ for await (const golden of dataset.evalsIterator()) {
 
 </Switch>
 
-Done ✅. You've run your first eval against an OpenAI call with full traceability via `deepeval`.
+Done ✅. You've run your first eval against an OpenAI call with full traceability via `bencheval`.
 
 </Step>
 
@@ -262,15 +262,15 @@ There are two surfaces for running evals against OpenAI calls. Pick by where you
 
 <Case id="python">
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one OpenAI call; failing metrics fail the test, which fails the build.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one OpenAI call; failing metrics fail the test, which fails the build.
 
 ```python title="test_openai_app.py" showLineNumbers
 import pytest
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.openai import OpenAI
-from deepeval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.openai import OpenAI
+from bencheval import assert_test
 
 client = OpenAI()
 dataset = EvaluationDataset(goldens=[
@@ -294,7 +294,7 @@ def test_openai_app(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_openai_app.py
+bencheval test run test_openai_app.py
 ```
 
 </Case>
@@ -305,9 +305,9 @@ Use the `toPass()` matcher. The golden is the subject; `task` produces the trace
 
 ```typescript title="openai-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 import { respond } from "./openai-app";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -326,7 +326,7 @@ The matcher takes an empty metric array because `AnswerRelevancyMetric` is alrea
 Run it with:
 
 ```bash
-npx deepeval test run openai-app.test.ts
+npx bencheval test run openai-app.test.ts
 ```
 
 </Case>
@@ -344,11 +344,11 @@ Use `EvaluationDataset` + <Term py="evals_iterator" ts="evalsIterator"/>. Each `
 ```python title="openai_app.py" showLineNumbers
 import asyncio
 
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.openai import AsyncOpenAI
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.openai import AsyncOpenAI
 
 client = AsyncOpenAI()
 dataset = EvaluationDataset(goldens=[
@@ -402,9 +402,9 @@ Passing `metrics` to `LlmSpanContext` evaluates the OpenAI call's LLM span speci
 <Case id="python">
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.openai import OpenAI
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.openai import OpenAI
 
 client = OpenAI()
 
@@ -425,8 +425,8 @@ with trace(
 <Case id="typescript">
 
 ```typescript title="openai-app.ts" showLineNumbers
-import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
-import { setTracingContext } from "deepeval/tracing";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
 ...
 
 await setTracingContext(
@@ -455,8 +455,8 @@ await setTracingContext(
 A `LlmSpanContext` applies to **every** LLM span in its scope. To configure exactly one call, use `nextLlmSpan(...)` instead — it stages the same fields for the first LLM span opened inside the block and nothing after it.
 
 ```typescript title="openai-app.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
@@ -482,8 +482,8 @@ The patch captures input messages, output text, and <Term py="tools_called" ts="
 <Case id="python">
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.tracing import trace, LlmSpanContext, observe
-from deepeval.openai import OpenAI
+from bencheval.tracing import trace, LlmSpanContext, observe
+from bencheval.openai import OpenAI
 
 client = OpenAI()
 
@@ -513,7 +513,7 @@ def respond_to_user(prompt: str) -> str:
 <Case id="typescript">
 
 ```typescript title="openai-app.ts" showLineNumbers
-import { observe, setTracingContext } from "deepeval/tracing";
+import { observe, setTracingContext } from "bencheval/tracing";
 ...
 
 const retrieveDocs = observe({
@@ -562,8 +562,8 @@ When the OpenAI call is part of a larger operation, observe the outer function. 
 <Case id="python">
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.tracing import observe, trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe, trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 @observe(name="respond_to_user")
@@ -581,8 +581,8 @@ def respond_to_user(prompt: str) -> str:
 <Case id="typescript">
 
 ```typescript title="openai-app.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { observe, nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { observe, nextLlmSpan } from "bencheval/tracing";
 ...
 
 const respondToUser = observe({
@@ -620,7 +620,7 @@ This is how you'd run it:
 
 ```python title="test_openai_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -630,7 +630,7 @@ def test_respond_to_user(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_openai_app.py
+bencheval test run test_openai_app.py
 ```
 
 </Tab>
@@ -655,8 +655,8 @@ for golden in dataset.evals_iterator():
 
 ```typescript title="openai-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { Golden } from "deepeval/dataset";
-import "deepeval/vitest";
+import { Golden } from "bencheval/dataset";
+import "bencheval/vitest";
 ...
 
 it.each(dataset.goldens as Golden[])(
@@ -668,7 +668,7 @@ it.each(dataset.goldens as Golden[])(
 ```
 
 ```bash
-npx deepeval test run openai-app.test.ts
+npx bencheval test run openai-app.test.ts
 ```
 
 </Tab>
@@ -698,7 +698,7 @@ When a single logical unit of work makes several OpenAI calls (e.g. a planner ca
 <Case id="python">
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.tracing import trace
+from bencheval.tracing import trace
 ...
 
 def plan_then_respond(prompt: str):
@@ -718,7 +718,7 @@ def plan_then_respond(prompt: str):
 <Case id="typescript">
 
 ```typescript title="openai-app.ts" showLineNumbers
-import { setTracingContext } from "deepeval/tracing";
+import { setTracingContext } from "bencheval/tracing";
 ...
 
 const planThenRespond = (prompt: string) =>
@@ -749,8 +749,8 @@ When the model returns tool calls, the LLM span's <Term py="tools_called" ts="to
 <Case id="python">
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.test_case import ToolCall
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.test_case import ToolCall
 ...
 
 with trace(
@@ -766,8 +766,8 @@ with trace(
 <Case id="typescript">
 
 ```typescript title="openai-app.ts" showLineNumbers
-import { setTracingContext } from "deepeval/tracing";
-import { ToolCall } from "deepeval/test-case";
+import { setTracingContext } from "bencheval/tracing";
+import { ToolCall } from "bencheval/test-case";
 ...
 
 await setTracingContext(
@@ -816,14 +816,14 @@ await setTracingContext(
             <Case id="python">
               wrap each parametrized <code>pytest</code> case with{" "}
               <code>assert_test(golden=golden)</code> and run{" "}
-              <code>deepeval test run</code>.
+              <code>bencheval test run</code>.
             </Case>
             <Case id="typescript">
               assert with{" "}
               <code>
                 expect(golden).toPass([], {"{ task: (g) => respond(g.input) }"})
               </code>{" "}
-              and run <code>npx deepeval test run</code>.
+              and run <code>npx bencheval test run</code>.
             </Case>
           </Switch>{" "}
           A failing metric fails the test, which fails the build.

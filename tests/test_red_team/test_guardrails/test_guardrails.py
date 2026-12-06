@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.red_team.guardrails import Guardrails, GuardResult
-from deepeval.red_team.guardrails.guards import (
+from bencheval.red_team.guardrails import Guardrails, GuardResult
+from bencheval.red_team.guardrails.guards import (
     PromptInjectionGuard,
     ToxicityGuard,
 )

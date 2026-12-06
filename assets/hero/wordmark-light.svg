@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 115" width="448" height="115" role="img" aria-label="DeepEval.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 115" width="448" height="115" role="img" aria-label="BenchEval.">
   <style>
     .hero-letter { opacity: 0; transform: translateY(8px); animation: heroLetterIn 500ms cubic-bezier(.2,.8,.2,1) forwards; }
     @keyframes heroLetterIn { to { opacity: 1; transform: translateY(0); } }

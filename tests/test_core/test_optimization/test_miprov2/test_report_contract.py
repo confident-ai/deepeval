@@ -1,10 +1,10 @@
 import pytest
 from types import SimpleNamespace
 
-from deepeval.dataset.golden import Golden
-from deepeval.optimizer.algorithms.miprov2.bootstrapper import DemonstrationSet
-from deepeval.optimizer.algorithms.miprov2.miprov2 import MIPROV2
-from deepeval.prompt.prompt import Prompt
+from bencheval.dataset.golden import Golden
+from bencheval.optimizer.algorithms.miprov2.bootstrapper import DemonstrationSet
+from bencheval.optimizer.algorithms.miprov2.miprov2 import MIPROV2
+from bencheval.prompt.prompt import Prompt
 
 
 class _DummyTrial:
@@ -68,7 +68,7 @@ class _DummyScorer:
 
 @pytest.fixture
 def _miprov2_with_stubs(monkeypatch):
-    from deepeval.optimizer.algorithms.miprov2 import miprov2 as miprov2_module
+    from bencheval.optimizer.algorithms.miprov2 import miprov2 as miprov2_module
 
     monkeypatch.setattr(miprov2_module, "OPTUNA_AVAILABLE", True)
     monkeypatch.setattr(miprov2_module, "TPESampler", lambda seed: None)

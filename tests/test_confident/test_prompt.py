@@ -4,8 +4,8 @@ import time
 from typing import List
 from pydantic import BaseModel
 from unittest.mock import patch
-from deepeval.prompt import Prompt, Tool
-from deepeval.prompt.api import (
+from bencheval.prompt import Prompt, Tool
+from bencheval.prompt.api import (
     PromptType,
     PromptInterpolationType,
     PromptMessage,
@@ -16,8 +16,8 @@ from deepeval.prompt.api import (
     Verbosity,
     ToolMode,
 )
-from deepeval.confident.api import Api
-from deepeval.metrics.faithfulness.schema import FaithfulnessVerdict
+from bencheval.confident.api import Api
+from bencheval.metrics.faithfulness.schema import FaithfulnessVerdict
 
 pytestmark = pytest.mark.flaky(reruns=3, reruns_delay=10)
 
@@ -269,7 +269,7 @@ class TestPromptText:
         content = prompt1.text_template
 
         # Mock the API to verify no request is made
-        with patch("deepeval.prompt.prompt.Api") as mock_api:
+        with patch("bencheval.prompt.prompt.Api") as mock_api:
             prompt2 = Prompt(alias=unique_alias)
             prompt2.pull(hash=hash, default_to_cache=True)
 
@@ -280,7 +280,7 @@ class TestPromptText:
 
     def test_version_polling(self):
         # Use wraps to spy on real API calls while still counting them
-        with patch("deepeval.prompt.prompt.Api", wraps=Api) as spy_api:
+        with patch("bencheval.prompt.prompt.Api", wraps=Api) as spy_api:
             prompt = Prompt(alias=self.ALIAS)
             prompt.pull(refresh=2)
 
@@ -293,7 +293,7 @@ class TestPromptText:
 
     def test_label_polling(self):
         # Use wraps to spy on real API calls while still counting them
-        with patch("deepeval.prompt.prompt.Api", wraps=Api) as spy_api:
+        with patch("bencheval.prompt.prompt.Api", wraps=Api) as spy_api:
             prompt = Prompt(alias=self.ALIAS)
             prompt.pull(label=self.LABEL, refresh=2)
 
@@ -992,7 +992,7 @@ class TestPromptList:
         content = prompt1.messages_template
 
         # Mock the API to verify no request is made
-        with patch("deepeval.prompt.prompt.Api") as mock_api:
+        with patch("bencheval.prompt.prompt.Api") as mock_api:
             prompt2 = Prompt(alias=self.ALIAS)
             prompt2.pull(hash=hash, default_to_cache=True)
 
@@ -1007,7 +1007,7 @@ class TestPromptList:
         prompt3.pull(label=self.LABEL, write_to_cache=True)
         label_content = prompt3.messages_template
 
-        with patch("deepeval.prompt.prompt.Api") as mock_api:
+        with patch("bencheval.prompt.prompt.Api") as mock_api:
             prompt4 = Prompt(alias=self.ALIAS)
             prompt4.pull(label=self.LABEL, default_to_cache=True)
 
@@ -1019,7 +1019,7 @@ class TestPromptList:
 
     def test_version_polling(self):
         # Use wraps to spy on real API calls while still counting them
-        with patch("deepeval.prompt.prompt.Api", wraps=Api) as spy_api:
+        with patch("bencheval.prompt.prompt.Api", wraps=Api) as spy_api:
             prompt = Prompt(alias=self.ALIAS)
             prompt.pull(refresh=2)
 
@@ -1032,7 +1032,7 @@ class TestPromptList:
 
     def test_label_polling(self):
         # Use wraps to spy on real API calls while still counting them
-        with patch("deepeval.prompt.prompt.Api", wraps=Api) as spy_api:
+        with patch("bencheval.prompt.prompt.Api", wraps=Api) as spy_api:
             prompt = Prompt(alias=self.ALIAS)
             prompt.pull(label=self.LABEL, refresh=2)
 

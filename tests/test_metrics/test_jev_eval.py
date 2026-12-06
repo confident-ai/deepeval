@@ -3,17 +3,17 @@ model, so no network, API key or LLM is needed: JevEval never calls one."""
 
 import pytest
 
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.metrics import JevEval
-from deepeval.metrics.jev_eval import Choice, Noul, Score
-from deepeval.metrics.jev_eval.utils import (
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.metrics import JevEval
+from bencheval.metrics.jev_eval import Choice, Noul, Score
+from bencheval.metrics.jev_eval.utils import (
     aggregate,
     build_questions,
     construct_single_turn_state,
     outcomes_from_answers,
     verbalise_outcome,
 )
-from deepeval.models.system_one.schema import (
+from bencheval.models.system_one.schema import (
     ChoiceAnswer,
     ChoiceQuestion,
     NoulAnswer,
@@ -22,7 +22,7 @@ from deepeval.models.system_one.schema import (
     ScoreQuestion,
     SystemOneAnswers,
 )
-from deepeval.test_case import LLMTestCase, SingleTurnParams, ToolCall
+from bencheval.test_case import LLMTestCase, SingleTurnParams, ToolCall
 from tests.test_metrics.system_one_fakes import FakeSystemOneModel
 
 
@@ -476,7 +476,7 @@ def test_multimodal_test_case_rejected_up_front():
     with pytest.raises(ValueError, match="text only"):
         metric.measure(
             LLMTestCase(
-                input="what is this? [DEEPEVAL:IMAGE:https://x/y.png]",
+                input="what is this? [BENCHEVAL:IMAGE:https://x/y.png]",
                 actual_output="a cat",
                 tools_called=TEST_CASE.tools_called,
                 multimodal=True,

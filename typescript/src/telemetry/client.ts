@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/client.py`. `PostHogBackend` is the only module
+// Port of `bencheval/telemetry/client.py`. `PostHogBackend` is the only module
 // allowed to import `posthog-node`, so swapping vendors is one new class.
 
 import { getVersion } from "@/cli/version";
@@ -21,7 +21,7 @@ const POSTHOG_HOST = "https://us.i.posthog.com";
 const logger = getLogger("telemetry");
 
 export function telemetryOptOut(): boolean {
-  return Boolean(getSettings().DEEPEVAL_TELEMETRY_OPT_OUT);
+  return Boolean(getSettings().BENCHEVAL_TELEMETRY_OPT_OUT);
 }
 
 export interface TelemetryBackend {

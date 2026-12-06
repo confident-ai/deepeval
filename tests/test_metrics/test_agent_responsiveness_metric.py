@@ -1,9 +1,9 @@
 import pytest
 
-from deepeval.metrics import AgentResponsivenessMetric
-from deepeval.models.system_one.schema import NoulAnswer, SystemOneAnswers
-from deepeval.models.base_model import DeepEvalBaseSTT
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.metrics import AgentResponsivenessMetric
+from bencheval.models.system_one.schema import NoulAnswer, SystemOneAnswers
+from bencheval.models.base_model import BenchEvalBaseSTT
+from bencheval.test_case import ConversationalTestCase, Turn
 from tests.test_metrics.system_one_fakes import FakeSystemOneModel
 from tests.test_metrics.helpers import (
     reprompted_turns,
@@ -93,7 +93,7 @@ def test_reprompt_decides_with_the_roll_up_s_decision_model():
     assert metric.evaluation_cost == pytest.approx(0.003)
 
 
-class StubSTT(DeepEvalBaseSTT):
+class StubSTT(BenchEvalBaseSTT):
     """Hears the same scripted text in every clip."""
 
     def __init__(self, heard):

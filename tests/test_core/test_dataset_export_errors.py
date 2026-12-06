@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from deepeval.dataset import EvaluationDataset, Golden, ConversationalGolden
+from bencheval.dataset import EvaluationDataset, Golden, ConversationalGolden
 
 
 @pytest.mark.parametrize("file_type", ["json", "csv", "jsonl"])

@@ -10,7 +10,7 @@ Customize the prompts used to simulate user turns by passing a `template=` to [`
 ## API
 
 ```python
-from deepeval.simulator import default_simulation_node
+from bencheval.simulator import default_simulation_node
 
 default_simulation_node(template=MyTemplate)
 ```
@@ -35,7 +35,7 @@ Both methods must return a prompt string that elicits a JSON response with one k
 ## Example
 
 ```python
-from deepeval.simulator import (
+from bencheval.simulator import (
     ConversationSimulator,
     SimulationTemplate,
     default_simulation_node,
@@ -89,7 +89,7 @@ Use a custom template when you want simulated users to be more adversarial, more
 You can also embed `default_simulation_node(template=...)` as one node inside a larger [simulation graph](/docs/conversation-simulator-simulation-graph) — useful when you want a custom template for free-form exploration on some branches and deterministic, scripted nodes on others.
 
 ```python
-from deepeval.simulator import SimulationNode, default_simulation_node
+from bencheval.simulator import SimulationNode, default_simulation_node
 
 scripted_opener = SimulationNode(
     action=lambda: "Hi, I need help with a refund.",

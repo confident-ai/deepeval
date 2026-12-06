@@ -12,14 +12,14 @@ case returned by `assess()` / `a_assess()`.
 import ast
 from pathlib import Path
 
-from deepeval.red_team.test_case import RTTestCase
-from deepeval.red_team.risks import getRiskCategory
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.vulnerabilities.bias import BiasType
+from bencheval.red_team.test_case import RTTestCase
+from bencheval.red_team.risks import getRiskCategory
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities.bias import BiasType
 
 PACKAGE_DIR = (
     Path(__file__).resolve().parents[4]
-    / "deepeval"
+    / "bencheval"
     / "red_team"
     / "vulnerabilities"
 )

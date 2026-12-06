@@ -1,10 +1,10 @@
-// Port of deepeval/test_run/hyperparameters.py. Hyperparameters label a test run
+// Port of bencheval/test_run/hyperparameters.py. Hyperparameters label a test run
 // with the model, prompt and settings that produced it, so runs can be compared
 // on Confident AI.
 
 import * as fs from "fs";
 import * as path from "path";
-import { DEEPEVAL_RESULTS_DIR, HYPERPARAMETERS_FILE } from "@/constants";
+import { BENCHEVAL_RESULTS_DIR, HYPERPARAMETERS_FILE } from "@/constants";
 import { Prompt } from "@/prompt";
 
 /** A `Prompt` is sent by reference (`{id, type}`); everything else as a string. */
@@ -72,7 +72,7 @@ export function countPrompts(
     .length;
 }
 
-// --- `deepeval test run` path ----------------------------------------------
+// --- `bencheval test run` path ----------------------------------------------
 // Test files run in Vitest workers, so a `logHyperparameters()` call cannot
 // reach the wrap-up in the main process by memory. Each worker writes the same
 // JSON file in the shared results directory instead, mirroring how Python's
@@ -106,16 +106,16 @@ export function readHyperparameters(
 }
 
 /**
- * Attach hyperparameters to the current `deepeval test run`. Counterpart to
- * Python's `@deepeval.log_hyperparameters` decorator; call it once anywhere in a
- * test file. Outside a `deepeval test run` there is no test run to label, so the
+ * Attach hyperparameters to the current `bencheval test run`. Counterpart to
+ * Python's `@bencheval.log_hyperparameters` decorator; call it once anywhere in a
+ * test file. Outside a `bencheval test run` there is no test run to label, so the
  * call is a no-op — pass `hyperparameters` to `evaluate()` instead.
  *
  * @example
  * logHyperparameters({ model: "gpt-4o-mini", temperature: 0.7, prompt });
  */
 export function logHyperparameters(hyperparameters: Hyperparameters): void {
-  const resultsDir = process.env[DEEPEVAL_RESULTS_DIR];
+  const resultsDir = process.env[BENCHEVAL_RESULTS_DIR];
   if (!resultsDir) return;
   const processed = processHyperparameters(hyperparameters);
   if (!processed) return;

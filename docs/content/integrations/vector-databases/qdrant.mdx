@@ -18,7 +18,7 @@ pip install qdrant-client
 
 :::
 
-With DeepEval, you can evaluate your Qdrant retriever and **optimize for performance** in addition to speed, by configuring hyperparameters in your Qdrant retrieval pipeline such as `vector dimensionality`, `distance` (or similarity function), `embedding model`, `limit` (or top-K), among many others.
+With BenchEval, you can evaluate your Qdrant retriever and **optimize for performance** in addition to speed, by configuring hyperparameters in your Qdrant retrieval pipeline such as `vector dimensionality`, `distance` (or similarity function), `embedding model`, `limit` (or top-K), among many others.
 
 :::tip
 To learn more about Qdrant, [visit their documentation](https://qdrant.tech/documentation/).
@@ -170,7 +170,7 @@ print(actual_output)
 We'll then pass the input and expected output that was initially defined into an `LLMTestCase`, along with the actual output and retrieval context that we generated and searched for.
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 ...
 
@@ -197,7 +197,7 @@ Unless you have custom evaluation criteria, it's best to evaluate your test case
 :::
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualPrecisionMetric,
     ContextualRelevancyMetric,

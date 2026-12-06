@@ -1,13 +1,13 @@
 import pytest
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team.red_teamer.risk_assessment import RiskAssessment
-from deepeval.red_team.vulnerabilities import BaseVulnerability
-from deepeval.red_team.attacks import BaseAttack
-from deepeval.red_team.frameworks.owasp_top_10_agentic.risk_categories import (
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team.red_teamer.risk_assessment import RiskAssessment
+from bencheval.red_team.vulnerabilities import BaseVulnerability
+from bencheval.red_team.attacks import BaseAttack
+from bencheval.red_team.frameworks.owasp_top_10_agentic.risk_categories import (
     OWASP_ASI_CATEGORIES,
 )
-from deepeval.red_team.frameworks.risk_category import RiskCategory
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks.risk_category import RiskCategory
+from bencheval.red_team import red_team
 
 
 class TestOWASP:

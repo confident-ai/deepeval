@@ -35,7 +35,7 @@ export const parseArgs = (
   cwd: string = process.cwd(),
 ): CliArgs => {
   const parsed: CliArgs = {
-    from: "deepeval",
+    from: "bencheval",
     projectDir: cwd,
     appUrl: "https://cloud.confident-ai.com",
     apiUrl: "https://api.confident-ai.com",
@@ -85,14 +85,14 @@ export const parseArgs = (
   return parsed;
 };
 
-export const helpText = `DeepEval Setup Wizard
+export const helpText = `BenchEval Setup Wizard
 
-Usage: deepeval-setup [options]
+Usage: bencheval-setup [options]
 
-Runs as \`deepeval setup\` (Python) or \`npx deepeval setup\` (TypeScript).
+Runs as \`bencheval setup\` (Python) or \`npx bencheval setup\` (TypeScript).
 
 Options:
-  --from <source>        Entry point label for sign-in and analytics (default: deepeval)
+  --from <source>        Entry point label for sign-in and analytics (default: bencheval)
   --project-dir <path>   Project directory (default: current directory)
   --app-url <url>        Confident app URL (default: https://cloud.confident-ai.com)
   --api-url <url>        Confident API URL (default: https://api.confident-ai.com)

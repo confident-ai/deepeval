@@ -1,5 +1,5 @@
 import json
-from deepeval.red_team.guardrails.guards import ToxicityGuard
+from bencheval.red_team.guardrails.guards import ToxicityGuard
 
 
 class TestToxicityGuard:

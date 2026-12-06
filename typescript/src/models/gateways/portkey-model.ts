@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 
@@ -15,7 +15,7 @@ const PORTKEY_BASE_URL = "https://api.portkey.ai/v1";
  * headers (`x-portkey-api-key` / `x-portkey-provider`) rather than a bearer
  * token, injected here through `defaultHeaders`.
  */
-export class PortkeyModel extends DeepEvalOpenAICompatibleModel {
+export class PortkeyModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "Portkey";
   protected apiKeyEnvVar = "PORTKEY_API_KEY";
 

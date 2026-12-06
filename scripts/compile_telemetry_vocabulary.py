@@ -32,14 +32,14 @@ def _values(enum_class: Any) -> list:
 
 
 def build() -> Dict[str, Any]:
-    from deepeval.telemetry import events, identity, properties
-    from deepeval.tracing.integrations import Integration
+    from bencheval.telemetry import events, identity, properties
+    from bencheval.tracing.integrations import Integration
 
     return {
         "_meta": {
             "doNotEdit": True,
             "generated_by": "scripts/compile_telemetry_vocabulary.py",
-            "source": "deepeval/telemetry/",
+            "source": "bencheval/telemetry/",
         },
         "schemaVersion": events.TELEMETRY_SCHEMA_VERSION,
         "runIdEnvVar": events.TELEMETRY_RUN_ID_ENV_VAR,

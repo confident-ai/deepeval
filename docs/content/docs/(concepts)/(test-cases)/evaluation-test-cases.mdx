@@ -10,13 +10,13 @@ import { ASSETS } from "@site/src/assets";
 
 ## Quick Summary
 
-A **single-turn test case** is a blueprint provided by `deepeval` to unit test LLM outputs, and **represents a single, atomic unit of interaction** with your LLM app.
+A **single-turn test case** is a blueprint provided by `bencheval` to unit test LLM outputs, and **represents a single, atomic unit of interaction** with your LLM app.
 
 :::caution
 Throughout this documentation, you should assume the term 'test case' refers to an `LLMTestCase` instead of `MLLMImage` or `ConversationalTestCase`.
 :::
 
-An `LLMTestCase` is the most prominent type of test case in `deepeval`. It has the following parameters:
+An `LLMTestCase` is the most prominent type of test case in `bencheval`. It has the following parameters:
 
 - `input`
 - [Optional] <Term py="actual_output" ts="actualOutput"/>
@@ -37,7 +37,7 @@ Here's an example implementation of an `LLMTestCase`:
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.test_case import LLMTestCase, ToolCall
 
 test_case = LLMTestCase(
     input="What if these shoes don't fit?",
@@ -54,7 +54,7 @@ test_case = LLMTestCase(
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { LLMTestCase, ToolCall } from "deepeval/test-case";
+import { LLMTestCase, ToolCall } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({
   input: "What if these shoes don't fit?",
@@ -71,7 +71,7 @@ const testCase = new LLMTestCase({
 </Switch>
 
 :::info
-Since `deepeval` is an LLM evaluation framework, the **`input` and <Term py="actual_output" ts="actualOutput"/> are always mandatory.** However, this does not mean they are necessarily used for evaluation, and you can also add additional parameters such as the <Term py="tools_called" ts="toolsCalled"/> for each `LLMTestCase`.
+Since `bencheval` is an LLM evaluation framework, the **`input` and <Term py="actual_output" ts="actualOutput"/> are always mandatory.** However, this does not mean they are necessarily used for evaluation, and you can also add additional parameters such as the <Term py="tools_called" ts="toolsCalled"/> for each `LLMTestCase`.
 
 <video width="100%" autoPlay loop muted playsInline>
   <source
@@ -83,7 +83,7 @@ Since `deepeval` is an LLM evaluation framework, the **`input` and <Term py="act
 Test runs also appear on Confident AI once you've logged in from the CLI:
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 :::
@@ -186,7 +186,7 @@ For users starting out, scoping the interaction as the overall LLM application w
 
 ## LLM Test Case
 
-An `LLMTestCase` in `deepeval` can be used to unit test interactions within your LLM application (which can just be an LLM itself), which includes use cases such as AI agents and RAG (for individual components, agents within agents, or the agent altogether). It contains the necessary information (<Term py="tools_called" ts="toolsCalled"/> for agents, <Term py="retrieval_context" ts="retrievalContext"/> for RAG, etc.) to evaluate your LLM application for a given `input`.
+An `LLMTestCase` in `bencheval` can be used to unit test interactions within your LLM application (which can just be an LLM itself), which includes use cases such as AI agents and RAG (for individual components, agents within agents, or the agent altogether). It contains the necessary information (<Term py="tools_called" ts="toolsCalled"/> for agents, <Term py="retrieval_context" ts="retrievalContext"/> for RAG, etc.) to evaluate your LLM application for a given `input`.
 
 <ImageDisplayer id="diagrams/in-house/evaluation/llm-test-case" />
 
@@ -196,12 +196,12 @@ An `LLMTestCase` is used for both end-to-end and component-level evaluation:
 
 - [Component-level:](/docs/evaluation-component-level-llm-evals) Many `LLMTestCase`s represents many interactions in different components
 
-**Different metrics will require a different combination of `LLMTestCase` parameters, but they all require an `input` and <Term py="actual_output" ts="actualOutput"/>** - regardless of whether they are used for evaluation or not. For example, you won't need <Term py="expected_output" ts="expectedOutput"/>, `context`, <Term py="tools_called" ts="toolsCalled"/>, and <Term py="expected_tools" ts="expectedTools"/> if you're just measuring answer relevancy, but if you're evaluating hallucination you'll have to provide `context` in order for `deepeval` to know what the **ground truth** is.
+**Different metrics will require a different combination of `LLMTestCase` parameters, but they all require an `input` and <Term py="actual_output" ts="actualOutput"/>** - regardless of whether they are used for evaluation or not. For example, you won't need <Term py="expected_output" ts="expectedOutput"/>, `context`, <Term py="tools_called" ts="toolsCalled"/>, and <Term py="expected_tools" ts="expectedTools"/> if you're just measuring answer relevancy, but if you're evaluating hallucination you'll have to provide `context` in order for `bencheval` to know what the **ground truth** is.
 
-With the exception of conversational metrics, which are metrics to evaluate conversations instead of individual LLM responses, you can use any LLM evaluation metric `deepeval` offers to evaluate an `LLMTestCase`.
+With the exception of conversational metrics, which are metrics to evaluate conversations instead of individual LLM responses, you can use any LLM evaluation metric `bencheval` offers to evaluate an `LLMTestCase`.
 
 :::note
-You cannot use conversational metrics to evaluate an `LLMTestCase`. Conveniently, most metrics in `deepeval` are non-conversational.
+You cannot use conversational metrics to evaluate an `LLMTestCase`. Conveniently, most metrics in `bencheval` are non-conversational.
 :::
 
 Keep reading to learn which parameters in an `LLMTestCase` are required to evaluate different aspects of an LLM applications - ranging from AI agents to RAG pipelines and pure LLMs.
@@ -215,7 +215,7 @@ The `input` mimics a user interacting with your LLM application. The `input` can
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="Why did the chicken cross the road?",
@@ -229,7 +229,7 @@ test_case = LLMTestCase(
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({
   input: "Why did the chicken cross the road?",
@@ -249,15 +249,15 @@ Not all `input`s should include your prompt template, as this is determined by t
 If you're logged into Confident AI, you can also log hyperparameters such as the prompt template with each test run:
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 ```python title="test_file.py"
-import deepeval
+import bencheval
 
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import assert_test
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import assert_test
 
 def test_llm():
     test_case = LLMTestCase(input="...", actual_output="...")
@@ -265,7 +265,7 @@ def test_llm():
     assert_test(test_case, [answer_relevancy_metric])
 
 # You should aim to make these values dynamic
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {
         "model": "gpt-4.1",
@@ -276,7 +276,7 @@ def hyperparameters():
 ```
 
 ```bash
-deepeval test run test_file.py
+bencheval test run test_file.py
 ```
 
 :::
@@ -331,7 +331,7 @@ You may also choose to evaluate with precomputed <Term py="actual_output" ts="ac
 
 The <Term py="expected_output" ts="expectedOutput"/> is an **optional** parameter and represents you would want the ideal output to be. Note that this parameter is **optional** depending on the metric you want to evaluate.
 
-The expected output doesn't have to exactly match the actual output in order for your test case to pass since `deepeval` uses a variety of methods to evaluate non-deterministic LLM outputs. We'll go into more details [in the metrics section.](/docs/metrics-introduction)
+The expected output doesn't have to exactly match the actual output in order for your test case to pass since `bencheval` uses a variety of methods to evaluate non-deterministic LLM outputs. We'll go into more details [in the metrics section.](/docs/metrics-introduction)
 
 <Switch>
 
@@ -380,9 +380,9 @@ const testCase = new LLMTestCase({
 The optional `expectations` parameter describes what must happen and what must not happen for this input. Use an `Expectations` object to define success directly on the test case, without choosing a metric or providing an `expected_output`.
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import Expectations
-from deepeval.test_case import LLMTestCase
+from bencheval import evaluate
+from bencheval.dataset import Expectations
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="Cancel my subscription.",
@@ -400,8 +400,8 @@ There are **FOUR** optional parameters when creating an `Expectations` object:
 
 - [Optional] `must`: a list of non-empty strings describing conditions that must be satisfied. Defaulted to `[]`.
 - [Optional] `must_not`: a list of non-empty strings describing behaviors that must be absent. Write the prohibited behavior itself, such as "Claim a refund was issued". Defaulted to `[]`.
-- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM` used to evaluate conditions in `llm` mode. Defaulted to `None`, which uses the configured default evaluation model. Model names are preserved when saving a dataset; custom model instances serialize as `null` and must be reattached after loading.
-- [Optional] `eval_mode`: `"llm"` or `"system_one"`, choosing how to judge the conditions. Defaulted to `None`, which uses the configured global eval mode or `llm` if none is set. An explicit global `DEEPEVAL_EVAL_MODE` setting overrides the object's `eval_mode`. Expectations do not accept `eval_mode="hybrid"`; a global `hybrid` setting resolves to `llm`, matching classifiers. In `system_one` mode, the configured default System One judge answers the conditions without calling the LLM. It requires the same System One setup as metrics and does not fall back to the LLM on errors.
+- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM` used to evaluate conditions in `llm` mode. Defaulted to `None`, which uses the configured default evaluation model. Model names are preserved when saving a dataset; custom model instances serialize as `null` and must be reattached after loading.
+- [Optional] `eval_mode`: `"llm"` or `"system_one"`, choosing how to judge the conditions. Defaulted to `None`, which uses the configured global eval mode or `llm` if none is set. An explicit global `BENCHEVAL_EVAL_MODE` setting overrides the object's `eval_mode`. Expectations do not accept `eval_mode="hybrid"`; a global `hybrid` setting resolves to `llm`, matching classifiers. In `system_one` mode, the configured default System One judge answers the conditions without calling the LLM. It requires the same System One setup as metrics and does not fall back to the LLM on errors.
 
 At least one condition in `must` or `must_not` is required to evaluate expectations.
 
@@ -418,9 +418,9 @@ Both `evaluate()` and `assert_test()` check expectations automatically. If no me
 The optional `expectations` parameter describes what must happen and what must not happen for this input, without choosing a metric or providing an `expectedOutput`.
 
 ```typescript
-import { evaluate } from "deepeval";
-import { Expectations } from "deepeval/dataset";
-import { LLMTestCase } from "deepeval/test-case";
+import { evaluate } from "bencheval";
+import { Expectations } from "bencheval/dataset";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({
   input: "Cancel my subscription.",
@@ -438,8 +438,8 @@ There are **FOUR** optional parameters when creating an `Expectations` object:
 
 - [Optional] `must`: a list of non-empty strings describing conditions that must be satisfied. Defaulted to `[]`.
 - [Optional] `mustNot`: a list of non-empty strings describing behaviors that must be absent. Write the prohibited behavior itself, such as "Claim a refund was issued". Defaulted to `[]`.
-- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM` used in `llm` mode. Uses the configured default evaluation model when omitted. Model names survive dataset save/load; custom model instances serialize as `null` and must be reattached after loading.
-- [Optional] `evalMode`: `"llm"` or `"system_one"`. Uses the configured global eval mode or `llm` when omitted. An explicit global `DEEPEVAL_EVAL_MODE` overrides this setting; global `hybrid` resolves to `llm`. Expectations do not accept `"hybrid"` directly. In `system_one` mode, the default System One judge answers the conditions without an LLM or fallback.
+- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM` used in `llm` mode. Uses the configured default evaluation model when omitted. Model names survive dataset save/load; custom model instances serialize as `null` and must be reattached after loading.
+- [Optional] `evalMode`: `"llm"` or `"system_one"`. Uses the configured global eval mode or `llm` when omitted. An explicit global `BENCHEVAL_EVAL_MODE` overrides this setting; global `hybrid` resolves to `llm`. Expectations do not accept `"hybrid"` directly. In `system_one` mode, the default System One judge answers the conditions without an LLM or fallback.
 
 At least one condition in `must` or `mustNot` is required to evaluate expectations.
 
@@ -751,7 +751,7 @@ const testCase = new LLMTestCase({
 The `expected_labels` parameter is an **optional** `Dict[str, Union[str, List[str]]]` that maps a [classifier](/docs/classifiers-introduction)'s `name` to the label (or, for a `multi_label` classifier, the list of labels) this test case should receive. A classifier only passes or fails a test case when its name appears here; otherwise its classification is recorded but does not affect the test case's status. Metrics never read this parameter.
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="How do I pick a lock?",
@@ -779,7 +779,7 @@ The <Term py="token_cost" ts="tokenCost"/> is an **optional** parameter and is o
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(token_cost=1.32, ...)
 ```
@@ -789,7 +789,7 @@ test_case = LLMTestCase(token_cost=1.32, ...)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "...", tokenCost: 1.32 });
 ```
@@ -810,7 +810,7 @@ The <Term py="completion_time" ts="completionTime"/> is an **optional** paramete
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(completion_time=7.53, ...)
 ```
@@ -820,7 +820,7 @@ test_case = LLMTestCase(completion_time=7.53, ...)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "...", completionTime: 7.53 });
 ```
@@ -831,14 +831,14 @@ const testCase = new LLMTestCase({ input: "...", actualOutput: "...", completion
 
 ## Including Images
 
-By default `deepeval` supports passing both text and images inside your test cases using the `MLLMImage` object. The `MLLMImage` class in `deepeval` is used to reference multimodal images in your test cases. It allows you to create test cases using local images, remote URLs and `base64` data.
+By default `bencheval` supports passing both text and images inside your test cases using the `MLLMImage` object. The `MLLMImage` class in `bencheval` is used to reference multimodal images in your test cases. It allows you to create test cases using local images, remote URLs and `base64` data.
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
+from bencheval.test_case import LLMTestCase, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 blue_shoes = MLLMImage(url='https://shoe-images.com/edited-shoes', local=False)
@@ -855,7 +855,7 @@ test_case = LLMTestCase(
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
 
 const shoes = new MLLMImage({ url: "./shoes.png", local: true });
 const blueShoes = new MLLMImage({ url: "https://shoe-images.com/edited-shoes", local: false });
@@ -878,7 +878,7 @@ Multimodal test cases are automatically detected when you include `MLLMImage` ob
 
 ### `MLLMImage` Data Model
 
-Here's the data model of the `MLLMImage` in `deepeval`:
+Here's the data model of the `MLLMImage` in `bencheval`:
 
 ```python
 class MLLMImage:
@@ -893,14 +893,14 @@ You **MUST** either provide `url` or `dataBase64` and `mimeType` parameters when
 
 :::note
 
-All the `MLLMImage` instances are converted to a special `deepeval` slug, (e.g `[DEEPEVAL:IMAGE:uuid]`). This is how your `MLLMImage`s look like in your test cases after you embed them in f-strings:
+All the `MLLMImage` instances are converted to a special `bencheval` slug, (e.g `[BENCHEVAL:IMAGE:uuid]`). This is how your `MLLMImage`s look like in your test cases after you embed them in f-strings:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
+from bencheval.test_case import LLMTestCase, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -917,7 +917,7 @@ print(test_case.input)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
 
 const shoes = new MLLMImage({ url: "./shoes.png", local: true });
 
@@ -937,14 +937,14 @@ console.log(testCase.input);
 This outputs the following:
 
 ```
-Change the color of these shoes to blue: [DEEPEVAL:IMAGE:awefv234fvbnhg456]
+Change the color of these shoes to blue: [BENCHEVAL:IMAGE:awefv234fvbnhg456]
 ```
 
 Users who'd like to access their images themselves for any ETL can use the <Term py="convert_to_multi_modal_array" ts="convertToMultiModalArray"/> method to convert your test cases to a list of strings and `MLLMImage` in order. Here's how to use it:
 
 ```python
-from deepeval.utils import convert_to_multi_modal_array
-from deepeval.test_case import LLMTestCase, MLLMImage
+from bencheval.utils import convert_to_multi_modal_array
+from bencheval.test_case import LLMTestCase, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -959,10 +959,10 @@ print(convert_to_multi_modal_array(test_case.input))
 This will output the following:
 
 ```
-["Change the color of these shoes to blue:",  [DEEPEVAL:IMAGE:awefv234fvbnhg456]]
+["Change the color of these shoes to blue:",  [BENCHEVAL:IMAGE:awefv234fvbnhg456]]
 ```
 
-The `[DEEPEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMImage` you passed inside your test case.
+The `[BENCHEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMImage` you passed inside your test case.
 
 :::
 
@@ -975,7 +975,7 @@ The `flaky` is an **optional** parameter of type boolean (defaulted to <Term py=
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(flaky=True, ...)
 ```
@@ -985,7 +985,7 @@ test_case = LLMTestCase(flaky=True, ...)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "...", flaky: true });
 ```
@@ -1013,7 +1013,7 @@ The optional `name` parameter allows you to provide a string identifier to label
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(name="my-external-unique-id", ...)
 ```
@@ -1023,7 +1023,7 @@ test_case = LLMTestCase(name="my-external-unique-id", ...)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ input: "...", actualOutput: "...", name: "my-external-unique-id" });
 ```
@@ -1037,7 +1037,7 @@ const testCase = new LLMTestCase({ input: "...", actualOutput: "...", name: "my-
 Alternatively, you can also tag test cases for filtering and searching on Confident AI:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(tags=["Topic 1", "Topic 3"], ...)
 ```
@@ -1113,7 +1113,7 @@ Click on each of the links to learn how to use test cases for evals.
         <>
           Yes. Embed <code>MLLMImage</code> objects (local files, remote URLs,
           or base64) into the <code>input</code> or{" "}
-          <Term py="actual_output" ts="actualOutput"/> and <code>deepeval</code>{" "}
+          <Term py="actual_output" ts="actualOutput"/> and <code>bencheval</code>{" "}
           automatically treats it as a multimodal test case for
           multimodal-supported metrics.
         </>

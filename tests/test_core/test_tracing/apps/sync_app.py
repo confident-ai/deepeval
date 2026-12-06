@@ -1,6 +1,6 @@
-from deepeval.metrics import AnswerRelevancyMetric, BiasMetric
-from deepeval.test_case import LLMTestCase
-from deepeval.tracing import (
+from bencheval.metrics import AnswerRelevancyMetric, BiasMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.tracing import (
     update_current_span,
     update_llm_span,
     update_retriever_span,

@@ -11,7 +11,7 @@ import {
   calculateWeightedSummedScore,
   evaluateGEvalPrompt,
 } from "@/metrics/g-eval/utils";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
 import type {
   ContentTokenLogProbs,
@@ -23,7 +23,7 @@ import type {
 const Schema = z.object({ statements: z.array(z.string()) });
 
 /** Returns whatever it is told to, so each contract case can be posed exactly. */
-class StubModel extends DeepEvalBaseLLM {
+class StubModel extends BenchEvalBaseLLM {
   constructor(
     private readonly result: { output: unknown; cost: number | null },
     private readonly raw?: (
@@ -51,7 +51,7 @@ class StubModel extends DeepEvalBaseLLM {
   }
 }
 
-function metricWith(model: DeepEvalBaseLLM): AnswerRelevancyMetric {
+function metricWith(model: BenchEvalBaseLLM): AnswerRelevancyMetric {
   const metric = new AnswerRelevancyMetric({ model });
   metric.evaluationCost = 0;
   return metric;

@@ -1,8 +1,8 @@
 import pytest
 import json
 import os
-from deepeval.dataset import EvaluationDataset, Golden, ConversationalGolden
-from deepeval.test_case import ToolCall
+from bencheval.dataset import EvaluationDataset, Golden, ConversationalGolden
+from bencheval.test_case import ToolCall
 from collections import Counter
 
 

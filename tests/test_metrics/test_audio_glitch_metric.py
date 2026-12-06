@@ -2,25 +2,25 @@ from array import array
 
 import pytest
 
-from deepeval.metrics import AudioGlitchMetric
-from deepeval.metrics.voice.utils.analysis import (
+from bencheval.metrics import AudioGlitchMetric
+from bencheval.metrics.voice.utils.analysis import (
     analyze_audio,
     pitch_and_periodicity,
 )
-from deepeval.metrics.voice.audio_defects.audio_glitch import (
+from bencheval.metrics.voice.audio_defects.audio_glitch import (
     AudioGlitchTemplate,
 )
-from deepeval.metrics.voice.audio_defects.audio_glitch.utils import (
+from bencheval.metrics.voice.audio_defects.audio_glitch.utils import (
     _resampled,
     _silence_profile,
     _stable_runs,
     _tone_frames,
     detect_audio_glitches,
 )
-from deepeval.metrics.voice.utils.events import events_to_dicts
-from deepeval.models.base_model import DeepEvalBaseSTT
-from deepeval.test_case import ConversationalTestCase, Turn
-from deepeval.voice.connectors.audio_utils import resample_pcm16
+from bencheval.metrics.voice.utils.events import events_to_dicts
+from bencheval.models.base_model import BenchEvalBaseSTT
+from bencheval.test_case import ConversationalTestCase, Turn
+from bencheval.voice.connectors.audio_utils import resample_pcm16
 from tests.test_metrics.helpers import (
     RATE,
     clean_turns,
@@ -426,7 +426,7 @@ def test_the_old_reason_model_options_are_accepted_and_ignored():
     assert metric.reason.startswith("1 of 3 agent replies")
 
 
-class StubSTT(DeepEvalBaseSTT):
+class StubSTT(BenchEvalBaseSTT):
     """Hears the same scripted text in every clip."""
 
     def __init__(self, heard):

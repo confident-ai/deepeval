@@ -68,7 +68,7 @@ const COST_ENV_PREFIX_BY_NAMESPACE: Partial<Record<ModelNamespace, string>> = {
   bedrock: "AWS_BEDROCK",
 };
 
-export abstract class DeepEvalBaseLLM {
+export abstract class BenchEvalBaseLLM {
   modelName?: string;
 
   /** Unset by providers Python has no data for; those resolve to defaults. */

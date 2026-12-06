@@ -29,11 +29,11 @@ Read the [How Is It Calculated](#how-is-it-calculated) section below to learn ho
 The `SpeechIntelligibilityMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import SpeechIntelligibilityMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import SpeechIntelligibilityMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -226,7 +226,7 @@ A call with five agent replies: three clean, one over a noisy line, and one too 
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
-          , set with <code>eval_mode</code> or <code>DEEPEVAL_VOICE_EVAL_MODE</code>: Background Noise
+          , set with <code>eval_mode</code> or <code>BENCHEVAL_VOICE_EVAL_MODE</code>: Background Noise
           and Audio Dropout then have each reply they flag double-checked by
           an audio decision model, at one paid request per flagged reply.
           Loudness and Audio Clipping never call a model.

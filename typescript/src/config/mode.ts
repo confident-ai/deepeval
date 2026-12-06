@@ -1,22 +1,22 @@
-// Resolves `DEEPEVAL_MODE`: `stable` (default) or `experimental`.
+// Resolves `BENCHEVAL_MODE`: `stable` (default) or `experimental`.
 //
-// `experimental` opts a user into the newest deepeval features before they
+// `experimental` opts a user into the newest bencheval features before they
 // are finalised; anything gated on it may change or break between releases.
 // `stable` is the default and the fallback for an unset or unrecognised value,
 // so a typo can never silently enrol someone.
 //
 // Gate features with `isExperimental()` rather than comparing strings.
 
-import { DEEPEVAL_MODE } from "@/constants";
+import { BENCHEVAL_MODE } from "@/constants";
 // Cycle (keystore -> schema -> mode) is safe: only used inside a function.
 import { readKeystore } from "@/config/keystore";
 
 export const MODE_STABLE = "stable";
 export const MODE_EXPERIMENTAL = "experimental";
-export type DeepEvalMode = typeof MODE_STABLE | typeof MODE_EXPERIMENTAL;
+export type BenchEvalMode = typeof MODE_STABLE | typeof MODE_EXPERIMENTAL;
 
-export const DEFAULT_MODE: DeepEvalMode = MODE_STABLE;
-export const SUPPORTED_MODES: readonly DeepEvalMode[] = [
+export const DEFAULT_MODE: BenchEvalMode = MODE_STABLE;
+export const SUPPORTED_MODES: readonly BenchEvalMode[] = [
   MODE_STABLE,
   MODE_EXPERIMENTAL,
 ];
@@ -24,12 +24,12 @@ export const SUPPORTED_MODES: readonly DeepEvalMode[] = [
 const warnedUnrecognised = new Set<string>();
 
 /**
- * Normalize a raw `DEEPEVAL_MODE` value. Returns `undefined` for values that
+ * Normalize a raw `BENCHEVAL_MODE` value. Returns `undefined` for values that
  * are unset, blank or unrecognised.
  */
-export function normalizeDeepEvalMode(
+export function normalizeBenchEvalMode(
   value: string | undefined | null,
-): DeepEvalMode | undefined {
+): BenchEvalMode | undefined {
   if (value === undefined || value === null) return undefined;
   const s = value.trim().toLowerCase();
   if (s === MODE_STABLE) return MODE_STABLE;
@@ -40,31 +40,31 @@ export function normalizeDeepEvalMode(
 /**
  * `"stable"` (default) or `"experimental"`.
  *
- * Mirrors Python's `resolve_deepeval_mode()`: the raw value comes from
- * `process.env` first, then the `.deepeval` keystore (the CLI's `set-mode`
+ * Mirrors Python's `resolve_bencheval_mode()`: the raw value comes from
+ * `process.env` first, then the `.bencheval` keystore (the CLI's `set-mode`
  * writes there when `--save` is omitted). An unrecognised value warns once and
  * falls back to `stable`.
  */
-export function resolveDeepEvalMode(
+export function resolveBenchEvalMode(
   env: NodeJS.ProcessEnv = process.env,
-): DeepEvalMode {
-  let raw = env[DEEPEVAL_MODE];
+): BenchEvalMode {
+  let raw = env[BENCHEVAL_MODE];
   if (raw === undefined || raw.trim() === "") {
-    raw = readKeystore()[DEEPEVAL_MODE];
+    raw = readKeystore()[BENCHEVAL_MODE];
   }
-  const mode = normalizeDeepEvalMode(raw);
+  const mode = normalizeBenchEvalMode(raw);
   if (mode !== undefined) return mode;
   if (raw !== undefined && raw.trim() !== "" && !warnedUnrecognised.has(raw)) {
     warnedUnrecognised.add(raw);
     console.warn(
-      `Warning: unrecognised ${DEEPEVAL_MODE}=${JSON.stringify(raw)}; ` +
+      `Warning: unrecognised ${BENCHEVAL_MODE}=${JSON.stringify(raw)}; ` +
         `falling back to '${DEFAULT_MODE}'. Valid values: ${SUPPORTED_MODES.join(", ")}.`,
     );
   }
   return DEFAULT_MODE;
 }
 
-/** True when the user has opted into experimental deepeval features. */
+/** True when the user has opted into experimental bencheval features. */
 export function isExperimental(): boolean {
-  return resolveDeepEvalMode() === MODE_EXPERIMENTAL;
+  return resolveBenchEvalMode() === MODE_EXPERIMENTAL;
 }

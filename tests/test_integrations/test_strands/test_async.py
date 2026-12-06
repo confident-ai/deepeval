@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_agent_span, next_llm_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_agent_span, next_llm_span
 from tests.test_integrations.utils import (
     assert_trace_json,
     generate_trace_json,
@@ -113,8 +113,8 @@ class TestAsyncMultipleToolsApp:
         assert "3:00" in result or "JST" in result
 
 
-class TestDeepEvalFeaturesAsync:
-    """Async equivalent of ``TestDeepEvalFeatures``: span-level kwargs
+class TestBenchEvalFeaturesAsync:
+    """Async equivalent of ``TestBenchEvalFeatures``: span-level kwargs
     migrate from ``init_evals_strands(...)`` to per-call
     ``with next_*_span(...)`` blocks. The ``special_tool`` itself
     sets its own ``metric_collection`` via ``update_current_span(...)``

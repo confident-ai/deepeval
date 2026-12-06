@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/properties.py`.
+// Port of `bencheval/telemetry/properties.py`.
 //
 // The wire keys are snake_case -- `eval.test_case_count`, not
 // `eval.testCaseCount`. This is the one deliberate exception to the SDK's
@@ -14,7 +14,7 @@ export enum Prop {
   // telemetry meta
   SCHEMA_VERSION = "telemetry.schema_version",
   SDK_LANGUAGE = "sdk.language",
-  SDK_VERSION = "deepeval.version",
+  SDK_VERSION = "bencheval.version",
   RUNTIME = "runtime.kind",
   // identity
   USER_STATUS = "user.status",
@@ -162,10 +162,10 @@ export enum LoginMethod {
 
 /** Keys of the on-disk identity file. */
 export enum TelemetryKey {
-  ID = "DEEPEVAL_ID",
-  STATUS = "DEEPEVAL_STATUS",
-  LAST_FEATURE = "DEEPEVAL_LAST_FEATURE",
-  SEEN_FEATURES = "DEEPEVAL_SEEN_FEATURES",
+  ID = "BENCHEVAL_ID",
+  STATUS = "BENCHEVAL_STATUS",
+  LAST_FEATURE = "BENCHEVAL_LAST_FEATURE",
+  SEEN_FEATURES = "BENCHEVAL_SEEN_FEATURES",
   LOGGED_IN_WITH = "LOGGED_IN_WITH",
 }
 

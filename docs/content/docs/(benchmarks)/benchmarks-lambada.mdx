@@ -24,7 +24,7 @@ There are **TWO** optional arguments when using the `LAMBADA` benchmark:
 The code below assesses a custom `mistral_7b` model ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) on 10 problems in `LAMBADA` using 3-shot CoT prompting.
 
 ```python
-from deepeval.benchmarks import LAMBADA
+from bencheval.benchmarks import LAMBADA
 
 # Define benchmark with n_problems and shots
 benchmark = LAMBADA(

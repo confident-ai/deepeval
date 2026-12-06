@@ -32,7 +32,7 @@ async function promptLogin(): Promise<boolean> {
         },
         { save: "dotenv:.env.local" },
       );
-      // Closes the funnel this surface opened, since `deepeval login` did not.
+      // Closes the funnel this surface opened, since `bencheval login` did not.
       recordLoginCompleted(LoginPromptSurface.CLI_VIEW);
       console.log("\n🎉🥳 Congratulations! You've successfully logged in! 🙌");
       return true;
@@ -50,7 +50,7 @@ export function registerViewCommand(program: Command): void {
       if (!latest) {
         captureLoginPromptShown(LoginPromptSurface.CLI_VIEW_NO_RUN);
         console.log(
-          "❌ No test run found in cache. Run `deepeval login` + an evaluation " +
+          "❌ No test run found in cache. Run `bencheval login` + an evaluation " +
             "to get started 🚀.",
         );
         process.exitCode = 1;

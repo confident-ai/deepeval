@@ -7,10 +7,10 @@
 
 ```python title="test_llm_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.tracing import observe, update_current_trace
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import observe, update_current_trace
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -37,10 +37,10 @@ Wrap your agent's top-level function with `@observe` and set the trace-level tes
 ```python title="test_langchain_app.py" showLineNumbers
 import pytest
 from langchain.agents import create_agent
-from deepeval import assert_test
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -62,7 +62,7 @@ def test_langchain_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Pass `deepeval`'s `CallbackHandler` to your agent's `invoke` method. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+Pass `bencheval`'s `CallbackHandler` to your agent's `invoke` method. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
 
 </Tab>
 <Tab value="LangGraph">
@@ -71,10 +71,10 @@ Pass `deepeval`'s `CallbackHandler` to your agent's `invoke` method. See the [La
 import pytest
 from langchain.chat_models import init_chat_model
 from langgraph.graph import StateGraph, MessagesState, START, END
-from deepeval import assert_test
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -103,18 +103,18 @@ def test_langgraph_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Pass `deepeval`'s `CallbackHandler` to your `StateGraph`'s `invoke` method. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+Pass `bencheval`'s `CallbackHandler` to your `StateGraph`'s `invoke` method. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
 
 </Tab>
 <Tab value="OpenAI">
 
 ```python title="test_openai_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.openai import OpenAI
-from deepeval.tracing import trace
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.openai import OpenAI
+from bencheval.tracing import trace
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -136,7 +136,7 @@ def test_openai_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Drop-in replace `from openai import OpenAI` with `from deepeval.openai import OpenAI` — every completion call becomes an LLM span automatically. See the [OpenAI integration](/integrations/frameworks/openai) for the full surface.
+Drop-in replace `from openai import OpenAI` with `from bencheval.openai import OpenAI` — every completion call becomes an LLM span automatically. See the [OpenAI integration](/integrations/frameworks/openai) for the full surface.
 
 </Tab>
 <Tab value="Pydantic AI">
@@ -144,10 +144,10 @@ Drop-in replace `from openai import OpenAI` with `from deepeval.openai import Op
 ```python title="test_pydantic_ai_app.py" showLineNumbers
 import pytest
 from pydantic_ai import Agent
-from deepeval import assert_test
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -156,7 +156,7 @@ dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decim
 agent = Agent(
     "openai:gpt-5",
     system_prompt="Answer in one short sentence.",
-    instrument=DeepEvalInstrumentationSettings(),
+    instrument=BenchEvalInstrumentationSettings(),
 )
 
 # 3. Evaluate end-to-end on each golden
@@ -166,7 +166,7 @@ def test_pydantic_ai_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Pass `DeepEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword. See the [Pydantic AI integration](/integrations/frameworks/pydanticai) for the full surface.
+Pass `BenchEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword. See the [Pydantic AI integration](/integrations/frameworks/pydanticai) for the full surface.
 
 </Tab>
 <Tab value="AgentCore">
@@ -175,10 +175,10 @@ Pass `DeepEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword.
 import pytest
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent
-from deepeval import assert_test
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -210,10 +210,10 @@ Call `instrument_agentcore()` before creating your AgentCore app — it also ins
 import pytest
 from strands import Agent
 from strands.models.openai import OpenAIModel
-from deepeval import assert_test
-from deepeval.integrations.strands import instrument_strands
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.strands import instrument_strands
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="Help me return my order.")])
@@ -240,11 +240,11 @@ Call `instrument_strands()` before creating or invoking your agent (for AgentCor
 
 ```python title="test_anthropic_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.anthropic import Anthropic
-from deepeval.tracing import trace
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -265,7 +265,7 @@ def test_anthropic_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Drop-in replace `from anthropic import Anthropic` with `from deepeval.anthropic import Anthropic` — every `messages.create(...)` call becomes an LLM span automatically. See the [Anthropic integration](/integrations/frameworks/anthropic) for the full surface.
+Drop-in replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic` — every `messages.create(...)` call becomes an LLM span automatically. See the [Anthropic integration](/integrations/frameworks/anthropic) for the full surface.
 
 </Tab>
 <Tab value="LlamaIndex">
@@ -276,10 +276,10 @@ import pytest
 from llama_index.llms.openai import OpenAI
 from llama_index.core.agent import FunctionAgent
 import llama_index.core.instrumentation as instrument
-from deepeval import assert_test
-from deepeval.integrations.llama_index import instrument_llama_index
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -300,7 +300,7 @@ def test_llamaindex_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Register `deepeval`'s event handler against LlamaIndex's instrumentation dispatcher. See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the full surface.
+Register `bencheval`'s event handler against LlamaIndex's instrumentation dispatcher. See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the full surface.
 
 </Tab>
 <Tab value="OpenAI Agents">
@@ -308,16 +308,16 @@ Register `deepeval`'s event handler against LlamaIndex's instrumentation dispatc
 ```python title="test_openai_agents_app.py" showLineNumbers
 import pytest
 from agents import Runner, add_trace_processor
-from deepeval import assert_test
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
 
 # 2. Instrument your agent
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 agent = Agent(
     name="math_agent",
@@ -331,7 +331,7 @@ def test_openai_agents_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Register `DeepEvalTracingProcessor` once, then build your agent with `deepeval`'s `Agent` shim. See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
+Register `BenchEvalTracingProcessor` once, then build your agent with `bencheval`'s `Agent` shim. See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
 
 </Tab>
 <Tab value="Google ADK">
@@ -342,10 +342,10 @@ import pytest
 from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
-from deepeval import assert_test
-from deepeval.integrations.google_adk import instrument_google_adk
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -354,10 +354,10 @@ dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decim
 instrument_google_adk()
 
 agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Answer math questions concisely.")
-runner = InMemoryRunner(agent=agent, app_name="deepeval-google-adk")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-google-adk")
 
 async def run_agent(prompt: str) -> str:
-    session = await runner.session_service.create_session(app_name="deepeval-google-adk", user_id="demo-user")
+    session = await runner.session_service.create_session(app_name="bencheval-google-adk", user_id="demo-user")
     message = types.Content(role="user", parts=[types.Part(text=prompt)])
     async for event in runner.run_async(user_id="demo-user", session_id=session.id, new_message=message):
         if event.is_final_response() and event.content:
@@ -379,10 +379,10 @@ Call `instrument_google_adk()` once before building your `LlmAgent`. See the [Go
 ```python title="test_crewai_app.py" showLineNumbers
 import pytest
 from crewai import Task
-from deepeval import assert_test
-from deepeval.integrations.crewai import instrument_crewai, Crew, Agent
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 # 1. Load your dataset of goldens
 dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
@@ -409,7 +409,7 @@ def test_crewai_app(golden: Golden):
     assert_test(golden=golden, metrics=[TaskCompletionMetric()])
 ```
 
-Call `instrument_crewai()` once, then build your crew with `deepeval`'s `Crew` and `Agent` shims. See the [CrewAI integration](/integrations/frameworks/crewai) for the full surface.
+Call `instrument_crewai()` once, then build your crew with `bencheval`'s `Crew` and `Agent` shims. See the [CrewAI integration](/integrations/frameworks/crewai) for the full surface.
 
 </Tab>
 </Tabs>
@@ -418,17 +418,17 @@ Call `instrument_crewai()` once, then build your crew with `deepeval`'s `Crew` a
 
 <Case id="typescript">
 
-Every tab below uses the same matcher: the golden is the subject, and `task` produces the trace judged against it. Importing `deepeval/vitest` registers `toPass()`, and `npx deepeval test run` injects it for you.
+Every tab below uses the same matcher: the golden is the subject, and `task` produces the trace judged against it. Importing `bencheval/vitest` registers `toPass()`, and `npx bencheval test run` injects it for you.
 
 <Tabs items={["Manual Instrumentation", "LangChain", "Mastra", "LangGraph", "OpenAI", "OpenAI Agents", "Vercel AI SDK"]}>
 <Tab value="Manual Instrumentation">
 
 ```typescript title="llm-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { observe, updateCurrentTrace } from "deepeval/tracing";
-import "deepeval/vitest";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({
@@ -464,10 +464,10 @@ Wrap your agent's top-level function with `observe` and set the trace-level test
 ```typescript title="langchain-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
 import { createAgent } from "langchain";
-import { DeepEvalCallbackHandler } from "deepeval/integrations/langchain";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({
@@ -481,7 +481,7 @@ const agent = createAgent({
   systemPrompt: "Answer math questions concisely.",
 });
 
-const handler = new DeepEvalCallbackHandler({});
+const handler = new BenchEvalCallbackHandler({});
 
 const ask = (prompt: string) =>
   agent.invoke(
@@ -500,7 +500,7 @@ it.each(dataset.goldens as Golden[])(
 );
 ```
 
-Pass `deepeval`'s `DeepEvalCallbackHandler` to your agent's `invoke` method. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+Pass `bencheval`'s `BenchEvalCallbackHandler` to your agent's `invoke` method. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
 
 </Tab>
 <Tab value="Mastra">
@@ -509,10 +509,10 @@ Pass `deepeval`'s `DeepEvalCallbackHandler` to your agent's `invoke` method. See
 import { it, expect } from "vitest";
 import { Observability } from "@mastra/observability";
 import { Mastra } from "@mastra/core/mastra";
-import { DeepEvalExporter } from "deepeval/integrations/mastra";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { BenchEvalExporter } from "bencheval/integrations/mastra";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({
@@ -524,9 +524,9 @@ const mastra = new Mastra({
   agents: { mathAgent },
   observability: new Observability({
     configs: {
-      deepeval: {
+      bencheval: {
         serviceName: "math-app",
-        exporters: [new DeepEvalExporter()],
+        exporters: [new BenchEvalExporter()],
       },
     },
   }),
@@ -553,10 +553,10 @@ it.each(dataset.goldens as Golden[])(
 ```typescript title="langgraph-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
 import { StateGraph, MessagesAnnotation, START, END } from "@langchain/langgraph";
-import { DeepEvalCallbackHandler } from "deepeval/integrations/langchain";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({
@@ -570,7 +570,7 @@ const graph = new StateGraph(MessagesAnnotation)
   .addEdge("chatbot", END)
   .compile();
 
-const handler = new DeepEvalCallbackHandler({});
+const handler = new BenchEvalCallbackHandler({});
 
 const ask = (prompt: string) =>
   graph.invoke(
@@ -589,7 +589,7 @@ it.each(dataset.goldens as Golden[])(
 );
 ```
 
-The same `DeepEvalCallbackHandler` covers LangGraph, since LangGraph runs on LangChain's callback system. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+The same `BenchEvalCallbackHandler` covers LangGraph, since LangGraph runs on LangChain's callback system. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
 
 </Tab>
 <Tab value="OpenAI">
@@ -597,10 +597,10 @@ The same `DeepEvalCallbackHandler` covers LangGraph, since LangGraph runs on Lan
 ```typescript title="openai-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
 import { OpenAI } from "openai";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { instrumentOpenAI } from "deepeval/openai";
-import "deepeval/vitest";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { instrumentOpenAI } from "bencheval/openai";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({
@@ -636,10 +636,10 @@ it.each(dataset.goldens as Golden[])(
 ```typescript title="openai-agents-app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
 import { Agent, run, addTraceProcessor } from "@openai/agents";
-import { DeepEvalTracingProcessor } from "deepeval/integrations/openai-agents";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({
@@ -647,7 +647,7 @@ const dataset = new EvaluationDataset({
 });
 
 // 2. Instrument your agent
-addTraceProcessor(new DeepEvalTracingProcessor());
+addTraceProcessor(new BenchEvalTracingProcessor());
 
 const agent = new Agent({
   name: "mathAgent",
@@ -676,10 +676,10 @@ import { it, expect } from "vitest";
 import { generateText } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { OpenTelemetry } from "@ai-sdk/otel";
-import { configureAiSdkTracing } from "deepeval/integrations/ai-sdk";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { configureAiSdkTracing } from "bencheval/integrations/ai-sdk";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 
 // 1. Load your dataset of goldens
 const dataset = new EvaluationDataset({

@@ -5,19 +5,19 @@ from typing import Optional
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.test_case import AudioChunk
-from deepeval.simulator import ConversationSimulator
-from deepeval.simulator.conversation_simulator import (
+from bencheval.dataset import ConversationalGolden
+from bencheval.test_case import AudioChunk
+from bencheval.simulator import ConversationSimulator
+from bencheval.simulator.conversation_simulator import (
     _VoiceSession,
     _continued_agent_turn,
 )
-from deepeval.test_case import Turn
-from deepeval.voice.duplex import _pcm_to_audio
-from deepeval.voice import CallbackVoiceConnector, LiveKitConnector, VoiceConfig
-from deepeval.voice.connectors.transports.base import iter_downlink
-from deepeval.voice.connectors.types import AgentEvent, ConnectorTurn
-from deepeval.voice.recording import CallRecorder, RecordingConnector
+from bencheval.test_case import Turn
+from bencheval.voice.duplex import _pcm_to_audio
+from bencheval.voice import CallbackVoiceConnector, LiveKitConnector, VoiceConfig
+from bencheval.voice.connectors.transports.base import iter_downlink
+from bencheval.voice.connectors.types import AgentEvent, ConnectorTurn
+from bencheval.voice.recording import CallRecorder, RecordingConnector
 from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 from tests.test_core.test_voice.helpers import (
     RATE,

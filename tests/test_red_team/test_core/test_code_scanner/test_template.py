@@ -1,8 +1,8 @@
-from deepeval.red_team.code_scanner import (
+from bencheval.red_team.code_scanner import (
     DEFAULT_CODE_SCAN_VULNERABILITIES,
     CodeScanTemplate,
 )
-from deepeval.red_team.vulnerabilities import SSRF, BaseVulnerability
+from bencheval.red_team.vulnerabilities import SSRF, BaseVulnerability
 
 
 def _catalog(prompt: str) -> str:

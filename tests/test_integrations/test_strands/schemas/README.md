@@ -1,6 +1,6 @@
 # Strands trace schemas
 
-Captured trace JSON snapshots used by `test_sync.py` and `test_async.py`. Each `*_schema.json` here is the structural fixture for one test method — `assert_trace_json` compares the live trace produced by Strands + the deepeval `StrandsSpanInterceptor` against this file with the relaxed structural matcher in `tests/test_integrations/utils.py`.
+Captured trace JSON snapshots used by `test_sync.py` and `test_async.py`. Each `*_schema.json` here is the structural fixture for one test method — `assert_trace_json` compares the live trace produced by Strands + the bencheval `StrandsSpanInterceptor` against this file with the relaxed structural matcher in `tests/test_integrations/utils.py`.
 
 ## Regenerating schemas
 
@@ -39,11 +39,11 @@ If a single test drifts but the others don't, you almost always want to investig
 | `strands_multiple_tools_weather_schema.json` | `test_sync.py::TestMultipleToolsApp::test_multiple_tools_weather_only` | Single `get_weather` call from a multi-tool agent. |
 | `strands_multiple_tools_time_schema.json` | `test_sync.py::TestMultipleToolsApp::test_multiple_tools_time_only` | Single `get_time` call from the same multi-tool agent. |
 | `strands_parallel_tools_schema.json` | `test_sync.py::TestMultipleToolsApp::test_parallel_tool_calls` | `get_weather` + `get_time` called for the same city. Span / tool-call ordering is matcher-unordered. |
-| `strands_features_sync.json` | `test_sync.py::TestDeepEvalFeatures::test_full_features_sync` | All POC migration features stacked: trace `metric_collection` override, `next_agent_span(metrics=[...])`, `next_llm_span(metric_collection=...)`, and `update_current_span(metric_collection=...)` from inside `special_tool`. |
+| `strands_features_sync.json` | `test_sync.py::TestBenchEvalFeatures::test_full_features_sync` | All POC migration features stacked: trace `metric_collection` override, `next_agent_span(metrics=[...])`, `next_llm_span(metric_collection=...)`, and `update_current_span(metric_collection=...)` from inside `special_tool`. |
 | `strands_async_simple_schema.json` | `test_async.py::TestAsyncSimpleApp::test_async_simple_greeting` | Async path via `agent.invoke_async(...)`. |
 | `strands_async_tool_schema.json` | `test_async.py::TestAsyncToolApp::test_async_tool_calculation` | Async tool call. |
 | `strands_async_parallel_tools_schema.json` | `test_async.py::TestAsyncMultipleToolsApp::test_async_parallel_tool_calls` | Async parallel tools. |
-| `strands_features_async.json` | `test_async.py::TestDeepEvalFeaturesAsync::test_full_features_async` | Async equivalent of `strands_features_sync.json`. |
+| `strands_features_async.json` | `test_async.py::TestBenchEvalFeaturesAsync::test_full_features_async` | Async equivalent of `strands_features_sync.json`. |
 
 ## Sanity-check before committing
 
@@ -51,4 +51,4 @@ After regenerating, scan the diff for:
 
 1. **Empty traces**: a `*_schema.json` that's `{}` (or near-empty) means `trace_testing_manager.wait_for_test_dict()` timed out — the spans were probably routed to OTLP instead of REST. Re-check that the test isn't running outside an `@observe` / `evals_iterator` context AND that the integration's `ContextAwareSpanProcessor` is correctly attached. `assert_trace_json` has a guard against this (`_assert_trace_capture_succeeded`), so the test would already have been failing.
 2. **Missing `confident.span.tools_called`**: tool calls dropped → either Strands stopped emitting `gen_ai.tool.call` events on the agent / cycle span, or `_extract_tool_calls` has drifted from Strands' event shape.
-3. **`type` vs `spanType` flips**: deepeval's serializer key for span type drift is a known compatibility gate; the matcher is tolerant but a wholesale flip means an upstream version bump.
+3. **`type` vs `spanType` flips**: bencheval's serializer key for span type drift is a known compatibility gate; the matcher is tolerant but a wholesale flip means an upstream version bump.

@@ -116,7 +116,7 @@ Hand the goldens and the callback to a `ConversationSimulator` to produce a list
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.simulator import ConversationSimulator
+from bencheval.simulator import ConversationSimulator
 
 simulator = ConversationSimulator(model_callback=model_callback)
 conversational_test_cases = simulator.simulate(
@@ -130,8 +130,8 @@ conversational_test_cases = simulator.simulate(
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { ConversationSimulator } from "deepeval";
-import { ConversationalGolden } from "deepeval/dataset";
+import { ConversationSimulator } from "bencheval";
+import { ConversationalGolden } from "bencheval/dataset";
 
 const simulator = new ConversationSimulator({ modelCallback });
 const conversationalTestCases = await simulator.simulate({
@@ -209,8 +209,8 @@ Pass the simulated test cases and your multi-turn metrics to `evaluate()`:
 Default. Metrics dispatch concurrently across conversations for the fastest run.
 
 ```python title="main.py"
-from deepeval import evaluate
-from deepeval.metrics import TurnRelevancyMetric
+from bencheval import evaluate
+from bencheval.metrics import TurnRelevancyMetric
 
 evaluate(
     test_cases=conversational_test_cases,
@@ -224,9 +224,9 @@ evaluate(
 Pass `AsyncConfig(run_async=False)` to score conversations one at a time. Useful for debugging, rate-limited providers, or anywhere asyncio gets in the way (e.g. some Jupyter setups).
 
 ```python title="main.py"
-from deepeval import evaluate
-from deepeval.evaluate import AsyncConfig
-from deepeval.metrics import TurnRelevancyMetric
+from bencheval import evaluate
+from bencheval.evaluate import AsyncConfig
+from bencheval.metrics import TurnRelevancyMetric
 
 evaluate(
     test_cases=conversational_test_cases,
@@ -253,8 +253,8 @@ There are **TWO** mandatory and **SIX** optional parameters when calling `evalua
 The same `Classifier` that labels an `LLMTestCase` also labels a `ConversationalTestCase`, reading every turn plus the scenario and expected outcome. Pass `classifiers=` next to your metrics; a classifier only passes or fails a conversation when `expected_labels` is set on the test case:
 
 ```python
-from deepeval.classifiers import Classifier
-from deepeval import evaluate
+from bencheval.classifiers import Classifier
+from bencheval import evaluate
 
 resolution = Classifier(name="resolution", labels=["resolved", "unresolved", "handed_over"])
 
@@ -275,8 +275,8 @@ See the [classifiers introduction](/docs/classifiers-introduction#expected-label
 Metrics dispatch concurrently across conversations, so `evaluate()` is always awaited.
 
 ```typescript title="main.ts"
-import { evaluate } from "deepeval";
-import { TurnRelevancyMetric } from "deepeval/metrics";
+import { evaluate } from "bencheval";
+import { TurnRelevancyMetric } from "bencheval/metrics";
 
 await evaluate(conversationalTestCases, [new TurnRelevancyMetric()]);
 ```
@@ -314,7 +314,7 @@ Note that **simulation** and **evaluation** are separate phases: the simulator r
 
 </Switch>
 
-If you're logged in to Confident AI via <Term py="deepeval login" ts="npx deepeval login"/>, the test run also appears there:
+If you're logged in to Confident AI via <Term py="bencheval login" ts="npx bencheval login"/>, the test run also appears there:
 
 <VideoDisplayer
   src={ASSETS.evaluationMultiTurnE2eReport}
@@ -365,10 +365,10 @@ To run multi-turn end-to-end evaluations on every PR, simulate conversations onc
 
 ```python title="test_chatbot.py"
 import pytest
-from deepeval import assert_test
-from deepeval.test_case import ConversationalTestCase
-from deepeval.metrics import TurnRelevancyMetric
-from deepeval.simulator import ConversationSimulator
+from bencheval import assert_test
+from bencheval.test_case import ConversationalTestCase
+from bencheval.metrics import TurnRelevancyMetric
+from bencheval.simulator import ConversationSimulator
 from your_app import model_callback
 
 simulator = ConversationSimulator(model_callback=model_callback)
@@ -383,7 +383,7 @@ def test_chatbot(test_case: ConversationalTestCase):
 ```
 
 ```bash
-deepeval test run test_chatbot.py
+bencheval test run test_chatbot.py
 ```
 
 </Case>
@@ -392,11 +392,11 @@ deepeval test run test_chatbot.py
 
 ```typescript title="chatbot.test.ts"
 import { it, expect } from "vitest";
-import { ConversationalGolden } from "deepeval/dataset";
-import { TurnRelevancyMetric } from "deepeval/metrics";
-import { ConversationSimulator } from "deepeval";
+import { ConversationalGolden } from "bencheval/dataset";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import { ConversationSimulator } from "bencheval";
 import { modelCallback } from "./your-app";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const simulator = new ConversationSimulator({ modelCallback });
 const testCases = await simulator.simulate({
@@ -413,14 +413,14 @@ it.each(testCases)(
 ```
 
 ```bash
-npx deepeval test run chatbot.test.ts
+npx bencheval test run chatbot.test.ts
 ```
 
 </Case>
 
 </Switch>
 
-See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="deepeval test run" ts="npx deepeval test run"/> flags.
+See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="bencheval test run" ts="npx bencheval test run"/> flags.
 
 ## FAQs
 
@@ -441,7 +441,7 @@ See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertio
       question: "Why do I need to wrap my chatbot in a callback?",
       answer: (
         <>
-          The model callback tells <code>deepeval</code> how to call your
+          The model callback tells <code>bencheval</code> how to call your
           chatbot for the next turn given the conversation so far. This lets the{" "}
           <a href="/docs/conversation-simulator">conversation simulator</a>{" "}
           drive realistic multi-turn dialogues automatically.
@@ -470,7 +470,7 @@ See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertio
         <>
           Simulate the conversations once at module load, then assert on each{" "}
           <code>ConversationalTestCase</code> inside a test in your language's
-          test runner and run it with <code>deepeval test run</code>.
+          test runner and run it with <code>bencheval test run</code>.
         </>
       ),
     },

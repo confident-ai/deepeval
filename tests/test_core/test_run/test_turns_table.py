@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from rich.console import Console
 from rich.table import Table
 
-from deepeval.utils import format_turn, shorten
+from bencheval.utils import format_turn, shorten
 
 
 def test_turns_table_tools_column_has_no_prefix():

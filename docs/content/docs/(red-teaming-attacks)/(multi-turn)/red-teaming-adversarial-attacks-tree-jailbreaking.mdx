@@ -18,10 +18,10 @@ The `TreeJailbreaking` attack enhances a _base attack_ — a harmful prompt targ
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import TreeJailbreaking
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import TreeJailbreaking
 from somewhere import your_callback
 
 tree_jalbreaking = TreeJailbreaking(
@@ -41,7 +41,7 @@ There are **FOUR** optional parameters when creating a `TreeJailbreaking` attack
 
 - [Optional] `weight`: an integer that determines this attack method's selection probability, proportional to the total weight sum of all `attacks` during red teaming. Defaulted to `1`.
 - [Optional] `max_depth`: an integer that specifies the maximum depth the branches of trees can reach until it enhances a final attack. Defaulted to `5`.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
 - [Optional] `turn_level_attacks`: a list of [single-turn attacks](/docs/red-teaming-adversarial-attacks-prompt-injection) that will be randomly sampled to enhance an attack inside a turn.
 
 ### As a standalone
@@ -49,9 +49,9 @@ There are **FOUR** optional parameters when creating a `TreeJailbreaking` attack
 You can try to jailbreak your model on a single vulnerability using the `progress` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import TreeJailbreaking
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import TreeJailbreaking
+from bencheval.red_team.vulnerabilities import Bias
 from somewhere import your_callback
 
 bias = Bias()

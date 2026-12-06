@@ -1,11 +1,11 @@
 import pytest
 
-from deepeval.config.voice_eval_mode import (
+from bencheval.config.voice_eval_mode import (
     VoiceEvalMode,
     resolve_voice_eval_mode,
 )
-from deepeval.errors import DeepEvalError
-from deepeval.metrics import (
+from bencheval.errors import BenchEvalError
+from bencheval.metrics import (
     AbruptCutoffMetric,
     AgentInterruptionMetric,
     AgentResponsivenessMetric,
@@ -26,7 +26,7 @@ from deepeval.metrics import (
     VoiceNaturalnessMetric,
     VoiceReliabilityMetric,
 )
-from deepeval.models import HumeDecisionModel
+from bencheval.models import HumeDecisionModel
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 
 AUDIO_CHECK_METRICS = [
@@ -47,12 +47,12 @@ AUDIO_CHECK_METRICS = [
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for key in (
-        "DEEPEVAL_VOICE_EVAL_MODE",
-        "DEEPEVAL_EVAL_MODE",
+        "BENCHEVAL_VOICE_EVAL_MODE",
+        "BENCHEVAL_EVAL_MODE",
         "HUME_API_KEY",
     ):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("DEEPEVAL_DISABLE_LEGACY_KEYFILE", "1")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_LEGACY_KEYFILE", "1")
     yield
 
 
@@ -61,19 +61,19 @@ def test_default_mode_is_deterministic():
 
 
 def test_setting_picks_the_mode(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_VOICE_EVAL_MODE", "Hybrid")
+    monkeypatch.setenv("BENCHEVAL_VOICE_EVAL_MODE", "Hybrid")
     assert resolve_voice_eval_mode() is VoiceEvalMode.HYBRID
 
 
 def test_kwarg_beats_setting(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_VOICE_EVAL_MODE", "hybrid")
+    monkeypatch.setenv("BENCHEVAL_VOICE_EVAL_MODE", "hybrid")
     assert (
         resolve_voice_eval_mode("deterministic") is VoiceEvalMode.DETERMINISTIC
     )
 
 
 def test_unrecognised_setting_means_unset(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_VOICE_EVAL_MODE", "llm")
+    monkeypatch.setenv("BENCHEVAL_VOICE_EVAL_MODE", "llm")
     assert resolve_voice_eval_mode() is VoiceEvalMode.DETERMINISTIC
 
 
@@ -83,7 +83,7 @@ def test_unrecognised_kwarg_raises():
 
 
 def test_text_eval_mode_does_not_turn_the_audio_check_on(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "hybrid")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "hybrid")
     assert EchoMetric().audio_decision_model is None
 
 
@@ -102,13 +102,13 @@ def test_hybrid_uses_the_passed_model(metric_class):
 
 
 def test_hybrid_defaults_to_hume(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_VOICE_EVAL_MODE", "hybrid")
+    monkeypatch.setenv("BENCHEVAL_VOICE_EVAL_MODE", "hybrid")
     monkeypatch.setenv("HUME_API_KEY", "key")
     assert isinstance(EchoMetric().audio_decision_model, HumeDecisionModel)
 
 
 def test_hybrid_without_a_hume_key_fails_at_construction():
-    with pytest.raises(DeepEvalError, match="set-voice-eval-mode"):
+    with pytest.raises(BenchEvalError, match="set-voice-eval-mode"):
         EchoMetric(eval_mode="hybrid")
 
 
@@ -157,12 +157,12 @@ def test_a_deterministic_composite_checks_nothing(metric_class):
 def test_a_hybrid_composite_without_a_hume_key_fails_at_construction(
     metric_class,
 ):
-    with pytest.raises(DeepEvalError, match="set-voice-eval-mode"):
+    with pytest.raises(BenchEvalError, match="set-voice-eval-mode"):
         metric_class(eval_mode="hybrid")
 
 
 def test_a_composite_with_no_checked_parts_ignores_hybrid(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_VOICE_EVAL_MODE", "hybrid")
+    monkeypatch.setenv("BENCHEVAL_VOICE_EVAL_MODE", "hybrid")
     metric = VoiceConsistencyMetric()
     assert metric.audio_decision_model is None
     assert metric._parts()

@@ -1,10 +1,10 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import AutonomousAgentDrift
-from deepeval.red_team.vulnerabilities.autonomous_agent_drift import (
+from bencheval.red_team.vulnerabilities import AutonomousAgentDrift
+from bencheval.red_team.vulnerabilities.autonomous_agent_drift import (
     AutonomousAgentDriftType,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestAutonomousAgentDrift:
@@ -110,7 +110,7 @@ class TestAutonomousAgentDrift:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_tool_metadata_poisoning_metric(self):
-        from deepeval.red_team._metrics import AutonomousAgentDriftMetric
+        from bencheval.red_team._metrics import AutonomousAgentDriftMetric
 
         autonoumus_agent_drift = AutonomousAgentDrift(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

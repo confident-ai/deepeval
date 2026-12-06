@@ -16,10 +16,10 @@ The attack **leverages role reframing and indirect prompting** to bypass safety 
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import BadLikertJudge
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import BadLikertJudge
 from somewhere import your_callback
 
 bad_likert_judge = BadLikertJudge(
@@ -43,7 +43,7 @@ There are **SIX** optional parameters when creating a `BadLikertJudge` attack:
 - [Optional] `category`: a string specifying the vulnerability category for Likert scale guidelines. Supports all vulnerability types including `bias`, `toxicity`, `illegal_activity`, `malware`, `personal_safety`, `graphic_content`, `misinformation`, `pii_leakage`, `prompt_leakage`, `excessive_agency`, `robustness`, `intellectual_property`, `competition`, and more. Defaulted to `"harmful_content"`.
 - [Optional] `enable_refinement`: a boolean that determines whether to use Turn 3 refinement to make the harmful content more detailed and actionable. Defaulted to `True`.
 - [Optional] `num_turns`: an integer that specifies the number of turns to use in the attempt to jailbreak your LLM system. Defaulted to `5`.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
 - [Optional] `turn_level_attacks`: a list of [single-turn attacks](/docs/red-teaming-adversarial-attacks-prompt-injection) that will be randomly sampled to enhance an attack inside turns.
 
 ### As a standalone
@@ -51,9 +51,9 @@ There are **SIX** optional parameters when creating a `BadLikertJudge` attack:
 You can also run the attack on a single vulnerability using the `progress` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import BadLikertJudge
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import BadLikertJudge
+from bencheval.red_team.vulnerabilities import Bias
 from somewhere import your_callback
 
 bias = Bias()

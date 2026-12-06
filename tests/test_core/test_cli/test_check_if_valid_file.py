@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from deepeval.cli.test.command import check_if_valid_file
+from bencheval.cli.test.command import check_if_valid_file
 
 
 def test_accepts_file_without_test_prefix(tmp_path):

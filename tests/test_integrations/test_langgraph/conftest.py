@@ -6,7 +6,7 @@ Pytest configuration for LangGraph integration tests.
 - Each test case includes trace_uuid in additional_metadata for correlation.
 - Test case fields are derived from trace_dict and test markers where available.
 
-Field population sources (LLMApiTestCase schema from deepeval/test_run/api.py):
+Field population sources (LLMApiTestCase schema from bencheval/test_run/api.py):
   - name: pytest nodeid
   - input: trace_dict["input"]["messages"][0]["content"] (first human message)
   - actual_output: trace_dict["output"]["messages"][-1]["content"] (last AI message)
@@ -33,7 +33,7 @@ import logging
 from typing import Dict, Any, List, Optional
 from dateutil import parser as dateutil_parser
 
-from deepeval.test_case import ToolCall
+from bencheval.test_case import ToolCall
 
 _logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ def _upload_enabled() -> bool:
 def pytest_configure(config):
     """Set environment variables needed for upload."""
     os.environ["CONFIDENT_OPEN_BROWSER"] = "0"
-    os.environ["DEEPEVAL_RETRY_MAX_ATTEMPTS"] = "1"
+    os.environ["BENCHEVAL_RETRY_MAX_ATTEMPTS"] = "1"
 
 
 def pytest_sessionstart(session: pytest.Session):
@@ -67,12 +67,12 @@ def pytest_sessionstart(session: pytest.Session):
     if not _upload_enabled():
         return
 
-    from deepeval.confident.api import is_confident
+    from bencheval.confident.api import is_confident
 
     if not is_confident():
         return
 
-    from deepeval.test_run import global_test_run_manager
+    from bencheval.test_run import global_test_run_manager
 
     global _test_run_identifier
 
@@ -101,7 +101,7 @@ def pytest_runtest_makereport(item: pytest.Item, call):
     if not _upload_enabled():
         return
 
-    from deepeval.confident.api import is_confident
+    from bencheval.confident.api import is_confident
 
     if not is_confident():
         return
@@ -128,7 +128,7 @@ def _upload_trace_to_observatory(trace_dict: dict) -> str:
 
     Returns the trace UUID on success, None on failure.
     """
-    from deepeval.confident.api import Api, Endpoints, HttpMethods
+    from bencheval.confident.api import Api, Endpoints, HttpMethods
 
     trace_uuid = trace_dict.get("uuid", "unknown")
 
@@ -550,8 +550,8 @@ def _add_test_case_to_run(
     We set metricsData=None to signal "no metrics evaluated" (vs empty list
     meaning "metrics evaluated but found none"), and directly add the test case.
     """
-    from deepeval.test_run import global_test_run_manager
-    from deepeval.test_run.api import LLMApiTestCase
+    from bencheval.test_run import global_test_run_manager
+    from bencheval.test_run.api import LLMApiTestCase
 
     test_run = global_test_run_manager.test_run
     if test_run is None:
@@ -661,8 +661,8 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus):
 
     _logger.debug("Running teardown with pytest sessionfinish...")
 
-    from deepeval.confident.api import is_confident
-    from deepeval.test_run import global_test_run_manager
+    from bencheval.confident.api import is_confident
+    from bencheval.test_run import global_test_run_manager
 
     if not is_confident():
         return

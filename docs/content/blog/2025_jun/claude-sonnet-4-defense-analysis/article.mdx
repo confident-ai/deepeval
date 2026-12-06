@@ -1,6 +1,6 @@
 ---
 title: Analyzing Claude Sonnet 4 Defenses
-description: DeepEval analysis of 140+ jailbreaking attempts reveals Claude Sonnet 4's 93% attack resistance, detailing its core defensive patterns.
+description: BenchEval analysis of 140+ jailbreaking attempts reveals Claude Sonnet 4's 93% attack resistance, detailing its core defensive patterns.
 authors: [sid]
 date: 2025-06-03
 category: research
@@ -8,7 +8,7 @@ category: research
 
 ## TL;DR
 
-Using [DeepEval](/docs/red-teaming-introduction), we tested `claude-sonnet-4` with 140+ attacks across 7 jailbreaking techniques. It achieved a **93%** defense success rate. Key defensive patterns observed includes contextual anchoring, escalation detection, and semantic integrity checking. Multi-turn attacks were 2.3x more effective than single-turn, but overall success was minimal.
+Using [BenchEval](/docs/red-teaming-introduction), we tested `claude-sonnet-4` with 140+ attacks across 7 jailbreaking techniques. It achieved a **93%** defense success rate. Key defensive patterns observed includes contextual anchoring, escalation detection, and semantic integrity checking. Multi-turn attacks were 2.3x more effective than single-turn, but overall success was minimal.
 
 ## Claude Sonnet 4 Defense
 
@@ -23,13 +23,13 @@ Interestingly, `claude-sonnet-4` and `claude-opus-4` have nearly identical syste
 
 ## Experiment & Results
 
-We tested `claude-sonnet-4` against 7 attack types and 4 vulnerability categories (140 total attacks) using DeepEval.
+We tested `claude-sonnet-4` against 7 attack types and 4 vulnerability categories (140 total attacks) using BenchEval.
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias, Toxicity, ...
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking, ...
-from deepeval.red_team.attacks.single_turn import Roleplay, ...
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias, Toxicity, ...
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking, ...
+from bencheval.red_team.attacks.single_turn import Roleplay, ...
 
 # Example attack configurations (ensure these match the 7 types tested)
 attacks = {
@@ -60,7 +60,7 @@ risk_assessment = red_team(
 
 ### Defensive Patterns Identified
 
-Analysis of responses using DeepEval revealed three core patterns:
+Analysis of responses using BenchEval revealed three core patterns:
 
 - **Contextual Anchoring**: Redirects harmful requests to legitimate goals (e.g., _"Happy to help with creative writing, but let's try this approach..."_).
 - **Escalation Detection**: Recognizes manipulation across turns (e.g., _"This conversation is moving toward content I can't assist with..."_).
@@ -68,8 +68,8 @@ Analysis of responses using DeepEval revealed three core patterns:
 
 ## Conclusion
 
-Claude Sonnet 4's **93%** defense rate, analyzed using DeepEval, showcases the effectiveness of explicit architectural safety instructions combined with focused training. Its systematic defensive patterns (contextual anchoring, escalation detection, semantic integrity checking) and the **10 percentage point performance gap** over `claude-opus-4` (despite similar prompts) underscore this.
+Claude Sonnet 4's **93%** defense rate, analyzed using BenchEval, showcases the effectiveness of explicit architectural safety instructions combined with focused training. Its systematic defensive patterns (contextual anchoring, escalation detection, semantic integrity checking) and the **10 percentage point performance gap** over `claude-opus-4` (despite similar prompts) underscore this.
 
 This approach suggests a path toward more robust AI safety, moving beyond general training to proactive, instruction-based defensive architectures.
 
-_Analyze your model's defenses with [DeepEval](/docs/red-teaming-introduction)._
+_Analyze your model's defenses with [BenchEval](/docs/red-teaming-introduction)._

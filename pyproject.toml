@@ -1,19 +1,19 @@
 [tool.poetry]
-name = "deepeval"
+name = "bencheval"
 version = "4.3.7"
 description = "The LLM Evaluation Framework"
 authors = ["Jeffrey Ip <jeffreyip@confident-ai.com>"]
 license = "Apache-2.0"
 readme = "README.md"
-repository = "https://github.com/confident-ai/deepeval"
-documentation = "https://deepeval.com"
+repository = "https://github.com/confident-ai/bencheval"
+documentation = "https://bencheval.com"
 exclude = ["tests/*", "scripts/*", "typescript/*"]
 
 [tool.poetry.scripts]
-deepeval = 'deepeval.cli.main:app'
+bencheval = 'bencheval.cli.main:app'
 
 [tool.poetry.plugins."pytest11"]
-deepeval = "deepeval.plugins.plugin"
+bencheval = "bencheval.plugins.plugin"
 
 [tool.poetry.dependencies]
 python = ">=3.10, <4.0"

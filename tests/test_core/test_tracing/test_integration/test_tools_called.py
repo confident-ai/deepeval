@@ -1,5 +1,5 @@
 import asyncio
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 
 @observe()
@@ -20,7 +20,7 @@ def level_1():
     return "Level 1 response"
 
 
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
 
 async def test_tools_called_propogation():

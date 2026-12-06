@@ -3,14 +3,14 @@ import time
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Audio, Turn
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.types import ConnectorTurn
-from deepeval.voice.duplex import DuplexExchange
-from deepeval.voice.floor_control import FloorController
+from bencheval.dataset import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Audio, Turn
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.types import ConnectorTurn
+from bencheval.voice.duplex import DuplexExchange
+from bencheval.voice.floor_control import FloorController
 from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 from tests.test_core.test_voice.helpers import (
     RATE,

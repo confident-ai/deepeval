@@ -1,13 +1,13 @@
 """
 Eval OpenAI Agent
-Complexity: MEDIUM - Uses DeepEvalAgent for metric collection
+Complexity: MEDIUM - Uses BenchEvalAgent for metric collection
 """
 
 from agents import ModelSettings
-from deepeval.openai_agents import Agent as DeepEvalAgent
+from bencheval.openai_agents import Agent as BenchEvalAgent
 
-# Use DeepEvalAgent to test metric_collection passing
-agent = DeepEvalAgent(
+# Use BenchEvalAgent to test metric_collection passing
+agent = BenchEvalAgent(
     name="EvalAgent",
     instructions="You are a helpful assistant.",
     model="gpt-4o",

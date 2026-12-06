@@ -1,14 +1,14 @@
 import json
 
-from deepeval.classifiers import Classifier, EvidenceConfig
-from deepeval.classifiers.classifier.steps.truncate import (
+from bencheval.classifiers import Classifier, EvidenceConfig
+from bencheval.classifiers.classifier.steps.truncate import (
     SPAN_FIELD_CHAR_LIMIT,
     SPAN_LIMIT,
     TRUNCATION_MARKER,
     fit_trace,
     fit_turns,
 )
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
 from tests.test_classifiers.fakes import ReplyModel
 
 

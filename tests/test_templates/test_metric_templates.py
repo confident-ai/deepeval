@@ -2,7 +2,7 @@
 
 Prompt templates live as ``.txt`` files under feature source trees and are
 compiled by ``scripts/compile_metric_templates.py`` into BOTH the Python
-package (``deepeval/templates/<feature>/``) and the TypeScript package
+package (``bencheval/templates/<feature>/``) and the TypeScript package
 (``typescript/src/templates/<feature>/``). Those JSON files are committed build
 artifacts, so they can silently drift if someone edits a ``.txt`` without
 recompiling. These tests fail loudly when that happens.
@@ -39,7 +39,7 @@ FEATURES = tuple(sorted(_load_compiler().FEATURES))
 
 
 def _py_bundle(feature: str) -> Path:
-    return REPO_ROOT / "deepeval" / "templates" / feature / "templates.json"
+    return REPO_ROOT / "bencheval" / "templates" / feature / "templates.json"
 
 
 def _ts_bundle(feature: str) -> Path:
@@ -109,7 +109,7 @@ def test_templates_carry_no_threat_language(feature: str):
 
 @pytest.mark.parametrize("multimodal", [False, True])
 def test_geval_trace_templates_render(multimodal: bool):
-    from deepeval.templates.resolver import resolve_template
+    from bencheval.templates.resolver import resolve_template
 
     def render(method: str, **kwargs) -> str:
         return resolve_template(

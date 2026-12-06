@@ -29,11 +29,11 @@ This [full call audio](/docs/metrics-voice-introduction#full-call-audio) is requ
 The `EchoMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode) with `record_call=True`, which records the full call:
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import EchoMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import EchoMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -56,7 +56,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 A simulated caller never plays the agent's voice back, so simulated calls are expected to pass. For a real call, attach its stereo recording as the test case's `audio`:
 
 ```python
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[

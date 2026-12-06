@@ -13,7 +13,7 @@ export const setupResultSchema = z
     shape: z.enum(["component-level", "black-box"]).default("component-level"),
     changedFiles: z.array(z.string().min(1)),
     sdks: z
-      .array(z.enum(["deepeval-python", "deepeval-typescript"]))
+      .array(z.enum(["bencheval-python", "bencheval-typescript"]))
       .min(1)
       .max(2),
     levels: z.array(z.enum(["test-case", "span", "trace", "thread"])).min(1),

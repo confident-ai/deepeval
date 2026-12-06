@@ -1,20 +1,20 @@
 """Tests for CitationFaithfulnessMetric.
 
-These tests use a fake DeepEvalBaseLLM judge so they run without any API key.
+These tests use a fake BenchEvalBaseLLM judge so they run without any API key.
 They prove the metric FAILS the misattribution case (a claim cited to a passage
 that does not support it, even though another passage would) and PASSES the
 correctly-cited case.
 """
 
-from deepeval.metrics.community import CitationFaithfulnessMetric
-from deepeval.metrics.community.citation_faithfulness.schema import (
+from bencheval.metrics.community import CitationFaithfulnessMetric
+from bencheval.metrics.community.citation_faithfulness.schema import (
     CitationFaithfulnessVerdict,
 )
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase
 
 
-class FakeJudge(DeepEvalBaseLLM):
+class FakeJudge(BenchEvalBaseLLM):
     """Returns a preset verdict, capturing the prompt it was given."""
 
     def __init__(self, verdict: CitationFaithfulnessVerdict):

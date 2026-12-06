@@ -37,7 +37,7 @@ export function newProgressMultiBar(): MultiBar {
   );
 }
 
-// Palette mirrors Python's console_report (DEEPEVAL_PURPLE / DEEPEVAL_GREEN).
+// Palette mirrors Python's console_report (BENCHEVAL_PURPLE / BENCHEVAL_GREEN).
 const PURPLE = "\x1b[38;2;106;0;255m";
 const GREEN = "\x1b[38;2;25;227;160m";
 const RED = "\x1b[31m";
@@ -259,7 +259,7 @@ export function printResultsTable(
   );
 
   console.log();
-  panel([`${PURPLE}${BOLD}🚀 DeepEval Evaluation Results${RESET}`]);
+  panel([`${PURPLE}${BOLD}🚀 BenchEval Evaluation Results${RESET}`]);
 
   for (const tc of sorted) {
     const color = tc.success ? GREEN : RED;
@@ -490,7 +490,7 @@ export function exportToMarkdown(
   const sorted = [...testResults].sort(
     (a, b) => (a.index ?? Infinity) - (b.index ?? Infinity),
   );
-  const md: string[] = ["# 🚀 DeepEval Evaluation Results\n"];
+  const md: string[] = ["# 🚀 BenchEval Evaluation Results\n"];
 
   for (const tc of sorted) {
     md.push(`## ${tc.success ? "✅ PASS" : "❌ FAIL"} - ${tc.name}\n`);

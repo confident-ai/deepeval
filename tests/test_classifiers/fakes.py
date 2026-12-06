@@ -1,9 +1,9 @@
 import json
 
-from deepeval.models import DeepEvalBaseEmbeddingModel, DeepEvalBaseLLM
+from bencheval.models import BenchEvalBaseEmbeddingModel, BenchEvalBaseLLM
 
 
-class ReplyModel(DeepEvalBaseLLM):
+class ReplyModel(BenchEvalBaseLLM):
     """A judge that answers every prompt with ``reply`` and records the
     prompts it was sent. Subclasses override ``respond`` to script answers."""
 
@@ -31,7 +31,7 @@ class ReplyModel(DeepEvalBaseLLM):
         return "reply-model"
 
 
-class WordEmbedding(DeepEvalBaseEmbeddingModel):
+class WordEmbedding(BenchEvalBaseEmbeddingModel):
     VOCAB = ["refund", "money", "back", "upgrade", "plan", "slow", "reply"]
 
     def load_model(self):

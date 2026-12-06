@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 import type { ModelNamespace } from "@/models/registry";
@@ -13,7 +13,7 @@ const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
  * DeepSeek evaluation model, via the OpenAI SDK pointed at DeepSeek's
  * OpenAI-compatible endpoint.
  */
-export class DeepSeekModel extends DeepEvalOpenAICompatibleModel {
+export class DeepSeekModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "DeepSeek";
   protected apiKeyEnvVar = "DEEPSEEK_API_KEY";
   protected registryNamespace: ModelNamespace = "deepseek";

@@ -1,4 +1,4 @@
-"""Unit + integration tests for deepeval/evaluate/local_store.py."""
+"""Unit + integration tests for bencheval/evaluate/local_store.py."""
 
 import json
 import re
@@ -8,13 +8,13 @@ from typing import Optional
 
 import pytest
 
-from deepeval.evaluate.configs import DisplayConfig
-from deepeval.evaluate.local_store import (
+from bencheval.evaluate.configs import DisplayConfig
+from bencheval.evaluate.local_store import (
     resolve_target_dir,
     resolve_test_run_path,
     write_test_run,
 )
-from deepeval.test_run.test_run import (
+from bencheval.test_run.test_run import (
     TestRun as _TestRun,
     TestRunManager as _TestRunManager,
 )
@@ -56,19 +56,19 @@ class TestResolveTargetDir:
         )
 
     def test_env_var_fallback(self, tmp_path: Path, monkeypatch):
-        monkeypatch.setenv("DEEPEVAL_RESULTS_FOLDER", str(tmp_path))
+        monkeypatch.setenv("BENCHEVAL_RESULTS_FOLDER", str(tmp_path))
         assert resolve_target_dir(None) == tmp_path
 
     def test_display_config_takes_precedence_over_env(
         self, tmp_path: Path, monkeypatch
     ):
         other = tmp_path / "from-env"
-        monkeypatch.setenv("DEEPEVAL_RESULTS_FOLDER", str(other))
+        monkeypatch.setenv("BENCHEVAL_RESULTS_FOLDER", str(other))
         target = tmp_path / "from-config"
         assert resolve_target_dir(str(target)) == target
 
     def test_nothing_set_is_none(self, monkeypatch):
-        monkeypatch.delenv("DEEPEVAL_RESULTS_FOLDER", raising=False)
+        monkeypatch.delenv("BENCHEVAL_RESULTS_FOLDER", raising=False)
         assert resolve_target_dir(None) is None
         assert resolve_target_dir(None, results_subfolder="x") is None
 
@@ -205,7 +205,7 @@ class TestTestRunManagerLocalStoreIntegration:
         assert len(files) == 1
 
     def test_env_var_fallback(self, tmp_path: Path, monkeypatch):
-        monkeypatch.setenv("DEEPEVAL_RESULTS_FOLDER", str(tmp_path))
+        monkeypatch.setenv("BENCHEVAL_RESULTS_FOLDER", str(tmp_path))
         mgr = _TestRunManager()
         mgr.set_test_run(_make_test_run())
 
@@ -215,14 +215,14 @@ class TestTestRunManagerLocalStoreIntegration:
         assert len(files) == 1
 
     def test_no_config_is_noop(self, tmp_path: Path, monkeypatch):
-        monkeypatch.delenv("DEEPEVAL_RESULTS_FOLDER", raising=False)
+        monkeypatch.delenv("BENCHEVAL_RESULTS_FOLDER", raising=False)
         mgr = _TestRunManager()
         mgr.set_test_run(_make_test_run())
 
         mgr.save_test_run_locally()
 
         # No test_run_*.json files should be created anywhere under tmp_path
-        # (conftest may create a .deepeval sandbox dir, which we ignore).
+        # (conftest may create a .bencheval sandbox dir, which we ignore).
         assert list(tmp_path.rglob("test_run_*.json")) == []
 
 
@@ -289,10 +289,10 @@ class TestForLoopFlow:
 def test_classifier_only_evaluate_writes_test_run_with_classifications(
     tmp_path: Path, run_async: bool
 ):
-    from deepeval import evaluate
-    from deepeval.classifiers.base_classifier import BaseClassifier, Label
-    from deepeval.evaluate.configs import AsyncConfig, CacheConfig
-    from deepeval.test_case import LLMTestCase
+    from bencheval import evaluate
+    from bencheval.classifiers.base_classifier import BaseClassifier, Label
+    from bencheval.evaluate.configs import AsyncConfig, CacheConfig
+    from bencheval.test_case import LLMTestCase
 
     class Greeting(BaseClassifier):
         name = "Greeting"

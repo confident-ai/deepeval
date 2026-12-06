@@ -3,10 +3,10 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-import deepeval.cli.red_team.scan as scan_cli
-from deepeval.cli.main import app
-import deepeval.red_team.code_scanner.code_scanner as cs_module
-from deepeval.red_team.code_scanner import CodeFinding, CodeFindingsList
+import bencheval.cli.red_team.scan as scan_cli
+from bencheval.cli.main import app
+import bencheval.red_team.code_scanner.code_scanner as cs_module
+from bencheval.red_team.code_scanner import CodeFinding, CodeFindingsList
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ class TestScanCli:
         assert r.exit_code != 0
 
     def test_comment_flag_posts_findings(self, runner, scan_dir, monkeypatch):
-        import deepeval.red_team.code_scanner as pkg
+        import bencheval.red_team.code_scanner as pkg
 
         calls = []
         monkeypatch.setattr(

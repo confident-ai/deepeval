@@ -1,11 +1,11 @@
 """
 tests/test_integrations/test_crewai/apps/evals_app.py
-A crew designed to test DeepEval specific attributes like metric_collection
+A crew designed to test BenchEval specific attributes like metric_collection
 propagation across Traces, Crews, Agents, and Tools.
 """
 
 from crewai import Task
-from deepeval.integrations.crewai import Crew, Agent, LLM, tool
+from bencheval.integrations.crewai import Crew, Agent, LLM, tool
 
 
 @tool(metric_collection="tool_metrics_v1")

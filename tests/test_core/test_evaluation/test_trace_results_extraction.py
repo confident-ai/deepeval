@@ -1,15 +1,15 @@
 import pytest
 import time
 from importlib import import_module
-from deepeval.dataset import Golden
-from deepeval.evaluate.types import TestResult
-from deepeval.test_run import MetricData
-from deepeval.tracing.api import TraceApi, TraceSpanApiStatus
+from bencheval.dataset import Golden
+from bencheval.evaluate.types import TestResult
+from bencheval.test_run import MetricData
+from bencheval.tracing.api import TraceApi, TraceSpanApiStatus
 from tests.test_core.stubs import make_span_api_like
 from tests.test_core.helpers import ts_iso8601_utc
 
-exec_mod = import_module("deepeval.evaluate.execute")
-_agentic_mod = import_module("deepeval.evaluate.execute.agentic")
+exec_mod = import_module("bencheval.evaluate.execute")
+_agentic_mod = import_module("bencheval.evaluate.execute.agentic")
 
 
 @pytest.mark.asyncio
@@ -76,7 +76,7 @@ async def test_trace_metric_does_not_produce_additional_test_result(
 
     # execute just enough to append results
     from time import perf_counter
-    from deepeval.tracing.types import Trace, LlmSpan, TraceSpanStatus
+    from bencheval.tracing.types import Trace, LlmSpan, TraceSpanStatus
 
     now = perf_counter()
     span = LlmSpan(

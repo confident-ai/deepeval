@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/turn_relevancy/schema.py.
+// Mirrors bencheval/metrics/turn_relevancy/schema.py.
 
 export const TurnRelevancyVerdictSchema = z.object({
   verdict: z.string(),

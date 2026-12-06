@@ -4,7 +4,7 @@ sidebar_label: OpenAI
 languages: [python]
 ---
 
-In `deepeval`, you can use OpenAI to convert text into speech when running [voice simulations](/docs/conversation-simulator-voice-mode). Synthesis is what speaks the simulated user's messages to your agent, so its clarity is what your agent's own speech recognition has to work with.
+In `bencheval`, you can use OpenAI to convert text into speech when running [voice simulations](/docs/conversation-simulator-voice-mode). Synthesis is what speaks the simulated user's messages to your agent, so its clarity is what your agent's own speech recognition has to work with.
 
 :::tip
 OpenAI is the default TTS for voice simulations, so if you're happy with `gpt-4o-mini-tts` speaking in the `alloy` voice you only need an `OPENAI_API_KEY`.
@@ -12,7 +12,7 @@ OpenAI is the default TTS for voice simulations, so if you're happy with `gpt-4o
 
 ### Setting Up Your API Key
 
-DeepEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+BenchEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
 
 **Recommended (local dev):**
 
@@ -40,7 +40,7 @@ If you're working in a notebook environment (Jupyter or Colab), set your `OPENAI
 To speak with OpenAI in every voice simulation, run:
 
 ```bash
-deepeval set-tts openai --model=tts-1-hd
+bencheval set-tts openai --model=tts-1-hd
 ```
 
 `--model` is optional and defaults to OpenAI's own default model.
@@ -49,7 +49,7 @@ deepeval set-tts openai --model=tts-1-hd
 OpenAI is already the text-to-speech provider when nothing is selected, so this command matters mainly for pinning a model, or for switching back after another provider was set. Clearing the selection entirely also lands on OpenAI:
 
 ```bash
-deepeval unset-tts
+bencheval unset-tts
 ```
 
 :::
@@ -67,8 +67,8 @@ Pass an `OpenAITTSModel` to `VoiceConfig` to synthesize with a model other than 
 <Tab value="Python">
 
 ```python
-from deepeval.models import OpenAITTSModel
-from deepeval.voice import VoiceConfig
+from bencheval.models import OpenAITTSModel
+from bencheval.voice import VoiceConfig
 
 tts_model = OpenAITTSModel(
     model="gpt-4o-mini-tts",
@@ -102,15 +102,15 @@ First set your API key:
 ```bash
 # .env.local
 OPENAI_API_KEY=<your-openai-api-key>
-DEEPEVAL_TTS_MODEL=tts-1-hd
+BENCHEVAL_TTS_MODEL=tts-1-hd
 ```
 
-OpenAI is the speech provider when no `USE_*_TTS` flag is set, so `USE_OPENAI_TTS=1` is only needed to switch back after selecting another provider. `deepeval set-tts openai --model tts-1-hd` writes both for you.
+OpenAI is the speech provider when no `USE_*_TTS` flag is set, so `USE_OPENAI_TTS=1` is only needed to switch back after selecting another provider. `bencheval set-tts openai --model tts-1-hd` writes both for you.
 
-You can also pass the model name in code, which wins over `DEEPEVAL_TTS_MODEL`:
+You can also pass the model name in code, which wins over `BENCHEVAL_TTS_MODEL`:
 
 ```python
-from deepeval.voice import VoiceConfig
+from bencheval.voice import VoiceConfig
 
 voice_config = VoiceConfig(
     tts_model="tts-1-hd",

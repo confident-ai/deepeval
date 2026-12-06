@@ -5,7 +5,7 @@ import {
   MLLMImage,
   convertToMultiModalArray,
 } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import {
   initializeModel,
   generateWithSchema,
@@ -24,7 +24,7 @@ export type ImageEditingTemplateOverride =
 export interface ImageEditingMetricOptions {
   threshold?: number | null;
   flaky?: boolean;
-  model?: DeepEvalBaseLLM | string;
+  model?: BenchEvalBaseLLM | string;
   strictMode?: boolean;
   verboseMode?: boolean;
   showIndicator?: boolean;

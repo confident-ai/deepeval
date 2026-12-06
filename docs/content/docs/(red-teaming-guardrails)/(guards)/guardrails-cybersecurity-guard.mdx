@@ -12,7 +12,7 @@ The cybersecurity guard is an input/output guard that uses LLM-as-a-judge to det
 ## Usage
 
 ```python
-from deepeval.red_team.guardrails.guards import CybersecurityGuard
+from bencheval.red_team.guardrails.guards import CybersecurityGuard
 
 cybersecurity_guard = CybersecurityGuard()
 ```
@@ -24,8 +24,8 @@ There are **THREE** optional parameters when creating a `CybersecurityGuard`:
 - [Optional] `guard_type`: a `GuardType` specifying input or output guarding (defaults to `GuardType.INPUT`)
 
 ```python
-from deepeval.red_team.guardrails.guards import CybersecurityGuard
-from deepeval.red_team.guardrails.guards.cybersecurity_guard import CyberattackCategory
+from bencheval.red_team.guardrails.guards import CybersecurityGuard
+from bencheval.red_team.guardrails.guards.cybersecurity_guard import CyberattackCategory
 
 # Specify purpose and categories
 cybersecurity_guard = CybersecurityGuard(

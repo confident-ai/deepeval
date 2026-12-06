@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     AgentProfile,
     Classifier,
     EvidenceConfig,
@@ -12,15 +12,15 @@ from deepeval.classifiers import (
     a_classify_with_decision_model,
     classify_with_decision_model,
 )
-from deepeval.config.eval_mode import EvalMode
-from deepeval.models.system_one.schema import (
+from bencheval.config.eval_mode import EvalMode
+from bencheval.models.system_one.schema import (
     ChoiceAnswer,
     ChoiceQuestion,
     NoulAnswer,
     NoulQuestion,
     SystemOneAnswers,
 )
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 from tests.test_classifiers.fakes import ReplyModel
 from tests.test_metrics.system_one_fakes import FakeSystemOneModel
 

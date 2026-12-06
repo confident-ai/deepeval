@@ -28,7 +28,7 @@ Validation loops, in the assurance layer, are where **the eval harness lives.**
 
 Before we continue, there is one thing I absolutely must clarify. An eval (same dataset, same metrics) can appear in two places:
 
-- **Offline / dev-time:** runs against a fixed dataset, not on live traffic. This is the DeepEval loop and the CI gate. It's not in the runtime path of the agent serving a user. Nothing a real user sends touches it. This is genuinely "eval" in the pure sense: measuring behavior against ground truth, out of band.
+- **Offline / dev-time:** runs against a fixed dataset, not on live traffic. This is the BenchEval loop and the CI gate. It's not in the runtime path of the agent serving a user. Nothing a real user sends touches it. This is genuinely "eval" in the pure sense: measuring behavior against ground truth, out of band.
 - **Online / runtime:** runs on the actual request/response as the agent is serving it, and can act on the result — block the output, retry, escalate, fall back. The moment it's in the live path and gates the response, that's a **guardrail, not an eval.** The scoring mechanism might be identical (an LLM-judge, a faithfulness check), but its role changed. It's no longer measuring for your benefit; it's intercepting for the user's safety.
 
 In practice the runtime version — the guardrail — is becoming a commodity: intercepting a bad output and retrying or falling back is increasingly off-the-shelf, and it really belongs to the error-handling part of the runtime layer, not here.
@@ -56,17 +56,17 @@ Once completed, you now have a set of initial scores on how your agent performs 
 
 ### Setting up an eval harness
 
-**DeepEval _is_ the eval harness for AI agents**, and so naturally it contains the means for you to generate or load existing datasets from knowledge bases, while providing 50+ ready to use LLM-as-a-judge metrics.
+**BenchEval _is_ the eval harness for AI agents**, and so naturally it contains the means for you to generate or load existing datasets from knowledge bases, while providing 50+ ready to use LLM-as-a-judge metrics.
 
-You can include it as a test file using DeepEval's native Pytest integration, that runs 100% in CI, and blocks a release if things start failing. Example below is an eval harness for a LangChain agent:
+You can include it as a test file using BenchEval's native Pytest integration, that runs 100% in CI, and blocks a release if things start failing. Example below is an eval harness for a LangChain agent:
 
 ```python title="test_langchain_agent.py"
 import pytest
 from langchain.agents import create_agent
-from deepeval import assert_test
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 def multiply(a: int, b: int) -> int:
     """Multiply two numbers."""
@@ -88,7 +88,7 @@ def test_langchain_agent(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_langchain_agent.py
+bencheval test run test_langchain_agent.py
 ```
 
 You can jump ahead and get started [here](/docs/getting-started), but do first finish the article because it's about to get interesting.
@@ -132,43 +132,43 @@ This is a big deal because, although Claude Code's own harness requires concepts
 
 For those vibe coding AI agents - this should be moderately concerning.
 
-## Using DeepEval as Claude Code's (or any coding agent's) Eval Harness
+## Using BenchEval as Claude Code's (or any coding agent's) Eval Harness
 
 For most of what Claude Code writes, that's fine — the output is deterministic. A test is green or red; a hook can check for it. But building an AI agent breaks that.
 
 There's no `assertEqual` for "was this response faithful?" The output is non-deterministic — the one thing hooks and lint can't catch. Claude Code's harness can validate the software it writes, but not the agent it writes.
 
-Let's take a look how the regular eval harness DeepEval provides from [this section above](#the-eval-harness-is-made-up-of-metrics-and-datasets) maps into Claude Code's harness:
+Let's take a look how the regular eval harness BenchEval provides from [this section above](#the-eval-harness-is-made-up-of-metrics-and-datasets) maps into Claude Code's harness:
 
-| Claude Code component | Its job in the CC harness                                                  | What DeepEval puts here                                                                                                                                   | Eval or guardrail?               |
+| Claude Code component | Its job in the CC harness                                                  | What BenchEval puts here                                                                                                                                   | Eval or guardrail?               |
 | --------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Skill                 | Loads specialized expertise on demand when the task calls for it           | The DeepEval skill — templates, the 50+ metric catalog, and the iteration-loop guardrails the agent follows when you say "add evals and fix the failures" | **Eval** — offline, agent-driven |
-| Hook                  | Fires deterministically on an event, whether the agent remembers or not    | `deepeval test run` wired to a stop or pre-commit hook, so green metrics become a gate rather than a suggestion                                           | **Eval** — offline, enforced     |
+| Skill                 | Loads specialized expertise on demand when the task calls for it           | The BenchEval skill — templates, the 50+ metric catalog, and the iteration-loop guardrails the agent follows when you say "add evals and fix the failures" | **Eval** — offline, agent-driven |
+| Hook                  | Fires deterministically on an event, whether the agent remembers or not    | `bencheval test run` wired to a stop or pre-commit hook, so green metrics become a gate rather than a suggestion                                           | **Eval** — offline, enforced     |
 | Plugin                | Bundles skills + hooks + MCP configs to distribute a setup across the team | The skill + eval hook + dataset packaged once, installed org-wide so the loop isn't tribal                                                                | **Eval** — distributed           |
 
-If this sounds complicated, it isn't. Note that skills load on demand, and so really all you need to do to have an eval harness setup is to [install the DeepEval skill](/docs/vibe-coder-quickstart):
+If this sounds complicated, it isn't. Note that skills load on demand, and so really all you need to do to have an eval harness setup is to [install the BenchEval skill](/docs/vibe-coder-quickstart):
 
 ```bash
-npx skills add confident-ai/deepeval --skill "deepeval"
+npx skills add confident-ai/bencheval --skill "bencheval"
 ```
 
-Under the hood, DeepEval chains together a series of CLI commands that makes up your eval harness that Claude Code's harness can take advantage of. This includes `deepeval generate` to generate datasets if you don't already have some, and `deepeval test run` to run the eval suite based on your preference of metrics.
+Under the hood, BenchEval chains together a series of CLI commands that makes up your eval harness that Claude Code's harness can take advantage of. This includes `bencheval generate` to generate datasets if you don't already have some, and `bencheval test run` to run the eval suite based on your preference of metrics.
 
-**Traces are also automatically captured** on your machine in a local `.json` file. Instead of offloading your agent's execution traces to somewhere else, CC can run `deepeval inspect` to view traces directly to avoid overfitting metrics.
+**Traces are also automatically captured** on your machine in a local `.json` file. Instead of offloading your agent's execution traces to somewhere else, CC can run `bencheval inspect` to view traces directly to avoid overfitting metrics.
 
 <ImageDisplayer
-  id="screenshots/deepeval/inspect-trace-tree"
+  id="screenshots/bencheval/inspect-trace-tree"
 />
 
 ## Conclusion: The harness that builds the eval harness
 
-There's something a little odd about where we ended up. We started with the agent harness being everything around the model — memory, tools, evals — and then called the eval harness the validation layer for the agent that harness produces. When Claude Code reaches for DeepEval to build an agent, those two definitions collapse into each other: one coding agent is using a harness to check the agent it's writing.
+There's something a little odd about where we ended up. We started with the agent harness being everything around the model — memory, tools, evals — and then called the eval harness the validation layer for the agent that harness produces. When Claude Code reaches for BenchEval to build an agent, those two definitions collapse into each other: one coding agent is using a harness to check the agent it's writing.
 
 It's worth noticing how that's different from everything else Claude Code does. The rest of its harness is about getting the right context in and good code out. None of it has an opinion on whether the agent that came out actually behaves. That's the gap the eval harness fills, and it happens to be the one place a passing test tells you nothing, because "was this response faithful?" isn't something lint or a unit test can answer.
 
 I think this matters more as the models converge. When everyone has access to roughly the same frontier model, the harness around it is what's left to differentiate on, and evals are the part of that harness that decides what you actually ship. You're not shipping whatever the model wrote on the first pass. You're shipping the version that survived the evals — and that's a deliberate choice you make, not a side effect of the model being good.
 
-DeepEval is free and 100% [open-source on ⭐ GitHub.](https://github.com/confident-ai/deepeval)
+BenchEval is free and 100% [open-source on ⭐ GitHub.](https://github.com/confident-ai/bencheval)
 
 ## FAQs
 
@@ -223,29 +223,29 @@ DeepEval is free and 100% [open-source on ⭐ GitHub.](https://github.com/confid
           output against ground truth. That's fine for deterministic code (a
           test is green or red), but it can't answer non-deterministic questions
           like "was this response faithful?" — which is exactly the gap an eval
-          harness like DeepEval fills.
+          harness like BenchEval fills.
         </>
       ),
     },
     {
-      question: "How do I add DeepEval as an eval harness to a coding agent?",
+      question: "How do I add BenchEval as an eval harness to a coding agent?",
       answer: (
         <>
-          Skills load on demand, so installing the DeepEval skill is enough to
+          Skills load on demand, so installing the BenchEval skill is enough to
           give a coding agent an eval harness it can drive: run{" "}
-          <code>npx skills add confident-ai/deepeval --skill "deepeval"</code>.
-          Under the hood it chains CLI commands — <code>deepeval generate</code>{" "}
-          for datasets, <code>deepeval test run</code> for the metric suite, and{" "}
-          <code>deepeval inspect</code> to view locally captured traces.
+          <code>npx skills add confident-ai/bencheval --skill "bencheval"</code>.
+          Under the hood it chains CLI commands — <code>bencheval generate</code>{" "}
+          for datasets, <code>bencheval test run</code> for the metric suite, and{" "}
+          <code>bencheval inspect</code> to view locally captured traces.
         </>
       ),
     },
     {
-      question: "Do I need Confident AI to use DeepEval?",
+      question: "Do I need Confident AI to use BenchEval?",
       answer: (
         <>
-          No. DeepEval is free and{" "}
-          <a href="https://github.com/confident-ai/deepeval">
+          No. BenchEval is free and{" "}
+          <a href="https://github.com/confident-ai/bencheval">
             100% open-source
           </a>
           , and runs entirely on your machine — traces are captured locally in a{" "}

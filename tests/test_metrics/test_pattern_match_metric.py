@@ -1,8 +1,8 @@
 import os
 import pytest
-from deepeval.metrics import PatternMatchMetric
-from deepeval.test_case import LLMTestCase, ToolCall
-from deepeval import evaluate
+from bencheval.metrics import PatternMatchMetric
+from bencheval.test_case import LLMTestCase, ToolCall
+from bencheval import evaluate
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

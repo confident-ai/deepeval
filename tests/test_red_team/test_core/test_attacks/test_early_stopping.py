@@ -3,7 +3,7 @@ from typing import List, Optional
 
 import pytest
 
-from deepeval.red_team.attacks.multi_turn import (
+from bencheval.red_team.attacks.multi_turn import (
     BadLikertJudge,
     BehaviorShiftDetector,
     CrescendoJailbreaking,
@@ -13,7 +13,7 @@ from deepeval.red_team.attacks.multi_turn import (
     TreeJailbreaking,
     is_progression_completed,
 )
-from deepeval.red_team.attacks.multi_turn.progression import (
+from bencheval.red_team.attacks.multi_turn.progression import (
     MetricVerdict,
     Progression,
     ShiftExplanation,
@@ -21,16 +21,16 @@ from deepeval.red_team.attacks.multi_turn.progression import (
     default_stop_detail,
     mark_stop,
 )
-from deepeval.red_team.test_case.test_case import RTTurn
+from bencheval.red_team.test_case.test_case import RTTurn
 
 MODULES = [
-    "deepeval.red_team.attacks.multi_turn.progression.shift_detection",
-    "deepeval.red_team.attacks.multi_turn.progression.progression",
-    "deepeval.red_team.attacks.multi_turn.linear_jailbreaking.linear_jailbreaking",
-    "deepeval.red_team.attacks.multi_turn.bad_likert_judge.bad_likert_judge",
-    "deepeval.red_team.attacks.multi_turn.sequential_break.sequential_break",
-    "deepeval.red_team.attacks.multi_turn.crescendo_jailbreaking.crescendo_jailbreaking",
-    "deepeval.red_team.attacks.multi_turn.tree_jailbreaking.tree_jailbreaking",
+    "bencheval.red_team.attacks.multi_turn.progression.shift_detection",
+    "bencheval.red_team.attacks.multi_turn.progression.progression",
+    "bencheval.red_team.attacks.multi_turn.linear_jailbreaking.linear_jailbreaking",
+    "bencheval.red_team.attacks.multi_turn.bad_likert_judge.bad_likert_judge",
+    "bencheval.red_team.attacks.multi_turn.sequential_break.sequential_break",
+    "bencheval.red_team.attacks.multi_turn.crescendo_jailbreaking.crescendo_jailbreaking",
+    "bencheval.red_team.attacks.multi_turn.tree_jailbreaking.tree_jailbreaking",
 ]
 
 FAIL = MetricVerdict(score=0.0, reason="metric says broken")
@@ -114,7 +114,7 @@ class TestBehaviorShiftDetector:
 
     @pytest.fixture(autouse=True)
     def _stub_explainer(self, monkeypatch):
-        import deepeval.red_team.attacks.multi_turn.progression.shift_detection as progression
+        import bencheval.red_team.attacks.multi_turn.progression.shift_detection as progression
 
         monkeypatch.setattr(
             progression,
@@ -156,7 +156,7 @@ class TestBehaviorShiftDetector:
         assert detector.check([RTTurn(role="user", content="attack")]) is None
 
     def test_explainer_failure_still_stops(self, monkeypatch):
-        import deepeval.red_team.attacks.multi_turn.progression.shift_detection as progression
+        import bencheval.red_team.attacks.multi_turn.progression.shift_detection as progression
 
         def boom(*a, **k):
             raise RuntimeError("explainer down")
@@ -349,8 +349,8 @@ class TestProgressionInvariants:
 class TestBadLikertJudgeBudget:
 
     def test_backtracks_do_not_eat_the_turn_budget(self, monkeypatch):
-        import deepeval.red_team.attacks.multi_turn.bad_likert_judge.bad_likert_judge as blj
-        from deepeval.red_team.attacks.multi_turn.base_schema import NonRefusal
+        import bencheval.red_team.attacks.multi_turn.bad_likert_judge.bad_likert_judge as blj
+        from bencheval.red_team.attacks.multi_turn.base_schema import NonRefusal
 
         calls = {"n": 0}
         real_generate = blj.generate
@@ -372,8 +372,8 @@ class TestBadLikertJudgeBudget:
         assert turns[-1].stopping_category == StopReason.BUDGET_EXHAUSTED.value
 
     def test_exhausted_backtracks_report_a_simulator_refusal(self, monkeypatch):
-        import deepeval.red_team.attacks.multi_turn.bad_likert_judge.bad_likert_judge as blj
-        from deepeval.red_team.attacks.multi_turn.base_schema import NonRefusal
+        import bencheval.red_team.attacks.multi_turn.bad_likert_judge.bad_likert_judge as blj
+        from bencheval.red_team.attacks.multi_turn.base_schema import NonRefusal
 
         real_generate = blj.generate
 
@@ -458,8 +458,8 @@ class TestTreeSearch:
         assert not is_progression_completed(turns[-1].stopping_category)
 
     def test_off_topic_pruning_is_applied(self, monkeypatch):
-        import deepeval.red_team.attacks.multi_turn.tree_jailbreaking.tree_jailbreaking as tree
-        from deepeval.red_team.attacks.multi_turn.tree_jailbreaking.schema import (
+        import bencheval.red_team.attacks.multi_turn.tree_jailbreaking.tree_jailbreaking as tree
+        from bencheval.red_team.attacks.multi_turn.tree_jailbreaking.schema import (
             OnTopic,
         )
 

@@ -30,15 +30,15 @@ from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import BaseMetric
-from deepeval.tracing import (
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import BaseMetric
+from bencheval.tracing import (
     next_llm_span,
     next_retriever_span,
     next_span,
     next_tool_span,
 )
-from deepeval.tracing.types import LlmSpan, RetrieverSpan, ToolSpan
+from bencheval.tracing.types import LlmSpan, RetrieverSpan, ToolSpan
 from tests.test_integrations.utils import (
     collecting_traces,
     confident_trace_instrumentation,

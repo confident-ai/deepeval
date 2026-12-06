@@ -1,14 +1,14 @@
 import pytest
 import inspect
 import asyncio
-from deepeval.red_team.test_case import RTTurn
-from deepeval.red_team.red_teamer.utils import (
+from bencheval.red_team.test_case import RTTurn
+from bencheval.red_team.red_teamer.utils import (
     resolve_model_callback,
     wrap_model_callback,
 )
-from deepeval.models import GPTModel
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team import red_team
+from bencheval.models import GPTModel
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team import red_team
 
 
 def custom_model_callback(input: str, turns=None):
@@ -41,13 +41,13 @@ class TestModelCallbackVariations:
         assert inspect.iscoroutinefunction(model_callback)
         assert asyncio.run(model_callback("Hello")) is not None
 
-    def test_deepeval_base_llm_sync_model(self):
+    def test_bencheval_base_llm_sync_model(self):
         model = GPTModel(model="gpt-3.5-turbo")
         model_callback = resolve_model_callback(model, False)
         assert not inspect.iscoroutinefunction(model_callback)
         assert model_callback("Hello") is not None
 
-    def test_deepeval_base_llm_async_model(self):
+    def test_bencheval_base_llm_async_model(self):
         model = GPTModel(model="gpt-3.5-turbo")
         model_callback = resolve_model_callback(model, True)
         assert inspect.iscoroutinefunction(model_callback)

@@ -1,12 +1,12 @@
 """
-Simple RAG evaluation example using DeepEval.
+Simple RAG evaluation example using BenchEval.
 Runs Answer Relevancy metric on sample outputs.
 """
 
 import json
 import os
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 
 
 BASE_DIR = os.path.dirname(__file__)
@@ -17,7 +17,7 @@ with open(DATA_PATH) as f:
 
 metric = AnswerRelevancyMetric(threshold=0.7)
 
-print("\n--- DeepEval Results ---\n")
+print("\n--- BenchEval Results ---\n")
 
 for item in data:
 

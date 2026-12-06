@@ -17,7 +17,7 @@ import importlib
 import json
 from typing import Any, Callable
 
-from deepeval.models.llms.constants import OPENAI_MODELS_DATA
+from bencheval.models.llms.constants import OPENAI_MODELS_DATA
 
 
 DEFAULT_MODELS = ("gpt-5.4", "gpt-5.5")
@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--all-registry-models",
         action="store_true",
-        help="Probe every model listed in deepeval's OPENAI_MODELS_DATA.",
+        help="Probe every model listed in bencheval's OPENAI_MODELS_DATA.",
     )
     return parser.parse_args()
 

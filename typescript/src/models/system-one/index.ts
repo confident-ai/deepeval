@@ -1,5 +1,5 @@
 export {
-  DeepEvalBaseSystemOneModel,
+  BenchEvalBaseSystemOneModel,
   type SystemOneDecision,
 } from "@/models/system-one/base-system-one-model";
 export {

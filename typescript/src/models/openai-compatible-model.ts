@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 import {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ContentTokenLogProbs,
   type ExtraGenerationParams,
   type GenerationResult,
@@ -29,7 +29,7 @@ export interface OpenAICompatibleModelOptions extends ExtraGenerationParams {
  * `super(...)`. Everything else — client construction, generation, structured
  * output, token→cost — lives here.
  */
-export class DeepEvalOpenAICompatibleModel extends DeepEvalBaseLLM {
+export class BenchEvalOpenAICompatibleModel extends BenchEvalBaseLLM {
   protected apiKey: string;
   protected baseURL?: string;
   protected defaultHeaders?: Record<string, string>;

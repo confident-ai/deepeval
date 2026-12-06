@@ -1,5 +1,5 @@
 import nunjucks from "nunjucks";
-// Per-feature bundles, mirroring deepeval/templates/<feature>/templates.json.
+// Per-feature bundles, mirroring bencheval/templates/<feature>/templates.json.
 // scripts/compile_metric_templates.py emits these into BOTH packages.
 import metricsBundle from "@/templates/metrics/templates.json";
 import simulatorBundle from "@/templates/simulator/templates.json";
@@ -51,7 +51,7 @@ function pyRepr(v: unknown): string {
   if (Array.isArray(v)) return "[" + v.map(pyRepr).join(", ") + "]";
   if (typeof v === "object") {
     // Stands in for a Python `__repr__`: an `MLLMImage` in a list must render as
-    // the bare `[DEEPEVAL:IMAGE:id]`, not as a dict of its fields.
+    // the bare `[BENCHEVAL:IMAGE:id]`, not as a dict of its fields.
     const own = (v as { toString?: unknown }).toString;
     if (typeof own === "function" && own !== Object.prototype.toString) {
       return String(v);

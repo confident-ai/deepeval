@@ -2,10 +2,10 @@ import contextlib
 import os
 import wave
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.recording import CallRecorder
+from bencheval.dataset import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.recording import CallRecorder
 from tests.test_core.test_simulator.helpers import (
     StaticSimulatorModel,
     async_static_callback,

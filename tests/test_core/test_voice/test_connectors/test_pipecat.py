@@ -2,9 +2,9 @@
 
 import json
 
-from deepeval.voice import PipecatConnector
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.providers.pipecat import protobuf
+from bencheval.voice import PipecatConnector
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.providers.pipecat import protobuf
 
 
 def _connector(**kwargs) -> PipecatConnector:
@@ -70,7 +70,7 @@ def test_a_client_ready_message_opens_the_session():
     message = json.loads(frame.data)
     assert message["label"] == "rtvi-ai"
     assert message["type"] == "client-ready"
-    assert message["data"]["about"]["library"] == "deepeval"
+    assert message["data"]["about"]["library"] == "bencheval"
 
 
 def test_client_ready_can_be_turned_off():
@@ -130,7 +130,7 @@ def test_other_rtvi_messages_are_ignored():
 
 
 def test_pipeline_text_is_not_mistaken_for_the_agents_reply():
-    """A `transcription` frame is the pipeline's STT of deepeval's own audio."""
+    """A `transcription` frame is the pipeline's STT of bencheval's own audio."""
     connector = _connector()
 
     heard = connector._decode_inbound(_string_frame(3, "book a table"))

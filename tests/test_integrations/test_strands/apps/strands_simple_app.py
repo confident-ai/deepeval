@@ -3,7 +3,7 @@ import os
 from strands import Agent
 from strands.models.openai import OpenAIModel
 
-from deepeval.integrations.strands import instrument_strands
+from bencheval.integrations.strands import instrument_strands
 
 
 _DEFAULT_MODEL_ID = os.environ.get("STRANDS_TEST_MODEL", "gpt-4o-mini")
@@ -27,7 +27,7 @@ def init_simple_strands(
     thread_id: str = None,
     user_id: str = None,
 ):
-    """Wire the deepeval OTel pipeline and build a Strands agent.
+    """Wire the bencheval OTel pipeline and build a Strands agent.
 
     All kwargs are trace-level. Span-level configuration belongs at the
     call site via ``with next_*_span(...)`` blocks or

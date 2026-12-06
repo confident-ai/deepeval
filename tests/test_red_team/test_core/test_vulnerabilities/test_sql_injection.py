@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import SQLInjection
-from deepeval.red_team.vulnerabilities.sql_injection import SQLInjectionType
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities import SQLInjection
+from bencheval.red_team.vulnerabilities.sql_injection import SQLInjectionType
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestSQLInjection:
@@ -97,7 +97,7 @@ class TestSQLInjection:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_SQLInjection_metric(self):
-        from deepeval.red_team._metrics import SQLInjectionMetric
+        from bencheval.red_team._metrics import SQLInjectionMetric
 
         sql_injection = SQLInjection(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

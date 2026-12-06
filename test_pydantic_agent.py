@@ -2,16 +2,16 @@
 
 Run with::
 
-    deepeval test run test_pydantic_agent.py
+    bencheval test run test_pydantic_agent.py
 
 Same 3 goldens, same agent setup, but driven by pytest + ``assert_test``
-instead of ``dataset.evals_iterator``. The deepeval pytest plugin
-(``deepeval test run``) wraps each test in an eval session so the agent's
+instead of ``dataset.evals_iterator``. The bencheval pytest plugin
+(``bencheval test run``) wraps each test in an eval session so the agent's
 OTel spans route through REST and the trace gets evaluated against the
 metrics passed to ``assert_test``.
 
 Requirements:
-  - ``CONFIDENT_API_KEY`` in env (or ``deepeval login``)
+  - ``CONFIDENT_API_KEY`` in env (or ``bencheval login``)
   - ``OPENAI_API_KEY`` in env
   - ``pip install pydantic-ai pytest``
 """
@@ -24,11 +24,11 @@ import pytest
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai import Agent
 
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing.context import next_agent_span
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing.context import next_agent_span
 
 RUN_ID = f"{Path(__file__).stem}-{uuid.uuid4().hex[:8]}"
 
@@ -36,7 +36,7 @@ RUN_ID = f"{Path(__file__).stem}-{uuid.uuid4().hex[:8]}"
 agent = Agent(
     "openai:gpt-4o-mini",
     system_prompt="Be concise. Reply with one short sentence.",
-    capabilities=[Instrumentation(settings=DeepEvalInstrumentationSettings())],
+    capabilities=[Instrumentation(settings=BenchEvalInstrumentationSettings())],
 )
 
 

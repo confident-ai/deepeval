@@ -1,4 +1,4 @@
-"""deepeval's CrewAI integration on confident-trace, with an offline model."""
+"""bencheval's CrewAI integration on confident-trace, with an offline model."""
 
 import json
 import os
@@ -27,7 +27,7 @@ with patch.object(
 ):
     from crewai import Task  # noqa: E402
 
-    from deepeval.integrations.crewai import (  # noqa: E402
+    from bencheval.integrations.crewai import (  # noqa: E402
         LLM,
         Agent,
         Crew,
@@ -35,7 +35,7 @@ with patch.object(
         tool,
     )
 
-from deepeval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
+from bencheval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
 
 from tests.test_integrations.utils import walk_spans  # noqa: E402
 

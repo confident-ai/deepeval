@@ -10,14 +10,14 @@ In the previous section, we built a meeting summarization agent that:
 - Generates summaries
 - Generates action items
 
-To evaluate an LLM application like a summarization agent, we'll use single-turn [`LLMTestCase`](https://deepeval.com/docs/evaluation-test-cases)s from `deepeval`
+To evaluate an LLM application like a summarization agent, we'll use single-turn [`LLMTestCase`](https://bencheval.com/docs/evaluation-test-cases)s from `bencheval`
 
 <ImageDisplayer id="diagrams/in-house/evaluation/llm-test-case" />
 
 Our summarization agent is a single-turn LLM application. That means we supply a transcript as `input`, the agent generates a summary and a list of action items as output. In code, such unit interactions are represented by an `LLMTestCase`:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="...", # Your transcript
@@ -42,15 +42,15 @@ For evaluating a summarization agent like ours, there is one main approach we ca
 
 ### Datasets
 
-Having to maintain a database to store meeting transcripts might not be feasible and accessing them everytime may also prove to be hard. In such cases, we can use `deepeval`'s [datasets](https://deepeval.com/docs/evaluation-datasets).
+Having to maintain a database to store meeting transcripts might not be feasible and accessing them everytime may also prove to be hard. In such cases, we can use `bencheval`'s [datasets](https://bencheval.com/docs/evaluation-datasets).
 They are simply a collection of `Golden`s that can be stored in cloud and pulled anytime with just a few lines of code. They allow you to create test cases during run time by calling your LLM.
 
 <ImageDisplayer id="diagrams/in-house/datasets/goldens-to-test-cases" />
 
 <details>
-<summary><strong>Click here to learn about <code>Golden</code> in DeepEval</strong></summary>
+<summary><strong>Click here to learn about <code>Golden</code> in BenchEval</strong></summary>
 
-A dataset can only be created with a list of goldens. `Golden`s represent a more flexible alternative to test cases in the `deepeval`, and **it is the preferred way to initialize a dataset using goldens**. Unlike test cases, `Golden`s:
+A dataset can only be created with a list of goldens. `Golden`s represent a more flexible alternative to test cases in the `bencheval`, and **it is the preferred way to initialize a dataset using goldens**. Unlike test cases, `Golden`s:
 
 - Don't require an `actual_output` when created
 - Store expected results like `expected_output` and `expected_tools`
@@ -65,7 +65,7 @@ We can create a dataset that contains numerous goldens each corresponding to dif
 ```python {2,16-18}
 import os
 
-from deepeval.dataset import Golden
+from bencheval.dataset import Golden
 
 documents_path = "path/to/documents/folder"
 transcripts = []
@@ -96,7 +96,7 @@ for i, golden in enumerate(goldens):
 We can use the above created goldens to initialize a dataset and store it in cloud. Here's how you can do that:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens=goldens)
 dataset.push(alias="MeetingSummarizer Dataset")
@@ -111,8 +111,8 @@ We will now call our summarization agent on the dataset `input`s and create our 
 Here's how we can pull our dataset and create test cases:
 
 ```python {1-2,6,13-20}
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.dataset import EvaluationDataset
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.dataset import EvaluationDataset
 from meeting_summarizer import MeetingSummarizer # import your summarizer here
 
 dataset = EvaluationDataset()
@@ -147,10 +147,10 @@ A generic criteria might not prove as useful on this application. So we'll be go
 
 From the criterion that we have defined above, both of them are custom criteria that exist only for our use case. Hence, we'll be using a custom metric:
 
-- [G-Eval](https://deepeval.com/docs/metrics-llm-evals)
+- [G-Eval](https://bencheval.com/docs/metrics-llm-evals)
 
 :::note 
-`GEval` is a metric that uses _LLM-as-a-judge_ to evaluate LLM outputs based on **ANY** custom criteria. The `GEval` metric is the most versatile type of metric `deepeval` has to offer, and is capable of evaluating almost any use case.
+`GEval` is a metric that uses _LLM-as-a-judge_ to evaluate LLM outputs based on **ANY** custom criteria. The `GEval` metric is the most versatile type of metric `bencheval` has to offer, and is capable of evaluating almost any use case.
 :::
 
 ### Summary Concision
@@ -158,7 +158,7 @@ From the criterion that we have defined above, both of them are custom criteria 
 We will create a custom G-Eval metric with the above defined criteria for summaries generated to be concise. Here's how we can do that:
 
 ```python
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 
 summary_concision = GEval(
     name="Summary Concision",
@@ -174,7 +174,7 @@ summary_concision = GEval(
 We will create a custom metric to check the action items generated. Here's how we can do that:
 
 ```python
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 
 action_item_check = GEval(
     name="Action Item Accuracy",
@@ -196,7 +196,7 @@ We can now use the test cases and metrics we created to run our evaluations. Her
 Since we created separate metrics and separate test cases for our summarizer, we'll first evaluate the summary concision:
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 
 evaluate(
     test_cases=summary_test_cases, 
@@ -209,7 +209,7 @@ evaluate(
 We can run a separate evaluation for action items generated as shown below:
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 
 evaluate(
     test_cases=action_item_test_cases, 
@@ -219,16 +219,16 @@ evaluate(
 
 🎉🥳 Congratulations! You've successfully learnt how to evaluate an LLM application. In this example we've successfully learnt how to:
 
-- Create test cases for our summarization agent and evaluate it using `deepeval`
+- Create test cases for our summarization agent and evaluate it using `bencheval`
 - Create datasets to store your inputs and use them anytime to generate test cases on-the-fly during run time
 
-You can also run `deepeval view` to open this test run on Confident AI:
+You can also run `bencheval view` to open this test run on Confident AI:
 
 <ImageDisplayer id="platform/evaluation/test-run-overview" />
 
 ### Evaluation Results
 
-**DeepEval**'s metrics provide a reason for their evaluation of a test case, which allows you to debug your LLM application easily on why certain test cases pass or fail. Below is one of the reasons from a failed test case provided by `deepeval`'s `GEval` for the above evaluations:
+**BenchEval**'s metrics provide a reason for their evaluation of a test case, which allows you to debug your LLM application easily on why certain test cases pass or fail. Below is one of the reasons from a failed test case provided by `bencheval`'s `GEval` for the above evaluations:
 
 For summary:
 
@@ -244,4 +244,4 @@ It is advised to use a good evaluation model for better results and reasons. You
 Some models like `gpt-4`, `gpt-4o`, `gpt-3.5-turbo` and `claude-3-opus` are best for summarization evaluations.
 :::
 
-In the next section, we'll see how we can improve our summarization agent using the evaluation results from `deepeval`
+In the next section, we'll see how we can improve our summarization agent using the evaluation results from `bencheval`

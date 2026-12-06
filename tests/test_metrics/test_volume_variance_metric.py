@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import VolumeVarianceMetric
+from bencheval.metrics import VolumeVarianceMetric
 from tests.test_metrics.helpers import (
     agent_speech,
     clean_turns,

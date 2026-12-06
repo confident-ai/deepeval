@@ -7,10 +7,10 @@ languages: [python, typescript]
 
 <MetricTagsDisplayer jev={true} singleTurn={true} referenceless={true} rag={true} />
 
-The answer relevancy metric uses LLM-as-a-judge to measure the quality of your RAG pipeline's generator by evaluating how relevant the <Term py="actual_output" ts="actualOutput"/> of your LLM application is compared to the provided `input`. `deepeval`'s answer relevancy metric is a self-explaining LLM-Eval, meaning it outputs a reason for its metric score.
+The answer relevancy metric uses LLM-as-a-judge to measure the quality of your RAG pipeline's generator by evaluating how relevant the <Term py="actual_output" ts="actualOutput"/> of your LLM application is compared to the provided `input`. `bencheval`'s answer relevancy metric is a self-explaining LLM-Eval, meaning it outputs a reason for its metric score.
 
 :::tip
-Here is a detailed guide on [RAG evaluation](/guides/guides-rag-evaluation), which we highly recommend as it explains everything about `deepeval`'s RAG metrics.
+Here is a detailed guide on [RAG evaluation](/guides/guides-rag-evaluation), which we highly recommend as it explains everything about `bencheval`'s RAG metrics.
 :::
 
 ## Required Arguments
@@ -36,9 +36,9 @@ The `AnswerRelevancyMetric` can be used for [end-to-end](/docs/evaluation-end-to
 <Case id="python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.test_case import LLMTestCase
-from deepeval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
 
 metric = AnswerRelevancyMetric(
     threshold=0.7,
@@ -63,9 +63,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const metric = new AnswerRelevancyMetric({
   threshold: 0.7,
@@ -97,9 +97,9 @@ await evaluate([testCase], [metric]);
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval import evaluate
 
 metric = AnswerRelevancyMetric(
     threshold=0.7,
@@ -124,9 +124,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const metric = new AnswerRelevancyMetric({
   threshold: 0.7,
@@ -172,7 +172,7 @@ There are **SEVEN** optional parameters when creating an `AnswerRelevancyMetric`
 </Switch>
 
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
@@ -182,9 +182,9 @@ There are **SEVEN** optional parameters when creating an `AnswerRelevancyMetric`
     to `True`.
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="evaluation_template" ts="evaluationTemplate"/>: of type <Term py="AnswerRelevancyTemplate" ts="AnswerRelevancyTemplateOverride"/>, which allows you to [override the default prompts](#customize-your-template) used to compute the `AnswerRelevancyMetric` score. Defaulted to `deepeval`'s default prompts.
+- [Optional] <Term py="evaluation_template" ts="evaluationTemplate"/>: of type <Term py="AnswerRelevancyTemplate" ts="AnswerRelevancyTemplateOverride"/>, which allows you to [override the default prompts](#customize-your-template) used to compute the `AnswerRelevancyMetric` score. Defaulted to `bencheval`'s default prompts.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 ### Within components
@@ -196,8 +196,8 @@ You can also run the `AnswerRelevancyMetric` within nested components for [compo
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
 ...
 
 @observe(metrics=[metric])
@@ -223,8 +223,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
 // ...
 
 const innerComponent = observe({
@@ -298,7 +298,7 @@ The `AnswerRelevancyMetric` score is calculated according to the following equat
 The `AnswerRelevancyMetric` first uses an LLM to extract all statements made in the <Term py="actual_output" ts="actualOutput"/>, before using the same LLM to classify whether each statement is relevant to the `input`.
 
 :::note
-You can set the <Term py="verbose_mode" ts="verboseMode"/> of **ANY** `deepeval` metric to <Term py="True" ts="true"/> to debug the <Term py="measure()" ts="await measure()"/> method:
+You can set the <Term py="verbose_mode" ts="verboseMode"/> of **ANY** `bencheval` metric to <Term py="True" ts="true"/> to debug the <Term py="measure()" ts="await measure()"/> method:
 
 <Switch>
 
@@ -346,13 +346,13 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
 
 ## Customize Your Template
 
-Since `deepeval`'s `AnswerRelevancyMetric` is evaluated by LLM-as-a-judge, you can likely improve your metric accuracy by [overriding `deepeval`'s default prompt templates](/docs/metrics-introduction#customize-metric-prompts). This is especially helpful if:
+Since `bencheval`'s `AnswerRelevancyMetric` is evaluated by LLM-as-a-judge, you can likely improve your metric accuracy by [overriding `bencheval`'s default prompt templates](/docs/metrics-introduction#customize-metric-prompts). This is especially helpful if:
 
 - You're using a [custom evaluation LLM](/guides/guides-using-custom-llms), especially for smaller models that have weaker instruction following capabilities.
 - You want to customize the examples used in the default prompts to better align with your expectations.
 
 :::tip
-You can learn what the default prompts look like [here on GitHub](https://github.com/confident-ai/deepeval/tree/main/deepeval/metrics/answer_relevancy/templates), and should read the [How Is It Calculated](#how-is-it-calculated) section above to understand how you can tailor it to your needs.
+You can learn what the default prompts look like [here on GitHub](https://github.com/confident-ai/bencheval/tree/main/bencheval/metrics/answer_relevancy/templates), and should read the [How Is It Calculated](#how-is-it-calculated) section above to understand how you can tailor it to your needs.
 :::
 
 Here's a quick example of how you can override the statement generation step of the `AnswerRelevancyMetric` algorithm:
@@ -362,8 +362,8 @@ Here's a quick example of how you can override the statement generation step of 
 <Case id="python">
 
 ```python
-from deepeval.metrics.answer_relevancy import AnswerRelevancyTemplate
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics.answer_relevancy import AnswerRelevancyTemplate
+from bencheval.metrics import AnswerRelevancyMetric
 
 # Define custom template
 class CustomTemplate(AnswerRelevancyTemplate):
@@ -397,7 +397,7 @@ metric.measure(...)
 <Case id="typescript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 
 // Inject custom template to metric
 const metric = new AnswerRelevancyMetric({

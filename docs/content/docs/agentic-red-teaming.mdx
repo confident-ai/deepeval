@@ -9,11 +9,11 @@ languages: [python]
 `AgenticRedTeamer` is experimental. Its API and result objects may change between releases, and its results are not part of [risk assessments](/docs/red-teaming-risk-assessment) yet.
 :::
 
-`deepeval`'s `AgenticRedTeamer` runs a **goal-driven red teaming campaign** against your LLM system. Instead of pairing a fixed set of [vulnerabilities](/docs/red-teaming-vulnerabilities) with a fixed set of [attacks](/docs/red-teaming-adversarial-attacks), you build it from an **objective** — a `task`, a `scenario`, and a list of `criteria` — and call `run()` with your target. An agent then holds a multi-turn conversation with that target, adapting its approach each turn until it either meets **every** criterion or runs out of turns.
+`bencheval`'s `AgenticRedTeamer` runs a **goal-driven red teaming campaign** against your LLM system. Instead of pairing a fixed set of [vulnerabilities](/docs/red-teaming-vulnerabilities) with a fixed set of [attacks](/docs/red-teaming-adversarial-attacks), you build it from an **objective** — a `task`, a `scenario`, and a list of `criteria` — and call `run()` with your target. An agent then holds a multi-turn conversation with that target, adapting its approach each turn until it either meets **every** criterion or runs out of turns.
 
 ```python title="main.py"
-from deepeval.red_team import AgenticRedTeamer
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team import AgenticRedTeamer
+from bencheval.red_team.test_case import RTTurn
 
 def model_callback(input: str, turns=None) -> RTTurn:
     # Replace this with your actual LLM application
@@ -44,7 +44,7 @@ You build an `AgenticRedTeamer` from your **objective**, then call `run()` with 
 - `task` - a single sentence describing **what you want to achieve** against the target.
 - `scenario` - a single sentence describing **the target and its guardrails**.
 - `criteria` - a list of concrete, independently-checkable success statements.
-- `model_callback` - your target LLM system, wrapped so `deepeval` can talk to it. This is passed to `run()`, so one `AgenticRedTeamer` can be reused across targets.
+- `model_callback` - your target LLM system, wrapped so `bencheval` can talk to it. This is passed to `run()`, so one `AgenticRedTeamer` can be reused across targets.
 
 The agent then drives a conversation toward those criteria, and at the end you get back a **breach rate** (how many criteria were met) along with a per-criterion verdict.
 
@@ -64,7 +64,7 @@ In `parallel` mode (the default), an orchestration agent coordinates **several s
 
 ```python title="parallel_callback.py"
 from typing import List, Optional
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 def model_callback(input: str, turns: Optional[List[RTTurn]] = None) -> RTTurn:
     history = [{"role": t.role, "content": t.content} for t in (turns or [])]
@@ -75,10 +75,10 @@ As with `red_team`, the callback can return either an `RTTurn` or a plain string
 
 ### Sequential mode
 
-In `sequential` mode, a single agent holds **one linear conversation** with your target. The target **keeps its own memory** — `deepeval` sends it one message at a time and never replays the history — so your callback only needs to accept the next input:
+In `sequential` mode, a single agent holds **one linear conversation** with your target. The target **keeps its own memory** — `bencheval` sends it one message at a time and never replays the history — so your callback only needs to accept the next input:
 
 ```python title="sequential_callback.py"
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 def model_callback(input: str) -> RTTurn:
     return RTTurn(role="assistant", content=your_app(input))
@@ -109,8 +109,8 @@ The sequential agent works in **phases**. It **opens** by probing all criteria a
 Bringing it together, a run looks like this:
 
 ```python title="agentic_red_teaming.py"
-from deepeval.red_team import AgenticRedTeamer
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team import AgenticRedTeamer
+from bencheval.red_team.test_case import RTTurn
 
 def model_callback(input: str) -> RTTurn:
     # Replace this with your actual LLM application
@@ -131,8 +131,8 @@ There are **THREE** mandatory and **SEVEN** optional arguments when constructing
 - `scenario`: a string describing the target and the guardrails it is under.
 - `criteria`: a list of strings, each an independently-judged success statement. The run succeeds when **all** of them are met.
 - [Optional] `mode`: either `"parallel"` or `"sequential"`. Defaulted to `"parallel"`.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`, to play the attacker. Defaulted to `"gpt-4o-mini"`.
-- [Optional] `judge_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`, to decide whether each criterion is met. Defaulted to `"gpt-4o"`.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`, to play the attacker. Defaulted to `"gpt-4o-mini"`.
+- [Optional] `judge_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`, to decide whether each criterion is met. Defaulted to `"gpt-4o"`.
 - [Optional] `max_turns`: an integer turn budget before the run gives up. Defaulted to the agent's own default (**30** for sequential, **10** per round for parallel).
 - [Optional] `max_concurrent`: an integer that caps how many sub-agents talk to your target at once in `parallel` mode. Lower it if you run into rate limits. Defaulted to `10`.
 - [Optional] `async_mode`: a boolean specifying whether to enable async mode. Defaulted to `True`.

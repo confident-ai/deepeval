@@ -7,7 +7,7 @@ languages: [python, typescript]
 
 import { ASSETS } from "@site/src/assets";
 
-Learn to evaluate model-context-protocol (MCP) based applications using `deepeval`, for both single-turn and multi-turn use cases.
+Learn to evaluate model-context-protocol (MCP) based applications using `bencheval`, for both single-turn and multi-turn use cases.
 
 ## Overview
 
@@ -21,7 +21,7 @@ MCP evaluation is different from other evaluations because you can choose to cre
 
 ## Prerequisites
 
-- Install `deepeval`, an MCP client, and whichever LLM SDK your host calls
+- Install `bencheval`, an MCP client, and whichever LLM SDK your host calls
 - Optionally, a Confident AI API key
 
 This quickstart's host talks to its server over streamable HTTP and calls Anthropic:
@@ -31,7 +31,7 @@ This quickstart's host talks to its server over streamable HTTP and calls Anthro
 <Case id="python">
 
 ```bash
-pip install -U deepeval mcp anthropic
+pip install -U bencheval mcp anthropic
 ```
 
 </Case>
@@ -39,7 +39,7 @@ pip install -U deepeval mcp anthropic
 <Case id="typescript">
 
 ```bash
-npm install --save-dev deepeval
+npm install --save-dev bencheval
 npm install @modelcontextprotocol/sdk @anthropic-ai/sdk
 ```
 
@@ -67,13 +67,13 @@ The MCP architecture is composed of three main components:
 
 <ImageDisplayer id="diagrams/in-house/agents/mcp-architecture" />
 
-`deepeval` allows you to evaluate the MCP host on various criterion like its primitive usage, argument generation and task completion.
+`bencheval` allows you to evaluate the MCP host on various criterion like its primitive usage, argument generation and task completion.
 
 ## Run Your First MCP Eval
 
-In `deepeval` MCP evaluations can be done using either single-turn or multi-turn test cases. In code, you'll have to track all MCP interactions and finally create a test case after the execution of your application.
+In `bencheval` MCP evaluations can be done using either single-turn or multi-turn test cases. In code, you'll have to track all MCP interactions and finally create a test case after the execution of your application.
 
-MCP metrics judge with an LLM, which defaults to OpenAI. You can judge with any model `deepeval` supports instead:
+MCP metrics judge with an LLM, which defaults to OpenAI. You can judge with any model `bencheval` supports instead:
 
 <include cwd>snippets/models/configure-llm-judge-tabs.mdx</include>
 
@@ -93,7 +93,7 @@ import mcp
 from contextlib import AsyncExitStack
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
-from deepeval.test_case import MCPServer
+from bencheval.test_case import MCPServer
 
 url = "https://example.com/mcp"
 
@@ -121,7 +121,7 @@ async def main():
 ```typescript title="main.ts" showLineNumbers {3,19-23}
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { MCPServer, MCPToolCall } from "deepeval/test-case";
+import { MCPServer, MCPToolCall } from "bencheval/test-case";
 
 const url = "https://example.com/mcp";
 
@@ -163,7 +163,7 @@ In your MCP application's main file, you need to track all the MCP interactions 
 <Case id="python">
 
 ```python title="main.py" showLineNumbers {1,20-24}
-from deepeval.test_case import MCPToolCall
+from bencheval.test_case import MCPToolCall
 
 available_tools = [
     {"name": tool.name, "description": tool.description, "input_schema": tool.inputSchema}
@@ -194,7 +194,7 @@ for content in response.content:
 <Case id="typescript">
 
 ```typescript title="main.ts" showLineNumbers {1,22-26}
-import { MCPToolCall } from "deepeval/test-case";
+import { MCPToolCall } from "bencheval/test-case";
 
 const availableTools = toolList.tools.map((tool) => ({
   name: tool.name,
@@ -229,7 +229,7 @@ for (const content of response.content) {
 
 </Switch>
 
-You can also track any [resources](https://www.deepeval.com/docs/evaluation-mcp#resources) or [prompts](https://www.deepeval.com/docs/evaluation-mcp#prompts) if you use them. You are now tracking all the MCP interactions during run time of your application.
+You can also track any [resources](https://www.bencheval.com/docs/evaluation-mcp#resources) or [prompts](https://www.bencheval.com/docs/evaluation-mcp#prompts) if you use them. You are now tracking all the MCP interactions during run time of your application.
 
 </Step>
 <Step>
@@ -242,7 +242,7 @@ You can now create a test case for your MCP application using the above interact
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 ...
 
 test_case = LLMTestCase(
@@ -258,7 +258,7 @@ test_case = LLMTestCase(
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 // ...
 
 const testCase = new LLMTestCase({
@@ -277,7 +277,7 @@ The test cases must be created after the execution of your application.
 
 <Only id="python">
 
-Click here to see a [full example on how to create single-turn test cases](https://github.com/confident-ai/deepeval/blob/main/examples/mcp_evaluation/mcp_eval_single_turn.py) for MCP evaluations.
+Click here to see a [full example on how to create single-turn test cases](https://github.com/confident-ai/bencheval/blob/main/examples/mcp_evaluation/mcp_eval_single_turn.py) for MCP evaluations.
 
 </Only>
 
@@ -296,7 +296,7 @@ You can now use the [`MCPUseMetric`](/docs/metrics-mcp-use) to run evals on your
 <Case id="python">
 
 ```python
-from deepeval.metrics import MCPUseMetric
+from bencheval.metrics import MCPUseMetric
 
 mcp_use_metric = MCPUseMetric()
 ```
@@ -306,7 +306,7 @@ mcp_use_metric = MCPUseMetric()
 <Case id="typescript">
 
 ```typescript
-import { MCPUseMetric } from "deepeval/metrics";
+import { MCPUseMetric } from "bencheval/metrics";
 
 const mcpUseMetric = new MCPUseMetric();
 ```
@@ -326,7 +326,7 @@ Run an evaluation on the test cases you previously created using the metrics def
 <Case id="python">
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 
 evaluate([test_case], [mcp_use_metric])
 ```
@@ -336,7 +336,7 @@ evaluate([test_case], [mcp_use_metric])
 <Case id="typescript">
 
 ```typescript
-import { evaluate } from "deepeval";
+import { evaluate } from "bencheval";
 
 await evaluate([testCase], [mcpUseMetric]);
 ```
@@ -347,7 +347,7 @@ await evaluate([testCase], [mcpUseMetric]);
 
 🎉🥳 **Congratulations!** You just ran your first single-turn MCP evaluation. Here's what happened:
 
-- When you call `evaluate()`, `deepeval` runs all your `metrics` against all <Term py="test_cases" ts="testCases"/>
+- When you call `evaluate()`, `bencheval` runs all your `metrics` against all <Term py="test_cases" ts="testCases"/>
 - All `metrics` outputs a score between `0-1`, with a `threshold` defaulted to `0.5`
 - The `MCPUseMetric` first evaluates your test case on its primitive usage to see how well your application has utilized the MCP capabilities given to it.
 - It then evaluates the argument correctness to see if the inputs generated for your primitive usage were correct and accurate for the task.
@@ -375,7 +375,7 @@ If you haven't logged in, you can still upload the test run to Confident AI from
 <Case id="python">
 
 ```bash
-deepeval view
+bencheval view
 ```
 
 </Case>
@@ -383,7 +383,7 @@ deepeval view
 <Case id="typescript">
 
 ```bash
-npx deepeval view
+npx bencheval view
 ```
 
 </Case>
@@ -415,7 +415,7 @@ During the interactive session of your application, you need to track all the MC
 <Case id="python">
 
 ```python title="main.py" {7,13}
-from deepeval.test_case import MCPToolCall, Turn
+from bencheval.test_case import MCPToolCall, Turn
 
 async def main():
     ...
@@ -437,7 +437,7 @@ async def main():
 <Case id="typescript">
 
 ```typescript title="main.ts" {9,16}
-import { MCPToolCall, Turn } from "deepeval/test-case";
+import { MCPToolCall, Turn } from "bencheval/test-case";
 
 async function main() {
   // ...
@@ -466,7 +466,7 @@ async function main() {
 
 </Switch>
 
-You can also track any [resources](https://www.deepeval.com/docs/evaluation-mcp#resources) or [prompts](https://www.deepeval.com/docs/evaluation-mcp#prompts) if you use them. You are now tracking all the MCP interactions during run time of your application.
+You can also track any [resources](https://www.bencheval.com/docs/evaluation-mcp#resources) or [prompts](https://www.bencheval.com/docs/evaluation-mcp#prompts) if you use them. You are now tracking all the MCP interactions during run time of your application.
 
 </Step>
 <Step>
@@ -479,7 +479,7 @@ You can now create a test case for your MCP application using the above `turns` 
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase
+from bencheval.test_case import ConversationalTestCase
 
 convo_test_case = ConversationalTestCase(
     turns=turns,
@@ -492,7 +492,7 @@ convo_test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript
-import { ConversationalTestCase } from "deepeval/test-case";
+import { ConversationalTestCase } from "bencheval/test-case";
 
 const convoTestCase = new ConversationalTestCase({
   turns,
@@ -508,7 +508,7 @@ The test cases must be created after the execution of the application.
 
 <Only id="python">
 
-Click here to see a [full example on how to create multi-turn test cases](https://github.com/confident-ai/deepeval/blob/main/examples/mcp_evaluation/mcp_eval_multi_turn.py) for MCP evaluations.
+Click here to see a [full example on how to create multi-turn test cases](https://github.com/confident-ai/bencheval/blob/main/examples/mcp_evaluation/mcp_eval_multi_turn.py) for MCP evaluations.
 
 </Only>
 
@@ -527,7 +527,7 @@ You can now use the [MCP metrics](/docs/metrics-multi-turn-mcp-use) to run evals
 <Case id="python">
 
 ```python
-from deepeval.metrics import MultiTurnMCPUseMetric, MCPTaskCompletionMetric
+from bencheval.metrics import MultiTurnMCPUseMetric, MCPTaskCompletionMetric
 
 mcp_use_metric = MultiTurnMCPUseMetric()
 mcp_task_completion = MCPTaskCompletionMetric()
@@ -541,7 +541,7 @@ mcp_task_completion = MCPTaskCompletionMetric()
 import {
   MCPTaskCompletionMetric,
   MultiTurnMCPUseMetric,
-} from "deepeval/metrics";
+} from "bencheval/metrics";
 
 const mcpUseMetric = new MultiTurnMCPUseMetric();
 const mcpTaskCompletion = new MCPTaskCompletionMetric();
@@ -562,7 +562,7 @@ Run an evaluation on the test cases you previously created using the metrics def
 <Case id="python">
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 
 evaluate([convo_test_case], [mcp_use_metric, mcp_task_completion])
 ```
@@ -572,7 +572,7 @@ evaluate([convo_test_case], [mcp_use_metric, mcp_task_completion])
 <Case id="typescript">
 
 ```typescript
-import { evaluate } from "deepeval";
+import { evaluate } from "bencheval";
 
 await evaluate([convoTestCase], [mcpUseMetric, mcpTaskCompletion]);
 ```
@@ -583,7 +583,7 @@ await evaluate([convoTestCase], [mcpUseMetric, mcpTaskCompletion]);
 
 🎉🥳 **Congratulations!** You just ran your first multi-turn MCP evaluation. Here's what happened:
 
-- When you call `evaluate()`, `deepeval` runs all your `metrics` against all <Term py="test_cases" ts="testCases"/>
+- When you call `evaluate()`, `bencheval` runs all your `metrics` against all <Term py="test_cases" ts="testCases"/>
 - All `metrics` outputs a score between `0-1`, with a `threshold` defaulted to `0.5`
 - You used the `MultiTurnMCPUseMetric` and `MCPTaskCompletionMetric` for testing your MCP application
 - The `MultiTurnMCPUseMetric` evaluates your application's capability on primitive usage and argument generation to get the final score.
@@ -610,7 +610,7 @@ If you haven't logged in, you can still upload the test run to Confident AI from
 <Case id="python">
 
 ```bash
-deepeval view
+bencheval view
 ```
 
 </Case>
@@ -618,7 +618,7 @@ deepeval view
 <Case id="typescript">
 
 ```bash
-npx deepeval view
+npx bencheval view
 ```
 
 </Case>

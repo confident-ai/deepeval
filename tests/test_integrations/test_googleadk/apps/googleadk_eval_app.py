@@ -24,11 +24,11 @@ from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from deepeval.integrations.google_adk import instrument_google_adk
-from deepeval.tracing import update_current_span
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.tracing import update_current_span
 
 
-_APP_NAME = "deepeval-googleadk-evals"
+_APP_NAME = "bencheval-googleadk-evals"
 
 
 def special_tool(query: str) -> dict:
@@ -67,7 +67,7 @@ def init_evals_googleadk(
     user_id: str = None,
     metric_collection: Optional[str] = None,
 ):
-    """Wire deepeval OTel pipeline + an ADK agent with one
+    """Wire bencheval OTel pipeline + an ADK agent with one
     ``update_current_span``-using tool. Trace-only kwargs."""
     instrument_google_adk(
         name=name,

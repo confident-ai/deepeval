@@ -5,7 +5,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 
-from deepeval.tracing.otel.exporter import ConfidentSpanExporter
+from bencheval.tracing.otel.exporter import ConfidentSpanExporter
 
 # Set up tracer provider
 tracer_provider = trace.get_tracer_provider()
@@ -16,7 +16,7 @@ if not isinstance(tracer_provider, TracerProvider):
 tracer_provider.add_span_processor(BatchSpanProcessor(ConfidentSpanExporter()))
 
 # Get tracer
-tracer = trace.get_tracer("deepeval_tracer")
+tracer = trace.get_tracer("bencheval_tracer")
 
 
 def llm(input: str) -> str:

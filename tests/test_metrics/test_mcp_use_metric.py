@@ -1,9 +1,9 @@
 import os
 import pytest
-from deepeval.metrics import MCPUseMetric
-from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall
-from deepeval.test_case import MCPServer
-from deepeval import evaluate
+from bencheval.metrics import MCPUseMetric
+from bencheval.test_case import LLMTestCase, MLLMImage, ToolCall
+from bencheval.test_case import MCPServer
+from bencheval import evaluate
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

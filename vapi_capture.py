@@ -22,8 +22,8 @@ import time
 
 import aiohttp
 
-from deepeval.models import OpenAITTSModel
-from deepeval.voice.connectors import audio_utils
+from bencheval.models import OpenAITTSModel
+from bencheval.voice.connectors import audio_utils
 
 API_BASE = os.getenv("VAPI_API_URL", "https://api.vapi.ai")
 SAMPLE_RATE = 24000

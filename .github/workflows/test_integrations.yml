@@ -26,7 +26,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
       PYTEST_ADDOPTS: "-vv -rA --maxfail=1 --capture=tee-sys"
 
@@ -70,7 +70,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:
@@ -115,7 +115,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:
@@ -156,7 +156,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:
@@ -194,7 +194,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:
@@ -232,7 +232,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:
@@ -270,7 +270,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:
@@ -313,7 +313,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      BENCHEVAL_TELEMETRY_OPT_OUT: "1"
       PYTHONUNBUFFERED: "1"
 
     steps:

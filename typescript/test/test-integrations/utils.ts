@@ -196,7 +196,7 @@ export function assertJsonObjectStructure(
   });
 }
 
-/** Run `fn` the way an evaluation does, so deepeval collects every trace it starts. */
+/** Run `fn` the way an evaluation does, so bencheval collects every trace it starts. */
 export async function asEvaluation<T>(fn: () => Promise<T> | T): Promise<T> {
   const endEvaluation = traceManager.beginEvaluation();
   try {

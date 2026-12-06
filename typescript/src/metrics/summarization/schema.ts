@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/summarization/schema.py.
+// Mirrors bencheval/metrics/summarization/schema.py.
 
 export const SummarizationAlignmentVerdictSchema = z.object({
   verdict: z.enum(["yes", "no", "idk"]),

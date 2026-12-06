@@ -2,7 +2,7 @@
 
 Mirrors the AgentCore ``test_async.py`` class layout: ``TestAsyncSimpleApp``,
 ``TestAsyncToolApp``, ``TestAsyncMultipleToolsApp``,
-``TestDeepEvalFeaturesAsync``. Drives the agent through
+``TestBenchEvalFeaturesAsync``. Drives the agent through
 ``runner.run_async(...)`` so the OpenInference instrumentor's
 async-path span emission is exercised.
 
@@ -16,8 +16,8 @@ import os
 
 import pytest
 
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_agent_span, next_llm_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_agent_span, next_llm_span
 
 from tests.test_integrations.test_googleadk.apps.googleadk_simple_app import (
     init_simple_googleadk,
@@ -112,8 +112,8 @@ class TestAsyncMultipleToolsApp:
         assert "3:00" in result or "JST" in result
 
 
-class TestDeepEvalFeaturesAsync:
-    """Async equivalent of ``TestDeepEvalFeatures``: span-level kwargs
+class TestBenchEvalFeaturesAsync:
+    """Async equivalent of ``TestBenchEvalFeatures``: span-level kwargs
     migrate from ``init_evals_googleadk(...)`` to per-call
     ``with next_*_span(...)`` blocks. The ``special_tool`` itself
     sets its own ``metric_collection`` via ``update_current_span(...)``

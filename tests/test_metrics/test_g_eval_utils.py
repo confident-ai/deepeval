@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.metrics import GEval
-from deepeval.metrics.g_eval import Rubric
-from deepeval.metrics.g_eval.utils import (
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.metrics import GEval
+from bencheval.metrics.g_eval import Rubric
+from bencheval.metrics.g_eval.utils import (
     CONVERSATIONAL_G_EVAL_API_PARAMS,
     G_EVAL_API_PARAMS,
     construct_geval_pull_evaluation_params,
@@ -15,13 +15,13 @@ from deepeval.metrics.g_eval.utils import (
     construct_test_case_string,
     calculate_weighted_summed_score,
 )
-from deepeval.metrics.utils import (
+from bencheval.metrics.utils import (
     check_conversational_test_case_params,
     check_llm_test_case_params,
     convert_turn_to_dict,
 )
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import (
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import (
     ConversationalTestCase,
     LLMTestCase,
     SingleTurnParams,
@@ -168,7 +168,7 @@ def test_calculate_weighted_summed_score_ignores_candidates_below_score_min():
     ) == pytest.approx(0.7)
 
 
-class _LogprobJudge(DeepEvalBaseLLM):
+class _LogprobJudge(BenchEvalBaseLLM):
     """Answers with a fixed score and the log probs of its score token."""
 
     def __init__(self, content, score_token):

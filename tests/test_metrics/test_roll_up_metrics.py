@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     AgentResponsivenessMetric,
     AudioGlitchMetric,
     AudioIntegrityMetric,
@@ -10,7 +10,7 @@ from deepeval.metrics import (
     VoiceNaturalnessMetric,
     VoiceReliabilityMetric,
 )
-from deepeval.test_case import ConversationalTestCase
+from bencheval.test_case import ConversationalTestCase
 from tests.test_metrics.helpers import (
     CLEAN_GAPS,
     STAMPS_NOTE,

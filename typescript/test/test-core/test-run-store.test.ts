@@ -11,8 +11,8 @@ import { runMetrics } from "@/evaluate/test-run";
 import { LLMTestCase, ConversationalTestCase, Turn } from "@/test-case";
 import { BaseMetric } from "@/metrics";
 import { EvaluatedCase, MetricData } from "@/evaluate/types";
-import { getIsRunningDeepEval, setIsRunningDeepEval } from "@/utils";
-import { DEEPEVAL_RESULTS_DIR } from "@/constants";
+import { getIsRunningBenchEval, setIsRunningBenchEval } from "@/utils";
+import { BENCHEVAL_RESULTS_DIR } from "@/constants";
 
 class FakeMetric extends BaseMetric {
   private readonly ok: boolean;
@@ -51,20 +51,20 @@ const llmCase = (success = true): EvaluatedCase => ({
 
 describe("test-run-store", () => {
   let dir: string;
-  const wasRunning = getIsRunningDeepEval();
+  const wasRunning = getIsRunningBenchEval();
   const savedApiKey = process.env.CONFIDENT_API_KEY;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-test-"));
-    process.env[DEEPEVAL_RESULTS_DIR] = dir;
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bencheval-test-"));
+    process.env[BENCHEVAL_RESULTS_DIR] = dir;
     // Keep unit tests hermetic — never post to the real Confident AI API.
     delete process.env.CONFIDENT_API_KEY;
     _resetWorkerCaseCount();
   });
 
   afterEach(() => {
-    delete process.env[DEEPEVAL_RESULTS_DIR];
-    setIsRunningDeepEval(wasRunning);
+    delete process.env[BENCHEVAL_RESULTS_DIR];
+    setIsRunningBenchEval(wasRunning);
     if (savedApiKey === undefined) delete process.env.CONFIDENT_API_KEY;
     else process.env.CONFIDENT_API_KEY = savedApiKey;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -94,7 +94,7 @@ describe("test-run-store", () => {
   });
 
   it("is a no-op when no results dir is configured", () => {
-    delete process.env[DEEPEVAL_RESULTS_DIR];
+    delete process.env[BENCHEVAL_RESULTS_DIR];
     persistCase(llmCase(true));
     expect(readPersistedCases(dir)).toHaveLength(0);
   });
@@ -109,7 +109,7 @@ describe("test-run-store", () => {
   });
 
   it("collector persists via toPass when running under the CLI", async () => {
-    setIsRunningDeepEval(true);
+    setIsRunningBenchEval(true);
     await runMetrics(new LLMTestCase({ input: "q", actualOutput: "a" }), [
       new FakeMetric(true),
     ]);
@@ -119,7 +119,7 @@ describe("test-run-store", () => {
   });
 
   it("collector does NOT persist when not running under the CLI", async () => {
-    setIsRunningDeepEval(false);
+    setIsRunningBenchEval(false);
     await runMetrics(new LLMTestCase({ input: "q", actualOutput: "a" }), [
       new FakeMetric(true),
     ]);

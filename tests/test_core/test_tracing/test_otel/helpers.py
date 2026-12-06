@@ -2,8 +2,8 @@
 
 from typing import List
 
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import LLMTestCase
 
 MEASURED: List[LLMTestCase] = []
 

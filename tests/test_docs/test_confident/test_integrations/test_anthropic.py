@@ -1,7 +1,7 @@
-from deepeval.anthropic import Anthropic
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import observe
+from bencheval.anthropic import Anthropic
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe
 
 client = Anthropic()
 

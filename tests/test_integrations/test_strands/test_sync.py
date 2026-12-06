@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_agent_span, next_llm_span, next_tool_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_agent_span, next_llm_span, next_tool_span
 from tests.test_integrations.utils import (
     assert_trace_json,
     generate_trace_json,
@@ -173,10 +173,10 @@ class TestMultipleToolsApp:
         assert "8:00" in result or "CET" in result
 
 
-class TestDeepEvalFeatures:
+class TestBenchEvalFeatures:
     """Span-level configuration migrates to per-call ``with next_*_span(...)``.
 
-    Mirrors ``test_agentcore.test_sync.TestDeepEvalFeatures``: stacked
+    Mirrors ``test_agentcore.test_sync.TestBenchEvalFeatures``: stacked
     ``with`` blocks stage values for the next agent / LLM / tool span
     emitted inside the wrapper. The ``special_tool`` itself uses
     ``update_current_span(...)`` from inside its body for its own

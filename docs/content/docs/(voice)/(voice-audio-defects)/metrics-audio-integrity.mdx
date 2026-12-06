@@ -33,11 +33,11 @@ With per-turn audio, stereo `audio` on the test case is also used, but only by t
 The `AudioIntegrityMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import AudioIntegrityMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import AudioIntegrityMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -59,7 +59,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **FOUR** optional parameters specific to the `AudioIntegrityMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection). It's passed to every part. The [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) and [Silent Reply](/docs/metrics-silent-reply) parts use it to tell whether the caller was talking, and with full call audio only, every part uses it to find where each agent reply ends. Defaulted to `True`.
-- [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
+- [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `BenchEvalBaseSTT`. Passed to the [Silent Reply](/docs/metrics-silent-reply) part, where a silent reply whose words are heard nearby then isn't counted. Defaulted to `None`, which skips that check.
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. Passed to the [Abrupt Cut-off](/docs/metrics-abrupt-cut-off#second-check), [Audio Dropout](/docs/metrics-audio-dropout#second-check) and [Silent Reply](/docs/metrics-silent-reply#second-check) parts, which in `"hybrid"` [double-check each problem](/docs/metrics-voice-introduction#audio-decision-model) with an audio decision model before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode, passed to the same parts. Defaulted to `HumeDecisionModel()`.
 

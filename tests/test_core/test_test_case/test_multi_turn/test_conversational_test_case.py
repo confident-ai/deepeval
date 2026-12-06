@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
-from deepeval.test_case import ConversationalTestCase, Turn
-from deepeval.test_case.api import create_api_test_case
+from bencheval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case.api import create_api_test_case
 
 
 class TestConversationalTestCaseInitialization:

@@ -3,12 +3,12 @@ instead of individual test case fields."""
 
 import pytest
 
-from deepeval.errors import MissingTestCaseParamsError
-from deepeval.metrics import GEval
-from deepeval.metrics.g_eval.schema import ReasonScore, Steps
-from deepeval.metrics.g_eval.utils import MetricPullResponse
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.errors import MissingTestCaseParamsError
+from bencheval.metrics import GEval
+from bencheval.metrics.g_eval.schema import ReasonScore, Steps
+from bencheval.metrics.g_eval.utils import MetricPullResponse
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import LLMTestCase, SingleTurnParams
 
 
 TRACE = {
@@ -28,7 +28,7 @@ TRACE = {
 }
 
 
-class RecordingJudge(DeepEvalBaseLLM):
+class RecordingJudge(BenchEvalBaseLLM):
     def __init__(self):
         self.prompts = []
         super().__init__(model="recording-judge")
@@ -116,7 +116,7 @@ def test_pull_with_params_leaves_trajectory_mode(monkeypatch):
         def send_request(self, **kwargs):
             return response.model_dump(), None
 
-    monkeypatch.setattr("deepeval.metrics.g_eval.g_eval.Api", FakeApi)
+    monkeypatch.setattr("bencheval.metrics.g_eval.g_eval.Api", FakeApi)
     metric.pull()
 
     assert metric.evaluation_params == [

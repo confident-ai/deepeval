@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/role_adherence/schema.py.
+// Mirrors bencheval/metrics/role_adherence/schema.py.
 
 export const OutOfCharacterResponseVerdictSchema = z.object({
   index: z.number().int(),

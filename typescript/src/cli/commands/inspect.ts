@@ -22,8 +22,8 @@ export function registerInspectCommand(program: Command): void {
     )
     .argument(
       "[path]",
-      "A test_run_*.json file, a deepeval.db SQLite store (optionally " +
-        "`deepeval.db#<run_id>`), or a folder containing either. " +
+      "A test_run_*.json file, a bencheval.db SQLite store (optionally " +
+        "`bencheval.db#<run_id>`), or a folder containing either. " +
         "Defaults to the latest local run.",
     )
     .option(

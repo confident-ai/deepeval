@@ -22,7 +22,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from deepeval.tracing import next_llm_span
+from bencheval.tracing import next_llm_span
 
 
 @tool

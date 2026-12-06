@@ -4,10 +4,10 @@ sidebar_label: Pipecat
 languages: [python]
 ---
 
-In `deepeval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against a Pipecat pipeline. The pipeline is yours and self-hosted, so the connector takes the URL its WebSocket transport is listening on, connects the way any other client would, plays the simulated user's audio into it, and captures the spoken reply along with how long it took to start.
+In `bencheval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against a Pipecat pipeline. The pipeline is yours and self-hosted, so the connector takes the URL its WebSocket transport is listening on, connects the way any other client would, plays the simulated user's audio into it, and captures the spoken reply along with how long it took to start.
 
 :::info
-Since `deepeval` speaks the [protobuf frames](https://docs.pipecat.ai/server/utilities/serializers/introduction) that Pipecat's WebSocket transports serialize by default, no credentials are involved, and `pipecat-ai` isn't required on the machine running the simulation.
+Since `bencheval` speaks the [protobuf frames](https://docs.pipecat.ai/server/utilities/serializers/introduction) that Pipecat's WebSocket transports serialize by default, no credentials are involved, and `pipecat-ai` isn't required on the machine running the simulation.
 :::
 
 ### In Code
@@ -15,7 +15,7 @@ Since `deepeval` speaks the [protobuf frames](https://docs.pipecat.ai/server/uti
 Start your pipeline as you normally would, then pass its URL to a `PipecatConnector`:
 
 ```python
-from deepeval.voice import PipecatConnector, VoiceConfig
+from bencheval.voice import PipecatConnector, VoiceConfig
 
 connector = PipecatConnector(url="ws://localhost:8765")
 voice_config = VoiceConfig(
@@ -49,10 +49,10 @@ rtvi = RTVIProcessor()
 pipeline = Pipeline([transport.input(), rtvi, ..., transport.output()])
 ```
 
-With RTVI in the pipeline, `deepeval` ends each turn on the signal instead of inferring it from silence, and takes your agent's own words from `bot-transcription` — so no transcription runs on turns where one arrives. Without it, turns end on silence and every turn is transcribed. Either way `VoiceConfig` resolves a [speech-to-text model](/integrations/stt/openai) for the turns that need one, so it still needs to be configured, credentials included.
+With RTVI in the pipeline, `bencheval` ends each turn on the signal instead of inferring it from silence, and takes your agent's own words from `bot-transcription` — so no transcription runs on turns where one arrives. Without it, turns end on silence and every turn is transcribed. Either way `VoiceConfig` resolves a [speech-to-text model](/integrations/stt/openai) for the turns that need one, so it still needs to be configured, credentials included.
 
 :::note
-`deepeval` doesn't take the signal on trust: it ends turns on silence until it has actually seen a `bot-stopped-speaking`, so a pipeline without RTVI is never left waiting for one.
+`bencheval` doesn't take the signal on trust: it ends turns on silence until it has actually seen a `bot-stopped-speaking`, so a pipeline without RTVI is never left waiting for one.
 :::
 
 Some pipelines hold their greeting — or their audio input — until the client announces itself. `client_ready` sends that announcement on connect, and a pipeline with no `RTVIProcessor` ignores it.

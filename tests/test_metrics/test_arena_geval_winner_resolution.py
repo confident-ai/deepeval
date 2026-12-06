@@ -11,11 +11,11 @@ import json
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.metrics import ArenaGEval
-from deepeval.metrics.arena_g_eval.utils import resolve_masked_winner
-from deepeval.models.base_model import DeepEvalBaseLLM
-from deepeval.test_case import (
+from bencheval.errors import BenchEvalError
+from bencheval.metrics import ArenaGEval
+from bencheval.metrics.arena_g_eval.utils import resolve_masked_winner
+from bencheval.models.base_model import BenchEvalBaseLLM
+from bencheval.test_case import (
     ArenaTestCase,
     Contestant,
     LLMTestCase,
@@ -40,8 +40,8 @@ def test_resolves_harmless_drift_to_the_real_name(answer):
     "answer",
     ["Tie", "Alice and Bob", "Alice is the winner", "model-alpha", "", None, 1],
 )
-def test_unresolvable_winner_raises_deepeval_error(answer):
-    with pytest.raises(DeepEvalError) as exc_info:
+def test_unresolvable_winner_raises_bencheval_error(answer):
+    with pytest.raises(BenchEvalError) as exc_info:
         resolve_masked_winner(answer, NAMES)
 
     assert repr(answer) in str(exc_info.value)
@@ -67,7 +67,7 @@ def _masked_name_of(prompt: str, actual_output: str) -> str:
     raise AssertionError("contestants not found in the judge prompt")
 
 
-class _WinnerJudge(DeepEvalBaseLLM):
+class _WinnerJudge(BenchEvalBaseLLM):
     """Picks the contestant that said WINNING_OUTPUT, then applies `mutate`
     to the masked name before answering. With `omit_winner`, the reply has
     no `winner` field at all."""
@@ -158,20 +158,20 @@ def test_measure_survives_winner_drift(mutate, as_schema, async_mode):
     [lambda name: "Tie", lambda name: f"{name} is the winner"],
     ids=["tie", "sentence"],
 )
-def test_measure_raises_deepeval_error_on_unresolvable_winner(
+def test_measure_raises_bencheval_error_on_unresolvable_winner(
     mutate, async_mode
 ):
-    with pytest.raises(DeepEvalError, match="could not resolve a winner"):
+    with pytest.raises(BenchEvalError, match="could not resolve a winner"):
         _measure(mutate, async_mode)
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_measure_raises_deepeval_error_when_winner_field_is_missing(
+def test_measure_raises_bencheval_error_when_winner_field_is_missing(
     async_mode,
 ):
     metric = _metric(lambda name: name, async_mode, omit_winner=True)
 
-    with pytest.raises(DeepEvalError, match="could not resolve a winner"):
+    with pytest.raises(BenchEvalError, match="could not resolve a winner"):
         metric.measure(_arena(), _show_indicator=False)
 
 
@@ -179,7 +179,7 @@ def test_measure_raises_deepeval_error_when_winner_field_is_missing(
 def test_unresolvable_winner_is_recorded_on_the_metric(async_mode):
     metric = _metric(lambda name: "Tie", async_mode)
 
-    with pytest.raises(DeepEvalError) as exc_info:
+    with pytest.raises(BenchEvalError) as exc_info:
         metric.measure(_arena(), _show_indicator=False)
 
     assert metric.error == str(exc_info.value)
@@ -189,7 +189,7 @@ def test_unresolvable_winner_is_recorded_on_the_metric(async_mode):
 @pytest.mark.parametrize("async_mode", [False, True])
 def test_successful_run_clears_the_error_of_a_previous_run(async_mode):
     metric = _metric(lambda name: "Tie", async_mode)
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         metric.measure(_arena(), _show_indicator=False)
 
     metric.model.mutate = lambda name: name

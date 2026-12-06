@@ -1,5 +1,5 @@
-from deepeval.tracing import observe, update_current_span
-from deepeval.test_case import ToolCall
+from bencheval.tracing import observe, update_current_span
+from bencheval.test_case import ToolCall
 
 
 @observe()
@@ -19,7 +19,7 @@ llm_app("What is weather in San Francisco?")
 ############################################
 
 from openai import OpenAI
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 
 client = OpenAI()
 

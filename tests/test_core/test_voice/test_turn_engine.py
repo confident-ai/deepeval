@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from deepeval.voice.connectors.turn_engine import collect_agent_turn
-from deepeval.voice.connectors.types import AgentEvent
+from bencheval.voice.connectors.turn_engine import collect_agent_turn
+from bencheval.voice.connectors.types import AgentEvent
 
 
 @pytest.mark.asyncio

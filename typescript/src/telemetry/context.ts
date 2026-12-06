@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/context.py`. Per-test-case and per-metric events
+// Port of `bencheval/telemetry/context.py`. Per-test-case and per-metric events
 // are folded into one event per run. A bounded run (`evaluate()`, Vitest,
 // `compare`) opens a `RunAccumulator`; bare `metric.measure()` calls have no
 // enclosing run, so they land in a process-level accumulator with its own
@@ -18,7 +18,7 @@ import {
   TurnKind,
   type EventProperties,
 } from "@/telemetry/properties";
-import { DEEPEVAL_LOCAL_STORE } from "@/constants";
+import { BENCHEVAL_LOCAL_STORE } from "@/constants";
 import {
   LOCAL_STORE_SQLITE,
   normalizeLocalStoreMode,
@@ -52,7 +52,7 @@ function resolveTurnKind(kinds: Set<TurnKind>): TurnKind | undefined {
 function localStoreState(): LocalStore | undefined {
   try {
     const mode = normalizeLocalStoreMode(
-      process.env[DEEPEVAL_LOCAL_STORE] ?? "",
+      process.env[BENCHEVAL_LOCAL_STORE] ?? "",
     );
     if (mode === undefined) return undefined;
     return mode === LOCAL_STORE_SQLITE ? LocalStore.SQLITE : LocalStore.JSON;

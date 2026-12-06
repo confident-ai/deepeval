@@ -1,10 +1,10 @@
 import asyncio
 from typing import List
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Turn
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.dataset import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Turn
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
 from tests.test_core.test_simulator.helpers import (
     StaticSimulatorModel,
     async_static_callback,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/turn_contextual_recall/schema.py.
+// Mirrors bencheval/metrics/turn_contextual_recall/schema.py.
 
 export const ContextualRecallVerdictSchema = z.object({
   verdict: z.string(),

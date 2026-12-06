@@ -1,12 +1,12 @@
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.dataset import Golden, EvaluationDataset
 
 import os
 import time
 from langgraph.prebuilt import create_react_agent
 
-import deepeval
-from deepeval.integrations.langchain import CallbackHandler
+import bencheval
+from bencheval.integrations.langchain import CallbackHandler
 
 
 def get_weather(city: str) -> str:

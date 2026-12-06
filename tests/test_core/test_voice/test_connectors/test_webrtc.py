@@ -6,11 +6,11 @@ import types
 import pytest
 from aiohttp import WSMsgType
 
-from deepeval.errors import DeepEvalError
-from deepeval.voice import WebRTCConnector
-from deepeval.voice.connectors.utils import validate_connector
-from deepeval.voice.connectors.transports import webrtc
-from deepeval.voice.connectors.transports.webrtc import (
+from bencheval.errors import BenchEvalError
+from bencheval.voice import WebRTCConnector
+from bencheval.voice.connectors.utils import validate_connector
+from bencheval.voice.connectors.transports import webrtc
+from bencheval.voice.connectors.transports.webrtc import (
     _PcmSource,
     _WebSocketSignaling,
     candidate_init,
@@ -18,7 +18,7 @@ from deepeval.voice.connectors.transports.webrtc import (
     parse_answer_sdp,
     signaling_kind,
 )
-from deepeval.voice.connectors.types import AgentEvent
+from bencheval.voice.connectors.types import AgentEvent
 from tests.test_core.test_voice.helpers import wav_audio
 
 OFFER_URL = "https://agent.example.com/offer"
@@ -207,7 +207,7 @@ def test_signaling_kind_follows_the_url_scheme():
     assert signaling_kind("https://agent.example.com/offer") == "http"
     assert signaling_kind("http://localhost:8080/offer") == "http"
     assert signaling_kind("wss://agent.example.com/signal") == "websocket"
-    with pytest.raises(DeepEvalError, match="signaling URL"):
+    with pytest.raises(BenchEvalError, match="signaling URL"):
         signaling_kind("ftp://agent.example.com")
 
 
@@ -221,7 +221,7 @@ def test_answer_sdp_is_read_raw_or_from_json():
         parse_answer_sdp(json.dumps({"answer": {"sdp": ANSWER_SDP}}))
         == ANSWER_SDP
     )
-    with pytest.raises(DeepEvalError, match="SDP answer"):
+    with pytest.raises(BenchEvalError, match="SDP answer"):
         parse_answer_sdp('{"status": "ok"}')
 
 
@@ -289,7 +289,7 @@ async def test_pending_agent_audio_is_handed_over_and_the_call_end_kept():
 
 
 def test_connector_rejects_unknown_signaling_schemes():
-    with pytest.raises(DeepEvalError, match="signaling URL"):
+    with pytest.raises(BenchEvalError, match="signaling URL"):
         WebRTCConnector("ftp://agent.example.com")
 
 
@@ -342,7 +342,7 @@ async def test_connect_fails_when_no_agent_track_arrives(fake_stack):
     connector = WebRTCConnector(OFFER_URL, connect_timeout_s=0.05)
     FakePeerConnection.connects = False
     try:
-        with pytest.raises(DeepEvalError, match="did not reach 'connected'"):
+        with pytest.raises(BenchEvalError, match="did not reach 'connected'"):
             await connector.connect()
     finally:
         FakePeerConnection.connects = True
@@ -354,7 +354,7 @@ async def test_signaling_errors_are_reported_with_the_status(fake_stack):
     fake_stack.response = FakeResponse(status=401, body="nope")
     connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
 
-    with pytest.raises(DeepEvalError, match="HTTP 401"):
+    with pytest.raises(BenchEvalError, match="HTTP 401"):
         await connector.connect()
 
     assert FakePeerConnection.instances[-1].closed
@@ -404,7 +404,7 @@ async def test_stream_uplink_paces_frames_into_the_local_track(fake_stack):
 async def test_send_text_needs_an_open_channel(fake_stack):
     FakePeerConnection.agent_frames = []
     connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
-    with pytest.raises(DeepEvalError, match="no open data channel"):
+    with pytest.raises(BenchEvalError, match="no open data channel"):
         connector.send_text("hi")
 
     await connector.connect()
@@ -488,5 +488,5 @@ def test_voice_config_redirects_a_bare_peer_connection():
 
     RTCPeerConnection.__module__ = "aiortc.rtcpeerconnection"
 
-    with pytest.raises(DeepEvalError, match="WebRTCConnector"):
+    with pytest.raises(BenchEvalError, match="WebRTCConnector"):
         validate_connector(RTCPeerConnection())

@@ -1,7 +1,7 @@
 from typing import Optional, List
 
 
-from deepeval.tracing.types import TraceSpanStatus
+from bencheval.tracing.types import TraceSpanStatus
 
 from tests.test_core.stubs import (
     ApiTestCaseLike,

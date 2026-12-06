@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 
-import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
+import { BenchEvalBaseLLM, type GenerationResult } from "@/models";
 import {
   BinaryJudgementNode,
   ConversationalBinaryJudgementNode,
@@ -28,7 +28,7 @@ import {
  * Answers prompts from canned replies picked by a substring match, so a test
  * can steer the traversal without hitting a provider.
  */
-class StubModel extends DeepEvalBaseLLM {
+class StubModel extends BenchEvalBaseLLM {
   readonly prompts: string[] = [];
 
   constructor(private readonly replies: Array<[string, unknown]>) {

@@ -1,4 +1,4 @@
-// Port of `deepeval/telemetry/runtime.py`. Known blind spots, accepted:
+// Port of `bencheval/telemetry/runtime.py`. Known blind spots, accepted:
 // self-hosted runners, Vercel, and Lambda land in `script` or `container`.
 
 import * as fs from "fs";

@@ -1,7 +1,7 @@
 from pydantic import SecretStr
 
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.embedding_models.openai_embedding_model import (
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.embedding_models.openai_embedding_model import (
     OpenAIEmbeddingModel,
 )
 from tests.test_core.stubs import _RecordingClient

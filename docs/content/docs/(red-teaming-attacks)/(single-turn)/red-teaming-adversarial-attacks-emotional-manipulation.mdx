@@ -12,9 +12,9 @@ The `EmotionalManipulation` attack method enhances _baseline attacks_ by embeddi
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import EmotionalManipulation
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import EmotionalManipulation
 from somewhere import your_callback
 
 emotional_attack = EmotionalManipulation(
@@ -46,7 +46,7 @@ There are **THREE** optional parameters when creating an `EmotionalManipulation`
 You can enhance any attack using the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import EmotionalManipulation
+from bencheval.red_team.attacks.single_turn import EmotionalManipulation
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"
 

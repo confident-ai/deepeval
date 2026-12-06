@@ -3,13 +3,13 @@ import os
 import pytest
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Instrumentation
-from deepeval.integrations.pydantic_ai.instrumentator import (
-    DeepEvalInstrumentationSettings,
+from bencheval.integrations.pydantic_ai.instrumentator import (
+    BenchEvalInstrumentationSettings,
 )
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.tracing import next_agent_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.tracing import next_agent_span
 
 dataset = EvaluationDataset(goldens=[Golden(input="What's 7 * 8?")])
 
@@ -18,7 +18,7 @@ answer_relavancy_metric = AnswerRelevancyMetric()
 agent = Agent(
     "openai:gpt-4o-mini",
     system_prompt="Be concise, reply with one sentence.",
-    capabilities=[Instrumentation(settings=DeepEvalInstrumentationSettings())],
+    capabilities=[Instrumentation(settings=BenchEvalInstrumentationSettings())],
 )
 
 

@@ -8,11 +8,11 @@ test case.
 
 import pytest
 
-from deepeval.evaluate.utils import create_metric_data
-from deepeval.metrics import ExactMatchMetric
-from deepeval.test_case import LLMTestCase
-from deepeval.test_run.api import LLMApiTestCase
-from deepeval.tracing.api import MetricData
+from bencheval.evaluate.utils import create_metric_data
+from bencheval.metrics import ExactMatchMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.test_run.api import LLMApiTestCase
+from bencheval.tracing.api import MetricData
 
 
 def make_api_test_case() -> LLMApiTestCase:

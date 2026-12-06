@@ -35,7 +35,7 @@ function Header({
     <Box flexDirection="column">
       <Text wrap="truncate">
         <Text bold color="magenta">
-          deepeval inspect
+          bencheval inspect
         </Text>
         <Text dimColor>{`  ${sourcePath}`}</Text>
       </Text>

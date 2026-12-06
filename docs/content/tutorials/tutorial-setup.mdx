@@ -1,32 +1,32 @@
 ---
 id: tutorial-setup
-title: Set Up DeepEval
-sidebar_label: Set Up DeepEval
+title: Set Up BenchEval
+sidebar_label: Set Up BenchEval
 languages: [python]
 ---
 
-## Installing DeepEval
+## Installing BenchEval
 
-**DeepEval** is a powerful LLM evaluation framework. Here's how you can easily get started by installing and running your first evaluation using DeepEval.
+**BenchEval** is a powerful LLM evaluation framework. Here's how you can easily get started by installing and running your first evaluation using BenchEval.
 
-Start by installing DeepEval using pip:
+Start by installing BenchEval using pip:
 
 ```bash
-pip install -U deepeval
+pip install -U bencheval
 ```
 
 ### Write your first test
 
-Let's evaluate the correctness of an LLM output using [`GEval`](https://deepeval.com/docs/metrics-llm-evals), a powerful metric based on LLM-as-a-judge evaluation.
+Let's evaluate the correctness of an LLM output using [`GEval`](https://bencheval.com/docs/metrics-llm-evals), a powerful metric based on LLM-as-a-judge evaluation.
 
 :::note
-When you pass a file explicitly (e.g. `deepeval test run evals/my_eval.py`), DeepEval runs it regardless of its name. The `test_` prefix (like `test_app.py`) is only needed for pytest's automatic discovery when you point it at a directory.
+When you pass a file explicitly (e.g. `bencheval test run evals/my_eval.py`), BenchEval runs it regardless of its name. The `test_` prefix (like `test_app.py`) is only needed for pytest's automatic discovery when you point it at a directory.
 :::
 
 ```python title="test_app.py"
-from deepeval import evaluate
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval import evaluate
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import GEval
 
 correctness_metric = GEval(
     name="Correctness",
@@ -48,11 +48,11 @@ evaluate([test_case], [correctness_metric])
 To run your first evaluation, enter the following command in your terminal:
 
 ```bash
-deepeval test run test_app.py
+bencheval test run test_app.py
 ```
 
 :::note
-DeepEval's powerful **LLM-as-a-judge** metrics (like `GEval` used in this example) rely on an underlying LLM called the _Evaluation Model_ to perform evaluations. By default, DeepEval uses OpenAI's models for this purpose.
+BenchEval's powerful **LLM-as-a-judge** metrics (like `GEval` used in this example) rely on an underlying LLM called the _Evaluation Model_ to perform evaluations. By default, BenchEval uses OpenAI's models for this purpose.
 
 So you'll have to set your `OPENAI_API_KEY` as an environment variable as shown below.
 
@@ -61,22 +61,22 @@ export OPENAI_API_KEY="your_api_key"
 
 ```
 
-To use ANY custom LLM of your choice, [Check out our docs on custom evaluation models](https://deepeval.com/guides/guides-using-custom-llms).
+To use ANY custom LLM of your choice, [Check out our docs on custom evaluation models](https://bencheval.com/guides/guides-using-custom-llms).
 :::
 
-Congratulations! You've successfully run your first LLM evaluation with DeepEval.
+Congratulations! You've successfully run your first LLM evaluation with BenchEval.
 
 ## Setting Up Confident AI
 
-DeepEval works standalone for everything in development. Once your app is live, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, and turns them into goldens for your next DeepEval run. **It’s free to get started.**
+BenchEval works standalone for everything in development. Once your app is live, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, and turns them into goldens for your next BenchEval run. **It’s free to get started.**
 
 You can [sign up on the Confident AI website](https://www.confident-ai.com), or run:
 
 ```bash
-deepeval login
+bencheval login
 ```
 
-Navigate to your Settings page and copy your Confident AI API Key from the Project API Key box. If you used the `deepeval login` command to log in, you'll be prompted to paste your Confident AI API Key after creating an account.
+Navigate to your Settings page and copy your Confident AI API Key from the Project API Key box. If you used the `bencheval login` command to log in, you'll be prompted to paste your Confident AI API Key after creating an account.
 
 <div
   style={{
@@ -91,22 +91,22 @@ Navigate to your Settings page and copy your Confident AI API Key from the Proje
 Alternatively, if you already have an account, you can log in directly using Python:
 
 ```python title="main.py"
-deepeval.login("your-confident-api-key")
+bencheval.login("your-confident-api-key")
 ```
 
 Or through the CLI:
 
 ```bash
-deepeval login --confident-api-key "your-confident-api-key"
+bencheval login --confident-api-key "your-confident-api-key"
 ```
 
 :::note[Login persistence]
-`deepeval login` persists your key to a dotenv file by default (.env.local).
+`bencheval login` persists your key to a dotenv file by default (.env.local).
 To change the target, use `--save`, e.g.:
 
 ```bash
 # custom path
-deepeval login --confident-api-key "ck_..." --save dotenv:.env.custom
+bencheval login --confident-api-key "ck_..." --save dotenv:.env.custom
 ```
 
 For compatibility, the key is saved under `api_key` and `CONFIDENT_API_KEY`.
@@ -114,15 +114,15 @@ Secrets are never written to the JSON keystore.
 :::
 
 :::tip[Logging out / rotating keys]
-Use deepeval logout to clear the JSON keystore and remove saved keys from your dotenv file:
+Use bencheval logout to clear the JSON keystore and remove saved keys from your dotenv file:
 
 ```bash
 # default removes from .env.local
-deepeval logout
+bencheval logout
 
 # or specify a custom target
-deepeval logout --save dotenv:.myconf.env
+bencheval logout --save dotenv:.myconf.env
 ```
 :::
 
-You're all set! You can now evaluate LLMs locally with DeepEval and send production traces to Confident AI once your app is live.
+You're all set! You can now evaluate LLMs locally with BenchEval and send production traces to Confident AI once your app is live.

@@ -64,7 +64,7 @@ Pick the flavor that matches your application:
 | **Metric base class**       | `BaseMetric`                                                                   | `BaseConversationalMetric`                                                                                                            |
 | **Walkthrough**             | [Single-Turn E2E Evals →](/docs/evaluation-end-to-end-single-turn)             | [Multi-Turn E2E Evals →](/docs/evaluation-end-to-end-multi-turn)                                                                      |
 
-The two flavors live on **different test case classes** because the unit of evaluation is genuinely different (one exchange vs many), and `deepeval` will refuse to mix them in the same test run.
+The two flavors live on **different test case classes** because the unit of evaluation is genuinely different (one exchange vs many), and `bencheval` will refuse to mix them in the same test run.
 
 ## End-to-End vs Trajectory-Based vs Component-Level
 
@@ -105,7 +105,7 @@ Both single-turn and (for `evaluate()`) multi-turn give you a choice between two
 | Approach                                                                                                                       | What it looks like                                                                                                                                                                             | When to choose it                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`evaluate()`**                                                                                                               | Build a list of `LLMTestCase`s (or `ConversationalTestCase`s) up front, hand them to a single `evaluate()` call.                                                                               | You want a self-contained script with no tracing dependency.                                                                                               |
-| **<Term py="dataset.evals_iterator()" ts="dataset.evalsIterator()"/> with tracing** **— recommended (single-turn only)** | Instrument your app with <Term py="@observe" ts="observe()"/>, then loop over goldens with the iterator, passing <Term py="metrics=[...]" ts="metrics: [...]"/>. `deepeval` builds the test cases from the captured trace. | Your app is (or will be) instrumented with [tracing](/docs/evaluation-llm-tracing). |
+| **<Term py="dataset.evals_iterator()" ts="dataset.evalsIterator()"/> with tracing** **— recommended (single-turn only)** | Instrument your app with <Term py="@observe" ts="observe()"/>, then loop over goldens with the iterator, passing <Term py="metrics=[...]" ts="metrics: [...]"/>. `bencheval` builds the test cases from the captured trace. | Your app is (or will be) instrumented with [tracing](/docs/evaluation-llm-tracing). |
 
 For new single-turn projects we recommend the iterator — same amount of code, plus traces, plus the same setup carries over to [component-level evaluation](/docs/evaluation-component-level-llm-evals) later.
 
@@ -120,5 +120,5 @@ Passing <Term py="metrics=[...]" ts="metrics: [...]"/> to the iterator attaches 
 - Walk through a [single-turn end-to-end evaluation](/docs/evaluation-end-to-end-single-turn).
 - Walk through a [multi-turn end-to-end evaluation](/docs/evaluation-end-to-end-multi-turn) using the `ConversationSimulator`.
 - Evaluate the complete internal path of an agent with [trajectory-based evaluation](/docs/evaluation-trajectory-based-llm-evals).
-- Run end-to-end evals in [CI/CD pipelines](/docs/evaluation-unit-testing-in-ci-cd) using <Term py="pytest" ts="vitest"/> and <Term py="deepeval test run" ts="npx deepeval test run"/>.
+- Run end-to-end evals in [CI/CD pipelines](/docs/evaluation-unit-testing-in-ci-cd) using <Term py="pytest" ts="vitest"/> and <Term py="bencheval test run" ts="npx bencheval test run"/>.
 - Compare with [component-level evaluation](/docs/evaluation-component-level-llm-evals) if your app has internal structure worth grading.

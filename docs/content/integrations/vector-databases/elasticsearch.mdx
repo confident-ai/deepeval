@@ -7,7 +7,7 @@ languages: [python]
 
 ## Quick Summary
 
-DeepEval allows you to evaluate your **Elasticsearch** retriever and optimize retrieval hyperparameters like `top-K`, `embedding model`, and `similarity function`.
+BenchEval allows you to evaluate your **Elasticsearch** retriever and optimize retrieval hyperparameters like `top-K`, `embedding model`, and `similarity function`.
 
 :::info
 To get started, install Elasticsearch through the CLI using the following command:
@@ -155,7 +155,7 @@ Elasticsearch indexes document chunks using an inverted index for fast full-text
 Finally, create an `LLMTestCase` using the input and expected output you prepared, along with the actual output and retrieval context you generated.
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input=input,
@@ -167,14 +167,14 @@ test_case = LLMTestCase(
 
 ### Running Evaluations
 
-To run evaluations on the `LLMTestCase`, we first need to define relevant `deepeval` metrics to evaluate the Elasticsearch retriever: contextual recall, contextual precision, and contextual relevancy.
+To run evaluations on the `LLMTestCase`, we first need to define relevant `bencheval` metrics to evaluate the Elasticsearch retriever: contextual recall, contextual precision, and contextual relevancy.
 
 :::note
 These **contextual metrics** help assess your retriever. For more retriever evaluation details, check out this [guide](/guides/guides-rag-evaluation).  
 :::
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualPrecisionMetric,
     ContextualRelevancyMetric,
@@ -188,7 +188,7 @@ contextual_relevancy = ContextualRelevancyMetric()
 Finally, pass the test case and metrics into the `evaluate` function to begin the evaluation.
 
 ```
-from deepeval import evaluate
+from bencheval import evaluate
 
 evaluate(
     [test_case],

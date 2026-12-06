@@ -1,4 +1,4 @@
-"""deepeval's Strands and AgentCore integrations, with spans shaped like the
+"""bencheval's Strands and AgentCore integrations, with spans shaped like the
 ones Strands records."""
 
 import json
@@ -7,12 +7,12 @@ import pytest
 
 pytest.importorskip("confident_trace")
 
-from deepeval.integrations.agentcore import instrument_agentcore  # noqa: E402
-from deepeval.integrations.strands import instrument_strands  # noqa: E402
-from deepeval.tracing.otel.adapters.strands import SCOPE  # noqa: E402
-from deepeval.test_case import ToolCall  # noqa: E402
-from deepeval.tracing import next_agent_span, next_tool_span  # noqa: E402
-from deepeval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
+from bencheval.integrations.agentcore import instrument_agentcore  # noqa: E402
+from bencheval.integrations.strands import instrument_strands  # noqa: E402
+from bencheval.tracing.otel.adapters.strands import SCOPE  # noqa: E402
+from bencheval.test_case import ToolCall  # noqa: E402
+from bencheval.tracing import next_agent_span, next_tool_span  # noqa: E402
+from bencheval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
 
 from tests.test_integrations.utils import walk_spans  # noqa: E402
 

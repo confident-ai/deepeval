@@ -4,15 +4,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from deepeval.dataset.golden import Golden
-from deepeval.optimizer.algorithms import COPRO
-from deepeval.optimizer.types import (
+from bencheval.dataset.golden import Golden
+from bencheval.optimizer.algorithms import COPRO
+from bencheval.optimizer.types import (
     IterationLogEntry,
     OptimizationReport,
     PromptConfigSnapshot,
     PromptConfiguration,
 )
-from deepeval.prompt.prompt import Prompt
+from bencheval.prompt.prompt import Prompt
 
 
 def _goldens(n: int = 3) -> list[Golden]:

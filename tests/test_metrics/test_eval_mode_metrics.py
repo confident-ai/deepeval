@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import pytest
 from pydantic import BaseModel
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualRelevancyMetric,
     ConversationCompletenessMetric,
@@ -41,13 +41,13 @@ from deepeval.metrics import (
     TurnContextualRelevancyMetric,
     TurnRelevancyMetric,
 )
-from deepeval.metrics.community.citation_faithfulness.citation_faithfulness import (
+from bencheval.metrics.community.citation_faithfulness.citation_faithfulness import (
     CitationFaithfulnessMetric,
 )
-from deepeval.config.eval_mode import CodeScoredEvalMode
-from deepeval.models import DeepEvalBaseSTT
-from deepeval.models.system_one.schema import ChoiceAnswer
-from deepeval.test_case import (
+from bencheval.config.eval_mode import CodeScoredEvalMode
+from bencheval.models import BenchEvalBaseSTT
+from bencheval.models.system_one.schema import ChoiceAnswer
+from bencheval.test_case import (
     Audio,
     ConversationalTestCase,
     LLMTestCase,
@@ -56,7 +56,7 @@ from deepeval.test_case import (
     ToolCall,
     Turn,
 )
-from deepeval.voice.connectors import audio_utils
+from bencheval.voice.connectors import audio_utils
 from tests.test_metrics.system_one_fakes import (
     CannedLLM,
     ExplodingLLM,
@@ -97,9 +97,9 @@ def jev_down() -> ExplodingSystemOneModel:
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    for key in ("DEEPEVAL_MODE", "DEEPEVAL_EVAL_MODE"):
+    for key in ("BENCHEVAL_MODE", "BENCHEVAL_EVAL_MODE"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("DEEPEVAL_DISABLE_LEGACY_KEYFILE", "1")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_LEGACY_KEYFILE", "1")
     yield
 
 
@@ -240,7 +240,7 @@ def voice_conv_tc() -> ConversationalTestCase:
     )
 
 
-class CannedSTT(DeepEvalBaseSTT):
+class CannedSTT(BenchEvalBaseSTT):
     """Re-transcribes every clip as the same short phrase."""
 
     def load_model(self):
@@ -991,7 +991,7 @@ def test_json_correctness_follows_the_global_eval_mode(
     monkeypatch, configured, expected
 ):
     if configured is not None:
-        monkeypatch.setenv("DEEPEVAL_EVAL_MODE", configured)
+        monkeypatch.setenv("BENCHEVAL_EVAL_MODE", configured)
     metric = JsonCorrectnessMetric(
         expected_schema=NameSchema,
         model=CannedLLM(json.dumps({"reason": "llm json reason"})),

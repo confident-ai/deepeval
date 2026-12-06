@@ -57,7 +57,7 @@ describe("generated model registry", () => {
     expect(getModelData("openai", undefined)).toEqual(DEFAULT_MODEL_DATA);
   });
 
-  it("defaults supportsTemperature to true, matching DeepEvalModelData", () => {
+  it("defaults supportsTemperature to true, matching BenchEvalModelData", () => {
     expect(DEFAULT_MODEL_DATA.supportsTemperature).toBe(true);
     expect(getModelData("openai", "gpt-4.1").supportsTemperature).toBe(true);
   });
@@ -282,13 +282,13 @@ describe("thinking resolution", () => {
   let saved: string | undefined;
 
   beforeEach(() => {
-    saved = process.env.DEEPEVAL_MODEL_THINKING;
-    delete process.env.DEEPEVAL_MODEL_THINKING;
+    saved = process.env.BENCHEVAL_MODEL_THINKING;
+    delete process.env.BENCHEVAL_MODEL_THINKING;
   });
 
   afterEach(() => {
-    if (saved === undefined) delete process.env.DEEPEVAL_MODEL_THINKING;
-    else process.env.DEEPEVAL_MODEL_THINKING = saved;
+    if (saved === undefined) delete process.env.BENCHEVAL_MODEL_THINKING;
+    else process.env.BENCHEVAL_MODEL_THINKING = saved;
   });
 
   it("disables thinking by default", () => {
@@ -299,7 +299,7 @@ describe("thinking resolution", () => {
   });
 
   it("sends a budget that leaves room for the response when enabled", () => {
-    process.env.DEEPEVAL_MODEL_THINKING = "1";
+    process.env.BENCHEVAL_MODEL_THINKING = "1";
     const { maxTokens, thinking } = resolve(
       new AnthropicModel({ model: "claude-opus-4-6" }),
     );
@@ -309,7 +309,7 @@ describe("thinking resolution", () => {
   });
 
   it("omits the parameter for models that reject it", () => {
-    process.env.DEEPEVAL_MODEL_THINKING = "1";
+    process.env.BENCHEVAL_MODEL_THINKING = "1";
     // Claude 3 has no thinking parameter; claude-fable-5 always thinks and
     // rejects a disabled block.
     for (const model of ["claude-3-haiku", "claude-fable-5"]) {
@@ -321,14 +321,14 @@ describe("thinking resolution", () => {
     expect(
       resolve(new AnthropicModel({ model: "claude-opus-5" })).maxTokens,
     ).toBe(4096);
-    process.env.DEEPEVAL_MODEL_THINKING = "1";
+    process.env.BENCHEVAL_MODEL_THINKING = "1";
     expect(
       resolve(new AnthropicModel({ model: "claude-opus-5" })).maxTokens,
     ).toBe(8192);
   });
 
   it("keeps an explicit maxTokens", () => {
-    process.env.DEEPEVAL_MODEL_THINKING = "1";
+    process.env.BENCHEVAL_MODEL_THINKING = "1";
     expect(
       resolve(new AnthropicModel({ model: "claude-opus-5", maxTokens: 6000 }))
         .maxTokens,
@@ -336,14 +336,14 @@ describe("thinking resolution", () => {
   });
 
   it("throws when maxTokens cannot hold thinking and a response", () => {
-    process.env.DEEPEVAL_MODEL_THINKING = "1";
+    process.env.BENCHEVAL_MODEL_THINKING = "1";
     expect(() =>
       resolve(new AnthropicModel({ model: "claude-opus-4-6", maxTokens: 512 })),
     ).toThrow(/maxTokens/);
   });
 
   it("uses adaptive thinking on models that reject a manual budget", () => {
-    process.env.DEEPEVAL_MODEL_THINKING = "1";
+    process.env.BENCHEVAL_MODEL_THINKING = "1";
     for (const model of [
       "claude-opus-4-7",
       "claude-opus-4-8",

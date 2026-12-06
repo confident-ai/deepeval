@@ -63,7 +63,7 @@ On a [full-duplex connector](/docs/conversation-simulator-voice-connectors#full-
 Interrupting is a trait of the caller, not of the run — an impatient customer talks over your agent no matter which scenario they are calling about. So interruptions are enabled whenever a non-`None` `InterruptionBehavior` is supplied to a [`Persona`](/docs/conversation-simulator-voice-personas):
 
 ```python
-from deepeval.dataset import InterruptionBehavior, Persona
+from bencheval.dataset import InterruptionBehavior, Persona
 
 persona = Persona(
     characteristics="You are impatient and finish other people's sentences.",
@@ -82,7 +82,7 @@ There are **TWO** optional parameters when creating an `InterruptionBehavior`:
 Barging in only happens once that persona is driving a conversation, so attach it to the `ConversationalGolden` you simulate:
 
 ```python
-from deepeval.dataset import ConversationalGolden
+from bencheval.dataset import ConversationalGolden
 
 golden = ConversationalGolden(
     scenario="Andy Byron wants to purchase a VIP ticket to a Coldplay concert.",
@@ -112,7 +112,7 @@ Leave `Persona.interruption_behavior` unset (or set it to `None`) and the caller
 
 A barge-in is not instant success. For a moment **both sides may be talking over each other** — the agent still finishing a sentence while the simulated user cuts in. Real phone calls do the same thing: one person starts speaking, the other keeps going for a beat, then someone yields (or both pause awkwardly and try again).
 
-`deepeval` models that recovery path explicitly. After the simulated user starts overlapping the agent:
+`bencheval` models that recovery path explicitly. After the simulated user starts overlapping the agent:
 
 1. **Brief overlap is allowed.** The user keeps talking for a short window while the agent is still on the downlink. That overlap is the interruption — without it, the user could never talk over the agent.
 2. **The agent gets a chance to stop.** If the agent goes quiet, the barge worked: the assistant reply is cut short (`interrupted=True`) and the conversation continues from the user's cut-in. If it keeps talking to the end of its reply, the reply was not cut off and is not marked.

@@ -1,9 +1,9 @@
 """Live checks for every judge whose registry entry or request handling changed.
 
 These call the real provider APIs and cost money, so they only run with
-``DEEPEVAL_LIVE_JUDGE_TESTS=1`` plus the provider's API key:
+``BENCHEVAL_LIVE_JUDGE_TESTS=1`` plus the provider's API key:
 
-    DEEPEVAL_LIVE_JUDGE_TESTS=1 OPENAI_API_KEY=... ANTHROPIC_API_KEY=... \
+    BENCHEVAL_LIVE_JUDGE_TESTS=1 OPENAI_API_KEY=... ANTHROPIC_API_KEY=... \
     GOOGLE_API_KEY=... pytest tests/test_models/test_judges_live.py -v
 """
 
@@ -13,15 +13,15 @@ from typing import List
 import pytest
 from pydantic import BaseModel
 
-from deepeval.metrics import FaithfulnessMetric, NonAdviceMetric
-from deepeval.models.llms.anthropic_model import AnthropicModel
-from deepeval.models.llms.gemini_model import GeminiModel
-from deepeval.models.llms.openai_model import OpenAIModel
-from deepeval.test_case import LLMTestCase
+from bencheval.metrics import FaithfulnessMetric, NonAdviceMetric
+from bencheval.models.llms.anthropic_model import AnthropicModel
+from bencheval.models.llms.gemini_model import GeminiModel
+from bencheval.models.llms.openai_model import OpenAIModel
+from bencheval.test_case import LLMTestCase
 
 pytestmark = pytest.mark.skipif(
-    os.getenv("DEEPEVAL_LIVE_JUDGE_TESTS") != "1",
-    reason="set DEEPEVAL_LIVE_JUDGE_TESTS=1 to call real provider APIs",
+    os.getenv("BENCHEVAL_LIVE_JUDGE_TESTS") != "1",
+    reason="set BENCHEVAL_LIVE_JUDGE_TESTS=1 to call real provider APIs",
 )
 
 
@@ -99,7 +99,7 @@ def _check_cost(model, cost):
 @pytest.mark.parametrize("model_cls, model_name", JUDGES)
 def test_judge_returns_long_structured_verdict_list(model_cls, model_name):
     """A long verdict list parses without truncation, costs are reported, and
-    the provider accepts the request as DeepEval builds it (no rejected
+    the provider accepts the request as BenchEval builds it (no rejected
     temperature, and for Claude no fallback off native structured outputs)."""
     model = model_cls(model=model_name)
 

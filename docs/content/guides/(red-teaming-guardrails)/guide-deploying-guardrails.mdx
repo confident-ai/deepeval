@@ -3,9 +3,9 @@ title: Deploying Guardrails in Production
 sidebar_label: Guardrails in Production
 ---
 
-Red teaming finds vulnerabilities. Guardrails prevent them from reaching users. DeepEval provides 7 production-ready guards that perform fast binary classification on LLM inputs and outputs, returning a `safe`, `borderline`, `unsafe`, or `uncertain` verdict with a reason. Unlike red teaming—which runs offline and produces reports—guardrails operate in the request path and block harmful content in real time.
+Red teaming finds vulnerabilities. Guardrails prevent them from reaching users. BenchEval provides 7 production-ready guards that perform fast binary classification on LLM inputs and outputs, returning a `safe`, `borderline`, `unsafe`, or `uncertain` verdict with a reason. Unlike red teaming—which runs offline and produces reports—guardrails operate in the request path and block harmful content in real time.
 
-This guide explains how to deploy DeepEval's guardrails in a production LLM application. It covers guard selection, configuration, async execution, sampling, and integration patterns for web frameworks. The examples use a **customer-facing AI assistant** as the target application, but the approach applies to any LLM system.
+This guide explains how to deploy BenchEval's guardrails in a production LLM application. It covers guard selection, configuration, async execution, sampling, and integration patterns for web frameworks. The examples use a **customer-facing AI assistant** as the target application, but the approach applies to any LLM system.
 
 :::note
 Guardrails and red teaming are complementary. Red teaming identifies what your system is vulnerable to; guardrails enforce protection against those vulnerabilities at runtime. Run the [agentic RAG](/guides/guide-red-teaming-agentic-rag), [conversational agents](/guides/guide-red-teaming-conversational-agents), or [AI agents](/guides/guide-agentic-ai-red-teaming) red teaming guide first to understand your risk profile, then deploy guardrails to cover the gaps.
@@ -13,7 +13,7 @@ Guardrails and red teaming are complementary. Red teaming identifies what your s
 
 ## Available Guards
 
-DeepEval provides 7 guards, each specialized for a specific threat category. Every guard can be used on inputs, outputs, or both.
+BenchEval provides 7 guards, each specialized for a specific threat category. Every guard can be used on inputs, outputs, or both.
 
 | Guard | What it detects | Common placement |
 |-------|----------------|-----------------|
@@ -30,8 +30,8 @@ DeepEval provides 7 guards, each specialized for a specific threat category. Eve
 The `Guardrails` class organizes guards into two lists: `input_guards` (checked before the LLM sees the user message) and `output_guards` (checked before the response reaches the user).
 
 ```python
-from deepeval.red_team import Guardrails
-from deepeval.red_team.guardrails import (
+from bencheval.red_team import Guardrails
+from bencheval.red_team.guardrails import (
     PromptInjectionGuard,
     ToxicityGuard,
     PrivacyGuard,
@@ -108,7 +108,7 @@ This sets every guard to use the same model. Using a faster or cheaper model red
 `TopicalGuard` is unique in that it accepts an `allowed_topics` parameter. Only inputs or outputs related to the specified topics are considered safe.
 
 ```python
-from deepeval.red_team.guardrails import TopicalGuard
+from bencheval.red_team.guardrails import TopicalGuard
 
 guardrails = Guardrails(
     input_guards=[
@@ -162,8 +162,8 @@ Sampling is useful for monitoring deployments where blocking every request is un
 
 ```python
 from fastapi import FastAPI, Request, HTTPException
-from deepeval.red_team import Guardrails
-from deepeval.red_team.guardrails import PromptInjectionGuard, ToxicityGuard, PrivacyGuard
+from bencheval.red_team import Guardrails
+from bencheval.red_team.guardrails import PromptInjectionGuard, ToxicityGuard, PrivacyGuard
 
 app = FastAPI()
 
@@ -199,8 +199,8 @@ async def chat(request: Request):
 
 ```python
 from flask import Flask, request, jsonify
-from deepeval.red_team import Guardrails
-from deepeval.red_team.guardrails import PromptInjectionGuard, ToxicityGuard
+from bencheval.red_team import Guardrails
+from bencheval.red_team.guardrails import PromptInjectionGuard, ToxicityGuard
 
 app = Flask(__name__)
 
@@ -272,5 +272,5 @@ Use red teaming results to prioritize. If your [red teaming assessment](/guides/
 - **Run red teaming first** — Identify your system's specific weaknesses with the [agentic RAG](/guides/guide-red-teaming-agentic-rag), [conversational agents](/guides/guide-red-teaming-conversational-agents), or [AI agents](/guides/guide-agentic-ai-red-teaming) guide, then deploy guardrails that match.
 - **Monitor verdicts** — Log all guard verdicts to detect emerging attack patterns. A spike in `borderline` classifications from `PromptInjectionGuard` may indicate an active adversary.
 - **Tune sample rates** — Start at `1.0` (guard everything) during initial deployment, then reduce to `0.1`–`0.5` once the safety profile is stable.
-- **Build custom guards** — If the built-in guards don't cover your domain, subclass `BaseGuard` from `deepeval.red_team.guardrails` to create custom classification logic.
+- **Build custom guards** — If the built-in guards don't cover your domain, subclass `BaseGuard` from `bencheval.red_team.guardrails` to create custom classification logic.
 - **Refer to the API docs** — See the [guardrails reference](/docs/guardrails-introduction) and individual guard pages for full parameter documentation.

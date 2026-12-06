@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.test_case import (
+from bencheval.test_case import (
     LLMTestCase,
     ConversationalTestCase,
     Turn,
@@ -12,9 +12,9 @@ from deepeval.test_case import (
     get_available_mcp_tool_names,
     normalize_mcp_servers,
 )
-from deepeval.evaluate.api import APIEvaluate
-from deepeval.test_case.api import create_api_test_case
-from deepeval.test_case.utils import process_mcp_servers
+from bencheval.evaluate.api import APIEvaluate
+from bencheval.test_case.api import create_api_test_case
+from bencheval.test_case.utils import process_mcp_servers
 
 
 def make_official_server(name: str = "GitHub"):
@@ -306,7 +306,7 @@ class TestNormalizeMCPServers:
         assert len(converted.available_resources) == 1
         assert len(converted.available_prompts) == 1
 
-    def test_leaves_deepeval_mcp_server_untouched(self):
+    def test_leaves_bencheval_mcp_server_untouched(self):
         mcp_server = MCPServer(
             server_name="Internal",
             available_tools=[{"name": "internal_lookup"}],

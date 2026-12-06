@@ -1,3 +1,3 @@
-import { DeepEvalTracingProcessor } from "@/integrations/openai-agents/callback";
+import { BenchEvalTracingProcessor } from "@/integrations/openai-agents/callback";
 
-export { DeepEvalTracingProcessor };
+export { BenchEvalTracingProcessor };

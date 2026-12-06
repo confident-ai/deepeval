@@ -4,10 +4,10 @@ A crew heavily focused on tool usage to test ToolSpans.
 """
 
 from crewai import Agent, Task, Crew, LLM
-from deepeval.integrations.crewai import tool as deepeval_tool
+from bencheval.integrations.crewai import tool as bencheval_tool
 
 
-@deepeval_tool(metric_collection="weather_tool_metrics")
+@bencheval_tool(metric_collection="weather_tool_metrics")
 def get_weather(city: str) -> str:
     """Fetch weather data for a given city."""
     # Deterministic mock response

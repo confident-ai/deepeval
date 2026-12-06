@@ -1,12 +1,12 @@
 import pytest
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     Classifier,
     Label,
     LabelDiscoveryConfig,
     ReviewConfig,
 )
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
 from tests.test_classifiers.fakes import ReplyModel
 
 TEST_CASE = LLMTestCase(

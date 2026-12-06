@@ -1,7 +1,7 @@
-// Mirrors deepeval/test_case/mcp.py. Minimal MCP-spec shapes — no
+// Mirrors bencheval/test_case/mcp.py. Minimal MCP-spec shapes — no
 // @modelcontextprotocol/sdk dependency; users pass plain objects.
 //
-// These interfaces are deliberately not re-exported from `deepeval/test-case`:
+// These interfaces are deliberately not re-exported from `bencheval/test-case`:
 // they exist to type our own fields, not to be a second MCP vocabulary users
 // have to learn. Structural typing means a real `@modelcontextprotocol/sdk`
 // object satisfies them without an import, and the SDK's own types are

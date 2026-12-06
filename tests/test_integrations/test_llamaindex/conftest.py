@@ -1,10 +1,10 @@
 import pytest
 import llama_index.core.instrumentation as instrument
-from deepeval.integrations.llama_index import instrument_llama_index
+from bencheval.integrations.llama_index import instrument_llama_index
 
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.trace_test_manager import trace_testing_manager
-from deepeval.tracing.context import current_trace_context, current_span_context
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.context import current_trace_context, current_span_context
 
 
 @pytest.fixture(scope="session", autouse=True)

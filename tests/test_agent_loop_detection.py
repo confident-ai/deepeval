@@ -5,8 +5,8 @@ All tests are fully deterministic — no API key, no network, no LLM required.
 
 import pytest
 
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics.agent_loop_detection import AgentLoopDetectionMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics.agent_loop_detection import AgentLoopDetectionMetric
 
 
 # ---------------------------------------------------------------------------
@@ -15,7 +15,7 @@ from deepeval.metrics.agent_loop_detection import AgentLoopDetectionMetric
 
 
 def _make_tool_span(name: str, input_data: dict, children=None) -> dict:
-    """Build a minimal tool span dict matching DeepEval's _trace_dict format."""
+    """Build a minimal tool span dict matching BenchEval's _trace_dict format."""
     span = {
         "type": "tool",
         "name": name,

@@ -24,7 +24,7 @@ This does not publish. It rewrites the version files, commits them as
 "new release", and prints the publish commands for you to run.
 
 The version is declared in more places than the one you publish from. Python has
-four (`pyproject.toml`, `deepeval/_version.py`, `CITATION.cff`, and the docs'
+four (`pyproject.toml`, `bencheval/_version.py`, `CITATION.cff`, and the docs'
 committed `sdk-versions.json`); TypeScript has two. `docs/scripts/
 generate-sdk-versions.mjs` fails the docs build when the Python ones disagree,
 so a partial bump breaks docs rather than shipping quietly.
@@ -88,7 +88,7 @@ TARGETS: Dict[str, Target] = {
         edits=[
             _version_edit("pyproject.toml", r'^version\s*=\s*"([^"]+)"'),
             _version_edit(
-                "deepeval/_version.py", r'__version__[^=]*=\s*"([^"]+)"'
+                "bencheval/_version.py", r'__version__[^=]*=\s*"([^"]+)"'
             ),
             _version_edit("CITATION.cff", r"^version:\s*(\S+)"),
             Edit(
@@ -100,7 +100,7 @@ TARGETS: Dict[str, Target] = {
         ],
         json_key="python",
         publish_commands=["poetry build", "poetry publish"],
-        paths=["deepeval", "pyproject.toml"],
+        paths=["bencheval", "pyproject.toml"],
         single_digit=True,
     ),
     "typescript": Target(

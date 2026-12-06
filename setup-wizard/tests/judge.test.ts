@@ -16,7 +16,7 @@ const provider = (id: string) => {
 };
 
 describe("judge detection", () => {
-  it("treats a bare OpenAI key as ready, matching DeepEval's fallback", () => {
+  it("treats a bare OpenAI key as ready, matching BenchEval's fallback", () => {
     expect(detectJudge({ OPENAI_API_KEY: "sk-test" })).toEqual({
       provider: provider("openai"),
       missing: [],
@@ -42,7 +42,7 @@ describe("judge detection", () => {
     ).toEqual({ provider: provider("anthropic"), missing: [] });
   });
 
-  it("accepts the boolean spellings DeepEval parses", () => {
+  it("accepts the boolean spellings BenchEval parses", () => {
     for (const value of ["true", "1", "yes", "YES"]) {
       expect(detectJudge({ USE_GEMINI_MODEL: value })?.provider.id).toBe(
         "gemini",
@@ -54,7 +54,7 @@ describe("judge detection", () => {
   it("reports what a selected provider still needs", () => {
     expect(detectJudge({ USE_ANTHROPIC_MODEL: "true" })).toEqual({
       provider: provider("anthropic"),
-      // DeepEval defaults the Anthropic model, so only the key is missing.
+      // BenchEval defaults the Anthropic model, so only the key is missing.
       missing: ["ANTHROPIC_API_KEY"],
     });
     expect(detectJudge({ USE_PORTKEY_MODEL: "true" })?.missing).toEqual([
@@ -79,7 +79,7 @@ describe("judge detection", () => {
     ).toBe("local");
   });
 
-  it("treats credentials DeepEval can infer as optional", () => {
+  it("treats credentials BenchEval can infer as optional", () => {
     // Bedrock falls back to the ambient AWS credential chain.
     expect(judgeMissing(provider("bedrock"), {})).toEqual([
       "AWS_BEDROCK_MODEL_NAME",
@@ -96,7 +96,7 @@ describe("judge detection", () => {
     ]);
   });
 
-  it("covers every provider DeepEval can select as a judge", () => {
+  it("covers every provider BenchEval can select as a judge", () => {
     expect(judgeProviders).toHaveLength(13);
     expect(
       judgeProviders
@@ -105,7 +105,7 @@ describe("judge detection", () => {
     ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
 
-  it("resolves competing flags by DeepEval's own precedence", () => {
+  it("resolves competing flags by BenchEval's own precedence", () => {
     expect(
       detectJudge({
         USE_GEMINI_MODEL: "true",
@@ -116,13 +116,13 @@ describe("judge detection", () => {
 });
 
 describe("keys already in the environment", () => {
-  it("finds a key whose provider flag DeepEval would ignore", () => {
+  it("finds a key whose provider flag BenchEval would ignore", () => {
     expect(
       providersWithKey({ ANTHROPIC_API_KEY: "sk-ant" }).map(
         (provider) => provider.id,
       ),
     ).toEqual(["anthropic"]);
-    // Without the flag DeepEval itself would not use it.
+    // Without the flag BenchEval itself would not use it.
     expect(detectJudge({ ANTHROPIC_API_KEY: "sk-ant" })).toBeUndefined();
   });
 
@@ -195,7 +195,7 @@ describe("judge environment values", () => {
     });
   });
 
-  it("leaves OpenAI on DeepEval's defaults", () => {
+  it("leaves OpenAI on BenchEval's defaults", () => {
     expect(
       judgeEnvValues(provider("openai"), {
         secrets: { OPENAI_API_KEY: "sk-test" },

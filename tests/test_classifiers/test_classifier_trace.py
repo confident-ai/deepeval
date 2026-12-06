@@ -1,7 +1,7 @@
 import json
 
-from deepeval.classifiers import Classifier
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.classifiers import Classifier
+from bencheval.test_case import LLMTestCase, ToolCall
 from tests.test_classifiers.fakes import ReplyModel
 
 

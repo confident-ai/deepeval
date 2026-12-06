@@ -1,4 +1,4 @@
-"""deepeval's OpenAI Agents integration on confident-trace, with an offline
+"""bencheval's OpenAI Agents integration on confident-trace, with an offline
 model."""
 
 import asyncio
@@ -29,14 +29,14 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
     InMemorySpanExporter,
 )
 
-from deepeval.openai_agents import (  # noqa: E402
+from bencheval.openai_agents import (  # noqa: E402
     Agent,
-    DeepEvalTracingProcessor,
+    BenchEvalTracingProcessor,
     function_tool,
 )
-from deepeval.test_case import ToolCall  # noqa: E402
-from deepeval.tracing.tracing import trace_manager  # noqa: E402
-from deepeval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
+from bencheval.test_case import ToolCall  # noqa: E402
+from bencheval.tracing.tracing import trace_manager  # noqa: E402
+from bencheval.tracing.types import AgentSpan, LlmSpan, ToolSpan  # noqa: E402
 
 from tests.test_integrations.utils import walk_spans  # noqa: E402
 
@@ -90,7 +90,7 @@ def completion(request):
 def processor():
     """OpenInference stays on the first provider it traces for, process-wide,
     so the whole module shares one confident-trace."""
-    from deepeval.tracing.otel.setup import (
+    from bencheval.tracing.otel.setup import (
         ensure_confident_trace,
         shutdown_confident_trace,
     )
@@ -102,7 +102,7 @@ def processor():
         exporter=InMemorySpanExporter(),
         tracer_provider=TracerProvider(shutdown_on_exit=False),
     )
-    processor = DeepEvalTracingProcessor()
+    processor = BenchEvalTracingProcessor()
     add_trace_processor(processor)
     yield processor
     set_trace_processors([])

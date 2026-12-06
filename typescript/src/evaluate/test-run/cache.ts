@@ -1,6 +1,6 @@
 import { expectationEvidence } from "@/evaluate/expectations";
 // Metric result caching, the TS counterpart of Python's
-// `deepeval/test_run/cache.py`. A result is reusable only when both the test
+// `bencheval/test_run/cache.py`. A result is reusable only when both the test
 // case content and the metric's configuration are unchanged.
 
 import * as fs from "fs";
@@ -14,7 +14,7 @@ import type { BaseMetricCore } from "@/metrics/base-metrics";
 import { toJsonSchema } from "@/models/utils";
 import type { AnyTestCase, MetricData } from "@/evaluate/types";
 
-const logger = getLogger("deepeval.cache");
+const logger = getLogger("bencheval.cache");
 const CACHE_VERSION = 1;
 
 /** The metric knobs that change a score. */
@@ -265,7 +265,7 @@ export function clearCache(): void {
 
 let exitHookRegistered = false;
 
-/** Metrics also run outside `deepeval test run`, where nothing else flushes. */
+/** Metrics also run outside `bencheval test run`, where nothing else flushes. */
 export function ensureCacheFlushedOnExit(): void {
   if (exitHookRegistered) return;
   exitHookRegistered = true;

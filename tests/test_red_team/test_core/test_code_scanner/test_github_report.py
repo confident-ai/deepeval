@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-import deepeval.red_team.code_scanner.github.report as gr
-from deepeval.red_team.code_scanner import CodeFinding
+import bencheval.red_team.code_scanner.github.report as gr
+from bencheval.red_team.code_scanner import CodeFinding
 
 
 class _Resp:

@@ -21,14 +21,14 @@ import asyncio
 
 import pytest
 
-import deepeval.metrics.task_completion.task_completion as task_completion_module
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.metrics.utils import print_tools_called
-from deepeval.templates.resolver import (
+import bencheval.metrics.task_completion.task_completion as task_completion_module
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.metrics.utils import print_tools_called
+from bencheval.templates.resolver import (
     MetricTemplateInterpolationError,
     clear_metric_template_cache,
 )
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.test_case import LLMTestCase, ToolCall
 
 # Names chosen so they do NOT appear anywhere in the template's static example
 # text -- their presence in the rendered prompt proves the user's tools_called

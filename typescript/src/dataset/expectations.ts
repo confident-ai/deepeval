@@ -1,9 +1,9 @@
-import type { DeepEvalBaseLLM } from "@/models";
+import type { BenchEvalBaseLLM } from "@/models";
 
 export interface ExpectationsOptions {
   must?: string[];
   mustNot?: string[];
-  model?: string | DeepEvalBaseLLM | null;
+  model?: string | BenchEvalBaseLLM | null;
   evalMode?: "llm" | "system_one" | null;
 }
 
@@ -11,7 +11,7 @@ export interface ExpectationsOptions {
 export class Expectations {
   must: string[];
   mustNot: string[];
-  model?: string | DeepEvalBaseLLM | null;
+  model?: string | BenchEvalBaseLLM | null;
   evalMode?: "llm" | "system_one" | null;
 
   constructor(options: ExpectationsOptions = {}) {
@@ -43,7 +43,7 @@ export class Expectations {
       (typeof options.model.generate !== "function" ||
         typeof options.model.getModelName !== "function")
     ) {
-      throw new Error("model must be a model name or DeepEvalBaseLLM instance");
+      throw new Error("model must be a model name or BenchEvalBaseLLM instance");
     }
     this.model = options.model;
     this.evalMode = options.evalMode;

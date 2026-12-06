@@ -15,26 +15,26 @@ from pathlib import Path
 
 import pytest
 
-from deepeval.metrics.base_metric import PromptMixin
-from deepeval.templates import (
+from bencheval.metrics.base_metric import PromptMixin
+from bencheval.templates import (
     DAG_NODE_TEMPLATE_CLASSES,
     clear_metric_template_cache,
     make_template_class,
     resolve_template,
     template_class_name,
 )
-from deepeval.templates.resolver import MetricTemplateNotFoundError
+from bencheval.templates.resolver import MetricTemplateNotFoundError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = json.loads(
     (
-        REPO_ROOT / "deepeval" / "templates" / "metrics" / "templates.json"
+        REPO_ROOT / "bencheval" / "templates" / "metrics" / "templates.json"
     ).read_text(encoding="utf-8")
 )
 BUNDLE_KEYS = sorted(k for k in BUNDLE if not k.startswith("_"))
 METRIC_KEYS = [k for k in BUNDLE_KEYS if k not in DAG_NODE_TEMPLATE_CLASSES]
 # Metrics whose prompts are bundled but which are not exported from
-# `deepeval.metrics` yet, so the public-API checks below skip them.
+# `bencheval.metrics` yet, so the public-API checks below skip them.
 UNEXPORTED_METRICS = {"AgentJudge"}
 PUBLIC_METRIC_KEYS = [k for k in METRIC_KEYS if k not in UNEXPORTED_METRICS]
 
@@ -216,9 +216,9 @@ class TestNamingRule:
 
     @pytest.mark.parametrize("key", PUBLIC_METRIC_KEYS)
     def test_metric_exports_its_template_class(self, key):
-        import deepeval.metrics
+        import bencheval.metrics
 
-        metric_cls = getattr(deepeval.metrics, key)
+        metric_cls = getattr(bencheval.metrics, key)
         package = importlib.import_module(
             metric_cls.__module__.rsplit(".", 1)[0]
         )
@@ -231,10 +231,10 @@ class TestNamingRule:
 
     @pytest.mark.parametrize("key", PUBLIC_METRIC_KEYS)
     def test_metric_defaults_evaluation_template_to_its_own_shim(self, key):
-        import deepeval.metrics
+        import bencheval.metrics
 
         parameters = inspect.signature(
-            getattr(deepeval.metrics, key).__init__
+            getattr(bencheval.metrics, key).__init__
         ).parameters
         default = parameters["evaluation_template"].default
         assert default.__name__ == template_class_name(key)
@@ -263,7 +263,7 @@ class TestMetricIntegration:
         The shim closes over the literal key, so the lookup no longer depends on
         the runtime class name.
         """
-        from deepeval.metrics import AnswerRelevancyMetric
+        from bencheval.metrics import AnswerRelevancyMetric
 
         class MyAnswerRelevancy(AnswerRelevancyMetric):
             pass
@@ -278,9 +278,9 @@ class TestMetricIntegration:
         )
 
     def test_copy_metrics_preserves_a_custom_template(self):
-        from deepeval.metrics import AnswerRelevancyMetric
-        from deepeval.metrics.answer_relevancy import AnswerRelevancyTemplate
-        from deepeval.metrics.utils import copy_metrics
+        from bencheval.metrics import AnswerRelevancyMetric
+        from bencheval.metrics.answer_relevancy import AnswerRelevancyTemplate
+        from bencheval.metrics.utils import copy_metrics
 
         class Custom(AnswerRelevancyTemplate):
             @staticmethod
@@ -291,8 +291,8 @@ class TestMetricIntegration:
         assert copy_metrics([metric])[0].evaluation_template is Custom
 
     def test_metric_uses_the_override_end_to_end(self):
-        from deepeval.metrics import AnswerRelevancyMetric
-        from deepeval.metrics.answer_relevancy import AnswerRelevancyTemplate
+        from bencheval.metrics import AnswerRelevancyMetric
+        from bencheval.metrics.answer_relevancy import AnswerRelevancyTemplate
 
         class Custom(AnswerRelevancyTemplate):
             @staticmethod

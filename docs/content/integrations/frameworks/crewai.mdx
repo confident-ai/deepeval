@@ -9,13 +9,13 @@ languages: [python]
 
 [CrewAI](https://www.crewai.com/) is a Python framework for orchestrating role-playing autonomous agents that collaborate on multi-step tasks.
 
-The `deepeval` integration registers a CrewAI event listener and ships drop-in `Crew`, `Agent`, `LLM`, and `tool` shims that accept metrics. Every `crew.kickoff(...)`, agent execution, LLM call, and tool call becomes a span you can inspect — without rewriting your crew.
+The `bencheval` integration registers a CrewAI event listener and ships drop-in `Crew`, `Agent`, `LLM`, and `tool` shims that accept metrics. Every `crew.kickoff(...)`, agent execution, LLM call, and tool call becomes a span you can inspect — without rewriting your crew.
 
 <AgentTraceTerminal
-  title="crewai_agent · deepeval"
+  title="crewai_agent · bencheval"
   ariaLabel="Example CrewAI trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_crewai_agent.py" },
+    { kind: "cmd", name: "bencheval test run test_crewai_agent.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_crewai_agent" },
     { kind: "blank", prefix: "│" },
@@ -61,11 +61,11 @@ The `deepeval` integration registers a CrewAI event listener and ships drop-in `
   ]}
 />
 
-`deepeval`'s CrewAI integration enables you to:
+`bencheval`'s CrewAI integration enables you to:
 
 - **Trace every `crew.kickoff(...)`** — each kickoff produces a trace, and each agent execution, LLM call, and tool call becomes a component span.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** across its agent, LLM, and tool spans.
-- **Attach metrics directly to `Crew`, `Agent`, `LLM`, and `@tool`** through deepeval-aware shims.
+- **Attach metrics directly to `Crew`, `Agent`, `LLM`, and `@tool`** through bencheval-aware shims.
 - **Run evals from scripts or CI/CD** — same crew, different surfaces.
 - **Compose with `@observe` and `with trace(...)`** to evaluate larger flows that wrap one or more crew kickoffs.
 
@@ -78,10 +78,10 @@ The `deepeval` integration registers a CrewAI event listener and ships drop-in `
 ### Installation
 
 ```bash
-pip install -U deepeval crewai
+pip install -U bencheval crewai
 ```
 
-The integration calls `instrument_crewai()` once to register the event listener. After that, the deepeval-aware `Crew`, `Agent`, `LLM`, and `tool` shims accept metrics directly.
+The integration calls `instrument_crewai()` once to register the event listener. After that, the bencheval-aware `Crew`, `Agent`, `LLM`, and `tool` shims accept metrics directly.
 
 </Step>
 
@@ -89,13 +89,13 @@ The integration calls `instrument_crewai()` once to register the event listener.
 
 ### Instrument and evaluate
 
-Call `instrument_crewai()` at startup, then build the crew with `deepeval.integrations.crewai.Crew`/`Agent` and the `@tool` decorator. Pass metrics on the `Agent` (or `Crew`) you want to evaluate.
+Call `instrument_crewai()` at startup, then build the crew with `bencheval.integrations.crewai.Crew`/`Agent` and the `@tool` decorator. Pass metrics on the `Agent` (or `Crew`) you want to evaluate.
 
 ```python title="crewai_agent.py" showLineNumbers
 from crewai import Task
-from deepeval.integrations.crewai import instrument_crewai, Crew, Agent, tool
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent, tool
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 instrument_crewai()
 
@@ -127,7 +127,7 @@ for golden in dataset.evals_iterator():
     crew.kickoff({"city": golden.input})
 ```
 
-Done ✅. You've run your first eval with full traceability into CrewAI via `deepeval`.
+Done ✅. You've run your first eval with full traceability into CrewAI via `bencheval`.
 
 </Step>
 
@@ -157,15 +157,15 @@ There are two surfaces for running evals against a CrewAI crew. Pick by where yo
 
 ### In CI/CD (pytest)
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one `crew.kickoff(...)`; failing metrics fail the test, which fails the build.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one `crew.kickoff(...)`; failing metrics fail the test, which fails the build.
 
 ```python title="test_crewai_agent.py" showLineNumbers
 import pytest
 from crewai import Task
-from deepeval import assert_test
-from deepeval.integrations.crewai import instrument_crewai, Crew, Agent, tool
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent, tool
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 instrument_crewai()
 
@@ -198,7 +198,7 @@ def test_crewai_agent(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_crewai_agent.py
+bencheval test run test_crewai_agent.py
 ```
 
 ### In a script
@@ -208,9 +208,9 @@ Use `EvaluationDataset` + `evals_iterator(...)`. Each `Golden` becomes one kicko
 ```python title="crewai_agent.py" showLineNumbers
 import asyncio
 
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 dataset = EvaluationDataset(goldens=[Golden(input="Paris"), Golden(input="London")])
@@ -234,10 +234,10 @@ Trajectory evaluation scores the complete ordered trace: every agent decision, L
 
 ```python title="crewai_agent.py" showLineNumbers
 import asyncio
-from deepeval.integrations.crewai import instrument_crewai
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
+from bencheval.integrations.crewai import instrument_crewai
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
 ...
 
 instrument_crewai()
@@ -264,11 +264,11 @@ The `metrics=[...]` you pass to `evals_iterator` evaluates the **trace**. To eva
 
 ### Agent spans
 
-Pass `metrics=[...]` to `deepeval.integrations.crewai.Agent`. The metric is applied to that agent's span on every execution.
+Pass `metrics=[...]` to `bencheval.integrations.crewai.Agent`. The metric is applied to that agent's span on every execution.
 
 ```python title="crewai_agent.py" showLineNumbers
-from deepeval.integrations.crewai import Agent
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.crewai import Agent
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 reporter = Agent(
@@ -282,11 +282,11 @@ reporter = Agent(
 
 ### LLM calls
 
-Pass `metrics=[...]` to `deepeval.integrations.crewai.LLM`. The metric is applied to LLM spans produced by that model.
+Pass `metrics=[...]` to `bencheval.integrations.crewai.LLM`. The metric is applied to LLM spans produced by that model.
 
 ```python title="crewai_agent.py" showLineNumbers
-from deepeval.integrations.crewai import LLM, Agent
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.integrations.crewai import LLM, Agent
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 llm = LLM(model="gpt-4o", metrics=[AnswerRelevancyMetric()])
@@ -301,12 +301,12 @@ reporter = Agent(
 
 ### Tool calls
 
-Pass `metric=[...]` to the deepeval-aware `@tool` decorator. The metric is applied to that tool's span on every call.
+Pass `metric=[...]` to the bencheval-aware `@tool` decorator. The metric is applied to that tool's span on every call.
 
 ```python title="crewai_agent.py" showLineNumbers
-from deepeval.integrations.crewai import tool
-from deepeval.metrics import GEval
-from deepeval.test_case import LLMTestCaseParams
+from bencheval.integrations.crewai import tool
+from bencheval.metrics import GEval
+from bencheval.test_case import LLMTestCaseParams
 
 @tool(metric=[GEval(
     name="Helpful Weather Lookup",
@@ -329,8 +329,8 @@ The integration captures inputs, outputs, model names, and tool calls automatica
 - Use `update_current_trace(...)` and `update_current_span(...)` from inside a tool body to mutate fields the framework can't see.
 
 ```python title="crewai_agent.py" showLineNumbers
-from deepeval.integrations.crewai import tool
-from deepeval.tracing import update_current_trace, update_current_span
+from bencheval.integrations.crewai import tool
+from bencheval.tracing import update_current_trace, update_current_span
 
 @tool
 def get_weather(city: str) -> str:
@@ -349,8 +349,8 @@ The primitives above — `instrument_crewai`, `Crew`, `Agent`, `LLM`, `@tool`, `
 When you want a metric on the whole crew run rather than a specific component, wrap the kickoff in `with trace(metrics=[...])`. The metric scores the trace's overall input/output.
 
 ```python title="crewai_agent.py" showLineNumbers
-from deepeval.tracing import trace
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import trace
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 for golden in dataset.evals_iterator():
@@ -369,7 +369,7 @@ This is how you'd run it:
 
 ```python title="test_crewai_agent.py" showLineNumbers
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -379,7 +379,7 @@ def test_component_metrics(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_crewai_agent.py
+bencheval test run test_crewai_agent.py
 ```
 
 </Tab>
@@ -400,7 +400,7 @@ for golden in dataset.evals_iterator():
 When the crew run is part of a larger operation, decorate the outer function with `@observe`. CrewAI spans nest under your observed span automatically.
 
 ```python title="crewai_agent.py" showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="respond_to_user")
@@ -411,7 +411,7 @@ def respond_to_user(city: str) -> str:
 
 ## API reference
 
-The deepeval-aware shims accept the framework's standard kwargs plus the following:
+The bencheval-aware shims accept the framework's standard kwargs plus the following:
 
 | Shim          | Kwarg     | Description                                                          |
 | ------------- | --------- | -------------------------------------------------------------------- |
@@ -446,7 +446,7 @@ For runtime helpers (`update_current_trace`, `update_current_span`) and the test
           <code>LLM</code> / <code>@tool</code> shims, just{" "}
           <code>crew.kickoff(...)</code> inside a parametrized{" "}
           <code>pytest</code> test and call <code>assert_test(golden=golden)</code>{" "}
-          under <code>deepeval test run</code>.
+          under <code>bencheval test run</code>.
         </>
       ),
     },

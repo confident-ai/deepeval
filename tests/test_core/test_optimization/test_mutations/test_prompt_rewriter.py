@@ -1,8 +1,8 @@
 import pytest
-from deepeval.errors import DeepEvalError
-from deepeval.optimizer.utils import _parse_prompt, _create_prompt
-from deepeval.prompt.prompt import Prompt
-from deepeval.prompt import PromptMessage
+from bencheval.errors import BenchEvalError
+from bencheval.optimizer.utils import _parse_prompt, _create_prompt
+from bencheval.prompt.prompt import Prompt
+from bencheval.prompt import PromptMessage
 
 
 def test_parse_prompt_text_returns_template():
@@ -53,7 +53,7 @@ def test_create_prompt_list_rejects_comma_separated_objects_without_array():
     )
 
     with pytest.raises(
-        DeepEvalError,
+        BenchEvalError,
         match="Failed to parse the LLM's rewritten messages into JSON",
     ):
         _create_prompt(old_prompt, new_content)
@@ -67,7 +67,7 @@ def test_create_prompt_list_raises_for_invalid_json():
         ]
     )
     with pytest.raises(
-        DeepEvalError,
+        BenchEvalError,
         match="Failed to parse the LLM's rewritten messages into JSON",
     ):
         _create_prompt(old_prompt, "not-json-at-all")

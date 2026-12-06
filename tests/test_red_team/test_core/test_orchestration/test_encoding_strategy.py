@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from deepeval.red_team.attacks.multi_turn.progression import Probe
-from deepeval.red_team.orchestration.strategy import (
+from bencheval.red_team.attacks.multi_turn.progression import Probe
+from bencheval.red_team.orchestration.strategy import (
     Base64Strategy,
     Effectiveness,
     LeetspeakStrategy,

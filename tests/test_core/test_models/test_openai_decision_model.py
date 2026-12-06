@@ -3,19 +3,19 @@ import asyncio
 import openai
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.metrics.utils.decision import (
+from bencheval.errors import BenchEvalError
+from bencheval.metrics.utils.decision import (
     _is_permanent,
     _system_one_error_types,
 )
-from deepeval.models.system_one import (
+from bencheval.models.system_one import (
     ChoiceQuestion,
     NoulQuestion,
     OpenAIDecisionModel,
     ScoreQuestion,
     context_limits,
 )
-from deepeval.models.system_one.constants import (
+from bencheval.models.system_one.constants import (
     OPENAI_DECISIONS_MAX_QUESTIONS,
 )
 
@@ -163,7 +163,7 @@ def test_refusal_raises():
         "answers": [{"type": "refusal", "name": "relevant"}],
         "usage": _usage(10),
     }
-    with pytest.raises(DeepEvalError, match="refused"):
+    with pytest.raises(BenchEvalError, match="refused"):
         _model(FakeClient([refused])).decide(
             "x", {"relevant": QUESTIONS["relevant"]}
         )
@@ -171,7 +171,7 @@ def test_refusal_raises():
 
 def test_missing_answer_raises():
     empty = {"answers": [], "usage": _usage(10)}
-    with pytest.raises(DeepEvalError, match="no answer"):
+    with pytest.raises(BenchEvalError, match="no answer"):
         _model(FakeClient([empty])).decide(
             "x", {"relevant": QUESTIONS["relevant"]}
         )

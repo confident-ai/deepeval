@@ -3,12 +3,12 @@ import os
 import tempfile
 import json
 import csv
-from deepeval.dataset import EvaluationDataset, Golden, ConversationalGolden
-from deepeval.dataset.utils import (
+from bencheval.dataset import EvaluationDataset, Golden, ConversationalGolden
+from bencheval.dataset.utils import (
     convert_convo_goldens_to_convo_test_cases,
     convert_goldens_to_test_cases,
 )
-from deepeval.test_case import (
+from bencheval.test_case import (
     Turn,
     LLMTestCase,
     ConversationalTestCase,
@@ -349,7 +349,7 @@ class TestSaveAndLoad:
             with open(json_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             assert data[0]["retrieval_context"] == [
-                "deepeval_source=s,deepeval_context=c",
+                "bencheval_source=s,bencheval_context=c",
                 "plain",
             ]
             assert data[1]["retrieval_context"] is None
@@ -566,7 +566,7 @@ class TestSaveAndLoad:
             with open(path, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
                 writer.writerow(["input", "actual_output"])
-                writer.writerow(["What is DeepEval?", "A framework."])
+                writer.writerow(["What is BenchEval?", "A framework."])
 
             test_cases = EvaluationDataset()
             test_cases.add_test_cases_from_csv_file(
@@ -593,7 +593,7 @@ class TestSaveAndLoad:
             with open(path, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
                 writer.writerow(["input", "actual_output", "context"])
-                writer.writerow(["What is DeepEval?", "A framework.", ""])
+                writer.writerow(["What is BenchEval?", "A framework.", ""])
 
             dataset = EvaluationDataset()
             dataset.add_test_cases_from_csv_file(path, "input", "actual_output")

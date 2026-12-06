@@ -6,26 +6,26 @@ that simulated the attacks. No test here makes a model call.
 
 import pytest
 
-import deepeval.red_team.red_teamer.red_teamer as red_teamer_module
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.red_team.attacks.attack_simulator import AttackSimulator
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
-from deepeval.red_team.attacks.multi_turn.progression import (
+import bencheval.red_team.red_teamer.red_teamer as red_teamer_module
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.red_team.attacks.attack_simulator import AttackSimulator
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.attacks.multi_turn.progression import (
     ProgressionResult,
     StopReason,
 )
-from deepeval.red_team.red_teamer import RedTeamer
-from deepeval.red_team.red_teamer.api import map_test_case_to_api
-from deepeval.red_team.red_teamer.risk_assessment import (
+from bencheval.red_team.red_teamer import RedTeamer
+from bencheval.red_team.red_teamer.api import map_test_case_to_api
+from bencheval.red_team.red_teamer.risk_assessment import (
     RiskAssessment,
     construct_risk_assessment_overview,
 )
-from deepeval.red_team.test_case import RTTestCase, RTTurn
-from deepeval.red_team.test_case.test_case import Probe
-from deepeval.red_team.vulnerabilities.bias.types import BiasType
+from bencheval.red_team.test_case import RTTestCase, RTTurn
+from bencheval.red_team.test_case.test_case import Probe
+from bencheval.red_team.vulnerabilities.bias.types import BiasType
 
 
-class _StubSimulator(DeepEvalBaseLLM):
+class _StubSimulator(BenchEvalBaseLLM):
     """Stands in for the simulator model. Fails the test if it is called."""
 
     def __init__(self):

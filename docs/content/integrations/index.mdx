@@ -7,11 +7,11 @@ languages: [python, typescript]
 
 import { OpenAIMark } from "@site/src/components/BrandMarks";
 
-DeepEval integrates with the frameworks, model providers, and data stores teams already use to build LLM applications. Use these pages to connect tracing, evaluation, synthetic data, and model configuration to your existing stack.
+BenchEval integrates with the frameworks, model providers, and data stores teams already use to build LLM applications. Use these pages to connect tracing, evaluation, synthetic data, and model configuration to your existing stack.
 
 ## Frameworks
 
-Framework integrations let DeepEval evaluate entire execution traces without manually instrumenting every intermediate step. They preserve the ordered agent execution needed for [trajectory-based evals](/docs/evaluation-trajectory-based-llm-evals), while also supporting [end-to-end evals](/docs/evaluation-end-to-end-llm-evals) and [component-level evals](/docs/evaluation-component-level-llm-evals) across the agents, chains, tools, and workflows already in your stack.
+Framework integrations let BenchEval evaluate entire execution traces without manually instrumenting every intermediate step. They preserve the ordered agent execution needed for [trajectory-based evals](/docs/evaluation-trajectory-based-llm-evals), while also supporting [end-to-end evals](/docs/evaluation-end-to-end-llm-evals) and [component-level evals](/docs/evaluation-component-level-llm-evals) across the agents, chains, tools, and workflows already in your stack.
 
 <Cards>
 <Switch>
@@ -143,7 +143,7 @@ Framework integrations let DeepEval evaluate entire execution traces without man
     }
     title="Anthropic"
     href="/integrations/frameworks/anthropic"
-    description="Trace Anthropic model calls inside DeepEval workflows."
+    description="Trace Anthropic model calls inside BenchEval workflows."
   />
 </Case>
 <Case id="typescript">
@@ -209,7 +209,7 @@ Framework integrations let DeepEval evaluate entire execution traces without man
 
 ## Evaluation Models
 
-Evaluation model integrations configure the LLM provider DeepEval uses for LLM-as-a-judge metrics, synthetic data generation, conversation simulation, and prompt optimization. Pick the provider that matches your infrastructure, latency, privacy, and cost needs.
+Evaluation model integrations configure the LLM provider BenchEval uses for LLM-as-a-judge metrics, synthetic data generation, conversation simulation, and prompt optimization. Pick the provider that matches your infrastructure, latency, privacy, and cost needs.
 
 <Cards className="md:grid-cols-3">
   <Card title="OpenAI" href="/integrations/models/openai" />
@@ -238,7 +238,7 @@ Evaluation model integrations configure the LLM provider DeepEval uses for LLM-a
 
 ## Decision Models
 
-A decision model answers bounded questions (yes/no, a rating on a scale, one option from a set) with calibrated probabilities instead of generating text. DeepEval uses one to make the decisions inside metrics running under the `hybrid` and `system_one` [eval modes](/docs/evaluation-eval-modes), and for [`JevEval`](/docs/metrics-jev-eval).
+A decision model answers bounded questions (yes/no, a rating on a scale, one option from a set) with calibrated probabilities instead of generating text. BenchEval uses one to make the decisions inside metrics running under the `hybrid` and `system_one` [eval modes](/docs/evaluation-eval-modes), and for [`JevEval`](/docs/metrics-jev-eval).
 
 <Cards className="md:grid-cols-3">
   <Card title="TypeSafe AI (Jev)" href="/integrations/decision-models/typesafe-ai" />
@@ -251,7 +251,7 @@ A decision model answers bounded questions (yes/no, a rating on a scale, one opt
 
 ## Audio Decision Models
 
-An audio decision model is a decision model that listens to a recording instead of reading text. DeepEval uses one to double-check voice metrics: in the `hybrid` voice eval mode, it hears a clip around each event a metric flags and drops the ones it judges not real.
+An audio decision model is a decision model that listens to a recording instead of reading text. BenchEval uses one to double-check voice metrics: in the `hybrid` voice eval mode, it hears a clip around each event a metric flags and drops the ones it judges not real.
 
 <Cards className="md:grid-cols-3">
   <Card title="Hume" href="/integrations/audio-decision-models/hume" />
@@ -260,7 +260,7 @@ An audio decision model is a decision model that listens to a recording instead 
 
 ## Speech Models
 
-Speech model integrations configure the text-to-speech and speech-to-text providers DeepEval uses for [voice simulation](/docs/conversation-simulator-voice-mode). Every provider apart from OpenAI is reached over plain HTTP, so none of them need a package beyond `deepeval` itself.
+Speech model integrations configure the text-to-speech and speech-to-text providers BenchEval uses for [voice simulation](/docs/conversation-simulator-voice-mode). Every provider apart from OpenAI is reached over plain HTTP, so none of them need a package beyond `bencheval` itself.
 
 ### Speech-To-Text (STT)
 
@@ -291,7 +291,7 @@ TTS speaks the simulated user's messages to your agent, so its clarity is what y
 
 ## Voice Agent Connectors
 
-Voice agent connectors are how DeepEval reaches the agent under test during a [voice simulation](/docs/conversation-simulator-voice-mode): they open a live session, play the simulated user's audio, and capture the spoken reply. Pick the one matching where your agent runs.
+Voice agent connectors are how BenchEval reaches the agent under test during a [voice simulation](/docs/conversation-simulator-voice-mode): they open a live session, play the simulated user's audio, and capture the spoken reply. Pick the one matching where your agent runs.
 
 <Cards className="md:grid-cols-3">
   <Card
@@ -329,7 +329,7 @@ Custom agents are covered by `WebSocketConnector` and `CallbackVoiceConnector` â
 
 ## Vector DBs
 
-Vector database integrations show how to connect retrieval systems to DeepEval so RAG metrics can evaluate the context your application actually retrieves. Use these examples to benchmark retrieval quality and end-to-end RAG behavior.
+Vector database integrations show how to connect retrieval systems to BenchEval so RAG metrics can evaluate the context your application actually retrieves. Use these examples to benchmark retrieval quality and end-to-end RAG behavior.
 
 <Cards>
   <Card title="Cognee" href="/integrations/vector-databases/cognee" />
@@ -355,7 +355,7 @@ Integrations that don't fit cleanly into the categories above â€” typically trai
   <Card
     title="Hugging Face"
     href="/integrations/frameworks/huggingface"
-    description="Run DeepEval callbacks during Hugging Face training/evaluation."
+    description="Run BenchEval callbacks during Hugging Face training/evaluation."
   />
 </Cards>
 

@@ -5,15 +5,15 @@ sidebar_label: Introduction
 languages: [python]
 ---
 
-`deepeval`'s `PromptOptimizer` allows anyone to automatically craft better prompts based on evaluation results of 50+ metrics. Instead of repeatedly running evals, eyeballing failures, and manually tweaking prompts, which is slow and tedious, `deepeval` writes prompts for you.
+`bencheval`'s `PromptOptimizer` allows anyone to automatically craft better prompts based on evaluation results of 50+ metrics. Instead of repeatedly running evals, eyeballing failures, and manually tweaking prompts, which is slow and tedious, `bencheval` writes prompts for you.
 
-`deepeval` offers **2 state-of-the-art, research-backed** core prompt optimization algorithms:
+`bencheval` offers **2 state-of-the-art, research-backed** core prompt optimization algorithms:
 
 - [GEPA](/docs/prompt-optimization-gepa) – multi-objective genetic–Pareto search that maintains a Pareto frontier of prompts using metric-driven feedback on a split golden set.
 - [MIPROv2](/docs/prompt-optimization-miprov2) – zero-shot surrogate-based search over an unbounded pool of prompts using epsilon-greedy selection on minibatch scores and periodic full evaluations.
 
 :::info
-These algorithms are replicas of implementations from `DSPy` but in `deepeval`'s ecosystem.
+These algorithms are replicas of implementations from `DSPy` but in `bencheval`'s ecosystem.
 :::
 
 ## Quick Summary
@@ -21,10 +21,10 @@ These algorithms are replicas of implementations from `DSPy` but in `deepeval`'s
 To get started, simply provide a `Prompt` you wish to optimize, a list of [goldens](/docs/evaluation-datasets#what-are-goldens) to optimize against, one or more metrics to optimize for, and a `model_callback` that invokes your LLM app at optimization time.
 
 ```python title="main.py"
-from deepeval.dataset import Golden
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.prompt import Prompt
-from deepeval.optimizer import PromptOptimizer
+from bencheval.dataset import Golden
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.prompt import Prompt
+from bencheval.optimizer import PromptOptimizer
 
 # Define prompt you wish to optimize
 prompt = Prompt(text_template="Respond to the query.")
@@ -52,16 +52,16 @@ python main.py
 Congratulations 🎉🥳! You've just optimized your first prompt. Let's break down what happened:
 
 - The variable `prompt` is an instance of the `Prompt` class, which contains your prompt template.
-- The `model_callback` wraps around your LLM app for `deepeval` to call during optimization.
+- The `model_callback` wraps around your LLM app for `bencheval` to call during optimization.
 - The outputs of your `model_callback` will be used as `actual_output`s in [test cases](/docs/evaluation-test-cases) before being evaluated using the provided `metrics`.
 - The scores of the `metrics` is used to determine whether the optimized prompt is better or worse than the original prompt.
-- The default optimization algorithm in `deepeval` is **GEPA**.
+- The default optimization algorithm in `bencheval` is **GEPA**.
 
 In reality, different algorithms work slightly differently, and while this is what happens overall, you should go to each algorithm's documentation pages to determine how they work.
 
 :::tip
 
-Prompt optimization requires knowledge of existing terminologies in `deepeval`'s ecosystem, so be sure to brush up on some fundamentals if any of the above feels confusing:
+Prompt optimization requires knowledge of existing terminologies in `bencheval`'s ecosystem, so be sure to brush up on some fundamentals if any of the above feels confusing:
 
 - [Test Cases](/docs/evaluation-test-cases)
 - [Metrics](/docs/metrics-introduction)
@@ -74,8 +74,8 @@ Prompt optimization requires knowledge of existing terminologies in `deepeval`'s
 To start optimizing prompts, begin by creating a `PromptOptimizer` object:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.optimizer import PromptOptimizer
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.optimizer import PromptOptimizer
 
 async def model_callback(prompt_text: str):
     # However your app receives prompt text and returns a response.
@@ -86,9 +86,9 @@ optimizer = PromptOptimizer(metrics=[AnswerRelevancyMetric()], model_callback=mo
 
 There are **TWO** required parameters and **FOUR** optional parameters when creating a `PromptOptimizer`:
 
-- `metrics`: list of `deepeval` metrics used for scoring and feedback.
+- `metrics`: list of `bencheval` metrics used for scoring and feedback.
 - `model_callback`: a callback that wraps around your LLM app.
-- [Optional] `optimizer_model`: a string specifying which of OpenAI's GPT models to use for scoring feedback and rewriting prompts, **OR** [any custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `optimizer_model`: a string specifying which of OpenAI's GPT models to use for scoring feedback and rewriting prompts, **OR** [any custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `algorithm`: an instance of the optimization algorithm to be used. Defaulted to `GEPA()`.
 - [Optional] `async_config`: an instance of type `AsyncConfig` that allows you to [customize the degree of concurrency](something) during optimization. Defaulted to the default `AsyncConfig` values.
 - [Optional] `display_config`: an instance of type `DisplayConfig` that allows you to [customize what is displayed](something) in the console during optimization. Defaulted to the default `DisplayConfig` values.
@@ -99,13 +99,13 @@ If you want full control over algorithm-specific settings (for example, GEPA's `
 
 ### Model Callback
 
-The `model_callback` is a wrapper around your LLM app that will act as a feedback loop for `deepeval` to know whether a rewritten prompt is better or worse than before. It is therefore extremely important that you call your LLM app correctly within your `model_callback`.
+The `model_callback` is a wrapper around your LLM app that will act as a feedback loop for `bencheval` to know whether a rewritten prompt is better or worse than before. It is therefore extremely important that you call your LLM app correctly within your `model_callback`.
 
-During optimization, `deepeval` will pass you a `Prompt` instance (the rewritten prompt) and a `Golden` (for you to generate dynamically for a given prompt) that you must accept as arguments.
+During optimization, `bencheval` will pass you a `Prompt` instance (the rewritten prompt) and a `Golden` (for you to generate dynamically for a given prompt) that you must accept as arguments.
 
 ```python title="main.py"
-from deepeval.prompt import Prompt
-from deepeval.datasets import Golden, ConversationalGolden
+from bencheval.prompt import Prompt
+from bencheval.datasets import Golden, ConversationalGolden
 
 async def model_callback(prompt: Prompt, golden: Union[Golden, ConversationalGolden]) -> str:
     # Interpolate the prompt with the golden's input or any other field
@@ -128,8 +128,8 @@ It **MUST** return a string.
 Once you've created an optimizer, you can optimize any `Prompt` against a relevant set of goldens:
 
 ```python
-from deepeval.dataset import Golden
-from deepeval.prompt import Prompt
+from bencheval.dataset import Golden
+from bencheval.prompt import Prompt
 
 optimizer = PromptOptimizer(metrics=[AnswerRelevancyMetric()], model_callback=model_callback)
 
@@ -158,7 +158,7 @@ There are **TWO** mandatory parameters when calling the `optimize()` method:
 - `goldens`: a list of `Golden`s or `ConversationalGolden`s instances to evaluate against.
 
 :::info
-As with many methods in `deepeval`, the `optimize()` method offers an async `a_optimize` counterpart that can be called asynchronously:
+As with many methods in `bencheval`, the `optimize()` method offers an async `a_optimize` counterpart that can be called asynchronously:
 
 ```python
 import asyncio
@@ -198,8 +198,8 @@ If you need more control in how optimizations are run, you can pass configuratio
 ### Async Configs
 
 ```python
-from deepeval.optimizer import PromptOptimizer
-from deepeval.optimizer.configs import AsyncConfig
+from bencheval.optimizer import PromptOptimizer
+from bencheval.optimizer.configs import AsyncConfig
 
 optimizer = PromptOptimizer(async_config=AsyncConfig())
 ```
@@ -215,8 +215,8 @@ The `throttle_value` and `max_concurrent` parameter is only used when `run_async
 ### Display Configs
 
 ```python
-from deepeval.optimizer import PromptOptimizer
-from deepeval.optimizer.configs import DisplayConfig
+from bencheval.optimizer import PromptOptimizer
+from bencheval.optimizer.configs import DisplayConfig
 
 optimizer = PromptOptimizer(display_config=DisplayConfig())
 ```
@@ -250,7 +250,7 @@ These configs let you fine-tune how optimization behaves without changing your m
       answer: (
         <>
           There are two required parameters: <code>metrics</code>, a list of
-          DeepEval metrics used for scoring and feedback, and{" "}
+          BenchEval metrics used for scoring and feedback, and{" "}
           <code>model_callback</code>, a callback that wraps your LLM app. The
           optional parameters are <code>optimizer_model</code>,{" "}
           <code>algorithm</code>, <code>async_config</code>, and{" "}
@@ -262,7 +262,7 @@ These configs let you fine-tune how optimization behaves without changing your m
       question: "What does my `model_callback` receive and have to return?",
       answer: (
         <>
-          During optimization DeepEval passes your callback the current{" "}
+          During optimization BenchEval passes your callback the current{" "}
           <code>Prompt</code> candidate and a <code>Golden</code> (or{" "}
           <code>ConversationalGolden</code>). You interpolate with{" "}
           <code>prompt.interpolate(input=golden.input)</code>, call your app, and
@@ -273,10 +273,10 @@ These configs let you fine-tune how optimization behaves without changing your m
       ),
     },
     {
-      question: "Which optimization algorithm does DeepEval use by default?",
+      question: "Which optimization algorithm does BenchEval use by default?",
       answer: (
         <>
-          The default <code>algorithm</code> is <code>GEPA()</code>. DeepEval
+          The default <code>algorithm</code> is <code>GEPA()</code>. BenchEval
           also ships{" "}
           <a href="/docs/prompt-optimization-miprov2">MIPROv2</a> for
           surrogate-based search; pass an instance to the{" "}

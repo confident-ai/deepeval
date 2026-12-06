@@ -1,5 +1,5 @@
 // Every environment variable the TS SDK reads, mirroring Python's
-// `Settings(BaseSettings)` in deepeval/config/settings.py.
+// `Settings(BaseSettings)` in bencheval/config/settings.py.
 
 import { z } from "zod";
 import {
@@ -17,13 +17,13 @@ import {
 import {
   MODE_EXPERIMENTAL,
   MODE_STABLE,
-  normalizeDeepEvalMode,
+  normalizeBenchEvalMode,
 } from "@/config/mode";
 import { SUPPORTED_EVAL_MODES, normalizeEvalMode } from "@/config/eval-mode";
 import { Environment } from "@/tracing/utils";
 
 export interface SettingFieldMeta {
-  /** Never written to the `.deepeval` JSON keystore; masked when printed. */
+  /** Never written to the `.bencheval` JSON keystore; masked when printed. */
   secret?: boolean;
   description?: string;
 }
@@ -90,7 +90,7 @@ export const settingsSchema = z.object({
     .describe(
       "Application environment name used for dotenv selection (loads .env.<APP_ENV> if present).",
     ),
-  DEEPEVAL_DISABLE_DOTENV: optionalBool().describe(
+  BENCHEVAL_DISABLE_DOTENV: optionalBool().describe(
     "Disable dotenv autoloading (.env → .env.<APP_ENV> → .env.local). Tip: set to 1 in CI to prevent loading env files on import.",
   ),
   ENV_DIR_PATH: optionalString().describe(
@@ -98,36 +98,36 @@ export const settingsSchema = z.object({
   ),
 
   // CLI
-  DEEPEVAL_DEFAULT_SAVE: optionalString().describe(
+  BENCHEVAL_DEFAULT_SAVE: optionalString().describe(
     "Default persistence target for settings changes (e.g. 'dotenv' or 'dotenv:.env.local').",
   ),
-  DEEPEVAL_IDENTIFIER: optionalString().describe(
+  BENCHEVAL_IDENTIFIER: optionalString().describe(
     "Identifier to help identify your test run on Confident AI.",
   ),
-  IGNORE_DEEPEVAL_ERRORS: optionalBool().describe(
+  IGNORE_BENCHEVAL_ERRORS: optionalBool().describe(
     "Continue a run when a metric errors, instead of failing the test case.",
   ),
-  SKIP_DEEPEVAL_MISSING_PARAMS: optionalBool().describe(
+  SKIP_BENCHEVAL_MISSING_PARAMS: optionalBool().describe(
     "Skip a metric when the test case is missing a parameter it requires.",
   ),
-  ENABLE_DEEPEVAL_CACHE: optionalBool().describe(
+  ENABLE_BENCHEVAL_CACHE: optionalBool().describe(
     "Reuse cached metric results for unchanged test cases and configurations.",
   ),
-  DEEPEVAL_TELEMETRY_OPT_OUT: optionalBool().describe(
+  BENCHEVAL_TELEMETRY_OPT_OUT: optionalBool().describe(
     "Disable anonymous telemetry.",
   ),
-  DEEPEVAL_TELEMETRY_ENABLED: optionalBool().describe(
-    "Deprecated inverse of DEEPEVAL_TELEMETRY_OPT_OUT. Any OFF signal wins if both are set.",
+  BENCHEVAL_TELEMETRY_ENABLED: optionalBool().describe(
+    "Deprecated inverse of BENCHEVAL_TELEMETRY_OPT_OUT. Any OFF signal wins if both are set.",
   ),
 
   // Storage & output
-  DEEPEVAL_RESULTS_FOLDER: optionalString().describe(
+  BENCHEVAL_RESULTS_FOLDER: optionalString().describe(
     "If set, export a timestamped JSON of the latest test run into this folder.",
   ),
-  DEEPEVAL_MODE: z
+  BENCHEVAL_MODE: z
     .string()
     .transform((value, ctx) => {
-      const mode = normalizeDeepEvalMode(value);
+      const mode = normalizeBenchEvalMode(value);
       if (mode === undefined) {
         ctx.addIssue({
           code: "custom",
@@ -139,9 +139,9 @@ export const settingsSchema = z.object({
     })
     .optional()
     .describe(
-      "DeepEval feature channel: stable (default) or experimental. Experimental enrols you into the latest features, which may not be stable yet.",
+      "BenchEval feature channel: stable (default) or experimental. Experimental enrols you into the latest features, which may not be stable yet.",
     ),
-  DEEPEVAL_EVAL_MODE: z
+  BENCHEVAL_EVAL_MODE: z
     .string()
     .transform((value, ctx) => {
       const mode = normalizeEvalMode(value);
@@ -158,7 +158,7 @@ export const settingsSchema = z.object({
     .describe(
       "Who decides in LLM-as-a-judge metrics: llm (default), hybrid (LLM extracts and explains, System One decides) or system_one (System One runs the whole metric).",
     ),
-  DEEPEVAL_LOCAL_STORE: z
+  BENCHEVAL_LOCAL_STORE: z
     .string()
     .transform((value, ctx) => {
       const mode = normalizeLocalStoreMode(value);
@@ -177,18 +177,18 @@ export const settingsSchema = z.object({
     })
     .optional()
     .describe(
-      "Local test run store backend: json (default) or sqlite. SQLite needs Node 24+ and writes to deepeval.db inside DEEPEVAL_RESULTS_FOLDER (or the cache folder).",
+      "Local test run store backend: json (default) or sqlite. SQLite needs Node 24+ and writes to bencheval.db inside BENCHEVAL_RESULTS_FOLDER (or the cache folder).",
     ),
-  DEEPEVAL_SQLITE_INCLUDE_ROW_JSON: optionalBool().describe(
+  BENCHEVAL_SQLITE_INCLUDE_ROW_JSON: optionalBool().describe(
     "SQLite store: also keep the full JSON object on every test case, trace and span row (payload_json). Larger database; off by default.",
   ),
-  DEEPEVAL_CACHE_FOLDER: optionalString().describe(
-    "Directory DeepEval uses for its cache and key files (default: .deepeval).",
+  BENCHEVAL_CACHE_FOLDER: optionalString().describe(
+    "Directory BenchEval uses for its cache and key files (default: .bencheval).",
   ),
-  DEEPEVAL_HOME: optionalString().describe(
-    "Directory holding the per-machine anonymous telemetry id (default: ~/.deepeval).",
+  BENCHEVAL_HOME: optionalString().describe(
+    "Directory holding the per-machine anonymous telemetry id (default: ~/.bencheval).",
   ),
-  DEEPEVAL_FILE_SYSTEM: z
+  BENCHEVAL_FILE_SYSTEM: z
     .string()
     .transform((value, ctx) => {
       const mode = normalizeFileSystemMode(value);
@@ -203,26 +203,26 @@ export const settingsSchema = z.object({
     })
     .optional()
     .describe(
-      "Set to READ_ONLY to stop DeepEval writing its keystore, dotenv, cache, and test-run files.",
+      "Set to READ_ONLY to stop BenchEval writing its keystore, dotenv, cache, and test-run files.",
     ),
 
   // Debug & tracing
   LOG_LEVEL: logLevel().describe(
     "Global log level (DEBUG|INFO|WARNING|ERROR|CRITICAL|NOTSET).",
   ),
-  DEEPEVAL_VERBOSE_MODE: optionalBool().describe(
+  BENCHEVAL_VERBOSE_MODE: optionalBool().describe(
     "Turn on verbose logs for every metric.",
   ),
-  DEEPEVAL_LOG_STACK_TRACES: optionalBool().describe(
+  BENCHEVAL_LOG_STACK_TRACES: optionalBool().describe(
     "Include stack traces in logged errors.",
   ),
-  DEEPEVAL_RETRY_BEFORE_LOG_LEVEL: logLevel().describe(
+  BENCHEVAL_RETRY_BEFORE_LOG_LEVEL: logLevel().describe(
     "Log level used before a retry attempt (defaults to LOG_LEVEL, else INFO).",
   ),
-  DEEPEVAL_RETRY_AFTER_LOG_LEVEL: logLevel().describe(
+  BENCHEVAL_RETRY_AFTER_LOG_LEVEL: logLevel().describe(
     "Log level used when retries are exhausted (defaults to ERROR).",
   ),
-  DEEPEVAL_GRPC_LOGGING: optionalBool().describe(
+  BENCHEVAL_GRPC_LOGGING: optionalBool().describe(
     "Turn on gRPC logging for the OTLP trace exporter.",
   ),
   GRPC_VERBOSITY: optionalString().describe(
@@ -244,7 +244,7 @@ export const settingsSchema = z.object({
     "Flush traces synchronously at the end of a run.",
   ),
   CONFIDENT_TRACE_INTERNAL: optionalBool().describe(
-    "Trace DeepEval's own metric and model methods inside @observe spans.",
+    "Trace BenchEval's own metric and model methods inside @observe spans.",
   ),
   CONFIDENT_TRACE_SAMPLE_RATE: z.coerce
     .number()
@@ -290,7 +290,7 @@ export const settingsSchema = z.object({
   TEMPERATURE: optionalNumber().describe(
     "Sampling temperature used by evaluation models.",
   ),
-  DEEPEVAL_MODEL_THINKING: optionalBool().describe(
+  BENCHEVAL_MODEL_THINKING: optionalBool().describe(
     "Let models that expose a thinking/reasoning parameter think before answering. Off unless set, so judges spend their token budget on the verdict.",
   ),
 

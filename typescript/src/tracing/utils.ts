@@ -11,7 +11,7 @@ export function tracingEnabled() {
   return parseBool(process.env.CONFIDENT_TRACING_ENABLED) ?? true;
 }
 
-/** Whether to trace DeepEval's own metric and model methods. */
+/** Whether to trace BenchEval's own metric and model methods. */
 export function isTraceInternalEnabled(): boolean {
   return parseBool(process.env.CONFIDENT_TRACE_INTERNAL) ?? false;
 }

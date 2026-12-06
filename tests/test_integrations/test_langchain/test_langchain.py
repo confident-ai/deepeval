@@ -1,8 +1,8 @@
 from langchain.agents import create_agent
 from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
-from deepeval.integrations.langchain import tool, CallbackHandler
-from deepeval.prompt import Prompt
+from bencheval.integrations.langchain import tool, CallbackHandler
+from bencheval.prompt import Prompt
 import os
 from tests.test_integrations.utils import trace_json
 

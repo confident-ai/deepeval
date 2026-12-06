@@ -1,11 +1,11 @@
-// Port of `deepeval/telemetry/events.py`. Every value here must match its
+// Port of `bencheval/telemetry/events.py`. Every value here must match its
 // Python counterpart exactly: both SDKs report into one PostHog project, so a
 // rename on one side forks a series rather than failing.
 
 export const TELEMETRY_SCHEMA_VERSION = 2;
 
 // Carries one run's id into Vitest workers, which are fresh processes.
-export const TELEMETRY_RUN_ID_ENV_VAR = "DEEPEVAL_TELEMETRY_RUN_ID";
+export const TELEMETRY_RUN_ID_ENV_VAR = "BENCHEVAL_TELEMETRY_RUN_ID";
 
 export enum Event {
   EVALUATION = "Evaluation",

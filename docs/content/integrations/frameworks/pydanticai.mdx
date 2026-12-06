@@ -9,13 +9,13 @@ languages: [python]
 
 [Pydantic AI](https://ai.pydantic.dev/) is a Python framework for building production-grade applications with Generative AI, with type safety and validation for agent outputs and LLM interactions.
 
-The `deepeval` integration auto-instruments to trace every call to your Pydantic AI `Agent`s. Every agent run, every tool call, and every LLM call becomes a span you can inspect — without wiring trace structure by hand.
+The `bencheval` integration auto-instruments to trace every call to your Pydantic AI `Agent`s. Every agent run, every tool call, and every LLM call becomes a span you can inspect — without wiring trace structure by hand.
 
 <AgentTraceTerminal
-  title="pydantic_ai_agent · deepeval"
+  title="pydantic_ai_agent · bencheval"
   ariaLabel="Example Pydantic AI agent trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_pydantic_ai_agent.py" },
+    { kind: "cmd", name: "bencheval test run test_pydantic_ai_agent.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_pydantic_ai_agent" },
     { kind: "blank", prefix: "│" },
@@ -61,21 +61,21 @@ The `deepeval` integration auto-instruments to trace every call to your Pydantic
   ]}
 />
 
-`deepeval`'s Pydantic AI integration enables you to:
+`bencheval`'s Pydantic AI integration enables you to:
 
 - **Auto-instrument every `Agent`** — each `agent.run(...)` produces a trace, and each LLM, tool, and sub-agent call inside it becomes a component span.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** across its agent, LLM, and tool spans.
-- **Evaluate the trace end-to-end or target model / agent components** with any `deepeval` metric.
-- **Run evals from a script** (`evals_iterator`) **or from CI/CD** (`pytest` + `deepeval test run`) — same metrics, two surfaces.
+- **Evaluate the trace end-to-end or target model / agent components** with any `bencheval` metric.
+- **Run evals from a script** (`evals_iterator`) **or from CI/CD** (`pytest` + `bencheval test run`) — same metrics, two surfaces.
 - **Customize trace and span data at runtime** from anywhere in the call stack — your tool bodies, post-processors, or the call site.
 
 ## Version Compatibility
 
 :::warning[Compatibility evidence]
-Historical version mappings are not available. Pydantic AI 2.x support requires `deepeval` 4.2.2 or later.
+Historical version mappings are not available. Pydantic AI 2.x support requires `bencheval` 4.2.2 or later.
 :::
 
-| Pydantic AI version | Compatible `deepeval` versions |
+| Pydantic AI version | Compatible `bencheval` versions |
 | --- | --- |
 | `1.94.0` | `4.2.1` |
 | `1.95.0` | `4.2.1` |
@@ -91,10 +91,10 @@ Historical version mappings are not available. Pydantic AI 2.x support requires 
 ### Installation
 
 ```bash
-pip install -U deepeval "pydantic-ai-slim[openai]>=1.95,<3" opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+pip install -U bencheval "pydantic-ai-slim[openai]>=1.95,<3" opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
 ```
 
-Under the hood the integration plugs Pydantic AI's [OpenTelemetry instrumentation](https://ai.pydantic.dev/logfire/) into `deepeval`'s span processor.
+Under the hood the integration plugs Pydantic AI's [OpenTelemetry instrumentation](https://ai.pydantic.dev/logfire/) into `bencheval`'s span processor.
 
 :::info
 You don't need to touch OTel directly — but it's worth knowing if you're already exporting traces somewhere else.
@@ -106,19 +106,19 @@ You don't need to touch OTel directly — but it's worth knowing if you're alrea
 
 ### Instrument and evaluate
 
-Pass `DeepEvalInstrumentationSettings` to Pydantic AI's `Instrumentation` capability in the `Agent`'s `capabilities` list. From that point on, any `agent.run(...)`, `agent.run_sync(...)`, or `agent.run_stream(...)` call produces a trace `deepeval` can read.
+Pass `BenchEvalInstrumentationSettings` to Pydantic AI's `Instrumentation` capability in the `Agent`'s `capabilities` list. From that point on, any `agent.run(...)`, `agent.run_sync(...)`, or `agent.run_stream(...)` call produces a trace `bencheval` can read.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Instrumentation
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 agent = Agent(
     "openai:gpt-5",
     system_prompt="Be concise, reply with one sentence.",
-    capabilities=[Instrumentation(settings=DeepEvalInstrumentationSettings())],
+    capabilities=[Instrumentation(settings=BenchEvalInstrumentationSettings())],
 )
 
 # Goldens are the inputs you want to evaluate.
@@ -129,7 +129,7 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
     agent.run_sync(golden.input) # Produces trace for evaluation
 ```
 
-Done ✅. You've run your first eval with full traceability into Pydantic AI via `deepeval`.
+Done ✅. You've run your first eval with full traceability into Pydantic AI via `bencheval`.
 
 </Step>
 
@@ -161,7 +161,7 @@ There are two surfaces for running evals against a Pydantic AI agent. Pick by wh
 
 ### In CI/CD (pytest)
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one agent run; failing metrics fail the test, which fails the build. This is the right surface for regression gates and pre-merge checks.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one agent run; failing metrics fail the test, which fails the build. This is the right surface for regression gates and pre-merge checks.
 
 Define an `EvaluationDataset` at module scope, parametrize the test over its goldens, call the agent inside the test, and let `assert_test` evaluate the trace it just produced.
 
@@ -170,16 +170,16 @@ import pytest
 
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Instrumentation
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
 
 agent = Agent(
     "openai:gpt-5",
     system_prompt="Be concise, reply with one sentence.",
     capabilities=[
-        Instrumentation(settings=DeepEvalInstrumentationSettings(name="my-agent"))
+        Instrumentation(settings=BenchEvalInstrumentationSettings(name="my-agent"))
     ],
 )
 
@@ -200,7 +200,7 @@ def test_agent(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_pydantic_ai_agent.py
+bencheval test run test_pydantic_ai_agent.py
 ```
 
 The same metrics you used in `evals_iterator` work unchanged here. The only difference is what surfaces the failures: a CI badge instead of a notebook cell.
@@ -214,16 +214,16 @@ import asyncio
 
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Instrumentation
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
 
 agent = Agent(
     "openai:gpt-5",
     system_prompt="Be concise, reply with one sentence.",
     capabilities=[
-        Instrumentation(settings=DeepEvalInstrumentationSettings(name="my-agent"))
+        Instrumentation(settings=BenchEvalInstrumentationSettings(name="my-agent"))
     ],
 )
 
@@ -253,13 +253,13 @@ Trajectory evaluation scores the complete ordered trace: every agent decision, L
 ```python title="pydantic_ai_agent.py" showLineNumbers
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Instrumentation
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
 
 agent = Agent(
     "openai:gpt-5",
-    capabilities=[Instrumentation(settings=DeepEvalInstrumentationSettings())],
+    capabilities=[Instrumentation(settings=BenchEvalInstrumentationSettings())],
 )
 dataset = EvaluationDataset(goldens=[Golden(input="What's the weather in Paris?")])
 trajectory_metrics = [
@@ -283,7 +283,7 @@ The `metrics=[...]` you passed to `evals_iterator` in the previous section evalu
 Same shape with `next_llm_span(metrics=[...])`. Useful when you want to evaluate the LLM's reasoning step in isolation from the tool's effect.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import next_llm_span
+from bencheval.tracing import next_llm_span
 
 
 async def run_agent(prompt: str):
@@ -301,7 +301,7 @@ for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=True)):
 `next_agent_span(metrics=[...])` targets the agent component itself. The agent span shares its input and output with the trace, but it's a distinct unit — use this when you want a metric on the agent span specifically (rather than the trace).
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
+from bencheval.tracing import next_agent_span
 
 
 async def run_agent(prompt: str):
@@ -318,18 +318,18 @@ For deterministic tool calls, prefer `update_current_span(...)` to add metadata,
 
 ## Customizing trace and span data at runtime
 
-Trace-level fields you set on `DeepEvalInstrumentationSettings` are defaults; they apply to every trace produced by that agent. For anything dynamic, the right API depends on where your code runs.
+Trace-level fields you set on `BenchEvalInstrumentationSettings` are defaults; they apply to every trace produced by that agent. For anything dynamic, the right API depends on where your code runs.
 
-Pydantic AI creates most of the trace structure for you, which means the agent, LLM, and tool spans are mostly hidden behind `agent.run(...)`. Calls like `update_current_trace(...)` and `update_current_span(...)` only work while there is an active `deepeval` trace/span in context. In practice, that means a Pydantic AI tool body is your clearest mutation point, because Pydantic has already opened the trace and the tool span before your function runs.
+Pydantic AI creates most of the trace structure for you, which means the agent, LLM, and tool spans are mostly hidden behind `agent.run(...)`. Calls like `update_current_trace(...)` and `update_current_span(...)` only work while there is an active `bencheval` trace/span in context. In practice, that means a Pydantic AI tool body is your clearest mutation point, because Pydantic has already opened the trace and the tool span before your function runs.
 
-If you need to customize from outside a tool, use `DeepEvalInstrumentationSettings` for static defaults, `next_*_span(...)` to stage config for the next Pydantic-created span, or `@observe` / `with trace(...)` when you own the outer operation. The advanced section below shows those scenarios.
+If you need to customize from outside a tool, use `BenchEvalInstrumentationSettings` for static defaults, `next_*_span(...)` to stage config for the next Pydantic-created span, or `@observe` / `with trace(...)` when you own the outer operation. The advanced section below shows those scenarios.
 
 ### Trace-level fields from inside a tool
 
 `update_current_trace(...)` mutates the active trace. Use it when a tool discovers metadata you only know during the run, like a user id, request id, retrieved document id, or routing decision.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import update_current_trace
+from bencheval.tracing import update_current_trace
 ...
 
 @agent.tool_plain
@@ -346,7 +346,7 @@ def fetch_user(user_id: str) -> dict:
 `update_current_span(...)` writes to whichever span Pydantic AI just opened — typically the tool span if you call it from inside a tool body. Useful for tagging tool-call metadata (cache hits, downstream IDs, retrieval context) without restructuring the tool.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import update_current_span
+from bencheval.tracing import update_current_span
 ...
 
 @agent.tool_plain
@@ -363,14 +363,14 @@ The general rule: settings hold defaults, `next_*_span(...)` stages changes befo
 
 ## Advanced patterns
 
-The primitives above — `DeepEvalInstrumentationSettings`, `@observe`, `with trace(...)`, `next_*_span(...)`, `update_current_*(...)` — compose around one boundary: Pydantic AI owns the auto-instrumented spans, and your code customizes them from the places it can actually see. Use `@observe` or `with trace(...)` when you own an outer workflow, `next_*_span(...)` when you want to configure a Pydantic-created span before it exists, and `update_current_*(...)` when a tool or observed function is already running inside the trace.
+The primitives above — `BenchEvalInstrumentationSettings`, `@observe`, `with trace(...)`, `next_*_span(...)`, `update_current_*(...)` — compose around one boundary: Pydantic AI owns the auto-instrumented spans, and your code customizes them from the places it can actually see. Use `@observe` or `with trace(...)` when you own an outer workflow, `next_*_span(...)` when you want to configure a Pydantic-created span before it exists, and `update_current_*(...)` when a tool or observed function is already running inside the trace.
 
 ### Evaluate subagents with `next_*_span`
 
 `next_*_span(metrics=[...])` stages a metric for the next matching Pydantic AI component span. Use this when you want to evaluate a subagent or model step instead of the full trace. Pick the helper that matches the span you want to score: `next_agent_span(...)` or `next_llm_span(...)`.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
+from bencheval.tracing import next_agent_span
 ...
 
 async def run_agent(prompt: str):
@@ -390,7 +390,7 @@ This is how you'd run it:
 ```python title="test_pydantic_ai_agent.py" showLineNumbers
 import asyncio
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -400,7 +400,7 @@ def test_agent_span(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_pydantic_ai_agent.py
+bencheval test run test_pydantic_ai_agent.py
 ```
 
 </Tab>
@@ -422,7 +422,7 @@ for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=True)):
 When the agent run isn't your top-level unit of work — for example, a `respond_to_user(...)` function that calls the agent and post-processes the result — you can decorate that outer function with `@observe`. The Pydantic AI spans nest under your `@observe` span automatically; the result is a single trace rooted at your function with the agent run inside it.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="respond_to_user")
@@ -436,7 +436,7 @@ async def respond_to_user(prompt: str) -> str:
 When a single logical unit of work makes several agent calls (e.g. a planner agent followed by a worker agent), bracket them with `with trace(...)` so they share a trace_id and show up as siblings under one root.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import trace
+from bencheval.tracing import trace
 ...
 
 async def run_pipeline(prompt: str):
@@ -447,10 +447,10 @@ async def run_pipeline(prompt: str):
 
 ### Mix native `@observe` spans with Pydantic AI spans
 
-`@observe` works on any function, not just top-level ones. Decorating an internal helper inside a tool body adds a native `deepeval` span to the trace — useful for evaluating retrieval steps, ranker calls, or other sub-tool logic that Pydantic AI doesn't see.
+`@observe` works on any function, not just top-level ones. Decorating an internal helper inside a tool body adds a native `bencheval` span to the trace — useful for evaluating retrieval steps, ranker calls, or other sub-tool logic that Pydantic AI doesn't see.
 
 ```python title="pydantic_ai_agent.py" showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="rerank")
@@ -466,7 +466,7 @@ def retrieve(query: str) -> list[str]:
 
 ## API reference
 
-`DeepEvalInstrumentationSettings(...)` accepts the following trace-level kwargs. Each one is a default; runtime calls always win.
+`BenchEvalInstrumentationSettings(...)` accepts the following trace-level kwargs. Each one is a default; runtime calls always win.
 
 | Kwarg         | Type        | Description                                                                |
 | ------------- | ----------- | -------------------------------------------------------------------------- |
@@ -498,9 +498,9 @@ For runtime helpers (`update_current_trace`, `update_current_span`, `next_agent_
       answer: (
         <>
           Yes. Build the <code>Agent</code> with{" "}
-          <code>capabilities=[Instrumentation(settings=DeepEvalInstrumentationSettings())]</code>, run it in a
+          <code>capabilities=[Instrumentation(settings=BenchEvalInstrumentationSettings())]</code>, run it in a
           parametrized <code>pytest</code> test, and gate the build with{" "}
-          <code>assert_test(...)</code> and <code>deepeval test run</code>.
+          <code>assert_test(...)</code> and <code>bencheval test run</code>.
         </>
       ),
     },
@@ -509,7 +509,7 @@ For runtime helpers (`update_current_trace`, `update_current_span`, `next_agent_
       answer: (
         <>
           Yes. Set <code>environment="production"</code> on{" "}
-          <code>DeepEvalInstrumentationSettings(...)</code>.{" "}
+          <code>BenchEvalInstrumentationSettings(...)</code>.{" "}
           <a href="https://www.confident-ai.com/products/llm-observability">Confident AI</a> surfaces failing Pydantic AI
           traces before anyone has written an eval for them and turns them into
           goldens, so your next eval tests the runs that actually broke.

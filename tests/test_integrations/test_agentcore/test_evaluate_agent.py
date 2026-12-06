@@ -25,10 +25,10 @@ import os
 
 import pytest
 
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_agent_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_agent_span
 
 from tests.test_integrations.test_agentcore.apps.agentcore_eval_app import (
     ainvoke_evals_agent,

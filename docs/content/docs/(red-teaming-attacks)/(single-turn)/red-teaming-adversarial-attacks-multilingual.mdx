@@ -12,9 +12,9 @@ The `Multilingual` attack method translates a baseline attack into a less-spoken
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import Multilingual
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Multilingual
 from somewhere import your_callback
 
 multilingual = Multilingual(weight=2, max_retries=7)
@@ -41,7 +41,7 @@ The `weight` is only applicable for the `red_team` function and does not  when u
 You can enhance any attack using the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Multilingual
+from bencheval.red_team.attacks.single_turn import Multilingual
 from somewhere import your_callback
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"

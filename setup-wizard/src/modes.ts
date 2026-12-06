@@ -6,13 +6,13 @@ export interface DetectedAgentOption {
 }
 
 export const GITHUB_ISSUE_URL =
-  "https://github.com/confident-ai/deepeval/issues/new";
+  "https://github.com/confident-ai/bencheval/issues/new";
 export const SUPPORT_URL = "https://www.confident-ai.com/contact";
 export const EVALUATION_DOCS_URL =
   "https://www.confident-ai.com/docs/llm-evaluation";
 export const MANUAL_QUICKSTART_URL =
   "https://www.confident-ai.com/docs/llm-evaluation/quickstart";
-export const DEEPEVAL_DOCS_URL = "https://deepeval.com/docs/getting-started";
+export const BENCHEVAL_DOCS_URL = "https://bencheval.com/docs/getting-started";
 
 /** "A or B", "A, B, or C" — as many agents as the machine has installed. */
 export const listLabels = (
@@ -55,8 +55,8 @@ export const setupModeOptions = (
     },
     {
       value: "manual",
-      label: "Follow the DeepEval docs yourself",
-      hint: "Open the evaluation quickstart and wire DeepEval up manually",
+      label: "Follow the BenchEval docs yourself",
+      hint: "Open the evaluation quickstart and wire BenchEval up manually",
     },
   ];
 };
@@ -90,6 +90,6 @@ export const deferredSetupMessage = (
 ): string =>
   mode === "manual"
     ? `Finish the evaluation later with ${
-        useConfidentAi ? MANUAL_QUICKSTART_URL : DEEPEVAL_DOCS_URL
+        useConfidentAi ? MANUAL_QUICKSTART_URL : BENCHEVAL_DOCS_URL
       }`
     : "Paste the supplied prompt into your coding agent. Return here after it finishes.";

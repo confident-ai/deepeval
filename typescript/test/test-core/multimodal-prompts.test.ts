@@ -411,8 +411,8 @@ describe("idRetrievalContext", () => {
       multimodal_note: " (which can be text or an image)",
     });
     // Bare, not quoted and not a dict of MLLMImage fields.
-    expect(prompt).toContain(`[DEEPEVAL:IMAGE:${img.id}]`);
-    expect(prompt).not.toContain(`'[DEEPEVAL:IMAGE:${img.id}]'`);
+    expect(prompt).toContain(`[BENCHEVAL:IMAGE:${img.id}]`);
+    expect(prompt).not.toContain(`'[BENCHEVAL:IMAGE:${img.id}]'`);
     expect(prompt).not.toContain("dataBase64");
   });
 });

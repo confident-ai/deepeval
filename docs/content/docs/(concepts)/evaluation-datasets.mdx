@@ -7,13 +7,13 @@ languages: [python, typescript]
 import { ASSETS } from "@site/src/assets";
 
 
-In `deepeval`, an evaluation dataset, or just dataset, is a collection of goldens. A golden is a precursor to a test case. At evaluation time, you would first convert all goldens in your dataset to test cases, before running evals on these test cases.
+In `bencheval`, an evaluation dataset, or just dataset, is a collection of goldens. A golden is a precursor to a test case. At evaluation time, you would first convert all goldens in your dataset to test cases, before running evals on these test cases.
 
 ## Quick Summary
 
-There are two approaches to running evals using datasets in `deepeval`:
+There are two approaches to running evals using datasets in `bencheval`:
 
-1. Using <Term py="deepeval test run" ts="npx deepeval test run" />
+1. Using <Term py="bencheval test run" ts="npx bencheval test run" />
 2. Using `evaluate`
 
 Depending on the type of goldens you supply, datasets are either **single-turn** or **mult-turn**. Evaluating a dataset means exactly the same as evaluating your LLM system, because by definition a dataset contains all the information produced by your LLM needed for evaluation.
@@ -32,7 +32,7 @@ Depending on the type of goldens you supply, datasets are either **single-turn**
 
 :::info
 
-If you don't already have an `EvaluationDataset`, a great starting point is to simply write down the prompts you're currently using to manually eyeball your LLM outputs. If you're already in production, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces the production traces that fail, routes them to the right annotators, and turns them into goldens you can pull into `deepeval`:
+If you don't already have an `EvaluationDataset`, a great starting point is to simply write down the prompts you're currently using to manually eyeball your LLM outputs. If you're already in production, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces the production traces that fail, routes them to the right annotators, and turns them into goldens you can pull into `bencheval`:
 
 <VideoDisplayer
   src={ASSETS.datasetsCreate}
@@ -45,14 +45,14 @@ If you don't already have an `EvaluationDataset`, a great starting point is to s
 
 ## Create A Dataset
 
-An `EvaluationDataset` in `deepeval` is simply a collection of goldens. You can initialize an empty dataset to start with:
+An `EvaluationDataset` in `bencheval` is simply a collection of goldens. You can initialize an empty dataset to start with:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 ```
@@ -62,7 +62,7 @@ dataset = EvaluationDataset()
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 ```
@@ -81,7 +81,7 @@ A dataset can either be a single-turn one, **or** a multi-turn one (but not both
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
+from bencheval.dataset import EvaluationDataset, Golden
 
 dataset = EvaluationDataset(goldens=[Golden(input="What is your name?")])
 print(dataset._multi_turn) # prints False
@@ -92,7 +92,7 @@ print(dataset._multi_turn) # prints False
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens: [new Golden({ input: "What is your name?" })] });
 ```
@@ -109,7 +109,7 @@ const dataset = new EvaluationDataset({ goldens: [new Golden({ input: "What is y
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, ConversationalGolden
+from bencheval.dataset import EvaluationDataset, ConversationalGolden
 
 dataset = EvaluationDataset(
     goldens=[
@@ -127,7 +127,7 @@ print(dataset._multi_turn) # prints True
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, ConversationalGolden } from "deepeval/dataset";
+import { EvaluationDataset, ConversationalGolden } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -146,7 +146,7 @@ const dataset = new EvaluationDataset({
 </Tab>
 </Tabs>
 
-To ensure best practices, datasets in `deepeval` are stateful and opinionated. This means you cannot change the value of <Term py="_multi_turn" ts="_multiTurn" /> once its value has been set. However, you can always add new goldens after initialization using the <Term py="add_golden" ts="addGolden" /> method:
+To ensure best practices, datasets in `bencheval` are stateful and opinionated. This means you cannot change the value of <Term py="_multi_turn" ts="_multiTurn" /> once its value has been set. However, you can always add new goldens after initialization using the <Term py="add_golden" ts="addGolden" /> method:
 
 <Tabs items={["Single-Turn", "Multi-Turn"]}>
 <Tab value="Single-Turn">
@@ -228,7 +228,7 @@ First step is to load in the goldens to your dataset. This example will load dat
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="My Dataset") # replace with your alias
@@ -240,7 +240,7 @@ print(dataset.goldens) # print to sanity check yourself
 <Case id="typescript">
 
 ```typescript title="index.ts"
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 await dataset.pull({ alias: "My Dataset" }); // replace with your alias
@@ -265,7 +265,7 @@ Once you have your dataset and can see a non-empty list of goldens, you can star
 <Case id="python">
 
 ```python title="main.py" {9}
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 ...
 
 for golden in dataset.goldens:
@@ -283,7 +283,7 @@ print(dataset.test_cases) # print to santiy check yourself
 <Case id="typescript">
 
 ```typescript title="index.ts" {9}
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 // ...
 
 for (const golden of dataset.goldens) {
@@ -313,7 +313,7 @@ Lastly, you can run evaluations on the list of test cases in your dataset:
 ```python title="test_llm_app.py" {5}
 import pytest
 
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 @pytest.mark.parametrize("test_case", dataset.test_cases)
@@ -324,10 +324,10 @@ def test_llm_app(test_case: LLMTestCase):
 And execute the test file:
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
-You can learn more about `assert_test` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-deepeval-test-run-in-cicd-pipelines)
+You can learn more about `assert_test` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
 
 </Case>
 
@@ -335,8 +335,8 @@ You can learn more about `assert_test` in [this section.](/docs/evaluation-end-t
 
 ```typescript title="llm_app.test.ts" {6}
 import { it, expect } from "vitest";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 // ...
 
 it.each(dataset.testCases)("llm app stays relevant #%$", async (testCase) => {
@@ -347,10 +347,10 @@ it.each(dataset.testCases)("llm app stays relevant #%$", async (testCase) => {
 And execute the test file:
 
 ```bash
-npx deepeval test run llm_app.test.ts
+npx bencheval test run llm_app.test.ts
 ```
 
-You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-deepeval-test-run-in-cicd-pipelines)
+You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
 
 </Case>
 
@@ -364,8 +364,8 @@ You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-e
 <Case id="python">
 
 ```python title="main.py" {5}
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval import evaluate
 ...
 
 evaluate(test_cases=dataset.test_cases, metrics=[AnswerRelevancyMetric()])
@@ -376,8 +376,8 @@ evaluate(test_cases=dataset.test_cases, metrics=[AnswerRelevancyMetric()])
 <Case id="typescript">
 
 ```typescript title="index.ts" {4}
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 // ...
 
 await evaluate(dataset.testCases, [new AnswerRelevancyMetric()]);
@@ -422,7 +422,7 @@ You can learn more about `evaluate` in [this section.](/docs/evaluation-end-to-e
 <Case id="python">
 
 ```python title="main.py" {9}
-from deepeval.test_case import ConversationalTestCase
+from bencheval.test_case import ConversationalTestCase
 ...
 
 for golden in dataset.goldens:
@@ -440,7 +440,7 @@ print(dataset.test_cases) # print to santiy check yourself
 <Case id="typescript">
 
 ```typescript title="index.ts" {9}
-import { ConversationalTestCase } from "deepeval/test-case";
+import { ConversationalTestCase } from "bencheval/test-case";
 // ...
 
 for (const golden of dataset.goldens) {
@@ -470,7 +470,7 @@ Lastly, you can run evaluations on the list of test cases in your dataset:
 ```python title="test_llm_app.py" {5}
 import pytest
 
-from deepeval.metrics import ConversationalRelevancyMetric
+from bencheval.metrics import ConversationalRelevancyMetric
 ...
 
 @pytest.mark.parametrize("test_case", dataset.test_cases)
@@ -481,10 +481,10 @@ def test_llm_app(test_case: ConversationalTestCase):
 And execute the test file:
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
-You can learn more about `assert_test` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-deepeval-test-run-in-cicd-pipelines)
+You can learn more about `assert_test` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
 
 </Case>
 
@@ -492,8 +492,8 @@ You can learn more about `assert_test` in [this section.](/docs/evaluation-end-t
 
 ```typescript title="llm_app.test.ts" {6}
 import { it, expect } from "vitest";
-import { TurnRelevancyMetric } from "deepeval/metrics";
-import "deepeval/vitest";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import "bencheval/vitest";
 // ...
 
 it.each(dataset.testCases)(
@@ -507,10 +507,10 @@ it.each(dataset.testCases)(
 And execute the test file:
 
 ```bash
-npx deepeval test run llm_app.test.ts
+npx bencheval test run llm_app.test.ts
 ```
 
-You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-deepeval-test-run-in-cicd-pipelines)
+You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
 
 </Case>
 
@@ -524,8 +524,8 @@ You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-e
 <Case id="python">
 
 ```python title="main.py" {5}
-from deepeval.metrics import ConversationalRelevancyMetric
-from deepeval import evaluate
+from bencheval.metrics import ConversationalRelevancyMetric
+from bencheval import evaluate
 ...
 
 evaluate(test_cases=dataset.test_cases, metrics=[ConversationalRelevancyMetric()])
@@ -536,8 +536,8 @@ evaluate(test_cases=dataset.test_cases, metrics=[ConversationalRelevancyMetric()
 <Case id="typescript">
 
 ```typescript title="index.ts" {4}
-import { TurnRelevancyMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 // ...
 
 await evaluate(dataset.testCases, [new TurnRelevancyMetric()]);
@@ -583,7 +583,7 @@ Dataset management is an essential part of your evaluation lifecycle. Datasets c
 
 ### Save Dataset
 
-You can store both single-turn and multi-turn datasets with `deepeval`. The single-turn datasets contains a list of `Golden`s and the multi-turn would contain `ConversationalGolden`s instead.
+You can store both single-turn and multi-turn datasets with `bencheval`. The single-turn datasets contains a list of `Golden`s and the multi-turn would contain `ConversationalGolden`s instead.
 
 <Tabs items={["Confident AI", "Locally as JSON", "Locally as CSV", "Locally as JSONL"]}>
 <Tab value="Confident AI">
@@ -595,7 +595,7 @@ You can save your dataset on the cloud by using the `push` method:
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.push(alias="My dataset")
@@ -606,7 +606,7 @@ dataset.push(alias="My dataset")
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.push({ alias: "My dataset" });
@@ -658,12 +658,12 @@ You can also push multi-turn datasets exactly the same way.
 You can save your dataset locally to a JSON file by using the `save_as()` method:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.save_as(
     file_type="json",
-    directory="./deepeval-test-dataset",
+    directory="./bencheval-test-dataset",
 )
 ```
 
@@ -685,12 +685,12 @@ By default the `save_as()` method only saves the `Golden`s within your `Evaluati
 You can save your dataset locally to a JSON file by using the `saveAs()` method:
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.saveAs({
   fileType: "json",
-  directory: "./deepeval-test-dataset",
+  directory: "./bencheval-test-dataset",
 });
 ```
 
@@ -721,12 +721,12 @@ By default the `saveAs()` method only saves the `Golden`s within your `Evaluatio
 You can save your dataset locally to a CSV file by using the `save_as()` method:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.save_as(
     file_type="csv",
-    directory="./deepeval-test-dataset",
+    directory="./bencheval-test-dataset",
 )
 ```
 
@@ -748,12 +748,12 @@ By default the `save_as()` method only saves the `Golden`s within your `Evaluati
 You can save your dataset locally to a CSV file by using the `saveAs()` method:
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.saveAs({
   fileType: "csv",
-  directory: "./deepeval-test-dataset",
+  directory: "./bencheval-test-dataset",
 });
 ```
 
@@ -784,12 +784,12 @@ By default the `saveAs()` method only saves the `Golden`s within your `Evaluatio
 You can save your dataset locally to a JSONL file by using the `save_as()` method:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset(goldens)
 dataset.save_as(
     file_type="jsonl",
-    directory="./deepeval-test-dataset",
+    directory="./bencheval-test-dataset",
 )
 ```
 
@@ -806,12 +806,12 @@ By default the `save_as()` method only saves the `Golden`s within your `Evaluati
 You can save your dataset locally to a JSONL file by using the `saveAs()` method:
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({ goldens });
 await dataset.saveAs({
   fileType: "jsonl",
-  directory: "./deepeval-test-dataset",
+  directory: "./bencheval-test-dataset",
 });
 ```
 
@@ -834,13 +834,13 @@ By default the `saveAs()` method only saves the `Golden`s within your `Evaluatio
 
 <Case id="python">
 
-`deepeval` offers support for loading datasets stored in JSON, JSONL, CSV, and hugging face datasets into an `EvaluationDataset` as either test cases or goldens.
+`bencheval` offers support for loading datasets stored in JSON, JSONL, CSV, and hugging face datasets into an `EvaluationDataset` as either test cases or goldens.
 
 </Case>
 
 <Case id="typescript">
 
-`deepeval` offers support for loading datasets stored on Confident AI, or in JSON, JSONL, and CSV files, into an `EvaluationDataset` as either test cases or goldens.
+`bencheval` offers support for loading datasets stored on Confident AI, or in JSON, JSONL, and CSV files, into an `EvaluationDataset` as either test cases or goldens.
 
 </Case>
 
@@ -856,7 +856,7 @@ You can pull a dataset from Confident AI in one line of code.
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="My Evals Dataset")
@@ -867,7 +867,7 @@ dataset.pull(alias="My Evals Dataset")
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 await dataset.pull({ alias: "My Evals Dataset" });
@@ -889,7 +889,7 @@ On Confident AI, failing production traces are routed to the right annotators �
 You can loading an existing `EvaluationDataset` you might have generated elsewhere by supplying a `file_path` to your `.json` file as **either test cases or goldens**. Your `.json` file should contain an array of objects (or list of dictionaries).
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 
@@ -899,12 +899,12 @@ dataset.add_goldens_from_json_file(
 ) # file_path is the absolute path to your .json file
 ```
 
-If your JSON file has different keys from `deepeval`'s conventional `Golden` or `ConversationalGolden` parameters. You can supply your custom key names in the [function parameters](https://github.com/confident-ai/deepeval/blob/main/deepeval/dataset/dataset.py#L584).
+If your JSON file has different keys from `bencheval`'s conventional `Golden` or `ConversationalGolden` parameters. You can supply your custom key names in the [function parameters](https://github.com/confident-ai/bencheval/blob/main/bencheval/dataset/dataset.py#L584).
 
 You can also add single-turn `LLMTestCase`s to your dataset from a JSON file.
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 
@@ -931,7 +931,7 @@ Loading datasets as goldens are especially helpful if you're looking to generate
 You can load an existing `EvaluationDataset` you might have generated elsewhere by supplying a `filePath` to your `.json` file as **either test cases or goldens**. Your `.json` file should contain an array of objects.
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 
@@ -941,7 +941,7 @@ await dataset.addGoldensFromJSON({
 });
 ```
 
-An object carrying a `scenario` becomes a `ConversationalGolden` and everything else becomes a `Golden`, so a single file cannot mix the two. Keys default to the snake_case names `deepeval` writes to file, with the camelCase spelling of each accepted as a fallback — a dataset saved by either SDK loads without configuration. If your file uses different names, override only the keys that differ:
+An object carrying a `scenario` becomes a `ConversationalGolden` and everything else becomes a `Golden`, so a single file cannot mix the two. Keys default to the snake_case names `bencheval` writes to file, with the camelCase spelling of each accepted as a fallback — a dataset saved by either SDK loads without configuration. If your file uses different names, override only the keys that differ:
 
 ```typescript
 await dataset.addGoldensFromJSON({
@@ -953,7 +953,7 @@ await dataset.addGoldensFromJSON({
 You can also add single-turn `LLMTestCase`s to your dataset from a JSON file. Every object must have an input and an actual output, since a test case cannot be evaluated without one.
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 
@@ -983,7 +983,7 @@ Loading datasets as goldens is especially helpful if you're looking to generate 
 You can load existing `Golden`s or `ConversationalGolden`s from a `.jsonl` file by supplying a `file_path`. Each line should contain one JSON object that maps to either a `Golden` or a `ConversationalGolden`.
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 
@@ -996,17 +996,17 @@ dataset.add_goldens_from_jsonl_file(
 For single-turn goldens, each line can look like:
 
 ```json
-{"input": "What is DeepEval?", "expected_output": "An LLM evaluation framework.", "context": ["DeepEval helps evaluate LLM apps."]}
+{"input": "What is BenchEval?", "expected_output": "An LLM evaluation framework.", "context": ["BenchEval helps evaluate LLM apps."]}
 ```
 
 For multi-turn goldens, each line can look like:
 
 ```json
-{"scenario": "A user asks for help evaluating an LLM app.", "expected_outcome": "The user understands how to create an evaluation dataset.", "context": ["DeepEval supports evaluation datasets."]}
+{"scenario": "A user asks for help evaluating an LLM app.", "expected_outcome": "The user understands how to create an evaluation dataset.", "context": ["BenchEval supports evaluation datasets."]}
 ```
 
 :::note
-An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a JSONL file mixes `Golden` and `ConversationalGolden` rows, `deepeval` will raise an error.
+An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a JSONL file mixes `Golden` and `ConversationalGolden` rows, `bencheval` will raise an error.
 :::
 
 </Case>
@@ -1016,7 +1016,7 @@ An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but
 You can load existing `Golden`s or `ConversationalGolden`s from a `.jsonl` file by supplying a `filePath`. Each line should contain one JSON object that maps to either a `Golden` or a `ConversationalGolden`.
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 
@@ -1029,19 +1029,19 @@ await dataset.addGoldensFromJSONL({
 For single-turn goldens, each line can look like:
 
 ```json
-{"input": "What is DeepEval?", "expected_output": "An LLM evaluation framework.", "context": ["DeepEval helps evaluate LLM apps."]}
+{"input": "What is BenchEval?", "expected_output": "An LLM evaluation framework.", "context": ["BenchEval helps evaluate LLM apps."]}
 ```
 
 For multi-turn goldens, each line can look like:
 
 ```json
-{"scenario": "A user asks for help evaluating an LLM app.", "expected_outcome": "The user understands how to create an evaluation dataset.", "context": ["DeepEval supports evaluation datasets."]}
+{"scenario": "A user asks for help evaluating an LLM app.", "expected_outcome": "The user understands how to create an evaluation dataset.", "context": ["BenchEval supports evaluation datasets."]}
 ```
 
 Blank lines are skipped, and a line that doesn't parse fails with its line number. A `context` written as one delimited string rather than an array is split on `contextDelimiter`, which defaults to `|`.
 
 :::note
-An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a JSONL file mixes `Golden` and `ConversationalGolden` rows, `deepeval` will raise an error.
+An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a JSONL file mixes `Golden` and `ConversationalGolden` rows, `bencheval` will raise an error.
 :::
 
 </Case>
@@ -1060,7 +1060,7 @@ You can add test cases or goldens into your `EvaluationDataset` by supplying a `
 Remember, parameters such as `context` should be a list of strings, and in the context of CSV files that means a cell holding a list is split on `context_col_delimiter`, which defaults to `|` — the same delimiter [`save_as()`](#save-dataset) joins on, so a saved dataset reloads without any configuration. Supply it only if your file uses something else.
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 
@@ -1070,12 +1070,12 @@ dataset.add_goldens_from_csv_file(
 ) # file_path is the absolute path to you .csv file
 ```
 
-If your CSV file has different column names from `deepeval`'s conventional `Golden` or `ConversationalGolden` parameters. You can supply your custom column names in the [function parameters](https://github.com/confident-ai/deepeval/blob/main/deepeval/dataset/dataset.py#L433).
+If your CSV file has different column names from `bencheval`'s conventional `Golden` or `ConversationalGolden` parameters. You can supply your custom column names in the [function parameters](https://github.com/confident-ai/bencheval/blob/main/bencheval/dataset/dataset.py#L433).
 
 You can also add single-turn `LLMTestCase`s to your dataset from a CSV file.
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 
@@ -1106,7 +1106,7 @@ You can add test cases or goldens into your `EvaluationDataset` by supplying a `
 Remember, parameters such as `context` hold a list of strings, so a cell holding a list is split on `contextDelimiter`, which defaults to `|` — the same delimiter [`saveAs()`](#save-dataset) joins on, so a saved dataset reloads without any configuration. Pass it only if your file uses something else.
 
 ```typescript
-import { EvaluationDataset } from "deepeval/dataset";
+import { EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset();
 
@@ -1116,7 +1116,7 @@ await dataset.addGoldensFromCSV({
 });
 ```
 
-Column names default to `deepeval`'s own, so a file that already uses them needs no configuration. If yours differ, name only the columns that do, through `keys`:
+Column names default to `bencheval`'s own, so a file that already uses them needs no configuration. If yours differ, name only the columns that do, through `keys`:
 
 ```typescript
 await dataset.addGoldensFromCSV({
@@ -1147,7 +1147,7 @@ Since `expectedOutput`, `context`, `retrievalContext`, `toolsCalled`, and `expec
 :::
 
 :::note
-An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a CSV file mixes `Golden` and `ConversationalGolden` rows, `deepeval` will raise an error.
+An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a CSV file mixes `Golden` and `ConversationalGolden` rows, `bencheval` will raise an error.
 :::
 
 </Case>
@@ -1159,7 +1159,7 @@ An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but
 
 ## Generate A Dataset
 
-Sometimes, you might not have datasets ready to use, and that's ok. `deepeval` provides two options for both single-turn and multi-turn use cases:
+Sometimes, you might not have datasets ready to use, and that's ok. `bencheval` provides two options for both single-turn and multi-turn use cases:
 
 - `Synthesizer` for generating single-turn goldens
 - `ConversationSimulator` for generating `turn`s in a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases#conversational-test-case)
@@ -1170,10 +1170,10 @@ Sometimes, you might not have datasets ready to use, and that's ok. `deepeval` p
 
 <Case id="python">
 
-`deepeval` offers anyone the ability to easily generate synthetic datasets from documents locally on your machine. This is especially helpful if you don't have an evaluation dataset prepared beforehand.
+`bencheval` offers anyone the ability to easily generate synthetic datasets from documents locally on your machine. This is especially helpful if you don't have an evaluation dataset prepared beforehand.
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 goldens = Synthesizer().generate_goldens_from_docs(
     document_paths=['example.txt', 'example.docx', 'example.pdf']
@@ -1182,17 +1182,17 @@ goldens = Synthesizer().generate_goldens_from_docs(
 dataset = EvaluationDataset(goldens=goldens)
 ```
 
-In this example, we've used the `generate_goldens_from_docs` method, which is one of the four generation methods offered by `deepeval`'s `Synthesizer`. The four methods include:
+In this example, we've used the `generate_goldens_from_docs` method, which is one of the four generation methods offered by `bencheval`'s `Synthesizer`. The four methods include:
 
 - [`generate_goldens_from_docs()`](/docs/synthesizer-generate-from-docs): useful for generating goldens to evaluate your LLM application based on contexts extracted from your knowledge base in the form of documents.
 - [`generate_goldens_from_contexts()`](/docs/synthesizer-generate-from-contexts): useful for generating goldens to evaluate your LLM application based on a list of prepared context.
 - [`generate_goldens_from_scratch()`](/docs/synthesizer-generate-from-scratch): useful for generating goldens to evaluate your LLM application without relying on contexts from a knowledge base.
 - [`generate_goldens_from_goldens()`](/docs/synthesizer-generate-from-goldens): useful for generating goldens by augmenting a known set of goldens.
 
-`deepeval`'s `Synthesizer` uses a series of evolution techniques to complicate and make generated goldens more realistic to human prepared data.
+`bencheval`'s `Synthesizer` uses a series of evolution techniques to complicate and make generated goldens more realistic to human prepared data.
 
 :::info
-For more information on how `deepeval`'s `Synthesizer` works, visit the [Golden Synthesizer section.](/docs/golden-synthesizer#how-does-it-work)
+For more information on how `bencheval`'s `Synthesizer` works, visit the [Golden Synthesizer section.](/docs/golden-synthesizer#how-does-it-work)
 :::
 
 </Case>
@@ -1218,7 +1218,7 @@ While a `Synthesizer` generates goldens, the `ConversationSimulator` works sligh
 <Case id="python">
 
 ```python
-from deepeval.simulator import ConversationSimulator
+from bencheval.simulator import ConversationSimulator
 
 # Define simulator
 simulator = ConversationSimulator(
@@ -1251,7 +1251,7 @@ print(convo_test_cases)
 <Case id="typescript">
 
 ```typescript
-import { ConversationSimulator, ConversationalGolden, Turn } from "deepeval";
+import { ConversationSimulator, ConversationalGolden, Turn } from "bencheval";
 
 // Define simulator
 const simulator = new ConversationSimulator({
@@ -1283,7 +1283,7 @@ You can learn more in the [conversation simulator page.](/docs/conversation-simu
 
 ## What Are Goldens?
 
-Goldens represent a more flexible alternative to test cases in the `deepeval`, and **is the preferred way to initialize a dataset**. Unlike test cases, goldens:
+Goldens represent a more flexible alternative to test cases in the `bencheval`, and **is the preferred way to initialize a dataset**. Unlike test cases, goldens:
 
 - Only require `input`/`scenario` to initialize
 - Store expected results like <Term py="expected_output" ts="expectedOutput" />/<Term py="expected_outcome" ts="expectedOutcome" />
@@ -1309,7 +1309,7 @@ For single-turn `Golden`s:
 
 ```python
 from pydantic import BaseModel
-from deepeval.dataset import Expectations
+from bencheval.dataset import Expectations
 
 class Golden(BaseModel):
     input: str
@@ -1376,7 +1376,7 @@ For multi-turn `ConversationalGolden`s:
 
 ```python
 from pydantic import BaseModel
-from deepeval.dataset import Expectations
+from bencheval.dataset import Expectations
 
 class ConversationalGolden(BaseModel):
     scenario: str
@@ -1447,7 +1447,7 @@ The `turns` parameter should **100%** be generated at evaluation time in your `C
 Both `Golden` and `ConversationalGolden` accept an optional `expectations` object. Store the conditions that must hold and the behaviors that must be absent alongside the input or scenario, before generating any responses.
 
 ```python
-from deepeval.dataset import ConversationalGolden, EvaluationDataset, Expectations, Golden
+from bencheval.dataset import ConversationalGolden, EvaluationDataset, Expectations, Golden
 
 golden = Golden(
     input="Cancel my subscription.",
@@ -1485,7 +1485,7 @@ Expectations survive local JSON, JSONL, and CSV save/load. The `expectations` fi
 Both `Golden` and `ConversationalGolden` accept an optional `expectations` object. Store requirements alongside the input or scenario before generating responses.
 
 ```typescript
-import { ConversationalGolden, EvaluationDataset, Expectations, Golden } from "deepeval/dataset";
+import { ConversationalGolden, EvaluationDataset, Expectations, Golden } from "bencheval/dataset";
 
 const golden = new Golden({
   input: "Cancel my subscription.",

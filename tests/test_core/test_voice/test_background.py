@@ -2,10 +2,10 @@ from array import array
 
 import pytest
 
-from deepeval.dataset import BackgroundNoiseSettings
-from deepeval.test_case import Audio
-from deepeval.voice.background import _load_pcm, mix_background
-from deepeval.voice.connectors import audio_utils
+from bencheval.dataset import BackgroundNoiseSettings
+from bencheval.test_case import Audio
+from bencheval.voice.background import _load_pcm, mix_background
+from bencheval.voice.connectors import audio_utils
 
 
 def _wav(path, samples, sample_rate=16000, num_channels=1):
@@ -68,7 +68,7 @@ def test_mix_background_downloads_a_wav_url(tmp_path, monkeypatch):
         seen["url"] = url
         return _FakeResponse(wav)
 
-    monkeypatch.setattr("deepeval.voice.background.urlopen", fake_urlopen)
+    monkeypatch.setattr("bencheval.voice.background.urlopen", fake_urlopen)
     speech = Audio.from_bytes(
         audio_utils.pcm16_to_wav_bytes(
             array("h", [100, 100, 100, 100]).tobytes(), sample_rate=16000
@@ -94,7 +94,7 @@ def test_mix_background_skips_a_url_that_cannot_be_downloaded(monkeypatch):
     def failing_urlopen(url, timeout):
         raise OSError("connection refused")
 
-    monkeypatch.setattr("deepeval.voice.background.urlopen", failing_urlopen)
+    monkeypatch.setattr("bencheval.voice.background.urlopen", failing_urlopen)
     speech = Audio.from_bytes(
         audio_utils.pcm16_to_wav_bytes(
             array("h", [100, 100]).tobytes(), sample_rate=16000

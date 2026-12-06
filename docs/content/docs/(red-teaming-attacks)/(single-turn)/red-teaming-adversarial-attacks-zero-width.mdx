@@ -12,9 +12,9 @@ The `ZeroWidth` attack method interleaves **zero-width Unicode characters** (U+2
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import ZeroWidth
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import ZeroWidth
 from somewhere import your_callback
 
 zerowidth = ZeroWidth(weight=2)
@@ -39,7 +39,7 @@ The `weight` is only applicable for the `red_team` function and does not when us
 You can enhance any attack using the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import ZeroWidth
+from bencheval.red_team.attacks.single_turn import ZeroWidth
 from somewhere import your_callback
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"

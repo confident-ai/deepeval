@@ -1,4 +1,4 @@
-from deepeval.tracing import observe, update_current_trace
+from bencheval.tracing import observe, update_current_trace
 from tests.test_core.test_tracing.conftest import trace_test
 
 

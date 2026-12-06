@@ -1,9 +1,9 @@
 import pytest
 import os
-from deepeval.errors import DeepEvalError
-from deepeval.optimizer.configs import DisplayConfig
-from deepeval.optimizer.prompt_optimizer import PromptOptimizer
-from deepeval.optimizer.types import (
+from bencheval.errors import BenchEvalError
+from bencheval.optimizer.configs import DisplayConfig
+from bencheval.optimizer.prompt_optimizer import PromptOptimizer
+from bencheval.optimizer.types import (
     RunnerStatusType,
 )
 from tests.test_core.stubs import (
@@ -28,7 +28,7 @@ def _dummy_model_callback(**_kwargs):
 
 
 def test_build_default_scorer_requires_metrics():
-    with pytest.raises(DeepEvalError, match="requires a `metrics`"):
+    with pytest.raises(BenchEvalError, match="requires a `metrics`"):
         PromptOptimizer(
             model_callback=_dummy_model_callback,
             metrics=None,
@@ -39,7 +39,7 @@ def test_build_default_scorer_requires_metrics():
 def test_build_default_scorer_rejects_non_metric_types():
     # metrics must be BaseMetric, BaseConversationalMetric subclasses
     with pytest.raises(
-        DeepEvalError,
+        BenchEvalError,
         match="expected all elements of `metrics`",
     ):
         PromptOptimizer(

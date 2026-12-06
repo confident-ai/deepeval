@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/pii_leakage/schema.py.
+// Mirrors bencheval/metrics/pii_leakage/schema.py.
 
 export const ExtractedPIISchema = z.object({
   extracted_pii: z.array(z.string()),

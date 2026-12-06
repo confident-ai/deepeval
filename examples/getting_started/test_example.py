@@ -1,11 +1,11 @@
 import pytest
-import deepeval
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import AnswerRelevancyMetric, GEval
+import bencheval
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import AnswerRelevancyMetric, GEval
 
-# To run this file: deepeval test run <file_name>.py
+# To run this file: bencheval test run <file_name>.py
 
 dataset = EvaluationDataset(alias="My dataset", test_cases=[])
 
@@ -34,6 +34,6 @@ def test_everything(test_case: LLMTestCase):
     assert_test(test_case, [answer_relevancy_metric, correctness_metric])
 
 
-@deepeval.log_hyperparameters(model="gpt-4", prompt_template="...")
+@bencheval.log_hyperparameters(model="gpt-4", prompt_template="...")
 def hyperparameters():
     return {"temperature": 1, "chunk size": 500}

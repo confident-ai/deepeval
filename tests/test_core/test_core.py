@@ -1,7 +1,7 @@
 from pydantic import SecretStr
 
-from deepeval.confident import api as confident_api
-from deepeval.confident.api import is_confident, get_confident_api_key
+from bencheval.confident import api as confident_api
+from bencheval.confident.api import is_confident, get_confident_api_key
 
 
 def test_confident_boundary_off_in_core():
@@ -20,6 +20,6 @@ def test_confident_api_key_takes_precedence(monkeypatch):
 
 
 def test_confident_api_key_field_is_required():
-    from deepeval.config.settings import Settings
+    from bencheval.config.settings import Settings
 
     assert "API_KEY" not in Settings.model_fields

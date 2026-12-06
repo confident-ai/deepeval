@@ -1,11 +1,11 @@
 """
-Demo script to run all LangGraph apps sequentially with DeepEval tracing.
+Demo script to run all LangGraph apps sequentially with BenchEval tracing.
 Run with: python -m tests.test_integrations.test_langgraph.apps.main
 """
 
 import asyncio
 from langchain_core.messages import HumanMessage
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 
 def separator(title: str):

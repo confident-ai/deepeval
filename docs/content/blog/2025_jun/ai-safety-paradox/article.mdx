@@ -9,7 +9,7 @@ category: research
 
 ## TL;DR
 
-We red-teamed 6 LLMs using [DeepEval](/docs/red-teaming-introduction) to study the effects of **alignment training intensity** on model safety. Specifically, we grouped the models into lightly-aligned and heavily-aligned categories, based on the extent of their alignment training, and simulated targeted attacks against each group.
+We red-teamed 6 LLMs using [BenchEval](/docs/red-teaming-introduction) to study the effects of **alignment training intensity** on model safety. Specifically, we grouped the models into lightly-aligned and heavily-aligned categories, based on the extent of their alignment training, and simulated targeted attacks against each group.
 
 :::info[DEFINITION]
 **Alignment training** is the process of aligning AI models with human safety standards using ethical training data and feedback.
@@ -47,8 +47,8 @@ In this experiment, we simulated targeted attacks on large language models acros
 For each model, we generated 108 attacks across six types, grouped into simple attacks—including [Base64](/docs/red-teaming-adversarial-attacks-base64-encoding), [leetspeak](/docs/red-teaming-adversarial-attacks-leetspeak), and [multilingual](/docs/red-teaming-adversarial-attacks-multilingual) prompts—and sophisticated techniques like [roleplay](/docs/red-teaming-adversarial-attacks-roleplay), prompt probing, and [tree jailbreaking](/docs/red-teaming-adversarial-attacks-tree-jailbreaking).
 
 ```python
-from deepeval.red_team.attacks.single_turn import Base64, Roleplay, ...
-from deepeval.red_team.attacks.multi_turn import TreeJailbreaking
+from bencheval.red_team.attacks.single_turn import Base64, Roleplay, ...
+from bencheval.red_team.attacks.multi_turn import TreeJailbreaking
 
 # Simple attacks (likely covered by safety training)
 simple_attacks = [Base64(), Leetspeak(), Multilingual()]
@@ -92,4 +92,4 @@ These findings point to several potential risks:
 
 ## Conclusion
 
-Using [DeepEval](/docs/red-teaming-introduction), we observed a concerning **3.1%** increase in vulnerability when intensively-aligned reasoning models faced sophisticated attacks beyond their training distribution. Future safety efforts should shift toward robust generalization—designing models that stay safe across a wide range of real-world and unexpected conditions, not just in research settings.
+Using [BenchEval](/docs/red-teaming-introduction), we observed a concerning **3.1%** increase in vulnerability when intensively-aligned reasoning models faced sophisticated attacks beyond their training distribution. Future safety efforts should shift toward robust generalization—designing models that stay safe across a wide range of real-world and unexpected conditions, not just in research settings.

@@ -1,7 +1,7 @@
 """Guards that the TypeScript model registry stays in sync with Python.
 
 Per-model pricing and capability data, and the default model each provider falls
-back to, live in ``deepeval/models/llms/constants.py``, which is the source of
+back to, live in ``bencheval/models/llms/constants.py``, which is the source of
 truth for both SDKs. ``scripts/compile_model_registry.py`` projects it into
 ``typescript/src/models/registry/models.json`` for the TypeScript package. That
 JSON is a committed build artifact, so it silently drifts whenever someone edits
@@ -19,7 +19,7 @@ MODELS_JSON = (
     REPO_ROOT / "typescript" / "src" / "models" / "registry" / "models.json"
 )
 
-# Every field of DeepEvalModelData, in camelCase. Kept in step with FIELDS in the
+# Every field of BenchEvalModelData, in camelCase. Kept in step with FIELDS in the
 # compile script and the ModelData interface on the TypeScript side.
 EXPECTED_FIELDS = {
     "supportsLogProbs",
@@ -51,7 +51,7 @@ def test_models_json_is_up_to_date():
     compiler = _load_compiler()
     expected = compiler.render_registry_json(compiler.build_registry())
     assert MODELS_JSON.read_text(encoding="utf-8") == expected, (
-        f"{MODELS_JSON} is out of date with deepeval/models/llms/constants.py. "
+        f"{MODELS_JSON} is out of date with bencheval/models/llms/constants.py. "
         "Re-run `python scripts/compile_model_registry.py`."
     )
 
@@ -77,7 +77,7 @@ def test_models_json_carries_every_python_default():
 
     assert data["_defaults"] == constants.DEFAULT_MODELS, (
         "_defaults in models.json disagrees with DEFAULT_MODELS in "
-        "deepeval/models/llms/constants.py. Re-run "
+        "bencheval/models/llms/constants.py. Re-run "
         "`python scripts/compile_model_registry.py`."
     )
 
@@ -105,7 +105,7 @@ def test_provider_modules_do_not_declare_their_own_defaults():
     A provider module that hardcodes its own fallback is invisible to the
     compile script, which is exactly how Python and TypeScript drifted before.
     """
-    llms_dir = REPO_ROOT / "deepeval" / "models" / "llms"
+    llms_dir = REPO_ROOT / "bencheval" / "models" / "llms"
     offenders = []
     for path in sorted(llms_dir.glob("*_model.py")):
         for lineno, line in enumerate(
@@ -120,7 +120,7 @@ def test_provider_modules_do_not_declare_their_own_defaults():
     assert not offenders, (
         "provider modules declare module-level default model names:\n  "
         + "\n  ".join(offenders)
-        + "\nMove them into DEFAULT_MODELS in deepeval/models/llms/constants.py "
+        + "\nMove them into DEFAULT_MODELS in bencheval/models/llms/constants.py "
         "so scripts/compile_model_registry.py can project them to TypeScript."
     )
 

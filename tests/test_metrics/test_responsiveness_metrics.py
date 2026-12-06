@@ -1,12 +1,12 @@
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     FailedResponseMetric,
     RepromptMetric,
     SilentReplyMetric,
     UnexpectedCallEndMetric,
 )
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 from tests.test_metrics.helpers import (
     AGENT_HUNG_UP,
     caller_turn,

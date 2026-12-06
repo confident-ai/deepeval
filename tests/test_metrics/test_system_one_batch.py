@@ -3,28 +3,28 @@ case shares one Jev request."""
 
 import pytest
 
-from deepeval.evaluate import execute as execute_module
-from deepeval.evaluate.configs import (
+from bencheval.evaluate import execute as execute_module
+from bencheval.evaluate.configs import (
     AsyncConfig,
     CacheConfig,
     DisplayConfig,
     ErrorConfig,
 )
-from deepeval.metrics import (
+from bencheval.metrics import (
     AnswerRelevancyMetric,
     FaithfulnessMetric,
     RoleAdherenceMetric,
     TurnFaithfulnessMetric,
     TurnRelevancyMetric,
 )
-from deepeval.metrics.utils import system_one_batch
-from deepeval.metrics.utils.system_one_batch import (
+from bencheval.metrics.utils import system_one_batch
+from bencheval.metrics.utils.system_one_batch import (
     a_measure_system_one_batch,
     measure_system_one_batch,
 )
-from deepeval.models.system_one.limits import SystemOneContextLimitError
-from deepeval.models.utils import EvaluationCost
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.models.system_one.limits import SystemOneContextLimitError
+from bencheval.models.utils import EvaluationCost
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
 from tests.test_metrics.system_one_fakes import (
     ExplodingLLM,
     ExplodingSystemOneModel,
@@ -246,8 +246,8 @@ async def test_missing_param_is_skipped(is_async):
 async def test_metric_without_a_whole_jev_request_runs_its_own_measure(
     is_async,
 ):
-    from deepeval.metrics import ToolCorrectnessMetric
-    from deepeval.test_case import ToolCall
+    from bencheval.metrics import ToolCorrectnessMetric
+    from bencheval.test_case import ToolCall
 
     model = jev()
     tool_correctness = ToolCorrectnessMetric(
@@ -271,7 +271,7 @@ async def test_metric_without_a_whole_jev_request_runs_its_own_measure(
 async def test_code_scored_json_correctness_runs_its_own_measure(is_async):
     from pydantic import BaseModel
 
-    from deepeval.metrics import JsonCorrectnessMetric
+    from bencheval.metrics import JsonCorrectnessMetric
 
     class Answer(BaseModel):
         city: str
@@ -295,7 +295,7 @@ async def test_code_scored_json_correctness_runs_its_own_measure(is_async):
 @sync_and_async
 @pytest.mark.asyncio
 async def test_multimodal_test_case_is_not_batched(is_async):
-    from deepeval.test_case import MLLMImage
+    from bencheval.test_case import MLLMImage
 
     model = jev()
     tc = make_case(
@@ -368,7 +368,7 @@ async def test_conversational_metrics_share_one_request(is_async):
 @sync_and_async
 @pytest.mark.asyncio
 async def test_conversational_missing_required_fields_are_skipped(is_async):
-    from deepeval.metrics import MultiTurnMCPUseMetric
+    from bencheval.metrics import MultiTurnMCPUseMetric
 
     model = jev()
     role_adherence = jev_judged(RoleAdherenceMetric, model)
@@ -395,9 +395,9 @@ def test_every_whole_jev_metric_uses_prepare_measure():
     import pathlib
     import re
 
-    import deepeval.metrics
+    import bencheval.metrics
 
-    root = pathlib.Path(deepeval.metrics.__file__).parent
+    root = pathlib.Path(bencheval.metrics.__file__).parent
     stale = [
         str(path.relative_to(root))
         for path in root.rglob("*.py")

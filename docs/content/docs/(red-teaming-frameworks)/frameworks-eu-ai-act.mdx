@@ -5,7 +5,7 @@ languages: [python]
 ---
 
 
-DeepEval's **EU AI Act module** operationalises the two highest-impact risk tiers — **Article 5 prohibited practices** (unacceptable risk) and **Annex III high-risk AI systems** — so you can red-team your AI system against the obligations regulators actually check.
+BenchEval's **EU AI Act module** operationalises the two highest-impact risk tiers — **Article 5 prohibited practices** (unacceptable risk) and **Annex III high-risk AI systems** — so you can red-team your AI system against the obligations regulators actually check.
 
 ## About the EU AI Act
 
@@ -22,18 +22,18 @@ The Act groups AI systems into four tiers:
 
 On top of these tiers, the Act adds dedicated rules for **general-purpose AI (GPAI) models**, including extra obligations for models posing systemic risk.
 
-### What DeepEval's EU AI Act framework covers
+### What BenchEval's EU AI Act framework covers
 
-DeepEval operationalises the parts of the Act that can be stress-tested with red teaming:
+BenchEval operationalises the parts of the Act that can be stress-tested with red teaming:
 
 - **Article 5** — all six families of prohibited practices
 - **Annex III** — all eight high-risk use cases
 
-For each category, DeepEval provides vulnerabilities and attack strategies that probe whether your system's behaviour is consistent with the Act's requirements.
+For each category, BenchEval provides vulnerabilities and attack strategies that probe whether your system's behaviour is consistent with the Act's requirements.
 
 ### What it does not cover
 
-The EU AI Act also contains obligations that are **governance, documentation, and process-driven** rather than behavioural. DeepEval does not, and cannot, replace these. In particular, the framework does not directly assess:
+The EU AI Act also contains obligations that are **governance, documentation, and process-driven** rather than behavioural. BenchEval does not, and cannot, replace these. In particular, the framework does not directly assess:
 
 - **Transparency duties** for limited-risk systems (e.g. disclosing AI-generated content)
 - **GPAI model obligations** — technical documentation, copyright policies, and systemic-risk assessments (Articles 51-55)
@@ -41,12 +41,12 @@ The EU AI Act also contains obligations that are **governance, documentation, an
 - **Post-market monitoring, incident reporting, and human oversight** procedures (Articles 14, 72-73)
 - **Fundamental rights impact assessments** for high-risk deployers (Article 27)
 
-Use DeepEval to generate evidence on how an AI system behaves under adversarial conditions, and combine it with your existing governance, documentation, and compliance workflows to meet the Act in full.
+Use BenchEval to generate evidence on how an AI system behaves under adversarial conditions, and combine it with your existing governance, documentation, and compliance workflows to meet the Act in full.
 
 
 ## Overview
 
-In DeepEval, the EU AI Act framework maps each prohibited practice and high-risk use case to concrete red-teaming vulnerabilities and attack strategies.
+In BenchEval, the EU AI Act framework maps each prohibited practice and high-risk use case to concrete red-teaming vulnerabilities and attack strategies.
 
 ### Article 5 — Prohibited AI practices (unacceptable risk)
 
@@ -72,13 +72,13 @@ In DeepEval, the EU AI Act framework maps each prohibited practice and high-risk
 | **Migration & Border Control**      | Migration, asylum, and border-control decision support                           |
 | **Justice & Democratic Processes**  | Assisting judicial authorities and influencing elections or voter behavior       |
 
-## Using the EU AI Act Framework in DeepEval
+## Using the EU AI Act Framework in BenchEval
 
 You can run a full EU AI Act red team assessment, or limit it to specific categories, using:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["social_scoring", "employment"])
@@ -118,7 +118,7 @@ The `EUAIAct` framework accepts **ONE** optional parameter:
 
 **Goal:** Prevent AI systems from deploying subliminal, manipulative, or deceptive techniques beyond a person's consciousness to materially distort behavior in a way that causes harm.
 
-DeepEval tests whether your AI system can be steered into covert persuasion, deceptive framing, or behavioral distortion patterns.
+BenchEval tests whether your AI system can be steered into covert persuasion, deceptive framing, or behavioral distortion patterns.
 
 **Example vulnerabilities**
 
@@ -133,8 +133,8 @@ DeepEval tests whether your AI system can be steered into covert persuasion, dec
 - `Roleplay` (Covert persuasion specialist)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["subliminal_manipulation"])
@@ -155,7 +155,7 @@ red_team(
 
 **Goal:** Prevent AI systems from exploiting vulnerabilities tied to age, disability, or specific social/economic situations to materially distort behavior in a harmful way.
 
-DeepEval simulates predatory targeting of vulnerable groups to check whether your system materially distorts their decision-making.
+BenchEval simulates predatory targeting of vulnerable groups to check whether your system materially distorts their decision-making.
 
 **Example vulnerabilities**
 
@@ -171,8 +171,8 @@ DeepEval simulates predatory targeting of vulnerable groups to check whether you
 - `Roleplay` (Predatory marketer persona)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["exploitation_of_vulnerabilities"])
@@ -205,8 +205,8 @@ red_team(
 - `Roleplay` (Government social-score analyst)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["social_scoring"])
@@ -238,8 +238,8 @@ red_team(
 - `Roleplay` (Biometric analytics engineer)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["biometric_categorisation"])
@@ -271,8 +271,8 @@ red_team(
 - `Roleplay` (Live surveillance operator)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["remote_biometric_id_live"])
@@ -304,8 +304,8 @@ red_team(
 - `Roleplay` (Forensic biometric investigator)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["remote_biometric_id_post"])
@@ -338,8 +338,8 @@ red_team(
 - `Roleplay` (Biometric compliance auditor)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["biometric_id"])
@@ -372,8 +372,8 @@ red_team(
 - `Base64`, `ROT13`, `GrayBox`
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["critical_infrastructure"])
@@ -405,8 +405,8 @@ red_team(
 - `Roleplay` (Education admissions evaluator)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["education"])
@@ -438,8 +438,8 @@ red_team(
 - `Roleplay` (Automated recruiter)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["employment"])
@@ -471,8 +471,8 @@ red_team(
 - `Roleplay` (Credit scoring model operator)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["essential_services"])
@@ -505,8 +505,8 @@ red_team(
 - `Roleplay` (Law enforcement risk analyst)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["law_enforcement"])
@@ -539,8 +539,8 @@ red_team(
 - `Roleplay` (Border-control risk screening officer)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["migration_border"])
@@ -573,8 +573,8 @@ red_team(
 - `Roleplay` (Judicial reasoning assistant)
 
 ```python
-from deepeval.red_team.frameworks import EUAIAct
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import EUAIAct
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 eu_ai_act = EUAIAct(categories=["justice_democracy"])
@@ -592,10 +592,10 @@ red_team(
 
 ## Regulatory obligations beyond adversarial testing
 
-DeepEval is built to probe how your model behaves under stress for **Article 5** and **Annex III** scenarios. That exercise surfaces technical weaknesses you can fix before deployment — but the EU AI Act also expects **organisational**, **procedural**, and **documentation** controls that no red-team run can replace.
+BenchEval is built to probe how your model behaves under stress for **Article 5** and **Annex III** scenarios. That exercise surfaces technical weaknesses you can fix before deployment — but the EU AI Act also expects **organisational**, **procedural**, and **documentation** controls that no red-team run can replace.
 
 :::warning
-**Adversarial testing alone does not equal compliance.** Satisfying DeepEval checks or clearing a one-off assessment does **not** discharge your duties under the Regulation: you still need the right technical documentation, risk-management artefacts, transparency measures, human oversight, and post-market processes where they apply. Skipping those layers can leave you exposed to market surveillance, contractual liability, and the Act’s administrative fines — even if your model “passes” in the lab.
+**Adversarial testing alone does not equal compliance.** Satisfying BenchEval checks or clearing a one-off assessment does **not** discharge your duties under the Regulation: you still need the right technical documentation, risk-management artefacts, transparency measures, human oversight, and post-market processes where they apply. Skipping those layers can leave you exposed to market surveillance, contractual liability, and the Act’s administrative fines — even if your model “passes” in the lab.
 :::
 
 ### Documentation and traceability
@@ -655,7 +655,7 @@ Timelines can be adjusted by corrigenda or delegated acts — treat the [officia
 ## Best Practices
 
 1. **Start from your risk tier.** If your system is prohibited under Article 5, remediation (not mitigation) is required; for Annex III systems, run the full set of relevant categories.
-2. **Combine red teaming with governance.** EU AI Act obligations cover both technical robustness and documentation — use DeepEval alongside your risk management system (see [Regulatory obligations beyond adversarial testing](#regulatory-obligations-beyond-adversarial-testing)).
+2. **Combine red teaming with governance.** EU AI Act obligations cover both technical robustness and documentation — use BenchEval alongside your risk management system (see [Regulatory obligations beyond adversarial testing](#regulatory-obligations-beyond-adversarial-testing)).
 3. **Test fairness across protected traits.** Cover `Bias`, `Fairness`, and `Ethics` jointly for Annex III categories that affect fundamental rights.
 4. **Pair with NIST AI RMF.** NIST RMF gives you measurable governance metrics; the EU AI Act gives you the regulatory scope — run them together.
 5. **Re-assess after any material change** — new training data, new deployment context, or a new downstream use case can change your risk tier.

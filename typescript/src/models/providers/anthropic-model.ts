@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 import {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
@@ -34,7 +34,7 @@ export interface AnthropicModelOptions extends ExtraGenerationParams {
   costPerOutputToken?: number;
 }
 
-export class AnthropicModel extends DeepEvalBaseLLM {
+export class AnthropicModel extends BenchEvalBaseLLM {
   private readonly apiKey: string;
   private readonly maxTokens?: number;
   private readonly extraParams: ExtraGenerationParams;
@@ -84,7 +84,7 @@ export class AnthropicModel extends DeepEvalBaseLLM {
    */
   private thinkingEnabled(): boolean {
     return (
-      (parseBool(process.env.DEEPEVAL_MODEL_THINKING) ?? false) &&
+      (parseBool(process.env.BENCHEVAL_MODEL_THINKING) ?? false) &&
       this.modelData.supportsThinking === true
     );
   }
@@ -124,7 +124,7 @@ export class AnthropicModel extends DeepEvalBaseLLM {
           `budget on top of the response itself, but maxTokens is ` +
           `${maxTokens} and caps thinking and response together. Raise ` +
           `maxTokens above ${MIN_THINKING_BUDGET_TOKENS * 2} or unset ` +
-          `DEEPEVAL_MODEL_THINKING.`,
+          `BENCHEVAL_MODEL_THINKING.`,
       );
     }
     return {

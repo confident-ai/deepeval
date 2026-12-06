@@ -1,5 +1,5 @@
-import deepeval.models.llms.azure_model as azure_model
-from deepeval.models.retry_policy import (
+import bencheval.models.llms.azure_model as azure_model
+from bencheval.models.retry_policy import (
     ErrorPolicy,
     AZURE_OPENAI_ERROR_POLICY,
     OPENAI_MESSAGE_MARKERS,
@@ -83,7 +83,7 @@ def test_azure_sdk_retries_opt_in_respects_user_max_retries(settings):
 
     # configure SDK managed retries for Azure
     with settings.edit(persist=False):
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = ["azure"]
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = ["azure"]
 
     m = azure_model.AzureOpenAIModel(
         deployment_name="dummy",

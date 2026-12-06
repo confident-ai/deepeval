@@ -2,8 +2,8 @@ import os
 import pytest
 
 from anthropic import Anthropic
-from deepeval.prompt import Prompt
-from deepeval.tracing import LlmSpanContext, trace
+from bencheval.prompt import Prompt
+from bencheval.tracing import LlmSpanContext, trace
 from tests.test_integrations.utils import assert_trace_json
 
 client = Anthropic()

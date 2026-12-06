@@ -1,10 +1,10 @@
 import re
 from pathlib import Path
-from deepeval.evaluate.utils import print_test_result, write_test_result_to_file
-from deepeval.evaluate.types import TestResult as EvalTestResult
-from deepeval.test_run.api import TurnApi
-from deepeval.test_run.test_run import TestRunResultDisplay as RunResultDisplay
-from deepeval.test_case import ToolCall
+from bencheval.evaluate.utils import print_test_result, write_test_result_to_file
+from bencheval.evaluate.types import TestResult as EvalTestResult
+from bencheval.test_run.api import TurnApi
+from bencheval.test_run.test_run import TestRunResultDisplay as RunResultDisplay
+from bencheval.test_case import ToolCall
 
 
 def T(order, role, content, tools=None):
@@ -71,7 +71,7 @@ def test_write_test_result_to_file_conversational(tmp_path: Path):
 
     write_test_result_to_file(tr, RunResultDisplay.ALL, str(tmp_path))
 
-    # look only at files (skip .deepeval/ and any other dirs)
+    # look only at files (skip .bencheval/ and any other dirs)
     text = None
     for f in tmp_path.iterdir():
         if not f.is_file():

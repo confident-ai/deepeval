@@ -65,7 +65,7 @@ describe("environment merge", () => {
 });
 
 describe("environment parse", () => {
-  it("reads the quoting and export forms DeepEval accepts", () => {
+  it("reads the quoting and export forms BenchEval accepts", () => {
     expect(
       parseEnvContent(
         [

@@ -6,7 +6,7 @@ languages: [python]
 beta: true
 ---
 
-`deepeval` offers 30+ SOTA, ready-to-use metrics for evaluating voice agents. While other metrics judge what the agent said, a voice metric judges how the call sounded or flowed, catching one specific problem such as a reply cut off mid-word, a long wait before the agent answered, or the agent talking over the caller.
+`bencheval` offers 30+ SOTA, ready-to-use metrics for evaluating voice agents. While other metrics judge what the agent said, a voice metric judges how the call sounded or flowed, catching one specific problem such as a reply cut off mid-word, a long wait before the agent answered, or the agent talking over the caller.
 
 ## Quick Summary
 
@@ -137,11 +137,11 @@ You should aim to have **at least one** custom metric for what your voice agent 
 Voice metrics can score a simulated call or a recorded production call. This first example simulates a call with the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode), then runs an **end-to-end** evaluation on it:
 
 ```python title="main.py"
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import AbruptCutoffMetric, ResponseLatencyMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import AbruptCutoffMetric, ResponseLatencyMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 simulator = ConversationSimulator(
     voice_config=VoiceConfig(
@@ -158,9 +158,9 @@ evaluate(
 )
 ```
 
-## Why `deepeval` Voice Metrics?
+## Why `bencheval` Voice Metrics?
 
-`deepeval`'s voice metrics are a step up from transcript-only evals because they:
+`bencheval`'s voice metrics are a step up from transcript-only evals because they:
 
 - Measure the audio itself, so they catch what a transcript can't: dead air, clipping, a cut-off, a slow reply
 - Check one problem per metric, so a failing score points straight at what to fix, with composite metrics for when you want one number
@@ -178,9 +178,9 @@ To see which model each metric uses, and how it makes the metric more accurate, 
 The built-in voice metrics measure problems any voice agent can have. For criteria specific to your use case, such as tone, empathy, or how the agent handled a frustrated caller, add `MultiTurnParams.AUDIO` to a [Conversational G-Eval](/docs/metrics-llm-evals) so the judge hears each turn's audio alongside its transcript:
 
 ```python title="main.py"
-from deepeval.metrics import ConversationalGEval
-from deepeval.models import GeminiModel
-from deepeval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
+from bencheval.models import GeminiModel
+from bencheval.test_case import MultiTurnParams
 
 empathy = ConversationalGEval(
     name="Empathy",
@@ -239,7 +239,7 @@ Voice metrics run in one of two eval modes:
 | `"deterministic"` (default) | The metric measures the audio and decides on its own | Free |
 | `"hybrid"` | The same, then each problem found is double-checked by a model that listens to it | One paid request per problem |
 
-Set it with `eval_mode` on a metric that supports it, or for every voice metric with [`DEEPEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#deepeval-voice-eval-mode).
+Set it with `eval_mode` on a metric that supports it, or for every voice metric with [`BENCHEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#bencheval-voice-eval-mode).
 
 For most metrics the model only removes false alarms, which raises precision. [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) also send borderline cases to it, so in hybrid mode they can flag a reply the deterministic check would pass.
 
@@ -356,7 +356,7 @@ A metric that can't be evaluated is skipped rather than scored, and its reason s
 One stereo recording of the whole call, as a 16-bit PCM WAV file, with the caller and the agent on separate channels:
 
 ```python
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[
@@ -400,7 +400,7 @@ Only the agent's replies are scored, unless a metric's page says otherwise. Each
 One clip per turn, each placed on the call's clock by `Audio.start_time`:
 
 ```python
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[
@@ -426,7 +426,7 @@ Metrics that judge how a reply sounds score each agent turn's clip as one reply.
 Pass voice metrics to `evaluate()` like any other metric, as in the [Quick Summary](#quick-summary), or measure one test case directly:
 
 ```python
-from deepeval.metrics import AbruptCutoffMetric
+from bencheval.metrics import AbruptCutoffMetric
 
 metric = AbruptCutoffMetric()
 metric.measure(test_case)

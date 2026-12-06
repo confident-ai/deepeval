@@ -8,7 +8,7 @@ languages: [python]
 **Answer Correctness** (or Correctness) is one of the most important and commonly used evaluation metrics for LLM applications. Correctness is typically scored from 0 to 1, with 1 indicating a correct answer and 0 indicating an incorrect one.
 
 :::info
-Although numerous general-purpose Correctness metrics exist, our users find it most useful to create a **custom Correctness metric** for their custom LLM application. In `deepeval`, this can be accomplished through **[G-Eval](/docs/metrics-llm-evals)**.
+Although numerous general-purpose Correctness metrics exist, our users find it most useful to create a **custom Correctness metric** for their custom LLM application. In `bencheval`, this can be accomplished through **[G-Eval](/docs/metrics-llm-evals)**.
 :::
 
 Assessing Correctness involves comparing an LLM's actual output with the ground truth, but the process is not as straightforward as it may seem. There are important things to consider such as:
@@ -24,7 +24,7 @@ Assessing Correctness involves comparing an LLM's actual output with the ground 
 Begin creating your Correctness metric by instantiating a `GEval` object, choosing your evaluation LLM, and naming the metric accordingly.
 
 ```python
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 correctness_metric = GEval(
     name="Correctness",
     model="gpt-4.1",
@@ -49,7 +49,7 @@ G-Eval allows you to select parameters that are relevant for evaluation by provi
 `ACTUAL_OUTPUT` should **always** be included in your `evaluation_params`, as this is what every Correctness metric will be directly evaluating. As mentioned earlier, Correctness is determined by how well the actual output aligns with the ground truth, which is typically more variable. The ground truth is best represented by `EXPECTED_OUTPUT`, where the expected output serves as the **ideal reference** for the actual output, with an exact match earning a score of 1.
 
 ```python
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 correctness_metric = GEval(
     name="Correctness",
     model="gpt-4.1",
@@ -63,7 +63,7 @@ correctness_metric = GEval(
 If the expected output is unavailable, you can alternatively compare the actual output with the `CONTEXT`, which serves as the **ideal retrieval context** for a RAG application. This comparison comes with its own set of evaluation criterias, however, which we will explore in the following step.
 
 ```python
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 correctness_metric = GEval(
     name="Correctness",
     model="gpt-4.1",
@@ -81,7 +81,7 @@ correctness_metric = GEval(
 Here is a simple example of how one might define a basic Correctness metric:
 
 ```python
-from deepeval.metrics import GEval
+from bencheval.metrics import GEval
 correctness_metric = GEval(
     name="Correctness",
     model="gpt-4.1",
@@ -143,8 +143,8 @@ You may wonder what it means to **iterate on your Correctness metric** until it 
 Here is an example based on a detail-oriented Correctness metric:
 
 ```python
-from deepeval.test_case import LLMTestCase
-from deepeval.dataset import EvaluationDataset
+from bencheval.test_case import LLMTestCase
+from bencheval.dataset import EvaluationDataset
 
 # Test Case with a correctness score of 1 (complete alignment with expected output)
 first_test_case = LLMTestCase(input="Summarize the benefits of daily exercise.",
@@ -190,7 +190,7 @@ correctness_metric = GEval(
     ],
 )
 
-deepeval.login("your_api_key_here")
+bencheval.login("your_api_key_here")
 dataset = EvaluationDataset()
 dataset.pull(alias="dataset_for_correctness")
 

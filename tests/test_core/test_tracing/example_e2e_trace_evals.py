@@ -1,8 +1,8 @@
-from deepeval.metrics import GEval
-from deepeval.tracing import observe, update_current_trace
-from deepeval.test_case import SingleTurnParams
-from deepeval.test_case import ToolCall
-from deepeval.dataset import EvaluationDataset
+from bencheval.metrics import GEval
+from bencheval.tracing import observe, update_current_trace
+from bencheval.test_case import SingleTurnParams
+from bencheval.test_case import ToolCall
+from bencheval.dataset import EvaluationDataset
 
 relevnacy = GEval(
     name="Relevancy",

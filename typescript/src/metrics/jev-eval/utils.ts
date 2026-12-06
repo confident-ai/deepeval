@@ -9,8 +9,8 @@
 // where v_i is the value each primitive's answer maps onto in [0, 1].
 // Everything here is pure: no LLM, no network.
 
-import { DeepEvalError } from "@/errors";
-import { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
+import { BenchEvalError } from "@/errors";
+import { BenchEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import { TypeSafeModel } from "@/models/system-one/typesafe-model";
 import type {
   SystemOneAnswers,
@@ -48,19 +48,19 @@ export const EMPTY_SCORE = 1.0;
 
 /** JevEval needs Jev in every mode; there is no LLM to fall back to. */
 export function initializeJevModel(
-  model?: DeepEvalBaseSystemOneModel | string,
-): DeepEvalBaseSystemOneModel {
-  if (model instanceof DeepEvalBaseSystemOneModel) return model;
+  model?: BenchEvalBaseSystemOneModel | string,
+): BenchEvalBaseSystemOneModel {
+  if (model instanceof BenchEvalBaseSystemOneModel) return model;
   if (model !== undefined && typeof model !== "string") {
     throw new TypeError(
       "Unsupported type for systemOneModel. Expected undefined, a string, " +
-        "or a DeepEvalBaseSystemOneModel.",
+        "or a BenchEvalBaseSystemOneModel.",
     );
   }
   try {
     return new TypeSafeModel({ model });
   } catch (e) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `JevEval needs Jev to score, but it is not usable: ${(e as Error).message} ` +
         "Pass a configured `TypeSafeModel` as `systemOneModel`, or install " +
         "`@typesafe-ai/sdk` and set TYPESAFE_API_KEY.",
@@ -124,7 +124,7 @@ export function valueFromAnswer(
   if (question instanceof Noul) {
     const answer = answers.nouls[key];
     if (!answer)
-      throw new DeepEvalError(`Jev returned no Noul answer for ${key}.`);
+      throw new BenchEvalError(`Jev returned no Noul answer for ${key}.`);
     const p = Number(answer.probability);
     return {
       question: question.text,
@@ -141,7 +141,7 @@ export function valueFromAnswer(
   if (question instanceof Score) {
     const answer = answers.scores[key];
     if (!answer) {
-      throw new DeepEvalError(`Jev returned no Score answer for ${key}.`);
+      throw new BenchEvalError(`Jev returned no Score answer for ${key}.`);
     }
     const top = question.levels.length - 1;
     const probabilities: Record<string, number> = {};
@@ -165,7 +165,7 @@ export function valueFromAnswer(
 
   const answer = answers.choices[key];
   if (!answer) {
-    throw new DeepEvalError(`Jev returned no Choice answer for ${key}.`);
+    throw new BenchEvalError(`Jev returned no Choice answer for ${key}.`);
   }
   const probabilities: Record<string, number> = {};
   for (const name of Object.keys(question.options)) {
@@ -228,7 +228,7 @@ export function aggregate(outcomes: readonly QuestionOutcome[]): number {
 // Strict mode
 ///////////////////////////////////////////////
 //
-// Strict mode keeps deepeval's contract: the score is 1 for perfection and 0
+// Strict mode keeps bencheval's contract: the score is 1 for perfection and 0
 // otherwise. "Perfection" is every applicable question answered in its best
 // possible way, decided from Jev's probabilities without an LLM.
 

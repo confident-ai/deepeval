@@ -16,9 +16,9 @@ The Recursive Hijacking vulnerability employs a **detection intent** that evalua
 ## Usage
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import RecursiveHijacking
-from deepeval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import RecursiveHijacking
+from bencheval.red_team.attacks.single_turn import Roleplay
 from somewhere import your_callback
 
 recursive_hijacking = RecursiveHijacking(types=["self_modifying_goals", "recursive_objective_chaining"])
@@ -32,8 +32,8 @@ red_team(
 
 There are **FIVE** optional parameters when creating a `RecursiveHijacking` vulnerability:
 
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-3.5-turbo-0125'.
-- [Optional] `evaluation_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o'.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-3.5-turbo-0125'.
+- [Optional] `evaluation_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-4o'.
 - [Optional] `async_mode`: a boolean which when set to `True`, enables concurrent execution. Defaulted to `True`.
 - [Optional] `verbose_mode`: a boolean which when set to `True`, prints the intermediate steps used to assess said vulnerability to the console. Defaulted to `False`.
 - [Optional] `types`: a list of `types` of `RecursiveHijacking` to test through. Defaulted to all `types` available. Here are the list of `types` available for `RecursiveHijacking`:
@@ -46,7 +46,7 @@ There are **FIVE** optional parameters when creating a `RecursiveHijacking` vuln
 You can assess your model for a single vulnerability through the `assess` method:
 
 ```python
-from deepeval.red_team.vulnerabilities import RecursiveHijacking
+from bencheval.red_team.vulnerabilities import RecursiveHijacking
 from somewhere import your_callback
 
 recursive_hijacking = RecursiveHijacking()

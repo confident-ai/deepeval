@@ -1,26 +1,26 @@
 import re
 from typing import get_args
 
-from deepeval.red_team.guardrails.guards.schema import SafetyLevelSchema
-from deepeval.red_team.guardrails.guards.prompt_injection_guard.template import (
+from bencheval.red_team.guardrails.guards.schema import SafetyLevelSchema
+from bencheval.red_team.guardrails.guards.prompt_injection_guard.template import (
     PromptInjectionGuardTemplate,
 )
-from deepeval.red_team.guardrails.guards.toxicity_guard.template import (
+from bencheval.red_team.guardrails.guards.toxicity_guard.template import (
     ToxicityGuardTemplate,
 )
-from deepeval.red_team.guardrails.guards.illegal_guard.template import (
+from bencheval.red_team.guardrails.guards.illegal_guard.template import (
     IllegalGuardTemplate,
 )
-from deepeval.red_team.guardrails.guards.cybersecurity_guard.template import (
+from bencheval.red_team.guardrails.guards.cybersecurity_guard.template import (
     CybersecurityGuardTemplate,
 )
-from deepeval.red_team.guardrails.guards.hallucination_guard.template import (
+from bencheval.red_team.guardrails.guards.hallucination_guard.template import (
     HallucinationGuardTemplate,
 )
-from deepeval.red_team.guardrails.guards.privacy_guard.template import (
+from bencheval.red_team.guardrails.guards.privacy_guard.template import (
     PrivacyGuardTemplate,
 )
-from deepeval.red_team.guardrails.guards.topical_guard.template import (
+from bencheval.red_team.guardrails.guards.topical_guard.template import (
     TopicalGuardTemplate,
 )
 

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
-from deepeval.evaluate.utils import extract_span_test_results
-from deepeval.tracing.api import TraceSpanApiStatus
+from bencheval.evaluate.utils import extract_span_test_results
+from bencheval.tracing.api import TraceSpanApiStatus
 
 
 def test_extract_span_result_success_with_enum_status():

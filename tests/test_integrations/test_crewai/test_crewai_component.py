@@ -3,19 +3,19 @@ import json
 import asyncio
 import pytest
 from tests.test_integrations.utils import trace_json
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.trace_test_manager import trace_testing_manager
-from deepeval.tracing.context import current_trace_context, current_span_context
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.context import current_trace_context, current_span_context
 
 from crewai import Task
 from crewai.tools import tool
 
-from deepeval.integrations.crewai import Crew, Agent, LLM, tool
-from deepeval.integrations.crewai import (
+from bencheval.integrations.crewai import Crew, Agent, LLM, tool
+from bencheval.integrations.crewai import (
     instrument_crewai,
     reset_crewai_instrumentation,
 )
-from deepeval.tracing import trace
+from bencheval.tracing import trace
 
 
 @tool(metric_collection="test_collection_1")

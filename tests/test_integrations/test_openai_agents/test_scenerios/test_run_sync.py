@@ -1,13 +1,13 @@
 import json
 from agents import Runner, add_trace_processor, Agent, function_tool
-from deepeval.openai_agents.callback_handler import DeepEvalTracingProcessor
+from bencheval.openai_agents.callback_handler import BenchEvalTracingProcessor
 import pytest
 import os
 from tests.test_integrations.utils import (
     assert_json_object_structure,
     load_trace_data,
 )
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
 
 @function_tool

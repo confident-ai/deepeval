@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics.voice import (
+from bencheval.metrics.voice import (
     AbruptPitchJumpMetric,
     AgentResponsivenessMetric,
     AudioClippingMetric,
@@ -24,19 +24,19 @@ from deepeval.metrics.voice import (
     VoiceNaturalnessMetric,
     VolumeVarianceMetric,
 )
-from deepeval.metrics.voice.utils import call_activity as activity_module
-from deepeval.metrics.voice.utils import speech_detection
-from deepeval.metrics.voice.utils.call_activity import (
+from bencheval.metrics.voice.utils import call_activity as activity_module
+from bencheval.metrics.voice.utils import speech_detection
+from bencheval.metrics.voice.utils.call_activity import (
     agent_replies,
     recording_replies,
 )
-from deepeval.metrics.voice.utils.defects import (
+from bencheval.metrics.voice.utils.defects import (
     CALL_RECORDING_UNREADABLE_REASON,
     STEREO_RECORDING_NEEDED_REASON,
     TURN_AUDIO_NEEDED_REASON,
 )
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
-from deepeval.voice.connectors import audio_utils
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.voice.connectors import audio_utils
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     RATE,

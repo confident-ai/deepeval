@@ -9,13 +9,13 @@ import aiohttp
 import pytest
 from aiohttp import web
 
-from deepeval.errors import DeepEvalError
-from deepeval.voice import PhoneConnector, TwilioProvider
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.providers.twilio import (
+from bencheval.errors import BenchEvalError
+from bencheval.voice import PhoneConnector, TwilioProvider
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.providers.twilio import (
     connector as twilio_module,
 )
-from deepeval.voice.protocol import VoiceProtocol
+from bencheval.voice.protocol import VoiceProtocol
 
 AGENT_PCM = b"\xe8\x03" * 160
 CALLER_PCM = b"\x18\xfc" * 160
@@ -107,7 +107,7 @@ class FakeTwilio:
                         "start": {
                             "streamSid": stream_sid,
                             "callSid": sid,
-                            "customParameters": {"deepeval_call": key},
+                            "customParameters": {"bencheval_call": key},
                         },
                     }
                 )
@@ -153,7 +153,7 @@ async def twilio(monkeypatch):
 
 
 def _connector(
-    port: int, public_url: str = "https://deepeval-test.ngrok.app", **kwargs
+    port: int, public_url: str = "https://bencheval-test.ngrok.app", **kwargs
 ) -> PhoneConnector:
     kwargs.setdefault("dial_interval_s", 0.0)
     kwargs.setdefault("caller_id", "+14155550199")
@@ -185,11 +185,11 @@ def test_twilio_calls_are_telephony():
 
 
 def test_a_phone_number_must_be_e164():
-    with pytest.raises(DeepEvalError, match="E.164"):
+    with pytest.raises(BenchEvalError, match="E.164"):
         PhoneConnector(
             "4155550100",
             provider=TwilioProvider(
-                public_url="https://deepeval-test.ngrok.app",
+                public_url="https://bencheval-test.ngrok.app",
                 account_sid="AC_test",
                 auth_token="token",
             ),
@@ -198,7 +198,7 @@ def test_a_phone_number_must_be_e164():
 
 
 def test_twilio_needs_a_number_to_call_from():
-    with pytest.raises(DeepEvalError, match="caller_id"):
+    with pytest.raises(BenchEvalError, match="caller_id"):
         _connector(_free_port(), caller_id=None)
 
 
@@ -206,11 +206,11 @@ def test_twilio_credentials_are_required(monkeypatch):
     monkeypatch.delenv("TWILIO_ACCOUNT_SID", raising=False)
     monkeypatch.delenv("TWILIO_AUTH_TOKEN", raising=False)
 
-    with pytest.raises(DeepEvalError, match="TWILIO_ACCOUNT_SID"):
+    with pytest.raises(BenchEvalError, match="TWILIO_ACCOUNT_SID"):
         PhoneConnector(
             "+14155550100",
             provider=TwilioProvider(
-                public_url="https://deepeval-test.ngrok.app"
+                public_url="https://bencheval-test.ngrok.app"
             ),
             caller_id="+14155550199",
         )
@@ -222,7 +222,7 @@ def test_twilio_credentials_can_come_from_the_environment(monkeypatch):
 
     connector = PhoneConnector(
         "+14155550100",
-        provider=TwilioProvider(public_url="https://deepeval-test.ngrok.app"),
+        provider=TwilioProvider(public_url="https://bencheval-test.ngrok.app"),
         caller_id="+14155550199",
     )
 
@@ -233,12 +233,12 @@ def test_twilio_credentials_can_come_from_the_environment(monkeypatch):
     "public_url, stream_url",
     [
         (
-            "https://deepeval-test.ngrok.app",
-            "wss://deepeval-test.ngrok.app/deepeval/twilio/stream",
+            "https://bencheval-test.ngrok.app",
+            "wss://bencheval-test.ngrok.app/bencheval/twilio/stream",
         ),
         (
             "wss://tunnel.example.com/voice/",
-            "wss://tunnel.example.com/voice/deepeval/twilio/stream",
+            "wss://tunnel.example.com/voice/bencheval/twilio/stream",
         ),
     ],
 )
@@ -252,7 +252,7 @@ def test_twilio_streams_to_the_public_url(public_url, stream_url):
     "public_url", ["http://insecure.example.com", "localhost:8765", ""]
 )
 def test_the_public_url_must_be_secure_and_absolute(public_url):
-    with pytest.raises(DeepEvalError, match="public https://"):
+    with pytest.raises(BenchEvalError, match="public https://"):
         _connector(_free_port(), public_url=public_url)
 
 
@@ -272,7 +272,7 @@ async def test_an_answered_call_streams_audio_both_ways(twilio):
     assert call["To"] == "+14155550100"
     assert call["From"] == "+14155550199"
     assert call["Timeout"] == "45"
-    assert "wss://deepeval-test.ngrok.app/deepeval/twilio/stream" in (
+    assert "wss://bencheval-test.ngrok.app/bencheval/twilio/stream" in (
         call["Twiml"]
     )
     assert agent_audio == audio_utils.ulaw_to_pcm16(
@@ -349,7 +349,7 @@ async def test_a_call_that_never_streams_explains_why(twilio, status, message):
         twilio.status["CA0"] = status
 
     asyncio.create_task(fail_soon())
-    with pytest.raises(DeepEvalError, match=message):
+    with pytest.raises(BenchEvalError, match=message):
         await connector.connect()
 
     with socket.socket() as probe:
@@ -361,7 +361,7 @@ async def test_a_rejected_call_reports_twilios_reason(twilio):
     twilio.place_error = "The 'To' number is not a valid phone number."
     connector = _connector(twilio.media_port)
 
-    with pytest.raises(DeepEvalError, match="not a valid phone number"):
+    with pytest.raises(BenchEvalError, match="not a valid phone number"):
         await connector.connect()
 
     assert twilio.calls == []
@@ -372,7 +372,7 @@ async def test_an_unanswered_call_times_out(twilio):
     twilio.answer = False
     connector = _connector(twilio.media_port, connect_timeout_s=0.2)
 
-    with pytest.raises(DeepEvalError, match="did not answer"):
+    with pytest.raises(BenchEvalError, match="did not answer"):
         await connector.connect()
 
 
@@ -391,7 +391,7 @@ async def test_an_unknown_stream_is_turned_away(twilio):
                 json.dumps(
                     {
                         "event": "start",
-                        "start": {"customParameters": {"deepeval_call": "x"}},
+                        "start": {"customParameters": {"bencheval_call": "x"}},
                     }
                 )
             )

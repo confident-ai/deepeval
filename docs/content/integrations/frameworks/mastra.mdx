@@ -9,13 +9,13 @@ languages: [typescript]
 
 [Mastra](https://mastra.ai/) is a TypeScript framework for building agents, tools, and workflows, with its own observability layer that emits a span for every step an agent takes.
 
-The `deepeval` integration plugs a `DeepEvalExporter` into that observability layer. Every agent run, model generation, tool call, and RAG operation becomes a span you can inspect and evaluate, without rewriting your Mastra app.
+The `bencheval` integration plugs a `BenchEvalExporter` into that observability layer. Every agent run, model generation, tool call, and RAG operation becomes a span you can inspect and evaluate, without rewriting your Mastra app.
 
 <AgentTraceTerminal
-  title="mastra_agent · deepeval"
+  title="mastra_agent · bencheval"
   ariaLabel="Example Mastra agent trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "npx deepeval test run mastra-agent.test.ts" },
+    { kind: "cmd", name: "npx bencheval test run mastra-agent.test.ts" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "mastra_agent" },
     { kind: "blank", prefix: "│" },
@@ -61,13 +61,13 @@ The `deepeval` integration plugs a `DeepEvalExporter` into that observability la
   ]}
 />
 
-`deepeval`'s Mastra integration enables you to:
+`bencheval`'s Mastra integration enables you to:
 
 - **Trace every agent run** — register the exporter once on your `Mastra` instance and every `generate(...)` call produces a trace.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** across all applicable agent, LLM, tool, and retriever spans.
-- **Evaluate traces or individual components** with any `deepeval` metric.
+- **Evaluate traces or individual components** with any `bencheval` metric.
 - **Run evals from scripts or CI/CD** — same exporter, different surfaces.
-- **Customize trace and span data** through exporter config, Mastra's per-request `tracingOptions`, and `deepeval`'s span-staging helpers.
+- **Customize trace and span data** through exporter config, Mastra's per-request `tracingOptions`, and `bencheval`'s span-staging helpers.
 
 ## Version Compatibility
 
@@ -75,7 +75,7 @@ The `deepeval` integration plugs a `DeepEvalExporter` into that observability la
 Historical version mappings are not available. The pair below is the exact version tested in CI.
 :::
 
-| Mastra package | Compatible `deepeval` versions |
+| Mastra package | Compatible `bencheval` versions |
 | --- | --- |
 | `@mastra/core==1.51.0`; `@mastra/observability==1.16.1` | `0.9.11` |
 
@@ -88,10 +88,10 @@ Historical version mappings are not available. The pair below is the exact versi
 ### Installation
 
 ```bash
-npm install -D deepeval @mastra/core @mastra/observability
+npm install -D bencheval @mastra/core @mastra/observability
 ```
 
-No Confident AI account is needed to evaluate locally. Traces are built in-process either way; a `CONFIDENT_API_KEY` only adds the upload, so run `npx deepeval login` when you want them in a shared dashboard too.
+No Confident AI account is needed to evaluate locally. Traces are built in-process either way; a `CONFIDENT_API_KEY` only adds the upload, so run `npx bencheval login` when you want them in a shared dashboard too.
 
 </Step>
 
@@ -99,7 +99,7 @@ No Confident AI account is needed to evaluate locally. Traces are built in-proce
 
 ### Instrument and evaluate
 
-Register a `DeepEvalExporter` on your `Mastra` instance's `Observability` config, then run your goldens through the agent.
+Register a `BenchEvalExporter` on your `Mastra` instance's `Observability` config, then run your goldens through the agent.
 
 ```typescript title="mastra-agent.ts" showLineNumbers
 import { Observability } from "@mastra/observability";
@@ -108,9 +108,9 @@ import { Mastra } from "@mastra/core/mastra";
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 
-import { DeepEvalExporter } from "deepeval/integrations/mastra";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { BenchEvalExporter } from "bencheval/integrations/mastra";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 
 const getWeather = createTool({
   id: "getWeather",
@@ -134,9 +134,9 @@ const mastra = new Mastra({
   agents: { weatherAgent },
   observability: new Observability({
     configs: {
-      deepeval: {
+      bencheval: {
         serviceName: "weather-app",
-        exporters: [new DeepEvalExporter()],
+        exporters: [new BenchEvalExporter()],
       },
     },
   }),
@@ -158,7 +158,7 @@ for await (const golden of dataset.evalsIterator({
 }
 ```
 
-Done ✅. You've run your first eval with full traceability into Mastra via `deepeval`.
+Done ✅. You've run your first eval with full traceability into Mastra via `bencheval`.
 
 </Step>
 
@@ -166,9 +166,9 @@ Done ✅. You've run your first eval with full traceability into Mastra via `dee
 
 ## What gets traced
 
-Every Mastra run produces a **trace** — the end-to-end unit your user observes. Inside it, each span Mastra exports is mapped to the `deepeval` span type that matches it:
+Every Mastra run produces a **trace** — the end-to-end unit your user observes. Inside it, each span Mastra exports is mapped to the `bencheval` span type that matches it:
 
-| Mastra span type                                                       | `deepeval` span |
+| Mastra span type                                                       | `bencheval` span |
 | ---------------------------------------------------------------------- | --------------- |
 | `AGENT_RUN`, `WORKFLOW_RUN`                                              | Agent           |
 | `MODEL_GENERATION`                                                       | LLM             |
@@ -196,10 +196,10 @@ Use the `toPass()` matcher. The golden is the subject; `task` produces the trace
 
 ```typescript title="mastra-agent.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 import { ask } from "./mastra-agent";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -221,7 +221,7 @@ it.each(dataset.goldens as Golden[])(
 Run it with:
 
 ```bash
-npx deepeval test run mastra-agent.test.ts
+npx bencheval test run mastra-agent.test.ts
 ```
 
 ### In a script
@@ -260,7 +260,7 @@ import {
   TaskCompletionMetric,
   StepEfficiencyMetric,
   PlanAdherenceMetric,
-} from "deepeval/metrics";
+} from "bencheval/metrics";
 ...
 
 const trajectoryMetrics = [
@@ -287,8 +287,8 @@ Passing `metrics=[...]` to `evalsIterator` evaluates the overall Mastra run. To 
 Wrap the call in `nextAgentSpan(...)`. The exporter drains the staged config onto the **first agent span** it opens inside the callback — useful for scoring a sub-agent or a workflow step in isolation.
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-import { TaskCompletionMetric } from "deepeval/metrics";
-import { nextAgentSpan } from "deepeval/tracing";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { nextAgentSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -303,8 +303,8 @@ for await (const golden of dataset.evalsIterator()) {
 Wrap the call in `nextLlmSpan(...)`. The exporter drains the staged config onto the **first LLM span** it opens inside the callback; later model generations in the same run get nothing.
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -323,9 +323,9 @@ for await (const golden of dataset.evalsIterator()) {
 Inside a Mastra tool body, your code **is** the tool span, so reach it directly with `updateCurrentSpan(...)`. This is the only place `expectedTools` can be supplied per call — nothing can infer it for you.
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-import { ToolCorrectnessMetric } from "deepeval/metrics";
-import { updateCurrentSpan } from "deepeval/tracing";
-import { ToolCall } from "deepeval/test-case";
+import { ToolCorrectnessMetric } from "bencheval/metrics";
+import { updateCurrentSpan } from "bencheval/tracing";
+import { ToolCall } from "bencheval/test-case";
 ...
 
 const getWeather = createTool({
@@ -352,8 +352,8 @@ const getWeather = createTool({
 Mastra's RAG embedding and vector-operation spans become retriever spans, so `nextRetrieverSpan(...)` stages a metric on the first one in the callback.
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-import { ContextualRelevancyMetric } from "deepeval/metrics";
-import { nextRetrieverSpan } from "deepeval/tracing";
+import { ContextualRelevancyMetric } from "bencheval/metrics";
+import { nextRetrieverSpan } from "bencheval/tracing";
 ...
 
 for await (const golden of dataset.evalsIterator()) {
@@ -367,7 +367,7 @@ for await (const golden of dataset.evalsIterator()) {
 
 Mastra owns the span lifecycle, so customization happens at the exporter or the span-staging boundary.
 
-- Use `new DeepEvalExporter({...})` for defaults that apply to every trace the exporter produces.
+- Use `new BenchEvalExporter({...})` for defaults that apply to every trace the exporter produces.
 - Use Mastra's per-request `tracingOptions` for values that change per call — these **override** the exporter's defaults.
 - Use `nextAgentSpan(...)` / `nextLlmSpan(...)` / `nextToolSpan(...)` / `nextRetrieverSpan(...)` to stage component-level fields onto the next span Mastra opens.
 - Use `updateCurrentSpan(...)` inside a tool body, where your code already sits on the span.
@@ -375,7 +375,7 @@ Mastra owns the span lifecycle, so customization happens at the exporter or the 
 Exporter-level defaults:
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-const exporter = new DeepEvalExporter({
+const exporter = new BenchEvalExporter({
   name: "weather-app",
   environment: "development",
   tags: ["mastra", "weather"],
@@ -403,8 +403,8 @@ await mastra.getAgent("weatherAgent").generate("What's the weather in Tokyo?", {
 Where `next*Span(...)` is one-shot, `setTracingContext(...)` is scope-wide: it applies to **every** matching span in the callback. This is what you want when an agent makes several model calls per run and you want all of them scored.
 
 ```typescript title="mastra-agent.ts" showLineNumbers
-import { AnswerRelevancyMetric, ToolCorrectnessMetric } from "deepeval/metrics";
-import { setTracingContext } from "deepeval/tracing";
+import { AnswerRelevancyMetric, ToolCorrectnessMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
 ...
 
 await setTracingContext(
@@ -428,7 +428,7 @@ So instead of wrapping the run, put your own logic in a Mastra tool or workflow 
 
 ## API reference
 
-`new DeepEvalExporter({...})` accepts the following config. Each one is a default for traces produced by that exporter.
+`new BenchEvalExporter({...})` accepts the following config. Each one is a default for traces produced by that exporter.
 
 | Field                     | Type                     | Description                                                                                |
 | ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
@@ -451,11 +451,11 @@ For native tracing helpers (`observe`, `updateCurrentTrace`, `updateCurrentSpan`
       question: "Do I need an API key to evaluate a Mastra app locally?",
       answer: (
         <>
-          No. <code>DeepEvalExporter</code> builds every span in-process, so
+          No. <code>BenchEvalExporter</code> builds every span in-process, so
           metrics, datasets, <code>evalsIterator()</code> and{" "}
           <code>toPass()</code> all work with no <code>CONFIDENT_API_KEY</code>{" "}
           set. The key buys one thing: uploading the trace to Confident AI, and{" "}
-          <code>deepeval</code> skips that step rather than failing the run.
+          <code>bencheval</code> skips that step rather than failing the run.
         </>
       ),
     },
@@ -481,7 +481,7 @@ For native tracing helpers (`observe`, `updateCurrentTrace`, `updateCurrentSpan`
           <code>
             expect(golden).toPass([...], {"{ task: (g) => ask(g.input) }"})
           </code>{" "}
-          in a Vitest test and run <code>npx deepeval test run</code> so a
+          in a Vitest test and run <code>npx bencheval test run</code> so a
           failing metric fails the build. The matcher waits for Mastra's
           exporter to settle before scoring, so an asynchronously delivered
           span is not a race.

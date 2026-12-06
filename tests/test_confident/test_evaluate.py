@@ -1,5 +1,5 @@
-from deepeval.evaluate import evaluate
-from deepeval.test_case import LLMTestCase, ConversationalTestCase, Turn
+from bencheval.evaluate import evaluate
+from bencheval.test_case import LLMTestCase, ConversationalTestCase, Turn
 
 
 def test_single_turn_evaluate():

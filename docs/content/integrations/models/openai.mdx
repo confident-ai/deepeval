@@ -5,11 +5,11 @@ sidebar_label: OpenAI
 languages: [python, typescript]
 ---
 
-By default, DeepEval uses <DefaultLLMModel /> to power all of its evaluation metrics. To enable this, you’ll need to set up your OpenAI API key. DeepEval also supports all other OpenAI models, which can be configured directly in code.
+By default, BenchEval uses <DefaultLLMModel /> to power all of its evaluation metrics. To enable this, you’ll need to set up your OpenAI API key. BenchEval also supports all other OpenAI models, which can be configured directly in code.
 
 ### Setting Up Your API Key
 
-DeepEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+BenchEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
 
 **Recommended (local dev):**
 
@@ -37,7 +37,7 @@ If you're working in a notebook environment (Jupyter or Colab), set your `OPENAI
 Run the following command in your CLI to specify an OpenAI model to power all metrics.
 
 ```bash
-deepeval set-openai \
+bencheval set-openai \
     --model=gpt-4.1 \
     --cost-per-input-token=0.000002 \
     --cost-per-output-token=0.000008
@@ -47,7 +47,7 @@ deepeval set-openai \
 The CLI command above sets `gpt-4.1` as the default model for all metrics, unless overridden in code. To use a different default model provider, you must first unset the current settings:
 
 ```bash
-deepeval unset-openai
+bencheval unset-openai
 ```
 
 :::
@@ -73,8 +73,8 @@ You may want to use stronger reasoning models like `gpt-4.1` for metrics that re
 <Tab value="Python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.models import OpenAIModel
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import OpenAIModel
 
 model = OpenAIModel(
     model="gpt-4.1",
@@ -91,17 +91,17 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating an 
 - [Optional] `api_key`: A string specifying the OpenAI API key for authentication. Defaults to `OPENAI_API_KEY` if not passed; raises an error at runtime if unset.
 - [Optional] `base_url`: A string specifying your OpenAI URL.
 - [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
-- [Optional] `cost_per_input_token`: A float specifying the cost for each input token for the provided model. Defaults to `OPENAI_COST_PER_INPUT_TOKEN` if available in `deepeval`'s model cost registry, else `None`.
-- [Optional] `cost_per_output_token`: A float specifying the cost for each output token for the provided model. Defaults to `OPENAI_COST_PER_OUTPUT_TOKEN` if available in `deepeval`'s model cost registry, else `None`.
+- [Optional] `cost_per_input_token`: A float specifying the cost for each input token for the provided model. Defaults to `OPENAI_COST_PER_INPUT_TOKEN` if available in `bencheval`'s model cost registry, else `None`.
+- [Optional] `cost_per_output_token`: A float specifying the cost for each output token for the provided model. Defaults to `OPENAI_COST_PER_OUTPUT_TOKEN` if available in `bencheval`'s model cost registry, else `None`.
 - [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the OpenAI `chat.completions.create(...)` and `beta.chat.completions.parse(...)` calls.
 
 </Tab>
 <Tab value="ENV">
 
-`deepeval` by default uses OpenAI models for evaluations, you can simply pass the name of your desired model in metric initialization and set the `OPENAI_API_KEY` to use OpenAI models:
+`bencheval` by default uses OpenAI models for evaluations, you can simply pass the name of your desired model in metric initialization and set the `OPENAI_API_KEY` to use OpenAI models:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
     model="gpt-4.1",
@@ -119,8 +119,8 @@ answer_relevancy = AnswerRelevancyMetric(
 <Tab value="TypeScript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { OpenAIModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { OpenAIModel } from "bencheval/models";
 
 const model = new OpenAIModel({
   model: "gpt-4.1",
@@ -138,10 +138,10 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating an 
 - [Optional] `baseURL`: A string specifying your OpenAI URL.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
 - [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
-- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is forwarded as-is to the OpenAI `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest:
+Any other key you pass is forwarded as-is to the OpenAI `chat.completions.create(...)` call, so generation parameters `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new OpenAIModel({
@@ -155,10 +155,10 @@ const model = new OpenAIModel({
 </Tab>
 <Tab value="ENV">
 
-`deepeval` by default uses OpenAI models for evaluations, you can simply pass the name of your desired model in metric initialization and set the `OPENAI_API_KEY` to use OpenAI models:
+`bencheval` by default uses OpenAI models for evaluations, you can simply pass the name of your desired model in metric initialization and set the `OPENAI_API_KEY` to use OpenAI models:
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
 
 const answerRelevancy = new AnswerRelevancyMetric({
   model: "gpt-4.1",
@@ -233,7 +233,7 @@ Below is a list of commonly used OpenAI models:
 :::
 
 :::note[Reasoning models]
-Reasoning models such as the GPT-5 and GPT-6 families reject `temperature` values other than the default. `deepeval` omits the parameter for the models it recognizes, so a `temperature` you pass is ignored for them.
+Reasoning models such as the GPT-5 and GPT-6 families reject `temperature` values other than the default. `bencheval` omits the parameter for the models it recognizes, so a `temperature` you pass is ignored for them.
 :::
 
 </Case>
@@ -241,7 +241,7 @@ Reasoning models such as the GPT-5 and GPT-6 families reject `temperature` value
 <Case id="typescript">
 
 :::note[Reasoning models]
-Reasoning models such as `o1` and `o3-mini` reject the `temperature` parameter. `deepeval` omits it automatically for the models it recognizes. If you hit an error on a model too new to be recognized, pass `temperature: null` to suppress it.
+Reasoning models such as `o1` and `o3-mini` reject the `temperature` parameter. `bencheval` omits it automatically for the models it recognizes. If you hit an error on a model too new to be recognized, pass `temperature: null` to suppress it.
 :::
 
 </Case>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/step_efficiency/schema.py.
+// Mirrors bencheval/metrics/step_efficiency/schema.py.
 
 export const TaskSchema = z.object({ task: z.string() });
 

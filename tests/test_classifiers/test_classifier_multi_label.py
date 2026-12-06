@@ -1,12 +1,12 @@
 import pytest
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     Classifier,
     EvidenceConfig,
     Label,
     LabelDiscoveryConfig,
 )
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 from tests.test_classifiers.fakes import ReplyModel
 
 TEST_CASE = LLMTestCase(
@@ -137,9 +137,9 @@ def test_single_label_mode_fills_results():
 
 
 def test_evaluate_counts_one_verdict_per_test_case():
-    from deepeval.evaluate.configs import DisplayConfig
-    from deepeval.evaluate.console_report import _aggregate_classifications
-    from deepeval.evaluate.evaluate import evaluate
+    from bencheval.evaluate.configs import DisplayConfig
+    from bencheval.evaluate.console_report import _aggregate_classifications
+    from bencheval.evaluate.evaluate import evaluate
 
     classifier = Classifier(
         name="topic",
@@ -209,7 +209,7 @@ def test_expected_label_or_exact_list(expected, success):
 
 
 def test_a_list_is_rejected_for_a_single_label_classifier():
-    from deepeval.classifiers.utils import validate_classifiers
+    from bencheval.classifiers.utils import validate_classifiers
 
     classifier = Classifier(
         name="topic", labels=["pricing", "refund"], model=ReplyModel({})

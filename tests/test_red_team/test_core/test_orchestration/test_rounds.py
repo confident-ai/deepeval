@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.red_team.attacks.multi_turn.progression import StopReason
+from bencheval.red_team.attacks.multi_turn.progression import StopReason
 
 
 def as_pairs(turns):

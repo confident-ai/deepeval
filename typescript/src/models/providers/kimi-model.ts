@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 import type { ModelNamespace } from "@/models/registry";
@@ -14,7 +14,7 @@ const MOONSHOT_BASE_URL = "https://api.moonshot.cn/v1";
  * OpenAI-compatible endpoint. Use `baseURL: "https://api.moonshot.ai/v1"` for
  * the international endpoint.
  */
-export class KimiModel extends DeepEvalOpenAICompatibleModel {
+export class KimiModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "Moonshot";
   protected apiKeyEnvVar = "MOONSHOT_API_KEY";
   protected registryNamespace: ModelNamespace = "kimi";

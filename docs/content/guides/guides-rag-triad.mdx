@@ -38,12 +38,12 @@ The **RAG triad** is composed of three RAG evaluation metrics: answer relevancy,
 You might have noticed we didn't mention the contextual precision and contextual recall metric. For those wondering, this is because contextual precision and recall requires a labelled expected answer (i.e. the ideal answer to a user input) which may not be possible for everyone, which is why this guide serves as full referenceless RAG evaluation guide.
 :::
 
-## Using the RAG Triad in DeepEval
+## Using the RAG Triad in BenchEval
 
-Using the RAG triad of metrics in `deepeval` is as simple as writing a few lines of code. First, create a test case to represent a user query, retrieved text chunks, and an LLM response:
+Using the RAG triad of metrics in `bencheval` is as simple as writing a few lines of code. First, create a test case to represent a user query, retrieved text chunks, and an LLM response:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(input="...", actual_output="...", retrieval_context=["..."])
 ```
@@ -51,7 +51,7 @@ test_case = LLMTestCase(input="...", actual_output="...", retrieval_context=["..
 Here, `input` is the user query, `actual_output` is the LLM generated response, and `retrieval_context` is a list of strings representing the retrieved text chunks. Then, define the RAG triad metrics:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric, ContextualRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric, ContextualRelevancyMetric
 
 ...
 answer_relevancy = AnswerRelevancyMetric()
@@ -71,7 +71,7 @@ You can find how these metrics are implemented and calculated on their respectiv
 Lastly, evaluate your test case using these metrics:
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 
 ...
 evaluate(test_cases=[test_case], metrics=[answer_relevancy, faithfulness, contextual_relevancy])
@@ -81,7 +81,7 @@ Congratulations 🎉! You've learnt everything you need to know for the RAG tria
 
 ## Scaling RAG Evaluation
 
-As you scale up your RAG evaluation efforts, you can simply supply more test cases to the list of `test_cases` in the [`evaluate()` function](/docs/evaluation-introduction#evaluating-without-pytest) and more importantly, you can also [generate synthetic datasets using `deepeval`](/guides/guides-using-synthesizer) to test your RAG application at scale.
+As you scale up your RAG evaluation efforts, you can simply supply more test cases to the list of `test_cases` in the [`evaluate()` function](/docs/evaluation-introduction#evaluating-without-pytest) and more importantly, you can also [generate synthetic datasets using `bencheval`](/guides/guides-using-synthesizer) to test your RAG application at scale.
 
 ## FAQs
 
@@ -154,7 +154,7 @@ As you scale up your RAG evaluation efforts, you can simply supply more test cas
       answer: (
         <>
           Use{" "}
-          <a href="/guides/guides-using-synthesizer">DeepEval's Synthesizer</a>{" "}
+          <a href="/guides/guides-using-synthesizer">BenchEval's Synthesizer</a>{" "}
           to generate hundreds of <code>Golden</code>s from your knowledge
           base, then pass them to <code>evaluate()</code> with the RAG triad
           metrics.

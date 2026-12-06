@@ -22,19 +22,19 @@ There are **TWO** optional arguments when using the `MMLU` benchmark:
 
 ### Benchmark an OpenAI Model
 
-You can use the built-in `OpenAIModel` directly, without creating a custom model wrapper. Install `deepeval` and the dataset dependencies, then set your OpenAI API key:
+You can use the built-in `OpenAIModel` directly, without creating a custom model wrapper. Install `bencheval` and the dataset dependencies, then set your OpenAI API key:
 
 ```bash
-pip install deepeval datasets pandas
+pip install bencheval datasets pandas
 export OPENAI_API_KEY="your-openai-api-key"
 ```
 
 The following example evaluates `gpt-4o-mini` on the first five High School Computer Science questions using 3-shot learning:
 
 ```python
-from deepeval.benchmarks import MMLU
-from deepeval.benchmarks.mmlu.task import MMLUTask
-from deepeval.models import OpenAIModel
+from bencheval.benchmarks import MMLU
+from bencheval.benchmarks.mmlu.task import MMLUTask
+from bencheval.models import OpenAIModel
 
 model = OpenAIModel(model="gpt-4o-mini")
 benchmark = MMLU(
@@ -55,8 +55,8 @@ The first run downloads the public MMLU dataset from Hugging Face. Model respons
 The code below evaluates a custom `mistral_7b` model ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) and assesses its performance on High School Computer Science and Astronomy using 3-shot learning.
 
 ```python
-from deepeval.benchmarks import MMLU
-from deepeval.benchmarks.mmlu.task import MMLUTask
+from bencheval.benchmarks import MMLU
+from bencheval.benchmarks.mmlu.task import MMLUTask
 
 # Define benchmark with specific tasks and shots
 benchmark = MMLU(
@@ -78,7 +78,7 @@ As a result, utilizing more few-shot prompts (`n_shots`) can greatly improve the
 The MMLUTask enum classifies the diverse range of subject areas covered in the MMLU benchmark.
 
 ```python
-from deepeval.benchmarks.tasks import MMLUTask
+from bencheval.benchmarks.tasks import MMLUTask
 
 mm_tasks = [MMLUTask.HIGH_SCHOOL_EUROPEAN_HISTORY]
 ```
@@ -166,7 +166,7 @@ Below is the comprehensive list of all available tasks:
           You can pass any of the 57 <code>MMLUTask</code> enums via the{" "}
           <code>tasks</code> argument, for example{" "}
           <code>HIGH_SCHOOL_COMPUTER_SCIENCE</code> or <code>ASTRONOMY</code>.
-          By default, <code>deepeval</code> evaluates your LLM on all 57 subject
+          By default, <code>bencheval</code> evaluates your LLM on all 57 subject
           areas.
         </>
       ),
@@ -210,7 +210,7 @@ Below is the comprehensive list of all available tasks:
       question: "How do I run `MMLU` on a custom LLM?",
       answer: (
         <>
-          Wrap your model in <code>DeepEvalBaseLLM</code>, create a benchmark
+          Wrap your model in <code>BenchEvalBaseLLM</code>, create a benchmark
           with <code>MMLU(tasks=[...], n_shots=3)</code>, and call{" "}
           <code>benchmark.evaluate(model=mistral_7b)</code>. You can then read{" "}
           <code>benchmark.overall_score</code>. See the{" "}

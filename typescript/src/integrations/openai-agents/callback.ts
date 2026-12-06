@@ -1,7 +1,7 @@
 /**
- * deepeval's OpenAI Agents integration, built on confident-trace.
+ * bencheval's OpenAI Agents integration, built on confident-trace.
  *
- * `DeepEvalTracingProcessor` is confident-trace's Agents trace processor:
+ * `BenchEvalTracingProcessor` is confident-trace's Agents trace processor:
  * register it with `addTraceProcessor(...)`. It adds the run's workflow name,
  * group and metadata as the trace's name, thread and metadata.
  */
@@ -34,7 +34,7 @@ function traceFields(trace: AgentsTrace): Record<string, unknown> {
   };
 }
 
-export class DeepEvalTracingProcessor extends ConfidentOpenAIAgentsProcessor {
+export class BenchEvalTracingProcessor extends ConfidentOpenAIAgentsProcessor {
   constructor() {
     ensureConfidentTrace();
     super();

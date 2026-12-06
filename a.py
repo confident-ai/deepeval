@@ -1,12 +1,12 @@
 import time
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     AnswerRelevancyMetric,
     FaithfulnessMetric,
     ContextualRelevancyMetric,
 )
-from deepeval.test_case import LLMTestCase
-from deepeval.evaluate import evaluate
+from bencheval.test_case import LLMTestCase
+from bencheval.evaluate import evaluate
 
 test_cases = [
     LLMTestCase(

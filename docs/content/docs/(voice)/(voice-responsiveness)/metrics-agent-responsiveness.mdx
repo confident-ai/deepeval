@@ -32,11 +32,11 @@ The metric judges each agent reply on its [own clip](/docs/metrics-voice-introdu
 The `AgentResponsivenessMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import AgentResponsivenessMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import AgentResponsivenessMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -58,8 +58,8 @@ evaluate(test_cases=test_cases, metrics=[metric])
 There are **FIVE** optional parameters specific to the `AgentResponsivenessMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, finds where the speech is inside each turn's clip with [speech detection](/docs/metrics-voice-introduction#speech-detection). It is passed to [Failed Response](/docs/metrics-failed-response), [Silent Reply](/docs/metrics-silent-reply) and [Reprompt](/docs/metrics-reprompt), and also decides which caller turns join into one exchange. Defaulted to `True`.
-- [Optional] `system_one_model`: the Jev model [Reprompt](/docs/metrics-reprompt#reprompt-criteria) uses to decide whether each likely repeat is real, as a string or a `DeepEvalBaseSystemOneModel`. Defaulted to <DefaultSystemOneModel />.
-- [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `DeepEvalBaseSTT`. Passed to [Silent Reply](/docs/metrics-silent-reply), where a silent reply whose words are heard nearby isn't counted. Defaulted to `None`, which skips that check.
+- [Optional] `system_one_model`: the Jev model [Reprompt](/docs/metrics-reprompt#reprompt-criteria) uses to decide whether each likely repeat is real, as a string or a `BenchEvalBaseSystemOneModel`. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `stt_model`: the speech-to-text model that listens around each silent reply for its words, as a string or a `BenchEvalBaseSTT`. Passed to [Silent Reply](/docs/metrics-silent-reply), where a silent reply whose words are heard nearby isn't counted. Defaulted to `None`, which skips that check.
 - [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. Passed to the [Failed Response](/docs/metrics-failed-response#second-check) and [Silent Reply](/docs/metrics-silent-reply#second-check) parts, which in `"hybrid"` [double-check each problem](/docs/metrics-voice-introduction#audio-decision-model) with an audio decision model before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
 - [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode, passed to the same parts. Defaulted to `HumeDecisionModel()`.
 
@@ -264,7 +264,7 @@ The caller is kept waiting once, and the agent hangs up on their last question. 
           <a href="/docs/metrics-voice-introduction#audio-decision-model">
             voice eval mode
           </a>
-          , set with <code>eval_mode</code> or <code>DEEPEVAL_VOICE_EVAL_MODE</code>, Failed Response
+          , set with <code>eval_mode</code> or <code>BENCHEVAL_VOICE_EVAL_MODE</code>, Failed Response
           and Silent Reply also have each line or reply they flag
           double-checked by an audio decision model, at one paid request
           each. Otherwise the parts are deterministic and run locally. Any

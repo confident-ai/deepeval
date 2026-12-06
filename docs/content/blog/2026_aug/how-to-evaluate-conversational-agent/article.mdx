@@ -1,12 +1,12 @@
 ---
 title: "How the H*ll Do I Evaluate Conversational Agents?"
-description: "Over 90% of evals run on DeepEval are still run using single-turn metrics, even when the use case is a conversational agent. Here is what's stopping people from running multi-turn evals properly and how to solve it."
+description: "Over 90% of evals run on BenchEval are still run using single-turn metrics, even when the use case is a conversational agent. Here is what's stopping people from running multi-turn evals properly and how to solve it."
 date: 2026-08-19
 authors: [penguine]
 category: community
 ---
 
-Over 90% of evals run on DeepEval are still run using single-turn metrics, even when the use case is a conversational agent.
+Over 90% of evals run on BenchEval are still run using single-turn metrics, even when the use case is a conversational agent.
 
 Why is that?
 
@@ -25,7 +25,7 @@ In this article, I want to explore what's stopping people from running multi-tur
 
 I see this constantly: you've just built a shiny new conversational AI agent. It can remember past context, it can use tools, and it knows exactly when to ask clarifying questions. But before you deploy it, you need to know if it actually works.
 
-If it were a simple Q&A bot, you could just feed it a list of questions and use DeepEval's LLM-as-a-judge metrics to see if the answers are accurate. But a multi-turn agent is different. Its behavior depends on the _flow_ of the conversation.
+If it were a simple Q&A bot, you could just feed it a list of questions and use BenchEval's LLM-as-a-judge metrics to see if the answers are accurate. But a multi-turn agent is different. Its behavior depends on the _flow_ of the conversation.
 
 To evaluate it, you need a dataset of _conversations_. And this leads to the two deeply flawed approaches I see most engineers resort to.
 
@@ -119,17 +119,17 @@ I think it's time to move past single-turn metrics and start evaluating conversa
 
 ## How to Implement Conversation Simulation
 
-To bring these concepts to life, we built a powerful **Conversation Simulator** into DeepEval. It allows you to orchestrate realistic, multi-turn interactions between your AI agent and a simulated user, completely eliminating the need to hard-code turns.
+To bring these concepts to life, we built a powerful **Conversation Simulator** into BenchEval. It allows you to orchestrate realistic, multi-turn interactions between your AI agent and a simulated user, completely eliminating the need to hard-code turns.
 
-Here is a look at how I use DeepEval to simulate conversations and evaluate a conversational agent without writing a single manual conversation turn:
+Here is a look at how I use BenchEval to simulate conversations and evaluate a conversational agent without writing a single manual conversation turn:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.simulator import ConversationSimulator
-from deepeval.dataset import ConversationalGolden
+from bencheval.simulator import ConversationSimulator
+from bencheval.dataset import ConversationalGolden
 import asyncio
 
 # 1. Define how your agent responds to an input
@@ -192,4 +192,4 @@ When a simulation runs, a dynamic back-and-forth conversation is orchestrated:
 
 ---
 
-DeepEval is 100% open-source. To get started with the Conversation Simulator, check out our [GitHub repository](https://github.com/confident-ai/deepeval) or read the [documentation](/docs/simulator-introduction).
+BenchEval is 100% open-source. To get started with the Conversation Simulator, check out our [GitHub repository](https://github.com/confident-ai/bencheval) or read the [documentation](/docs/simulator-introduction).

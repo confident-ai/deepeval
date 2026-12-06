@@ -14,19 +14,19 @@ import asyncio
 
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     GoalAccuracyMetric,
     MCPTaskCompletionMetric,
     MultiTurnMCPUseMetric,
     ToolUseMetric,
 )
-from deepeval.metrics.utils import get_unit_interactions, split_user_turns
-from deepeval.models.base_model import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, ToolCall, Turn
+from bencheval.metrics.utils import get_unit_interactions, split_user_turns
+from bencheval.models.base_model import BenchEvalBaseLLM
+from bencheval.test_case import ConversationalTestCase, ToolCall, Turn
 
 
-class _StubLLM(DeepEvalBaseLLM):
-    """Minimal DeepEvalBaseLLM that never calls out to a provider."""
+class _StubLLM(BenchEvalBaseLLM):
+    """Minimal BenchEvalBaseLLM that never calls out to a provider."""
 
     def load_model(self, *args, **kwargs):
         return None

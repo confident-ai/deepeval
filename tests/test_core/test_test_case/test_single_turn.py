@@ -3,14 +3,14 @@ import uuid
 from unittest.mock import patch
 from pydantic import ValidationError
 
-from deepeval.test_case import (
+from bencheval.test_case import (
     LLMTestCase,
     ToolCall,
     SingleTurnParams,
     ToolCallParams,
 )
-from deepeval.test_case.api import create_api_test_case
-from deepeval.test_case.mcp import MCPServer
+from bencheval.test_case.api import create_api_test_case
+from bencheval.test_case.mcp import MCPServer
 
 
 class TestLLMTestCaseInitialization:

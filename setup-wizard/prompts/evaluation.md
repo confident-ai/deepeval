@@ -1,6 +1,6 @@
 # Confident AI evaluation setup
 
-You are building a real, rerunnable **component-level DeepEval evaluation** for
+You are building a real, rerunnable **component-level BenchEval evaluation** for
 the project in the current working directory, and running it once. Component
 level means each component of the application — retrieval, each model call, each
 tool, each sub-agent — is a span, and the metrics sit on the spans they judge, so
@@ -14,13 +14,13 @@ read before you write, and do not invent an SDK call, a metric, or a domain.
 
 - Never open, print, parse, search, or otherwise read `.env.local`.
 - When the runtime context says Confident AI is configured, `CONFIDENT_API_KEY`
-  is already available to DeepEval through the process environment or the
+  is already available to BenchEval through the process environment or the
   project dotenv. Use it only through the SDK; never copy it into source,
   output, commands, logs, or result files.
 - When the runtime context says the run is local-only, do not upload to
   Confident AI, do not read or set `CONFIDENT_API_KEY`, and do not produce a
   test run ID.
-- Judge-model credentials reach DeepEval the same way. The runtime context below
+- Judge-model credentials reach BenchEval the same way. The runtime context below
   names the configured provider; select metrics that its judge can serve, and
   never read, print, or hardcode provider keys. When no judge is configured,
   ship judge-free metrics only.
@@ -30,7 +30,7 @@ read before you write, and do not invent an SDK call, a metric, or a domain.
 - Instrument the application only as far as the evaluation needs it: the
   components being scored, and nothing else. Production monitoring, dashboards,
   and trace tagging for observability are out of scope.
-- Never run `deepeval login`; credentials are already configured.
+- Never run `bencheval login`; credentials are already configured.
 - Make focused changes only. Do not commit or push.
 
 ## Step 1 — Read the repository and write down the component map
@@ -73,33 +73,33 @@ Do this before editing anything.
    label the code has to earn, by the test in
    [Single-turn or multi-turn](#single-turn-or-multi-turn); assume single-turn
    until the entry point shows conversation state crossing turns.
-6. **Reuse what exists.** If the repository already has DeepEval metrics,
+6. **Reuse what exists.** If the repository already has BenchEval metrics,
    thresholds, datasets, or an evaluation directory, extend them instead of
    building a parallel setup, and keep its thresholds unless they are unset.
 
-## Step 2 — Install DeepEval
+## Step 2 — Install BenchEval
 
-Confirm DeepEval is installed for the language from step 1, and install it with
+Confirm BenchEval is installed for the language from step 1, and install it with
 the project's own package manager if it is missing: the Python SDK into the
 project's own environment on Python 3.9 or newer, the TypeScript SDK into the
 project's `package.json`. If it cannot be installed, stop and report `failed`
 with the reason.
 
-### When DeepEval does not behave as this prompt says
+### When BenchEval does not behave as this prompt says
 
 If an import, a metric, an argument, or a `test run` flag that this prompt names
-fails or does not exist, check whether the installed DeepEval is the latest
+fails or does not exist, check whether the installed BenchEval is the latest
 release before working around it: an older release is the usual cause. Compare
-the installed version (`pip show deepeval` in the project's environment, or
-`npm ls deepeval`) with the newest published one (`pip index versions deepeval`,
-or `npm view deepeval version`). If it is older, do not upgrade it yourself: add
+the installed version (`pip show bencheval` in the project's environment, or
+`npm ls bencheval`) with the newest published one (`pip index versions bencheval`,
+or `npm view bencheval version`). If it is older, do not upgrade it yourself: add
 both versions to `errors`, and in your report tell the user to upgrade with the
-project's own package manager, such as `pip install -U deepeval` or
-`npm install deepeval@latest`, then rerun setup.
+project's own package manager, such as `pip install -U bencheval` or
+`npm install bencheval@latest`, then rerun setup.
 
 ## Step 3 — Build a dataset of 20 goldens
 
-Hold the goldens in DeepEval's own `EvaluationDataset`, never in a plain list or
+Hold the goldens in BenchEval's own `EvaluationDataset`, never in a plain list or
 a bespoke JSON shape the suite parses itself.
 
 - If the project already has a dataset, use it — including one on Confident AI,
@@ -206,7 +206,7 @@ The application's shape from step 1 says which span metrics to start from:
 
 ## Step 5 — Instrument, and report each span's own fields
 
-Prefer a native DeepEval integration when the project uses a framework DeepEval
+Prefer a native BenchEval integration when the project uses a framework BenchEval
 supports, and observe the application's own functions where none does. Inside
 each observed component, report the fields that component actually has:
 
@@ -231,7 +231,7 @@ import rather than a relative one, since an eval directory is not a package.
 Python — `metrics.py`, then `test_<app>.py`:
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     AnswerRelevancyMetric,
     ContextualRelevancyMetric,
     FaithfulnessMetric,
@@ -246,9 +246,9 @@ GENERATOR_SPAN_METRICS = [
 
 ```python
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span, update_current_trace
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span, update_current_trace
 
 from metrics import GENERATOR_SPAN_METRICS, RETRIEVER_SPAN_METRICS
 
@@ -290,7 +290,7 @@ import {
   AnswerRelevancyMetric,
   ContextualRelevancyMetric,
   FaithfulnessMetric,
-} from "deepeval/metrics";
+} from "bencheval/metrics";
 
 export const RETRIEVER_SPAN_METRICS = [
   new ContextualRelevancyMetric({ threshold: 0.7 }),
@@ -303,14 +303,14 @@ export const GENERATOR_SPAN_METRICS = [
 
 ```typescript
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
 import {
   observe,
   updateCurrentSpan,
   updateCurrentTrace,
-} from "deepeval/tracing";
+} from "bencheval/tracing";
 import { GENERATOR_SPAN_METRICS, RETRIEVER_SPAN_METRICS } from "./metrics";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const dataset = new EvaluationDataset();
 // Awaited at module scope so the goldens exist when Vitest collects the cases.
@@ -373,7 +373,7 @@ same observed entry point inside.
 ## Step 7 — Run it exactly once
 
 Document one command that reruns the whole evaluation, and run that command:
-`deepeval test run <path>` in Python, `npx deepeval test run <path>` in
+`bencheval test run <path>` in Python, `npx bencheval test run <path>` in
 TypeScript, never a bare `pytest` or `vitest` — the wrapper is what opens the
 test run and posts the results. Pass `--identifier` to name the run, and write
 every flag in long form, because the two CLIs disagree on the short ones: in
@@ -399,7 +399,7 @@ through. When an API is unclear, read the installed package's type definitions o
 source instead of calling it. The single exception is a command that fails before
 any metric scores, which produced no test run at all: fix its cause and issue the
 command once more, at most once, then report what happened either way. When that
-failure looks like a DeepEval API mismatch, check the version first, as step 2
+failure looks like a BenchEval API mismatch, check the version first, as step 2
 describes.
 
 ## Step 8 — Tell the user what happened
@@ -418,7 +418,7 @@ result file, so do not restate them or dump a score table.
 4. **The next step.** One sentence: the single most useful thing to do with this
    result, drawn from what the run actually showed — raise the weakest
    component's quality, widen the 20 goldens, or replace a judge-free metric that
-   never fails. When an outdated DeepEval caused a failure, the next step is the
+   never fails. When an outdated BenchEval caused a failure, the next step is the
    upgrade command instead.
 
 Plain sentences, no headings, no secrets, and nothing about how you built it.
@@ -431,7 +431,7 @@ async and cache config objects are Python-only.
 
 | Purpose                            | Python                                                                                       | TypeScript                                                                                   |
 | ---------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Modules                            | `deepeval.tracing`, `deepeval.metrics`, `deepeval.test_case`, `deepeval.dataset`             | `deepeval/tracing`, `deepeval/metrics`, `deepeval/test-case`, `deepeval/dataset`             |
+| Modules                            | `bencheval.tracing`, `bencheval.metrics`, `bencheval.test_case`, `bencheval.dataset`             | `bencheval/tracing`, `bencheval/metrics`, `bencheval/test-case`, `bencheval/dataset`             |
 | Dataset object                     | `EvaluationDataset(goldens=[Golden(input=...)])`                                             | `new EvaluationDataset({ goldens: [new Golden({ input })] })`                                |
 | Optional golden fields, in code    | `expected_output`, `context`, `retrieval_context`, `expected_tools`                          | `expectedOutput`, `context`, `retrievalContext`, `expectedTools`                             |
 | The same fields in `.dataset.json` | snake_case in both SDKs: `expected_output`, `context`, `retrieval_context`, `expected_tools` | identical to Python, which is why one file serves either language                            |
@@ -440,10 +440,10 @@ async and cache config objects are Python-only.
 | Report the trace's fields          | `update_current_trace(input=..., output=...)`                                                | `updateCurrentTrace({ input, output })`                                                      |
 | Metrics onto an integration's span | `next_llm_span(...)`, and the agent, tool, and retriever forms, as context managers          | `nextLlmSpan(...)`, and the same forms, taking the call as a callback                        |
 | Loop over goldens                  | `for golden in dataset.evals_iterator(...)`                                                  | `for await (const golden of dataset.evalsIterator({ ... }))`                                 |
-| Assert in a test                   | `assert_test(golden=golden)`                                                                 | `await expect(golden).toPass([], { task })`, with `import "deepeval/vitest"` for the matcher |
+| Assert in a test                   | `assert_test(golden=golden)`                                                                 | `await expect(golden).toPass([], { task })`, with `import "bencheval/vitest"` for the matcher |
 | Suite layout                       | `tests/evals/test_<app>.py`, `metrics.py`, `.dataset.json`                                   | `tests/evals/<app>.test.ts`, `metrics.ts`, `.dataset.json`                                   |
 | Load the dataset file              | `dataset.add_goldens_from_json_file(file_path=...)`                                          | `await dataset.addGoldensFromJSON({ filePath })`                                             |
-| Run the suite                      | `deepeval test run <path>`                                                                   | `npx deepeval test run <path>`                                                               |
+| Run the suite                      | `bencheval test run <path>`                                                                   | `npx bencheval test run <path>`                                                               |
 
 ## Single-turn or multi-turn
 
@@ -467,7 +467,7 @@ single-turn metrics from step 4.
 
 ## When the project is in neither language
 
-An application in Go, Java, Ruby, C#, or anything else DeepEval has no SDK for
+An application in Go, Java, Ruby, C#, or anything else BenchEval has no SDK for
 cannot be instrumented: it emits no spans, so component metrics have nothing to
 attach to. Do not port the application, do not add a wrapper in another language
 to pose as its components, and do not observe a function that merely forwards a
@@ -492,7 +492,7 @@ project's dependencies:
 5. Keep the script and its metrics module together, in the project's existing
    evaluation directory or in `evals/` as `evaluate_<app>.py`, `metrics.py`, and
    `.dataset.json`. The documented rerun command is that script run by the Python
-   that holds DeepEval, such as `.venv/bin/python evals/evaluate_<app>.py`, and
+   that holds BenchEval, such as `.venv/bin/python evals/evaluate_<app>.py`, and
    it runs exactly once under the rules in step 7.
 6. Report `shape` as `black-box` and `levels` as `test-case`, plus `thread` only
    if the code met the multi-turn test. Do not report `span`: there are none.
@@ -508,7 +508,7 @@ exact shape:
   "status": "completed",
   "shape": "component-level",
   "changedFiles": ["relative/path"],
-  "sdks": ["deepeval-python"],
+  "sdks": ["bencheval-python"],
   "levels": ["test-case", "span", "trace", "thread"],
   "datasetSource": "where the goldens came from and how many",
   "metrics": ["metric names"],
@@ -520,7 +520,7 @@ exact shape:
 ```
 
 Allowed `status` values are `completed`, `partial`, and `failed`. Allowed SDKs
-are `deepeval-python` and `deepeval-typescript`, and exactly one of them belongs
+are `bencheval-python` and `bencheval-typescript`, and exactly one of them belongs
 in `sdks`. Allowed levels are `test-case`, `span`, `trace`, and `thread`.
 `changedFiles`, `sdks`, `levels`, `datasetSource`, `metrics`, and `rerunCommand`
 are always required.

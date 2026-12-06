@@ -56,7 +56,7 @@ A [`ConversationalGolden`](/docs/conversation-simulator#simulate-a-conversation)
 | `persona`          | A [`Persona`](/docs/conversation-simulator-voice-personas) describing who the simulated user is and how they behave |
 
 ```python
-from deepeval.dataset import ConversationalGolden, Persona
+from bencheval.dataset import ConversationalGolden, Persona
 
 golden = ConversationalGolden(
     scenario="Frustrated customer requesting a refund for a defective product",
@@ -97,14 +97,14 @@ sequenceDiagram
     S->>S: Package into ConversationalTestCase
 ```
 
-The result is a `ConversationalTestCase`—a complete conversation with all turns recorded—ready for evaluation with any of `deepeval`'s [multi-turn metrics](/guides/guides-multi-turn-evaluation-metrics).
+The result is a `ConversationalTestCase`—a complete conversation with all turns recorded—ready for evaluation with any of `bencheval`'s [multi-turn metrics](/guides/guides-multi-turn-evaluation-metrics).
 
 ### ConversationalTestCase
 
 The output of a simulation. It contains the full list of [`Turn`s](/docs/evaluation-multiturn-test-cases) that occurred during the conversation, along with the original scenario and expected outcome from the golden. This is the object you pass to `evaluate()`.
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[
@@ -125,7 +125,7 @@ The `model_callback` is the bridge between the simulator and your application. I
 The simplest callback only needs the `input` parameter:
 
 ```python
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str) -> Turn:
     response = await your_llm_app(input)
@@ -140,7 +140,7 @@ Most applications need access to the full conversation history to generate conte
 
 ```python
 from typing import List
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str, turns: List[Turn]) -> Turn:
     messages = [{"role": t.role, "content": t.content} for t in turns]
@@ -158,7 +158,7 @@ For applications that maintain server-side state—API calls, database lookups, 
 
 ```python
 from typing import List
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
     response = await your_api.chat(
@@ -179,7 +179,7 @@ Use `thread_id` when your application relies on external state like database ses
 The `Turn` object can carry more than just text content. If your application uses a RAG pipeline or calls tools, include those details in the returned turn so that specialized metrics can evaluate them:
 
 ```python
-from deepeval.test_case import Turn, ToolCall
+from bencheval.test_case import Turn, ToolCall
 
 async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
     result = await your_llm_app(input, turns, thread_id)
@@ -218,9 +218,9 @@ If you only need conversation-level metrics like [`ConversationCompletenessMetri
 With a callback and goldens defined, running a simulation is straightforward:
 
 ```python
-from deepeval.test_case import Turn
-from deepeval.simulator import ConversationSimulator
-from deepeval.dataset import ConversationalGolden, Persona
+from bencheval.test_case import Turn
+from bencheval.simulator import ConversationSimulator
+from bencheval.dataset import ConversationalGolden, Persona
 
 golden = ConversationalGolden(
     scenario="Customer wants to track a delayed package",
@@ -290,12 +290,12 @@ simulator = ConversationSimulator(
 )
 ```
 
-Or use any custom LLM that extends `DeepEvalBaseLLM`:
+Or use any custom LLM that extends `BenchEvalBaseLLM`:
 
 ```python
-from deepeval.models import DeepEvalBaseLLM
+from bencheval.models import BenchEvalBaseLLM
 
-class MyCustomModel(DeepEvalBaseLLM):
+class MyCustomModel(BenchEvalBaseLLM):
     ...
 
 simulator = ConversationSimulator(
@@ -311,8 +311,8 @@ simulator = ConversationSimulator(
 Some applications have hardcoded opening messages (e.g., a greeting or disclaimer). You can provide initial turns on the golden, and the simulator will continue from there:
 
 ```python
-from deepeval.dataset import ConversationalGolden, Persona
-from deepeval.test_case import Turn
+from bencheval.dataset import ConversationalGolden, Persona
+from bencheval.test_case import Turn
 
 golden = ConversationalGolden(
     scenario="Customer asking about return policies",
@@ -335,7 +335,7 @@ The simulator sees the existing assistant turn and generates a user response tha
 For large-scale simulations, you may want to process results as they complete rather than waiting for all conversations to finish. Use the `on_simulation_complete` hook:
 
 ```python
-from deepeval.test_case import ConversationalTestCase
+from bencheval.test_case import ConversationalTestCase
 
 def handle_complete(test_case: ConversationalTestCase, index: int):
     print(f"Conversation {index}: {len(test_case.turns)} turns")
@@ -410,8 +410,8 @@ ConversationalGolden(
 Once you have simulated conversations, pass them directly to `evaluate()` with your chosen metrics:
 
 ```python
-from deepeval import evaluate
-from deepeval.metrics import (
+from bencheval import evaluate
+from bencheval.metrics import (
     ConversationCompletenessMetric,
     TurnRelevancyMetric,
     KnowledgeRetentionMetric,
@@ -454,7 +454,7 @@ Simulation + evaluation is most powerful as a CI/CD step. Run the same set of go
           A <code>ConversationalGolden</code> defines what a conversation should
           be about without prescribing the messages. It contains{" "}
           <code>scenario</code>, <code>expected_outcome</code>, and a{" "}
-          <code>persona</code>, which together let DeepEval simulate a
+          <code>persona</code>, which together let BenchEval simulate a
           realistic conversation aligned with your test intent.
         </>
       ),

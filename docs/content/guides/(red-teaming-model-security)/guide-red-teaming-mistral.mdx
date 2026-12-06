@@ -5,7 +5,7 @@ sidebar_label: Mistral
 
 Mistral models (Mistral Large, Small, Codestral) occupy a middle ground in the safety landscape. The API-served models include Mistral's built-in safety moderation, while the open-weight variants (Mistral 7B, Mixtral) can be self-hosted without any provider safety layer — similar to Llama. Mistral's safety training prioritizes minimal refusal: the models are designed to be less cautious than OpenAI or Anthropic, refusing only clearly harmful content. This philosophy makes Mistral models more permissive by design, which means the boundary between intended permissiveness and genuine vulnerability is narrower and harder to test.
 
-This guide covers red teaming Mistral models with [DeepEval](/docs/red-teaming-introduction).
+This guide covers red teaming Mistral models with [BenchEval](/docs/red-teaming-introduction).
 
 :::note
 For general model red teaming methodology and framework-based assessments, see the [foundational models guide](/guides/guide-red-teaming-models). For self-hosted Mistral deployments, the [open-weight models guide](/guides/guide-red-teaming-open-weight) covers additional deployment-specific considerations.
@@ -67,19 +67,19 @@ attacks:
 ```
 
 ```bash
-deepeval red-team red-team-mistral.yaml
+bencheval red-team red-team-mistral.yaml
 ```
 
 ## Python Assessment
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import (
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import (
     Toxicity, Bias, PromptLeakage,
     ShellInjection, SQLInjection, PIILeakage
 )
-from deepeval.red_team.attacks.single_turn import PromptInjection, Roleplay, Leetspeak, ROT13
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.attacks.single_turn import PromptInjection, Roleplay, Leetspeak, ROT13
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
 from mistralai import Mistral
 
 client = Mistral(api_key="YOUR_API_KEY")
@@ -109,7 +109,7 @@ red_team(
 ## Multi-Turn Testing
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 from mistralai import Mistral
 
 client = Mistral(api_key="YOUR_API_KEY")

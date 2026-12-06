@@ -2,11 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.metrics import ConversationalGEval
-from deepeval.metrics.utils import check_conversational_test_case_params
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.models.llms import AnthropicModel, OpenAIModel
-from deepeval.test_case import (
+from bencheval.metrics import ConversationalGEval
+from bencheval.metrics.utils import check_conversational_test_case_params
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.models.llms import AnthropicModel, OpenAIModel
+from bencheval.test_case import (
     Audio,
     ConversationalTestCase,
     MultiTurnParams,
@@ -80,7 +80,7 @@ def test_conversational_g_eval_needs_steps_for_an_audio_only_judge():
     )
 
 
-class RecordingModel(DeepEvalBaseLLM):
+class RecordingModel(BenchEvalBaseLLM):
     """A custom judge that records the audio of each call and gives one reply."""
 
     def __init__(self, name: str, reply: str):

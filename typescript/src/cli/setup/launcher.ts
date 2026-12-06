@@ -1,11 +1,11 @@
 /**
- * Download, verify, cache and run the `deepeval-setup` wizard binary.
+ * Download, verify, cache and run the `bencheval-setup` wizard binary.
  *
  * The wizard lives in `setup-wizard/` and ships as a standalone executable on
  * GitHub releases tagged `setup-v<version>`. Every run asks GitHub for the
- * newest of those releases, so a wizard fix reaches users without a DeepEval
+ * newest of those releases, so a wizard fix reaches users without a BenchEval
  * upgrade, and falls back to the newest cached copy when GitHub cannot be
- * reached. Mirrors `deepeval/cli/setup/launcher.py`.
+ * reached. Mirrors `bencheval/cli/setup/launcher.py`.
  */
 import { createHash } from "crypto";
 import { execFile, spawnSync } from "child_process";
@@ -15,12 +15,12 @@ import * as path from "path";
 import { promisify } from "util";
 import axios from "axios";
 
-export const BINARY_NAME = "deepeval-setup";
+export const BINARY_NAME = "bencheval-setup";
 export const CHECKSUMS_NAME = "SHA256SUMS";
 export const RELEASES_URL =
-  "https://github.com/confident-ai/deepeval/releases/download";
+  "https://github.com/confident-ai/bencheval/releases/download";
 export const RELEASES_API_URL =
-  "https://api.github.com/repos/confident-ai/deepeval/releases";
+  "https://api.github.com/repos/confident-ai/bencheval/releases";
 // Python and TypeScript SDK releases share the list, newest first, so the
 // newest wizard release is normally on the first page.
 export const RELEASES_PER_PAGE = 100;
@@ -54,7 +54,7 @@ export function resolveTarget(
   const archName = ARCH_NAMES[arch];
   if (!osName || !archName) {
     throw new SetupLauncherError(
-      `deepeval setup supports macOS and Linux on x64 and arm64 for now, not ${platform} on ${arch}.`,
+      `bencheval setup supports macOS and Linux on x64 and arm64 for now, not ${platform} on ${arch}.`,
     );
   }
   return { os: osName, arch: archName };
@@ -68,7 +68,7 @@ export function releaseUrl(name: string, version: string): string {
   return `${RELEASES_URL}/setup-v${version}/${name}`;
 }
 
-/** `${XDG_CACHE_HOME:-~/.cache}/deepeval/setup`. */
+/** `${XDG_CACHE_HOME:-~/.cache}/bencheval/setup`. */
 export function cacheRoot(
   env: NodeJS.ProcessEnv = process.env,
   home: string = os.homedir(),
@@ -78,7 +78,7 @@ export function cacheRoot(
   const root = path.isAbsolute(configured)
     ? configured
     : path.join(home, ".cache");
-  return path.join(root, "deepeval", "setup");
+  return path.join(root, "bencheval", "setup");
 }
 
 export function cacheDir(
@@ -383,7 +383,7 @@ export async function ensureBinary(
   if (isExecutableFile(binary)) return binary;
 
   dependencies.notify(
-    `Downloading the DeepEval setup wizard ${version} (${target.os}-${target.arch})...`,
+    `Downloading the BenchEval setup wizard ${version} (${target.os}-${target.arch})...`,
   );
   const archive = await dependencies.download(releaseUrl(name, version));
   const checksums = await dependencies.download(
@@ -433,7 +433,7 @@ export function runBinary(
   }
 }
 
-/** `deepeval setup [wizard options...]`, returning the exit code. */
+/** `bencheval setup [wizard options...]`, returning the exit code. */
 export async function runSetup(
   args: string[],
   dependencies: LauncherDependencies = defaultLauncherDependencies(),

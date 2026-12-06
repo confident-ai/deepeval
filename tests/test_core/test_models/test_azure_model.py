@@ -1,12 +1,12 @@
 """Tests for AzureOpenAIModel generation_kwargs parameter"""
 
-import deepeval.models.llms.azure_model as azure_mod
+import bencheval.models.llms.azure_model as azure_mod
 
 from unittest.mock import Mock, patch
 from pydantic import BaseModel, SecretStr
 import pytest
-from deepeval.config.settings import reset_settings
-from deepeval.models.llms.azure_model import AzureOpenAIModel
+from bencheval.config.settings import reset_settings
+from bencheval.models.llms.azure_model import AzureOpenAIModel
 from tests.test_core.stubs import _RecordingClient
 
 
@@ -72,7 +72,7 @@ class TestAzureOpenAIModelGenerationKwargs:
         assert model.generation_kwargs == generation_kwargs
         assert model.kwargs == {"timeout": 30, "max_retries": 3}
 
-    @patch("deepeval.models.llms.azure_model.AzureOpenAIModel.load_model")
+    @patch("bencheval.models.llms.azure_model.AzureOpenAIModel.load_model")
     def test_generate_with_generation_kwargs(self, mock_load_model):
         """Test that generation_kwargs are passed to generate method"""
         # Setup mock
@@ -112,7 +112,7 @@ class TestAzureOpenAIModelGenerationKwargs:
         )
         assert output == "test response"
 
-    @patch("deepeval.models.llms.azure_model.AzureOpenAIModel.load_model")
+    @patch("bencheval.models.llms.azure_model.AzureOpenAIModel.load_model")
     def test_generate_without_generation_kwargs(self, mock_load_model):
         """Test that generate works without generation_kwargs"""
         # Setup mock
@@ -149,7 +149,7 @@ class TestAzureOpenAIModelGenerationKwargs:
         )
         assert output == "test response"
 
-    @patch("deepeval.models.llms.azure_model.AzureOpenAI")
+    @patch("bencheval.models.llms.azure_model.AzureOpenAI")
     def test_load_model_passes_kwargs_to_client(self, mock_azure_openai):
         """Test that client kwargs are passed, and SDK retries are disabled"""
         mock_client = Mock()
@@ -173,7 +173,7 @@ class TestAzureOpenAIModelGenerationKwargs:
         call_kwargs = mock_azure_openai.call_args[1]
 
         assert call_kwargs["timeout"] == 30
-        # deepeval disables SDK retries to avoid double retries (Tenacity handles them)
+        # bencheval disables SDK retries to avoid double retries (Tenacity handles them)
         assert call_kwargs["max_retries"] == 0
 
     def test_backwards_compatibility(self, settings):
@@ -227,7 +227,7 @@ def test_azure_openai_model_defers_auth_when_no_key_token_or_provider(
 ):
     """
     Keyless / Managed Identity scenarios may have key-based auth disabled.
-    DeepEval should NOT fail fast when api_key / azure_ad_token / provider are all unset.
+    BenchEval should NOT fail fast when api_key / azure_ad_token / provider are all unset.
     It should defer auth validation to the OpenAI SDK.
     """
     # Ensure Settings has the non-auth Azure config required for client construction
@@ -253,7 +253,7 @@ def test_azure_openai_model_defers_auth_when_no_key_token_or_provider(
         azure_mod, "AsyncAzureOpenAI", _RecordingClient, raising=True
     )
 
-    # This should NOT raise DeepEvalError anymore (it should defer to SDK)
+    # This should NOT raise BenchEvalError anymore (it should defer to SDK)
     model = AzureOpenAIModel()
 
     client = model.model
@@ -271,7 +271,7 @@ def test_azure_openai_model_raises_on_explicit_empty_api_key(
 ):
     """
     If the user explicitly provides api_key but it's empty/whitespace,
-    DeepEval should fail fast with a helpful error message.
+    BenchEval should fail fast with a helpful error message.
     """
     with settings.edit(persist=False):
         settings.AZURE_OPENAI_API_KEY = None
@@ -335,7 +335,7 @@ def test_azure_openai_model_raises_on_explicit_empty_ad_token(
 ):
     """
     If the user explicitly provides azure_ad_token but it's empty/whitespace,
-    DeepEval should fail fast with a helpful error message.
+    BenchEval should fail fast with a helpful error message.
     """
     with settings.edit(persist=False):
         settings.AZURE_OPENAI_API_KEY = None
@@ -425,7 +425,7 @@ def test_azure_openai_model_uses_explicit_key_over_settings_and_strips_secret(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -458,7 +458,7 @@ def test_azure_openai_model_defaults_from_settings(monkeypatch, settings):
     # No ctor args: everything should come from Settings
     model = AzureOpenAIModel()
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     kw = client.kwargs
 
@@ -587,7 +587,7 @@ def test_azure_openai_model_accepts_legacy_api_key_keyword_and_uses_it(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 

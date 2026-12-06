@@ -1,9 +1,9 @@
 import asyncio
 import pytest
 from openai import AsyncOpenAI
-from deepeval.tracing import trace
-from deepeval.prompt import Prompt
-from deepeval.tracing.trace_context import LlmSpanContext
+from bencheval.tracing import trace
+from bencheval.prompt import Prompt
+from bencheval.tracing.trace_context import LlmSpanContext
 from tests.test_integrations.utils import assert_trace_json, generate_trace_json
 import os
 

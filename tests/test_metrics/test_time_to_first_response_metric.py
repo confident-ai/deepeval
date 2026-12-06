@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import TimeToFirstResponseMetric
+from bencheval.metrics import TimeToFirstResponseMetric
 from tests.test_metrics.helpers import (
     CLEAN_GAPS,
     measure,

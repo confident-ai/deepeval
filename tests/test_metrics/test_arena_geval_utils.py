@@ -1,13 +1,13 @@
 import json
 
-from deepeval.metrics.arena_g_eval.utils import format_arena_test_case
-from deepeval.test_case import (
+from bencheval.metrics.arena_g_eval.utils import format_arena_test_case
+from bencheval.test_case import (
     ArenaTestCase,
     Contestant,
     LLMTestCase,
     SingleTurnParams,
 )
-from deepeval.test_case.llm_test_case import RetrievedContextData
+from bencheval.test_case.llm_test_case import RetrievedContextData
 
 
 def _arena_test_case(retrieval_context):

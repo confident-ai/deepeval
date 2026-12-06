@@ -5,7 +5,7 @@ sidebar_label: Environment Variables
 languages: [python, typescript]
 ---
 
-`deepeval` automatically loads environment variables from dotenv files in this order: `.env` → `.env.{APP_ENV}` → `.env.local` (highest precedence). Existing process environment variables are never overwritten—process env always wins.
+`bencheval` automatically loads environment variables from dotenv files in this order: `.env` → `.env.{APP_ENV}` → `.env.local` (highest precedence). Existing process environment variables are never overwritten—process env always wins.
 
 ## Boolean flags
 
@@ -13,7 +13,7 @@ Use `1` to enable a boolean environment variable and `0` to disable it. These tw
 
 Rules:
 - Values are matched case-insensitively, and any surrounding quotes or whitespace is ignored.
-- If a value is **unset** (or doesn't match a recognized token), `deepeval` falls back to the setting's default.
+- If a value is **unset** (or doesn't match a recognized token), `bencheval` falls back to the setting's default.
 
 Other spellings — `true`/`false`, `yes`/`no`, `y`/`n`, `t`/`f`, `on`/`off`, `enable`/`disable`, `enabled`/`disabled` — are also accepted, but prefer `1` and `0`.
 
@@ -35,7 +35,7 @@ An invalid value logs `Ignoring invalid value for <NAME>` and falls back to the 
 
 ## General Settings
 
-These are the core settings for controlling `deepeval`'s behavior, file paths, and run identifiers.
+These are the core settings for controlling `bencheval`'s behavior, file paths, and run identifiers.
 
 | Variable                     | Values                     | Effect                                                                                                                                                        |
 | ---------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,23 +44,23 @@ These are the core settings for controlling `deepeval`'s behavior, file paths, a
 | `CONFIDENT_BASE_URL`         | `string` / unset           | Base URL for the Confident AI API server (set only when using a custom or self-hosted endpoint). Takes precedence over `CONFIDENT_REGION`.                    |
 | `CONFIDENT_DISABLE_SSL`      | `1` / `0` / unset          | Disable TLS certificate verification for requests to the Confident AI API server. Only use with self-hosted endpoints that have self-signed certificates.     |
 | `CONFIDENT_OPEN_BROWSER`     | `1` / `0` / unset          | Open a browser automatically for Confident AI links and flows. Defaults to on; set `0` on CI and headless machines.                                           |
-| `DEEPEVAL_DISABLE_DOTENV`    | `1` / `0` / unset          | Disable dotenv autoload at import. Useful in CI to avoid loading local `.env*` files.                                                                         |
+| `BENCHEVAL_DISABLE_DOTENV`    | `1` / `0` / unset          | Disable dotenv autoload at import. Useful in CI to avoid loading local `.env*` files.                                                                         |
 | `ENV_DIR_PATH`               | `path` / unset             | Directory containing `.env` files (defaults to the current working directory).                                                                                |
 | `APP_ENV`                    | `string` / unset           | When set, loads `.env.{APP_ENV}` between `.env` and `.env.local`.                                                                                             |
-| `DEEPEVAL_DEFAULT_SAVE`      | `dotenv[:path]` / unset    | Default persistence target for <Term py="deepeval set-* --save" ts="npx deepeval set-* --save"/> when `--save` is omitted.                                     |
-| `DEEPEVAL_FILE_SYSTEM`       | `READ_ONLY` / unset        | Stop `deepeval` writing its own files: the keystore, dotenv persistence, the metric cache, the latest test run, and the results export.                       |
-| `DEEPEVAL_RESULTS_FOLDER`    | `path` / unset             | Export a timestamped JSON of the latest test run into this directory (created if needed).                                                                     |
-| `DEEPEVAL_LOCAL_STORE`       | `json` / `sqlite` / unset  | Backend for saving finished test runs locally. `json` (default) keeps the JSON exports; `sqlite` appends each run to a `deepeval.db` database instead. See [SQLite local store](#sqlite-local-store). |
-| `DEEPEVAL_MODE`              | `stable` / `experimental` / unset | Feature channel. `stable` (default) only runs finalised behaviour; `experimental` opts into the latest features, which may change or break between releases. Unrecognised values mean `stable`. See [DeepEval mode](#deepeval-mode). |
-| `DEEPEVAL_EVAL_MODE`         | `llm` / `hybrid` / `system_one` / unset | Who decides in LLM-as-a-judge metrics: the LLM end to end (`llm`, default), the LLM extracts and a System One model decides (`hybrid`), or a System One model runs the whole metric with no LLM at all (`system_one`). See [DeepEval eval mode](#deepeval-eval-mode). |
-| `DEEPEVAL_SQLITE_INCLUDE_ROW_JSON`   | `1` / `0` / unset          | SQLite store only. Also store the full JSON object on every test case, trace and span row (`payload_json`) so unpromoted fields can be queried per row. Off by default: roughly doubles the database size. See [here](/docs/evaluation-local-backend-storage#schema). |
-| `DEEPEVAL_VOICE_FOLDER`      | `path` / unset             | Directory that voice simulations write conversation audio into (created if needed). Defaults to `.deepeval-voice-simulations`.                                |
-| `DEEPEVAL_IDENTIFIER`        | `string` / unset           | Default identifier for runs (same idea as <Term py="deepeval test run -id ..." ts="npx deepeval test run -id ..."/>).                                          |
-| `IGNORE_DEEPEVAL_ERRORS`     | `1` / `0` / unset          | Continue a run when a metric errors, instead of failing the test case.                                                                                        |
-| `SKIP_DEEPEVAL_MISSING_PARAMS` | `1` / `0` / unset        | Skip a metric when the test case is missing a parameter it requires.                                                                                          |
-| `ENABLE_DEEPEVAL_CACHE`      | `1` / `0` / unset          | Reuse cached metric results for unchanged test cases and configurations.                                                                                      |
+| `BENCHEVAL_DEFAULT_SAVE`      | `dotenv[:path]` / unset    | Default persistence target for <Term py="bencheval set-* --save" ts="npx bencheval set-* --save"/> when `--save` is omitted.                                     |
+| `BENCHEVAL_FILE_SYSTEM`       | `READ_ONLY` / unset        | Stop `bencheval` writing its own files: the keystore, dotenv persistence, the metric cache, the latest test run, and the results export.                       |
+| `BENCHEVAL_RESULTS_FOLDER`    | `path` / unset             | Export a timestamped JSON of the latest test run into this directory (created if needed).                                                                     |
+| `BENCHEVAL_LOCAL_STORE`       | `json` / `sqlite` / unset  | Backend for saving finished test runs locally. `json` (default) keeps the JSON exports; `sqlite` appends each run to a `bencheval.db` database instead. See [SQLite local store](#sqlite-local-store). |
+| `BENCHEVAL_MODE`              | `stable` / `experimental` / unset | Feature channel. `stable` (default) only runs finalised behaviour; `experimental` opts into the latest features, which may change or break between releases. Unrecognised values mean `stable`. See [BenchEval mode](#bencheval-mode). |
+| `BENCHEVAL_EVAL_MODE`         | `llm` / `hybrid` / `system_one` / unset | Who decides in LLM-as-a-judge metrics: the LLM end to end (`llm`, default), the LLM extracts and a System One model decides (`hybrid`), or a System One model runs the whole metric with no LLM at all (`system_one`). See [BenchEval eval mode](#bencheval-eval-mode). |
+| `BENCHEVAL_SQLITE_INCLUDE_ROW_JSON`   | `1` / `0` / unset          | SQLite store only. Also store the full JSON object on every test case, trace and span row (`payload_json`) so unpromoted fields can be queried per row. Off by default: roughly doubles the database size. See [here](/docs/evaluation-local-backend-storage#schema). |
+| `BENCHEVAL_VOICE_FOLDER`      | `path` / unset             | Directory that voice simulations write conversation audio into (created if needed). Defaults to `.bencheval-voice-simulations`.                                |
+| `BENCHEVAL_IDENTIFIER`        | `string` / unset           | Default identifier for runs (same idea as <Term py="bencheval test run -id ..." ts="npx bencheval test run -id ..."/>).                                          |
+| `IGNORE_BENCHEVAL_ERRORS`     | `1` / `0` / unset          | Continue a run when a metric errors, instead of failing the test case.                                                                                        |
+| `SKIP_BENCHEVAL_MISSING_PARAMS` | `1` / `0` / unset        | Skip a metric when the test case is missing a parameter it requires.                                                                                          |
+| `ENABLE_BENCHEVAL_CACHE`      | `1` / `0` / unset          | Reuse cached metric results for unchanged test cases and configurations.                                                                                      |
 
-`DEEPEVAL_FILE_SYSTEM` also accepts `READ-ONLY`, `READONLY`, and `RO`. Any other value is rejected.
+`BENCHEVAL_FILE_SYSTEM` also accepts `READ-ONLY`, `READONLY`, and `RO`. Any other value is rejected.
 
 <Switch>
 
@@ -68,14 +68,14 @@ These are the core settings for controlling `deepeval`'s behavior, file paths, a
 
 | Variable                          | Values            | Effect                                                                                                                                                                          |
 | --------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_DISABLE_LEGACY_KEYFILE` | `1` / `0` / unset | Disable reading the legacy `.deepeval/.deepeval` JSON keystore into the environment.                                                                                            |
-| `DEEPEVAL_NO_INSPECT_PROMPT`      | `1` / `0` / unset | Disable the post-run prompt that offers to open the latest `evals_iterator()` run in [`deepeval inspect`](/docs/command-line-interface#inspect). Useful in CI or non-interactive scripts. |
+| `BENCHEVAL_DISABLE_LEGACY_KEYFILE` | `1` / `0` / unset | Disable reading the legacy `.bencheval/.bencheval` JSON keystore into the environment.                                                                                            |
+| `BENCHEVAL_NO_INSPECT_PROMPT`      | `1` / `0` / unset | Disable the post-run prompt that offers to open the latest `evals_iterator()` run in [`bencheval inspect`](/docs/command-line-interface#inspect). Useful in CI or non-interactive scripts. |
 
 </Case>
 
 <Case id="typescript">
 
-Under `DEEPEVAL_FILE_SYSTEM=READ_ONLY`, `deepeval` still creates a per-run temporary directory, because `npx deepeval test run` passes results between its workers through it.
+Under `BENCHEVAL_FILE_SYSTEM=READ_ONLY`, `bencheval` still creates a per-run temporary directory, because `npx bencheval test run` passes results between its workers through it.
 
 </Case>
 
@@ -83,61 +83,61 @@ Under `DEEPEVAL_FILE_SYSTEM=READ_ONLY`, `deepeval` still creates a per-run tempo
 
 #### SQLite local store
 
-By default every finished run is written as JSON. Set `DEEPEVAL_LOCAL_STORE=sqlite` (or run <Term py="deepeval set-local-store sqlite --save=dotenv" ts="npx deepeval set-local-store sqlite --save=dotenv"/>) to keep a queryable history of runs in a single SQLite database instead. A full comparison of the two backends, where each file lands, and how to export the database to other platforms is [here](/docs/evaluation-local-backend-storage).
+By default every finished run is written as JSON. Set `BENCHEVAL_LOCAL_STORE=sqlite` (or run <Term py="bencheval set-local-store sqlite --save=dotenv" ts="npx bencheval set-local-store sqlite --save=dotenv"/>) to keep a queryable history of runs in a single SQLite database instead. A full comparison of the two backends, where each file lands, and how to export the database to other platforms is [here](/docs/evaluation-local-backend-storage).
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-export DEEPEVAL_LOCAL_STORE=sqlite
-deepeval test run test_llm_app.py
-# Test run saved to .deepeval/deepeval.db (run id 3)
+export BENCHEVAL_LOCAL_STORE=sqlite
+bencheval test run test_llm_app.py
+# Test run saved to .bencheval/bencheval.db (run id 3)
 ```
 
-The database lives at `deepeval.db` inside `DEEPEVAL_RESULTS_FOLDER` (or `DisplayConfig(results_folder=...)`) when set, otherwise inside the `.deepeval` cache folder. No JSON files are written in this mode, and nothing is uploaded — it is purely local storage.
+The database lives at `bencheval.db` inside `BENCHEVAL_RESULTS_FOLDER` (or `DisplayConfig(results_folder=...)`) when set, otherwise inside the `.bencheval` cache folder. No JSON files are written in this mode, and nothing is uploaded — it is purely local storage.
 
 </Case>
 
 <Case id="typescript">
 
 ```bash
-export DEEPEVAL_LOCAL_STORE=sqlite
-npx deepeval test run llm_app.test.ts
-# ✅ Test run saved to: .deepeval/deepeval.db (run id 3)
+export BENCHEVAL_LOCAL_STORE=sqlite
+npx bencheval test run llm_app.test.ts
+# ✅ Test run saved to: .bencheval/bencheval.db (run id 3)
 ```
 
-The database lives at `deepeval.db` inside `DEEPEVAL_RESULTS_FOLDER` when set, otherwise inside the `.deepeval` cache folder. The timestamped `test_run_*.json` export is skipped in this mode; `.deepeval/.latest_test_run.json` is still written because `npx deepeval view` uploads from it.
+The database lives at `bencheval.db` inside `BENCHEVAL_RESULTS_FOLDER` when set, otherwise inside the `.bencheval` cache folder. The timestamped `test_run_*.json` export is skipped in this mode; `.bencheval/.latest_test_run.json` is still written because `npx bencheval view` uploads from it.
 
 :::caution[Node.js 24 or newer]
-The TypeScript store is built on the runtime's built-in `node:sqlite` module, which is only stable from Node 24. On an older Node, setting `DEEPEVAL_LOCAL_STORE=sqlite` is rejected with an error telling you the version you are on and to either upgrade or switch back to `json` — `deepeval` never silently falls back, so your results are not quietly written somewhere else.
+The TypeScript store is built on the runtime's built-in `node:sqlite` module, which is only stable from Node 24. On an older Node, setting `BENCHEVAL_LOCAL_STORE=sqlite` is rejected with an error telling you the version you are on and to either upgrade or switch back to `json` — `bencheval` never silently falls back, so your results are not quietly written somewhere else.
 :::
 
 </Case>
 
 </Switch>
 
-Each run is broken out into five tables — `test_runs`, `test_cases`, `traces`, `spans`, `metric_data` — so you can query across runs with plain SQL, while the `test_runs` row keeps the complete serialized run in `payload_json` (and, with `DEEPEVAL_SQLITE_INCLUDE_ROW_JSON=1`, so does every test case, trace and span row). The exact `CREATE TABLE` statements are listed [here](/docs/evaluation-local-backend-storage#schema); the schema is identical in both SDKs, so a Python and a TypeScript project can share one `deepeval.db`.
+Each run is broken out into five tables — `test_runs`, `test_cases`, `traces`, `spans`, `metric_data` — so you can query across runs with plain SQL, while the `test_runs` row keeps the complete serialized run in `payload_json` (and, with `BENCHEVAL_SQLITE_INCLUDE_ROW_JSON=1`, so does every test case, trace and span row). The exact `CREATE TABLE` statements are listed [here](/docs/evaluation-local-backend-storage#schema); the schema is identical in both SDKs, so a Python and a TypeScript project can share one `bencheval.db`.
 
 For example, to track a metric's average across every run:
 
 ```bash
-sqlite3 .deepeval/deepeval.db \
+sqlite3 .bencheval/bencheval.db \
   "SELECT r.id, r.identifier, m.name, round(avg(m.score), 3)
    FROM metric_data m JOIN test_runs r ON r.id = m.test_run_id
    GROUP BY r.id, m.name ORDER BY r.id"
 ```
 
-Stored runs can be listed and opened in the [<Term py="deepeval inspect" ts="npx deepeval inspect"/>](/docs/command-line-interface#inspect) TUI with the `--list` and `--run-id <id>` flags, or loaded back in code:
+Stored runs can be listed and opened in the [<Term py="bencheval inspect" ts="npx bencheval inspect"/>](/docs/command-line-interface#inspect) TUI with the `--list` and `--run-id <id>` flags, or loaded back in code:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.sqlite_store import list_test_runs, load_test_run, resolve_db_path
+from bencheval.sqlite_store import list_test_runs, load_test_run, resolve_db_path
 
-db = resolve_db_path()                 # honours DEEPEVAL_RESULTS_FOLDER
+db = resolve_db_path()                 # honours BENCHEVAL_RESULTS_FOLDER
 runs = list_test_runs(db, limit=10)    # newest first, summary columns only
 run_id, test_run = load_test_run(db)   # latest run as a `TestRun`
 ```
@@ -149,9 +149,9 @@ The store uses only Python's built-in `sqlite3` module, so there is nothing extr
 <Case id="typescript">
 
 ```typescript
-import { listTestRuns, loadTestRunPayload, resolveDbPath } from "deepeval/sqlite-store";
+import { listTestRuns, loadTestRunPayload, resolveDbPath } from "bencheval/sqlite-store";
 
-const db = resolveDbPath();                    // honours DEEPEVAL_RESULTS_FOLDER
+const db = resolveDbPath();                    // honours BENCHEVAL_RESULTS_FOLDER
 const runs = listTestRuns(db, 10);             // newest first, summary columns only
 const { runId, payload } = loadTestRunPayload(db); // latest run
 ```
@@ -162,25 +162,25 @@ The store uses only Node's built-in `node:sqlite` module, so there is no native 
 
 </Switch>
 
-Writes are single transactions with a 30-second busy timeout, and any storage failure (read-only filesystem, locked database) is reported as a warning rather than failing the evaluation. `DEEPEVAL_FILE_SYSTEM=READ_ONLY` disables it entirely, like every other local write.
+Writes are single transactions with a 30-second busy timeout, and any storage failure (read-only filesystem, locked database) is reported as a warning rather than failing the evaluation. `BENCHEVAL_FILE_SYSTEM=READ_ONLY` disables it entirely, like every other local write.
 
-#### DeepEval mode
+#### BenchEval mode
 
-`DEEPEVAL_MODE` picks the feature channel. Leave it unset (or set it to `stable`) to get only finalised behaviour. Set it to `experimental` (or run <Term py="deepeval set-mode experimental --save=dotenv" ts="npx deepeval set-mode experimental --save=dotenv"/>) to enrol in the newest deepeval features before they are finalised — anything gated on it may change or break between releases, so keep it off in CI unless you are deliberately testing those features.
+`BENCHEVAL_MODE` picks the feature channel. Leave it unset (or set it to `stable`) to get only finalised behaviour. Set it to `experimental` (or run <Term py="bencheval set-mode experimental --save=dotenv" ts="npx bencheval set-mode experimental --save=dotenv"/>) to enrol in the newest bencheval features before they are finalised — anything gated on it may change or break between releases, so keep it off in CI unless you are deliberately testing those features.
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-export DEEPEVAL_MODE=experimental
-deepeval test run test_llm_app.py
+export BENCHEVAL_MODE=experimental
+bencheval test run test_llm_app.py
 ```
 
 In code, gate on the channel with `is_experimental()`:
 
 ```python
-from deepeval.config.mode import is_experimental
+from bencheval.config.mode import is_experimental
 
 if is_experimental():
     ...
@@ -191,14 +191,14 @@ if is_experimental():
 <Case id="typescript">
 
 ```bash
-export DEEPEVAL_MODE=experimental
-npx deepeval test run llm_app.test.ts
+export BENCHEVAL_MODE=experimental
+npx bencheval test run llm_app.test.ts
 ```
 
 In code, gate on the channel with `isExperimental()`:
 
 ```typescript
-import { isExperimental } from "deepeval";
+import { isExperimental } from "bencheval";
 
 if (isExperimental()) {
   // ...
@@ -209,11 +209,11 @@ if (isExperimental()) {
 
 </Switch>
 
-The value is case-insensitive. Anything other than `stable` or `experimental` falls back to `stable` with a one-time warning on stderr, so a typo can never silently enrol you. <Term py="deepeval diagnose" ts="npx deepeval diagnose"/> shows the channel currently in effect and where it was set.
+The value is case-insensitive. Anything other than `stable` or `experimental` falls back to `stable` with a one-time warning on stderr, so a typo can never silently enrol you. <Term py="bencheval diagnose" ts="npx bencheval diagnose"/> shows the channel currently in effect and where it was set.
 
-#### DeepEval eval mode
+#### BenchEval eval mode
 
-`DEEPEVAL_EVAL_MODE` sets the [eval mode](/docs/evaluation-eval-modes), which picks who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>, and is how [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, takes part in an eval:
+`BENCHEVAL_EVAL_MODE` sets the [eval mode](/docs/evaluation-eval-modes), which picks who decides in `bencheval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>, and is how [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, takes part in an eval:
 
 - `llm` (the default): the LLM runs the whole metric.
 - `hybrid`: the LLM extracts and writes the reason; Jev answers the decision points. If a Jev call fails mid-run, the LLM makes that decision instead.
@@ -224,9 +224,9 @@ The value is case-insensitive. Anything other than `stable` or `experimental` fa
 <Case id="python">
 
 ```bash
-export DEEPEVAL_EVAL_MODE=system_one
+export BENCHEVAL_EVAL_MODE=system_one
 export TYPESAFE_API_KEY=<your-typesafe-api-key>
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
 </Case>
@@ -234,20 +234,20 @@ deepeval test run test_llm_app.py
 <Case id="typescript">
 
 ```bash
-export DEEPEVAL_EVAL_MODE=system_one
+export BENCHEVAL_EVAL_MODE=system_one
 export TYPESAFE_API_KEY=<your-typesafe-api-key>
-npx deepeval test run example.test.ts
+npx bencheval test run example.test.ts
 ```
 
 </Case>
 
 </Switch>
 
-Unset, it means `llm`, so existing setups behave as before; the `DEEPEVAL_MODE` feature channel has no effect on it. An <Term py="eval_mode" ts="evalMode"/> argument on a metric overrides it, and <Term py="deepeval set-eval-mode" ts="npx deepeval set-eval-mode"/> sets it for you. Unrecognised values mean unset. G-Eval metrics are LLM-as-a-judge by definition and ignore it.
+Unset, it means `llm`, so existing setups behave as before; the `BENCHEVAL_MODE` feature channel has no effect on it. An <Term py="eval_mode" ts="evalMode"/> argument on a metric overrides it, and <Term py="bencheval set-eval-mode" ts="npx bencheval set-eval-mode"/> sets it for you. Unrecognised values mean unset. G-Eval metrics are LLM-as-a-judge by definition and ignore it.
 
-#### DeepEval voice eval mode
+#### BenchEval voice eval mode
 
-`DEEPEVAL_VOICE_EVAL_MODE` sets how the voice metrics with an audio check decide:
+`BENCHEVAL_VOICE_EVAL_MODE` sets how the voice metrics with an audio check decide:
 
 | Value           | What happens                                                                                    |
 | --------------- | ----------------------------------------------------------------------------------------------- |
@@ -255,11 +255,11 @@ Unset, it means `llm`, so existing setups behave as before; the `DEEPEVAL_MODE` 
 | `hybrid`        | An audio decision model (Hume by default) double-checks each flagged event before it is scored. |
 
 ```bash
-export DEEPEVAL_VOICE_EVAL_MODE=hybrid
+export BENCHEVAL_VOICE_EVAL_MODE=hybrid
 export HUME_API_KEY=<your-hume-api-key>
 ```
 
-An `eval_mode` argument on a voice metric overrides it, and `deepeval set-voice-eval-mode` sets it for you. Unrecognised values mean unset. It is separate from `DEEPEVAL_EVAL_MODE`.
+An `eval_mode` argument on a voice metric overrides it, and `bencheval set-voice-eval-mode` sets it for you. Unrecognised values mean unset. It is separate from `BENCHEVAL_EVAL_MODE`.
 
 ## Tracing
 
@@ -267,19 +267,19 @@ An `eval_mode` argument on a voice metric overrides it, and `deepeval set-voice-
 
 | Variable              | Values            | Effect                                                                                                                                                                                                                       |
 | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_AUTO_TRACE` | `1` / `0` / unset | While `evals_iterator()` or `deepeval test run` runs, trace every installed library `deepeval` supports, such as the OpenAI SDK or LangChain, without `@observe` or an integration. Defaults to on. Set `0` to trace only your `@observe` code and the integrations you set up. |
+| `BENCHEVAL_AUTO_TRACE` | `1` / `0` / unset | While `evals_iterator()` or `bencheval test run` runs, trace every installed library `bencheval` supports, such as the OpenAI SDK or LangChain, without `@observe` or an integration. Defaults to on. Set `0` to trace only your `@observe` code and the integrations you set up. |
 
 </Only>
 
 | Variable                          | Values            | Effect                                                                                                                                                                                                                                            |
 | --------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_GLOBAL_TRACER_PROVIDER` | `1` / `0` / unset | Install `deepeval`'s tracer provider as the global OpenTelemetry provider when none is set, so your app's own OpenTelemetry spans and other instrumentation are traced too. Defaults to off, which leaves the global provider to your own OpenTelemetry setup, including one you configure after `deepeval` starts tracing. |
+| `BENCHEVAL_GLOBAL_TRACER_PROVIDER` | `1` / `0` / unset | Install `bencheval`'s tracer provider as the global OpenTelemetry provider when none is set, so your app's own OpenTelemetry spans and other instrumentation are traced too. Defaults to off, which leaves the global provider to your own OpenTelemetry setup, including one you configure after `bencheval` starts tracing. |
 
 <Switch>
 
 <Case id="python">
 
-By default, the Strands, AgentCore, Google ADK and OpenInference integrations, and `instrument_pydantic_ai()`, still use the global provider, because those frameworks create their spans there. When none is set, they install `deepeval`'s provider as the global one. When your app set its own first, they add `deepeval`'s span processors to it, so your exporters keep receiving those spans and `deepeval`'s own spans stay out of them. `DeepEvalInstrumentationSettings` traces its agent without the global provider.
+By default, the Strands, AgentCore, Google ADK and OpenInference integrations, and `instrument_pydantic_ai()`, still use the global provider, because those frameworks create their spans there. When none is set, they install `bencheval`'s provider as the global one. When your app set its own first, they add `bencheval`'s span processors to it, so your exporters keep receiving those spans and `bencheval`'s own spans stay out of them. `BenchEvalInstrumentationSettings` traces its agent without the global provider.
 
 Automatic tracing never uses the global provider. It doesn't record these frameworks' own spans unless you set up their integration.
 
@@ -287,7 +287,7 @@ Automatic tracing never uses the global provider. It doesn't record these framew
 
 <Case id="typescript">
 
-By default, `deepeval` also keeps tracing when your app registered its own provider first; with `1` it can't attach to that provider and turns tracing off. The OpenInference integration still installs `deepeval`'s provider as the global one when none is set, because OpenInference instrumentors create their spans there.
+By default, `bencheval` also keeps tracing when your app registered its own provider first; with `1` it can't attach to that provider and turns tracing off. The OpenInference integration still installs `bencheval`'s provider as the global one when none is set, because OpenInference instrumentors create their spans there.
 
 </Case>
 
@@ -297,11 +297,11 @@ By default, `deepeval` also keeps tracing when your app registered its own provi
 
 | Variable                          | Values                | Effect                                                                           |
 | --------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `DEEPEVAL_VERBOSE_MODE`           | `1` / `0` / unset     | Enable verbose logs for every metric.                                            |
-| `DEEPEVAL_LOG_STACK_TRACES`       | `1` / `0` / unset     | Include stack traces in logged errors.                                           |
-| `DEEPEVAL_RETRY_BEFORE_LOG_LEVEL` | log level / unset     | Level used to log before a retry attempt (defaults to `LOG_LEVEL`, else `INFO`). |
-| `DEEPEVAL_RETRY_AFTER_LOG_LEVEL`  | log level / unset     | Level used when retries are exhausted (defaults to `ERROR`).                     |
-| `DEEPEVAL_GRPC_LOGGING`           | `1` / `0` / unset     | Enable extra gRPC logging for the OTLP trace exporter.                           |
+| `BENCHEVAL_VERBOSE_MODE`           | `1` / `0` / unset     | Enable verbose logs for every metric.                                            |
+| `BENCHEVAL_LOG_STACK_TRACES`       | `1` / `0` / unset     | Include stack traces in logged errors.                                           |
+| `BENCHEVAL_RETRY_BEFORE_LOG_LEVEL` | log level / unset     | Level used to log before a retry attempt (defaults to `LOG_LEVEL`, else `INFO`). |
+| `BENCHEVAL_RETRY_AFTER_LOG_LEVEL`  | log level / unset     | Level used when retries are exhausted (defaults to `ERROR`).                     |
+| `BENCHEVAL_GRPC_LOGGING`           | `1` / `0` / unset     | Enable extra gRPC logging for the OTLP trace exporter.                           |
 
 ## Retries
 
@@ -313,18 +313,18 @@ These settings control retry and backoff for LLM provider calls.
 
 | Variable                        | Type           | Default | Notes                                                                                        |
 | ------------------------------- | -------------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_RETRY_MAX_ATTEMPTS`   | `int`          | `2`     | Total attempts, so the default is one retry.                                                 |
-| `DEEPEVAL_RETRY_INITIAL_SECONDS` | `float`       | `1.0`   | Initial backoff.                                                                             |
-| `DEEPEVAL_RETRY_EXP_BASE`       | `float`        | `2.0`   | Exponential base (≥ 1).                                                                      |
-| `DEEPEVAL_RETRY_JITTER`         | `float`        | `2.0`   | Random jitter added per retry, in seconds.                                                   |
-| `DEEPEVAL_RETRY_CAP_SECONDS`    | `float`        | `5.0`   | Max sleep between retries. `0` disables backoff sleeps entirely.                             |
-| `DEEPEVAL_SDK_RETRY_PROVIDERS`  | `list` / unset | unset   | Provider slugs whose retries are delegated to the provider SDK instead. Supports `["*"]`.    |
+| `BENCHEVAL_RETRY_MAX_ATTEMPTS`   | `int`          | `2`     | Total attempts, so the default is one retry.                                                 |
+| `BENCHEVAL_RETRY_INITIAL_SECONDS` | `float`       | `1.0`   | Initial backoff.                                                                             |
+| `BENCHEVAL_RETRY_EXP_BASE`       | `float`        | `2.0`   | Exponential base (≥ 1).                                                                      |
+| `BENCHEVAL_RETRY_JITTER`         | `float`        | `2.0`   | Random jitter added per retry, in seconds.                                                   |
+| `BENCHEVAL_RETRY_CAP_SECONDS`    | `float`        | `5.0`   | Max sleep between retries. `0` disables backoff sleeps entirely.                             |
+| `BENCHEVAL_SDK_RETRY_PROVIDERS`  | `list` / unset | unset   | Provider slugs whose retries are delegated to the provider SDK instead. Supports `["*"]`.    |
 
 </Case>
 
 <Case id="typescript">
 
-`deepeval` does not add its own retry layer around LLM calls. Retries are handled by each provider's SDK, so configure them on the client you pass in — the `openai` and `@anthropic-ai/sdk` clients default to two retries with their own backoff.
+`bencheval` does not add its own retry layer around LLM calls. Retries are handled by each provider's SDK, so configure them on the client you pass in — the `openai` and `@anthropic-ai/sdk` clients default to two retries with their own backoff.
 
 ```typescript
 import OpenAI from "openai";
@@ -346,16 +346,16 @@ These options let you tune timeout limits and concurrency for parallel execution
 
 | Variable                                        | Values             | Effect                                                                                      |
 | ----------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_DISABLE_TIMEOUTS`                     | `1` / `0` / unset  | Disable `deepeval` enforced timeouts (per-attempt, per-task, gather).                       |
-| `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE` | `float` / unset    | Per-attempt timeout override for provider calls (preferred override key).                   |
-| `DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`    | `float` / unset    | Outer timeout budget override for a metric/test-case (preferred override key).              |
-| `DEEPEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE`  | `float` / unset    | Override extra buffer time added to gather/drain after tasks complete.                      |
-| `DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING`        | `int`              | Max concurrent document processing tasks (default: 2).                                      |
-| `DEEPEVAL_TIMEOUT_THREAD_LIMIT`                 | `int`              | Max threads used by timeout machinery (default: 128).                                       |
-| `DEEPEVAL_TIMEOUT_SEMAPHORE_WARN_AFTER_SECONDS` | `float`            | Warn if acquiring timeout semaphore takes too long (default: 5.0).                          |
-| `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS`          | `float` (computed) | Read-only computed value. To override, set `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE`. |
-| `DEEPEVAL_PER_TASK_TIMEOUT_SECONDS`             | `float` (computed) | Read-only computed value. To override, set `DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`.    |
-| `DEEPEVAL_TASK_GATHER_BUFFER_SECONDS`           | `float` (computed) | Read-only computed value. To override, set `DEEPEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE`.  |
+| `BENCHEVAL_DISABLE_TIMEOUTS`                     | `1` / `0` / unset  | Disable `bencheval` enforced timeouts (per-attempt, per-task, gather).                       |
+| `BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE` | `float` / unset    | Per-attempt timeout override for provider calls (preferred override key).                   |
+| `BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`    | `float` / unset    | Outer timeout budget override for a metric/test-case (preferred override key).              |
+| `BENCHEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE`  | `float` / unset    | Override extra buffer time added to gather/drain after tasks complete.                      |
+| `BENCHEVAL_MAX_CONCURRENT_DOC_PROCESSING`        | `int`              | Max concurrent document processing tasks (default: 2).                                      |
+| `BENCHEVAL_TIMEOUT_THREAD_LIMIT`                 | `int`              | Max threads used by timeout machinery (default: 128).                                       |
+| `BENCHEVAL_TIMEOUT_SEMAPHORE_WARN_AFTER_SECONDS` | `float`            | Warn if acquiring timeout semaphore takes too long (default: 5.0).                          |
+| `BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS`          | `float` (computed) | Read-only computed value. To override, set `BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE`. |
+| `BENCHEVAL_PER_TASK_TIMEOUT_SECONDS`             | `float` (computed) | Read-only computed value. To override, set `BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`.    |
+| `BENCHEVAL_TASK_GATHER_BUFFER_SECONDS`           | `float` (computed) | Read-only computed value. To override, set `BENCHEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE`.  |
 
 ## Display / Truncation
 
@@ -363,12 +363,12 @@ These settings control text truncation in logs and displays.
 
 | Variable                          | Values        | Effect                                                                                                     |
 | --------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `DEEPEVAL_MAXLEN_TINY`            | `int`         | Max length used for "tiny" shorteners (default: 40).                                                       |
-| `DEEPEVAL_MAXLEN_SHORT`           | `int`         | Max length used for "short" shorteners (default: 60).                                                      |
-| `DEEPEVAL_MAXLEN_MEDIUM`          | `int`         | Max length used for "medium" shorteners (default: 120).                                                    |
-| `DEEPEVAL_MAXLEN_LONG`            | `int`         | Max length used for "long" shorteners (default: 240).                                                      |
-| `DEEPEVAL_SHORTEN_DEFAULT_MAXLEN` | `int` / unset | Overrides the default max length used by `shorten(...)` (falls back to `DEEPEVAL_MAXLEN_LONG` when unset). |
-| `DEEPEVAL_SHORTEN_SUFFIX`         | `string`      | Suffix used by `shorten(...)` (default: `...`).                                                            |
+| `BENCHEVAL_MAXLEN_TINY`            | `int`         | Max length used for "tiny" shorteners (default: 40).                                                       |
+| `BENCHEVAL_MAXLEN_SHORT`           | `int`         | Max length used for "short" shorteners (default: 60).                                                      |
+| `BENCHEVAL_MAXLEN_MEDIUM`          | `int`         | Max length used for "medium" shorteners (default: 120).                                                    |
+| `BENCHEVAL_MAXLEN_LONG`            | `int`         | Max length used for "long" shorteners (default: 240).                                                      |
+| `BENCHEVAL_SHORTEN_DEFAULT_MAXLEN` | `int` / unset | Overrides the default max length used by `shorten(...)` (falls back to `BENCHEVAL_MAXLEN_LONG` when unset). |
+| `BENCHEVAL_SHORTEN_SUFFIX`         | `string`      | Suffix used by `shorten(...)` (default: `...`).                                                            |
 
 </Only>
 
@@ -376,16 +376,16 @@ These settings control text truncation in logs and displays.
 
 | Variable                     | Values            | Effect                                                                                       |
 | ---------------------------- | ----------------- | ---------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_TELEMETRY_OPT_OUT` | `1` / `0` / unset | Opt out of anonymous telemetry. Unset means telemetry is enabled.                            |
-| `DEEPEVAL_HOME`              | `path` / unset    | Directory holding `deepeval`'s local state, including the anonymous telemetry id (default: `~/.deepeval`). |
-| `CONFIDENT_TRACE_INTERNAL`   | `1` / `0` / unset | Also trace `deepeval`'s own metric and model methods inside your `@observe` spans. Useful when debugging `deepeval` itself, noisy otherwise. |
+| `BENCHEVAL_TELEMETRY_OPT_OUT` | `1` / `0` / unset | Opt out of anonymous telemetry. Unset means telemetry is enabled.                            |
+| `BENCHEVAL_HOME`              | `path` / unset    | Directory holding `bencheval`'s local state, including the anonymous telemetry id (default: `~/.bencheval`). |
+| `CONFIDENT_TRACE_INTERNAL`   | `1` / `0` / unset | Also trace `bencheval`'s own metric and model methods inside your `@observe` spans. Useful when debugging `bencheval` itself, noisy otherwise. |
 
 <Only id="python">
 
 | Variable                         | Values            | Effect                                     |
 | -------------------------------- | ----------------- | -------------------------------------------- |
-| `DEEPEVAL_DEBUG_ASYNC`           | `1` / `0` / unset | Enable asyncio debug mode.                 |
-| `DEEPEVAL_UPDATE_WARNING_OPT_IN` | `1` / `0` / unset | Opt in to warnings about outdated versions. |
+| `BENCHEVAL_DEBUG_ASYNC`           | `1` / `0` / unset | Enable asyncio debug mode.                 |
+| `BENCHEVAL_UPDATE_WARNING_OPT_IN` | `1` / `0` / unset | Opt in to warnings about outdated versions. |
 
 </Only>
 
@@ -402,7 +402,7 @@ For example, running:
 <Case id="python">
 
 ```bash
-deepeval set-openai --model=gpt-4o
+bencheval set-openai --model=gpt-4o
 ```
 
 </Case>
@@ -410,7 +410,7 @@ deepeval set-openai --model=gpt-4o
 <Case id="typescript">
 
 ```bash
-npx deepeval set-openai --model=gpt-4o
+npx bencheval set-openai --model=gpt-4o
 ```
 
 </Case>
@@ -421,26 +421,26 @@ automatically sets `OPENAI_API_KEY`, `OPENAI_MODEL_NAME`, and `USE_OPENAI_MODEL=
 
 :::
 
-Explicit constructor arguments (e.g. <Term py="OpenAIModel(api_key=...)" ts="new OpenAIModel({ apiKey: ... })"/>) always take precedence over environment variables. Token costs resolve in the same order: the constructor argument first, then the provider's `*_COST_PER_*_TOKEN` variable, then `deepeval`'s built-in price for that model.
+Explicit constructor arguments (e.g. <Term py="OpenAIModel(api_key=...)" ts="new OpenAIModel({ apiKey: ... })"/>) always take precedence over environment variables. Token costs resolve in the same order: the constructor argument first, then the provider's `*_COST_PER_*_TOKEN` variable, then `bencheval`'s built-in price for that model.
 
 You can also set `TEMPERATURE` to provide a default temperature for all model instances.
 
 | Variable                  | Values            | Effect                                                                                                                                                          |
 | ------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DEEPEVAL_MODEL_THINKING` | `1` / `0` / unset | Let models that expose a thinking parameter think before answering. Thinking is **disabled by default**, so a judge spends its whole token budget on the verdict. |
+| `BENCHEVAL_MODEL_THINKING` | `1` / `0` / unset | Let models that expose a thinking parameter think before answering. Thinking is **disabled by default**, so a judge spends its whole token budget on the verdict. |
 
-Thinking is off unless you set `DEEPEVAL_MODEL_THINKING=1`, and models without a thinking parameter ignore it. Enabling it raises the default output budget to make room for the reasoning, since providers count thinking tokens against the same <Term py="max_tokens" ts="maxTokens"/> ceiling as the response — an explicit value still wins, and one too small to hold both raises an error rather than returning a truncated verdict.
+Thinking is off unless you set `BENCHEVAL_MODEL_THINKING=1`, and models without a thinking parameter ignore it. Enabling it raises the default output budget to make room for the reasoning, since providers count thinking tokens against the same <Term py="max_tokens" ts="maxTokens"/> ceiling as the response — an explicit value still wins, and one too small to hold both raises an error rather than returning a truncated verdict.
 
-Models that always think, such as `claude-fable-5`, cannot be switched off and reason either way. Claude Opus 4.7 and later reject a fixed thinking budget, so for them `deepeval` turns on adaptive thinking instead and lets the model decide how much to reason.
+Models that always think, such as `claude-fable-5`, cannot be switched off and reason either way. Claude Opus 4.7 and later reject a fixed thinking budget, so for them `bencheval` turns on adaptive thinking instead and lets the model decide how much to reason.
 
 ### Variable Options
 
-When set to `1`, `USE_{PROVIDER}_MODEL` (e.g. `USE_OPENAI_MODEL`) tells `deepeval` which provider to use for LLM-as-a-judge metrics when no model is explicitly passed.
+When set to `1`, `USE_{PROVIDER}_MODEL` (e.g. `USE_OPENAI_MODEL`) tells `bencheval` which provider to use for LLM-as-a-judge metrics when no model is explicitly passed.
 
 Each provider also has its own set of variables for API keys, model names, and other provider-specific options. Expand the sections below to see the full list for each provider.
 
 :::caution
-**Remember**, please do not play around with these variables manually, it should solely be for debugging purposes. Instead, use the CLI as `deepeval` takes care of managing these variables for you.
+**Remember**, please do not play around with these variables manually, it should solely be for debugging purposes. Instead, use the CLI as `bencheval` takes care of managing these variables for you.
 :::
 
 <details>
@@ -656,7 +656,7 @@ Azure reuses `OPENAI_COST_PER_INPUT_TOKEN` and `OPENAI_COST_PER_OUTPUT_TOKEN` fo
 <details>
 <summary>Speech models (TTS/STT)</summary>
 
-Text-to-speech and speech-to-text are two independent families used by [voice simulation](/docs/multi-turn-conversation-simulation). One `USE_*_TTS` flag and one `USE_*_STT` flag can be on at the same time, and each family falls back to OpenAI when no flag is set. Set them with [`deepeval set-tts`](/docs/command-line-interface#model-provider-configs) and `deepeval set-stt`.
+Text-to-speech and speech-to-text are two independent families used by [voice simulation](/docs/multi-turn-conversation-simulation). One `USE_*_TTS` flag and one `USE_*_STT` flag can be on at the same time, and each family falls back to OpenAI when no flag is set. Set them with [`bencheval set-tts`](/docs/command-line-interface#model-provider-configs) and `bencheval set-stt`.
 
 | Variable               | Values            | Effect                                                                                     |
 | ---------------------- | ----------------- | -------------------------------------------------------------------------------------------- |
@@ -664,13 +664,13 @@ Text-to-speech and speech-to-text are two independent families used by [voice si
 | `USE_ELEVENLABS_TTS`   | `1` / `0` / unset | Prefer ElevenLabs for text-to-speech.                                                      |
 | `USE_CARTESIA_TTS`     | `1` / `0` / unset | Prefer Cartesia for text-to-speech.                                                        |
 | `USE_DEEPGRAM_TTS`     | `1` / `0` / unset | Prefer Deepgram for text-to-speech.                                                        |
-| `DEEPEVAL_TTS_MODEL`   | `string` / unset  | Model name for the selected TTS provider (defaults to that provider's own default model).  |
+| `BENCHEVAL_TTS_MODEL`   | `string` / unset  | Model name for the selected TTS provider (defaults to that provider's own default model).  |
 | `USE_OPENAI_STT`       | `1` / `0` / unset | Prefer OpenAI for speech-to-text.                                                          |
 | `USE_ELEVENLABS_STT`   | `1` / `0` / unset | Prefer ElevenLabs for speech-to-text.                                                      |
 | `USE_CARTESIA_STT`     | `1` / `0` / unset | Prefer Cartesia for speech-to-text.                                                        |
 | `USE_DEEPGRAM_STT`     | `1` / `0` / unset | Prefer Deepgram for speech-to-text.                                                        |
 | `USE_ASSEMBLYAI_STT`   | `1` / `0` / unset | Prefer AssemblyAI for speech-to-text.                                                      |
-| `DEEPEVAL_STT_MODEL`   | `string` / unset  | Model name for the selected STT provider (defaults to that provider's own default model).  |
+| `BENCHEVAL_STT_MODEL`   | `string` / unset  | Model name for the selected STT provider (defaults to that provider's own default model).  |
 | `ELEVENLABS_API_KEY`   | `string` / unset  | ElevenLabs API key.                                                                        |
 | `CARTESIA_API_KEY`     | `string` / unset  | Cartesia API key.                                                                          |
 | `DEEPGRAM_API_KEY`     | `string` / unset  | Deepgram API key.                                                                          |

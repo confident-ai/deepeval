@@ -1,5 +1,5 @@
 import re
-from deepeval.tracing import observe, trace_manager
+from bencheval.tracing import observe, trace_manager
 
 
 def masking_function(data):

@@ -1,5 +1,5 @@
 import json
-from deepeval.red_team.guardrails.guards import PrivacyGuard
+from bencheval.red_team.guardrails.guards import PrivacyGuard
 
 
 class TestPrivacyGuard:

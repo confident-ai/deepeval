@@ -4,31 +4,31 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     TurnContextualPrecisionMetric,
     TurnContextualRecallMetric,
     TurnContextualRelevancyMetric,
     TurnFaithfulnessMetric,
 )
-from deepeval.metrics.turn_contextual_precision.schema import (
+from bencheval.metrics.turn_contextual_precision.schema import (
     InteractionContextualPrecisionScore,
 )
-from deepeval.metrics.turn_contextual_recall.schema import (
+from bencheval.metrics.turn_contextual_recall.schema import (
     InteractionContextualRecallScore,
 )
-from deepeval.metrics.turn_contextual_relevancy.schema import (
+from bencheval.metrics.turn_contextual_relevancy.schema import (
     InteractionContextualRelevancyScore,
 )
-from deepeval.metrics.turn_faithfulness.schema import (
+from bencheval.metrics.turn_faithfulness.schema import (
     InteractionFaithfulnessScore,
 )
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, Turn
 from tests.test_core.stubs import DummyModel
 
 METRIC_SPECS = [
     (
         TurnContextualPrecisionMetric,
-        "deepeval.metrics.turn_contextual_precision.turn_contextual_precision.initialize_model",
+        "bencheval.metrics.turn_contextual_precision.turn_contextual_precision.initialize_model",
         InteractionContextualPrecisionScore,
         "_get_contextual_precision_scores",
         "_a_get_contextual_precision_scores",
@@ -36,7 +36,7 @@ METRIC_SPECS = [
     ),
     (
         TurnContextualRecallMetric,
-        "deepeval.metrics.turn_contextual_recall.turn_contextual_recall.initialize_model",
+        "bencheval.metrics.turn_contextual_recall.turn_contextual_recall.initialize_model",
         InteractionContextualRecallScore,
         "_get_contextual_recall_scores",
         "_a_get_contextual_recall_scores",
@@ -44,7 +44,7 @@ METRIC_SPECS = [
     ),
     (
         TurnContextualRelevancyMetric,
-        "deepeval.metrics.turn_contextual_relevancy.turn_contextual_relevancy.initialize_model",
+        "bencheval.metrics.turn_contextual_relevancy.turn_contextual_relevancy.initialize_model",
         InteractionContextualRelevancyScore,
         "_get_contextual_relevancy_scores",
         "_a_get_contextual_relevancy_scores",
@@ -52,7 +52,7 @@ METRIC_SPECS = [
     ),
     (
         TurnFaithfulnessMetric,
-        "deepeval.metrics.turn_faithfulness.turn_faithfulness.initialize_model",
+        "bencheval.metrics.turn_faithfulness.turn_faithfulness.initialize_model",
         InteractionFaithfulnessScore,
         "_get_faithfulness_scores",
         "_a_get_faithfulness_scores",

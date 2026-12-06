@@ -33,7 +33,7 @@ To learn more about leveraging Weaviate as your retrieval engine, [visit this pa
   </div>
 </div>
 
-Youn can easily evaluate your **Weaviate** retriever with DeepEval to find the best hyperparameters for your Weaviate engine. This parameters include `with_limit` (top-K) and `vectorizer` (embedding model), among many others.
+Youn can easily evaluate your **Weaviate** retriever with BenchEval to find the best hyperparameters for your Weaviate engine. This parameters include `with_limit` (top-K) and `vectorizer` (embedding model), among many others.
 
 :::info
 You can quickly get started with Weaviate by running the following command in your CLI:
@@ -114,7 +114,7 @@ with client.batch as batch:
 Once the Weaviate retriever is set up, we can begin evaluating its effectiveness in returning relevant contexts. This involves:
 
 - **Constructing a Test Case**: to do so, define an `input` query that represents a typical search scenario and prepare the expected output. Then generate the `actual_output` for the given input and extract the retrieved context during generation.
-- **Evaluating the Test Case**: simply run deepeval's `evaluate` function on your populated test case and selection of retriever metrics.
+- **Evaluating the Test Case**: simply run bencheval's `evaluate` function on your populated test case and selection of retriever metrics.
 
 ### Preparing your Test Case
 
@@ -157,7 +157,7 @@ print(actual_output)
 With both the `actual_output` and `retrieval_context` generated, we now have all the necessary parameters to construct our test case:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input=input,
@@ -178,12 +178,12 @@ Weaviate is a cloud-native vector database that enables fast semantic search usi
 To evaluate an `LLMTestCase`, define the relevant retrieval metrics and pass them into the `evaluate` function along with the test case.
 
 ```python
-from deepeval.metrics import (
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualPrecisionMetric,
     ContextualRelevancyMetric,
 )
-from deepeval import evaluate
+from bencheval import evaluate
 
 ...
 

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     AgentProfile,
     ClassificationReview,
     Classifier,
@@ -11,7 +11,7 @@ from deepeval.classifiers import (
     RefusalClassifier,
     ReviewConfig,
 )
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 from tests.test_classifiers.fakes import ReplyModel
 
 

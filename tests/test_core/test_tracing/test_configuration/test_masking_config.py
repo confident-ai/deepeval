@@ -1,7 +1,7 @@
 import re
 import pytest
-from deepeval.tracing import observe
-from deepeval.tracing.tracing import TraceManager
+from bencheval.tracing import observe
+from bencheval.tracing.tracing import TraceManager
 
 
 def simple_mask(data):
@@ -149,7 +149,7 @@ class TestMaskingWithTraces:
 
     def test_mask_applied_to_input(self, monkeypatch):
         """Test that mask is applied to function input in traces."""
-        from deepeval.tracing.tracing import trace_manager
+        from bencheval.tracing.tracing import trace_manager
 
         monkeypatch.delenv("CONFIDENT_TRACE_ENVIRONMENT", raising=False)
         original_mask = trace_manager.custom_mask_fn
@@ -170,7 +170,7 @@ class TestMaskingWithTraces:
 
     def test_mask_applied_to_output(self, monkeypatch):
         """Test that mask is applied to function output in traces."""
-        from deepeval.tracing.tracing import trace_manager
+        from bencheval.tracing.tracing import trace_manager
 
         monkeypatch.delenv("CONFIDENT_TRACE_ENVIRONMENT", raising=False)
         original_mask = trace_manager.custom_mask_fn

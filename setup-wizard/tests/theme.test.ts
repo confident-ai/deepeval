@@ -12,7 +12,7 @@ import {
 const ansiPattern = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, "g");
 
 describe("welcome banner", () => {
-  it("draws DeepEval's big_money-ne wordmark when it fits", () => {
+  it("draws BenchEval's big_money-ne wordmark when it fits", () => {
     const rows = banner(120).split("\n");
     expect(rows[0]).toContain("the evals cloud platform");
     expect(rows).toContain(
@@ -21,17 +21,17 @@ describe("welcome banner", () => {
     expect(banner(120)).toContain("sign in → project");
   });
 
-  it("draws DeepEval's own wordmark when Confident AI is declined", () => {
+  it("draws BenchEval's own wordmark when Confident AI is declined", () => {
     const local = banner(120, false);
     expect(local).toContain("Welcome to");
-    expect(local).toContain("DeepEval");
+    expect(local).toContain("BenchEval");
     expect(local.split("\n")).toContain(
       "|_______/  \\_______/ \\_______/| $$____/ |________/ \\_/    \\_______/|__/",
     );
     expect(local).toContain("judge model → method → run");
     expect(local).not.toContain("the evals cloud platform");
     expect(local).not.toContain("Confident");
-    expect(banner(70, false)).toContain("DEEPEVAL");
+    expect(banner(70, false)).toContain("BENCHEVAL");
   });
 
   it("keeps the money type at narrower widths instead of another font", () => {

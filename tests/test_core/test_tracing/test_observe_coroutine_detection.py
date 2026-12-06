@@ -3,7 +3,7 @@ import warnings
 
 import pytest
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 asgiref_sync = pytest.importorskip("asgiref.sync")
 

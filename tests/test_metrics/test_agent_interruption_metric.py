@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import AgentInterruptionMetric
-from deepeval.test_case import Turn
+from bencheval.metrics import AgentInterruptionMetric
+from bencheval.test_case import Turn
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     agent_backs_off_call,

@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics.voice.utils.call_activity import (
+from bencheval.metrics.voice.utils.call_activity import (
     Span,
     agent_starts,
     call_activity,
@@ -11,8 +11,8 @@ from deepeval.metrics.voice.utils.call_activity import (
     silence_after_line,
     turn_activity,
 )
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
-from deepeval.voice.connectors import audio_utils
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.voice.connectors import audio_utils
 from tests.test_metrics.helpers import (
     recording,
     RATE,

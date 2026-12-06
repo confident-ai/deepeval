@@ -42,9 +42,9 @@ The `ToolCorrectnessMetric()` can be used for [end-to-end](/docs/evaluation-end-
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, ToolCall
-from deepeval.metrics import ToolCorrectnessMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, ToolCall
+from bencheval.metrics import ToolCorrectnessMetric
+from bencheval import evaluate
 
 test_case = LLMTestCase(
     input="What if these shoes don't fit?",
@@ -67,9 +67,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, ToolCall } from "deepeval/test-case";
-import { ToolCorrectnessMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, ToolCall } from "bencheval/test-case";
+import { ToolCorrectnessMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const testCase = new LLMTestCase({
   input: "What if these shoes don't fit?",
@@ -99,9 +99,9 @@ await evaluate([testCase], [metric]);
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import ToolCorrectnessMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import ToolCorrectnessMetric
+from bencheval import evaluate
 
 metric = ToolCorrectnessMetric(
     threshold=0.7,
@@ -127,9 +127,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, ToolCall, MLLMImage } from "deepeval/test-case";
-import { ToolCorrectnessMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, ToolCall, MLLMImage } from "bencheval/test-case";
+import { ToolCorrectnessMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const metric = new ToolCorrectnessMetric({
   threshold: 0.7,
@@ -182,7 +182,7 @@ There are **NINE** optional parameters when creating a `ToolCorrectnessMetric`:
 - [Optional] <Term py="should_consider_ordering" ts="shouldConsiderOrdering"/>: a boolean which when set to <Term py="True" ts="true"/>, will consider the ordering in which the tools were called in. For example, if `expected_tools=[ToolCall(name="WebSearch"), ToolCall(name="ToolQuery"), ToolCall(name="WebSearch")]` and `tools_called=[ToolCall(name="WebSearch"), ToolCall(name="WebSearch"),  ToolCall(name="ToolQuery")]`, the metric will consider the tool calling to be correct. Applies to the tool name matching that is always performed, and defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="should_exact_match" ts="shouldExactMatch"/>: a boolean which when set to <Term py="True" ts="true"/>, will required the <Term py="tools_called" ts="toolsCalled"/> and <Term py="expected_tools" ts="expectedTools"/> to be exactly the same. Applies to the tool name and type matching that is always performed, and additionally checks `ToolCallParams.INPUT_PARAMETERS` and `ToolCallParams.OUTPUT` when they are included in <Term py="evaluation_params" ts="evaluationParams"/>. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM or Jev scores the tool selection check (run only when `available_tools` is given). Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 :::info
@@ -198,8 +198,8 @@ You can also run the `ToolCorrectnessMetric` within nested components for [compo
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
 ...
 
 @observe(metrics=[metric])
@@ -225,8 +225,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
 // ...
 
 const innerComponent = observe({
@@ -292,7 +292,7 @@ You can change how the `ToolCorrectnessMetric` is calculated by setting the [eva
 ### LLM-as-a-judge
 
 :::note
-The `ToolCorrectnessMetric`, unlike all other `deepeval` metrics, uses both deterministic and non-deterministic evaluation to give a final score. It uses <Term py="tools_called" ts="toolsCalled"/>, <Term py="expected_tools" ts="expectedTools"/> and <Term py="available_tools" ts="availableTools"/> to find the final score.
+The `ToolCorrectnessMetric`, unlike all other `bencheval` metrics, uses both deterministic and non-deterministic evaluation to give a final score. It uses <Term py="tools_called" ts="toolsCalled"/>, <Term py="expected_tools" ts="expectedTools"/> and <Term py="available_tools" ts="availableTools"/> to find the final score.
 :::
 
 The **tool correctness metric** score is calculated using the following steps:
@@ -376,7 +376,7 @@ In every eval mode, the deterministic score in step 1 and the final reason never
       question: "Can I use Tool Correctness with LangChain, OpenAI, or another framework?",
       answer: (
         <>
-          Yes. <code>deepeval</code> auto-traces agents built with{" "}
+          Yes. <code>bencheval</code> auto-traces agents built with{" "}
           <a href="/integrations/frameworks/langchain">LangChain</a>,{" "}
           <a href="/integrations/frameworks/openai">OpenAI</a>, LlamaIndex,
           CrewAI, and more — see all{" "}

@@ -1,7 +1,7 @@
 import { BaseMetric, resolveThreshold } from "@/metrics/base-metrics";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
-import type { DeepEvalBaseSystemOneModel } from "@/models/system-one";
+import { BenchEvalBaseLLM } from "@/models";
+import type { BenchEvalBaseSystemOneModel } from "@/models/system-one";
 import type { EvalModeName } from "@/config/eval-mode";
 import {
   initializeMetricModels,
@@ -22,14 +22,14 @@ import {
 export interface DAGMetricOptions {
   name: string;
   dag: DeepAcyclicGraph;
-  model?: DeepEvalBaseLLM | string;
+  model?: BenchEvalBaseLLM | string;
   /**
    * The System One model (Jev) its judgement nodes ask under `hybrid` /
    * `system_one`. A DAG has no whole-metric form, so `system_one` runs it as
    * `hybrid`: task nodes still need the LLM.
    */
-  systemOneModel?: DeepEvalBaseSystemOneModel | string;
-  /** Who decides; defaults to `DEEPEVAL_EVAL_MODE`, then `llm`. */
+  systemOneModel?: BenchEvalBaseSystemOneModel | string;
+  /** Who decides; defaults to `BENCHEVAL_EVAL_MODE`, then `llm`. */
   evalMode?: EvalModeName;
   threshold?: number | null;
   flaky?: boolean;

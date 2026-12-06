@@ -27,8 +27,8 @@ By default, each task will be evaluated 200 times, as specified by `n`, the numb
 The code below evaluates a custom `GPT-4` model ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) and assesses its performance on HAS_CLOSE_ELEMENTS and SORT_NUMBERS tasks using 100 code generation samples.
 
 ```python
-from deepeval.benchmarks import HumanEval
-from deepeval.benchmarks.tasks import HumanEvalTask
+from bencheval.benchmarks import HumanEval
+from bencheval.benchmarks.tasks import HumanEvalTask
 
 # Define benchmark with specific tasks and number of code generations
 benchmark = HumanEval(
@@ -45,7 +45,7 @@ print(benchmark.overall_score)
 
 ```python
 # Define a custom GPT-4 model class
-class GPT4Model(DeepEvalBaseLLM):
+class GPT4Model(BenchEvalBaseLLM):
         ...
     def generate_samples(
         self, prompt: str, n: int, temperature: float
@@ -79,7 +79,7 @@ Using n helps ensure that the evaluation metric considers the full range of gene
 The HumanEvalTask enum classifies the diverse range of subject areas covered in the HumanEval benchmark.
 
 ```python
-from deepeval.benchmarks.tasks import HumanEvalTask
+from bencheval.benchmarks.tasks import HumanEvalTask
 
 human_eval_tasks = [HumanEvalTask.HAS_CLOSE_ELEMENTS]
 ```
@@ -313,7 +313,7 @@ Below is the comprehensive list of all available tasks:
       answer: (
         <>
           You must define a <code>generate_samples</code> method on your{" "}
-          <code>DeepEvalBaseLLM</code> subclass, then create a benchmark with{" "}
+          <code>BenchEvalBaseLLM</code> subclass, then create a benchmark with{" "}
           <code>HumanEval(tasks=[...], n=100)</code> and call{" "}
           <code>benchmark.evaluate(model=gpt_4, k=10)</code>. See the{" "}
           <a href="/docs/benchmarks-introduction#benchmarking-your-llm">

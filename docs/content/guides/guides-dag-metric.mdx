@@ -90,7 +90,7 @@ We will write a custom `DAGMetric` to determine whether an LLM application summa
 Here's the example `LLMTestCase` representing the transcript to be evaluated for formatting correctness:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input="""
@@ -140,8 +140,8 @@ Some might be skeptical if this complexity is necessary but in reality, you'll q
 You build a DAG **top-down**: first define your nodes, then wire the edges with `add_node` and `add_verdict`. This reads in the same order as the decision tree above — extract the headings, check they're all present, then check their order:
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics.dag import (
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics.dag import (
     DeepAcyclicGraph,
     TaskNode,
     BinaryJudgementNode,
@@ -198,7 +198,7 @@ To make creating a `DAGMetric` easier, you should aim to start by sketching out 
 Now that you have your DAG, all that's left to do is to simply supply it when creating a `DAGMetric`:
 
 ```python
-from deepeval.metrics import DAGMetric
+from bencheval.metrics import DAGMetric
 
 ...
 format_correctness = DAGMetric(name="Format Correctness", dag=dag)
@@ -213,13 +213,13 @@ The metric returns a normalized score between 0 and 1. See the [DAG metric refer
 Not every DAG needs a preprocessing step. This smaller example immediately checks for a policy violation, then grades the response quality only when it is safe to continue:
 
 ```python
-from deepeval.metrics import DAGMetric
-from deepeval.metrics.dag import (
+from bencheval.metrics import DAGMetric
+from bencheval.metrics.dag import (
     BinaryJudgementNode,
     NonBinaryJudgementNode,
     DeepAcyclicGraph,
 )
-from deepeval.test_case import SingleTurnParams
+from bencheval.test_case import SingleTurnParams
 
 policy_check = BinaryJudgementNode(
     criteria="Does the response promise a refund outside the stated policy?",
@@ -250,7 +250,7 @@ Everything so far scored a single `LLMTestCase`. A **multi-turn** DAG instead ev
 We will build a DAG that evaluates whether a _playful chatbot_ performs its role correctly: it should satisfy the user's requests while keeping a playful tone. Here's the conversation to evaluate:
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, Turn
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -279,8 +279,8 @@ Here's the decision tree we are going to build:
 When conversations get long, summarizing them can help focus the evaluation on key information. The `ConversationalTaskNode` allows us to perform tasks like this on our test cases.
 
 ```python
-from deepeval.metrics.conversational_dag import ConversationalTaskNode
-from deepeval.test_case import MultiTurnParams
+from bencheval.metrics.conversational_dag import ConversationalTaskNode
+from bencheval.test_case import MultiTurnParams
 
 task_node = ConversationalTaskNode(
     instructions="Summarize the conversation and explain assistant's behaviour overall.",
@@ -302,7 +302,7 @@ Starting with a task node is useful when your evaluation depends on extracting y
 Some decisions like the user satisfaction here may be a simple close-ended question that is either **yes** or **no**. We will use the `ConversationalBinaryJudgementNode` to make judgements that can be classified as a binary decision.
 
 ```python
-from deepeval.metrics.conversational_dag import ConversationalBinaryJudgementNode
+from bencheval.metrics.conversational_dag import ConversationalBinaryJudgementNode
 
 binary_node = ConversationalBinaryJudgementNode(
     criteria="Do the assistant's replies satisfy user's questions?",
@@ -320,7 +320,7 @@ Here the `score` for satisfaction is 10. When we connect the DAG, we'll replace 
 Decisions like behaviour analysis can be a multi-class classification. We will use the `ConversationalNonBinaryJudgementNode` to classify assistant's behaviour from a given list of options from our verdicts.
 
 ```python
-from deepeval.metrics.conversational_dag import ConversationalNonBinaryJudgementNode
+from bencheval.metrics.conversational_dag import ConversationalNonBinaryJudgementNode
 
 non_binary_node = ConversationalNonBinaryJudgementNode(
     criteria="How was the assistant's behaviour towards user?",
@@ -343,13 +343,13 @@ This is the final node in our DAG.
 We now connect the nodes **top-down**: define each node, then wire the edges with `add_node` and `add_verdict`. This reads in the same order as the evaluation flows — summarize, check satisfaction, then judge behaviour.
 
 ```python {17,19,20}
-from deepeval.metrics.dag import DeepAcyclicGraph
-from deepeval.metrics.conversational_dag import (
+from bencheval.metrics.dag import DeepAcyclicGraph
+from bencheval.metrics.conversational_dag import (
     ConversationalTaskNode,
     ConversationalBinaryJudgementNode,
     ConversationalNonBinaryJudgementNode,
 )
-from deepeval.test_case import MultiTurnParams
+from bencheval.test_case import MultiTurnParams
 
 task_node = ConversationalTaskNode(
     instructions="Summarize the conversation and explain assistant's behaviour overall.",
@@ -385,14 +385,14 @@ We can see that a satisfied user (`binary_node`'s `True` verdict) continues to `
 We can now pass this graph to `ConversationalDAGMetric` and run an evaluation:
 
 ```python title="main.py"
-from deepeval import evaluate
-from deepeval.metrics import ConversationalDAGMetric
+from bencheval import evaluate
+from bencheval.metrics import ConversationalDAGMetric
 
 playful_chatbot_metric = ConversationalDAGMetric(name="Playful Chatbot", dag=dag)
 
 evaluate([convo_test_case], [playful_chatbot_metric])
 ```
 
-What would you classify the above conversation as according to our DAG? Run your evals in [this colab notebook](https://github.com/confident-ai/deepeval/tree/main/examples/dag-examples/conversational_dag.ipynb) and compare your evaluation with the `ConversationalDAGMetric`'s result.
+What would you classify the above conversation as according to our DAG? Run your evals in [this colab notebook](https://github.com/confident-ai/bencheval/tree/main/examples/dag-examples/conversational_dag.ipynb) and compare your evaluation with the `ConversationalDAGMetric`'s result.
 
 See the [conversational DAG metric reference](/docs/metrics-conversational-dag) for configuration options and the full multi-turn node reference.

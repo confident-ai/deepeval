@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import PausesMetric
-from deepeval.metrics.voice.prosody.pauses.pauses import EVENT_QUESTIONS
+from bencheval.metrics import PausesMetric
+from bencheval.metrics.voice.prosody.pauses.pauses import EVENT_QUESTIONS
 from tests.test_metrics.helpers import (
     agent_speech,
     edit_reply,

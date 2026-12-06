@@ -1,17 +1,17 @@
 {
-  "name": "deepeval",
-  "displayName": "DeepEval",
+  "name": "bencheval",
+  "displayName": "BenchEval",
   "version": "1.0.0",
-  "description": "Skills for adding DeepEval evaluations, tracing, datasets, Confident AI reports, and iterative improvement loops to AI applications.",
+  "description": "Skills for adding BenchEval evaluations, tracing, datasets, Confident AI reports, and iterative improvement loops to AI applications.",
   "author": {
     "name": "Confident AI",
     "email": "open-source@confident-ai.com"
   },
-  "homepage": "https://deepeval.com",
-  "repository": "https://github.com/confident-ai/deepeval",
+  "homepage": "https://bencheval.com",
+  "repository": "https://github.com/confident-ai/bencheval",
   "license": "Apache-2.0",
   "keywords": [
-    "deepeval",
+    "bencheval",
     "llm",
     "evaluation",
     "tracing",

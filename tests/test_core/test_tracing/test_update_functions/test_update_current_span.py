@@ -1,5 +1,5 @@
-from deepeval.tracing import observe, update_current_span
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.tracing import observe, update_current_span
+from bencheval.test_case import LLMTestCase, ToolCall
 from tests.test_core.test_tracing.conftest import trace_test
 
 

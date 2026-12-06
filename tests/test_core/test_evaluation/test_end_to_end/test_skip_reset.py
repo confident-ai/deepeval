@@ -3,12 +3,12 @@
 import pytest
 from unittest.mock import patch
 
-from deepeval.evaluate import evaluate
-from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
-from deepeval.evaluate.types import EvaluationResult
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import BaseMetric
-from deepeval.test_run import global_test_run_manager
+from bencheval.evaluate import evaluate
+from bencheval.evaluate.configs import AsyncConfig, DisplayConfig
+from bencheval.evaluate.types import EvaluationResult
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import BaseMetric
+from bencheval.test_run import global_test_run_manager
 
 
 class _AlwaysPassMetric(BaseMetric):
@@ -254,10 +254,10 @@ class TestAccumulatedOrdersAreUnique:
         ), f"Orders must be unique, got {orders}"
 
     @patch(
-        "deepeval.evaluate.evaluate.get_is_running_deepeval", return_value=True
+        "bencheval.evaluate.evaluate.get_is_running_bencheval", return_value=True
     )
     def test_cli_mode_orders_unique_across_files(self, _mock):
-        """Simulates two test files run via 'deepeval test run'."""
+        """Simulates two test files run via 'bencheval test run'."""
         evaluate(
             test_cases=[
                 _make_case("file1_a"),
@@ -289,10 +289,10 @@ class TestAccumulatedOrdersAreUnique:
 
 
 class TestCLIModeAutoSkipsReset:
-    """When running under `deepeval test run`, evaluate() should auto-skip reset."""
+    """When running under `bencheval test run`, evaluate() should auto-skip reset."""
 
     @patch(
-        "deepeval.evaluate.evaluate.get_is_running_deepeval", return_value=True
+        "bencheval.evaluate.evaluate.get_is_running_bencheval", return_value=True
     )
     def test_cli_mode_accumulates_without_explicit_skip_reset(self, _mock):
         evaluate(
@@ -311,7 +311,7 @@ class TestCLIModeAutoSkipsReset:
         assert len(test_run.test_cases) == 2
 
     @patch(
-        "deepeval.evaluate.evaluate.get_is_running_deepeval", return_value=True
+        "bencheval.evaluate.evaluate.get_is_running_bencheval", return_value=True
     )
     def test_cli_mode_does_not_call_wrap_up(self, _mock):
         with patch.object(
@@ -326,7 +326,7 @@ class TestCLIModeAutoSkipsReset:
             mock_wrap_up.assert_not_called()
 
     @patch(
-        "deepeval.evaluate.evaluate.get_is_running_deepeval", return_value=True
+        "bencheval.evaluate.evaluate.get_is_running_bencheval", return_value=True
     )
     def test_cli_mode_returns_no_confident_link(self, _mock):
         result = evaluate(

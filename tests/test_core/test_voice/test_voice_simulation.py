@@ -14,19 +14,19 @@ from typing import List, Optional, Tuple
 
 import pytest
 
-from deepeval.dataset.golden import (
+from bencheval.dataset.golden import (
     ConversationalGolden,
     InterruptionBehavior,
     Persona,
 )
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.models.base_model import DeepEvalBaseSTT, DeepEvalBaseTTS
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Audio, Turn
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.types import ConnectorTurn
-from deepeval.voice.output import DEFAULT_VOICE_FOLDER, UNSET
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.models.base_model import BenchEvalBaseSTT, BenchEvalBaseTTS
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Audio, Turn
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.types import ConnectorTurn
+from bencheval.voice.output import DEFAULT_VOICE_FOLDER, UNSET
 
 _RATE = 24000
 _TTS_COST = 0.5
@@ -44,7 +44,7 @@ def _tone(seconds: float, *, sample_rate: int = _RATE) -> Audio:
     )
 
 
-class _StubTTS(DeepEvalBaseTTS):
+class _StubTTS(BenchEvalBaseTTS):
     """Speech as a fixed tone, priced per call so costs are countable."""
 
     sample_rate = _RATE
@@ -71,7 +71,7 @@ class _StubTTS(DeepEvalBaseTTS):
         return "stub-tts"
 
 
-class _StubSTT(DeepEvalBaseSTT):
+class _StubSTT(BenchEvalBaseSTT):
     def __init__(self, transcript: str = "transcribed agent reply"):
         self.transcript = transcript
         self.calls = 0
@@ -95,7 +95,7 @@ class _StubSTT(DeepEvalBaseSTT):
         return "stub-stt"
 
 
-class _StaticVoiceModel(DeepEvalBaseLLM):
+class _StaticVoiceModel(BenchEvalBaseLLM):
     """A simulator model that answers every schema the voice path asks for."""
 
     def __init__(self):
@@ -276,8 +276,8 @@ def test_conversation_audio_is_written_to_disk(tmp_path):
     runs = sorted(tmp_path.glob("simulation-*"))
     assert len(runs) == 1
     written = {path.name for path in runs[0].iterdir()}
-    assert "deepeval-conversation.wav" in written
-    assert any(name.startswith("deepeval-turn-1-") for name in written)
+    assert "bencheval-conversation.wav" in written
+    assert any(name.startswith("bencheval-turn-1-") for name in written)
 
 
 def test_audio_lands_in_the_default_folder_when_none_is_given(
@@ -290,7 +290,7 @@ def test_audio_lands_in_the_default_folder_when_none_is_given(
 
     runs = sorted((tmp_path / DEFAULT_VOICE_FOLDER).glob("simulation-*"))
     assert len(runs) == 1
-    assert (runs[0] / "deepeval-conversation.wav").is_file()
+    assert (runs[0] / "bencheval-conversation.wav").is_file()
 
 
 def test_muted_persona_still_alternates_turns():

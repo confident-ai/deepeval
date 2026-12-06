@@ -4,9 +4,9 @@ import os
 from itertools import chain
 from types import SimpleNamespace
 
-from deepeval.synthesizer.chunking.context_generator import ContextGenerator
-from deepeval.models.base_model import DeepEvalBaseLLM
-from deepeval.models.embedding_models.openai_embedding_model import (
+from bencheval.synthesizer.chunking.context_generator import ContextGenerator
+from bencheval.models.base_model import BenchEvalBaseLLM
+from bencheval.models.embedding_models.openai_embedding_model import (
     OpenAIEmbeddingModel,
 )
 
@@ -71,7 +71,7 @@ def _make_stub_embedder():
     return _Stub()
 
 
-class _StubLLM(DeepEvalBaseLLM):
+class _StubLLM(BenchEvalBaseLLM):
     """Minimal non-native LLM so ContextGenerator can be constructed without
     any provider API key (it is never actually called by these tests)."""
 
@@ -162,7 +162,7 @@ class _CapturingChromaMod:
 
 def _patch_langchain(monkeypatch):
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._langchain_ns",
+        "bencheval.synthesizer.chunking.doc_chunker._langchain_ns",
         SimpleNamespace(
             LCDocument=object,
             TokenTextSplitter=_FakeSplitter,
@@ -271,12 +271,12 @@ def test_many_docs_should_spawn_a_single_chroma_client(monkeypatch, tmp_path):
     # a capturing chroma
     cap_chroma = _CapturingChromaMod()
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         cap_chroma,
         raising=True,
     )
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._langchain_ns",
+        "bencheval.synthesizer.chunking.doc_chunker._langchain_ns",
         None,  # lazy load
         raising=False,
     )
@@ -285,7 +285,7 @@ def test_many_docs_should_spawn_a_single_chroma_client(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._langchain_ns",
+        "bencheval.synthesizer.chunking.doc_chunker._langchain_ns",
         SimpleNamespace(
             LCDocument=object,
             TokenTextSplitter=_FakeSplitter,
@@ -298,7 +298,7 @@ def test_many_docs_should_spawn_a_single_chroma_client(monkeypatch, tmp_path):
         raising=True,
     )
 
-    from deepeval.synthesizer.chunking.context_generator import ContextGenerator
+    from bencheval.synthesizer.chunking.context_generator import ContextGenerator
 
     gen = ContextGenerator(
         document_paths=doc_paths,
@@ -346,7 +346,7 @@ async def test_async_many_docs_uses_single_chroma_client(monkeypatch, tmp_path):
     cap_client = _CapturingClient(count_value=10)
     cap_chroma = _CapturingChromaMod(cap_client)
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         cap_chroma,
         raising=True,
     )
@@ -475,7 +475,7 @@ def test_sync_min_context_size_validation(monkeypatch, tmp_path, caplog):
     cap_client = _CapturingClient(count_value=2)
     cap_chroma = _CapturingChromaMod(cap_client)
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         cap_chroma,
         raising=True,
     )
@@ -534,7 +534,7 @@ async def test_async_per_doc_failure_is_logged_and_others_continue(
     cap_client = _CapturingClient(count_value=10)
     cap_chroma = _CapturingChromaMod(cap_client)
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         cap_chroma,
         raising=True,
     )
@@ -553,7 +553,7 @@ async def test_async_per_doc_failure_is_logged_and_others_continue(
             return client.create_collection(name)
 
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker.DocumentChunker.a_chunk_doc",
+        "bencheval.synthesizer.chunking.doc_chunker.DocumentChunker.a_chunk_doc",
         _boom,
         raising=True,
     )
@@ -604,7 +604,7 @@ def test_sync_deletes_one_collection_per_doc(monkeypatch, tmp_path):
     cap_client = _CapturingClient(count_value=10)
     cap_chroma = _CapturingChromaMod(cap_client)
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         cap_chroma,
         raising=True,
     )

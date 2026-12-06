@@ -1,11 +1,11 @@
 import pytest
-from deepeval.integrations.crewai import instrument_crewai
-from deepeval.integrations.crewai.handler import reset_crewai_instrumentation
-from deepeval.tracing.tracing import trace_manager
+from bencheval.integrations.crewai import instrument_crewai
+from bencheval.integrations.crewai.handler import reset_crewai_instrumentation
+from bencheval.tracing.tracing import trace_manager
 
 # Import the context variables to reset them
-from deepeval.tracing.context import current_trace_context, current_span_context
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.context import current_trace_context, current_span_context
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
 
 @pytest.fixture(scope="session", autouse=True)

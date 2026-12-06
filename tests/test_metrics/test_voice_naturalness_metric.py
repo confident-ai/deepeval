@@ -1,4 +1,4 @@
-from deepeval.metrics import VoiceNaturalnessMetric
+from bencheval.metrics import VoiceNaturalnessMetric
 from tests.test_metrics.helpers import (
     clean_turns,
     clipped,

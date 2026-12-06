@@ -36,7 +36,7 @@ export function registerTypeSafeCommands(program: Command): void {
     .option(
       "-k, --prompt-api-key",
       "Prompt for TYPESAFE_API_KEY (input hidden). Not suitable for CI. If " +
-        "--save (or DEEPEVAL_DEFAULT_SAVE) is used, the key is written to " +
+        "--save (or BENCHEVAL_DEFAULT_SAVE) is used, the key is written to " +
         "dotenv in plaintext.",
     )
     .option(
@@ -74,8 +74,8 @@ export function registerTypeSafeCommands(program: Command): void {
         quiet: options.quiet as boolean | undefined,
         successMessage:
           `🙌 TypeSafe AI \`${effectiveModel}\` is configured. Pick how it ` +
-          `judges with \`npx deepeval set-eval-mode ${EvalMode.HYBRID}\` or ` +
-          `\`npx deepeval set-eval-mode ${EvalMode.SYSTEM_ONE}\`.`,
+          `judges with \`npx bencheval set-eval-mode ${EvalMode.HYBRID}\` or ` +
+          `\`npx bencheval set-eval-mode ${EvalMode.SYSTEM_ONE}\`.`,
       });
     });
 
@@ -117,7 +117,7 @@ export function registerTypeSafeCommands(program: Command): void {
             `with ${EVAL_MODE_ENV_VAR}=${EvalMode.HYBRID} or ` +
             `${EVAL_MODE_ENV_VAR}=${EvalMode.SYSTEM_ONE} will now fail until ` +
             `TYPESAFE_API_KEY is set again or you switch back with ` +
-            `\`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+            `\`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
         );
       }
     });

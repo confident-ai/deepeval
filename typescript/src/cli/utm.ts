@@ -1,6 +1,6 @@
 // UTM tagging for browser-clickable Confident AI links, mirroring `with_utm` in
-// deepeval/cli/utils.py. No `ref_page`: a CLI invocation is not a page.
-// Programmatic hosts (api.*, deepeval.*, otel.*) are never tagged.
+// bencheval/cli/utils.py. No `ref_page`: a CLI invocation is not a page.
+// Programmatic hosts (api.*, bencheval.*, otel.*) are never tagged.
 
 import { parseBool } from "@/config/utils";
 
@@ -14,7 +14,7 @@ const TAGGED_HOSTS = new Set([
   "app.confident-ai.com",
 ]);
 
-const UTM_SOURCE = "deepeval";
+const UTM_SOURCE = "bencheval";
 
 export function withUtm(
   url: string,

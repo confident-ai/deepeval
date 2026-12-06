@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from deepeval.prompt import Prompt
+from bencheval.prompt import Prompt
 
 
 @pytest.mark.parametrize(
@@ -21,7 +21,7 @@ def test_polling_uses_the_registered_interval(
     async def run():
         prompt = Prompt(alias="example")
         with patch(
-            "deepeval.prompt.prompt.asyncio.sleep",
+            "bencheval.prompt.prompt.asyncio.sleep",
             new_callable=AsyncMock,
             side_effect=asyncio.CancelledError,
         ) as sleep:

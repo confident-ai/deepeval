@@ -2,9 +2,9 @@
 
 from typing import Any, Dict, List, Optional
 
-from deepeval.models.speech import SpeechHTTPError
-from deepeval.test_case import Audio
-from deepeval.voice.connectors import audio_utils
+from bencheval.models.speech import SpeechHTTPError
+from bencheval.test_case import Audio
+from bencheval.voice.connectors import audio_utils
 
 
 class FakeTransport:

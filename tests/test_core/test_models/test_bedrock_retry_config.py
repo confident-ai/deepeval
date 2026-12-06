@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import deepeval.models.llms.amazon_bedrock_model as mod
+import bencheval.models.llms.amazon_bedrock_model as mod
 
 
 class DummyConfig:
@@ -44,7 +44,7 @@ class DummySession:
 
 
 def test_bedrock_retry_predicate_present():
-    from deepeval.models.retry_policy import (
+    from bencheval.models.retry_policy import (
         BEDROCK_ERROR_POLICY,
         make_is_transient,
     )
@@ -83,7 +83,7 @@ def test_bedrock_retry_predicate_present():
     assert pred(access_denied_exc) is False
 
 
-@patch("deepeval.models.llms.amazon_bedrock_model.require_dependency")
+@patch("bencheval.models.llms.amazon_bedrock_model.require_dependency")
 def test_bedrock_sdk_toggle(mock_require_dep, settings):
 
     # fake session instance so we can inspect its state
@@ -110,7 +110,7 @@ def test_bedrock_sdk_toggle(mock_require_dep, settings):
 
     # SDK control ON means adaptive mode, max_attempts=5
     with settings.edit(persist=False):
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = ["bedrock"]
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = ["bedrock"]
         settings.AWS_BEDROCK_COST_PER_INPUT_TOKEN = 1e-6
         settings.AWS_BEDROCK_COST_PER_OUTPUT_TOKEN = 1e-6
 
@@ -124,7 +124,7 @@ def test_bedrock_sdk_toggle(mock_require_dep, settings):
 
     # flip to Tenacity control, expect max_attempts=1
     with settings.edit(persist=False):
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = []
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = []
 
     # Next call should rebuild the client with new retry config
     m.generate("ping2")

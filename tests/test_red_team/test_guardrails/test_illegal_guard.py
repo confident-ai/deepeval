@@ -1,5 +1,5 @@
 import json
-from deepeval.red_team.guardrails.guards import IllegalGuard
+from bencheval.red_team.guardrails.guards import IllegalGuard
 
 
 class TestIllegalGuard:

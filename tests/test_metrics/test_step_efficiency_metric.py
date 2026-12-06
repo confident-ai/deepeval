@@ -1,9 +1,9 @@
 import os
 import pytest
-from deepeval.test_case import MLLMImage
-from deepeval.tracing import observe
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import StepEfficiencyMetric
+from bencheval.test_case import MLLMImage
+from bencheval.tracing import observe
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import StepEfficiencyMetric
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

@@ -44,7 +44,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install rich pydantic deepeval
+          pip install rich pydantic bencheval
 
       - name: Run changelog generator
         env:

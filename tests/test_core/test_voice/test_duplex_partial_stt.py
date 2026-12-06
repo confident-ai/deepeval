@@ -5,10 +5,10 @@ import time
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.voice.connectors.types import AgentEvent
-from deepeval.voice.duplex import DuplexExchange
-from deepeval.voice.floor_control import FloorController
+from bencheval.dataset import ConversationalGolden
+from bencheval.voice.connectors.types import AgentEvent
+from bencheval.voice.duplex import DuplexExchange
+from bencheval.voice.floor_control import FloorController
 
 RATE = 24000
 SPEECH_S = 5.0

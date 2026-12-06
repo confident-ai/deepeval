@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.metrics.agent_judge import AgentJudge
-from deepeval.semantic_layer.evaluator import EvaluatorEvalMode, EvaluatorTarget
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.errors import BenchEvalError
+from bencheval.metrics.agent_judge import AgentJudge
+from bencheval.semantic_layer.evaluator import EvaluatorEvalMode, EvaluatorTarget
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
 from tests.test_metrics.system_one_fakes import (
     CannedLLM,
     FakeSystemOneModel,
@@ -19,9 +19,9 @@ from tests.test_metrics.system_one_fakes import (
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    for key in ("DEEPEVAL_MODE", "DEEPEVAL_EVAL_MODE", "TYPESAFE_API_KEY"):
+    for key in ("BENCHEVAL_MODE", "BENCHEVAL_EVAL_MODE", "TYPESAFE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("DEEPEVAL_DISABLE_LEGACY_KEYFILE", "1")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_LEGACY_KEYFILE", "1")
     yield
 
 
@@ -128,7 +128,7 @@ def test_evaluator_arguments_are_converted_from_json():
 
 def test_last_step_must_be_a_verdict():
     metric, model = judge([call("read_test_case")], max_steps=2)
-    with pytest.raises(DeepEvalError, match="no verdict within max_steps=2"):
+    with pytest.raises(BenchEvalError, match="no verdict within max_steps=2"):
         metric.measure(SINGLE, _show_indicator=False)
     assert "You have no steps left" in model.prompts[-1]
     assert "You have no steps left" not in model.prompts[0]
@@ -222,7 +222,7 @@ def test_catalog_offers_only_what_the_configured_models_can_run():
 def test_global_eval_mode_the_models_cannot_run_does_not_break_evaluators(
     monkeypatch,
 ):
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "system_one")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "system_one")
     metric = AgentJudge(name="x", prompt="p", model=CannedLLM())
     assert (
         metric.available_evaluators["faithfulness"].eval_mode
@@ -281,11 +281,11 @@ def test_evaluator_cost_and_tokens_count_toward_the_judge():
 
 @pytest.mark.parametrize("run_async", [False, True])
 def test_evaluate_runs_the_judge_end_to_end(tmp_path, monkeypatch, run_async):
-    from deepeval import evaluate
-    from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
+    from bencheval import evaluate
+    from bencheval.evaluate.configs import AsyncConfig, DisplayConfig
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
+    monkeypatch.setenv("BENCHEVAL_TELEMETRY_OPT_OUT", "1")
     metric, _ = judge(
         [call("run_evaluator", name="exact_match"), verdict(1.0, "matched")]
     )

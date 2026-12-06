@@ -1,6 +1,6 @@
 /**
- * deepeval on confident-trace: converting OTel spans, and collecting the
- * spans of the traces deepeval consumes.
+ * bencheval on confident-trace: converting OTel spans, and collecting the
+ * spans of the traces bencheval consumes.
  */
 
 import { context, trace as otelTrace, type Tracer } from "@opentelemetry/api";
@@ -202,7 +202,7 @@ describe("convertSpan", () => {
   });
 });
 
-describe("DeepEvalSpanBridge", () => {
+describe("BenchEvalSpanBridge", () => {
   it("collects a trace during an evaluation", async () => {
     exported.reset();
     const metric = { name: "recorded" } as never;
@@ -266,7 +266,7 @@ describe("DeepEvalSpanBridge", () => {
       traces.push(trace),
     );
 
-    // Each call is a trace of its own to OTel, but one deepeval trace.
+    // Each call is a trace of its own to OTel, but one bencheval trace.
     const call = (answer: string) =>
       withSpan({ name: "chat", type: "llm" }, (span) =>
         span.setAttributes({

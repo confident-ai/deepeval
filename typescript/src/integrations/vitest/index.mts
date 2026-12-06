@@ -1,6 +1,6 @@
 import { expect, afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import type { BaseMetric, BaseConversationalMetric } from "@/metrics/index.js";
-import { getIsRunningDeepEval } from "@/utils.js";
+import { getIsRunningBenchEval } from "@/utils.js";
 import {
   beginTraceCapture,
   endTraceCapture,
@@ -24,10 +24,10 @@ expect.extend({ toPass });
 let session: { finish: (error?: unknown) => void } | null = null;
 
 beforeAll(() => {
-  if (!getIsRunningDeepEval()) return;
+  if (!getIsRunningBenchEval()) return;
   session = beginEvaluationRun(Entrypoint.VITEST, {
     runId: process.env[TELEMETRY_RUN_ID_ENV_VAR],
-    // A test file with no deepeval assertions in it should stay silent.
+    // A test file with no bencheval assertions in it should stay silent.
     skipIfEmpty: true,
   });
 });
@@ -40,10 +40,10 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  if (getIsRunningDeepEval()) beginTraceCapture();
+  if (getIsRunningBenchEval()) beginTraceCapture();
 });
 afterEach(() => {
-  if (getIsRunningDeepEval()) endTraceCapture();
+  if (getIsRunningBenchEval()) endTraceCapture();
 });
 
 declare module "vitest" {

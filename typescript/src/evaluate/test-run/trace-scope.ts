@@ -8,7 +8,7 @@ interface TraceCaptureStore {
   endEvaluation?: () => void;
 }
 
-const STORE_KEY = "__deepeval_trace_capture__";
+const STORE_KEY = "__bencheval_trace_capture__";
 
 function store(): TraceCaptureStore {
   const g = globalThis as Record<string, unknown>;

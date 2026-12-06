@@ -13,8 +13,8 @@ from langgraph.prebuilt import ToolNode
 from langchain_openai import ChatOpenAI
 from langchain_core.runnables import RunnableConfig
 
-from deepeval.integrations.langchain import tool
-from deepeval.prompt import Prompt
+from bencheval.integrations.langchain import tool
+from bencheval.prompt import Prompt
 
 # Create a Prompt object for prompt tracking
 test_prompt = Prompt(alias="langgraph-metric-collection-prompt")

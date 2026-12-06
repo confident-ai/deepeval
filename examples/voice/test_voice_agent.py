@@ -1,16 +1,16 @@
 import pytest
 
-from deepeval import assert_test
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import (
+from bencheval import assert_test
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import (
     AgentResponsivenessMetric,
     ConversationCompletenessMetric,
     TurnRelevancyMetric,
     TurnTakingNaturalnessMetric,
 )
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import ConversationalTestCase
-from deepeval.voice import LiveKitConnector, VoiceConfig
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import ConversationalTestCase
+from bencheval.voice import LiveKitConnector, VoiceConfig
 
 goldens = [
     ConversationalGolden(

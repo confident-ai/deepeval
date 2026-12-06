@@ -5,7 +5,7 @@ supported, the generation API, and how it differs from Python. Raw material for 
 
 ## The model contract
 
-Every model extends `DeepEvalBaseLLM` (`base-model.ts`) and implements a **single,
+Every model extends `BenchEvalBaseLLM` (`base-model.ts`) and implements a **single,
 always-async** generation method:
 
 ```ts
@@ -28,7 +28,7 @@ abstract generate<T = string>(
     Promise<{ output: string; cost: number | null; logProbs?: ContentTokenLogProbs[] }>;
   ```
 
-  Only `DeepEvalOpenAICompatibleModel` implements it (so OpenAI, Azure, OpenRouter,
+  Only `BenchEvalOpenAICompatibleModel` implements it (so OpenAI, Azure, OpenRouter,
   Portkey), matching the providers Python gives a `generate_raw_response`. Its
   **absence is the capability signal** — the TS equivalent of Python's
   `AttributeError` gate — so every caller keeps a non-log-prob fallback. `logProbs`
@@ -42,7 +42,7 @@ abstract generate<T = string>(
   below), so `cost` is populated without configuration. `costPerInputToken` /
   `costPerOutputToken` still work and take precedence; `cost` is `null` only when neither
   the caller nor the registry knows the rates. The math lives in `resolveCost` on
-  `DeepEvalBaseLLM`.
+  `BenchEvalBaseLLM`.
 - **Capability flags** are registry-backed: `supportsStructuredOutputs()`,
   `supportsMultimodal()`, `supportsLogProbs()`, `maxLogProbs()`, `supportsTemperature()`.
   Providers fall back to what their transport supports for models the registry omits.
@@ -58,7 +58,7 @@ abstract generate<T = string>(
   registry flags `supportsTemperature: false` (reasoning models reject it). Passing
   `temperature: null` forces omission — useful for a new reasoning model the registry
   does not cover yet, where the `0` default would otherwise be rejected. Resolution is
-  `resolveTemperature()` on `DeepEvalBaseLLM`.
+  `resolveTemperature()` on `BenchEvalBaseLLM`.
 - **Unrecognized options are the escape hatch** for anything not exposed as a
   first-class option. Every options type extends `ExtraGenerationParams` (an index
   signature), and every constructor destructures the options it knows and keeps the
@@ -76,7 +76,7 @@ abstract generate<T = string>(
 
 ## The model registry (Python is the source of truth)
 
-Per-model pricing and capabilities live in `deepeval/models/llms/constants.py`. That file
+Per-model pricing and capabilities live in `bencheval/models/llms/constants.py`. That file
 is the **single source of truth for both SDKs** and is the only place to edit this data.
 `scripts/compile_model_registry.py` projects it into a committed JSON artifact for TS:
 
@@ -91,14 +91,14 @@ into both packages, whereas this is a **one-way emit** — Python keeps importin
 `models.json` is a committed build artifact — never hand-edit it.
 `tests/test_models/test_model_registry.py` rebuilds it and byte-compares, so CI fails if
 someone edits `constants.py` without recompiling. The script loads `constants.py` in
-isolation (stubbing its one deepeval import), so the check needs only `pip install pytest`.
+isolation (stubbing its one bencheval import), so the check needs only `pip install pytest`.
 
 Lookups go through `getModelData(namespace, modelName)` in `registry/index.ts`. Each
 provider declares a `registryNamespace` matching its Python registry (`openai`,
 `anthropic`, `gemini`, `grok`, `kimi`, `deepseek`, `ollama`, `bedrock`). `LocalModel`,
 `OpenRouterModel` and `PortkeyModel` declare none, because Python has no registry for
 them either. Unknown models resolve to `DEFAULT_MODEL_DATA`, matching Python's
-`ModelDataRegistry.get()` returning an empty `DeepEvalModelData`.
+`ModelDataRegistry.get()` returning an empty `BenchEvalModelData`.
 
 `AzureOpenAIModel` sets `registryModelName` as well: requests route by deployment, which
 can be named anything, but pricing belongs to the underlying `model`.
@@ -132,7 +132,7 @@ model to `constants.py` — then both SDKs get it.
 
 ## Two families of models
 
-1. **OpenAI-compatible** — thin subclasses of `DeepEvalOpenAICompatibleModel`
+1. **OpenAI-compatible** — thin subclasses of `BenchEvalOpenAICompatibleModel`
    (`openai-compatible-model.ts`), which holds all the logic (client, generation,
    structured output, cost, multimodal). Each subclass only resolves its own defaults:
    model name, base URL, env-var-backed API key, headers. Uses the official `openai` SDK
@@ -216,7 +216,7 @@ vision-capable — see `checkMultimodalSupport` in `metrics/utils.ts`.
 ```ts
 import {
   OpenAIModel, AnthropicModel, GeminiModel, AISDKModel, LocalModel, AzureOpenAIModel,
-} from "deepeval/models";
+} from "bencheval/models";
 
 // Default: whatever DEFAULT_MODELS.openai generates, plus OPENAI_API_KEY. Cost is
 // reported automatically — every generated default is priced in the registry.

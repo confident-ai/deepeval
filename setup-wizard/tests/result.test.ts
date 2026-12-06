@@ -9,7 +9,7 @@ import { parseSetupResult, readSetupResult } from "../src/result.js";
 const validResult = {
   status: "completed",
   changedFiles: ["evals/evaluate.py"],
-  sdks: ["deepeval-python"],
+  sdks: ["bencheval-python"],
   levels: ["test-case", "span", "trace"],
   datasetSource: "Existing support examples",
   metrics: ["Answer relevancy", "Tool correctness", "Task completion"],

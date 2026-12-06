@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { DEEPEVAL_RUNNING, HIDDEN_DIR } from "@/constants";
+import { BENCHEVAL_RUNNING, HIDDEN_DIR } from "@/constants";
 import { loadDotenvFiles } from "@/config/dotenv-load";
 import { boolToEnvStr, parseBool } from "@/config/utils";
 
@@ -81,12 +81,12 @@ export function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function getIsRunningDeepEval(): boolean {
-  return parseBool(process.env[DEEPEVAL_RUNNING]) ?? false;
+export function getIsRunningBenchEval(): boolean {
+  return parseBool(process.env[BENCHEVAL_RUNNING]) ?? false;
 }
 
-export function setIsRunningDeepEval(flag: boolean): void {
-  process.env[DEEPEVAL_RUNNING] = boolToEnvStr(flag);
+export function setIsRunningBenchEval(flag: boolean): void {
+  process.env[BENCHEVAL_RUNNING] = boolToEnvStr(flag);
 }
 
 export function createTestRunResultsDir(): string {

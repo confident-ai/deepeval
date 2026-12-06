@@ -13,7 +13,7 @@ import { ASSETS } from "@site/src/assets";
 Tracing is therefore also the foundation for [trajectory-based evaluation](/docs/evaluation-trajectory-based-llm-evals). An LLM judge can inspect the complete ordered trace—plans, model decisions, tool calls, and handoffs—to determine whether the agent completed the task efficiently and followed its plan. This catches cases where two runs return similar final answers but take very different paths.
 
 :::info
-To accurately map an agent's execution tree, `deepeval` utilizes four specialized span types: `"agent"` (for the orchestration layer), `"llm"` (for inference and decision making), `"tool"` (for external API or function executions), and `"retriever"` (for any context fetching steps).
+To accurately map an agent's execution tree, `bencheval` utilizes four specialized span types: `"agent"` (for the orchestration layer), `"llm"` (for inference and decision making), `"tool"` (for external API or function executions), and `"retriever"` (for any context fetching steps).
 :::
 
 ```mermaid
@@ -59,14 +59,14 @@ Here are the key questions observability aims to solve regarding reasoning loops
 
 ## Instrumenting Your Agent
 
-To trace an agent, you decorate the different layers of your system with `@observe`, specifying the corresponding `type`. `deepeval` automatically infers the parent-child relationships based on the call stack, building the execution tree for you.
+To trace an agent, you decorate the different layers of your system with `@observe`, specifying the corresponding `type`. `bencheval` automatically infers the parent-child relationships based on the call stack, building the execution tree for you.
 
 ### The Agent Span
 
 The root function that orchestrates the reasoning loop should be decorated with `type="agent"`. This span accepts two unique optional parameters: `available_tools` (a list of tools the agent is allowed to use) and `agent_handoffs` (a list of other agents it can delegate to).
 
 ```python
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe(
     type="agent", 
@@ -83,7 +83,7 @@ def travel_agent(user_request: str) -> str:
 Every external function the agent can call — an API, a database query, a calculator — should be decorated with `type="tool"`. You can optionally provide a `description` that is logged with the span and automatically propagated to the parent LLM span's `tools_called` attribute.
 
 ```python title="agent.py"
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe(type="tool", description="Search for available flights between two cities")
 def search_flights(origin: str, destination: str, date: str) -> list:
@@ -95,7 +95,7 @@ def book_flight(flight_id: str) -> dict:
 ```
 
 :::tip
-`deepeval` automatically infers `tools_called` on the parent LLM span from any `type="tool"` child spans. You do not need to set this manually — just decorate your tool functions and the wiring happens for you.
+`bencheval` automatically infers `tools_called` on the parent LLM span from any `type="tool"` child spans. You do not need to set this manually — just decorate your tool functions and the wiring happens for you.
 :::
 
 ### LLM Spans
@@ -103,7 +103,7 @@ def book_flight(flight_id: str) -> dict:
 The function that makes the actual inference call to your LLM — where the agent *decides* what to do next — should be decorated with `type="llm"`. If you have configured auto-patching via `trace_manager.configure(openai_client=client)`, the model name and token counts are captured automatically.
 
 ```python title="agent.py"
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe(type="llm")
 def reason_and_plan(messages: list) -> str:
@@ -115,8 +115,8 @@ def reason_and_plan(messages: list) -> str:
 
 Here is a fully instrumented travel agent combining all span types from the sections above:
 ```python title="agent.py"
-from deepeval.tracing import observe, update_current_trace, update_current_span
-from deepeval.test_case import ToolCall
+from bencheval.tracing import observe, update_current_trace, update_current_span
+from bencheval.test_case import ToolCall
 
 @observe(type="tool", description="Search for available flights")
 def search_flights(origin: str, destination: str, date: str) -> list:
@@ -155,13 +155,13 @@ def travel_agent(user_request: str) -> str:
             return decision
 ```
 
-When `travel_agent()` runs, `deepeval` builds the full execution tree: the `agent` span at the root, each `reason_and_plan()` call as an `llm` child span, and each tool call as a `tool` grandchild span.
+When `travel_agent()` runs, `bencheval` builds the full execution tree: the `agent` span at the root, each `reason_and_plan()` call as an `llm` child span, and each tool call as a `tool` grandchild span.
 
 ## Accessing Raw Agent Traces Locally
 
 If you are not using Confident AI, agent traces are still captured in memory and accessible as plain Python dictionaries. This is especially useful for agents because the full execution tree — every reasoning step, tool argument, and tool output — is nested within a single trace dictionary that you can inspect, log, or forward to your own storage.
 ```python title="agent.py"
-from deepeval.tracing import trace_manager
+from bencheval.tracing import trace_manager
 
 # Run your agent
 travel_agent("Book me a flight from JFK to LAX on January 15th")
@@ -187,12 +187,12 @@ Use `trace_manager.clear_traces()` between test runs in long-lived scripts to av
 
 ## Multi-Agent Systems
 
-When building complex systems, developers often use a multi-agent architecture where a primary coordinator agent delegates tasks to specialized sub-agents. `deepeval` tracks these delegations natively. Because `@observe` uses `ContextVar` to track the call stack, when one agent function calls another, the spans automatically nest correctly.
+When building complex systems, developers often use a multi-agent architecture where a primary coordinator agent delegates tasks to specialized sub-agents. `bencheval` tracks these delegations natively. Because `@observe` uses `ContextVar` to track the call stack, when one agent function calls another, the spans automatically nest correctly.
 
 You can declare these relationships upfront using the `agent_handoffs` parameter.
 
 ```python title="multi_agent.py"
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 @observe(
     type="agent",
@@ -228,13 +228,13 @@ The `agent_handoffs` parameter is a static declaration of what handoffs are *pos
 
 To evaluate an agent's reasoning, you must compare what the agent *actually did* against what it *should have done*.
 
-`deepeval` handles the first part automatically: any time a `type="tool"` span executes inside an `type="llm"` span, `deepeval` infers the connection and automatically populates the `tools_called` attribute on the LLM span.
+`bencheval` handles the first part automatically: any time a `type="tool"` span executes inside an `type="llm"` span, `bencheval` infers the connection and automatically populates the `tools_called` attribute on the LLM span.
 
 To provide the ground truth for evaluation, you must supply the `expected_tools`. You do this by calling `update_current_span()` from within the LLM inference function.
 
 ```python title="agent.py"
-from deepeval.tracing import observe, update_current_span
-from deepeval.test_case import ToolCall
+from bencheval.tracing import observe, update_current_span
+from bencheval.test_case import ToolCall
 
 @observe(type="llm")
 def reason_and_plan(messages: list, expected_tool_calls: list = None) -> str:
@@ -263,8 +263,8 @@ Use all three when both the result and the path matter. Trajectory metrics consu
 
 During development, attach component metrics directly to `@observe` using the `metrics` parameter. These metrics run synchronously when the function completes, giving you immediate per-span results in your terminal — no Confident AI connection needed.
 ```python title="agent.py"
-from deepeval.tracing import observe
-from deepeval.metrics import ToolCorrectnessMetric
+from bencheval.tracing import observe
+from bencheval.metrics import ToolCorrectnessMetric
 
 tool_correctness = ToolCorrectnessMetric(threshold=0.8)
 
@@ -278,7 +278,7 @@ def reason_and_plan(messages: list) -> str:
 For local trajectory evaluation, pass trace-level metrics to `evals_iterator()` and invoke the traced agent once per golden:
 
 ```python title="evaluate_agent.py"
-from deepeval.metrics import (
+from bencheval.metrics import (
     TaskCompletionMetric,
     StepEfficiencyMetric,
     PlanAdherenceMetric,
@@ -328,12 +328,12 @@ For a comprehensive breakdown of the formulas and use cases for these metrics, r
 
 ## Framework Integrations
 
-If you're building your agent with an existing framework — LlamaIndex, LangGraph, CrewAI, Pydantic AI, or the OpenAI Agents SDK — deepeval provides native integrations that automatically instrument your pipeline with agent, LLM, and tool spans. No manual `@observe` decorators are needed.
+If you're building your agent with an existing framework — LlamaIndex, LangGraph, CrewAI, Pydantic AI, or the OpenAI Agents SDK — bencheval provides native integrations that automatically instrument your pipeline with agent, LLM, and tool spans. No manual `@observe` decorators are needed.
 
 <Tabs items={["LlamaIndex", "LangGraph", "CrewAI", "Pydantic AI", "OpenAI Agents"]}>
 <Tab value="LlamaIndex">
 
-Call `instrument_llama_index` once before creating your agent. deepeval hooks into LlamaIndex's event system and automatically captures every LLM reasoning step and tool execution as structured spans.
+Call `instrument_llama_index` once before creating your agent. bencheval hooks into LlamaIndex's event system and automatically captures every LLM reasoning step and tool execution as structured spans.
 
 ```python title="main.py" showLineNumbers
 import asyncio
@@ -342,7 +342,7 @@ import llama_index.core.instrumentation as instrument
 from llama_index.llms.openai import OpenAI
 from llama_index.core.agent import FunctionAgent
 
-from deepeval.integrations.llama_index import instrument_llama_index
+from bencheval.integrations.llama_index import instrument_llama_index
 
 # One-line setup: auto-instruments all agent, LLM, and tool spans
 instrument_llama_index(instrument.get_dispatcher())
@@ -370,14 +370,14 @@ asyncio.run(run())
 </Tab>
 <Tab value="LangGraph">
 
-Wire a `StateGraph` with `ToolNode` for tool execution, then pass a `CallbackHandler` in the `config` when invoking it. deepeval intercepts chain, LLM, and tool events, building the full agent span tree automatically.
+Wire a `StateGraph` with `ToolNode` for tool execution, then pass a `CallbackHandler` in the `config` when invoking it. bencheval intercepts chain, LLM, and tool events, building the full agent span tree automatically.
 
 ```python title="main.py" showLineNumbers
 from langchain.chat_models import init_chat_model
 from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 
 
 def get_weather(city: str) -> str:
@@ -413,13 +413,13 @@ print(result)
 </Tab>
 <Tab value="CrewAI">
 
-Call `instrument_crewai` once before defining your crew. deepeval registers a CrewAI event listener that captures crew orchestration, agent execution, LLM calls, and tool invocations as a nested span tree.
+Call `instrument_crewai` once before defining your crew. bencheval registers a CrewAI event listener that captures crew orchestration, agent execution, LLM calls, and tool invocations as a nested span tree.
 
 ```python title="main.py" showLineNumbers
 from crewai import Task, Crew, Agent
 from crewai.tools import tool
 
-from deepeval.integrations.crewai import instrument_crewai
+from bencheval.integrations.crewai import instrument_crewai
 
 # One-line setup: auto-instruments all CrewAI spans
 instrument_crewai()
@@ -453,12 +453,12 @@ crew.kickoff({"city": "Paris"})
 </Tab>
 <Tab value="Pydantic AI">
 
-Pass a `ConfidentInstrumentationSettings` instance to your agent's `instrument` parameter. deepeval exports all spans via OpenTelemetry to Confident AI automatically on every agent run.
+Pass a `ConfidentInstrumentationSettings` instance to your agent's `instrument` parameter. bencheval exports all spans via OpenTelemetry to Confident AI automatically on every agent run.
 
 ```python title="main.py" showLineNumbers
 from pydantic_ai import Agent
 
-from deepeval.integrations.pydantic_ai import ConfidentInstrumentationSettings
+from bencheval.integrations.pydantic_ai import ConfidentInstrumentationSettings
 
 agent = Agent(
     "openai:gpt-4o-mini",
@@ -474,15 +474,15 @@ print(result.output)
 </Tab>
 <Tab value="OpenAI Agents">
 
-Register `DeepEvalTracingProcessor` once globally. deepeval then intercepts every trace emitted by the OpenAI Agents SDK, mapping agent runs, LLM calls, and function tool calls into deepeval spans.
+Register `BenchEvalTracingProcessor` once globally. bencheval then intercepts every trace emitted by the OpenAI Agents SDK, mapping agent runs, LLM calls, and function tool calls into bencheval spans.
 
 ```python title="main.py" showLineNumbers
 from agents import Runner, add_trace_processor
 
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor
 
 # One-line setup: register the tracing processor globally
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 travel_agent = Agent(
     name="Travel Agent",
@@ -547,7 +547,7 @@ In this guide, you learned how to instrument complex AI agents to capture their 
         <>
           Agentic tracing is the practice of capturing the non-deterministic
           execution path of an AI agent—every reasoning step, tool call, and
-          handoff—as a structured tree. In DeepEval, this is done by
+          handoff—as a structured tree. In BenchEval, this is done by
           decorating your code with <code>@observe</code>, which automatically
           builds the execution tree.
         </>
@@ -566,17 +566,17 @@ In this guide, you learned how to instrument complex AI agents to capture their 
           <code>type="llm"</code> for inference and decision making,{" "}
           <code>type="tool"</code> for external function or API executions,
           and <code>type="retriever"</code> for any context-fetching steps.
-          DeepEval builds the parent-child tree from your call stack
+          BenchEval builds the parent-child tree from your call stack
           automatically.
         </>
       ),
     },
     {
-      question: "How do I trace tool calls in DeepEval?",
+      question: "How do I trace tool calls in BenchEval?",
       answer: (
         <>
           Decorate each tool function with <code>@observe(type="tool")</code>.
-          DeepEval captures the arguments, return value, and latency, and
+          BenchEval captures the arguments, return value, and latency, and
           automatically propagates the call to the parent span's{" "}
           <code>tools_called</code> attribute so agent metrics can read it.
         </>
@@ -623,6 +623,6 @@ Now that your agent is fully instrumented, you can establish a robust evaluation
 2.  **Review Agent Metrics** — Understand the exact formulas for trajectory and component metrics in the [AI Agent Evaluation Metrics guide](/guides/guides-ai-agent-evaluation-metrics)
 3.  **Read the Evaluation Workflow** — See how these metrics fit into the broader testing lifecycle in the [AI Agent Evaluation guide](/guides/guides-ai-agent-evaluation)
 4.  **Curate Golden Datasets** — Export failing agent traces from production into your development testing bench using [Evaluation Datasets](/docs/evaluation-datasets)
-5.  **Join the community** — Have questions? Join the [DeepEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help\!
+5.  **Join the community** — Have questions? Join the [BenchEval Discord](https://discord.com/invite/a3K9c8GRGt)—we're happy to help\!
 
 **Congratulations 🎉!** You now have the knowledge to instrument any AI agent—from single-loop scripts to complex multi-agent systems—with full span-level observability.

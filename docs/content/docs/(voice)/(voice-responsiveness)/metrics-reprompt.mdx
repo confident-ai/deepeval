@@ -31,11 +31,11 @@ A stereo recording on the test case isn't enough: the metric matches each transc
 The `RepromptMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import RepromptMetric
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import ElevenLabsConnector, VoiceConfig
+from bencheval import evaluate
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import RepromptMetric
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import ElevenLabsConnector, VoiceConfig
 
 
 golden = ConversationalGolden(
@@ -56,7 +56,7 @@ evaluate(test_cases=test_cases, metrics=[metric])
 
 There are **TWO** optional parameters specific to the `RepromptMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
 
-- [Optional] `system_one_model`: the [Jev decision model](/integrations/decision-models/typesafe-ai) that decides whether each likely repeat is real, as a string or a `DeepEvalBaseSystemOneModel`. Reprompt has no `eval_mode` and ignores both eval mode settings: it always uses the model, but only when the call has a likely repeat. The model is built the first time it's needed, so creating the metric needs no TypeSafe AI key. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `system_one_model`: the [Jev decision model](/integrations/decision-models/typesafe-ai) that decides whether each likely repeat is real, as a string or a `BenchEvalBaseSystemOneModel`. Reprompt has no `eval_mode` and ignores both eval mode settings: it always uses the model, but only when the call has a likely repeat. The model is built the first time it's needed, so creating the metric needs no TypeSafe AI key. Defaulted to <DefaultSystemOneModel />.
 - [Optional] `use_speech_detection`: a boolean which when set to `True`, finds where the speech is inside each turn's clip with [speech detection](/docs/metrics-voice-introduction#speech-detection), so silence or noise at a clip's edges isn't counted as speaking. It decides which caller turns join into one line, and how long the caller waited. Defaulted to `True`.
 
 ### As a standalone

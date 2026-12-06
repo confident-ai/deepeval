@@ -1,9 +1,9 @@
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.models import HumeDecisionModel
-from deepeval.models.speech import SpeechHTTPError
-from deepeval.models.system_one.schema import ChoiceQuestion, NoulQuestion
+from bencheval.errors import BenchEvalError
+from bencheval.models import HumeDecisionModel
+from bencheval.models.speech import SpeechHTTPError
+from bencheval.models.system_one.schema import ChoiceQuestion, NoulQuestion
 from tests.test_core.test_models.speech_stubs import FakeTransport
 
 
@@ -102,29 +102,29 @@ def test_a_failed_request_raises():
             raise SpeechHTTPError("Hume request failed with HTTP 402")
 
     model.model = Failing()
-    with pytest.raises(DeepEvalError, match="HTTP 402"):
+    with pytest.raises(BenchEvalError, match="HTTP 402"):
         model.decide(b"wav", {"event": NoulQuestion(instructions="Q?")})
 
 
 def test_needs_a_key(monkeypatch):
     monkeypatch.delenv("HUME_API_KEY", raising=False)
     monkeypatch.setattr(
-        "deepeval.models.system_one.hume_model.get_settings",
+        "bencheval.models.system_one.hume_model.get_settings",
         lambda: type("S", (), {"HUME_API_KEY": None})(),
     )
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         HumeDecisionModel()
 
 
 def test_caps_questions_per_request():
     questions = {str(i): NoulQuestion(instructions="Q?") for i in range(21)}
-    with pytest.raises(DeepEvalError, match="at most 20"):
+    with pytest.raises(BenchEvalError, match="at most 20"):
         _model().decide(b"wav", questions)
 
 
 def test_caps_choice_options():
     options = {str(i): None for i in range(21)}
-    with pytest.raises(DeepEvalError, match="2 to 20"):
+    with pytest.raises(BenchEvalError, match="2 to 20"):
         _model().decide(
             b"wav", {"pick": ChoiceQuestion(instructions="Q?", options=options)}
         )

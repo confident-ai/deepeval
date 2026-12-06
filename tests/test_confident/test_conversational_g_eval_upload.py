@@ -1,13 +1,13 @@
 import os
 import uuid
 import pytest
-from deepeval.metrics import ConversationalGEval
-from deepeval.metrics import GEval
-from deepeval.test_case import MultiTurnParams
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics.g_eval import Rubric
-from deepeval.confident.api import Api, HttpMethods, Endpoints
-from deepeval.confident.types import ConfidentApiError
+from bencheval.metrics import ConversationalGEval
+from bencheval.metrics import GEval
+from bencheval.test_case import MultiTurnParams
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics.g_eval import Rubric
+from bencheval.confident.api import Api, HttpMethods, Endpoints
+from bencheval.confident.types import ConfidentApiError
 
 
 def _fetch_all_metrics():

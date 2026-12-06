@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/mcp/schema.py.
+// Mirrors bencheval/metrics/mcp/schema.py.
 
 export const TaskScoreSchema = z.object({
   score: z.number(),

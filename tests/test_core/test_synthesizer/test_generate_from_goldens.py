@@ -1,7 +1,7 @@
 import os
 import pytest
-from deepeval.synthesizer import Synthesizer
-from deepeval.dataset import Golden, ConversationalGolden
+from bencheval.synthesizer import Synthesizer
+from bencheval.dataset import Golden, ConversationalGolden
 from typing import List
 
 pytestmark = pytest.mark.skipif(

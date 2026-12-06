@@ -17,8 +17,8 @@ The hook function receives two parameters:
 ## Example
 
 ```python
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import ConversationalTestCase
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import ConversationalTestCase
 
 def handle_simulation_complete(test_case: ConversationalTestCase, index: int):
     print(f"Conversation {index} completed with {len(test_case.turns)} turns")

@@ -35,9 +35,9 @@ The reasoning layer is where your agent analyzes tasks, formulates plans, and de
 The `PlanQualityMetric` is a trajectory metric that evaluates whether the **plan your agent generates is logical, complete, and efficient** for accomplishing the given task. It extracts the task and plan from the complete ordered trace and uses an LLM judge to assess plan quality.
 
 ```python
-from deepeval.tracing import observe
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import PlanQualityMetric
+from bencheval.tracing import observe
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import PlanQualityMetric
 
 @observe(type="tool")
 def search_flights(origin, destination, date):
@@ -78,9 +78,9 @@ If no plan is detectable in the trace—meaning the agent doesn't explicitly rea
 The `PlanAdherenceMetric` is a trajectory metric that evaluates whether your agent **follows its own plan** during execution. Creating a good plan is only half the battle—an agent that deviates from its strategy mid-execution undermines its own reasoning.
 
 ```python
-from deepeval.tracing import observe
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import PlanAdherenceMetric
+from bencheval.tracing import observe
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import PlanAdherenceMetric
 
 @observe(type="tool")
 def search_flights(origin, destination, date):
@@ -130,10 +130,10 @@ The action layer is where your agent interacts with external systems through too
 The `ToolCorrectnessMetric` is a component-level metric that evaluates whether your agent **selects the right tools** and calls them correctly. It compares the tools selected by the LLM span against a list of expected tools.
 
 ```python
-from deepeval.tracing import observe, update_current_span
-from deepeval.dataset import Golden, EvaluationDataset, get_current_golden
-from deepeval.metrics import ToolCorrectnessMetric
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.tracing import observe, update_current_span
+from bencheval.dataset import Golden, EvaluationDataset, get_current_golden
+from bencheval.metrics import ToolCorrectnessMetric
+from bencheval.test_case import LLMTestCase, ToolCall
 
 # Initialize metric
 tool_correctness = ToolCorrectnessMetric(threshold=0.7)
@@ -191,10 +191,10 @@ When `available_tools` is provided, the metric also uses an LLM to evaluate whet
 The `ArgumentCorrectnessMetric` is a component-level metric that evaluates whether your agent **generates correct arguments** for each tool call. Selecting the right tool with wrong arguments is as problematic as selecting the wrong tool entirely.
 
 ```python
-from deepeval.tracing import observe, update_current_span
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import ArgumentCorrectnessMetric
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.tracing import observe, update_current_span
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import ArgumentCorrectnessMetric
+from bencheval.test_case import LLMTestCase, ToolCall
 
 # Initialize metric
 argument_correctness = ArgumentCorrectnessMetric(threshold=0.7, model="gpt-4o")
@@ -252,9 +252,9 @@ The execution layer encompasses the full agent loop—reasoning, acting, observi
 The `TaskCompletionMetric` is a trajectory metric that evaluates whether your agent **successfully accomplishes the intended task** from the complete ordered trace. This is the ultimate measure of agent success—did it do what the user asked?
 
 ```python
-from deepeval.tracing import observe
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import observe
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import TaskCompletionMetric
 
 @observe(type="tool")
 def search_flights(origin, destination, date):
@@ -297,9 +297,9 @@ The metric extracts the task (either user-provided or inferred from the trace) a
 The `StepEfficiencyMetric` is a trajectory metric that evaluates whether your agent **completes tasks without unnecessary steps**. It scores the complete ordered trace, where redundant or circuitous actions are visible.
 
 ```python
-from deepeval.tracing import observe
-from deepeval.dataset import Golden, EvaluationDataset
-from deepeval.metrics import StepEfficiencyMetric
+from bencheval.tracing import observe
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import StepEfficiencyMetric
 
 @observe(type="tool")
 def search_flights(origin, destination, date):
@@ -348,10 +348,10 @@ A high `TaskCompletionMetric` score with a low `StepEfficiencyMetric` score indi
 Here's a complete example showing trajectory metrics across the reasoning and execution layers, plus component-level metrics on the LLM tool-calling decision:
 
 ```python
-from deepeval.tracing import observe, update_current_span
-from deepeval.dataset import Golden, EvaluationDataset, get_current_golden
-from deepeval.test_case import LLMTestCase, ToolCall
-from deepeval.metrics import (
+from bencheval.tracing import observe, update_current_span
+from bencheval.dataset import Golden, EvaluationDataset, get_current_golden
+from bencheval.test_case import LLMTestCase, ToolCall
+from bencheval.metrics import (
     TaskCompletionMetric,
     StepEfficiencyMetric,
     PlanQualityMetric,
@@ -426,7 +426,7 @@ Not every agent needs every metric. Here's a decision framework:
 | Is task-critical (must succeed)     | Trajectory       | `TaskCompletionMetric`                               |
 
 :::info
-All AI agent evaluation metrics in `deepeval` support custom LLM judges, configurable thresholds, strict mode for binary scoring, and detailed reasoning explanations. See each metric's documentation for full configuration options.
+All AI agent evaluation metrics in `bencheval` support custom LLM judges, configurable thresholds, strict mode for binary scoring, and detailed reasoning explanations. See each metric's documentation for full configuration options.
 :::
 
 ## FAQs
@@ -434,10 +434,10 @@ All AI agent evaluation metrics in `deepeval` support custom LLM judges, configu
 <FAQs
   qas={[
     {
-      question: "What metrics does DeepEval provide for AI agents?",
+      question: "What metrics does BenchEval provide for AI agents?",
       answer: (
         <>
-          DeepEval ships agent metrics across three layers: reasoning (
+          BenchEval ships agent metrics across three layers: reasoning (
           <code>PlanQualityMetric</code>, <code>PlanAdherenceMetric</code>),
           action (<code>ToolCorrectnessMetric</code>,{" "}
           <code>ArgumentCorrectnessMetric</code>), and execution (

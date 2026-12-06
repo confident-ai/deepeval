@@ -7,9 +7,9 @@ languages: [python, typescript]
 
 <MetricTagsDisplayer jev={true} singleTurn={true} custom={true} />
 
-The deep acyclic graph (DAG) metric in `deepeval` is currently the most versatile custom metric for you to easily build deterministic decision trees for evaluation with the help of using LLM-as-a-judge.
+The deep acyclic graph (DAG) metric in `bencheval` is currently the most versatile custom metric for you to easily build deterministic decision trees for evaluation with the help of using LLM-as-a-judge.
 
-The `DAGMetric` gives you more deterministic control over scoring than [`GEval`](/docs/metrics-llm-evals) by breaking complex criteria into focused decisions and mapping their outcomes to scores you define. You can also use `GEval`, or any other default metric in `deepeval`, within your `DAGMetric`.
+The `DAGMetric` gives you more deterministic control over scoring than [`GEval`](/docs/metrics-llm-evals) by breaking complex criteria into focused decisions and mapping their outcomes to scores you define. You can also use `GEval`, or any other default metric in `bencheval`, within your `DAGMetric`.
 
 :::tip
 For a complete walkthrough that builds a DAG from start to finish, see the [Building a DAG Metric guide](/guides/guides-dag-metric).
@@ -54,13 +54,13 @@ Simply create a direct acyclic graph to define your evaluation trajectory using 
 <Case id="python">
 
 ```python
-from deepeval.metrics.dag import (
+from bencheval.metrics.dag import (
     BinaryJudgementNode,
     DeepAcyclicGraph,
 )
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.metrics import DAGMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import DAGMetric
+from bencheval import evaluate
 
 correctness = BinaryJudgementNode(
     criteria="Is the actual output correct for the input?",
@@ -94,9 +94,9 @@ import {
   BinaryJudgementNode,
   DAGMetric,
   DeepAcyclicGraph,
-} from "deepeval/metrics";
-import { LLMTestCase, SingleTurnParams } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+} from "bencheval/metrics";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const correctness = new BinaryJudgementNode({
   criteria: "Is the actual output correct for the input?",
@@ -134,7 +134,7 @@ There are **TWO** mandatory and **EIGHT** optional parameters when creating a `D
 - `name`: a string representing the metric's name.
 - `dag`: the `DeepAcyclicGraph` to execute.
 - [Optional] `threshold`: the minimum passing score. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `include_reason`: whether to generate a reason for the final score. Defaulted to `True`.
 - [Optional] `strict_mode`: when `True`, sets the threshold to `1`. Defaulted to `False`.
 - <Only id="python">
@@ -142,7 +142,7 @@ There are **TWO** mandatory and **EIGHT** optional parameters when creating a `D
   </Only>
 - [Optional] `verbose_mode`: whether to print the nodes and outcomes used to calculate the score. Defaulted to `False`.
 - [Optional] `flaky`: a boolean which when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
-- [Optional] `system_one_model`: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` `eval_mode`. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `system_one_model`: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` `eval_mode`. Defaulted to <DefaultSystemOneModel />.
 - [Optional] `eval_mode`: `llm`, `hybrid` or `system_one`, choosing whether an LLM or Jev decides judgement nodes. `system_one` runs as `hybrid`. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 </Case>
@@ -154,12 +154,12 @@ There are **TWO** mandatory and **EIGHT** optional parameters when creating a `D
 - `name`: a string representing the metric's name.
 - `dag`: the `DeepAcyclicGraph` to execute.
 - [Optional] `threshold`: the minimum passing score. Defaulted to `0.5`.
-- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `includeReason`: whether to generate a reason for the final score. Defaulted to `true`.
 - [Optional] `strictMode`: when `true`, sets the threshold to `1`. Defaulted to `false`.
 - [Optional] `verboseMode`: whether to print the nodes and outcomes used to calculate the score. Defaulted to `false`.
 - [Optional] `showIndicator`: whether to display the progress indicator while the graph runs. Defaulted to `true`.
-- [Optional] `systemOneModel`: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` `evalMode`. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `systemOneModel`: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` `evalMode`. Defaulted to <DefaultSystemOneModel />.
 - [Optional] `evalMode`: `llm`, `hybrid` or `system_one`, choosing whether an LLM or Jev decides judgement nodes. `system_one` runs as `hybrid`. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 </Case>
@@ -175,8 +175,8 @@ You can run a `DAGMetric` within nested components for [component-level evaluati
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
 
 @observe(metrics=[metric])
 def inner_component():
@@ -200,8 +200,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
 // ...
 
 const innerComponent = observe({
@@ -431,8 +431,8 @@ A `TaskNode` transforms test-case parameters or outputs from parent task nodes i
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics.dag import TaskNode
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics.dag import TaskNode
 
 task = TaskNode(
     instructions="Extract every heading from the actual output.",
@@ -447,8 +447,8 @@ task = TaskNode(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { TaskNode } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { TaskNode } from "bencheval/metrics";
 
 const task = new TaskNode({
   instructions: "Extract every heading from the actual output.",
@@ -514,8 +514,8 @@ A `BinaryJudgementNode` evaluates one criterion and returns either <Term py="Tru
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics.dag import BinaryJudgementNode
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics.dag import BinaryJudgementNode
 
 judgement = BinaryJudgementNode(
     criteria="Are all required headings present?",
@@ -529,8 +529,8 @@ judgement = BinaryJudgementNode(
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { BinaryJudgementNode } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { BinaryJudgementNode } from "bencheval/metrics";
 
 const judgement = new BinaryJudgementNode({
   criteria: "Are all required headings present?",
@@ -584,8 +584,8 @@ A `NonBinaryJudgementNode` classifies evidence into one of several named outcome
 <Case id="python">
 
 ```python
-from deepeval.metrics.dag import NonBinaryJudgementNode
-from deepeval.test_case import SingleTurnParams
+from bencheval.metrics.dag import NonBinaryJudgementNode
+from bencheval.test_case import SingleTurnParams
 
 judgement = NonBinaryJudgementNode(
     criteria="Classify the ordering of the headings.",
@@ -599,8 +599,8 @@ judgement = NonBinaryJudgementNode(
 <Case id="typescript">
 
 ```typescript
-import { NonBinaryJudgementNode } from "deepeval/metrics";
-import { SingleTurnParams } from "deepeval/test-case";
+import { NonBinaryJudgementNode } from "bencheval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
 
 const judgement = new NonBinaryJudgementNode({
   criteria: "Classify the ordering of the headings.",
@@ -696,8 +696,8 @@ A verdict can continue into a `GEval` or another `BaseMetric` instead of assigni
 <Case id="python">
 
 ```python
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import GEval
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import GEval
 
 subjective_quality = GEval(
     name="Writing Quality",
@@ -713,8 +713,8 @@ judgement.add_verdict(verdict=True, then=subjective_quality)
 <Case id="typescript">
 
 ```typescript
-import { SingleTurnParams } from "deepeval/test-case";
-import { GEval } from "deepeval/metrics";
+import { SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
 
 const subjectiveQuality = new GEval({
   name: "Writing Quality",

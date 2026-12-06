@@ -1,13 +1,13 @@
 """Tests for DeepSeekModel generation_kwargs and settings/secret handling."""
 
-import deepeval.models.llms.deepseek_model as deepseek_mod
+import bencheval.models.llms.deepseek_model as deepseek_mod
 
 from unittest.mock import Mock, patch
 import pytest
 from pydantic import BaseModel, SecretStr
 
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.llms.deepseek_model import DeepSeekModel
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.llms.deepseek_model import DeepSeekModel
 from tests.test_core.stubs import _RecordingClient
 
 
@@ -35,7 +35,7 @@ class TestDeepSeekModelGenerationKwargs:
         )
         assert model.generation_kwargs == {}
 
-    @patch("deepeval.models.llms.deepseek_model.OpenAI")
+    @patch("bencheval.models.llms.deepseek_model.OpenAI")
     def test_generate_uses_generation_kwargs(self, mock_openai):
         """generation_kwargs should be forwarded into chat.completions.create()."""
         mock_client = Mock()
@@ -106,7 +106,7 @@ def test_deepseek_model_uses_explicit_key_over_settings_and_strips_secret(
         api_key="ctor-secret-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -140,7 +140,7 @@ def test_deepseek_model_defaults_from_settings(monkeypatch):
     # No ctor args: everything should come from Settings
     model = DeepSeekModel()
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     kw = client.kwargs
 

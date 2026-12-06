@@ -1,15 +1,15 @@
 from time import perf_counter
 
-from deepeval.dataset import Golden
-from deepeval.constants import PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
-from deepeval.evaluate.configs import DisplayConfig, ErrorConfig
-from deepeval.evaluate.execute import trace_scope as trace_scope_mod
-from deepeval.evaluate.execute.trace_scope import (
+from bencheval.dataset import Golden
+from bencheval.constants import PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
+from bencheval.evaluate.configs import DisplayConfig, ErrorConfig
+from bencheval.evaluate.execute import trace_scope as trace_scope_mod
+from bencheval.evaluate.execute.trace_scope import (
     _assert_test_from_current_trace,
 )
-from deepeval.metrics import BaseMetric
-from deepeval.tracing.context import current_trace_context
-from deepeval.tracing.types import BaseSpan, Trace, TraceSpanStatus
+from bencheval.metrics import BaseMetric
+from bencheval.tracing.context import current_trace_context
+from bencheval.tracing.types import BaseSpan, Trace, TraceSpanStatus
 from tests.test_core.stubs import make_span_api_like
 
 

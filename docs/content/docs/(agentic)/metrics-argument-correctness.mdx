@@ -39,9 +39,9 @@ The `ArgumentCorrectnessMetric()` can be used for [end-to-end](/docs/evaluation-
 <Case id="python">
 
 ```python
-from deepeval.metrics import ArgumentCorrectnessMetric
-from deepeval.test_case import LLMTestCase, ToolCall
-from deepeval import evaluate
+from bencheval.metrics import ArgumentCorrectnessMetric
+from bencheval.test_case import LLMTestCase, ToolCall
+from bencheval import evaluate
 
 metric = ArgumentCorrectnessMetric(
     threshold=0.7,
@@ -77,9 +77,9 @@ evaluate(test_cases=[test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { ArgumentCorrectnessMetric } from "deepeval/metrics";
-import { LLMTestCase, ToolCall } from "deepeval/test-case";
-import { evaluate } from "deepeval";
+import { ArgumentCorrectnessMetric } from "bencheval/metrics";
+import { LLMTestCase, ToolCall } from "bencheval/test-case";
+import { evaluate } from "bencheval";
 
 const metric = new ArgumentCorrectnessMetric({
   threshold: 0.7,
@@ -131,7 +131,7 @@ There are **SIX** optional parameters when creating an `ArgumentCorrectnessMetri
 </Switch>
 
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
@@ -139,7 +139,7 @@ There are **SIX** optional parameters when creating an `ArgumentCorrectnessMetri
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 ### Within components
@@ -151,8 +151,8 @@ You can also run the `ArgumentCorrectnessMetric` within nested components for [c
 <Case id="python">
 
 ```python
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.tracing import observe, update_current_span
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
 ...
 
 @observe(metrics=[metric])
@@ -178,8 +178,8 @@ for golden in dataset.evals_iterator():
 <Case id="typescript">
 
 ```typescript
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { observe, updateCurrentSpan } from "deepeval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
 // ...
 
 const innerComponent = observe({
@@ -212,7 +212,7 @@ for await (const golden of dataset.evalsIterator()) {
 
 </Switch>
 
-When the span a metric is attached to has no <Term py="tools_called" ts="toolsCalled"/> of its own, `deepeval` takes them from the trace. Each tool call belongs to the LLM span that chose its arguments: the tool span's parent if that is an LLM span, otherwise the latest LLM span before it at the same level.
+When the span a metric is attached to has no <Term py="tools_called" ts="toolsCalled"/> of its own, `bencheval` takes them from the trace. Each tool call belongs to the LLM span that chose its arguments: the tool span's parent if that is an LLM span, otherwise the latest LLM span before it at the same level.
 
 - **On an agent (or any other) span**, it judges the tool calls of every LLM span nested under it against that span's `input`.
 - **On an LLM span**, it judges the tool calls that LLM span made.
@@ -262,7 +262,7 @@ The `ArgumentCorrectnessMetric` score is calculated according to the following e
 The `ArgumentCorrectnessMetric` assesses the correctness of the arguments (input parameters) for each tool call, based on the task outlined in the input.
 
 :::note
-You can set the <Term py="verbose_mode" ts="verboseMode"/> of **ANY** `deepeval` metric to <Term py="True" ts="true"/> to debug the `measure()` method:
+You can set the <Term py="verbose_mode" ts="verboseMode"/> of **ANY** `bencheval` metric to <Term py="True" ts="true"/> to debug the `measure()` method:
 
 <Switch>
 
@@ -364,7 +364,7 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
       question: "Can I use Argument Correctness with LangChain, OpenAI, or another framework?",
       answer: (
         <>
-          Yes. <code>deepeval</code> auto-traces agents built with{" "}
+          Yes. <code>bencheval</code> auto-traces agents built with{" "}
           <a href="/integrations/frameworks/langchain">LangChain</a>,{" "}
           <a href="/integrations/frameworks/openai">OpenAI</a>, LlamaIndex,
           CrewAI, and more — see all{" "}

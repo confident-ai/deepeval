@@ -317,7 +317,7 @@ export function setCurrentTrace(trace: Trace | null): void {
 }
 
 /**
- * The innermost open span: deepeval's own, or a confident-trace span deepeval
+ * The innermost open span: bencheval's own, or a confident-trace span bencheval
  * collects, seen through the placeholder that stands in for it.
  */
 export function activeSpan(): BaseSpan | undefined {
@@ -429,7 +429,7 @@ export class TraceManager {
       Array.from(this.settleHooks).map((hook) =>
         hook().catch((error) => {
           if (this.settings.CONFIDENT_TRACE_VERBOSE) {
-            console.warn("[DeepEval] settle hook failed:", error);
+            console.warn("[BenchEval] settle hook failed:", error);
           }
         }),
       ),
@@ -832,10 +832,10 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * One `observe` call: a confident-trace span that deepeval collects.
+ * One `observe` call: a confident-trace span that bencheval collects.
  *
- * While it runs, deepeval code sees it through the bridge's placeholder, which
- * is the deepeval span the trace gets when it ends.
+ * While it runs, bencheval code sees it through the bridge's placeholder, which
+ * is the bencheval span the trace gets when it ends.
  */
 export class Tracer {
   private readonly spanType: string;
@@ -943,7 +943,7 @@ export class Tracer {
           ? output
           : traceManager.mask(placeholder.output);
     }
-    // The content the span exports, masked like deepeval's own.
+    // The content the span exports, masked like bencheval's own.
     setup.exportOn(
       span,
       "span",

@@ -5,7 +5,7 @@ Stress/Concurrency tests for CrewAI Integration
 
 import pytest
 import asyncio
-from deepeval.integrations.crewai import instrument_crewai
+from bencheval.integrations.crewai import instrument_crewai
 
 # App imports
 from tests.test_integrations.test_crewai.apps.simple_app import get_simple_app
@@ -45,7 +45,7 @@ async def test_concurrent_crews_isolation():
     # If traces are being sent to the API background thread, active_spans might not be immediately empty,
     # but the context vars should be clear.
 
-    from deepeval.tracing.context import (
+    from bencheval.tracing.context import (
         current_span_context,
         current_trace_context,
     )

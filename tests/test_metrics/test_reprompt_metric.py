@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.metrics import RepromptMetric
-from deepeval.models.system_one.schema import NoulAnswer, SystemOneAnswers
+from bencheval.errors import BenchEvalError
+from bencheval.metrics import RepromptMetric
+from bencheval.models.system_one.schema import NoulAnswer, SystemOneAnswers
 from tests.test_metrics.system_one_fakes import FakeSystemOneModel
 from tests.test_metrics.helpers import (
     caller_turn,
@@ -174,7 +174,7 @@ def test_speaking_again_after_a_silence_is_a_reprompt():
 
 def test_a_missing_answer_fails_the_metric():
     model = FakeSystemOneModel(answers=SystemOneAnswers())
-    with pytest.raises(DeepEvalError, match="no answer"):
+    with pytest.raises(BenchEvalError, match="no answer"):
         measure(
             RepromptMetric(use_speech_detection=False, system_one_model=model),
             _silence_then_caller_again(),

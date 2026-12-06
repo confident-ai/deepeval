@@ -1,14 +1,14 @@
 import asyncio
 
 import pytest
-from deepeval.models import DeepEvalBaseLLM
+from bencheval.models import BenchEvalBaseLLM
 
-from deepeval.red_team.red_teamer import RedTeamer
-from deepeval.red_team.test_case import RTTestCase
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.red_teamer import RedTeamer
+from bencheval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities import Bias
 
 
-class OfflineModel(DeepEvalBaseLLM):
+class OfflineModel(BenchEvalBaseLLM):
     def load_model(self):
         return self
 

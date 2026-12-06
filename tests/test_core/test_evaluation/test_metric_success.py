@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     BaseConversationalMetric,
     BaseMetric,
     BiasMetric,

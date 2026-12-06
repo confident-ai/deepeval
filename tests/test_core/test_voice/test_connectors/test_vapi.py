@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.voice import VapiConnector
+from bencheval.errors import BenchEvalError
+from bencheval.voice import VapiConnector
 
 
 def _connector(**kwargs) -> VapiConnector:
@@ -52,7 +52,7 @@ def test_overrides_are_passed_through_untouched():
     assert payload["assistantOverrides"] == overrides
 
 
-def test_narrowed_client_messages_regain_the_ones_deepeval_reads():
+def test_narrowed_client_messages_regain_the_ones_bencheval_reads():
     """Without these, turns end on silence and every turn pays for STT."""
     connector = _connector(assistant_overrides={"clientMessages": ["hang"]})
 
@@ -191,5 +191,5 @@ async def test_a_missing_api_key_is_reported_before_any_request(monkeypatch):
     monkeypatch.delenv("VAPI_API_KEY", raising=False)
     connector = VapiConnector(assistant_id="assistant-1", api_key=None)
 
-    with pytest.raises(DeepEvalError, match="VAPI_API_KEY"):
+    with pytest.raises(BenchEvalError, match="VAPI_API_KEY"):
         await connector._open_session()

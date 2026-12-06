@@ -13,9 +13,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import BaseModel
 
-from deepeval.models.llms.anthropic_model import AnthropicModel
-from deepeval.models.llms.gemini_model import GeminiModel
-from deepeval.models.llms.openai_model import OpenAIModel
+from bencheval.models.llms.anthropic_model import AnthropicModel
+from bencheval.models.llms.gemini_model import GeminiModel
+from bencheval.models.llms.openai_model import OpenAIModel
 from tests.test_core.stubs import _make_fake_genai_module
 
 
@@ -115,10 +115,10 @@ async def test_openai_judge_request(
     sync_client, async_client = _openai_client(record)
 
     with patch(
-        "deepeval.models.llms.openai_model.OpenAI",
+        "bencheval.models.llms.openai_model.OpenAI",
         lambda **kw: sync_client,
     ), patch(
-        "deepeval.models.llms.openai_model.AsyncOpenAI",
+        "bencheval.models.llms.openai_model.AsyncOpenAI",
         lambda **kw: async_client,
     ):
         model = OpenAIModel(model=model_name, temperature=0)
@@ -183,7 +183,7 @@ def _gemini_model(mock_require_dep, settings, model_name, response):
 @pytest.mark.parametrize(
     "model_name, input_price, output_price", GEMINI_PRICED_JUDGES
 )
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 async def test_gemini_judge_request(
     mock_require_dep, model_name, input_price, output_price, is_async, settings
 ):
@@ -217,7 +217,7 @@ async def test_gemini_judge_request(
     assert cost.output_tokens == billed_output
 
 
-@patch("deepeval.models.llms.gemini_model.require_dependency")
+@patch("bencheval.models.llms.gemini_model.require_dependency")
 def test_gemini_cost_without_thinking_tokens(mock_require_dep, settings):
     response = SimpleNamespace(
         parsed=_PARSED,
@@ -307,7 +307,7 @@ def _anthropic_model(mock_require_dep, settings, model_name, messages):
     )
     with settings.edit(persist=False):
         settings.ANTHROPIC_API_KEY = "test-key"
-        settings.DEEPEVAL_MODEL_THINKING = None
+        settings.BENCHEVAL_MODEL_THINKING = None
         settings.ANTHROPIC_COST_PER_INPUT_TOKEN = None
         settings.ANTHROPIC_COST_PER_OUTPUT_TOKEN = None
     return AnthropicModel(model=model_name)
@@ -317,7 +317,7 @@ def _anthropic_model(mock_require_dep, settings, model_name, messages):
 @pytest.mark.parametrize(
     "model_name, input_price, output_price", ANTHROPIC_STRUCTURED_JUDGES
 )
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 async def test_anthropic_structured_judge_request(
     mock_require_dep, model_name, input_price, output_price, is_async, settings
 ):
@@ -341,7 +341,7 @@ async def test_anthropic_structured_judge_request(
     "model_name, input_price, output_price, max_tokens",
     ANTHROPIC_LEGACY_JUDGES,
 )
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 async def test_anthropic_legacy_judge_request(
     mock_require_dep,
     model_name,
@@ -364,7 +364,7 @@ async def test_anthropic_legacy_judge_request(
 
 
 @sync_and_async
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 async def test_anthropic_rejected_schema_falls_back_once(
     mock_require_dep, is_async, settings
 ):
@@ -384,7 +384,7 @@ async def test_anthropic_rejected_schema_falls_back_once(
     ]
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_other_bad_requests_still_raise_without_schema(
     mock_require_dep, settings
 ):
@@ -402,7 +402,7 @@ def test_anthropic_other_bad_requests_still_raise_without_schema(
         model.generate("prompt")
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_unrelated_bad_request_keeps_structured_outputs(
     mock_require_dep, settings
 ):
@@ -423,7 +423,7 @@ def test_anthropic_unrelated_bad_request_keeps_structured_outputs(
     assert model._structured_outputs_rejected is False
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_merges_caller_output_config(mock_require_dep, settings):
     messages = _Messages()
     mock_model = _anthropic_model(

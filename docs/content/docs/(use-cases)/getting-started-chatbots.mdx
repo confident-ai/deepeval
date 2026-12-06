@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 import { ASSETS } from "@site/src/assets";
 
-Learn to evaluate any multi-turn chatbot using `deepeval` - including QA agents, customer support chatbots, and even chatrooms.
+Learn to evaluate any multi-turn chatbot using `bencheval` - including QA agents, customer support chatbots, and even chatrooms.
 
 ## Overview
 
@@ -20,14 +20,14 @@ Chatbot Evaluation is different from other types of evaluations because unlike s
 
 ## Prerequisites
 
-Install `deepeval`:
+Install `bencheval`:
 
 <Switch>
 
 <Case id="python">
 
 ```bash
-pip install deepeval
+pip install bencheval
 ```
 
 </Case>
@@ -35,7 +35,7 @@ pip install deepeval
 <Case id="typescript">
 
 ```bash
-npm install deepeval
+npm install bencheval
 ```
 
 </Case>
@@ -55,7 +55,7 @@ CONFIDENT_API_KEY="confident_us..."
 
 Multi-turn evals are tricky because of the ad-hoc nature of conversations. The nth AI output will depend on the (n-1)th user input, and this depends on all prior turns up until the initial message.
 
-Hence, when running evals for the purpose of benchmarking we cannot compare different conversations by looking at their turns. In `deepeval`, multi-turn interactions are grouped by **scenarios** instead. If two conversations occur under the same scenario, we consider those the same.
+Hence, when running evals for the purpose of benchmarking we cannot compare different conversations by looking at their turns. In `bencheval`, multi-turn interactions are grouped by **scenarios** instead. If two conversations occur under the same scenario, we consider those the same.
 
 <ImageDisplayer id="diagrams/in-house/evaluation/conversational-test-case" />
 
@@ -65,11 +65,11 @@ Scenarios are optional in the diagram because not all users start with conversat
 
 ## Run A Multi-Turn Eval
 
-In `deepeval`, chatbots are evaluated as multi-turn **interactions**. In code, you'll have to format them into test cases, which adheres to OpenAI's messages format.
+In `bencheval`, chatbots are evaluated as multi-turn **interactions**. In code, you'll have to format them into test cases, which adheres to OpenAI's messages format.
 
 :::note
 
-`deepeval` provides a wide selection of LLM models that you can easily choose from and run evaluations with.
+`bencheval` provides a wide selection of LLM models that you can easily choose from and run evaluations with.
 
 <include cwd>snippets/models/configure-llm-judge-tabs.mdx</include>
 
@@ -87,7 +87,7 @@ Create a `ConversationalTestCase` by passing in a list of `Turn`s from an existi
 <Case id="python">
 
 ```python title="main.py" showLineNumbers={true}
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[
@@ -104,7 +104,7 @@ test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript title="main.ts" showLineNumbers={true}
-import { ConversationalTestCase, Turn } from "deepeval/test-case";
+import { ConversationalTestCase, Turn } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   turns: [
@@ -130,15 +130,15 @@ You can learn about a `Turn`'s data model [here.](/docs/evaluation-multiturn-tes
 ### Run an evaluation
 
 
-Run an evaluation on the test case using `deepeval`'s multi-turn metrics, or create your own using [Conversational G-Eval](/docs/metrics-llm-evals).
+Run an evaluation on the test case using `bencheval`'s multi-turn metrics, or create your own using [Conversational G-Eval](/docs/metrics-llm-evals).
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.metrics import TurnRelevancyMetric, KnowledgeRetentionMetric
-from deepeval import evaluate
+from bencheval.metrics import TurnRelevancyMetric, KnowledgeRetentionMetric
+from bencheval import evaluate
 ...
 
 evaluate(test_cases=[test_case], metrics=[TurnRelevancyMetric(), KnowledgeRetentionMetric()])
@@ -152,8 +152,8 @@ evaluate(test_cases=[test_case], metrics=[TurnRelevancyMetric(), KnowledgeRetent
 import {
   KnowledgeRetentionMetric,
   TurnRelevancyMetric,
-} from "deepeval/metrics";
-import { evaluate } from "deepeval";
+} from "bencheval/metrics";
+import { evaluate } from "bencheval";
 ...
 
 await evaluate([testCase], [
@@ -190,7 +190,7 @@ npx tsx main.ts
 
 🎉🥳 **Congratulations!** You've just ran your first multi-turn eval. Here's what happened:
 
-- When you call `evaluate()`, `deepeval` runs all your metrics against all your test cases
+- When you call `evaluate()`, `bencheval` runs all your metrics against all your test cases
 - Every metric outputs a score between `0-1`, with a `threshold` defaulted to `0.5`
 - A test case passes only if all metrics pass
 
@@ -218,7 +218,7 @@ If you haven't logged in, you can still upload the test run to Confident AI from
 <Case id="python">
 
 ```bash
-deepeval view
+bencheval view
 ```
 
 </Case>
@@ -226,7 +226,7 @@ deepeval view
 <Case id="typescript">
 
 ```bash
-npx deepeval view
+npx bencheval view
 ```
 
 </Case>
@@ -240,14 +240,14 @@ npx deepeval view
 
 ## Working With Datasets
 
-Although we ran an evaluation in the previous section, it's not very useful because it is far from a standardized benchmark. To create a standardized benchmark for evals, use `deepeval`'s datasets:
+Although we ran an evaluation in the previous section, it's not very useful because it is far from a standardized benchmark. To create a standardized benchmark for evals, use `bencheval`'s datasets:
 
 <Switch>
 
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.dataset import EvaluationDataset, ConversationalGolden
+from bencheval.dataset import EvaluationDataset, ConversationalGolden
 
 dataset = EvaluationDataset(
   goldens=[
@@ -262,7 +262,7 @@ dataset = EvaluationDataset(
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { ConversationalGolden, EvaluationDataset } from "deepeval/dataset";
+import { ConversationalGolden, EvaluationDataset } from "bencheval/dataset";
 
 const dataset = new EvaluationDataset({
   goldens: [
@@ -278,7 +278,7 @@ const dataset = new EvaluationDataset({
 
 </Switch>
 
-A dataset is a collection of goldens in `deepeval`, and in a multi-turn context this these are represented by `ConversationalGolden`s.
+A dataset is a collection of goldens in `bencheval`, and in a multi-turn context this these are represented by `ConversationalGolden`s.
 
 <ImageDisplayer id="diagrams/in-house/datasets/goldens-to-test-cases" />
 
@@ -291,7 +291,7 @@ Evaluating your chatbot from [simulated turns](/docs/getting-started-chatbots#ev
 - Standardizes your test bench, unlike ad-hoc evals
 - Automates the process of manual prompting, which can take hours
 
-Both of which are solved using `deepeval`'s `ConversationSimulator`.
+Both of which are solved using `bencheval`'s `ConversationSimulator`.
 
 <Steps>
 <Step>
@@ -305,7 +305,7 @@ Create a `ConversationalGolden` by providing who the user is, the scenario, and 
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.dataset import EvaluationDataset, ConversationalGolden, Persona
+from bencheval.dataset import EvaluationDataset, ConversationalGolden, Persona
 
 golden = ConversationalGolden(
     scenario="Andy Byron wants to purchase a VIP ticket to a Coldplay concert.",
@@ -325,7 +325,7 @@ import {
   ConversationalGolden,
   EvaluationDataset,
   Persona,
-} from "deepeval/dataset";
+} from "bencheval/dataset";
 
 const golden = new ConversationalGolden({
   scenario: "Andy Byron wants to purchase a VIP ticket to a Coldplay concert.",
@@ -368,7 +368,7 @@ await dataset.push({ alias: "A new multi-turn dataset" });
   src={ASSETS.gettingStartedChatbotEvalsMultiturnDataset}
   confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/dataset-management/create-goldens"
   label="Multi-turn datasets on Confident AI"
-  description="Push conversational goldens from deepeval and pull them back for your next run."
+  description="Push conversational goldens from bencheval and pull them back for your next run."
 />
 
 </Step>
@@ -389,14 +389,14 @@ Your model callback is handed the `input`, the `turns` so far, and a stable <Ter
 ### Simulate turns
 
 
-Use `deepeval`'s `ConversationSimulator` to simulate turns using goldens in your dataset:
+Use `bencheval`'s `ConversationSimulator` to simulate turns using goldens in your dataset:
 
 <Switch>
 
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.simulator import ConversationSimulator
+from bencheval.simulator import ConversationSimulator
 
 simulator = ConversationSimulator(model_callback=model_callback)
 conversational_test_cases = simulator.simulate(
@@ -410,8 +410,8 @@ conversational_test_cases = simulator.simulate(
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { ConversationalGolden } from "deepeval/dataset";
-import { ConversationSimulator } from "deepeval";
+import { ConversationalGolden } from "bencheval/dataset";
+import { ConversationSimulator } from "bencheval";
 
 const simulator = new ConversationSimulator({ modelCallback });
 const conversationalTestCases = await simulator.simulate({
@@ -487,8 +487,8 @@ Run an evaluation like how you learnt in the previous section:
 <Case id="python">
 
 ```python
-from deepeval.metrics import TurnRelevancyMetric
-from deepeval import evaluate
+from bencheval.metrics import TurnRelevancyMetric
+from bencheval import evaluate
 ...
 
 evaluate(conversational_test_cases, metrics=[TurnRelevancyMetric()])
@@ -499,8 +499,8 @@ evaluate(conversational_test_cases, metrics=[TurnRelevancyMetric()])
 <Case id="typescript">
 
 ```typescript
-import { TurnRelevancyMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 ...
 
 await evaluate(conversationalTestCases, [new TurnRelevancyMetric()]);

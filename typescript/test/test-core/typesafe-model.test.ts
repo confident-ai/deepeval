@@ -17,7 +17,7 @@ jest.mock(
   { virtual: true },
 );
 
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import { SystemOneContextLimitError, TypeSafeModel } from "@/models/system-one";
 
 describe("TypeSafeModel", () => {
@@ -137,7 +137,7 @@ describe("TypeSafeModel", () => {
 
   it("refuses an empty question set", async () => {
     const model = new TypeSafeModel({ apiKey: "k" });
-    await expect(model.decide("s", {})).rejects.toThrow(DeepEvalError);
+    await expect(model.decide("s", {})).rejects.toThrow(BenchEvalError);
     expect(systemOne).not.toHaveBeenCalled();
   });
 

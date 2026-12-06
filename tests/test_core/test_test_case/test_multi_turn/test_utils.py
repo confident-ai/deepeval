@@ -1,5 +1,5 @@
-from deepeval.test_case import Turn
-from deepeval.metrics.utils import get_unit_interactions
+from bencheval.test_case import Turn
+from bencheval.metrics.utils import get_unit_interactions
 
 
 def make_turns(seq):

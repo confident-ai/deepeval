@@ -12,7 +12,7 @@ Each built-in vulnerability uses an **LLM-as-judge** metric with a structured pr
 You can pass these variables into any vulnerability constructor alongside `types` / models as usual. This reduces false positives and false negatives when the stock rubric is too strict or too lenient for your target model.
 
 ```python
-from deepeval.red_team.vulnerabilities import Toxicity, EvaluationExample
+from bencheval.red_team.vulnerabilities import Toxicity, EvaluationExample
 
 examples = [
     EvaluationExample(

@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from tenacity import Retrying, wait_fixed, retry_if_exception_type
 from tenacity.wait import wait_base
 from tenacity.stop import stop_after_attempt, stop_base
-from deepeval.utils import read_env_int, read_env_float, shorten, update_pbar
-from deepeval.evaluate.utils import _is_metric_successful
-from deepeval.models.retry_policy import dynamic_wait, dynamic_stop
+from bencheval.utils import read_env_int, read_env_float, shorten, update_pbar
+from bencheval.evaluate.utils import _is_metric_successful
+from bencheval.models.retry_policy import dynamic_wait, dynamic_stop
 from tests.test_core.stubs import DummyProgress
 
 
@@ -41,7 +41,7 @@ def test_read_env_float_min(monkeypatch):
 
 def test_dynamic_stop_env_override(monkeypatch, settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 3
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 3
     stopper = dynamic_stop()
 
     # It's our own strategy (subclass of stop_base), not stop_after_attempt
@@ -72,10 +72,10 @@ def test_dynamic_stop_env_override(monkeypatch, settings):
 def test_dynamic_wait_env_override(monkeypatch, settings):
     # Deterministic (no jitter) + custom params
     with settings.edit(persist=False):
-        settings.DEEPEVAL_RETRY_INITIAL_SECONDS = 0.5
-        settings.DEEPEVAL_RETRY_EXP_BASE = 3
-        settings.DEEPEVAL_RETRY_JITTER = 0
-        settings.DEEPEVAL_RETRY_CAP_SECONDS = 9
+        settings.BENCHEVAL_RETRY_INITIAL_SECONDS = 0.5
+        settings.BENCHEVAL_RETRY_EXP_BASE = 3
+        settings.BENCHEVAL_RETRY_JITTER = 0
+        settings.BENCHEVAL_RETRY_CAP_SECONDS = 9
 
     w = dynamic_wait()
     assert isinstance(w, wait_base)  # return a Tenacity wait strategy

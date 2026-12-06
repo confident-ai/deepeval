@@ -6,7 +6,7 @@ A basic single-agent crew for testing simple kickoff traces.
 from crewai import Task
 from crewai.tools import tool
 
-from deepeval.integrations.crewai import Crew, Agent, LLM, tool
+from bencheval.integrations.crewai import Crew, Agent, LLM, tool
 
 
 def get_simple_app(id_suffix: str = ""):

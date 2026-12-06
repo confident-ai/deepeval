@@ -6,7 +6,7 @@ languages: [python]
 ---
 
 
-If you already have prepared contexts, you can skip document processing. Simply provide these contexts to `deepeval`'s `Synthesizer`, and it will generate goldens directly without processing documents.
+If you already have prepared contexts, you can skip document processing. Simply provide these contexts to `bencheval`'s `Synthesizer`, and it will generate goldens directly without processing documents.
 
 <div
   style={{
@@ -30,7 +30,7 @@ To generate synthetic single or multi-turn goldens from documents, simply provid
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 goldens = synthesizer.generate_goldens_from_contexts(
@@ -57,7 +57,7 @@ The `generate_goldens_from_docs()` method calls the `generate_goldens_from_conte
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 conversational_goldens = synthesizer.generate_conversational_goldens_from_contexts(

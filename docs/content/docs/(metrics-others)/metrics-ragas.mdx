@@ -6,7 +6,7 @@ languages: [python]
 ---
 
 
-The RAGAS metric in `deepeval` is the average of four RAGAS metrics: answer relevancy, faithfulness, contextual precision, and contextual recall.
+The RAGAS metric in `bencheval` is the average of four RAGAS metrics: answer relevancy, faithfulness, contextual precision, and contextual recall.
 
 The four metrics are:
 
@@ -18,14 +18,14 @@ The four metrics are:
 It provides a score to holistically evaluate of your RAG pipeline's generator and retriever.
 
 :::info[WHAT'S THE DIFFERENCE?]
-The `RAGASMetric` uses the `ragas` library under the hood and are available on `deepeval` with the intention to allow users of `deepeval` can have access to `ragas` in `deepeval`'s ecosystem as well. They are implemented in an almost identical way to `deepeval`'s default RAG metrics. However there are a few differences, including but not limited to:
+The `RAGASMetric` uses the `ragas` library under the hood and are available on `bencheval` with the intention to allow users of `bencheval` can have access to `ragas` in `bencheval`'s ecosystem as well. They are implemented in an almost identical way to `bencheval`'s default RAG metrics. However there are a few differences, including but not limited to:
 
-- `deepeval`'s RAG metrics generates a reason that corresponds to the score equation. Although both `ragas` and `deepeval` has equations attached to their default metrics, `deepeval` incorporates an LLM judges' reasoning along the way.
-- `deepeval`'s RAG metrics are debuggable - meaning you can inspect the LLM judges' judgements along the way to see why the score is a certain way.
-- `deepeval`'s RAG metrics are JSON confineable. You'll often meet `NaN` scores in `ragas` because of invalid JSONs generated - but `deepeval` offers a way for you to use literally any custom LLM for evaluation and [JSON confine them in a few lines of code.](/guides/guides-using-custom-llms)
-- `deepeval`'s RAG metrics integrates **fully** with `deepeval`'s ecosystem. This means you'll get access to metrics caching, native support for `pytest` integrations, first-class error handling, and so much more.
+- `bencheval`'s RAG metrics generates a reason that corresponds to the score equation. Although both `ragas` and `bencheval` has equations attached to their default metrics, `bencheval` incorporates an LLM judges' reasoning along the way.
+- `bencheval`'s RAG metrics are debuggable - meaning you can inspect the LLM judges' judgements along the way to see why the score is a certain way.
+- `bencheval`'s RAG metrics are JSON confineable. You'll often meet `NaN` scores in `ragas` because of invalid JSONs generated - but `bencheval` offers a way for you to use literally any custom LLM for evaluation and [JSON confine them in a few lines of code.](/guides/guides-using-custom-llms)
+- `bencheval`'s RAG metrics integrates **fully** with `bencheval`'s ecosystem. This means you'll get access to metrics caching, native support for `pytest` integrations, first-class error handling, and so much more.
 
-Due to these reasons, we highly recommend that you use `deepeval`'s RAG metrics instead. They're proven to work, and if not better according to [examples shown in some studies.](https://arxiv.org/pdf/2409.06595)
+Due to these reasons, we highly recommend that you use `bencheval`'s RAG metrics instead. They're proven to work, and if not better according to [examples shown in some studies.](https://arxiv.org/pdf/2409.06595)
 
 :::
 
@@ -46,12 +46,12 @@ First, install `ragas`:
 pip install ragas
 ```
 
-Then, use it within `deepeval`:
+Then, use it within `bencheval`:
 
 ```python
-from deepeval import evaluate
-from deepeval.metrics.ragas import RagasMetric
-from deepeval.test_case import LLMTestCase
+from bencheval import evaluate
+from bencheval.metrics.ragas import RagasMetric
+from bencheval.test_case import LLMTestCase
 
 # Replace this with the actual output from your LLM application
 actual_output = "We offer a 30-day full refund at no extra cost."
@@ -87,10 +87,10 @@ There are **THREE** optional parameters when creating a `RagasMetric`:
 You can also choose to import and execute each metric individually:
 
 ```python
-from deepeval.metrics.ragas import RAGASAnswerRelevancyMetric
-from deepeval.metrics.ragas import RAGASFaithfulnessMetric
-from deepeval.metrics.ragas import RAGASContextualRecallMetric
-from deepeval.metrics.ragas import RAGASContextualPrecisionMetric
+from bencheval.metrics.ragas import RAGASAnswerRelevancyMetric
+from bencheval.metrics.ragas import RAGASFaithfulnessMetric
+from bencheval.metrics.ragas import RAGASContextualRecallMetric
+from bencheval.metrics.ragas import RAGASContextualPrecisionMetric
 ```
 
 These metrics accept the same arguments as the `RagasMetric`.
@@ -102,10 +102,10 @@ These metrics accept the same arguments as the `RagasMetric`.
   qas={[
     {
       question:
-        "Should I use deepeval's native RAG metrics or the RAGAS metric?",
+        "Should I use bencheval's native RAG metrics or the RAGAS metric?",
       answer: (
         <>
-          Prefer <code>deepeval</code>'s native RAG metrics: they give reasons,
+          Prefer <code>bencheval</code>'s native RAG metrics: they give reasons,
           are debuggable, are JSON-confineable (avoiding <code>ragas</code>'{" "}
           <code>NaN</code> scores), and integrate with caching and{" "}
           <code>pytest</code>. Use <code>RagasMetric</code>{" "}
@@ -119,7 +119,7 @@ These metrics accept the same arguments as the `RagasMetric`.
         <>
           <code>ragas</code> returns <code>NaN</code> when the model emits invalid
           JSON, and <code>RagasMetric</code> wraps it directly.{" "}
-          <code>deepeval</code>'s native RAG metrics let you{" "}
+          <code>bencheval</code>'s native RAG metrics let you{" "}
           <a href="/guides/guides-using-custom-llms">JSON-confine</a> any custom
           LLM to avoid this.
         </>

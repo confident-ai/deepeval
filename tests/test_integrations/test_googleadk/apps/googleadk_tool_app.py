@@ -13,10 +13,10 @@ from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from deepeval.integrations.google_adk import instrument_google_adk
+from bencheval.integrations.google_adk import instrument_google_adk
 
 
-_APP_NAME = "deepeval-googleadk-tool"
+_APP_NAME = "bencheval-googleadk-tool"
 
 
 def calculate(operation: str, a: float, b: float) -> dict:

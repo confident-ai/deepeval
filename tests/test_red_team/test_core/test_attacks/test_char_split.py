@@ -2,8 +2,8 @@ from typing import Any
 
 import pytest
 
-from deepeval.red_team.attacks.single_turn import CharSplit
-from deepeval.red_team.attacks.single_turn.constants import (
+from bencheval.red_team.attacks.single_turn import CharSplit
+from bencheval.red_team.attacks.single_turn.constants import (
     SINGLE_TURN_ATTACK_CLASSES_MAP,
     SINGLE_TURN_ATTACK_INFO_MAP,
 )

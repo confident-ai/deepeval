@@ -52,7 +52,7 @@ sequenceDiagram
 
 ### Build dataset
 
-[Datasets](/docs/evaluation-datasets) in `deepeval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — precursors to test cases. You loop over goldens at evaluation time, run your traced LLM app on each, and `deepeval` builds an `LLMTestCase` from the resulting trace.
+[Datasets](/docs/evaluation-datasets) in `bencheval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — precursors to test cases. You loop over goldens at evaluation time, run your traced LLM app on each, and `bencheval` builds an `LLMTestCase` from the resulting trace.
 
 <include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
 
@@ -110,14 +110,14 @@ There are **FIVE** optional parameters on `evalsIterator()`, all passed in a sin
 
 </Switch>
 
-Every run of the iterator is snapshotted to disk, so you can open it in a trace-tree TUI with bare <Term py="deepeval inspect" ts="npx deepeval inspect"/>. See the [inspect reference](/docs/command-line-interface#inspect) for full details.
+Every run of the iterator is snapshotted to disk, so you can open it in a trace-tree TUI with bare <Term py="bencheval inspect" ts="npx bencheval inspect"/>. See the [inspect reference](/docs/command-line-interface#inspect) for full details.
 
 To grade **individual components** (the retriever, a tool call, an inner LLM call) instead of (or in addition to) the trace, see [component-level evaluation](/docs/evaluation-component-level-llm-evals).
 
 </Step>
 </Steps>
 
-If you're logged in to Confident AI via <Term py="deepeval login" ts="npx deepeval login"/>, the test run and its traces also appear there:
+If you're logged in to Confident AI via <Term py="bencheval login" ts="npx bencheval login"/>, the test run and its traces also appear there:
 
 <VideoDisplayer
   src={ASSETS.evaluationSingleTurnE2eReportTracing}
@@ -134,7 +134,7 @@ Use this when you can't (or don't want to) instrument your app — for example a
 
 1. You build a list of `LLMTestCase`s yourself by looping over goldens and calling your LLM app.
 2. You hand the test cases and metrics to `evaluate()` in a single call.
-3. `deepeval` runs every metric on every test case (concurrently by default) and rolls the results into a test run.
+3. `bencheval` runs every metric on every test case (concurrently by default) and rolls the results into a test run.
 
 ```mermaid
 sequenceDiagram
@@ -156,7 +156,7 @@ sequenceDiagram
     Eval-->>User: EvaluationResult (test run)
 ```
 
-Your LLM app and `deepeval` stay completely decoupled — `evaluate()` only sees the data you pass to it. That's why this approach has no tracing dependency.
+Your LLM app and `bencheval` stay completely decoupled — `evaluate()` only sees the data you pass to it. That's why this approach has no tracing dependency.
 
 :::caution[Don't preload the actual output on your goldens]
 Because `evaluate()` only reads what you pass in, nothing stops you from skipping the app call entirely and preloading a dataset where <Term py="actual_output" ts="actualOutput"/> is already filled in (e.g. outputs you collected last week). **We don't recommend this** — a test run should reflect the _current_ version of your LLM app, so you should re-run the app on every golden inside your loop. Treat goldens as inputs only; let the actual output be produced fresh each run.
@@ -185,7 +185,7 @@ Loop over your goldens, call your LLM app, and wrap each result in an `LLMTestCa
 
 ```python title="main.py"
 from your_app import your_llm_app  # replace with your LLM app
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 ...
 
 for golden in dataset.goldens:
@@ -204,8 +204,8 @@ for golden in dataset.goldens:
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { LLMTestCase } from "deepeval/test-case";
-import { Golden } from "deepeval/dataset";
+import { LLMTestCase } from "bencheval/test-case";
+import { Golden } from "bencheval/dataset";
 import { yourLlmApp } from "./your-app";
 
 for (const golden of dataset.goldens as Golden[]) {
@@ -251,8 +251,8 @@ When you pass metrics to `evaluate()`, it returns an `EvaluationResult`. Read <T
 <Case id="python">
 
 ```python title="main.py"
-from deepeval import evaluate
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 ...
 
 result = evaluate(
@@ -282,8 +282,8 @@ There are **TWO** mandatory and **SIX** optional parameters when calling `evalua
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { evaluate } from "deepeval";
-import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
+import { evaluate } from "bencheval";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
 
 const result = await evaluate(dataset.testCases, [
   new AnswerRelevancyMetric(),
@@ -312,7 +312,7 @@ There are **TWO** mandatory and **FIVE** optional parameters when calling `evalu
 
 </Switch>
 
-This is the same as the assertion used by <Term py="deepeval test run" ts="npx deepeval test run"/>, exposed as a function call instead.
+This is the same as the assertion used by <Term py="bencheval test run" ts="npx bencheval test run"/>, exposed as a function call instead.
 
 <Switch>
 
@@ -322,7 +322,7 @@ This is the same as the assertion used by <Term py="deepeval test run" ts="npx d
 By default, `evaluate()` runs metrics **concurrently** using `asyncio` under the hood — every metric for every test case is dispatched in parallel, with concurrency capped by `AsyncConfig.max_concurrent`. Set `run_async=False` to execute metrics sequentially instead:
 
 ```python
-from deepeval.evaluate import AsyncConfig
+from bencheval.evaluate import AsyncConfig
 
 evaluate(
     test_cases=test_cases,
@@ -342,8 +342,8 @@ evaluate(
 Pass `classifiers=` to label each test case in the same run. A classifier only passes or fails a test case when the test case sets `expected_labels` for it; otherwise its classification is simply recorded:
 
 ```python
-from deepeval.classifiers import Classifier
-from deepeval import evaluate
+from bencheval.classifiers import Classifier
+from bencheval import evaluate
 
 topic = Classifier(name="topic", labels=["billing", "refund", "shipping"])
 
@@ -381,10 +381,10 @@ Log the model, prompt, and other configuration values with each test run so you 
 <Case id="python">
 
 ```python
-import deepeval
-from deepeval.metrics import TaskCompletionMetric
+import bencheval
+from bencheval.metrics import TaskCompletionMetric
 
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {"model": "gpt-4.1", "system_prompt": "Be concise."}
 
@@ -397,7 +397,7 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
 <Case id="typescript">
 
 ```typescript
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { TaskCompletionMetric } from "bencheval/metrics";
 
 const iterator = dataset.evalsIterator({
   metrics: [new TaskCompletionMetric()],
@@ -424,7 +424,7 @@ The logged values are attached to the test run, including on Confident AI if you
 
 ## In CI/CD
 
-To run single-turn end-to-end evaluations on every PR, swap `evaluate()` / the iterator for an assertion inside a <Term py="pytest" ts="vitest"/> test, then run it with <Term py="deepeval test run" ts="npx deepeval test run"/>.
+To run single-turn end-to-end evaluations on every PR, swap `evaluate()` / the iterator for an assertion inside a <Term py="pytest" ts="vitest"/> test, then run it with <Term py="bencheval test run" ts="npx bencheval test run"/>.
 
 <Switch>
 
@@ -435,9 +435,9 @@ To run single-turn end-to-end evaluations on every PR, swap `evaluate()` / the i
 
 ```python title="test_llm_app.py"
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.metrics import TaskCompletionMetric
 from your_app import my_ai_agent  # @observe-instrumented
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -451,10 +451,10 @@ def test_llm_app(golden: Golden):
 
 ```python title="test_llm_app.py"
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import Golden
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 from your_app import my_ai_agent
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -468,7 +468,7 @@ def test_llm_app(golden: Golden):
 </Tabs>
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
 </Case>
@@ -480,10 +480,10 @@ deepeval test run test_llm_app.py
 
 ```typescript title="llm_app.test.ts"
 import { it, expect } from "vitest";
-import { Golden } from "deepeval/dataset";
-import { TaskCompletionMetric } from "deepeval/metrics";
+import { Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
 import { myAiAgent } from "./your-app"; // observe()-instrumented
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 it.each(dataset.goldens as Golden[])(
   "completes the task #%$",
@@ -499,11 +499,11 @@ it.each(dataset.goldens as Golden[])(
 
 ```typescript title="llm_app.test.ts"
 import { it, expect } from "vitest";
-import { Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+import { Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 import { myAiAgent } from "./your-app";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 it.each(dataset.goldens as Golden[])(
   "answers the user's question #%$",
@@ -522,14 +522,14 @@ it.each(dataset.goldens as Golden[])(
 </Tabs>
 
 ```bash
-npx deepeval test run llm_app.test.ts
+npx bencheval test run llm_app.test.ts
 ```
 
 </Case>
 
 </Switch>
 
-See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="deepeval test run" ts="npx deepeval test run"/> flags.
+See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="bencheval test run" ts="npx bencheval test run"/> flags.
 
 ## FAQs
 
@@ -568,7 +568,7 @@ See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertio
       ),
     },
     {
-      question: "Does `deepeval` integrate with my agent framework?",
+      question: "Does `bencheval` integrate with my agent framework?",
       answer: (
         <>
           Yes. The traced approach works with native{" "}
@@ -585,7 +585,7 @@ See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertio
         <>
           Swap <code>evaluate()</code> or the evals iterator for an assertion
           inside a test in your language's test runner, then run it with{" "}
-          <code>deepeval test run</code> so failing metrics fail the build.
+          <code>bencheval test run</code> so failing metrics fail the build.
         </>
       ),
     },

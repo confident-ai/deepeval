@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import ToolPermissionMetric
-from deepeval.test_case import LLMTestCase, ToolCall
+from bencheval.metrics import ToolPermissionMetric
+from bencheval.test_case import LLMTestCase, ToolCall
 
 
 def _test_case(tool_names):

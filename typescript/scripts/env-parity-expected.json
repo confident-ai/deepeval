@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "The known, deliberate differences between Python's Settings (deepeval/config/settings.py)",
+    "The known, deliberate differences between Python's Settings (bencheval/config/settings.py)",
     "and the TypeScript Zod schema (typescript/src/config/schema.ts).",
     "`npm run check:env-parity` recomputes the difference and fails when it stops matching this file,",
     "so drifting apart is a CI failure rather than something discovered months later.",
@@ -19,18 +19,18 @@
         "USE_LOCAL_EMBEDDINGS"
       ],
       "timeoutSystem": [
-        "DEEPEVAL_DISABLE_TIMEOUTS",
-        "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
-        "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE",
-        "DEEPEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE"
+        "BENCHEVAL_DISABLE_TIMEOUTS",
+        "BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
+        "BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE",
+        "BENCHEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE"
       ],
       "displayTruncation": [
-        "DEEPEVAL_MAXLEN_LONG",
-        "DEEPEVAL_MAXLEN_MEDIUM",
-        "DEEPEVAL_MAXLEN_SHORT",
-        "DEEPEVAL_MAXLEN_TINY",
-        "DEEPEVAL_SHORTEN_DEFAULT_MAXLEN",
-        "DEEPEVAL_SHORTEN_SUFFIX"
+        "BENCHEVAL_MAXLEN_LONG",
+        "BENCHEVAL_MAXLEN_MEDIUM",
+        "BENCHEVAL_MAXLEN_SHORT",
+        "BENCHEVAL_MAXLEN_TINY",
+        "BENCHEVAL_SHORTEN_DEFAULT_MAXLEN",
+        "BENCHEVAL_SHORTEN_SUFFIX"
       ],
       "litellm": [
         "LITELLM_API_BASE",
@@ -61,9 +61,9 @@
         "names": [
           "ASSEMBLYAI_API_KEY",
           "CARTESIA_API_KEY",
-          "DEEPEVAL_STT_MODEL",
-          "DEEPEVAL_TTS_MODEL",
-          "DEEPEVAL_VOICE_FOLDER",
+          "BENCHEVAL_STT_MODEL",
+          "BENCHEVAL_TTS_MODEL",
+          "BENCHEVAL_VOICE_FOLDER",
           "DEEPGRAM_API_KEY",
           "ELEVENLABS_API_KEY",
           "USE_ASSEMBLYAI_STT",
@@ -77,19 +77,19 @@
           "USE_OPENAI_TTS"
         ]
       },
-      "other": ["DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING"]
+      "other": ["BENCHEVAL_MAX_CONCURRENT_DOC_PROCESSING"]
     },
     "neverPorting": {
       "$comment": "Will not be ported. Each needs a reason, not just a listing.",
       "retryPolicy": {
-        "$comment": "Python's knobs configure a retry layer wrapping LLM provider calls, built on tenacity plus 1000+ lines of per-provider exception taxonomy. TS delegates to each provider SDK's own retry (openai and @anthropic-ai/sdk default to 2), which is what Python does when a provider is listed in DEEPEVAL_SDK_RETRY_PROVIDERS. Adding a deepeval-level retry without also zeroing the SDK's would nest the two layers and multiply the attempt count.",
+        "$comment": "Python's knobs configure a retry layer wrapping LLM provider calls, built on tenacity plus 1000+ lines of per-provider exception taxonomy. TS delegates to each provider SDK's own retry (openai and @anthropic-ai/sdk default to 2), which is what Python does when a provider is listed in BENCHEVAL_SDK_RETRY_PROVIDERS. Adding a bencheval-level retry without also zeroing the SDK's would nest the two layers and multiply the attempt count.",
         "names": [
-          "DEEPEVAL_RETRY_CAP_SECONDS",
-          "DEEPEVAL_RETRY_EXP_BASE",
-          "DEEPEVAL_RETRY_INITIAL_SECONDS",
-          "DEEPEVAL_RETRY_JITTER",
-          "DEEPEVAL_RETRY_MAX_ATTEMPTS",
-          "DEEPEVAL_SDK_RETRY_PROVIDERS"
+          "BENCHEVAL_RETRY_CAP_SECONDS",
+          "BENCHEVAL_RETRY_EXP_BASE",
+          "BENCHEVAL_RETRY_INITIAL_SECONDS",
+          "BENCHEVAL_RETRY_JITTER",
+          "BENCHEVAL_RETRY_MAX_ATTEMPTS",
+          "BENCHEVAL_SDK_RETRY_PROVIDERS"
         ]
       },
       "pythonRuntimeSpecific": {
@@ -97,9 +97,9 @@
         "names": [
           "CUDA_LAUNCH_BLOCKING",
           "CUDA_VISIBLE_DEVICES",
-          "DEEPEVAL_DEBUG_ASYNC",
-          "DEEPEVAL_TIMEOUT_SEMAPHORE_WARN_AFTER_SECONDS",
-          "DEEPEVAL_TIMEOUT_THREAD_LIMIT",
+          "BENCHEVAL_DEBUG_ASYNC",
+          "BENCHEVAL_TIMEOUT_SEMAPHORE_WARN_AFTER_SECONDS",
+          "BENCHEVAL_TIMEOUT_THREAD_LIMIT",
           "PYTHONPATH",
           "TOKENIZERS_PARALLELISM",
           "TRANSFORMERS_NO_ADVISORY_WARNINGS"
@@ -107,7 +107,7 @@
       },
       "noFeatureToOptOutOf": {
         "$comment": "cli/version.ts only reads package.json, so there is no update check to suppress. Revisit if TS gains one.",
-        "names": ["DEEPEVAL_UPDATE_WARNING_OPT_IN"]
+        "names": ["BENCHEVAL_UPDATE_WARNING_OPT_IN"]
       }
     }
   },
@@ -120,15 +120,15 @@
     }
   },
   "outsideBothSchemas": {
-    "$comment": "Read directly from process.env rather than declared as settings, so they are invisible to `deepeval settings` and `deepeval diagnose` by design. Internal, run-scoped plumbing set by the CLI for its own workers, not intended for users.",
+    "$comment": "Read directly from process.env rather than declared as settings, so they are invisible to `bencheval settings` and `bencheval diagnose` by design. Internal, run-scoped plumbing set by the CLI for its own workers, not intended for users.",
     "typescript": [
-      "DEEPEVAL",
-      "DEEPEVAL_DISPLAY",
-      "DEEPEVAL_MAX_CONCURRENT",
-      "DEEPEVAL_OFFICIAL",
-      "DEEPEVAL_RESULTS_DIR",
+      "BENCHEVAL",
+      "BENCHEVAL_DISPLAY",
+      "BENCHEVAL_MAX_CONCURRENT",
+      "BENCHEVAL_OFFICIAL",
+      "BENCHEVAL_RESULTS_DIR",
       "CONFIDENT_TRACING_ENABLED"
     ],
-    "python": ["DEEPEVAL_DISABLE_LEGACY_KEYFILE", "DEEPEVAL_NO_INSPECT_PROMPT"]
+    "python": ["BENCHEVAL_DISABLE_LEGACY_KEYFILE", "BENCHEVAL_NO_INSPECT_PROMPT"]
   }
 }

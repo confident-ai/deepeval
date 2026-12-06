@@ -2,14 +2,14 @@ import pytest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from deepeval.errors import DeepEvalError
-from deepeval.models.llms.anthropic_model import (
+from bencheval.errors import BenchEvalError
+from bencheval.models.llms.anthropic_model import (
     AnthropicModel,
     DEFAULT_MAX_TOKENS,
     DEFAULT_THINKING_MAX_TOKENS,
     MIN_THINKING_BUDGET_TOKENS,
 )
-from deepeval.config.settings import reset_settings, get_settings
+from bencheval.config.settings import reset_settings, get_settings
 from pydantic import BaseModel, SecretStr
 
 from tests.test_core.stubs import _RecordingClient
@@ -19,7 +19,7 @@ from tests.test_core.stubs import _RecordingClient
 ########################################################
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_accepts_legacy_anthropic_api_key_keyword_and_uses_it(
     mock_require_dep,
     settings,
@@ -55,7 +55,7 @@ def test_anthropic_model_accepts_legacy_anthropic_api_key_keyword_and_uses_it(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -72,7 +72,7 @@ def test_anthropic_model_accepts_legacy_anthropic_api_key_keyword_and_uses_it(
 ##########################
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_uses_explicit_key_over_settings_and_strips_secret(
     mock_require_dep,
     settings,
@@ -105,7 +105,7 @@ def test_anthropic_model_uses_explicit_key_over_settings_and_strips_secret(
         api_key="constructor-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -117,7 +117,7 @@ def test_anthropic_model_uses_explicit_key_over_settings_and_strips_secret(
     assert api_key == "constructor-key"
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_uses_settings_key_when_no_explicit_key(
     mock_require_dep,
     settings,
@@ -145,7 +145,7 @@ def test_anthropic_model_uses_settings_key_when_no_explicit_key(
     assert client.kwargs["api_key"] == "env-only-key"
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_uses_explicit_key_when_settings_missing(
     mock_require_dep,
     monkeypatch,
@@ -173,7 +173,7 @@ def test_anthropic_model_uses_explicit_key_when_settings_missing(
     assert client.kwargs["api_key"] == "explicit-key"
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_raises_when_no_key_configured(
     mock_require_dep,
     monkeypatch,
@@ -193,13 +193,13 @@ def test_anthropic_model_raises_when_no_key_configured(
     )
     mock_require_dep.return_value = fake_anthropic_module
 
-    # Error should come from require_secret_api_key / DeepEvalError,
+    # Error should come from require_secret_api_key / BenchEvalError,
     # not from missing anthropic dependency.
-    with pytest.raises(DeepEvalError, match="not configured"):
+    with pytest.raises(BenchEvalError, match="not configured"):
         AnthropicModel(model="claude-3-7-sonnet-latest")
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_raises_when_explicit_key_empty(
     mock_require_dep,
     monkeypatch,
@@ -218,14 +218,14 @@ def test_anthropic_model_raises_when_explicit_key_empty(
     )
     mock_require_dep.return_value = fake_anthropic_module
 
-    with pytest.raises(DeepEvalError, match="empty"):
+    with pytest.raises(BenchEvalError, match="empty"):
         AnthropicModel(
             model="claude-3-7-sonnet-latest",
             api_key="",
         )
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_model_raises_when_settings_key_empty(
     mock_require_dep,
     settings,
@@ -245,7 +245,7 @@ def test_anthropic_model_raises_when_settings_key_empty(
     )
     mock_require_dep.return_value = fake_anthropic_module
 
-    with pytest.raises(DeepEvalError, match="empty"):
+    with pytest.raises(BenchEvalError, match="empty"):
         AnthropicModel(model="claude-3-7-sonnet-latest")
 
 
@@ -254,7 +254,7 @@ def test_anthropic_model_raises_when_settings_key_empty(
 ##############################
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_calculate_cost_returns_correct_value(
     mock_require_dep, settings
 ):
@@ -277,7 +277,7 @@ def test_anthropic_calculate_cost_returns_correct_value(
     assert cost == expected
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_calculate_cost_returns_none_when_prices_missing(
     mock_require_dep, settings
 ):
@@ -300,7 +300,7 @@ def test_anthropic_calculate_cost_returns_none_when_prices_missing(
     assert cost is None
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_calculate_cost_with_zero_tokens(mock_require_dep, settings):
     with settings.edit(persist=False):
         settings.ANTHROPIC_API_KEY = "test-key"
@@ -319,7 +319,7 @@ def test_anthropic_calculate_cost_with_zero_tokens(mock_require_dep, settings):
 
 
 ###################################
-# DEEPEVAL_MODEL_THINKING behavior #
+# BENCHEVAL_MODEL_THINKING behavior #
 ###################################
 
 
@@ -350,7 +350,7 @@ def _anthropic_model(mock_require_dep, settings, model, thinking=None):
         settings.ANTHROPIC_API_KEY = "test-key"
         settings.ANTHROPIC_COST_PER_INPUT_TOKEN = 1e-6
         settings.ANTHROPIC_COST_PER_OUTPUT_TOKEN = 1e-6
-        settings.DEEPEVAL_MODEL_THINKING = thinking
+        settings.BENCHEVAL_MODEL_THINKING = thinking
 
     client = _MessagesClient()
     mock_require_dep.return_value = SimpleNamespace(
@@ -360,7 +360,7 @@ def _anthropic_model(mock_require_dep, settings, model, thinking=None):
     return AnthropicModel(model=model), client
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_disables_thinking_by_default(mock_require_dep, settings):
     """Unset means off, so the judge's whole budget goes to the verdict."""
     model, client = _anthropic_model(
@@ -371,7 +371,7 @@ def test_anthropic_disables_thinking_by_default(mock_require_dep, settings):
     assert client.create_kwargs["thinking"] == {"type": "disabled"}
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_thinking_enabled_sends_budget(mock_require_dep, settings):
     model, client = _anthropic_model(
         mock_require_dep, settings, "claude-opus-4-6", thinking=True
@@ -386,7 +386,7 @@ def test_anthropic_thinking_enabled_sends_budget(mock_require_dep, settings):
     assert thinking["budget_tokens"] >= MIN_THINKING_BUDGET_TOKENS
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_thinking_raises_when_budget_cannot_fit(
     mock_require_dep, settings
 ):
@@ -394,13 +394,13 @@ def test_anthropic_thinking_raises_when_budget_cannot_fit(
         settings.ANTHROPIC_API_KEY = "test-key"
         settings.ANTHROPIC_COST_PER_INPUT_TOKEN = 1e-6
         settings.ANTHROPIC_COST_PER_OUTPUT_TOKEN = 1e-6
-        settings.DEEPEVAL_MODEL_THINKING = True
+        settings.BENCHEVAL_MODEL_THINKING = True
 
     mock_require_dep.return_value = SimpleNamespace(
         Anthropic=_RecordingClient, AsyncAnthropic=_RecordingClient
     )
 
-    with pytest.raises(DeepEvalError, match="max_tokens"):
+    with pytest.raises(BenchEvalError, match="max_tokens"):
         AnthropicModel(model="claude-opus-4-6", max_tokens=512)
 
 
@@ -408,7 +408,7 @@ def test_anthropic_thinking_raises_when_budget_cannot_fit(
     "model_name",
     ["claude-opus-4-7", "claude-opus-4-8", "claude-opus-5", "claude-sonnet-5"],
 )
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_thinking_is_adaptive_on_newer_models(
     mock_require_dep, model_name, settings
 ):
@@ -422,7 +422,7 @@ def test_anthropic_thinking_is_adaptive_on_newer_models(
     assert "temperature" not in client.create_kwargs
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_omits_thinking_for_models_without_the_parameter(
     mock_require_dep, settings
 ):
@@ -435,7 +435,7 @@ def test_anthropic_omits_thinking_for_models_without_the_parameter(
     assert "thinking" not in client.create_kwargs
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_opus_5_5_sends_no_temperature_or_thinking(
     mock_require_dep, settings
 ):
@@ -456,7 +456,7 @@ def test_anthropic_opus_5_5_sends_no_temperature_or_thinking(
     assert cost == pytest.approx(10 * 4e-06 + 20 * 2e-05)
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_sonnet_5_5_sends_no_temperature_or_thinking(
     mock_require_dep, settings
 ):
@@ -483,7 +483,7 @@ def test_anthropic_sonnet_5_5_sends_no_temperature_or_thinking(
     assert cost == pytest.approx(10 * 2e-06 + 20 * 1e-05)
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_explicit_thinking_kwarg_wins(mock_require_dep, settings):
     with settings.edit(persist=False):
         settings.ANTHROPIC_API_KEY = "test-key"
@@ -505,7 +505,7 @@ def test_anthropic_explicit_thinking_kwarg_wins(mock_require_dep, settings):
     assert client.create_kwargs["thinking"] == caller_thinking
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_thinking_enabled_raises_max_tokens_default(
     mock_require_dep, settings
 ):
@@ -521,7 +521,7 @@ def test_anthropic_thinking_enabled_raises_max_tokens_default(
     assert thinking_model._max_tokens == DEFAULT_THINKING_MAX_TOKENS
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_skips_leading_thinking_block(mock_require_dep, settings):
     """A thinking response puts its reasoning in content[0]."""
     model, client = _anthropic_model(
@@ -536,7 +536,7 @@ def test_anthropic_skips_leading_thinking_block(mock_require_dep, settings):
     assert verdict.verdict == "yes"
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_raises_when_response_has_no_text_block(
     mock_require_dep, settings
 ):
@@ -546,7 +546,7 @@ def test_anthropic_raises_when_response_has_no_text_block(
     )
     client.blocks = [SimpleNamespace(type="thinking", thinking="reasoning...")]
 
-    with pytest.raises(DeepEvalError, match="no text block"):
+    with pytest.raises(BenchEvalError, match="no text block"):
         model.generate("prompt", schema=_Verdict)
 
 
@@ -562,7 +562,7 @@ def test_anthropic_raises_when_response_has_no_text_block(
 def test_anthropic_prices_match_pricing_page(
     model_name, input_price, output_price
 ):
-    from deepeval.models.llms.constants import ANTHROPIC_MODELS_DATA
+    from bencheval.models.llms.constants import ANTHROPIC_MODELS_DATA
 
     assert model_name in ANTHROPIC_MODELS_DATA
     model_data = ANTHROPIC_MODELS_DATA.get(model_name)
@@ -587,7 +587,7 @@ def _structured_anthropic_model(mock_require_dep, settings, model):
     return anthropic_model, client
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_sends_output_schema_for_supported_models(
     mock_require_dep, settings
 ):
@@ -603,7 +603,7 @@ def test_anthropic_sends_output_schema_for_supported_models(
     assert verdict.verdict == "yes"
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_omits_output_schema_without_schema_or_for_legacy_models(
     mock_require_dep, settings
 ):
@@ -620,7 +620,7 @@ def test_anthropic_omits_output_schema_without_schema_or_for_legacy_models(
     assert "output_config" not in legacy_client.create_kwargs
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_falls_back_to_text_json_when_schema_rejected(
     mock_require_dep, settings
 ):
@@ -647,7 +647,7 @@ def test_anthropic_falls_back_to_text_json_when_schema_rejected(
     assert len(calls) == 3
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 def test_anthropic_default_max_tokens_fits_long_verdict_lists(
     mock_require_dep, settings
 ):
@@ -658,7 +658,7 @@ def test_anthropic_default_max_tokens_fits_long_verdict_lists(
     assert legacy._max_tokens == 4096
 
 
-@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@patch("bencheval.models.llms.anthropic_model.require_dependency")
 async def test_anthropic_thinking_applies_to_a_generate(
     mock_require_dep, settings
 ):

@@ -1,14 +1,14 @@
-# `deepeval test run` — TypeScript port overview
+# `bencheval test run` — TypeScript port overview
 
 Status snapshot of the TS test-runner integration (`typescript/src/cli/test-run.ts`,
 `typescript/src/evaluate/test-run/`, `typescript/src/integrations/vitest/`), how it
-differs from Python (`deepeval/cli/test/command.py`, `deepeval/plugins/plugin.py`,
-`deepeval/test_run/`), and what's missing. Intended as raw material for the docs and
+differs from Python (`bencheval/cli/test/command.py`, `bencheval/plugins/plugin.py`,
+`bencheval/test_run/`), and what's missing. Intended as raw material for the docs and
 as the backlog for closing parity.
 
 ## Status at a glance
 
-- **The architecture is ported.** `deepeval test run <paths>` calls `startVitest()`
+- **The architecture is ported.** `bencheval test run <paths>` calls `startVitest()`
   in-process, the same shape as Python calling `pytest.main()`. Vitest `setupFiles`
   and `globalSetup` stand in for the pytest plugin's per-test and session hooks.
 - **`assert_test` is ported as a matcher.** `expect(testCase).toPass([metrics])` and
@@ -29,16 +29,16 @@ as the backlog for closing parity.
 | Assertion API                    | `assert_test(test_case, metrics)`           | `expect(tc).toPass([...])`          | —                                                |
 | Trace-scoped assertion           | `assert_test(golden=...)`                   | `expect(golden).toPass()`           | —                                                |
 | Parallel workers                 | `-n` (xdist) + portalocker                  | Vitest pools + per-pid JSONL        | —                                                |
-| Plugin auto-registration         | `pytest11` entry point                      | per-file `import "deepeval/vitest"` | [8](#8-no-auto-registration)                     |
+| Plugin auto-registration         | `pytest11` entry point                      | per-file `import "bencheval/vitest"` | [8](#8-no-auto-registration)                     |
 | Test name in results             | pytest nodeid                               | **`test_case_<n>`**                 | [3](#3-the-test-name-is-never-captured)          |
 | `--ignore-errors` / `--skip-…`   | Yes                                         | **Hardcoded strict**                | [2](#2-error-handling-is-hardcoded-to-strict)    |
-| Metric cache (`-c`)              | `.deepeval-cache.json`                      | **None**                            | [5](#5-no-metric-cache)                          |
+| Metric cache (`-c`)              | `.bencheval-cache.json`                      | **None**                            | [5](#5-no-metric-cache)                          |
 | Display filter (`-d`)            | `all` / `failing` / `passing`               | **None**                            | [7](#7-missing-cli-flags)                        |
 | Repeat (`-r`), bail (`-x`), `-m` | Yes                                         | **None**                            | [7](#7-missing-cli-flags)                        |
 | Batched upload                   | 40 LLM / 20 conversational, POST + PUTs     | **Single POST**                     | [4](#4-single-shot-upload-that-fails-silently)   |
-| Deferred upload when logged out  | `.latest_test_run.json` + `deepeval view`   | **Results deleted**                 | [6](#6-results-are-destroyed-when-not-logged-in) |
-| Post-run hook                    | `@deepeval.on_test_run_end`                 | **None**                            | [7](#7-missing-cli-flags)                        |
-| Hyperparameter logging           | `@deepeval.log_hyperparameters`             | `logHyperparameters()`              | —                                                |
+| Deferred upload when logged out  | `.latest_test_run.json` + `bencheval view`   | **Results deleted**                 | [6](#6-results-are-destroyed-when-not-logged-in) |
+| Post-run hook                    | `@bencheval.on_test_run_end`                 | **None**                            | [7](#7-missing-cli-flags)                        |
+| Hyperparameter logging           | `@bencheval.log_hyperparameters`             | `logHyperparameters()`              | —                                                |
 | Run telemetry                    | `capture_evaluation_run(Entrypoint.PYTEST)` | **None**                            | [9](#9-no-run-telemetry)                         |
 
 ## Cross-cutting gaps
@@ -51,17 +51,17 @@ are unported features.
 Python guards the standalone path so the CLI owns finalization:
 
 ```python
-# deepeval/evaluate/evaluate.py
-if get_is_running_deepeval():
+# bencheval/evaluate/evaluate.py
+if get_is_running_bencheval():
     return EvaluationResult(test_results=test_results, confident_link=None, test_run_id=None)
 ```
 
 `src/evaluate/evaluate.ts` has no such guard — it calls `postTestRun()`
 unconditionally. Anyone who calls `evaluate()` from inside a test file under
-`deepeval test run` gets a second TestRun on Confident AI, and those cases never
+`bencheval test run` gets a second TestRun on Confident AI, and those cases never
 join the CLI's run. Silent: both runs look plausible.
 
-Needs: a `getIsRunningDeepEval()` early-return in `evaluate()`, with its cases
+Needs: a `getIsRunningBenchEval()` early-return in `evaluate()`, with its cases
 routed through `globalResultCollector` instead.
 
 ### 2. Error handling is configurable (ported)
@@ -102,21 +102,21 @@ The process still exits 0, so CI goes green having uploaded nothing.
 
 ### 5. Metric cache (ported)
 
-`cache.ts` is the counterpart to `deepeval/test_run/cache.py`: results are keyed by
+`cache.ts` is the counterpart to `bencheval/test_run/cache.py`: results are keyed by
 test-case content plus metric configuration, buffered per process, and merged into
-`.deepeval/.deepeval-cache.json` on flush (so sibling Vitest workers don't clobber
-each other). `deepeval test run --use-cache` / `-c` turns reads on.
+`.bencheval/.bencheval-cache.json` on flush (so sibling Vitest workers don't clobber
+each other). `bencheval test run --use-cache` / `-c` turns reads on.
 
 Still missing versus Python: the "Read from Cache" column in the results table.
 
 ### 6. Results survive a logged-out run (ported)
 
-`local.ts` writes `.deepeval/.latest_test_run.json` before the upload is attempted,
-so a run without `CONFIDENT_API_KEY` is still recoverable and `deepeval view` can
-upload it afterwards. `DEEPEVAL_RESULTS_FOLDER` additionally exports a timestamped
+`local.ts` writes `.bencheval/.latest_test_run.json` before the upload is attempted,
+so a run without `CONFIDENT_API_KEY` is still recoverable and `bencheval view` can
+upload it afterwards. `BENCHEVAL_RESULTS_FOLDER` additionally exports a timestamped
 `test_run_*.json`.
 
-`deepeval inspect` reads these files directly (see `src/inspect/`), so Python's
+`bencheval inspect` reads these files directly (see `src/inspect/`), so Python's
 separate `.latest_run_full.json` snapshot is not needed — traces already ride
 along on each persisted case under `entry.trace`.
 
@@ -129,7 +129,7 @@ ported, roughly in order of demand:
 - `--repeat`, `--exit-on-first-failure`, `--mark` (pytest-native; Vitest has
   native equivalents — `--bail=1`, `-t`, `--reporter`)
 - passthrough of extra args to the underlying runner (Python forwards `ctx.args`)
-- `@deepeval.on_test_run_end` hook equivalent
+- `@bencheval.on_test_run_end` hook equivalent
 
 `-n` needs nothing — Vitest is parallel by default.
 
@@ -148,7 +148,7 @@ it warns and drops that entry instead.
 ### 8. No auto-registration
 
 Python's `pytest11` entry point loads the plugin without the user doing anything.
-TS requires `import "deepeval/vitest"` in every test file. The CLI does inject
+TS requires `import "bencheval/vitest"` in every test file. The CLI does inject
 `setupFiles`, so the import is only needed for the matcher's TypeScript types —
 but a missing import is a type error rather than a runtime one, which is a
 confusing failure mode.
@@ -156,7 +156,7 @@ confusing failure mode.
 Related: the CLI passes `setupFiles` and `globalSetup` to `startVitest` as
 overrides, which **replace** rather than merge with the project's own config. A
 user's setup files (env loading, mocks, fixtures) silently disappear under
-`deepeval test run` while working under a plain runner invocation. This should
+`bencheval test run` while working under a plain runner invocation. This should
 merge before we document a `vitest.config.ts` setup path in the docs.
 
 ### 9. No run telemetry
@@ -171,7 +171,7 @@ adoption at all.
 
 `beginTraceCapture()` in the Vitest setup calls
 `traceManager.setTraceCaptureSink(...)`, the same single global slot that
-`evalsIterator` and Mastra's `DeepEvalExporter` write to. Whichever runs last
+`evalsIterator` and Mastra's `BenchEvalExporter` write to. Whichever runs last
 wins, and the per-test `endTraceCapture()` clears it outright. Calling
 `evalsIterator` inside a test file therefore misbehaves. This is
 [gap 6 in the integrations README](../../integrations/README.md#6-evalsiterator-and-mastra-fight-over-one-capture-sink),
@@ -197,9 +197,9 @@ display and upload, which is what makes its side-by-side regression view stable.
 
 ### 13. Worker env propagation outside the CLI is unverified
 
-`global-setup.mts` sets `DEEPEVAL_RUNNING` and `DEEPEVAL_RESULTS_DIR` on the main
+`global-setup.mts` sets `BENCHEVAL_RUNNING` and `BENCHEVAL_RESULTS_DIR` on the main
 process's `process.env`. Whether workers observe those mutations depends on the
-pool and on spawn ordering. If they don't, `getIsRunningDeepEval()` is false in
+pool and on spawn ordering. If they don't, `getIsRunningBenchEval()` is false in
 the worker, nothing is persisted, and wrap-up silently finds zero cases. The CLI
 path is safe because `runTest` also passes `env` to `startVitest` — but the
 config-file path documented for plain-runner users is not covered by that, and

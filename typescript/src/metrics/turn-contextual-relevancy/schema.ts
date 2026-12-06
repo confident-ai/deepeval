@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Mirrors deepeval/metrics/turn_contextual_relevancy/schema.py.
+// Mirrors bencheval/metrics/turn_contextual_relevancy/schema.py.
 
 export const ContextualRelevancyVerdictSchema = z.object({
   statement: z.string(),

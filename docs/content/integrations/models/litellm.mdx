@@ -5,10 +5,10 @@ sidebar_label: LiteLLM
 languages: [python]
 ---
 
-DeepEval allows you to use any model supported by LiteLLM to run evals, either through the CLI or directly in Python.
+BenchEval allows you to use any model supported by LiteLLM to run evals, either through the CLI or directly in Python.
 
 :::note
-Before getting started, make sure you have LiteLLM installed. It will not be installed automatically with DeepEval, you need to install it separately:
+Before getting started, make sure you have LiteLLM installed. It will not be installed automatically with BenchEval, you need to install it separately:
 
 ```bash
 pip install litellm
@@ -22,19 +22,19 @@ To configure your LiteLLM model through the CLI, run the following command. You 
 
 ```bash
 # OpenAI
-deepeval set-litellm --model=openai/gpt-3.5-turbo
+bencheval set-litellm --model=openai/gpt-3.5-turbo
 
 # Anthropic
-deepeval set-litellm --model=anthropic/claude-3-opus
+bencheval set-litellm --model=anthropic/claude-3-opus
 
 # Google
-deepeval set-litellm --model=google/gemini-pro
+bencheval set-litellm --model=google/gemini-pro
 ```
 
 You can also specify a custom API base:
 
 ```bash
-deepeval set-litellm \
+bencheval set-litellm \
     --model=openai/gpt-3.5-turbo \
     --base-url="https://your-custom-endpoint.com"
 ```
@@ -43,7 +43,7 @@ deepeval set-litellm \
 The CLI command above sets LiteLLM as the default provider for all metrics, unless overridden in Python code. To use a different default model provider, you must first unset LiteLLM:
 
 ```bash
-deepeval unset-litellm
+bencheval unset-litellm
 ```
 
 :::
@@ -55,14 +55,14 @@ See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-co
 
 ### Python
 
-When using LiteLLM in Python, you must always specify the provider in the model name. Here's how to use `LiteLLMModel` from DeepEval's model collection:
+When using LiteLLM in Python, you must always specify the provider in the model name. Here's how to use `LiteLLMModel` from BenchEval's model collection:
 
 <Tabs items={["Python", "ENV"]}>
 <Tab value="Python">
 
 ```python
-from deepeval.models import LiteLLMModel
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.models import LiteLLMModel
+from bencheval.metrics import AnswerRelevancyMetric
 
 model = LiteLLMModel(
     model="openai/gpt-3.5-turbo",  # Provider must be specified
@@ -77,7 +77,7 @@ answer_relevancy = AnswerRelevancyMetric(model=model)
 There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `LiteLLMModel`:
 
 - [Optional] `model`: A string specifying the provider and model name (e.g. `openai/gpt-3.5-turbo`, `anthropic/claude-3-opus`). Defaults to `LITELLM_MODEL_NAME` if not passed; raises an error at runtime if unset.
-- [Optional] `api_key`: A string specifying the API key for the model. If not passed, `deepeval` attempts (in order) `LITELLM_API_KEY`, `LITELLM_PROXY_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, then `GOOGLE_API_KEY`. If none are set, the key is left unset and the underlying LiteLLM/provider behavior applies.
+- [Optional] `api_key`: A string specifying the API key for the model. If not passed, `bencheval` attempts (in order) `LITELLM_API_KEY`, `LITELLM_PROXY_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, then `GOOGLE_API_KEY`. If none are set, the key is left unset and the underlying LiteLLM/provider behavior applies.
 - [Optional] `base_url`: A string specifying the base URL for the model API. Defaults to `LITELLM_API_BASE`, then `LITELLM_PROXY_API_BASE` if not passed.
 - [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; if both are unset, no temperature is sent and the provider's default applies.
 - [Optional] `cost_per_input_token`: A float specifying the cost for each input token for the provided model. Defaults to `None` if not passed; when unset, the cost is taken from LiteLLM's response if it reports one, otherwise reported as unknown.
@@ -91,10 +91,10 @@ Any `**kwargs` you would like to use for your model can be passed through the `g
 </Tab>
 <Tab value="ENV">
 
-To use any LiteLLM model directly in `deepeval`, set the `USE_LITELLM=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+To use any LiteLLM model directly in `bencheval`, set the `USE_LITELLM=1` in your `env` and simply pass the name of your desired model in your metric initialization:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
     model="openai/gpt-3.5-turbo",

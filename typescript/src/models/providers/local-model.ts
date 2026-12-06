@@ -1,5 +1,5 @@
 import {
-  DeepEvalOpenAICompatibleModel,
+  BenchEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
 } from "@/models/openai-compatible-model";
 
@@ -13,7 +13,7 @@ export type LocalModelOptions = OpenAICompatibleModelOptions;
  * Local servers usually don't require auth; a placeholder API key is used when
  * none is provided, since the OpenAI SDK requires a non-empty key.
  */
-export class LocalModel extends DeepEvalOpenAICompatibleModel {
+export class LocalModel extends BenchEvalOpenAICompatibleModel {
   protected providerLabel = "Local Model";
   protected apiKeyEnvVar = "LOCAL_MODEL_API_KEY";
 

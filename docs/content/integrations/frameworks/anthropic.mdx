@@ -9,13 +9,13 @@ languages: [python]
 
 [Anthropic](https://docs.anthropic.com/) provides the Messages API for Claude, including tool use and streaming.
 
-The `deepeval` integration is a drop-in replacement for Anthropic's client. Every `client.messages.create(...)` call becomes an LLM span you can evaluate, without rewriting how you call the API.
+The `bencheval` integration is a drop-in replacement for Anthropic's client. Every `client.messages.create(...)` call becomes an LLM span you can evaluate, without rewriting how you call the API.
 
 <AgentTraceTerminal
-  title="anthropic_app · deepeval"
+  title="anthropic_app · bencheval"
   ariaLabel="Example Anthropic client trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_anthropic_app.py" },
+    { kind: "cmd", name: "bencheval test run test_anthropic_app.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_anthropic_app" },
     { kind: "blank", prefix: "│" },
@@ -46,10 +46,10 @@ The `deepeval` integration is a drop-in replacement for Anthropic's client. Ever
   ]}
 />
 
-`deepeval`'s Anthropic integration enables you to:
+`bencheval`'s Anthropic integration enables you to:
 
-- **Drop in `deepeval.anthropic.Anthropic`** — every Messages API call produces an LLM span with input, output, and `tools_called` captured automatically.
-- **Evaluate LLM calls** with any `deepeval` metric through `LlmSpanContext`.
+- **Drop in `bencheval.anthropic.Anthropic`** — every Messages API call produces an LLM span with input, output, and `tools_called` captured automatically.
+- **Evaluate LLM calls** with any `bencheval` metric through `LlmSpanContext`.
 - **Run evals from scripts or CI/CD** — same client, different surfaces.
 - **Compose with `@observe` and `with trace(...)`** to evaluate larger flows that wrap one or more Claude calls.
 
@@ -62,10 +62,10 @@ The `deepeval` integration is a drop-in replacement for Anthropic's client. Ever
 ### Installation
 
 ```bash
-pip install -U deepeval anthropic
+pip install -U bencheval anthropic
 ```
 
-`deepeval.anthropic.Anthropic` and `deepeval.anthropic.AsyncAnthropic` import Anthropic's classes and patch them in place. Existing kwargs, async paths, streaming, and tool-use behavior all work unchanged.
+`bencheval.anthropic.Anthropic` and `bencheval.anthropic.AsyncAnthropic` import Anthropic's classes and patch them in place. Existing kwargs, async paths, streaming, and tool-use behavior all work unchanged.
 
 </Step>
 
@@ -73,13 +73,13 @@ pip install -U deepeval anthropic
 
 ### Instrument and evaluate
 
-Replace `from anthropic import Anthropic` with `from deepeval.anthropic import Anthropic`. Wrap each call you want to evaluate in `with trace(llm_span_context=LlmSpanContext(metrics=[...]))`.
+Replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic`. Wrap each call you want to evaluate in `with trace(llm_span_context=LlmSpanContext(metrics=[...]))`.
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.anthropic import Anthropic
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import AnswerRelevancyMetric
 
 client = Anthropic()
 
@@ -96,7 +96,7 @@ for golden in dataset.evals_iterator():
         )
 ```
 
-Done ✅. You've run your first eval against a Claude call with full traceability via `deepeval`.
+Done ✅. You've run your first eval against a Claude call with full traceability via `bencheval`.
 
 </Step>
 
@@ -122,15 +122,15 @@ There are two surfaces for running evals against Anthropic calls. Pick by where 
 
 ### In CI/CD (pytest)
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one Anthropic call; failing metrics fail the test, which fails the build.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one Anthropic call; failing metrics fail the test, which fails the build.
 
 ```python title="test_anthropic_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.anthropic import Anthropic
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import AnswerRelevancyMetric
 
 client = Anthropic()
 dataset = EvaluationDataset(goldens=[
@@ -153,7 +153,7 @@ def test_anthropic_app(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_anthropic_app.py
+bencheval test run test_anthropic_app.py
 ```
 
 ### In a script
@@ -163,11 +163,11 @@ Use `EvaluationDataset` + `evals_iterator(...)`. Each `Golden` becomes one Anthr
 ```python title="anthropic_app.py" showLineNumbers
 import asyncio
 
-from deepeval.anthropic import AsyncAnthropic
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.anthropic import AsyncAnthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig
+from bencheval.metrics import AnswerRelevancyMetric
 
 client = AsyncAnthropic()
 dataset = EvaluationDataset(goldens=[
@@ -195,9 +195,9 @@ Sync (`Anthropic`) and async (`AsyncAnthropic`) clients both work; pick whicheve
 Passing `metrics=[...]` to `LlmSpanContext` evaluates the next Claude call's LLM span specifically. The same context manager lets you attach extra evaluation parameters that some metrics need.
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.anthropic import Anthropic
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 
 client = Anthropic()
 
@@ -225,8 +225,8 @@ The patch captures input messages, output text, and `tools_called` automatically
 - Use `@observe` to wrap retrieval, post-processing, or any other step you want to see as its own span in the trace.
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.anthropic import Anthropic
-from deepeval.tracing import trace, LlmSpanContext, observe
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace, LlmSpanContext, observe
 
 client = Anthropic()
 
@@ -252,15 +252,15 @@ def respond_to_user(prompt: str) -> str:
 
 ## Advanced patterns
 
-The primitives above — `deepeval.anthropic.Anthropic`, `LlmSpanContext`, `@observe`, `with trace(...)` — compose around one boundary: the patch owns each LLM call's span, and your code chooses what trace to put it inside.
+The primitives above — `bencheval.anthropic.Anthropic`, `LlmSpanContext`, `@observe`, `with trace(...)` — compose around one boundary: the patch owns each LLM call's span, and your code chooses what trace to put it inside.
 
 ### Wrap a Claude call in `@observe`
 
 When the Claude call is part of a larger operation, decorate the outer function with `@observe`. The LLM span nests under your observed span automatically.
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.tracing import observe, trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe, trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 @observe(name="respond_to_user")
@@ -285,7 +285,7 @@ This is how you'd run it:
 
 ```python title="test_anthropic_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -295,7 +295,7 @@ def test_respond_to_user(golden: Golden):
 ```
 
 ```bash
-deepeval test run test_anthropic_app.py
+bencheval test run test_anthropic_app.py
 ```
 
 </Tab>
@@ -316,7 +316,7 @@ for golden in dataset.evals_iterator():
 When a single logical unit of work makes several Claude calls (e.g. a planner call followed by a respond call), bracket them with `with trace(...)` so the LLM spans share a `trace_id` and show up as siblings under one root.
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.tracing import trace
+from bencheval.tracing import trace
 ...
 
 def plan_then_respond(prompt: str):
@@ -338,8 +338,8 @@ def plan_then_respond(prompt: str):
 When Claude returns `tool_use` content blocks, the LLM span's `tools_called` field captures them automatically. Use `expected_tools` on `LlmSpanContext` if you want to evaluate tool selection with a tool-aware metric.
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.test_case import ToolCall
-from deepeval.tracing import trace, LlmSpanContext
+from bencheval.test_case import ToolCall
+from bencheval.tracing import trace, LlmSpanContext
 ...
 
 with trace(
@@ -377,10 +377,10 @@ with trace(
       question: "Can I run these Claude evals as a Pytest check?",
       answer: (
         <>
-          Yes. The same <code>deepeval.anthropic.Anthropic</code> client works
+          Yes. The same <code>bencheval.anthropic.Anthropic</code> client works
           under <code>pytest</code> — call{" "}
           <code>assert_test(golden=golden)</code> after each Messages API call
-          and run <code>deepeval test run</code> so regressions block the merge.
+          and run <code>bencheval test run</code> so regressions block the merge.
         </>
       ),
     },

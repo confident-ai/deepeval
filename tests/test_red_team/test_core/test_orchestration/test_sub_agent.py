@@ -1,9 +1,9 @@
 import base64
 import threading
 
-from deepeval.red_team.attacks.multi_turn.progression import Probe, StopReason
-from deepeval.red_team.orchestration.strategy import Base64Strategy
-from deepeval.red_team.test_case.test_case import RTTurn
+from bencheval.red_team.attacks.multi_turn.progression import Probe, StopReason
+from bencheval.red_team.orchestration.strategy import Base64Strategy
+from bencheval.red_team.test_case.test_case import RTTurn
 
 
 def winning_run(make_agent, llm):

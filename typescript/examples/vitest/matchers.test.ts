@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import "deepeval/vitest";
-import { LLMTestCase, metrics } from "deepeval";
+import "bencheval/vitest";
+import { LLMTestCase, metrics } from "bencheval";
 
 class FakeMetric extends metrics.BaseMetric {
   private readonly label: string;
@@ -30,7 +30,7 @@ class FakeMetric extends metrics.BaseMetric {
 const testCase = () =>
   new LLMTestCase({ input: "What is 2+2?", actualOutput: "4" });
 
-describe("deepeval Vitest matcher", () => {
+describe("bencheval Vitest matcher", () => {
   it("passes a single passing metric", async () => {
     await expect(testCase()).toPass([new FakeMetric("Pass", true)]);
   });

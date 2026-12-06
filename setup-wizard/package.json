@@ -1,15 +1,15 @@
 {
-  "name": "deepeval-setup",
+  "name": "bencheval-setup",
   "version": "0.1.0",
-  "description": "Interactive DeepEval evaluation setup wizard",
+  "description": "Interactive BenchEval evaluation setup wizard",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/confident-ai/deepeval.git",
+    "url": "git+https://github.com/confident-ai/bencheval.git",
     "directory": "setup-wizard"
   },
   "type": "module",
   "bin": {
-    "deepeval-setup": "./dist/cli.js"
+    "bencheval-setup": "./dist/cli.js"
   },
   "files": [
     "dist",
@@ -29,7 +29,7 @@
   },
   "keywords": [
     "confident-ai",
-    "deepeval",
+    "bencheval",
     "evaluation",
     "cli"
   ],

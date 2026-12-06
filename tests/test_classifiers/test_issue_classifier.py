@@ -1,14 +1,14 @@
 import json
 
-from deepeval.classifiers import (
+from bencheval.classifiers import (
     IssueClassifier,
     IssueClassifierTemplate,
     Label,
     LabelDiscoveryConfig,
     ReviewConfig,
 )
-from deepeval.classifiers.utils import validate_classifiers
-from deepeval.test_case import LLMTestCase
+from bencheval.classifiers.utils import validate_classifiers
+from bencheval.test_case import LLMTestCase
 
 CASE = LLMTestCase(
     input="What's the refund window?",
@@ -177,7 +177,7 @@ def test_template_overrides_only_the_issue_parts():
 
 
 def test_issue_classifier_builds_under_a_global_system_one_mode(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "system_one")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "system_one")
     classifier = IssueClassifier(
         name="issues",
         labels=["Wrong Refund Window"],

@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import AbruptPitchJumpMetric
-from deepeval.metrics.voice.utils.analysis import (
+from bencheval.metrics import AbruptPitchJumpMetric
+from bencheval.metrics.voice.utils.analysis import (
     pitch_jump_frames,
     pitch_track,
 )

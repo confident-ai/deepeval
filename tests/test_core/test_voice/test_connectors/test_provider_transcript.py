@@ -13,17 +13,17 @@ import time
 
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.test_case import Audio, Turn
-from deepeval.voice import ElevenLabsConnector, WebSocketConnector
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.transports.callback import (
+from bencheval.dataset import ConversationalGolden
+from bencheval.test_case import Audio, Turn
+from bencheval.voice import ElevenLabsConnector, WebSocketConnector
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.transports.callback import (
     CallbackVoiceConnector,
 )
-from deepeval.voice.connectors.types import ConnectorTurn
-from deepeval.voice.duplex import DuplexExchange
-from deepeval.voice.floor_control import FloorController
-from deepeval.voice.interruption import InterruptionSchedule
+from bencheval.voice.connectors.types import ConnectorTurn
+from bencheval.voice.duplex import DuplexExchange
+from bencheval.voice.floor_control import FloorController
+from bencheval.voice.interruption import InterruptionSchedule
 
 
 def _audio(samples: int = 2400) -> Audio:

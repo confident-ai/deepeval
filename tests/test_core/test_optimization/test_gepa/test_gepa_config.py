@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.optimizer.algorithms import GEPA
-from deepeval.optimizer.policies import TieBreaker
+from bencheval.optimizer.algorithms import GEPA
+from bencheval.optimizer.policies import TieBreaker
 
 
 def test_gepa_defaults_sanity():

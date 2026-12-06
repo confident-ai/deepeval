@@ -1,7 +1,7 @@
 import { isVerboseMode } from "@/env-flags";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import type { EvalModeName } from "@/config/eval-mode";
-import type { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
+import type { BenchEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import type { QuestionOutcome } from "@/metrics/jev-eval/questions";
 import type { SystemOneEvalSpec } from "@/metrics/system-one/runner";
 import { SingleTurnParams } from "@/test-case";
@@ -64,12 +64,12 @@ export abstract class BaseMetricCore {
   verboseLogs?: string;
   skipped: boolean = false;
   requiresTrace: boolean = false;
-  model?: DeepEvalBaseLLM;
+  model?: BenchEvalBaseLLM;
   usingNativeModel?: boolean = undefined;
   /** Who decides: set by metrics that take an `evalMode` option. */
   evalMode?: EvalModeName;
   /** The Jev model under `hybrid` / `system_one`; unset under `llm`. */
-  systemOneModel?: DeepEvalBaseSystemOneModel;
+  systemOneModel?: BenchEvalBaseSystemOneModel;
   /** The least decisive Jev answer in this measure, when Jev decided. */
   confidence?: number | null;
   /** Why `hybrid` handed one or more decisions to the LLM in this measure. */
@@ -179,7 +179,7 @@ export abstract class BaseMetricCore {
     return score > this.threshold ? 1 : score;
   }
 
-  /** The "✨ You're running DeepEval's latest …" description line (mirrors Python). */
+  /** The "✨ You're running BenchEval's latest …" description line (mirrors Python). */
   describe(): string {
     const PURPLE = "\x1b[38;2;106;0;255m";
     const GRAY = "\x1b[38;2;55;65;81m";
@@ -191,7 +191,7 @@ export abstract class BaseMetricCore {
       ? `using ${this.evaluationModel}, `
       : "";
     return (
-      `✨ You're running DeepEval's latest ${PURPLE}${this.name} Metric${RESET}! ` +
+      `✨ You're running BenchEval's latest ${PURPLE}${this.name} Metric${RESET}! ` +
       `${GRAY}(${usingClause}strict=${strict}, async_mode=${asyncMode})...${RESET}`
     );
   }

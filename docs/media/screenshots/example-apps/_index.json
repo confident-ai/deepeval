@@ -8,7 +8,7 @@
       "height": 1305,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:medical-chatbot:chatbot-overview.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:medical-chatbot:chatbot-overview.png"
         ]
       }
     },
@@ -20,7 +20,7 @@
       "height": 1412,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:summarization-agent:summarizer-demo-1.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:summarization-agent:summarizer-demo-1.png"
         ]
       }
     },
@@ -32,7 +32,7 @@
       "height": 1420,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:summarization-agent:summarizer-demo-2.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:summarization-agent:summarizer-demo-2.png"
         ]
       }
     },
@@ -44,7 +44,7 @@
       "height": 1568,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:summarization-agent:summarizer-overview.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:summarization-agent:summarizer-overview.png"
         ]
       }
     },
@@ -56,7 +56,7 @@
       "height": 1568,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:qa-agent:qa-agent-demo-1.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:qa-agent:qa-agent-demo-1.png"
         ]
       }
     },
@@ -68,7 +68,7 @@
       "height": 1568,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:qa-agent:qa-agnet-demo-2.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:qa-agent:qa-agnet-demo-2.png"
         ]
       }
     },
@@ -80,7 +80,7 @@
       "height": 1568,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.us-east-1.amazonaws.com/tutorials:qa-agent:qa-agent-overview.png"
+          "https://bencheval-docs.s3.us-east-1.amazonaws.com/tutorials:qa-agent:qa-agent-overview.png"
         ]
       }
     }

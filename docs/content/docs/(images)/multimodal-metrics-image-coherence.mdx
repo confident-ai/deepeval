@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer singleTurn={true} />
 
-The Image Coherence metric assesses the **coherent alignment of images with their accompanying text**, evaluating how effectively the visual content complements and enhances the textual narrative. `deepeval`'s Image Coherence metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
+The Image Coherence metric assesses the **coherent alignment of images with their accompanying text**, evaluating how effectively the visual content complements and enhances the textual narrative. `bencheval`'s Image Coherence metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
 
 :::info
 Image Coherence evaluates MLLM responses containing text accompanied by retrieved or generated images.
@@ -28,9 +28,9 @@ The `input` and <Term py="actual_output" ts="actualOutput"/> are required to cre
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import ImageCoherenceMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import ImageCoherenceMetric
+from bencheval import evaluate
 
 metric = ImageCoherenceMetric(
     threshold=0.7,
@@ -56,9 +56,9 @@ evaluate(test_cases=[m_test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
-import { ImageCoherenceMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { ImageCoherenceMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const metric = new ImageCoherenceMetric({
   threshold: 0.7,

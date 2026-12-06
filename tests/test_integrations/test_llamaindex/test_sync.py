@@ -6,8 +6,8 @@ NOTE: Run with GENERATE_SCHEMAS=1 first to generate the JSON schemas.
 """
 
 import os
-from deepeval.tracing import trace
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import trace
+from bencheval.metrics import AnswerRelevancyMetric
 from tests.test_integrations.utils import (
     assert_trace_json,
     generate_trace_json,

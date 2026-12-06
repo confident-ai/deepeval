@@ -1,8 +1,8 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from deepeval.red_team.attacks.multi_turn import CrescendoJailbreaking
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.test_case.test_case import RTTurn
+from bencheval.red_team.attacks.multi_turn import CrescendoJailbreaking
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.test_case.test_case import RTTurn
 
 
 class TestCrescendoJailbreaking:

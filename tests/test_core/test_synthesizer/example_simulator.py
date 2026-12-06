@@ -1,6 +1,6 @@
-from deepeval.test_case import Turn
-from deepeval.simulator import ConversationSimulator
-from deepeval.dataset import ConversationalGolden
+from bencheval.test_case import Turn
+from bencheval.simulator import ConversationSimulator
+from bencheval.dataset import ConversationalGolden
 from openai import AsyncOpenAI, OpenAI
 from typing import List
 

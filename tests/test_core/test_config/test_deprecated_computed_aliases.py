@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.config.settings import (
+from bencheval.config.settings import (
     get_settings,
     reset_settings,
     _DEPRECATED_TO_OVERRIDE,
@@ -18,18 +18,18 @@ def _clear_deprecated_and_overrides(monkeypatch):
     "old_key,override_key,raw",
     [
         (
-            "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS",
-            "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE",
+            "BENCHEVAL_PER_TASK_TIMEOUT_SECONDS",
+            "BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE",
             "42",
         ),
         (
-            "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS",
-            "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
+            "BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS",
+            "BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
             "5",
         ),
         (
-            "DEEPEVAL_TASK_GATHER_BUFFER_SECONDS",
-            "DEEPEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE",
+            "BENCHEVAL_TASK_GATHER_BUFFER_SECONDS",
+            "BENCHEVAL_TASK_GATHER_BUFFER_SECONDS_OVERRIDE",
             "12",
         ),
     ],
@@ -64,13 +64,13 @@ def test_deprecated_env_ignored_when_override_already_set(monkeypatch, caplog):
     _clear_deprecated_and_overrides(monkeypatch)
 
     # both present, so override must win
-    monkeypatch.setenv("DEEPEVAL_PER_TASK_TIMEOUT_SECONDS", "999")
-    monkeypatch.setenv("DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE", "7")
+    monkeypatch.setenv("BENCHEVAL_PER_TASK_TIMEOUT_SECONDS", "999")
+    monkeypatch.setenv("BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE", "7")
 
     reset_settings(reload_dotenv=False)
     s = get_settings()
 
-    assert s.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE == 7.0  # override wins
+    assert s.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE == 7.0  # override wins
 
     msgs = [
         rec.getMessage() for rec in caplog.records if rec.levelname == "WARNING"
@@ -78,8 +78,8 @@ def test_deprecated_env_ignored_when_override_already_set(monkeypatch, caplog):
     assert any(
         "deprecated" in m.lower()
         and "ignored because" in m.lower()
-        and "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS" in m
-        and "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE" in m
+        and "BENCHEVAL_PER_TASK_TIMEOUT_SECONDS" in m
+        and "BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE" in m
         for m in msgs
     )
 
@@ -104,20 +104,20 @@ def test_deprecated_invalid_value_warns_and_skips(monkeypatch, caplog):
     _clear_deprecated_and_overrides(monkeypatch)
 
     # feed invalid text
-    monkeypatch.setenv("DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS", "bogus")
+    monkeypatch.setenv("BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS", "bogus")
 
     reset_settings(reload_dotenv=False)
     settings = get_settings()
 
     # not applied due to coercion failure
-    assert settings.DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE is None
+    assert settings.BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE is None
 
     msgs = [
         rec.getMessage() for rec in caplog.records if rec.levelname == "WARNING"
     ]
     assert any(
         "could not be applied" in m.lower()
-        and "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS" in m
-        and "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE" in m
+        and "BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS" in m
+        and "BENCHEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE" in m
         for m in msgs
     )

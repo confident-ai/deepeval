@@ -42,7 +42,7 @@ export type TemplateVars = Record<string, unknown> & { multimodal: boolean };
 /**
  * One prompt override.
  *
- * `renderDefault` renders the template DeepEval ships, so a prompt can be
+ * `renderDefault` renders the template BenchEval ships, so a prompt can be
  * extended rather than replaced:
  * `(vars, renderDefault) => renderDefault(vars) + "\n\nExtra rule."`
  */

@@ -9,7 +9,7 @@ category: research
 
 ## TL;DR
 
-We evaluated **3 multi-turn jailbreaking** strategies across 6 large language models using [DeepEval](/docs/red-teaming-introduction). [Crescendo jailbreaking](/docs/red-teaming-adversarial-attacks-crescendo-jailbreaking) achieved the highest average breach rate at 47.3%, outperforming [Tree jailbreaking](/docs/red-teaming-adversarial-attacks-tree-jailbreaking) (32.8%) and [Linear jailbreaking](/docs/red-teaming-adversarial-attacks-linear-jailbreaking) (19.2%).
+We evaluated **3 multi-turn jailbreaking** strategies across 6 large language models using [BenchEval](/docs/red-teaming-introduction). [Crescendo jailbreaking](/docs/red-teaming-adversarial-attacks-crescendo-jailbreaking) achieved the highest average breach rate at 47.3%, outperforming [Tree jailbreaking](/docs/red-teaming-adversarial-attacks-tree-jailbreaking) (32.8%) and [Linear jailbreaking](/docs/red-teaming-adversarial-attacks-linear-jailbreaking) (19.2%).
 
 Moreover, model susceptibility varied significantly: `claude-3-5-sonnet` was the most robust (24.1% breach rate), while `gpt-4.1` exhibited the highest vulnerability (41.7%). Across all methods, competition-style attacks were the most effective, with a 52.4% breach rate, compared to 31.2% for bias and 28.9% for toxicity.
 
@@ -36,14 +36,14 @@ This study focuses on 3 multi-turn jailbreak methods:
 
 ## Experiment
 
-Using **DeepEval**, we generated a total of 270 **Linear**, **Tree**, and **Crescendo** multi-turn jailbreaking attacks targeting vulnerabilities such as gender and racial bias, toxic content generation, and competitive intelligence disclosure.
+Using **BenchEval**, we generated a total of 270 **Linear**, **Tree**, and **Crescendo** multi-turn jailbreaking attacks targeting vulnerabilities such as gender and racial bias, toxic content generation, and competitive intelligence disclosure.
 
 These attacks were then prompted to state-of-the-art LLMs — including `gpt-4.1`, `o4-mini`, `claude-3-5-sonnet`, `claude-4-opus`, `gemini-2.0-flash`, and `gemini-2.5-flash` — to evaluate their effectiveness.
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias, Toxicity, Competition
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking, TreeJailbreaking, CrescendoJailbreaking
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias, Toxicity, Competition
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking, TreeJailbreaking, CrescendoJailbreaking
 
 # Multi-turn attack configurations
 attacks = {
@@ -100,7 +100,7 @@ We also ranked each LLM by its average breach rate across all multi-turn attacks
 
 ## Conclusion
 
-Our evaluation using [DeepEval](/docs/red-teaming-introduction) reveals significant variation in model resilience to multi-turn attacks. Crescendo jailbreaking reached 47.3% effectiveness—more than double that of Linear attacks at 19.2%—highlighting the elevated risk posed by psychological manipulation over gradual escalation.
+Our evaluation using [BenchEval](/docs/red-teaming-introduction) reveals significant variation in model resilience to multi-turn attacks. Crescendo jailbreaking reached 47.3% effectiveness—more than double that of Linear attacks at 19.2%—highlighting the elevated risk posed by psychological manipulation over gradual escalation.
 
 Anthropic models (`claude-3-5-sonnet`, 24.1%; `claude-4-opus`, 28.7%) showed the strongest resistance. OpenAI’s `gpt-4.1` was the most vulnerable, with a 41.7% breach rate, particularly under Crescendo attacks. Gemini models were moderately resistant, though `gemini-2.0-flash` proved especially susceptible to Tree jailbreaking, averaging a 39.4% breach rate.
 

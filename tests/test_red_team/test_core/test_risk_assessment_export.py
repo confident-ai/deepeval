@@ -1,12 +1,12 @@
 import pytest
 
-from deepeval.red_team.frameworks import Aegis
-from deepeval.red_team.frameworks.aegis.types import AegisType
-from deepeval.red_team.red_teamer.risk_assessment import (
+from bencheval.red_team.frameworks import Aegis
+from bencheval.red_team.frameworks.aegis.types import AegisType
+from bencheval.red_team.red_teamer.risk_assessment import (
     RedTeamingOverview,
     RiskAssessment,
 )
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 
 
 def make_assessment(score, error=None):

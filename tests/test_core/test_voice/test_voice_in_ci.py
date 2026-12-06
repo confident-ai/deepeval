@@ -1,17 +1,17 @@
 import pytest
 
-from deepeval import assert_test
-from deepeval.dataset import ConversationalGolden
-from deepeval.metrics import (
+from bencheval import assert_test
+from bencheval.dataset import ConversationalGolden
+from bencheval.metrics import (
     AgentResponsivenessMetric,
     TurnTakingNaturalnessMetric,
     VoiceReliabilityMetric,
 )
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import Audio, ConversationalTestCase
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.connectors import audio_utils
-from deepeval.voice.connectors.types import ConnectorTurn
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import Audio, ConversationalTestCase
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.connectors import audio_utils
+from bencheval.voice.connectors.types import ConnectorTurn
 from tests.test_core.test_simulator.helpers import StaticSimulatorModel
 from tests.test_core.test_voice.helpers import (
     RATE,

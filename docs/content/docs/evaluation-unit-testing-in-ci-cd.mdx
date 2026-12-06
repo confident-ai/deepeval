@@ -7,7 +7,7 @@ languages: [python, typescript]
 
 import { ASSETS } from "@site/src/assets";
 
-Integrate LLM evaluations into your CI/CD pipeline with `deepeval` to catch regressions before they ship. `deepeval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test()" ts="expect(testCase).toPass()"/> and the <Term py="deepeval test run" ts="npx deepeval test run"/> command, so every push (or every PR) runs the same evals you'd run locally — single-turn or multi-turn, end-to-end or component-level. For a walkthrough that compares runs against a baseline, see the [regression testing in CI/CD guide](/guides/guides-regression-testing-in-cicd).
+Integrate LLM evaluations into your CI/CD pipeline with `bencheval` to catch regressions before they ship. `bencheval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test()" ts="expect(testCase).toPass()"/> and the <Term py="bencheval test run" ts="npx bencheval test run"/> command, so every push (or every PR) runs the same evals you'd run locally — single-turn or multi-turn, end-to-end or component-level. For a walkthrough that compares runs against a baseline, see the [regression testing in CI/CD guide](/guides/guides-regression-testing-in-cicd).
 
 ## How It Works
 
@@ -17,10 +17,10 @@ Unit testing in CI/CD is the same three steps regardless of which flavor of eval
 2. **Construct test cases & write your test** — this is where the flavor matters. End-to-end vs component-level, single-turn vs multi-turn, and (for single-turn) instrumented vs un-instrumented all change what you put inside the <Term py="pytest" ts="vitest"/> test.
 3. **Run your test file** — same command for every flavor. Drops into a `.yml` file unchanged.
 
-`deepeval`'s <Term py="pytest" ts="vitest"/> integration allows you to leverage all of its flags and functionalities, as well as capabilities offered by `deepeval`, which you can learn more about below.
+`bencheval`'s <Term py="pytest" ts="vitest"/> integration allows you to leverage all of its flags and functionalities, as well as capabilities offered by `bencheval`, which you can learn more about below.
 
 :::tip
-If you haven't already, we recommend reading the end-to-end and component-level guides first to understand what we're doing — `deepeval`'s <Term py="pytest" ts="vitest"/> integration mirrors those workflows, just inside a test file:
+If you haven't already, we recommend reading the end-to-end and component-level guides first to understand what we're doing — `bencheval`'s <Term py="pytest" ts="vitest"/> integration mirrors those workflows, just inside a test file:
 
 - [Single-turn end-to-end evals](/docs/evaluation-end-to-end-single-turn)
 - [Multi-turn end-to-end evals](/docs/evaluation-end-to-end-multi-turn)
@@ -34,7 +34,7 @@ If you haven't already, we recommend reading the end-to-end and component-level 
 
 ### Load your dataset
 
-`deepeval` loads datasets from Confident AI, a CSV, a JSON file, or directly in code into an `EvaluationDataset`.
+`bencheval` loads datasets from Confident AI, a CSV, a JSON file, or directly in code into an `EvaluationDataset`.
 
 <include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
 
@@ -53,13 +53,13 @@ Pick the flavor that matches your application — [single-turn](/docs/evaluation
 
 <Tab value="Single-Turn">
 
-Within single-turn, we strongly recommend **instrumenting your app with tracing** so `deepeval` can build the `LLMTestCase` automatically from each run.
+Within single-turn, we strongly recommend **instrumenting your app with tracing** so `bencheval` can build the `LLMTestCase` automatically from each run.
 
 The same setup also unlocks [component-level evaluation](/docs/evaluation-component-level-llm-evals), where metrics live on individual spans (retrievers, tool calls, sub-agents) instead of the trace as a whole.
 
 **Instrument/Trace with Evals**
 
-Each example below is a complete <Term py="deepeval test run" ts="npx deepeval test run"/> file with instrumentation:
+Each example below is a complete <Term py="bencheval test run" ts="npx bencheval test run"/> file with instrumentation:
 
 <include cwd>snippets/evaluation/cicd-agent-framework-tabs.mdx</include>
 
@@ -101,10 +101,10 @@ Use this when you can't (or don't want to) instrument your app — e.g. a QA eng
 
 ```python title="test_llm_app.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 
 def your_llm_app(query: str) -> str:
     return "Pi rounded to 2 decimal places is 3.14."
@@ -128,7 +128,7 @@ There are **ONE** mandatory and **TWO** optional parameters for `assert_test()` 
 - [Optional] `classifiers`: a list of [`Classifier`](/docs/classifiers-custom)s. A classifier fails the test only when the test case sets `expected_labels` for it and the predicted label differs; the `AssertionError` names the classifier, the predicted label, and the expected label.
 
 ```python
-from deepeval.classifiers import Classifier
+from bencheval.classifiers import Classifier
 
 refusal = Classifier(name="refusal", labels=["complied", "refused", "partial_refusal"])
 
@@ -146,10 +146,10 @@ assert_test(test_case=test_case, metrics=[AnswerRelevancyMetric()], classifiers=
 
 ```typescript title="llm_app.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { EvaluationDataset, Golden } from "deepeval/dataset";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
-import "deepeval/vitest";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import "bencheval/vitest";
 
 async function yourLlmApp(query: string): Promise<string> {
   return "Pi rounded to 2 decimal places is 3.14.";
@@ -208,11 +208,11 @@ Run the simulator once at module load to produce `ConversationalTestCase`s, then
 
 ```python title="test_chatbot.py" showLineNumbers
 import pytest
-import deepeval
-from deepeval import assert_test
-from deepeval.test_case import ConversationalTestCase
-from deepeval.metrics import TurnRelevancyMetric
-from deepeval.simulator import ConversationSimulator
+import bencheval
+from bencheval import assert_test
+from bencheval.test_case import ConversationalTestCase
+from bencheval.metrics import TurnRelevancyMetric
+from bencheval.simulator import ConversationSimulator
 from your_app import model_callback
 
 simulator = ConversationSimulator(model_callback=model_callback)
@@ -225,7 +225,7 @@ test_cases = simulator.simulate(
 def test_chatbot(test_case: ConversationalTestCase):
     assert_test(test_case=test_case, metrics=[TurnRelevancyMetric()])
 
-@deepeval.log_hyperparameters
+@bencheval.log_hyperparameters
 def hyperparameters():
     return {"model": "gpt-4.1", "system_prompt": "Be concise."}
 ```
@@ -242,11 +242,11 @@ There are **TWO** mandatory and **ONE** optional parameter for `assert_test()` i
 
 ```typescript title="chatbot.test.ts" showLineNumbers
 import { it, expect } from "vitest";
-import { ConversationalGolden } from "deepeval/dataset";
-import { TurnRelevancyMetric } from "deepeval/metrics";
-import { ConversationSimulator, logHyperparameters } from "deepeval";
+import { ConversationalGolden } from "bencheval/dataset";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import { ConversationSimulator, logHyperparameters } from "bencheval";
 import { modelCallback } from "./your-app";
-import "deepeval/vitest";
+import "bencheval/vitest";
 
 const simulator = new ConversationSimulator({ modelCallback });
 const testCases = await simulator.simulate({
@@ -268,7 +268,7 @@ The test case goes to `expect()`, and `toPass()` takes one argument:
 
 - `metrics`: an array of `BaseConversationalMetric`s. See [multi-turn metrics](/docs/metrics-introduction#default-metrics) (`TurnRelevancyMetric`, `KnowledgeRetentionMetric`, `RoleAdherenceMetric`, `ConversationCompletenessMetric`).
 
-`logHyperparameters()` is the counterpart to Python's `@deepeval.log_hyperparameters` decorator — call it once anywhere in the file. Outside of `npx deepeval test run` there's no test run to label, so it's a no-op; pass `hyperparameters` to `evaluate()` instead.
+`logHyperparameters()` is the counterpart to Python's `@bencheval.log_hyperparameters` decorator — call it once anywhere in the file. Outside of `npx bencheval test run` there's no test run to label, so it's a no-op; pass `hyperparameters` to `evaluate()` instead.
 
 </Case>
 
@@ -289,11 +289,11 @@ Whichever flavor you picked above, the command is the same:
 <Case id="python">
 
 ```bash
-deepeval test run test_llm_app.py
+bencheval test run test_llm_app.py
 ```
 
 :::caution
-The plain `pytest` command works but is highly not recommended. `deepeval test run` adds a range of functionalities on top of Pytest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run) — async behavior, error handling, repeats, identifiers, and more.
+The plain `pytest` command works but is highly not recommended. `bencheval test run` adds a range of functionalities on top of Pytest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run) — async behavior, error handling, repeats, identifiers, and more.
 :::
 
 </Case>
@@ -301,11 +301,11 @@ The plain `pytest` command works but is highly not recommended. `deepeval test r
 <Case id="typescript">
 
 ```bash
-npx deepeval test run llm_app.test.ts
+npx bencheval test run llm_app.test.ts
 ```
 
 :::caution
-The plain `vitest` command works but is highly not recommended. `npx deepeval test run` adds a range of functionalities on top of Vitest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run) — error handling, repeats, identifiers, and more. It also injects the `toPass()` matcher for you.
+The plain `vitest` command works but is highly not recommended. `npx bencheval test run` adds a range of functionalities on top of Vitest for unit-testing LLMs, enabled by [8+ optional flags](/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run) — error handling, repeats, identifiers, and more. It also injects the `toPass()` matcher for you.
 :::
 
 </Case>
@@ -323,15 +323,15 @@ A voice agent is tested the same way as a multi-turn chatbot: simulate conversat
 
 ```python title="test_voice_agent.py" showLineNumbers
 import pytest
-from deepeval import assert_test
-from deepeval.metrics import (
+from bencheval import assert_test
+from bencheval.metrics import (
     AgentResponsivenessMetric,
     ConversationCompletenessMetric,
     TurnTakingNaturalnessMetric,
 )
-from deepeval.simulator import ConversationSimulator
-from deepeval.test_case import ConversationalTestCase
-from deepeval.voice import LiveKitConnector, VoiceConfig
+from bencheval.simulator import ConversationSimulator
+from bencheval.test_case import ConversationalTestCase
+from bencheval.voice import LiveKitConnector, VoiceConfig
 
 simulator = ConversationSimulator(
     voice_config=VoiceConfig(
@@ -356,7 +356,7 @@ def test_voice_agent(test_case: ConversationalTestCase):
     )
 ```
 
-Run it with `deepeval test run test_voice_agent.py`, the same as any other test file. A runnable version is in [`examples/voice/test_voice_agent.py`](https://github.com/confident-ai/deepeval/blob/main/examples/voice/test_voice_agent.py).
+Run it with `bencheval test run test_voice_agent.py`, the same as any other test file. A runnable version is in [`examples/voice/test_voice_agent.py`](https://github.com/confident-ai/bencheval/blob/main/examples/voice/test_voice_agent.py).
 
 A few things are different in CI:
 
@@ -376,7 +376,7 @@ LLM evals are non-deterministic, and some test cases will sit right on a metric'
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 test_case = LLMTestCase(flaky=True, ...)
 ```
@@ -386,7 +386,7 @@ test_case = LLMTestCase(flaky=True, ...)
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase } from "deepeval/test-case";
+import { LLMTestCase } from "bencheval/test-case";
 
 const testCase = new LLMTestCase({ flaky: true, ... });
 ```
@@ -401,14 +401,14 @@ You can also mark individual **metrics** as flaky (<Term py="AnswerRelevancyMetr
 
 ## YAML File For CI/CD Evals
 
-Drop <Term py="deepeval test run" ts="npx deepeval test run"/> into a `.yml` to run your unit tests on every push or PR. This example uses `OPENAI_API_KEY` as your LLM judge to run evals locally. Add `CONFIDENT_API_KEY` to send results to Confident AI.
+Drop <Term py="bencheval test run" ts="npx bencheval test run"/> into a `.yml` to run your unit tests on every push or PR. This example uses `OPENAI_API_KEY` as your LLM judge to run evals locally. Add `CONFIDENT_API_KEY` to send results to Confident AI.
 
 <Switch>
 
 <Case id="python">
 
 ```yaml {32-33}
-name: LLM App `deepeval` Tests
+name: LLM App `bencheval` Tests
 
 on:
   push:
@@ -436,11 +436,11 @@ jobs:
       - name: Install Dependencies
         run: poetry install --no-root
 
-      - name: Run `deepeval` Unit Tests
+      - name: Run `bencheval` Unit Tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
-        run: poetry run deepeval test run test_llm_app.py
+        run: poetry run bencheval test run test_llm_app.py
 ```
 
 </Case>
@@ -448,7 +448,7 @@ jobs:
 <Case id="typescript">
 
 ```yaml {24-25}
-name: LLM App `deepeval` Tests
+name: LLM App `bencheval` Tests
 
 on:
   push:
@@ -471,18 +471,18 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run `deepeval` Unit Tests
+      - name: Run `bencheval` Unit Tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
-        run: npx deepeval test run llm_app.test.ts
+        run: npx bencheval test run llm_app.test.ts
 ```
 
 </Case>
 
 </Switch>
 
-[Click here](/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run) to learn about the optional flags available to <Term py="deepeval test run" ts="npx deepeval test run"/>.
+[Click here](/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run) to learn about the optional flags available to <Term py="bencheval test run" ts="npx bencheval test run"/>.
 
 :::tip[Goldens from production]
 A green CI run only covers the goldens you wrote. On [Confident AI](https://www.confident-ai.com/products/llm-observability), evals run on every production trace and flag the failing ones, and those failing traces become goldens for your next CI run:
@@ -504,7 +504,7 @@ You can designate a test run as the **official** test run on Confident AI — th
 <Case id="python">
 
 ```bash
-deepeval test run test_llm_app.py --official
+bencheval test run test_llm_app.py --official
 ```
 
 </Case>
@@ -512,21 +512,21 @@ deepeval test run test_llm_app.py --official
 <Case id="typescript">
 
 ```bash
-npx deepeval test run llm_app.test.ts --official
+npx bencheval test run llm_app.test.ts --official
 ```
 
 </Case>
 
 </Switch>
 
-If you evaluate with `evaluate()` rather than <Term py="deepeval test run" ts="npx deepeval test run"/>, pass <Term py="official=True" ts="official: true"/> instead:
+If you evaluate with `evaluate()` rather than <Term py="bencheval test run" ts="npx bencheval test run"/>, pass <Term py="official=True" ts="official: true"/> instead:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval import evaluate
+from bencheval import evaluate
 
 evaluate(test_cases=[...], metrics=[...], official=True)
 ```
@@ -536,7 +536,7 @@ evaluate(test_cases=[...], metrics=[...], official=True)
 <Case id="typescript">
 
 ```typescript
-import { evaluate } from "deepeval";
+import { evaluate } from "bencheval";
 
 await evaluate([...], [...], { official: true });
 ```
@@ -556,11 +556,11 @@ Marking a run as official requires a `CONFIDENT_API_KEY`, since official runs li
 <FAQs
   qas={[
     {
-      question: "How does `deepeval` fit into CI/CD?",
+      question: "How does `bencheval` fit into CI/CD?",
       answer: (
         <>
           You write your evals as tests in your language's test runner and run
-          them with the <code>deepeval test run</code> command as a step in your
+          them with the <code>bencheval test run</code> command as a step in your
           pipeline. Failing metrics fail the build, so regressions get caught
           before they ship.
         </>
@@ -592,7 +592,7 @@ Marking a run as official requires a `CONFIDENT_API_KEY`, since official runs li
       answer: (
         <>
           Any provider that runs a shell step. The docs show a GitHub Actions{" "}
-          <code>.yml</code>, but the same <code>deepeval test run</code> command
+          <code>.yml</code>, but the same <code>bencheval test run</code> command
           works in GitLab CI, CircleCI, Jenkins, and others.
         </>
       ),
@@ -601,9 +601,9 @@ Marking a run as official requires a `CONFIDENT_API_KEY`, since official runs li
       question: "How do I speed up or control test runs in CI?",
       answer: (
         <>
-          Use <code>deepeval test run</code> flags like parallelization,
+          Use <code>bencheval test run</code> flags like parallelization,
           caching, and ignore-errors. See{" "}
-          <a href="/docs/evaluation-flags-and-configs#flags-for-deepeval-test-run">
+          <a href="/docs/evaluation-flags-and-configs#flags-for-bencheval-test-run">
             flags and configs
           </a>{" "}
           for the full list.

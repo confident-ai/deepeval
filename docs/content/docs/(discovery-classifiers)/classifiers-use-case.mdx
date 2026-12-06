@@ -7,13 +7,13 @@ languages: [python]
 
 <ClassifierTagsDisplayer custom={true} singleTurn={true} multiTurn={true} />
 
-The `UseCaseClassifier` in `deepeval` labels what the user was trying to get done, such as cancelling a plan or getting a refund. It is a [`Classifier`](/docs/classifiers-custom) with evidence and a use-case review turned on, so a step the system took is not mistaken for the user's goal.
+The `UseCaseClassifier` in `bencheval` labels what the user was trying to get done, such as cancelling a plan or getting a refund. It is a [`Classifier`](/docs/classifiers-custom) with evidence and a use-case review turned on, so a step the system took is not mistaken for the user's goal.
 
 ## Usage
 
 ```python
-from deepeval.classifiers import UseCaseClassifier
-from deepeval.test_case import LLMTestCase
+from bencheval.classifiers import UseCaseClassifier
+from bencheval.test_case import LLMTestCase
 
 classifier = UseCaseClassifier(name="use cases", labels=["Cancel Subscription", "Get Refund"])
 

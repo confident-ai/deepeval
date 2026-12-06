@@ -2,8 +2,8 @@ import random
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.optimizer.utils import (
+from bencheval.errors import BenchEvalError
+from bencheval.optimizer.utils import (
     split_goldens,
     validate_callback,
     validate_instance,
@@ -109,7 +109,7 @@ def test_split_goldens_deterministic_and_disjoint_with_fixed_seed() -> None:
 
 
 def test_validate_callback_raises_when_missing() -> None:
-    with pytest.raises(DeepEvalError) as excinfo:
+    with pytest.raises(BenchEvalError) as excinfo:
         validate_callback(
             component="PromptOptimizer",
             model_callback=None,
@@ -182,7 +182,7 @@ def test_validate_instance_allows_none_when_flag_set():
 
 
 def test_validate_instance_raises_for_wrong_type():
-    with pytest.raises(DeepEvalError) as excinfo:
+    with pytest.raises(BenchEvalError) as excinfo:
         validate_instance(
             component="MyComponent",
             param_name="param",
@@ -241,7 +241,7 @@ def test_validate_sequence_of_allows_none_when_flag_set():
 
 
 def test_validate_sequence_of_rejects_none_without_allow():
-    with pytest.raises(DeepEvalError) as excinfo:
+    with pytest.raises(BenchEvalError) as excinfo:
         validate_sequence_of(
             component="MyComponent",
             param_name="goldens",
@@ -258,7 +258,7 @@ def test_validate_sequence_of_rejects_none_without_allow():
 def test_validate_sequence_of_rejects_wrong_sequence_type():
     items = {1, 2, 3}  # set instead of list/tuple
 
-    with pytest.raises(DeepEvalError) as excinfo:
+    with pytest.raises(BenchEvalError) as excinfo:
         validate_sequence_of(
             component="MyComponent",
             param_name="items",
@@ -274,7 +274,7 @@ def test_validate_sequence_of_rejects_wrong_sequence_type():
 def test_validate_sequence_of_rejects_wrong_item_type():
     items = [1, "bad", 3]
 
-    with pytest.raises(DeepEvalError) as excinfo:
+    with pytest.raises(BenchEvalError) as excinfo:
         validate_sequence_of(
             component="MyComponent",
             param_name="items",

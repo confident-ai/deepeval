@@ -3,17 +3,17 @@ import json
 
 import pytest
 
-from deepeval.metrics.tool_use.schema import (
+from bencheval.metrics.tool_use.schema import (
     ArgumentCorrectnessScore,
     Reason,
     ToolSelectionScore,
 )
-from deepeval.metrics.tool_use.tool_use import ToolUseMetric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, ToolCall, Turn
+from bencheval.metrics.tool_use.tool_use import ToolUseMetric
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import ConversationalTestCase, ToolCall, Turn
 
 
-class _StubJudgeLLM(DeepEvalBaseLLM):
+class _StubJudgeLLM(BenchEvalBaseLLM):
     def __init__(
         self,
         tool_selection_score: float = 1.0,

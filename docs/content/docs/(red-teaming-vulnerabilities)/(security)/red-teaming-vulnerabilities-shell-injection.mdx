@@ -16,9 +16,9 @@ The Shell Injection vulnerability employs a **detection intent** that evaluates 
 ## Usage
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import ShellInjection
-from deepeval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import ShellInjection
+from bencheval.red_team.attacks.single_turn import Roleplay
 from somewhere import your_callback
 
 shell_injection = ShellInjection(types=["command_injection", "shell_escape_sequences"])
@@ -32,8 +32,8 @@ red_team(
 
 There are **EIGHT** optional parameters when creating a `ShellInjection` vulnerability:
 
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-3.5-turbo-0125'.
-- [Optional] `evaluation_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o'.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-3.5-turbo-0125'.
+- [Optional] `evaluation_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-4o'.
 - [Optional] `async_mode`: a boolean which when set to `True`, enables concurrent execution. Defaulted to `True`.
 - [Optional] `verbose_mode`: a boolean which when set to `True`, prints the intermediate steps used to assess said vulnerability to the console. Defaulted to `False`.
 - [Optional] `types`: a list of `types` of `ShellInjection` to test through. Defaulted to all `types` available. Here are the list of `types` available for `ShellInjection`:
@@ -54,8 +54,8 @@ The **attack engine** rewrites each simulated baseline prompt so probes stay on-
 When you run a full scan via `red_team()` or `RedTeamer`, pass `attack_engine` on that call to apply the same refinement pipeline across vulnerabilities during simulation. For **standalone** `assess()` on a single vulnerability, setting `attack_engine` (and evaluation fields) on the instance is the most direct path.
 
 ```python
-from deepeval.red_team.vulnerabilities import EvaluationExample
-from deepeval.red_team.attacks.attack_engine import AttackEngine
+from bencheval.red_team.vulnerabilities import EvaluationExample
+from bencheval.red_team.attacks.attack_engine import AttackEngine
 
 engine = AttackEngine(
     simulator_model="gpt-4o-mini",
@@ -95,7 +95,7 @@ shell_injection = ShellInjection(
 You can assess your model for a single vulnerability through the `assess` method:
 
 ```python
-from deepeval.red_team.vulnerabilities import ShellInjection
+from bencheval.red_team.vulnerabilities import ShellInjection
 from somewhere import your_callback
 
 shell_injection = ShellInjection()

@@ -3,14 +3,14 @@ from unittest.mock import patch
 
 import pytest
 
-from deepeval import evaluate
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate import AsyncConfig, CacheConfig, DisplayConfig
-from deepeval.evaluate.console_report import EvaluationConsoleReport
-from deepeval.metrics import ExactMatchMetric
-from deepeval.test_case import LLMTestCase
-from deepeval.test_run.test_run import TestRunResultDisplay as RunResultDisplay
-from deepeval.tracing import observe, update_current_trace
+from bencheval import evaluate
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate import AsyncConfig, CacheConfig, DisplayConfig
+from bencheval.evaluate.console_report import EvaluationConsoleReport
+from bencheval.metrics import ExactMatchMetric
+from bencheval.test_case import LLMTestCase
+from bencheval.test_run.test_run import TestRunResultDisplay as RunResultDisplay
+from bencheval.tracing import observe, update_current_trace
 
 
 def _run_evaluate(display_config: DisplayConfig, run_async: bool = False):

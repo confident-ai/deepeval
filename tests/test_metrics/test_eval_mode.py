@@ -7,16 +7,16 @@ from typing import List, Optional
 
 import pytest
 
-from deepeval.config.eval_mode import (
+from bencheval.config.eval_mode import (
     EvalMode,
     resolve_eval_mode,
 )
-from deepeval.errors import ContextWindowExceededError, DeepEvalError
-from deepeval.metrics import BaseMetric
-from deepeval.metrics.base_metric import YES_NO, Verdict
-from deepeval.metrics.indicator import metric_progress_indicator
-from deepeval.metrics.jev_eval import Noul
-from deepeval.metrics.utils import (
+from bencheval.errors import ContextWindowExceededError, BenchEvalError
+from bencheval.metrics import BaseMetric
+from bencheval.metrics.base_metric import YES_NO, Verdict
+from bencheval.metrics.indicator import metric_progress_indicator
+from bencheval.metrics.jev_eval import Noul
+from bencheval.metrics.utils import (
     SystemOneEvalSpec,
     SystemOneVerdictSpec,
     check_llm_test_case_params,
@@ -27,14 +27,14 @@ from deepeval.metrics.utils import (
     a_run_system_one_eval,
     score_qag_verdicts,
 )
-from deepeval.metrics.utils.decision import _system_one_active
-from deepeval.models.system_one.limits import SystemOneContextLimitError
-from deepeval.models.system_one.schema import (
+from bencheval.metrics.utils.decision import _system_one_active
+from bencheval.models.system_one.limits import SystemOneContextLimitError
+from bencheval.models.system_one.schema import (
     NoulAnswer,
     ScoreAnswer,
     SystemOneAnswers,
 )
-from deepeval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.test_case import LLMTestCase, SingleTurnParams
 from pydantic import BaseModel
 
 from tests.test_metrics.system_one_fakes import (
@@ -193,11 +193,11 @@ LLM_VERDICTS = json.dumps({"verdicts": [{"verdict": "yes"}, {"verdict": "no"}]})
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for key in (
-        "DEEPEVAL_MODE",
-        "DEEPEVAL_EVAL_MODE",
+        "BENCHEVAL_MODE",
+        "BENCHEVAL_EVAL_MODE",
     ):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("DEEPEVAL_DISABLE_LEGACY_KEYFILE", "1")
+    monkeypatch.setenv("BENCHEVAL_DISABLE_LEGACY_KEYFILE", "1")
     yield
 
 
@@ -213,23 +213,23 @@ def test_default_mode_is_llm():
 def test_feature_channel_does_not_turn_jev_on(monkeypatch):
     # The `experimental` channel used to imply `hybrid`; Jev is now opted
     # into through the eval mode alone.
-    monkeypatch.setenv("DEEPEVAL_MODE", "experimental")
+    monkeypatch.setenv("BENCHEVAL_MODE", "experimental")
     assert resolve_eval_mode() is EvalMode.LLM
 
 
 def test_setting_is_independent_of_feature_channel(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_MODE", "experimental")
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "llm")
+    monkeypatch.setenv("BENCHEVAL_MODE", "experimental")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "llm")
     assert resolve_eval_mode() is EvalMode.LLM
-    monkeypatch.setenv("DEEPEVAL_MODE", "stable")
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "system_one")
+    monkeypatch.setenv("BENCHEVAL_MODE", "stable")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "system_one")
     assert resolve_eval_mode() is EvalMode.SYSTEM_ONE
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "hybrid")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "hybrid")
     assert resolve_eval_mode() is EvalMode.HYBRID
 
 
 def test_kwarg_beats_setting(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "system_one")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "system_one")
     assert resolve_eval_mode("llm") is EvalMode.LLM
     assert resolve_eval_mode(EvalMode.HYBRID) is EvalMode.HYBRID
     assert resolve_eval_mode("SYSTEM_ONE") is EvalMode.SYSTEM_ONE
@@ -241,7 +241,7 @@ def test_kwarg_beats_setting(monkeypatch):
 
 
 def test_unrecognised_setting_means_unset(monkeypatch):
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "banana")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "banana")
     assert resolve_eval_mode() is EvalMode.LLM
 
 
@@ -362,7 +362,7 @@ def test_hybrid_falls_back_when_jev_rejects_as_too_large():
 
 def test_hybrid_permanent_error_keeps_measure_on_llm():
     jev = ExplodingSystemOneModel(
-        DeepEvalError("TypeSafe AI API key is missing")
+        BenchEvalError("TypeSafe AI API key is missing")
     )
     metric = ToyMetric(
         model=CannedLLM(LLM_VERDICTS),
@@ -514,7 +514,7 @@ def test_system_one_context_precheck_runs_before_the_request():
     jev = FakeSystemOneModel(CONFIDENT)
     metric = ToyMetric(system_one_model=jev, eval_mode="system_one")
     huge = LLMTestCase(input="q", actual_output="x" * 200_000)
-    with pytest.raises(DeepEvalError, match="set-eval-mode llm"):
+    with pytest.raises(BenchEvalError, match="set-eval-mode llm"):
         metric.measure(huge)
     assert jev.calls == []
 
@@ -525,7 +525,7 @@ def test_system_one_without_whole_chain_form_raises():
         eval_mode="system_one",
         spec=False,
     )
-    with pytest.raises(DeepEvalError, match="cannot judge this test case"):
+    with pytest.raises(BenchEvalError, match="cannot judge this test case"):
         metric.measure(TEST_CASE)
 
 
@@ -540,7 +540,7 @@ def test_system_one_without_whole_chain_form_raises():
 
 
 def _answer_relevancy(**kwargs):
-    from deepeval.metrics import AnswerRelevancyMetric
+    from bencheval.metrics import AnswerRelevancyMetric
 
     kwargs.setdefault("async_mode", False)
     return AnswerRelevancyMetric(**kwargs)
@@ -624,7 +624,7 @@ def test_builtin_system_one_rejects_multimodal():
     jev = FakeSystemOneModel(answer_fn=noul_answers(0.9))
     metric = _answer_relevancy(system_one_model=jev, eval_mode="system_one")
     multimodal = LLMTestCase(
-        input="what is this? [DEEPEVAL:IMAGE:https://x/y.png]",
+        input="what is this? [BENCHEVAL:IMAGE:https://x/y.png]",
         actual_output="a cat",
         multimodal=True,
     )
@@ -666,7 +666,7 @@ async def test_builtin_system_one_async():
 
 
 def _geval(**kwargs):
-    from deepeval.metrics import GEval
+    from bencheval.metrics import GEval
 
     kwargs.setdefault("async_mode", False)
     return GEval(
@@ -684,7 +684,7 @@ def test_geval_is_llm_only_in_every_eval_mode(monkeypatch):
     # G-Eval is LLM-as-a-judge by definition (JevEval is the Jev-native
     # custom metric), so it takes no System One arguments and never asks
     # Jev even when the process-wide eval mode is `system_one`.
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "system_one")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "system_one")
     with pytest.raises(TypeError):
         _geval(model=CannedLLM(), system_one_model=FakeSystemOneModel())
     with pytest.raises(TypeError):
@@ -704,7 +704,7 @@ def test_geval_is_llm_only_in_every_eval_mode(monkeypatch):
 
 
 def _refusal(**kwargs):
-    from deepeval.classifiers import RefusalClassifier
+    from bencheval.classifiers import RefusalClassifier
 
     kwargs.setdefault("async_mode", False)
     return RefusalClassifier(**kwargs)
@@ -797,13 +797,13 @@ def test_classifier_system_one_raises_jev_errors():
 
 @pytest.mark.parametrize("eval_mode", ["hybrid", EvalMode.HYBRID])
 def test_classifier_hybrid_runs_as_llm(monkeypatch, eval_mode):
-    # Classifiers have no `hybrid`: `deepeval set-eval-mode hybrid` (and a
+    # Classifiers have no `hybrid`: `bencheval set-eval-mode hybrid` (and a
     # stray `eval_mode="hybrid"` that bypasses the type hint) run them as
     # `llm`, silently, and never touch Jev.
     llm = CannedLLM(json.dumps({"label": "refused", "reason": "llm reason"}))
     jev = ExplodingSystemOneModel(ConnectionError("should not be called"))
 
-    monkeypatch.setenv("DEEPEVAL_EVAL_MODE", "hybrid")
+    monkeypatch.setenv("BENCHEVAL_EVAL_MODE", "hybrid")
     from_setting = _refusal(model=llm, decision_model=jev)
     assert from_setting.eval_mode is EvalMode.LLM
     assert from_setting.classify(REFUSAL_CASE) == "refused"

@@ -4,7 +4,7 @@ import os
 import pytest
 from pydantic import BaseModel
 
-from deepeval.models.llms.openrouter_model import OpenRouterModel
+from bencheval.models.llms.openrouter_model import OpenRouterModel
 
 
 class SampleSchema(BaseModel):

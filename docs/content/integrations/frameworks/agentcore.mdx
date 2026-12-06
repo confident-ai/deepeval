@@ -9,13 +9,13 @@ languages: [python]
 
 [Amazon AgentCore](https://aws.amazon.com/bedrock/agentcore/) is AWS's managed runtime for deploying and scaling AI agents.
 
-The `deepeval` integration auto-instruments AgentCore apps through OpenTelemetry. Every agent invocation, model call, and tool call becomes a span you can inspect, without wiring trace structure by hand.
+The `bencheval` integration auto-instruments AgentCore apps through OpenTelemetry. Every agent invocation, model call, and tool call becomes a span you can inspect, without wiring trace structure by hand.
 
 <AgentTraceTerminal
-  title="agentcore_agent · deepeval"
+  title="agentcore_agent · bencheval"
   ariaLabel="Example AgentCore agent trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_agentcore_agent.py" },
+    { kind: "cmd", name: "bencheval test run test_agentcore_agent.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_agentcore_agent" },
     { kind: "blank", prefix: "│" },
@@ -61,11 +61,11 @@ The `deepeval` integration auto-instruments AgentCore apps through OpenTelemetry
   ]}
 />
 
-`deepeval`'s AgentCore integration enables you to:
+`bencheval`'s AgentCore integration enables you to:
 
 - **Auto-instrument every AgentCore invocation** — each app entrypoint call produces a trace, and each agent, LLM, and tool call becomes a component span.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** across its agent, LLM, and tool spans.
-- **Evaluate traces or model / agent components** with any `deepeval` metric.
+- **Evaluate traces or model / agent components** with any `bencheval` metric.
 - **Run evals from scripts or CI/CD** — same metrics, different surfaces.
 - **Customize trace and span data at runtime** from tool bodies, wrappers, or staged span config.
 
@@ -78,10 +78,10 @@ The `deepeval` integration auto-instruments AgentCore apps through OpenTelemetry
 ### Installation
 
 ```bash
-pip install -U deepeval bedrock-agentcore strands-agents opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+pip install -U bencheval bedrock-agentcore strands-agents opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
 ```
 
-Under the hood the integration registers an OpenTelemetry span processor that translates AgentCore spans into `deepeval` traces.
+Under the hood the integration registers an OpenTelemetry span processor that translates AgentCore spans into `bencheval` traces.
 
 </Step>
 
@@ -89,14 +89,14 @@ Under the hood the integration registers an OpenTelemetry span processor that tr
 
 ### Instrument and evaluate
 
-Call `instrument_agentcore(...)` before creating or invoking your AgentCore app. From that point on, AgentCore spans are available to `deepeval`.
+Call `instrument_agentcore(...)` before creating or invoking your AgentCore app. From that point on, AgentCore spans are available to `bencheval`.
 
 ```python title="agentcore_agent.py" showLineNumbers
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 instrument_agentcore()
 
@@ -116,10 +116,10 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
     invoke({"prompt": golden.input}) # Produces trace for evaluation
 ```
 
-Done ✅. You've run your first eval with full traceability into AgentCore via `deepeval`.
+Done ✅. You've run your first eval with full traceability into AgentCore via `bencheval`.
 
 :::tip
-The examples in this doc use Strands as the agent framework running inside AgentCore. Strands is not required; it is just one framework you can deploy with AgentCore. `deepeval`'s integration works with any framework.
+The examples in this doc use Strands as the agent framework running inside AgentCore. Strands is not required; it is just one framework you can deploy with AgentCore. `bencheval`'s integration works with any framework.
 :::
 
 </Step>
@@ -150,17 +150,17 @@ There are two surfaces for running evals against an AgentCore app. Pick by where
 
 ### In CI/CD (pytest)
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one AgentCore app invocation; failing metrics fail the test, which fails the build.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one AgentCore app invocation; failing metrics fail the test, which fails the build.
 
 ```python title="test_agentcore_agent.py" showLineNumbers
 import pytest
 
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.metrics import TaskCompletionMetric
 
 instrument_agentcore()
 
@@ -186,7 +186,7 @@ def test_agentcore_agent(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_agentcore_agent.py
+bencheval test run test_agentcore_agent.py
 ```
 
 ### In a script
@@ -208,9 +208,9 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
 Trajectory evaluation scores the complete ordered trace: every agent decision, LLM call, and tool interaction in sequence across the applicable spans. This is distinct from output-only evaluation, which scores only the final response, and individual component evaluation, which scores one span at a time.
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
 ...
 
 instrument_agentcore()
@@ -234,7 +234,7 @@ The `metrics=[...]` you passed to `evals_iterator` evaluates the **trace**. To e
 ### Agent spans
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
+from bencheval.tracing import next_agent_span
 ...
 
 def run_agentcore(prompt: str):
@@ -245,7 +245,7 @@ def run_agentcore(prompt: str):
 ### LLM calls
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import next_llm_span
+from bencheval.tracing import next_llm_span
 ...
 
 def run_agentcore(prompt: str):
@@ -259,14 +259,14 @@ For deterministic tool calls, prefer `update_current_span(...)` to add metadata,
 
 Trace-level fields you pass to `instrument_agentcore(...)` are defaults. For anything dynamic, the right API depends on where your code runs.
 
-AgentCore creates most of the trace structure for you, which means the agent, LLM, and tool spans are mostly hidden behind the app invocation. Calls like `update_current_trace(...)` and `update_current_span(...)` only work while there is an active `deepeval` trace/span in context. In practice, tool bodies are the clearest mutation point, because AgentCore has already opened the trace and tool span before your function runs.
+AgentCore creates most of the trace structure for you, which means the agent, LLM, and tool spans are mostly hidden behind the app invocation. Calls like `update_current_trace(...)` and `update_current_span(...)` only work while there is an active `bencheval` trace/span in context. In practice, tool bodies are the clearest mutation point, because AgentCore has already opened the trace and tool span before your function runs.
 
 If you need to customize from outside a tool, use `instrument_agentcore(...)` for static defaults, `next_*_span(...)` to stage config for the next AgentCore-created span, or `@observe` / `with trace(...)` when you own the outer operation.
 
 ### Trace-level fields from inside a tool
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import update_current_trace
+from bencheval.tracing import update_current_trace
 ...
 
 def lookup_order(order_id: str) -> dict:
@@ -278,7 +278,7 @@ def lookup_order(order_id: str) -> dict:
 ### Span-level fields from inside a tool
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import update_current_span
+from bencheval.tracing import update_current_span
 ...
 
 def lookup_order(order_id: str) -> dict:
@@ -296,7 +296,7 @@ The primitives above — `instrument_agentcore(...)`, `@observe`, `with trace(..
 `next_*_span(metrics=[...])` stages a metric for the next matching AgentCore component span. Use this when you want to evaluate a subagent or model step instead of the full trace. Pick the helper that matches the span you want to score: `next_agent_span(...)` or `next_llm_span(...)`.
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import next_agent_span
+from bencheval.tracing import next_agent_span
 ...
 
 def run_agent(prompt: str):
@@ -315,7 +315,7 @@ This is how you'd run it:
 
 ```python title="test_agentcore_agent.py" showLineNumbers
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -327,7 +327,7 @@ def test_agent_span(golden: Golden):
 Then finally:
 
 ```bash
-deepeval test run test_agentcore_agent.py
+bencheval test run test_agentcore_agent.py
 ```
 
 </Tab>
@@ -348,7 +348,7 @@ for golden in dataset.evals_iterator():
 When the AgentCore app is part of a larger operation, decorate the outer function with `@observe`. AgentCore spans nest under your observed span automatically.
 
 ```python title="agentcore_agent.py" showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="respond_to_user")
@@ -406,7 +406,7 @@ For runtime helpers (`update_current_trace`, `update_current_span`, `next_agent_
         <>
           Yes. Call <code>instrument_agentcore()</code> once, then run your app
           inside a parametrized <code>pytest</code> test with{" "}
-          <code>assert_test(...)</code> and <code>deepeval test run</code> so a
+          <code>assert_test(...)</code> and <code>bencheval test run</code> so a
           failing metric breaks the build.
         </>
       ),

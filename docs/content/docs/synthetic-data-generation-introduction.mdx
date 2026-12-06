@@ -37,7 +37,7 @@ Not all synthetic data is equally reliable. Prefer grounded and reviewed sources
 
 ## What You Can Synthesize
 
-`deepeval` supports two related synthetic-data workflows:
+`bencheval` supports two related synthetic-data workflows:
 
 - **Generate goldens:** Use the [Golden Synthesizer](/docs/golden-synthesizer) to create single-turn or conversational goldens for your evaluation dataset.
 - **Simulate turns:** Use the [Conversation Simulator](/docs/conversation-simulator) to generate realistic back-and-forth turns between a simulated user and your chatbot.
@@ -47,7 +47,7 @@ Not all synthetic data is equally reliable. Prefer grounded and reviewed sources
 Goldens define what you want to test. They can be single-turn examples for regular LLM interactions, or conversational goldens that define a multi-turn scenario and expected outcome.
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 goldens = synthesizer.generate_goldens_from_docs(
@@ -59,7 +59,7 @@ goldens = synthesizer.generate_goldens_from_docs(
 For multi-turn use cases, generate conversational goldens instead:
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 conversational_goldens = synthesizer.generate_conversational_goldens_from_docs(
@@ -75,7 +75,7 @@ Learn more in the [Golden Synthesizer](/docs/golden-synthesizer) docs.
 Turn simulation is only for multi-turn use cases. It follows golden generation: first create conversational goldens with a scenario and expected outcome, then use the Conversation Simulator to produce the actual back-and-forth turns.
 
 ```python
-from deepeval.simulator import ConversationSimulator
+from bencheval.simulator import ConversationSimulator
 
 simulator = ConversationSimulator(model_callback=model_callback)
 test_cases = simulator.simulate(
@@ -159,7 +159,7 @@ Start with goldens to define what should be tested, then add turn simulation whe
           Yes. The <code>model</code> parameter accepts any of OpenAI's GPT models
           by name, or{" "}
           <a href="/docs/metrics-introduction#configure-llm-judges">any custom LLM</a>{" "}
-          of type <code>DeepEvalBaseLLM</code> (Anthropic, Gemini, Ollama, local
+          of type <code>BenchEvalBaseLLM</code> (Anthropic, Gemini, Ollama, local
           models, and more). It's also reused as the <code>critic_model</code> for
           filtration unless you set one explicitly.
         </>

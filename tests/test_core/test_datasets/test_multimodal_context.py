@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.dataset import ConversationalGolden
-from deepeval.test_case import MLLMImage, Turn
+from bencheval.dataset import ConversationalGolden
+from bencheval.test_case import MLLMImage, Turn
 
 
 @pytest.mark.parametrize("extension", ["png", "pdf"])

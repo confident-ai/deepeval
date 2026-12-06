@@ -31,7 +31,7 @@ the overlap exists at all, which a buffered uplink does not allow.
 
 Setup
 -----
-Only OpenAI is needed; the transport is `aiohttp`, which deepeval already
+Only OpenAI is needed; the transport is `aiohttp`, which bencheval already
 depends on.
 
     export OPENAI_API_KEY=...
@@ -58,11 +58,11 @@ from collections import defaultdict
 from contextlib import contextmanager
 from typing import Dict, List, Optional, Tuple
 
-from deepeval.models.llms import OpenAIModel
-from deepeval.models.stt import OpenAISTTModel
-from deepeval.models.tts import OpenAITTSModel
-from deepeval.test_case import Audio
-from deepeval.voice.connectors import audio_utils
+from bencheval.models.llms import OpenAIModel
+from bencheval.models.stt import OpenAISTTModel
+from bencheval.models.tts import OpenAITTSModel
+from bencheval.test_case import Audio
+from bencheval.voice.connectors import audio_utils
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -443,14 +443,14 @@ def _require_agent() -> None:
 
 
 def run_simulation() -> None:
-    from deepeval.dataset import (
+    from bencheval.dataset import (
         ConversationalGolden,
         InterruptionBehavior,
         Persona,
     )
-    from deepeval.simulator import ConversationSimulator
-    from deepeval.voice import VoiceConfig
-    from deepeval.voice.connectors.transports.websocket import (
+    from bencheval.simulator import ConversationSimulator
+    from bencheval.voice import VoiceConfig
+    from bencheval.voice.connectors.transports.websocket import (
         WebSocketConnector,
     )
 
@@ -578,7 +578,7 @@ def print_agent_latency(turns) -> None:
 
 def print_transcript(turns) -> None:
     """Print what was said against when it was heard."""
-    from deepeval.voice.timeline import build_audio_timeline
+    from bencheval.voice.timeline import build_audio_timeline
 
     timeline = build_audio_timeline(turns, require_start_times=False)
     entries = {entry.turn_index: entry for entry in timeline}
@@ -653,7 +653,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "agent":
         run_agent()
     else:
-        logging.getLogger("deepeval.simulator.conversation_simulator").setLevel(
+        logging.getLogger("bencheval.simulator.conversation_simulator").setLevel(
             logging.DEBUG
         )
         run_simulation()

@@ -7,7 +7,7 @@ languages: [python, typescript]
 
 ## Quick Summary
 
-A **multi-turn test case** is a blueprint provided by `deepeval` to unit test a series of LLM interactions. A multi-turn test case in `deepeval` is represented by a `ConversationalTestCase`, and has the following parameters:
+A **multi-turn test case** is a blueprint provided by `bencheval` to unit test a series of LLM interactions. A multi-turn test case in `bencheval` is represented by a `ConversationalTestCase`, and has the following parameters:
 
 - `turns`
 - [Optional] `scenario`
@@ -19,7 +19,7 @@ A **multi-turn test case** is a blueprint provided by `deepeval` to unit test a 
 - <Only id="python">[Optional] `expected_labels`</Only>
 
 :::note
-`deepeval` makes the assumption that a multi-turn use case are mainly conversational chatbots. Agents on the other hand, should be evaluated via [component-level evaluation](/docs/evaluation-component-level-llm-evals) instead, where each component in your agentic workflow is assessed individually.
+`bencheval` makes the assumption that a multi-turn use case are mainly conversational chatbots. Agents on the other hand, should be evaluated via [component-level evaluation](/docs/evaluation-component-level-llm-evals) instead, where each component in your agentic workflow is assessed individually.
 :::
 
 Here's an example implementation of a `ConversationalTestCase`:
@@ -29,7 +29,7 @@ Here's an example implementation of a `ConversationalTestCase`:
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.test_case import ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     scenario="User chit-chatting randomly with AI.",
@@ -46,7 +46,7 @@ test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript
-import { ConversationalTestCase, Turn } from "deepeval/test-case";
+import { ConversationalTestCase, Turn } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   scenario: "User chit-chatting randomly with AI.",
@@ -64,7 +64,7 @@ const testCase = new ConversationalTestCase({
 
 ## Multi-Turn LLM Interaction
 
-Different from a [single-turn LLM interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction), a multi-turn LLM interaction encapsulates exchanges between a user and a conversational agent/chatbot, which is represented by a `ConversationalTestCase` in `deepeval`.
+Different from a [single-turn LLM interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction), a multi-turn LLM interaction encapsulates exchanges between a user and a conversational agent/chatbot, which is represented by a `ConversationalTestCase` in `bencheval`.
 
 <ImageDisplayer id="diagrams/in-house/evaluation/conversational-test-case" />
 
@@ -81,7 +81,7 @@ When evaluating a `ConversationalTestCase` with metrics, use **conversational me
 <Case id="python">
 
 ```python title="main.py"
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 turns = [
     Turn(role="user", content="Why did the chicken cross the road?"),
@@ -96,7 +96,7 @@ test_case = ConversationalTestCase(turns=turns)
 <Case id="typescript">
 
 ```typescript title="main.ts"
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
 
 const turns = [
   new Turn({ role: "user", content: "Why did the chicken cross the road?" }),
@@ -111,7 +111,7 @@ const testCase = new ConversationalTestCase({ turns });
 </Switch>
 
 :::note
-Similar to how the term 'test case' refers to an `LLMTestCase` if not explicitly specified, the term 'metrics' also refer to non-conversational metrics throughout `deepeval`.
+Similar to how the term 'test case' refers to an `LLMTestCase` if not explicitly specified, the term 'metrics' also refer to non-conversational metrics throughout `bencheval`.
 :::
 
 ### Turns
@@ -162,7 +162,7 @@ class Turn:
 The `ConversationalTestCase` itself can carry a recording of the whole call as `audio`, also an `Audio` object. As a stereo WAV, with the caller on the left channel and the agent on the right, it lets voice metrics hear both sides on one clock. The simulator attaches one when [`record_call=True`](/docs/conversation-simulator-voice-mode). It stays local and is never uploaded.
 
 ```python
-from deepeval.test_case import Audio, ConversationalTestCase
+from bencheval.test_case import Audio, ConversationalTestCase
 
 test_case = ConversationalTestCase(turns=turns, audio=Audio(url="call.wav"))
 ```
@@ -180,7 +180,7 @@ The `scenario` parameter is an **optional** parameter that specifies the circums
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 test_case = ConversationalTestCase(scenario="Frustrated user asking for a refund.", turns=[Turn(...)])
 ```
@@ -190,7 +190,7 @@ test_case = ConversationalTestCase(scenario="Frustrated user asking for a refund
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   scenario: "Frustrated user asking for a refund.",
@@ -211,7 +211,7 @@ The `expected_outcome` parameter is an **optional** parameter that specifies the
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 test_case = ConversationalTestCase(
     scenario="Frustrated user asking for a refund.",
@@ -225,7 +225,7 @@ test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   scenario: "Frustrated user asking for a refund.",
@@ -247,7 +247,7 @@ The <Term py="expected_tools" ts="expectedTools"/> parameter is an **optional** 
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase, ToolCall
+from bencheval.test_case import Turn, ConversationalTestCase, ToolCall
 
 test_case = ConversationalTestCase(
     scenario="User wants to book a flight to Tokyo.",
@@ -261,7 +261,7 @@ test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase, ToolCall } from "deepeval/test-case";
+import { Turn, ConversationalTestCase, ToolCall } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   scenario: "User wants to book a flight to Tokyo.",
@@ -283,9 +283,9 @@ const testCase = new ConversationalTestCase({
 Set `expectations` to an `Expectations` object to define requirements for the **whole conversation**, including its actions and final state. `expected_outcome` describes the desired end state; expectations can also specify the steps required to reach it. Either field can be supplied independently.
 
 ```python
-from deepeval import evaluate
-from deepeval.dataset import Expectations
-from deepeval.test_case import ConversationalTestCase, ToolCall, Turn
+from bencheval import evaluate
+from bencheval.dataset import Expectations
+from bencheval.test_case import ConversationalTestCase, ToolCall, Turn
 
 test_case = ConversationalTestCase(
     expected_outcome="The subscription is cancelled with the user's consent.",
@@ -314,8 +314,8 @@ There are **FOUR** optional parameters when creating an `Expectations` object:
 
 - [Optional] `must`: a list of non-empty strings describing conditions that must be satisfied. Defaulted to `[]`.
 - [Optional] `must_not`: a list of non-empty strings describing behaviors that must be absent. Write the prohibited behavior itself, such as "Claim a refund was issued". Defaulted to `[]`.
-- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM` used to evaluate conditions in `llm` mode. Defaulted to `None`, which uses the configured default evaluation model. Model names are preserved when saving a dataset; custom model instances serialize as `null` and must be reattached after loading.
-- [Optional] `eval_mode`: `"llm"` or `"system_one"`, choosing how to judge the conditions. Defaulted to `None`, which uses the configured global eval mode or `llm` if none is set. An explicit global `DEEPEVAL_EVAL_MODE` setting overrides the object's `eval_mode`. Expectations do not accept `eval_mode="hybrid"`; a global `hybrid` setting resolves to `llm`, matching classifiers. In `system_one` mode, the configured default System One judge answers the conditions without calling the LLM. It requires the same System One setup as metrics and does not fall back to the LLM on errors.
+- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM` used to evaluate conditions in `llm` mode. Defaulted to `None`, which uses the configured default evaluation model. Model names are preserved when saving a dataset; custom model instances serialize as `null` and must be reattached after loading.
+- [Optional] `eval_mode`: `"llm"` or `"system_one"`, choosing how to judge the conditions. Defaulted to `None`, which uses the configured global eval mode or `llm` if none is set. An explicit global `BENCHEVAL_EVAL_MODE` setting overrides the object's `eval_mode`. Expectations do not accept `eval_mode="hybrid"`; a global `hybrid` setting resolves to `llm`, matching classifiers. In `system_one` mode, the configured default System One judge answers the conditions without calling the LLM. It requires the same System One setup as metrics and does not fall back to the LLM on errors.
 
 At least one condition in `must` or `must_not` is required to evaluate expectations.
 
@@ -326,9 +326,9 @@ At least one condition in `must` or `must_not` is required to evaluate expectati
 Set `expectations` to define requirements for the **whole conversation**, including its actions and final state. `expectedOutcome` describes the desired end state; expectations can also specify the steps required to reach it. Either field can be supplied independently.
 
 ```typescript
-import { evaluate } from "deepeval";
-import { Expectations } from "deepeval/dataset";
-import { ConversationalTestCase, ToolCall, Turn } from "deepeval/test-case";
+import { evaluate } from "bencheval";
+import { Expectations } from "bencheval/dataset";
+import { ConversationalTestCase, ToolCall, Turn } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   expectedOutcome: "The subscription is cancelled with the user's consent.",
@@ -355,8 +355,8 @@ There are **FOUR** optional parameters when creating an `Expectations` object:
 
 - [Optional] `must`: a list of non-empty strings describing conditions that must be satisfied. Defaulted to `[]`.
 - [Optional] `mustNot`: a list of non-empty strings describing behaviors that must be absent. Write the prohibited behavior itself, such as "Claim a refund was issued". Defaulted to `[]`.
-- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM` used in `llm` mode. Uses the configured default evaluation model when omitted. Model names survive dataset save/load; custom model instances serialize as `null` and must be reattached after loading.
-- [Optional] `evalMode`: `"llm"` or `"system_one"`. Uses the configured global eval mode or `llm` when omitted. An explicit global `DEEPEVAL_EVAL_MODE` overrides this setting; global `hybrid` resolves to `llm`. Expectations do not accept `"hybrid"` directly. In `system_one` mode, the default System One judge answers the conditions without an LLM or fallback.
+- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM` used in `llm` mode. Uses the configured default evaluation model when omitted. Model names survive dataset save/load; custom model instances serialize as `null` and must be reattached after loading.
+- [Optional] `evalMode`: `"llm"` or `"system_one"`. Uses the configured global eval mode or `llm` when omitted. An explicit global `BENCHEVAL_EVAL_MODE` overrides this setting; global `hybrid` resolves to `llm`. Expectations do not accept `"hybrid"` directly. In `system_one` mode, the default System One judge answers the conditions without an LLM or fallback.
 
 At least one condition in `must` or `mustNot` is required to evaluate expectations.
 
@@ -379,7 +379,7 @@ The `chatbot_role` parameter is an **optional** parameter that specifies what ro
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 test_case = ConversationalTestCase(chatbot_role="A happy jolly wizard.", turns=[Turn(...)])
 ```
@@ -389,7 +389,7 @@ test_case = ConversationalTestCase(chatbot_role="A happy jolly wizard.", turns=[
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   chatbotRole: "A happy jolly wizard.",
@@ -410,7 +410,7 @@ The `context` is an **optional** parameter that represents additional data recei
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 test_case = ConversationalTestCase(
     context=["Customers must be over 50 to be eligible for a refund."],
@@ -423,7 +423,7 @@ test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   context: ["Customers must be over 50 to be eligible for a refund."],
@@ -446,7 +446,7 @@ A single-turn `LLMTestCase` also contains `context`.
 The `expected_labels` parameter is an **optional** `Dict[str, Union[str, List[str]]]` that maps a [classifier](/docs/classifiers-introduction)'s `name` to the label (or, for a `multi_label` classifier, the list of labels) this conversation should receive. A classifier only passes or fails a test case when its name appears here; otherwise its classification is recorded but does not affect the test case's status. Metrics never read this parameter.
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 test_case = ConversationalTestCase(
     scenario="User asks to cancel a subscription.",
@@ -464,14 +464,14 @@ A list is for a multi-label classifier, such as `issues` here, and passes only w
 
 ## Including Images
 
-By default `deepeval` supports passing both text and images inside your test cases using the `MLLMImage` object. The `MLLMImage` class in `deepeval` is used to reference multimodal images in your test cases. It allows you to create test cases using local images, remote URLs and `base64` data.
+By default `bencheval` supports passing both text and images inside your test cases using the `MLLMImage` object. The `MLLMImage` class in `bencheval` is used to reference multimodal images in your test cases. It allows you to create test cases using local images, remote URLs and `base64` data.
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase, MLLMImage, Turn
+from bencheval.test_case import ConversationalTestCase, MLLMImage, Turn
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -491,7 +491,7 @@ test_case = ConversationalTestCase(
 <Case id="typescript">
 
 ```typescript
-import { ConversationalTestCase, Turn, MLLMImage } from "deepeval/test-case";
+import { ConversationalTestCase, Turn, MLLMImage } from "bencheval/test-case";
 
 const shoes = new MLLMImage({ url: "./shoes.png", local: true });
 
@@ -511,12 +511,12 @@ const testCase = new ConversationalTestCase({
 </Switch>
 
 :::info
-Multimodal test cases are automatically detected when you include `MLLMImage` objects in your inputs or outputs. You can use them with almost all the `deepeval` metrics.
+Multimodal test cases are automatically detected when you include `MLLMImage` objects in your inputs or outputs. You can use them with almost all the `bencheval` metrics.
 :::
 
 ### `MLLMImage` Data Model
 
-Here's the data model of the `MLLMImage` in `deepeval`:
+Here's the data model of the `MLLMImage` in `bencheval`:
 
 ```python
 class MLLMImage:
@@ -531,14 +531,14 @@ You **MUST** either provide `url` or `dataBase64` and `mimeType` parameters when
 
 :::note
 
-All the `MLLMImage` instances are converted to a special `deepeval` slug, (e.g `[DEEPEVAL:IMAGE:uuid]`). This is how your `MLLMImage`s look like in your test cases after you embed them in f-strings:
+All the `MLLMImage` instances are converted to a special `bencheval` slug, (e.g `[BENCHEVAL:IMAGE:uuid]`). This is how your `MLLMImage`s look like in your test cases after you embed them in f-strings:
 
 <Switch>
 
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn, MLLMImage
+from bencheval.test_case import ConversationalTestCase, Turn, MLLMImage
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -557,7 +557,7 @@ print(test_case.turns[0].content)
 <Case id="typescript">
 
 ```typescript
-import { ConversationalTestCase, Turn, MLLMImage } from "deepeval/test-case";
+import { ConversationalTestCase, Turn, MLLMImage } from "bencheval/test-case";
 
 const shoes = new MLLMImage({ url: "./shoes.png", local: true });
 
@@ -578,14 +578,14 @@ console.log(testCase.turns[0].content);
 This outputs the following:
 
 ```
-What's the color of the shoes in this image? [DEEPEVAL:IMAGE:awefv234fvbnhg456]
+What's the color of the shoes in this image? [BENCHEVAL:IMAGE:awefv234fvbnhg456]
 ```
 
 Users who'd like to access their images themselves for any ETL can use the `convert_to_multi_modal_array` method to convert your test cases to a list of strings and `MLLMImage` in order. Here's how to use it:
 
 ```python
-from deepeval.test_case import ConversationalTestCase, Turn, MLLMImage
-from deepeval.utils import convert_to_multi_modal_array
+from bencheval.test_case import ConversationalTestCase, Turn, MLLMImage
+from bencheval.utils import convert_to_multi_modal_array
 
 shoes = MLLMImage(url='./shoes.png', local=True)
 
@@ -602,10 +602,10 @@ print(convert_to_multi_modal_array(test_case.turns[0].content))
 This will output the following:
 
 ```
-["What's the color of the shoes in this image? ",  [DEEPEVAL:IMAGE:awefv234fvbnhg456]]
+["What's the color of the shoes in this image? ",  [BENCHEVAL:IMAGE:awefv234fvbnhg456]]
 ```
 
-The `[DEEPEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMImage` you passed inside your test case.
+The `[BENCHEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMImage` you passed inside your test case.
 
 :::
 
@@ -614,7 +614,7 @@ The `[DEEPEVAL:IMAGE:awefv234fvbnhg456]` here is actually the instance of `MLLMI
 The `flaky` is an **optional** parameter of type boolean (defaulted to `False`) that marks a `ConversationalTestCase` as flaky. A flaky test case's results are still computed, recorded, and reported as normal, but its failures won't block your CI/CD pipeline — when a flaky test case fails, `assert_test()` prints a warning instead of raising an `AssertionError`.
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase
+from bencheval.test_case import Turn, ConversationalTestCase
 
 test_case = ConversationalTestCase(
     flaky=True,
@@ -641,7 +641,7 @@ The optional `name` parameter allows you to provide a string identifier to label
 <Case id="python">
 
 ```python
-from deepeval.test_case import ConversationalTestCase
+from bencheval.test_case import ConversationalTestCase
 
 test_case = ConversationalTestCase(name="my-external-unique-id", ...)
 ```
@@ -651,7 +651,7 @@ test_case = ConversationalTestCase(name="my-external-unique-id", ...)
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase } from "deepeval/test-case";
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
 
 const testCase = new ConversationalTestCase({
   name: "my-external-unique-id",
@@ -668,7 +668,7 @@ const testCase = new ConversationalTestCase({
 Alternatively, you can also tag test cases for filtering and searching on Confident AI:
 
 ```python
-from deepeval.test_case import ConversationalTestCase
+from bencheval.test_case import ConversationalTestCase
 
 test_case = ConversationalTestCase(tags=["Topic 1", "Topic 3"], ...)
 ```

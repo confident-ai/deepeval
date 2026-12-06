@@ -1,11 +1,11 @@
 """Tests for KimiModel settings + secret handling (MOONSHOT_*)."""
 
-import deepeval.models.llms.kimi_model as kimi_mod
+import bencheval.models.llms.kimi_model as kimi_mod
 
 from pydantic import SecretStr
 
-from deepeval.config.settings import get_settings, reset_settings
-from deepeval.models.llms.kimi_model import KimiModel
+from bencheval.config.settings import get_settings, reset_settings
+from bencheval.models.llms.kimi_model import KimiModel
 from tests.test_core.stubs import _RecordingClient
 
 
@@ -48,7 +48,7 @@ def test_kimi_model_uses_explicit_key_over_settings_and_strips_secret(
         api_key="ctor-secret-key",
     )
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     api_key = client.kwargs.get("api_key")
 
@@ -79,7 +79,7 @@ def test_kimi_model_defaults_from_settings(monkeypatch):
     # No ctor args: everything should come from Settings
     model = KimiModel()
 
-    # DeepEvalBaseLLM.__init__ stores the client on `model.model`
+    # BenchEvalBaseLLM.__init__ stores the client on `model.model`
     client = model.model
     kw = client.kwargs
 

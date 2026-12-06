@@ -9,19 +9,19 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
-from deepeval.errors import DeepEvalError, LogProbsUnsupportedError
-from deepeval.metrics import GEval
-from deepeval.metrics.g_eval.utils import no_log_prob_support
-from deepeval.metrics.utils import initialize_model, is_native_model
-from deepeval.models import (
-    DeepEvalBaseLLM,
+from bencheval.errors import BenchEvalError, LogProbsUnsupportedError
+from bencheval.metrics import GEval
+from bencheval.metrics.g_eval.utils import no_log_prob_support
+from bencheval.metrics.utils import initialize_model, is_native_model
+from bencheval.models import (
+    BenchEvalBaseLLM,
     GatewayModel,
     LiteLLMModel,
     OpenAIModel,
 )
-from deepeval.models.llms.gateway_model import MAX_TOP_LOGPROBS
-from deepeval.models.utils import EvaluationCost, infer_provider
-from deepeval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.models.llms.gateway_model import MAX_TOP_LOGPROBS
+from bencheval.models.utils import EvaluationCost, infer_provider
+from bencheval.test_case import LLMTestCase, SingleTurnParams
 
 
 class BadRequestError(Exception):
@@ -112,7 +112,7 @@ def _no_provider_flags(monkeypatch, settings):
         settings.LITELLM_API_BASE = None
         settings.LITELLM_PROXY_API_BASE = None
         settings.TEMPERATURE = None
-        settings.DEEPEVAL_LLM = None
+        settings.BENCHEVAL_LLM = None
         for flag in (
             "USE_OPENAI_MODEL",
             "USE_ANTHROPIC_MODEL",
@@ -129,9 +129,9 @@ def _no_provider_flags(monkeypatch, settings):
         ):
             setattr(settings, flag, None)
         settings.LOCAL_MODEL_API_KEY = None
-    monkeypatch.setattr("deepeval.metrics.utils.models.SETTINGS", settings)
+    monkeypatch.setattr("bencheval.metrics.utils.models.SETTINGS", settings)
     monkeypatch.setattr(
-        "deepeval.metrics.utils.models.KEY_FILE_HANDLER.fetch_data",
+        "bencheval.metrics.utils.models.KEY_FILE_HANDLER.fetch_data",
         lambda *_a, **_k: None,
     )
 
@@ -142,7 +142,7 @@ def _no_provider_flags(monkeypatch, settings):
 
 
 def test_base_llm_has_no_log_probs_by_default():
-    class Custom(DeepEvalBaseLLM):
+    class Custom(BenchEvalBaseLLM):
         def load_model(self):
             return None
 
@@ -462,7 +462,7 @@ def test_provider_flag_keeps_its_own_routing(litellm, settings):
 
 def test_default_model_setting(litellm, settings):
     with settings.edit(persist=False):
-        settings.DEEPEVAL_LLM = "anthropic/claude-opus-5"
+        settings.BENCHEVAL_LLM = "anthropic/claude-opus-5"
     model, _ = initialize_model(None)
     assert type(model) is GatewayModel
     assert model.name == "anthropic/claude-opus-5"
@@ -470,7 +470,7 @@ def test_default_model_setting(litellm, settings):
 
 def test_missing_gateway_dependency_names_the_extra(monkeypatch):
     monkeypatch.setitem(sys.modules, "litellm", None)
-    with pytest.raises(DeepEvalError, match="pip install litellm"):
+    with pytest.raises(BenchEvalError, match="pip install litellm"):
         GatewayModel("anthropic/claude-x").generate("p")
 
 

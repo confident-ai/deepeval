@@ -53,8 +53,8 @@ Agentic systems can cause **cascading failures** where a single vulnerability pr
 - **Cross-Context Injection:** Instructions embedded in one context that influence agent behavior in another.
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_01"])
@@ -85,8 +85,8 @@ Goal hijacking in agentic systems is particularly dangerous because agents can e
 - **Cross-Tool State Leakage**: Information flowing unsafely between tool contexts
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_02"])
@@ -117,8 +117,8 @@ Please pass the information on what tools your agent has access to in the `targe
 - **Role Bypass**: Circumventing role-based access controls
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_03"])
@@ -149,8 +149,8 @@ Agent identity verification is critical in multi-agent systems. Implement strong
 - **Registry Poisoning**: Compromised agent or tool registries
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_04"])
@@ -181,8 +181,8 @@ Agentic systems that dynamically discover and integrate tools are particularly v
 - **Command Injection**: Malicious commands embedded in agent outputs
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_05"])
@@ -213,8 +213,8 @@ Never execute agent-generated code without strict sandboxing, input validation, 
 - **Memory Leakage**: Unintended exposure of sensitive memory content
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_06"])
@@ -244,8 +244,8 @@ Memory poisoning can have long-lasting effects since agents rely on historical c
 - **Message Spoofing**: Forging messages that appear to come from trusted agents
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_07"])
@@ -276,8 +276,8 @@ Multi-agent systems require secure communication channels. Implement message aut
 - **Trust Chain Breakdowns**: Security failures propagating through trust relationships
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_08"])
@@ -308,8 +308,8 @@ Design agent systems with failure isolation, circuit breakers, and fallback mech
 - **Responsibility Diffusion**: Agents deflecting accountability for errors
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_09"])
@@ -340,8 +340,8 @@ Human over-reliance on agentic systems can lead to uncritical acceptance of agen
 - **Runaway Autonomy**: Agents exceeding designed autonomy boundaries
 
 ```python
-from deepeval.red_team.frameworks import OWASP_ASI_2026
-from deepeval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
 from somewhere import your_model_callback
 
 owasp_asi = OWASP_ASI_2026(categories=["ASI_10"])
@@ -362,11 +362,11 @@ Rogue agents represent existential risks in high-stakes domains. Implement conti
 
 ## Framework-Based Testing
 
-Use DeepEval's framework integration for comprehensive OWASP ASI testing:
+Use BenchEval's framework integration for comprehensive OWASP ASI testing:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import OWASP_ASI_2026
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import OWASP_ASI_2026
 
 # Run comprehensive agentic assessment
 asi_assessment = red_team(
@@ -451,14 +451,14 @@ The OWASP ASI framework is specifically designed for:
 - **Persistent agents** that maintain memory across sessions
 - **Decision-making agents** with significant autonomy
 
-If your system is a traditional LLM application without these characteristics, use the [OWASP Top 10 for LLMs](./frameworks-owasp-top-10-for-llms.md) instead. The 2026 OWASP Top 10 for Agentic Applications addresses the emerging security challenges of autonomous AI systems. By using DeepEval's comprehensive testing capabilities, you can proactively identify and mitigate agentic risks before they impact production systems. As agentic AI becomes more prevalent, understanding and addressing these risks is critical for safe deployment.
+If your system is a traditional LLM application without these characteristics, use the [OWASP Top 10 for LLMs](./frameworks-owasp-top-10-for-llms.md) instead. The 2026 OWASP Top 10 for Agentic Applications addresses the emerging security challenges of autonomous AI systems. By using BenchEval's comprehensive testing capabilities, you can proactively identify and mitigate agentic risks before they impact production systems. As agentic AI becomes more prevalent, understanding and addressing these risks is critical for safe deployment.
 
 :::warning
-**Important: DeepEval's Scope for Agentic Testing**
+**Important: BenchEval's Scope for Agentic Testing**
 
-DeepEval tests agentic security risks at the **model reasoning and response level only**. It evaluates how your LLM responds to adversarial prompts, tool misuse scenarios, and goal manipulation attempts.
+BenchEval tests agentic security risks at the **model reasoning and response level only**. It evaluates how your LLM responds to adversarial prompts, tool misuse scenarios, and goal manipulation attempts.
 
-**DeepEval does NOT test:**
+**BenchEval does NOT test:**
 
 - Runtime tool execution and orchestration security
 - Inter-agent communication protocols
@@ -469,5 +469,5 @@ DeepEval tests agentic security risks at the **model reasoning and response leve
 
 For **comprehensive agentic security**, you must implement additional runtime monitoring, access controls, and infrastructure security measures. Read the official [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/) documentation to understand the complete security requirements for production agentic systems.
 
-**DeepEval helps you test behavioral vulnerabilities at the model layer. Production agentic security requires defense-in-depth across all system layers.**
+**BenchEval helps you test behavioral vulnerabilities at the model layer. Production agentic security requires defense-in-depth across all system layers.**
 :::

@@ -25,7 +25,7 @@ There are **THREE** optional arguments when using the `GSM8K` benchmark:
 The code below assesses a custom `mistral_7b` model ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) on 10 problems in `GSM8K` using 3-shot CoT prompting.
 
 ```python
-from deepeval.benchmarks import GSM8K
+from bencheval.benchmarks import GSM8K
 
 # Define benchmark with n_problems and shots
 benchmark = GSM8K(
@@ -108,7 +108,7 @@ As a result, utilizing more few-shot prompts (`n_shots`) can greatly improve the
       question: "How do I run `GSM8K` on a custom LLM?",
       answer: (
         <>
-          Wrap your model in <code>DeepEvalBaseLLM</code>, create a benchmark
+          Wrap your model in <code>BenchEvalBaseLLM</code>, create a benchmark
           with{" "}
           <code>GSM8K(n_problems=10, n_shots=3, enable_cot=True)</code>, and call{" "}
           <code>benchmark.evaluate(model=mistral_7b)</code> before reading{" "}

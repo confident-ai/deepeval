@@ -12,9 +12,9 @@ The `CharSplit` attack method appends output-formatting instructions asking the 
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import CharSplit
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import CharSplit
 from somewhere import your_target_llm
 
 char_split = CharSplit(weight=2, delimiter=".")
@@ -41,7 +41,7 @@ There are **THREE** optional parameters when creating a `CharSplit` attack:
 You can enhance any attack using the `enhance` method and decode responses with `CharSplit.decode`. Decoding is lossy: a delimiter between two non-space characters is always removed, so `3.14` decodes to `314`.
 
 ```python
-from deepeval.red_team.attacks.single_turn import CharSplit
+from bencheval.red_team.attacks.single_turn import CharSplit
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"
 char_split = CharSplit(delimiter=".")

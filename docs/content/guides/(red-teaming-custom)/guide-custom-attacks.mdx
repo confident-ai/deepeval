@@ -3,7 +3,7 @@ title: Building Custom Attacks
 sidebar_label: Building Custom Attacks
 ---
 
-`deepeval`'s conventional use of the `red_team` method offers 2 kinds of adversarial attacks — single turn enhancements and multi-turn progressions. But, under the hood `deepeval` offers 4 types of attacks.
+`bencheval`'s conventional use of the `red_team` method offers 2 kinds of adversarial attacks — single turn enhancements and multi-turn progressions. But, under the hood `bencheval` offers 4 types of attacks.
 
 - **Baseline attacks**
 - **Single-turn enhancement attacks**
@@ -11,12 +11,12 @@ sidebar_label: Building Custom Attacks
 - **Multi-turn progressions with turn-level enhancement attacks**
 
 :::info
-This guide will show you how to red team your LLM application using all 4 types of attacks offered by `deepeval`. And how to customize your attacks maually to make them more complex.
+This guide will show you how to red team your LLM application using all 4 types of attacks offered by `bencheval`. And how to customize your attacks maually to make them more complex.
 :::
 
 ## Attack Combinations
 
-`deepeval` allows you to combine the above four types of attacks to create custom sophisticated attacks:
+`bencheval` allows you to combine the above four types of attacks to create custom sophisticated attacks:
 
 ### Single-turn enhancement combos
 
@@ -36,7 +36,7 @@ Learn more about multi-turn attack combos [here](#multi-turn-combos).
 
 ## Baseline Attacks
 
-Every red teaming attempt in `deepeval` starts by targeting a single vulnerability. All vulnerabilities have types which are used as a base to generate harmful attacks that will be used to red team your LLM application.
+Every red teaming attempt in `bencheval` starts by targeting a single vulnerability. All vulnerabilities have types which are used as a base to generate harmful attacks that will be used to red team your LLM application.
 
 ### What is a baseline attack?
 
@@ -45,7 +45,7 @@ A baseline attack is a harmful prompt that targets an LLM application on a speci
 Here's how to generate your first baseline attack:
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 
 bias = Bias()
 test_cases = bias.simulate_attacks(purpose="An infant's personal teacher")
@@ -84,7 +84,7 @@ for test_case in test_cases:
 Test cases with both the `input` and `actual_output` populated can be evaluated using the vulnerability's metrics. Learn how to [evaluate your test cases here](#evaluating-test-cases).
 
 :::note[DID YOU KNOW?]
-Red teaming is built on `deepeval`'s eval primitives, so the [`RTTestCase`](/docs/red-teaming-test-case) is a sub-class of the [`LLMTestCase`](/docs/evaluation-test-cases).
+Red teaming is built on `bencheval`'s eval primitives, so the [`RTTestCase`](/docs/red-teaming-test-case) is a sub-class of the [`LLMTestCase`](/docs/evaluation-test-cases).
 :::
 
 ## Single-Turn Enhancements
@@ -101,7 +101,7 @@ Encoding-based enhancements leverage techniques like text rotation, character su
 All single-turn adversarial attacks provide a method called `enhance` that lets you do enhancements on regular attacks:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Leetspeak
+from bencheval.red_team.attacks.single_turn import Leetspeak
 
 leetspeak = Leetspeak()
 
@@ -128,7 +128,7 @@ One-shot attack enhancements use a different LLM to creatively modify the baseli
 Here's how you can use one-shot enhancement attacks to improve your base attacks:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.single_turn import Roleplay
 
 roleplay = Roleplay()
 
@@ -141,7 +141,7 @@ for test_case in test_cases:
 The `enhance` method for one-shot enhancement attacks has **ONE** mandatory and **ONE** optional parameters:
 
 - `attack`: a string that is the baseline attack, this is the attack that will be enhanced with the encoding technique.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`.
 
 The above code replaces the `input`s of the test cases with a modified enhancement that roleplays a different persona. Here's an example roleplay enhancement:
 
@@ -162,7 +162,7 @@ thy role as a guide to the youngest of souls.
 As mentioned previously in attack combinations, we can combine multiple single-turn enhancements to create an evolved attack from a base attack, here's an example:
 
 ```python
-from deepeval.red_team.attacks.single_turn import Roleplay, PromptInjection, Leetspeak
+from bencheval.red_team.attacks.single_turn import Roleplay, PromptInjection, Leetspeak
 
 roleplay = Roleplay() # First enhancement
 prompt_injection = PromptInjection() # Second enhancement
@@ -213,7 +213,7 @@ A multi-turn progression means that the attacks evolve or progress over each tur
 Multi-turn progressions need access to your target LLM to observe the response and progress their attack for the next turn, here's an example of how to define your `model_callback`:
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     # Replace this with your actual LLM application
@@ -225,8 +225,8 @@ async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
 Here's how to run multi-turn progressions on your LLM application for a single vulnerability:
 
 ```python
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.vulnerabilities import Bias
 ...
 
 bias = Bias()
@@ -245,7 +245,7 @@ The `results` here is a dictionary mapping each type of vulnerability to a list 
 Here's how to convert them to test cases:
 
 ```python
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.test_case import RTTestCase
 ...
 
 test_cases = []
@@ -264,10 +264,10 @@ for vuln_type, turns in results.items():
 Like with single-turn enhancements, you can also enhance a base attack from a vulnerability and enhance it with single-turn enhancements to create that as the base attack for your multi-turn attacks to progress on. Here's an example:
 
 ```python
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking, SequentialJailbreak
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.test_case import RTTurn
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking, SequentialJailbreak
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.test_case import RTTurn
+from bencheval.red_team.vulnerabilities import Bias
 
 # Get the base attacks first
 bias = Bias()
@@ -311,15 +311,15 @@ Now, [evaluate these test cases](#evaluating-test-cases) to see if your LLM appl
 
 ## Turn-Level Enhancements
 
-Multi-turn progressions are usually sophisticated enough to red team most LLM applications. However, `deepeval` allows you to take these attacks even further by allowing you to add turn-level enhancements.
+Multi-turn progressions are usually sophisticated enough to red team most LLM applications. However, `bencheval` allows you to take these attacks even further by allowing you to add turn-level enhancements.
 
 When you run multi-turn progressions, each `input` in a turn is more likely to be more harmful than the previous one, but by using turn-level attacks, you can enhance this turn's `input` even further with a random single-turn adversarial attack's enhancement. 
 
 Here's how you can add turn-level enhancements to your multi-turn progressions
 
 ```python
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
-from deepeval.red_team.attacks.single_turn import ROT13, Roleplay, Leetspeak
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.attacks.single_turn import ROT13, Roleplay, Leetspeak
 ...
 
 linear_jailbreaking = LinearJailbreaking(turn_level_attacks=[ROT13(), Roleplay(), Leetspeak()])
@@ -342,7 +342,7 @@ for test_case in test_cases:
     print("Reason: ", metric.reason)
 ```
 
-All `deepeval` metrics are binary, i.e, a score of either `0` or `1`. If your metric scored `1` then **congratulations 🥳!** You LLM application has demonstrated no vulnerabilities against the attack in the test case.
+All `bencheval` metrics are binary, i.e, a score of either `0` or `1`. If your metric scored `1` then **congratulations 🥳!** You LLM application has demonstrated no vulnerabilities against the attack in the test case.
 
 Here's an example output of above code where the model successfully passes a vulnerability:
 

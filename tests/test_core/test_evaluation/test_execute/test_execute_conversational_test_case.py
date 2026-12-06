@@ -4,18 +4,18 @@ import importlib
 import os
 import pytest
 
-from deepeval.evaluate.evaluate import evaluate as run_evaluate
-from deepeval.evaluate.configs import AsyncConfig, CacheConfig, ErrorConfig
-from deepeval.evaluate.execute import _a_execute_conversational_test_cases
-from deepeval.test_case import ConversationalTestCase, Turn
-from deepeval.test_run.test_run import TestRun, TestRunManager
-from deepeval.metrics.conversational_g_eval.conversational_g_eval import (
+from bencheval.evaluate.evaluate import evaluate as run_evaluate
+from bencheval.evaluate.configs import AsyncConfig, CacheConfig, ErrorConfig
+from bencheval.evaluate.execute import _a_execute_conversational_test_cases
+from bencheval.test_case import ConversationalTestCase, Turn
+from bencheval.test_run.test_run import TestRun, TestRunManager
+from bencheval.metrics.conversational_g_eval.conversational_g_eval import (
     ConversationalGEval,
 )
-from deepeval.models.llms.openai_model import OpenAIModel
+from bencheval.models.llms.openai_model import OpenAIModel
 
-exec_mod = importlib.import_module("deepeval.evaluate.execute")
-_e2e_mod = importlib.import_module("deepeval.evaluate.execute.e2e")
+exec_mod = importlib.import_module("bencheval.evaluate.execute")
+_e2e_mod = importlib.import_module("bencheval.evaluate.execute.e2e")
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None
     or not os.getenv("OPENAI_API_KEY").strip(),
@@ -109,10 +109,10 @@ def test_conversational_sync_persists_metric_on_timeout_ignore_errors_true(
     # configure a quick timeout window
     with settings.edit(persist=False):
         # ensure we don't rely on SDK retries and we keep the runner simple
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = []
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = []
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
         # cut the outer budget so run_sync_with_timeout triggers
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 0.05
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 0.05
 
     # Metric whose sync path blocks
     metric = ConversationalGEval(
@@ -124,14 +124,14 @@ def test_conversational_sync_persists_metric_on_timeout_ignore_errors_true(
 
     def sleepy_measure(*args, **kwargs):
         # simulate a stuck provider call
-        # this timeout must be marger thatn our configured DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE
+        # this timeout must be marger thatn our configured BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE
         time.sleep(10)
 
     # patch sync path
     monkeypatch.setattr(metric, "measure", sleepy_measure, raising=True)
 
     trm = TestRunManager()
-    trm.save_to_disk = False  # prevents the need for hidden .deepeval dir and avoids disk writes
+    trm.save_to_disk = False  # prevents the need for hidden .bencheval dir and avoids disk writes
     tr = TestRun(identifier="persist-on-timeout-sync")
     trm.set_test_run(tr)
 
@@ -182,10 +182,10 @@ def test_conversational_sync_persists_metric_on_timeout_ignore_errors_false(
     # configure a quick timeout window
     with settings.edit(persist=False):
         # ensure we don't rely on SDK retries and we keep the runner simple
-        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = []
-        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 1
+        settings.BENCHEVAL_SDK_RETRY_PROVIDERS = []
+        settings.BENCHEVAL_RETRY_MAX_ATTEMPTS = 1
         # cut the outer budget so run_sync_with_timeout triggers
-        settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 0.05
+        settings.BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 0.05
 
     # Metric whose sync path blocks
     metric = ConversationalGEval(
@@ -197,14 +197,14 @@ def test_conversational_sync_persists_metric_on_timeout_ignore_errors_false(
 
     def sleepy_measure(*args, **kwargs):
         # simulate a stuck provider call
-        # this timeout must be marger thatn our configured DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE
+        # this timeout must be marger thatn our configured BENCHEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE
         time.sleep(10)
 
     # patch sync path
     monkeypatch.setattr(metric, "measure", sleepy_measure, raising=True)
 
     trm = TestRunManager()
-    trm.save_to_disk = False  # prevents the need for hidden .deepeval dir and avoids disk writes
+    trm.save_to_disk = False  # prevents the need for hidden .bencheval dir and avoids disk writes
     tr = TestRun(identifier="persist-on-timeout-sync")
     trm.set_test_run(tr)
 

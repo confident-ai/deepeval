@@ -1,5 +1,5 @@
-from deepeval.tracing.context import current_span_context, update_llm_span
-from deepeval.tracing.types import LlmSpan, TraceSpanStatus
+from bencheval.tracing.context import current_span_context, update_llm_span
+from bencheval.tracing.types import LlmSpan, TraceSpanStatus
 
 
 def _llm_span() -> LlmSpan:

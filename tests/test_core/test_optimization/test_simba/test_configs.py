@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import random
 
-from deepeval.optimizer.algorithms import SIMBA
+from bencheval.optimizer.algorithms import SIMBA
 
 
 def test_simba_defaults() -> None:

@@ -12,9 +12,9 @@ Wrap the top-level function with `@observe`, set trace-level fields with `update
 
 ```python title="main.py" showLineNumbers
 import asyncio
-from deepeval.tracing import observe, update_current_span, update_current_trace
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import observe, update_current_span, update_current_trace
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 @observe()
@@ -45,10 +45,10 @@ for golden in dataset.evals_iterator():
 <Tab value="Sync">
 
 ```python title="main.py" showLineNumbers
-from deepeval.evaluate import AsyncConfig
-from deepeval.tracing import observe, update_current_span, update_current_trace
-from deepeval.test_case import LLMTestCase
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.evaluate import AsyncConfig
+from bencheval.tracing import observe, update_current_span, update_current_trace
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 @observe()
@@ -82,7 +82,7 @@ The same pattern works on any `@observe`'d function — retrievers, tool wrapper
 </Tab>
 <Tab value="LangChain">
 
-Build your agent with `create_agent`, then pass `deepeval`'s `CallbackHandler` to its `invoke` / `ainvoke` method inside the loop. Stage a component metric for the next LLM call with `next_llm_span(...)` — the `CallbackHandler` drains it onto the first LLM span LangChain opens during the agent run:
+Build your agent with `create_agent`, then pass `bencheval`'s `CallbackHandler` to its `invoke` / `ainvoke` method inside the loop. Stage a component metric for the next LLM call with `next_llm_span(...)` — the `CallbackHandler` drains it onto the first LLM span LangChain opens during the agent run:
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
@@ -90,9 +90,9 @@ Build your agent with `create_agent`, then pass `deepeval`'s `CallbackHandler` t
 ```python title="langchain_app.py" showLineNumbers
 import asyncio
 from langchain.agents import create_agent
-from deepeval.tracing import next_llm_span
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 def multiply(a: int, b: int) -> int:
@@ -122,10 +122,10 @@ for golden in dataset.evals_iterator():
 
 ```python title="langchain_app.py" showLineNumbers
 from langchain.agents import create_agent
-from deepeval.tracing import next_llm_span
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 def multiply(a: int, b: int) -> int:
@@ -154,7 +154,7 @@ for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
 </Tab>
 <Tab value="LangGraph">
 
-Wire your `StateGraph`, then pass `deepeval`'s `CallbackHandler` to its `invoke` / `ainvoke` method inside the loop. Stage a component metric for the next LLM call with `next_llm_span(...)` — the `CallbackHandler` drains it onto the first LLM span LangGraph opens during the graph run:
+Wire your `StateGraph`, then pass `bencheval`'s `CallbackHandler` to its `invoke` / `ainvoke` method inside the loop. Stage a component metric for the next LLM call with `next_llm_span(...)` — the `CallbackHandler` drains it onto the first LLM span LangGraph opens during the graph run:
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
@@ -163,9 +163,9 @@ Wire your `StateGraph`, then pass `deepeval`'s `CallbackHandler` to its `invoke`
 import asyncio
 from langchain.chat_models import init_chat_model
 from langgraph.graph import StateGraph, MessagesState, START, END
-from deepeval.tracing import next_llm_span
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 llm = init_chat_model("openai:gpt-4o-mini")
@@ -199,10 +199,10 @@ for golden in dataset.evals_iterator():
 ```python title="langgraph_app.py" showLineNumbers
 from langchain.chat_models import init_chat_model
 from langgraph.graph import StateGraph, MessagesState, START, END
-from deepeval.tracing import next_llm_span
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.langchain import CallbackHandler
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 llm = init_chat_model("openai:gpt-4o-mini")
@@ -234,16 +234,16 @@ for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
 </Tab>
 <Tab value="OpenAI">
 
-Drop-in replace `from openai import OpenAI` with `from deepeval.openai import OpenAI` (or `AsyncOpenAI`). Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span. Wrap a call in `with trace(llm_span_context=LlmSpanContext(metrics=[...])):` to stage a component metric for it:
+Drop-in replace `from openai import OpenAI` with `from bencheval.openai import OpenAI` (or `AsyncOpenAI`). Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span. Wrap a call in `with trace(llm_span_context=LlmSpanContext(metrics=[...])):` to stage a component metric for it:
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
 
 ```python title="openai_app.py" showLineNumbers
 import asyncio
-from deepeval.openai import AsyncOpenAI
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.openai import AsyncOpenAI
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 client = AsyncOpenAI()
@@ -264,10 +264,10 @@ for golden in dataset.evals_iterator():
 <Tab value="Sync">
 
 ```python title="openai_app.py" showLineNumbers
-from deepeval.openai import OpenAI
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.evaluate import AsyncConfig
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.openai import OpenAI
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.evaluate import AsyncConfig
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 client = OpenAI()
@@ -288,7 +288,7 @@ See the [OpenAI integration](/integrations/frameworks/openai) for streaming and 
 </Tab>
 <Tab value="Pydantic AI">
 
-Pass `DeepEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword. Stage a component metric for the next Pydantic-emitted span with `next_llm_span(...)` (LLM call) or `next_agent_span(...)` (agent span):
+Pass `BenchEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword. Stage a component metric for the next Pydantic-emitted span with `next_llm_span(...)` (LLM call) or `next_agent_span(...)` (agent span):
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
@@ -296,15 +296,15 @@ Pass `DeepEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword.
 ```python title="pydanticai_agent.py" showLineNumbers
 import asyncio
 from pydantic_ai import Agent
-from deepeval.tracing import next_llm_span
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 agent = Agent(
     "openai:gpt-4.1",
     system_prompt="Be concise.",
-    instrument=DeepEvalInstrumentationSettings(),
+    instrument=BenchEvalInstrumentationSettings(),
 )
 
 async def run_agent(prompt: str):
@@ -321,16 +321,16 @@ for golden in dataset.evals_iterator():
 
 ```python title="pydanticai_agent.py" showLineNumbers
 from pydantic_ai import Agent
-from deepeval.tracing import next_llm_span
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.pydantic_ai import DeepEvalInstrumentationSettings
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 agent = Agent(
     "openai:gpt-4.1",
     system_prompt="Be concise.",
-    instrument=DeepEvalInstrumentationSettings(),
+    instrument=BenchEvalInstrumentationSettings(),
 )
 
 for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
@@ -354,9 +354,9 @@ Call `instrument_agentcore()` before creating your agent. The same call also ins
 ```python title="agentcore_agent.py" showLineNumbers
 import asyncio
 from strands import Agent
-from deepeval.tracing import next_agent_span
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_agentcore()
@@ -377,10 +377,10 @@ for golden in dataset.evals_iterator():
 
 ```python title="agentcore_agent.py" showLineNumbers
 from strands import Agent
-from deepeval.tracing import next_agent_span
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_agentcore()
@@ -409,9 +409,9 @@ Call `instrument_strands()` before invoking your Strands agent (for AgentCore-ho
 import asyncio
 from strands import Agent
 from strands.models.openai import OpenAIModel
-from deepeval.tracing import next_agent_span
-from deepeval.integrations.strands import instrument_strands
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.strands import instrument_strands
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_strands()
@@ -436,10 +436,10 @@ for golden in dataset.evals_iterator():
 ```python title="strands_agent.py" showLineNumbers
 from strands import Agent
 from strands.models.openai import OpenAIModel
-from deepeval.tracing import next_agent_span
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.strands import instrument_strands
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.strands import instrument_strands
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_strands()
@@ -462,16 +462,16 @@ See the [Strands integration](/integrations/frameworks/strands) for the full sur
 </Tab>
 <Tab value="Anthropic">
 
-Drop-in replace `from anthropic import Anthropic` with `from deepeval.anthropic import Anthropic` (or `AsyncAnthropic`). Wrap a call in `with trace(llm_span_context=LlmSpanContext(metrics=[...])):` to stage a component metric for its LLM span:
+Drop-in replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic` (or `AsyncAnthropic`). Wrap a call in `with trace(llm_span_context=LlmSpanContext(metrics=[...])):` to stage a component metric for its LLM span:
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
 
 ```python title="anthropic_app.py" showLineNumbers
 import asyncio
-from deepeval.anthropic import AsyncAnthropic
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.anthropic import AsyncAnthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 client = AsyncAnthropic()
@@ -493,10 +493,10 @@ for golden in dataset.evals_iterator():
 <Tab value="Sync">
 
 ```python title="anthropic_app.py" showLineNumbers
-from deepeval.anthropic import Anthropic
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.evaluate import AsyncConfig
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.evaluate import AsyncConfig
+from bencheval.metrics import AnswerRelevancyMetric
 ...
 
 client = Anthropic()
@@ -518,7 +518,7 @@ See the [Anthropic integration](/integrations/frameworks/anthropic) for streamin
 </Tab>
 <Tab value="LlamaIndex">
 
-Register `deepeval`'s event handler against LlamaIndex's instrumentation dispatcher. Stage a component metric for the agent span with `AgentSpanContext` (or the next LLM span with `LlmSpanContext`) inside `with trace(...)`. `agent.run(...)` is async-only, so the sync variant uses `asyncio.run(...)`:
+Register `bencheval`'s event handler against LlamaIndex's instrumentation dispatcher. Stage a component metric for the agent span with `AgentSpanContext` (or the next LLM span with `LlmSpanContext`) inside `with trace(...)`. `agent.run(...)` is async-only, so the sync variant uses `asyncio.run(...)`:
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
@@ -528,9 +528,9 @@ import asyncio
 from llama_index.llms.openai import OpenAI
 from llama_index.core.agent import FunctionAgent
 import llama_index.core.instrumentation as instrument
-from deepeval.tracing import trace, AgentSpanContext
-from deepeval.integrations.llama_index import instrument_llama_index
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import trace, AgentSpanContext
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_llama_index(instrument.get_dispatcher())
@@ -561,10 +561,10 @@ import asyncio
 from llama_index.llms.openai import OpenAI
 from llama_index.core.agent import FunctionAgent
 import llama_index.core.instrumentation as instrument
-from deepeval.tracing import trace, AgentSpanContext
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.llama_index import instrument_llama_index
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import trace, AgentSpanContext
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_llama_index(instrument.get_dispatcher())
@@ -594,7 +594,7 @@ See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the fu
 </Tab>
 <Tab value="OpenAI Agents">
 
-Register `DeepEvalTracingProcessor` once, then build your agent with `deepeval`'s `Agent` and `function_tool` shims. Attach component metrics directly on the `Agent` (`agent_metrics` for the agent span, `llm_metrics` for the LLM span) and on `@function_tool` (for the tool span):
+Register `BenchEvalTracingProcessor` once, then build your agent with `bencheval`'s `Agent` and `function_tool` shims. Attach component metrics directly on the `Agent` (`agent_metrics` for the agent span, `llm_metrics` for the LLM span) and on `@function_tool` (for the tool span):
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
@@ -602,12 +602,12 @@ Register `DeepEvalTracingProcessor` once, then build your agent with `deepeval`'
 ```python title="openai_agents_app.py" showLineNumbers
 import asyncio
 from agents import Runner, add_trace_processor
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor, function_tool
-from deepeval.metrics import TaskCompletionMetric, AnswerRelevancyMetric, GEval
-from deepeval.test_case import LLMTestCaseParams
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+from bencheval.metrics import TaskCompletionMetric, AnswerRelevancyMetric, GEval
+from bencheval.test_case import LLMTestCaseParams
 ...
 
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 @function_tool(metrics=[GEval(
     name="Helpful Weather Lookup",
@@ -635,13 +635,13 @@ for golden in dataset.evals_iterator():
 
 ```python title="openai_agents_app.py" showLineNumbers
 from agents import Runner, add_trace_processor
-from deepeval.evaluate import AsyncConfig
-from deepeval.openai_agents import Agent, DeepEvalTracingProcessor, function_tool
-from deepeval.metrics import TaskCompletionMetric, AnswerRelevancyMetric, GEval
-from deepeval.test_case import LLMTestCaseParams
+from bencheval.evaluate import AsyncConfig
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+from bencheval.metrics import TaskCompletionMetric, AnswerRelevancyMetric, GEval
+from bencheval.test_case import LLMTestCaseParams
 ...
 
-add_trace_processor(DeepEvalTracingProcessor())
+add_trace_processor(BenchEvalTracingProcessor())
 
 @function_tool(metrics=[GEval(
     name="Helpful Weather Lookup",
@@ -681,19 +681,19 @@ import asyncio
 from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
-from deepeval.tracing import next_agent_span
-from deepeval.integrations.google_adk import instrument_google_adk
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_google_adk()
 
 agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Be concise.")
-runner = InMemoryRunner(agent=agent, app_name="deepeval-quickstart")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-quickstart")
 
 async def run_agent(prompt: str) -> str:
     session = await runner.session_service.create_session(
-        app_name="deepeval-quickstart", user_id="demo-user",
+        app_name="bencheval-quickstart", user_id="demo-user",
     )
     message = types.Content(role="user", parts=[types.Part(text=prompt)])
     async for event in runner.run_async(
@@ -720,20 +720,20 @@ import asyncio
 from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
-from deepeval.tracing import next_agent_span
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.google_adk import instrument_google_adk
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_google_adk()
 
 agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Be concise.")
-runner = InMemoryRunner(agent=agent, app_name="deepeval-quickstart")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-quickstart")
 
 async def run_agent(prompt: str) -> str:
     session = await runner.session_service.create_session(
-        app_name="deepeval-quickstart", user_id="demo-user",
+        app_name="bencheval-quickstart", user_id="demo-user",
     )
     message = types.Content(role="user", parts=[types.Part(text=prompt)])
     async for event in runner.run_async(
@@ -756,7 +756,7 @@ See the [Google ADK integration](/integrations/frameworks/google-adk) for the fu
 </Tab>
 <Tab value="CrewAI">
 
-Call `instrument_crewai()` once, then build your crew with `deepeval`'s `Crew`, `Agent`, `LLM`, and `@tool` shims. Attach component metrics directly on `Agent` (agent span), `LLM` (LLM span), or `@tool` (tool span):
+Call `instrument_crewai()` once, then build your crew with `bencheval`'s `Crew`, `Agent`, `LLM`, and `@tool` shims. Attach component metrics directly on `Agent` (agent span), `LLM` (LLM span), or `@tool` (tool span):
 
 <Tabs items={["Async", "Sync"]}>
 <Tab value="Async">
@@ -764,8 +764,8 @@ Call `instrument_crewai()` once, then build your crew with `deepeval`'s `Crew`, 
 ```python title="crewai_app.py" showLineNumbers
 import asyncio
 from crewai import Task
-from deepeval.integrations.crewai import instrument_crewai, Crew, Agent
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_crewai()
@@ -793,9 +793,9 @@ for golden in dataset.evals_iterator():
 
 ```python title="crewai_app.py" showLineNumbers
 from crewai import Task
-from deepeval.evaluate import AsyncConfig
-from deepeval.integrations.crewai import instrument_crewai, Crew, Agent
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.metrics import TaskCompletionMetric
 ...
 
 instrument_crewai()
@@ -839,9 +839,9 @@ import {
   observe,
   updateCurrentSpan,
   updateCurrentTrace,
-} from "deepeval/tracing";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { LLMTestCase } from "deepeval/test-case";
+} from "bencheval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
 ...
 
 const retrieve = observe({
@@ -885,13 +885,13 @@ The same pattern works on any observed function — retrievers, tool wrappers, s
 </Tab>
 <Tab value="LangChain">
 
-Build your agent with `createAgent`, then pass `deepeval`'s `DeepEvalCallbackHandler` to its `invoke` method. Stage a component metric for the next LLM call with `nextLlmSpan(...)` — the handler drains it onto the first LLM span LangChain opens during the agent run:
+Build your agent with `createAgent`, then pass `bencheval`'s `BenchEvalCallbackHandler` to its `invoke` method. Stage a component metric for the next LLM call with `nextLlmSpan(...)` — the handler drains it onto the first LLM span LangChain opens during the agent run:
 
 ```typescript title="langchain-agent.ts" showLineNumbers
 import { createAgent } from "langchain";
-import { DeepEvalCallbackHandler } from "deepeval/integrations/langchain";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 const agent = createAgent({
@@ -900,7 +900,7 @@ const agent = createAgent({
   systemPrompt: "Be concise.",
 });
 
-const handler = new DeepEvalCallbackHandler({});
+const handler = new BenchEvalCallbackHandler({});
 
 const ask = (prompt: string) =>
   agent.invoke(
@@ -920,23 +920,23 @@ for await (const golden of dataset.evalsIterator()) {
 </Tab>
 <Tab value="Mastra">
 
-Register a `DeepEvalExporter` on your `Mastra` instance's `Observability` config, then stage a component metric for the next LLM call with `nextLlmSpan(...)`:
+Register a `BenchEvalExporter` on your `Mastra` instance's `Observability` config, then stage a component metric for the next LLM call with `nextLlmSpan(...)`:
 
 ```typescript title="mastra-agent.ts" showLineNumbers
 import { Observability } from "@mastra/observability";
 import { Mastra } from "@mastra/core/mastra";
-import { DeepEvalExporter } from "deepeval/integrations/mastra";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { BenchEvalExporter } from "bencheval/integrations/mastra";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 const mastra = new Mastra({
   agents: { weatherAgent },
   observability: new Observability({
     configs: {
-      deepeval: {
+      bencheval: {
         serviceName: "weather-app",
-        exporters: [new DeepEvalExporter()],
+        exporters: [new BenchEvalExporter()],
       },
     },
   }),
@@ -954,13 +954,13 @@ Mastra's `MODEL_GENERATION` spans arrive as LLM spans and its tool calls as tool
 </Tab>
 <Tab value="LangGraph">
 
-Wire your `StateGraph`, then pass `deepeval`'s `DeepEvalCallbackHandler` to its `invoke` method. Stage a component metric for the next LLM call with `nextLlmSpan(...)` — the handler drains it onto the first LLM span the graph emits:
+Wire your `StateGraph`, then pass `bencheval`'s `BenchEvalCallbackHandler` to its `invoke` method. Stage a component metric for the next LLM call with `nextLlmSpan(...)` — the handler drains it onto the first LLM span the graph emits:
 
 ```typescript title="langgraph-agent.ts" showLineNumbers
 import { StateGraph, MessagesAnnotation, START, END } from "@langchain/langgraph";
-import { DeepEvalCallbackHandler } from "deepeval/integrations/langchain";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 const graph = new StateGraph(MessagesAnnotation)
@@ -969,7 +969,7 @@ const graph = new StateGraph(MessagesAnnotation)
   .addEdge("chatbot", END)
   .compile();
 
-const handler = new DeepEvalCallbackHandler({});
+const handler = new BenchEvalCallbackHandler({});
 
 const ask = (prompt: string) =>
   graph.invoke(
@@ -993,9 +993,9 @@ Call `instrumentOpenAI(client)` once on the client you already construct. Every 
 
 ```typescript title="openai-app.ts" showLineNumbers
 import { OpenAI } from "openai";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { instrumentOpenAI } from "deepeval/openai";
-import { nextLlmSpan } from "deepeval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { instrumentOpenAI } from "bencheval/openai";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 const client = new OpenAI();
@@ -1019,16 +1019,16 @@ See the [OpenAI integration](/integrations/frameworks/openai) for tool-calling a
 </Tab>
 <Tab value="OpenAI Agents">
 
-Register `DeepEvalTracingProcessor` once with the agents SDK, then stage a component metric for the next LLM call with `nextLlmSpan(...)` (or the agent span with `nextAgentSpan(...)`):
+Register `BenchEvalTracingProcessor` once with the agents SDK, then stage a component metric for the next LLM call with `nextLlmSpan(...)` (or the agent span with `nextAgentSpan(...)`):
 
 ```typescript title="openai-agents-app.ts" showLineNumbers
 import { Agent, run, addTraceProcessor } from "@openai/agents";
-import { DeepEvalTracingProcessor } from "deepeval/integrations/openai-agents";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
-addTraceProcessor(new DeepEvalTracingProcessor());
+addTraceProcessor(new BenchEvalTracingProcessor());
 
 const agent = new Agent({
   name: "weatherAgent",
@@ -1055,9 +1055,9 @@ Call `configureAiSdkTracing(...)` once, pass its tracer to `@ai-sdk/otel`'s `Ope
 import { generateText } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { OpenTelemetry } from "@ai-sdk/otel";
-import { configureAiSdkTracing } from "deepeval/integrations/ai-sdk";
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { nextLlmSpan } from "deepeval/tracing";
+import { configureAiSdkTracing } from "bencheval/integrations/ai-sdk";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
 ...
 
 const telemetry = {

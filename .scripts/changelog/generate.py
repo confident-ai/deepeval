@@ -30,10 +30,10 @@ from pydantic import BaseModel, Field
 #################
 
 OWNER = "confident-ai"
-REPO = "deepeval"
+REPO = "bencheval"
 
-START_MARKER = "{/* DeepEval release notes start */}"
-LEGACY_START_MARKER = "<!-- DeepEval release notes start -->"
+START_MARKER = "{/* BenchEval release notes start */}"
+LEGACY_START_MARKER = "<!-- BenchEval release notes start -->"
 
 # Monorepo releases are tagged per SDK; legacy releases used a bare "v*".
 TAG_PREFIXES = ("python-v", "typescript-v")
@@ -404,11 +404,11 @@ def stitch_truncated_title(title: str, body: str) -> str:
 
 
 def sanitize_for_multimodal_sentinel(prompt: str) -> str:
-    # DeepEval's OpenAIModel treats [DEEPEVAL:IMAGE:...] and [DEEPEVAL:PDF:...] tokens in a
+    # BenchEval's OpenAIModel treats [BENCHEVAL:IMAGE:...] and [BENCHEVAL:PDF:...] tokens in a
     # plain-text prompt as real image/PDF inputs (see check_if_multimodal). PR titles,
     # bodies, and diffs can contain these tokens literally, which makes the model try to
     # load a bogus URL. Break the sentinel so it can never be parsed as multimodal.
-    return re.sub(r"\[DEEPEVAL:(IMAGE|PDF):", r"[DEEPEVAL:\1_:", prompt)
+    return re.sub(r"\[BENCHEVAL:(IMAGE|PDF):", r"[BENCHEVAL:\1_:", prompt)
 
 
 ######################
@@ -421,7 +421,7 @@ def gh_get(
 ) -> bytes:
     token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
     req = urllib.request.Request(url)
-    req.add_header("User-Agent", "deepeval-changelog-generator")
+    req.add_header("User-Agent", "bencheval-changelog-generator")
     if accept:
         req.add_header("Accept", accept)
     if token:
@@ -487,7 +487,7 @@ def fetch_user_display(login: str) -> Tuple[str, str]:
 
 
 def get_ai_model(model_name: str):
-    from deepeval.models import OpenAIModel
+    from bencheval.models import OpenAIModel
 
     return OpenAIModel(model=model_name)
 
@@ -529,8 +529,8 @@ assert list(CATEGORY_DESCRIPTIONS) == CATEGORY_ORDER
 
 
 def get_category_classifier(model):
-    """A deepeval ``Classifier`` that sorts a PR into one changelog section."""
-    from deepeval.classifiers import Classifier, Label
+    """A bencheval ``Classifier`` that sorts a PR into one changelog section."""
+    from bencheval.classifiers import Classifier, Label
 
     return Classifier(
         name="changelog_category",
@@ -557,7 +557,7 @@ def ai_category_for_pr(
     body: str,
     entry: str,
 ) -> tuple[str, float]:
-    from deepeval.test_case import LLMTestCase
+    from bencheval.test_case import LLMTestCase
 
     pr_text = f"PR title: {title.strip()}"
     if body.strip():
@@ -595,7 +595,7 @@ Style rules (very important):
 - Prefer an action verb: "Add", "Fix", "Improve", "Reduce", "Prevent", "Support".
 - Keep it to 1-4 sentences, plain text, target 120-500 chars not exceeding 500.
 - If PR body provides enough detail, write 2-4 sentences. Otherwise keep to 1 sentence.
-- Don’t mention "DeepEval" unless it is essential for clarity. Use your existing confidence to decide if you should fall back to title-only.
+- Don’t mention "BenchEval" unless it is essential for clarity. Use your existing confidence to decide if you should fall back to title-only.
 - If PR body is empty, write a single sentence based on title only.
 - No version numbers, no PR numbers.
 - You may use backticks for inline code (like_this) when appropriate.

@@ -1,6 +1,6 @@
 from openai import OpenAI
-from deepeval.tracing import trace, LlmSpanContext
-from deepeval.prompt import Prompt
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.prompt import Prompt
 from tests.test_integrations.utils import assert_trace_json, generate_trace_json
 import os
 import pytest

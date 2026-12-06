@@ -4,10 +4,10 @@ from array import array
 
 import pytest
 
-from deepeval.metrics import EchoMetric
-from deepeval.models import OpenAIAudioDecisionModel
-from deepeval.models.system_one.openai_audio_model import AudioVerdict
-from deepeval.test_case import ConversationalTestCase
+from bencheval.metrics import EchoMetric
+from bencheval.models import OpenAIAudioDecisionModel
+from bencheval.models.system_one.openai_audio_model import AudioVerdict
+from bencheval.test_case import ConversationalTestCase
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
     recording,

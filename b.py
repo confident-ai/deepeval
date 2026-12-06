@@ -6,17 +6,17 @@ from collections import defaultdict
 from contextlib import contextmanager
 from typing import Dict, List
 
-from deepeval.dataset import (
+from bencheval.dataset import (
     ConversationalGolden,
     InterruptionBehavior,
     Persona,
 )
-from deepeval.models.llms import OpenAIModel
-from deepeval.models.stt import OpenAISTTModel
-from deepeval.models.tts import OpenAITTSModel
-from deepeval.simulator import ConversationSimulator
-from deepeval.voice import CallbackVoiceConnector, VoiceConfig
-from deepeval.voice.timeline import build_audio_timeline
+from bencheval.models.llms import OpenAIModel
+from bencheval.models.stt import OpenAISTTModel
+from bencheval.models.tts import OpenAITTSModel
+from bencheval.simulator import ConversationSimulator
+from bencheval.voice import CallbackVoiceConnector, VoiceConfig
+from bencheval.voice.timeline import build_audio_timeline
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,10 +24,10 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("voice-simulator")
-logging.getLogger("deepeval.simulator.conversation_simulator").setLevel(
+logging.getLogger("bencheval.simulator.conversation_simulator").setLevel(
     logging.DEBUG
 )
-logging.getLogger("deepeval.voice.connectors.transports.callback").setLevel(
+logging.getLogger("bencheval.voice.connectors.transports.callback").setLevel(
     logging.DEBUG
 )
 

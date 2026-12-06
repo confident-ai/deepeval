@@ -1,5 +1,5 @@
-// Browser authentication and CLI onboarding for `deepeval login`, ported from
-// deepeval/cli/auth/flow.py. Device-code pairing (RFC 8628 shaped) with no
+// Browser authentication and CLI onboarding for `bencheval login`, ported from
+// bencheval/cli/auth/flow.py. Device-code pairing (RFC 8628 shaped) with no
 // localhost callback server, so the flow works over SSH and in containers.
 
 import axios from "axios";
@@ -79,7 +79,7 @@ export interface CliOnboardingContext {
 function requestHeaders(): Record<string, string> {
   return {
     "Content-Type": "application/json",
-    "X-DeepEval-Version": getVersion(),
+    "X-BenchEval-Version": getVersion(),
   };
 }
 
@@ -178,7 +178,7 @@ async function pollOnce(deviceCode: string): Promise<CliAuthorization | null> {
   }
   throw new AuthFlowError(
     `The pairing is no longer valid (status: ${status ?? "unknown"}). ` +
-      "Run `deepeval login` again.",
+      "Run `bencheval login` again.",
   );
 }
 

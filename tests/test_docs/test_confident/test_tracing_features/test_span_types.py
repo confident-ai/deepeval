@@ -1,4 +1,4 @@
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 
 @observe(name="RAG Pipeline")
@@ -8,7 +8,7 @@ def rag_pipeline(query: str) -> str:
 
 ############################################
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 
 @observe(type="llm", model="gpt-4")
@@ -18,7 +18,7 @@ def generate_response(prompt: str) -> str:
 
 ############################################
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 from typing import List
 
 
@@ -29,7 +29,7 @@ def retrieve_documents(query: str) -> List[str]:
 
 ############################################
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 
 @observe(type="tool")
@@ -37,11 +37,11 @@ def web_search(query: str) -> str:
     pass
 
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 ############################################
 
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 
 
 @observe(
@@ -56,7 +56,7 @@ def supervisor_agent(query: str) -> str:
 ############################################
 
 from typing import List
-from deepeval.tracing import (
+from bencheval.tracing import (
     observe,
     update_current_span,
 )

@@ -5,7 +5,7 @@ sidebar_label: Vertex AI
 languages: [python, typescript]
 ---
 
-You can also use Google Cloud's Vertex AI models, including Gemini or your own fine-tuned models, with DeepEval.
+You can also use Google Cloud's Vertex AI models, including Gemini or your own fine-tuned models, with BenchEval.
 
 :::info
 To use Vertex AI, you must have the following:
@@ -21,10 +21,10 @@ gcloud auth application-default login
 
 ### Command Line
 
-Run the following command in your terminal to configure your deepeval environment to use Gemini models through Vertex AI for all metrics.
+Run the following command in your terminal to configure your bencheval environment to use Gemini models through Vertex AI for all metrics.
 
 ```bash
-deepeval set-gemini \
+bencheval set-gemini \
     --model=<model> \ # e.g. "gemini-2.5-flash"
     --project=<project_id> \
     --location=<location> # e.g. "us-central1"
@@ -34,7 +34,7 @@ deepeval set-gemini \
 The CLI command above sets Gemini (via Vertex AI) as the default provider for all metrics, unless overridden in Python code. To use a different default model provider, you must first unset Gemini:
 
 ```bash
-deepeval unset-gemini
+bencheval unset-gemini
 ```
 
 :::
@@ -50,11 +50,11 @@ See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-co
 
 <Case id="python">
 
-Alternatively, you can specify your model directly in code using `GeminiModel` from DeepEval's model collection. By default, `model` is set to <DefaultLLMModel provider="gemini" />.
+Alternatively, you can specify your model directly in code using `GeminiModel` from BenchEval's model collection. By default, `model` is set to <DefaultLLMModel provider="gemini" />.
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.models import GeminiModel
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import GeminiModel
 
 model = GeminiModel(
     model="gemini-2.5-pro",
@@ -88,11 +88,11 @@ Any `**kwargs` you would like to use for your model can be passed through the `g
 
 <Case id="typescript">
 
-Alternatively, you can specify your model directly in code using `GeminiModel` from DeepEval's model collection. By default, `model` is set to <DefaultLLMModel provider="gemini" />.
+Alternatively, you can specify your model directly in code using `GeminiModel` from BenchEval's model collection. By default, `model` is set to <DefaultLLMModel provider="gemini" />.
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { GeminiModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { GeminiModel } from "bencheval/models";
 
 const model = new GeminiModel({
   model: "gemini-2.5-pro",
@@ -112,10 +112,10 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `
 - [Optional] `project`: A string specifying the Google Cloud project ID for Vertex AI. Defaults to `GOOGLE_CLOUD_PROJECT` if not passed.
 - [Optional] `location`: A string specifying the Google Cloud location for Vertex AI. Defaults to `GOOGLE_CLOUD_LOCATION` if not passed.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
-- [Optional] `costPerInputToken`: A number specifying the cost per input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost per output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost per input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost per output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is merged into the `generateContent` request `config`, so generation parameters `deepeval` does not name go inline alongside the rest:
+Any other key you pass is merged into the `generateContent` request `config`, so generation parameters `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new GeminiModel({

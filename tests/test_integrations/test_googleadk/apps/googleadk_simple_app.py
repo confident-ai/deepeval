@@ -13,10 +13,10 @@ from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from deepeval.integrations.google_adk import instrument_google_adk
+from bencheval.integrations.google_adk import instrument_google_adk
 
 
-_APP_NAME = "deepeval-googleadk-simple"
+_APP_NAME = "bencheval-googleadk-simple"
 
 
 def _build_agent() -> LlmAgent:
@@ -36,7 +36,7 @@ def init_simple_googleadk(
     thread_id: str = None,
     user_id: str = None,
 ):
-    """Wire the deepeval OTel pipeline and build an ADK agent.
+    """Wire the bencheval OTel pipeline and build an ADK agent.
 
     All kwargs are trace-level. Span-level configuration belongs at the
     call site via ``with next_*_span(...)`` blocks or

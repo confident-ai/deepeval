@@ -1,8 +1,8 @@
 import os
 import pytest
-from deepeval.metrics import ContextualRelevancyMetric
-from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall
-from deepeval import evaluate
+from bencheval.metrics import ContextualRelevancyMetric
+from bencheval.test_case import LLMTestCase, MLLMImage, ToolCall
+from bencheval import evaluate
 
 pytestmark = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None

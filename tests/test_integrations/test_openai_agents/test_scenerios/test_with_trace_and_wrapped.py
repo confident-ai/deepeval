@@ -7,22 +7,22 @@ from tests.test_integrations.utils import (
     assert_json_object_structure,
     load_trace_data,
 )
-from deepeval.tracing.trace_test_manager import trace_testing_manager
-from deepeval.openai_agents import (
+from bencheval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.openai_agents import (
     Agent,
     function_tool,
-    DeepEvalTracingProcessor,
+    BenchEvalTracingProcessor,
 )
 
-from deepeval.prompt import Prompt
+from bencheval.prompt import Prompt
 
 from tests.test_integrations.utils import (
     assert_json_object_structure,
     load_trace_data,
 )
-from deepeval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
 
-# add_trace_processor(DeepEvalTracingProcessor())
+# add_trace_processor(BenchEvalTracingProcessor())
 
 prompt = Prompt(alias="asd")
 prompt._version = "00.00.01"
@@ -159,5 +159,5 @@ async def generate_actual_json_dump():
 
 
 if __name__ == "__main__":
-    add_trace_processor(DeepEvalTracingProcessor())
+    add_trace_processor(BenchEvalTracingProcessor())
     asyncio.run(generate_actual_json_dump())

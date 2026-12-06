@@ -1,7 +1,7 @@
 import { BaseConversationalMetric } from "@/metrics/base-conversational-metric";
 import { resolveThreshold } from "@/metrics/base-metrics";
 import { ConversationalTestCase, MultiTurnParams } from "@/test-case";
-import { DeepEvalBaseLLM } from "@/models";
+import { BenchEvalBaseLLM } from "@/models";
 import {
   initializeModel,
   generateWithSchema,
@@ -39,7 +39,7 @@ export interface ConversationalGEvalMetricOptions {
   criteria?: string;
   evaluationSteps?: string[];
   rubric?: Rubric[];
-  model?: DeepEvalBaseLLM | string;
+  model?: BenchEvalBaseLLM | string;
   threshold?: number | null;
   /** Score-token alternatives to weigh, on models that report log probabilities. */
   topLogprobs?: number;

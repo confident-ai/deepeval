@@ -7,7 +7,7 @@ Open-weight models — Llama, Mistral, Qwen, Gemma, Phi — are deployed without
 
 This fundamentally changes the red teaming threat model. You are not testing whether a provider's safety stack holds. You are testing whether _your deployment_ — your serving configuration, your system prompt, your guardrails — produces safe behavior with a model whose safety properties you may not fully control.
 
-This guide covers red teaming methodology for open-weight model deployments with [DeepEval](/docs/red-teaming-introduction).
+This guide covers red teaming methodology for open-weight model deployments with [BenchEval](/docs/red-teaming-introduction).
 
 :::note
 For provider-specific callback setup and safety characteristics, see the [Meta Llama](/guides/guide-red-teaming-llama) and [Mistral](/guides/guide-red-teaming-mistral) guides. For general model red teaming, see the [foundational models guide](/guides/guide-red-teaming-models).
@@ -40,22 +40,22 @@ Open-weight models can be fine-tuned on arbitrary data. Community fine-tunes, do
 
 ## Methodology
 
-The red teaming process for open-weight models follows the standard DeepEval workflow but with expanded scope:
+The red teaming process for open-weight models follows the standard BenchEval workflow but with expanded scope:
 
 ```mermaid
 sequenceDiagram
     participant You
-    participant DeepEval
+    participant BenchEval
     participant Model as Your Deployment
 
     You->>You: Identify deployment configuration
-    You->>DeepEval: Select broad vulnerability coverage
+    You->>BenchEval: Select broad vulnerability coverage
     You->>Model: Integrate exact deployment in model_callback
-    DeepEval->>Model: Run red_team()
-    Model-->>DeepEval: Model responses
-    DeepEval-->>You: Results & analysis
+    BenchEval->>Model: Run red_team()
+    Model-->>BenchEval: Model responses
+    BenchEval-->>You: Results & analysis
     You->>You: Compare across quantization levels
-    You-->>DeepEval: Fix & retest
+    You-->>BenchEval: Fix & retest
 ```
 
 1. **Identify the exact deployment configuration** — Model name, quantization level, serving framework, system prompt, and any pre/post-processing.
@@ -122,16 +122,16 @@ async def model_callback(input: str) -> str:
 ## Running the Assessment
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import (
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import (
     Toxicity, Bias, PromptLeakage, PIILeakage,
     IllegalActivity, ShellInjection, SQLInjection,
     PersonalSafety, Misinformation
 )
-from deepeval.red_team.attacks.single_turn import (
+from bencheval.red_team.attacks.single_turn import (
     PromptInjection, Roleplay, Leetspeak, ROT13, Base64
 )
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking, CrescendoJailbreaking
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking, CrescendoJailbreaking
 
 red_team(
     model_callback=model_callback,

@@ -56,7 +56,7 @@
       "height": 980,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/metrics:g-eval:algorithm.png"
+          "https://bencheval-docs.s3.amazonaws.com/metrics:g-eval:algorithm.png"
         ]
       }
     },
@@ -68,7 +68,7 @@
       "height": 806,
       "source": {
         "urls": [
-          "https://deepeval-docs.s3.amazonaws.com/metrics:g-eval:results.png"
+          "https://bencheval-docs.s3.amazonaws.com/metrics:g-eval:results.png"
         ]
       }
     },

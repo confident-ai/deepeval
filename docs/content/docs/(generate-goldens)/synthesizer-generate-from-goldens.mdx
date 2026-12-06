@@ -5,7 +5,7 @@ sidebar_label: Generate From Goldens
 languages: [python]
 ---
 
-`deepeval` enables you to **generate synthetic goldens from an existing set of goldens**, without requiring any documents or context. This is ideal for quickly expanding or adding more complexity to your evaluation dataset.
+`bencheval` enables you to **generate synthetic goldens from an existing set of goldens**, without requiring any documents or context. This is ideal for quickly expanding or adding more complexity to your evaluation dataset.
 
 <div
   style={{
@@ -29,7 +29,7 @@ To get started, simply define a `Synthesizer` object and pass in your list of ex
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 goldens = synthesizer.generate_goldens_from_goldens(
@@ -53,7 +53,7 @@ The generated goldens will contain `expected_output` **ONLY** if your existing g
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.synthesizer import Synthesizer
+from bencheval.synthesizer import Synthesizer
 
 synthesizer = Synthesizer()
 conversational_goldens = synthesizer.generate_conversational_goldens_from_goldens(

@@ -5,7 +5,7 @@ import {
 } from "@/test-case/mllm-image";
 
 // Per-provider multimodal message builders. A prompt is a plain string that may
-// contain image slugs (`[DEEPEVAL:IMAGE|PDF:{id}]`); when it does, we split it
+// contain image slugs (`[BENCHEVAL:IMAGE|PDF:{id}]`); when it does, we split it
 // into text + image parts in each provider's expected shape. Mirrors the
 // `check_if_multimodal` / `convert_to_multi_modal_array` flow in Python's models.
 

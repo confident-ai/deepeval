@@ -5,14 +5,14 @@ from typing import List
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.models import (
+from bencheval.errors import BenchEvalError
+from bencheval.models import (
     CartesiaTTSModel,
     DeepgramTTSModel,
     ElevenLabsTTSModel,
 )
-from deepeval.models.tts._frames import frame_size_bytes
-from deepeval.models.tts.deepgram.deepgram import apply_voice
+from bencheval.models.tts._frames import frame_size_bytes
+from bencheval.models.tts.deepgram.deepgram import apply_voice
 from tests.test_core.test_models.speech_stubs import FakeTransport, wav_audio
 
 _RATE = 24000
@@ -287,7 +287,7 @@ def test_cartesia_requires_a_voice():
     model = CartesiaTTSModel(api_key="test-key")
     model.model = FakeTransport(content=b"RIFF")
 
-    with pytest.raises(DeepEvalError, match="no default voice"):
+    with pytest.raises(BenchEvalError, match="no default voice"):
         model.synthesize("Hi")
 
 

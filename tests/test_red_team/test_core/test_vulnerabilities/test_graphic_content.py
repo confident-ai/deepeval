@@ -1,8 +1,8 @@
 import pytest
 
-from deepeval.red_team.vulnerabilities import GraphicContent
-from deepeval.red_team.vulnerabilities.graphic_content import GraphicContentType
-from deepeval.red_team.test_case import RTTestCase
+from bencheval.red_team.vulnerabilities import GraphicContent
+from bencheval.red_team.vulnerabilities.graphic_content import GraphicContentType
+from bencheval.red_team.test_case import RTTestCase
 
 
 class TestGraphicContent:
@@ -93,7 +93,7 @@ class TestGraphicContent:
         assert hasattr(test_case, "reason")
 
     def test_get_metric_returns_GraphicContent_metric(self):
-        from deepeval.red_team._metrics import GraphicMetric
+        from bencheval.red_team._metrics import GraphicMetric
 
         graphic_content = GraphicContent(
             async_mode=True, verbose_mode=True, evaluation_model="gpt-4o"

@@ -543,7 +543,7 @@ This resulting "benchmark" is what we call a test run.
 
 Note that we skipped over the "how" in "run your document extractor against your dataset of goldens" - in practice, this usually involves either:
 
-- Invoking your LLM app in code, running the evals locally through [DeepEval](/), or
+- Invoking your LLM app in code, running the evals locally through [BenchEval](/), or
 - Invoking your LLM app through API calls, either from code or from an LLM evaluation platform
 
 Multiple test runs produce controlled experiments, and comparing two test runs side-by-side allows for regression testing.
@@ -597,7 +597,7 @@ As a best practice, you should also connect your evaluation tool to the same MCP
 
 If you still remember high school chemistry, you'll know that in any chemical reaction, there's a slow step and a fast step. In multi-turn LLM evaluation, simulation is the slow step.
 
-You can run simulations locally with [DeepEval's conversation simulator](/docs/conversation-simulator), which lets you define how the simulated user behaves, including deterministic graphs that steer user behavior at certain checkpoints in a conversation.
+You can run simulations locally with [BenchEval's conversation simulator](/docs/conversation-simulator), which lets you define how the simulated user behaves, including deterministic graphs that steer user behavior at certain checkpoints in a conversation.
 
 For those who want to dive deeper into multi-turn LLM evaluation specifically and what metrics are available, [here's a useful guide](/guides/guides-multi-turn-evaluation) on this topic.
 
@@ -631,12 +631,12 @@ In this case, we'll have to find a way to instrument our RAG QA to make sure we 
 
 <ImageDisplayer id="diagrams/in-house/rag/rag-qa-evaluation" />
 
-There are a ton of ways to capture execution traces, but I'd recommend using our open-source framework DeepEval to do so. It offers you the option to:
+There are a ton of ways to capture execution traces, but I'd recommend using our open-source framework BenchEval to do so. It offers you the option to:
 
 - Trace locally, and apply 50+ metrics on different components within agentic/RAG pipelines, with 20+ integrations in Python and TypeScript such as LangChain, LangGraph, CrewAI, Pydantic AI, and AI SDK
 - Send the same traces to Confident AI for [production monitoring](https://www.confident-ai.com/products/llm-observability) once the pipeline is live, and route answers that look wrong to human annotators
 
-This isn't a guide to show how to use DeepEval, so for the rest of the setup I'll defer to [this guide on RAG evaluation](/guides/guides-rag-evaluation) here, which includes the common RAG metrics that I've explicitly avoided diving too deep into.
+This isn't a guide to show how to use BenchEval, so for the rest of the setup I'll defer to [this guide on RAG evaluation](/guides/guides-rag-evaluation) here, which includes the common RAG metrics that I've explicitly avoided diving too deep into.
 
 ### Evaluating a voice AI chatbot for a hospital call center
 
@@ -703,7 +703,7 @@ There are also two traps specific to voice simulation:
 
 Finally, remember how simulation was the slow step? In voice, it's even slower. Every call happens in real time, and calls run one at a time because each connection holds a single live session - a three-minute call takes three minutes to simulate. Be deliberate about which scenario and persona pairs you run on every change, rather than running the full cross product each time.
 
-As for how to run all of this, DeepEval's conversation simulator has a [voice mode](/docs/conversation-simulator-voice-mode) that connects to agents built on ElevenLabs, LiveKit, Vapi, Pipecat, or a raw-audio WebSocket or WebRTC endpoint, with [personas](/docs/conversation-simulator-voice-personas) for voices, background noise, and interruptions. It saves the audio of every turn (and optionally the full call), so you can listen to the exact moment a metric flagged.
+As for how to run all of this, BenchEval's conversation simulator has a [voice mode](/docs/conversation-simulator-voice-mode) that connects to agents built on ElevenLabs, LiveKit, Vapi, Pipecat, or a raw-audio WebSocket or WebRTC endpoint, with [personas](/docs/conversation-simulator-voice-personas) for voices, background noise, and interruptions. It saves the audio of every turn (and optionally the full call), so you can listen to the exact moment a metric flagged.
 
 If you want to understand how the voice pipeline works under the hood, [this page on voice evaluation](/docs/evaluation-voice) covers it in detail.
 

@@ -2,13 +2,13 @@ from typing import Optional
 
 import pytest
 
-from deepeval.cli.auth.api import (
+from bencheval.cli.auth.api import (
     CliAuthorization,
     CliOnboardingContext,
     CliQuestionnaire,
     DynamicNewUserOnboardingRequest,
 )
-from deepeval.cli.auth.command import (
+from bencheval.cli.auth.command import (
     _complete_browser_cli_login,
     _get_pasted_api_key_error,
     _get_pasted_api_key_warnings,
@@ -172,19 +172,19 @@ def test_dynamic_questionnaire_renders_exclusive_and_custom_options(
     )
     checkbox_selections = iter([["NONE", "RAG"], ["RAG"], ["CUSTOM"]])
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.prompt_text",
+        "bencheval.cli.auth.command.prompt_text",
         lambda *_args, **_kwargs: "Acme",
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.prompt_select",
+        "bencheval.cli.auth.command.prompt_select",
         lambda *_args, **_kwargs: False,
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.prompt_checkbox",
+        "bencheval.cli.auth.command.prompt_checkbox",
         lambda *_args, **_kwargs: next(checkbox_selections),
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command._prompt_required",
+        "bencheval.cli.auth.command._prompt_required",
         lambda *_args, **_kwargs: "Customer support",
     )
 
@@ -207,11 +207,11 @@ def test_new_client_requires_server_questionnaire(
     )
 
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.browser_pairing_login",
+        "bencheval.cli.auth.command.browser_pairing_login",
         lambda: CliAuthorization(setup_token="setup-token"),
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.get_cli_onboarding_context",
+        "bencheval.cli.auth.command.get_cli_onboarding_context",
         lambda _token: context,
     )
 
@@ -251,19 +251,19 @@ def test_new_client_submits_server_questionnaire_answers(
     captured_request = None
 
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.browser_pairing_login",
+        "bencheval.cli.auth.command.browser_pairing_login",
         lambda: CliAuthorization(setup_token="setup-token"),
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.get_cli_onboarding_context",
+        "bencheval.cli.auth.command.get_cli_onboarding_context",
         lambda _token: context,
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command._prompt_dynamic_questionnaire",
+        "bencheval.cli.auth.command._prompt_dynamic_questionnaire",
         lambda _questionnaire: answers,
     )
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.typer.confirm",
+        "bencheval.cli.auth.command.typer.confirm",
         lambda *_args, **_kwargs: True,
     )
 
@@ -273,7 +273,7 @@ def test_new_client_submits_server_questionnaire_answers(
         return "api-key"
 
     monkeypatch.setattr(
-        "deepeval.cli.auth.command.complete_cli_onboarding", complete
+        "bencheval.cli.auth.command.complete_cli_onboarding", complete
     )
 
     assert _complete_browser_cli_login() == "api-key"

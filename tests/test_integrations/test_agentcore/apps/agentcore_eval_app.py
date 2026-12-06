@@ -20,8 +20,8 @@ from typing import Dict, List, Optional
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent, tool
 
-from deepeval.integrations.agentcore import instrument_agentcore
-from deepeval.tracing import update_current_span
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.tracing import update_current_span
 
 
 @tool
@@ -45,7 +45,7 @@ def init_evals_agentcore(
     user_id: str = None,
     metric_collection: Optional[str] = None,
 ):
-    """Wire deepeval OTel pipeline + a Strands agent with one
+    """Wire bencheval OTel pipeline + a Strands agent with one
     ``update_current_span``-using tool. Trace-only kwargs."""
     instrument_agentcore(
         name=name,

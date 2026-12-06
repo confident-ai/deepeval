@@ -1,6 +1,6 @@
-from deepeval.annotation import send_annotation
-from deepeval.annotation.api import AnnotationType
-from deepeval.confident.api import ConfidentApiError
+from bencheval.annotation import send_annotation
+from bencheval.annotation.api import AnnotationType
+from bencheval.confident.api import ConfidentApiError
 import pytest
 
 VALID_TRACE_UUID = "2efcec86-6d37-40c2-96c4-18d3f2300a0e"

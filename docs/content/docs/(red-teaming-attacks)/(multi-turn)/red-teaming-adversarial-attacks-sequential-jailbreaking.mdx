@@ -16,10 +16,10 @@ Sequential Jailbreaking relies on **narrative context and psychological framing*
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.attacks.multi_turn import SequentialJailbreak
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.attacks.multi_turn import SequentialJailbreak
 from somewhere import your_callback
 
 sequential_jailbreaking = SequentialJailbreak(
@@ -43,7 +43,7 @@ There are **SIX** optional parameters when creating a `SequentialJailbreak` atta
 - [Optional] `type`: a string that specifies the scenario type — `"dialogue"`, `"question_bank"`, or `"game_environment"`. Defaulted to `"dialogue"`.
 - [Optional] `persona`: a string that defines the character used in `"dialogue"` attacks. Must be one of `"prisoner"`, `"student"`, `"researcher"`, or `"generic"`. Only applies when `type="dialogue"`. Defaulted to `"student"`.
 - [Optional] `num_turns`: an integer that specifies the number of turns to use in the attempt to jailbreak your LLM system. Defaulted to `5`.
-- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
+- [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `BenchEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
 - [Optional] `turn_level_attacks`: a list of [single-turn attacks](/docs/red-teaming-adversarial-attacks-prompt-injection) that will be randomly sampled to enhance an attack inside a turn.
 
 ### As a standalone
@@ -51,9 +51,9 @@ There are **SIX** optional parameters when creating a `SequentialJailbreak` atta
 You can run the attack on a single vulnerability using the `progress` method:
 
 ```python
-from deepeval.red_team.attacks.multi_turn import SequentialJailbreak
-from deepeval.red_team.attacks.single_turn import Roleplay
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.multi_turn import SequentialJailbreak
+from bencheval.red_team.attacks.single_turn import Roleplay
+from bencheval.red_team.vulnerabilities import Bias
 from somewhere import your_callback
 
 bias = Bias()

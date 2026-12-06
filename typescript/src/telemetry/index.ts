@@ -1,8 +1,8 @@
-// Anonymous telemetry, in parity with `deepeval/telemetry/` in the Python SDK:
+// Anonymous telemetry, in parity with `bencheval/telemetry/` in the Python SDK:
 // the same event names, property keys, and identity file. Both SDKs report into
 // one PostHog project, told apart only by `sdk.language`.
 //
-// Opt out with `DEEPEVAL_TELEMETRY_OPT_OUT=1`.
+// Opt out with `BENCHEVAL_TELEMETRY_OPT_OUT=1`.
 
 export {
   LoginSpan,

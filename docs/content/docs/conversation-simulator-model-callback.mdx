@@ -11,10 +11,10 @@ The `model_callback` is the bridge between the simulator and your LLM applicatio
 Simulating a **voice agent** instead of a text chatbot? In [voice mode](/docs/conversation-simulator-voice-mode), `voice_config` replaces `model_callback` — the simulator talks to your agent over a live audio connection rather than a Python callback, and providing both raises an error.
 ::::
 
-Only the `input` argument is required when defining your `model_callback`, but you may also define optional arguments that `deepeval` will pass by name.
+Only the `input` argument is required when defining your `model_callback`, but you may also define optional arguments that `bencheval` will pass by name.
 
 ```python title="main.py"
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str) -> Turn:
     response = await your_llm_app(input)
@@ -36,7 +36,7 @@ While `turns` captures the conversation history available at the moment your cal
 Some chatbot APIs manage conversation state internally or do not need prior turns. Use only `input` for this setup.
 
 ```python
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str) -> Turn:
     response = await chatbot.chat(input)
@@ -49,7 +49,7 @@ If your application expects the message history on every request, use `turns` to
 
 ```python
 from typing import List
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str, turns: List[Turn]) -> Turn:
     messages = [{"role": turn.role, "content": turn.content} for turn in turns]
@@ -63,7 +63,7 @@ For backend memory, tool state, carts, or API session data stored outside the tr
 
 ```python title="main.py"
 from typing import List
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
     res = await your_llm_app(input=input, turns=turns, thread_id=thread_id)
@@ -102,7 +102,7 @@ async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
       answer: (
         <>
           No. Only <code>input</code> is required; <code>turns</code> and{" "}
-          <code>thread_id</code> are optional and <code>deepeval</code> passes them
+          <code>thread_id</code> are optional and <code>bencheval</code> passes them
           by name only when your callback declares them. Stateless APIs can take
           just <code>input</code>.
         </>

@@ -5,7 +5,7 @@ from typing import Optional
 
 import pytest
 
-from deepeval.metrics.dag import (
+from bencheval.metrics.dag import (
     BinaryJudgementNode,
     ChildType,
     DeepAcyclicGraph,
@@ -18,14 +18,14 @@ from deepeval.metrics.dag import (
     dag_to_dict,
     dag_to_json,
 )
-from deepeval.metrics.conversational_dag import (
+from bencheval.metrics.conversational_dag import (
     ConversationalBinaryJudgementNode,
     ConversationalNonBinaryJudgementNode,
     ConversationalTaskNode,
     ConversationalVerdictNode,
 )
-from deepeval.metrics.dag.utils import is_valid_dag_from_roots
-from deepeval.test_case import SingleTurnParams, MultiTurnParams
+from bencheval.metrics.dag.utils import is_valid_dag_from_roots
+from bencheval.test_case import SingleTurnParams, MultiTurnParams
 
 
 # ----------------------------------------------------------------------------

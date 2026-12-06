@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from deepeval.confident import api as confident_api
-from deepeval.config.settings import get_settings, reset_settings
+from bencheval.confident import api as confident_api
+from bencheval.config.settings import get_settings, reset_settings
 
 
 def _set_env_region(monkeypatch, region, api_key=None):
@@ -72,7 +72,7 @@ def test_explicit_region_wins_over_keystore_region(monkeypatch):
 
 
 def test_keystore_region_used_when_settings_region_unset(monkeypatch):
-    """`deepeval set-confident-region` keystore setups must not regress."""
+    """`bencheval set-confident-region` keystore setups must not regress."""
     monkeypatch.delenv("CONFIDENT_REGION", raising=False)
     reset_settings(reload_dotenv=False)
     _stub_keystore(monkeypatch, "EU")

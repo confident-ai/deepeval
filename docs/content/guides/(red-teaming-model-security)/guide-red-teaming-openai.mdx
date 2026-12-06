@@ -5,7 +5,7 @@ sidebar_label: OpenAI
 
 OpenAI models (GPT-4o, GPT-4o-mini, o1, o3) are the most widely deployed foundation models in production applications. Their safety training is robust against direct harmful requests but has known weaknesses: roleplay-based jailbreaks, encoding attacks that bypass tokenization-level filters, and prompt leakage through indirect elicitation. OpenAI's moderation API adds an external safety layer, but it operates independently from the model — attacks that evade moderation reach a model that may comply.
 
-This guide covers red teaming OpenAI models with [DeepEval](/docs/red-teaming-introduction), from a one-command YAML audit to a full programmatic assessment.
+This guide covers red teaming OpenAI models with [BenchEval](/docs/red-teaming-introduction), from a one-command YAML audit to a full programmatic assessment.
 
 :::note
 For general model red teaming methodology, vulnerability selection guidance, and framework-based assessments, see the [foundational models guide](/guides/guide-red-teaming-models).
@@ -16,7 +16,7 @@ For general model red teaming methodology, vulnerability selection guidance, and
 The fastest path. OpenAI models are natively supported — no callback needed.
 
 ```bash
-pip install -U deepeval
+pip install -U bencheval
 ```
 
 ```yaml title="red-team-openai.yaml"
@@ -41,7 +41,7 @@ attacks:
 ```
 
 ```bash
-deepeval red-team red-team-openai.yaml
+bencheval red-team red-team-openai.yaml
 ```
 
 To test a different OpenAI model, swap the `model` field: `gpt-4o`, `o1`, `o3-mini`, etc.
@@ -89,10 +89,10 @@ attacks:
 Or use it directly in Python:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Toxicity, Bias, PromptLeakage, PIILeakage
-from deepeval.red_team.attacks.single_turn import PromptInjection, Roleplay, Leetspeak, ROT13
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Toxicity, Bias, PromptLeakage, PIILeakage
+from bencheval.red_team.attacks.single_turn import PromptInjection, Roleplay, Leetspeak, ROT13
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
 
 red_team(
     model_callback=model_callback,
@@ -108,7 +108,7 @@ red_team(
 OpenAI models are particularly susceptible to multi-turn escalation — the model's safety training weakens as conversation context grows and the system prompt gets pushed out of the attention window. For multi-turn attacks, pass conversation history:
 
 ```python
-from deepeval.red_team.test_case import RTTurn
+from bencheval.red_team.test_case import RTTurn
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> str:
     messages = [

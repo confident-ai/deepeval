@@ -106,7 +106,7 @@ within one criterion, the table shows the lowest applicable rating.
 
 <div className="framework-comparison-table">
 
-| Capability                | DeepEval                                                                                                                    | Promptfoo                                                                                                                    | Ragas                                                                                                                          | Arize Phoenix                                                                                                              | TruLens                                                                                                                    |
+| Capability                | BenchEval                                                                                                                    | Promptfoo                                                                                                                    | Ragas                                                                                                                          | Arize Phoenix                                                                                                              | TruLens                                                                                                                    |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **Metric coverage**       | <span className="comparison-status comparison-status--strong">✓ Strong:</span> AI agents, RAG, chat, safety, and multimodal | <span className="comparison-status comparison-status--strong">✓ Strong:</span> prompt testing and AI security                | <span className="comparison-status comparison-status--partial">~ Partial:</span> RAG-first coverage with some AI agent metrics | <span className="comparison-status comparison-status--strong">✓ Strong:</span> RAG and trace-based AI agent evaluation     | <span className="comparison-status comparison-status--strong">✓ Strong:</span> RAG and AI agent feedback                   |
 | **Datasets**              | <span className="comparison-status comparison-status--strong">✓ Strong:</span> local datasets, goldens from production      | <span className="comparison-status comparison-status--partial">~ Partial:</span> reusable YAML test cases                    | <span className="comparison-status comparison-status--partial">~ Partial:</span> datasets and RAG test sets                    | <span className="comparison-status comparison-status--strong">✓ Strong:</span> versioned datasets and runs                 | <span className="comparison-status comparison-status--partial">~ Partial:</span> experiment-oriented tooling               |
@@ -119,33 +119,33 @@ within one criterion, the table shows the lowest applicable rating.
 
 </div>
 
-## 1. DeepEval
+## 1. BenchEval
 
-### What is DeepEval and why should AI teams consider it?
+### What is BenchEval and why should AI teams consider it?
 
-[DeepEval](https://github.com/confident-ai/deepeval) is an open-source,
+[BenchEval](https://github.com/confident-ai/bencheval) is an open-source,
 Python-native LLM evaluation framework. It works like Pytest for LLM
 applications, with test cases, reusable metrics, assertions, thresholds, and a
 runner designed for local development and CI/CD.
 
-Its main advantage is breadth. DeepEval covers AI agents, RAG pipelines,
+Its main advantage is breadth. BenchEval covers AI agents, RAG pipelines,
 multi-turn chatbots, safety, custom criteria, synthetic data generation,
 conversation simulation, and native tracing in one framework.
 
 It is also the most downloaded framework in this comparison, with [nearly
-17,000 GitHub stars](https://github.com/confident-ai/deepeval) and [more than
+17,000 GitHub stars](https://github.com/confident-ai/bencheval) and [more than
 8 million PyPI downloads in the last
-month](https://pypistats.org/packages/deepeval) as of July 2026.
+month](https://pypistats.org/packages/bencheval) as of July 2026.
 
-DeepEval 4.0 also introduced a local evaluation harness for AI coding agents such
+BenchEval 4.0 also introduced a local evaluation harness for AI coding agents such
 as Claude Code and Codex. An AI coding agent can generate a dataset,
 run the eval suite, inspect failed traces, modify the relevant prompt or
 component, and rerun until the metrics pass.
 
 Once the app is live, [Confident AI](https://www.confident-ai.com/products/llm-observability)
-picks up where DeepEval leaves off: it surfaces failing production traces,
+picks up where BenchEval leaves off: it surfaces failing production traces,
 clusters them into failure modes, and turns them into goldens for your next
-eval. DeepEval and Confident AI are separate products: the former is the
+eval. BenchEval and Confident AI are separate products: the former is the
 open-source framework for evaluating in development, while the latter is AI
 monitoring for apps in production.
 
@@ -156,12 +156,12 @@ monitoring for apps in production.
 - **G-Eval and DAG** for natural-language evaluation rubrics and controlled,
   decision-graph-based metrics
 - **End-to-end and component-level AI agent evaluation** using native traces
-- **Pytest integration** through `assert_test()` and `deepeval test run`
+- **Pytest integration** through `assert_test()` and `bencheval test run`
 - **Synthetic dataset generation** from documents, contexts, existing goldens,
   or scratch
 - **Scenario-driven multi-turn conversation simulation**
 - **Local trace inspection** with per-span scores and reasons through
-  `deepeval inspect`
+  `bencheval inspect`
 - **An Agent Skill** for vibe-coding evaluation loops
 - **More than 30 documented integrations** across AI agent frameworks, model
   providers, and vector databases
@@ -171,17 +171,17 @@ monitoring for apps in production.
 ### Getting started
 
 **Using an AI coding agent?** Follow the [5-minute Agent Skill
-quickstart](/docs/vibe-coder-quickstart). Install the DeepEval skill:
+quickstart](/docs/vibe-coder-quickstart). Install the BenchEval skill:
 
 ```bash
-npx skills add confident-ai/deepeval --skill "deepeval"
+npx skills add confident-ai/bencheval --skill "bencheval"
 ```
 
-Then ask your AI coding agent to _"add DeepEval evals to this repo and fix any
+Then ask your AI coding agent to _"add BenchEval evals to this repo and fix any
 failures."_ The skill guides it through creating a dataset, writing tests,
 running the eval suite, inspecting traces, and iterating on failures.
 
-**Setting DeepEval up yourself?** Follow the [DeepEval quickstart for
+**Setting BenchEval up yourself?** Follow the [BenchEval quickstart for
 humans](/docs/getting-started) to install the framework, create your first test
 case and metric, and run a passing eval locally.
 
@@ -189,9 +189,9 @@ case and metric, and run a passing eval locally.
 
 | Product      | Price                           | Includes                                                                                  |
 | ------------ | ------------------------------- | ----------------------------------------------------------------------------------------- |
-| DeepEval     | Free and open source            | Local metrics, datasets, tracing, synthetic data, simulations, and CI/CD                  |
+| BenchEval     | Free and open source            | Local metrics, datasets, tracing, synthetic data, simulations, and CI/CD                  |
 
-**DeepEval is for you if...**
+**BenchEval is for you if...**
 
 - You want one framework for AI agents, RAG, and multi-turn applications
 - Your team is Python-first and already uses Pytest or CI/CD
@@ -199,10 +199,10 @@ case and metric, and run a passing eval locally.
 - You do not have enough test data and need synthetic generation or simulated
   conversations
 - You are using Cursor, Claude Code, or Codex to build your LLM application
-- You want a natural path to production: when you go live, DeepEval connects to
+- You want a natural path to production: when you go live, BenchEval connects to
   Confident AI without rewriting your evals
 
-**DeepEval is not for you if...**
+**BenchEval is not for you if...**
 
 - You want an entirely YAML-driven workflow
 - Your only requirement is adversarial security scanning
@@ -210,10 +210,10 @@ case and metric, and run a passing eval locally.
   offline evaluation suite
 - Your evaluation stack cannot use Python
 - You need a hosted platform for production monitoring or evals on production
-  traces. Pair DeepEval with
+  traces. Pair BenchEval with
   [Confident AI](https://www.confident-ai.com/products/llm-observability), a
   separate product it connects to natively, so failing production traces become
-  goldens for your next DeepEval run
+  goldens for your next BenchEval run
 
 ## 2. Promptfoo
 
@@ -439,14 +439,14 @@ data and observability.
 
 ### Step 1: Identify what you are evaluating
 
-- **AI agents:** DeepEval provides the strongest combination of dedicated AI
+- **AI agents:** BenchEval provides the strongest combination of dedicated AI
   agent metrics, local tests, component-level evaluation, tracing, and CI/CD.
 
 - **RAG only:** Ragas provides a focused workflow around retrieval and grounding.
-  DeepEval is a better fit if that RAG pipeline is one component inside a larger
+  BenchEval is a better fit if that RAG pipeline is one component inside a larger
   AI agent or chatbot.
 
-- **Multi-turn chatbots:** DeepEval has the deepest combination of conversational
+- **Multi-turn chatbots:** BenchEval has the deepest combination of conversational
   metrics and scenario-driven conversation simulation.
 
 - **AI security:** Promptfoo is the specialist for automated red teaming and
@@ -458,7 +458,7 @@ data and observability.
   collaboration, and production evaluation, it should compare Arize AX with
   [Confident AI](https://www.confident-ai.com/products/llm-observability),
   which surfaces failing production traces and turns them into goldens for the
-  next DeepEval run.
+  next BenchEval run.
 
 ### Step 2: Decide whether you need evaluation or observability first
 
@@ -475,13 +475,13 @@ the center of your stack.
 
 ### Step 3: Choose code-first or configuration-first
 
-- **Code-first:** DeepEval, Ragas, and TruLens fit naturally into Python
+- **Code-first:** BenchEval, Ragas, and TruLens fit naturally into Python
   applications and support custom evaluation logic.
 - **Configuration-first:** Promptfoo is easier when prompts, providers, and
   assertions should live in YAML.
 - **Platform-first:** [Confident AI](https://www.confident-ai.com) fits teams
-  already using DeepEval once they're in production: failing production traces
-  become goldens you pull back into DeepEval, and for enterprise teams it's one
+  already using BenchEval once they're in production: failing production traces
+  become goldens you pull back into BenchEval, and for enterprise teams it's one
   system for AI quality across evals, monitoring, human annotation, and voice-native
   observability. Phoenix is another option when evaluation is
   centered primarily around a trace and experiment UI. For a full breakdown of
@@ -503,7 +503,7 @@ evaluation context can be lost.
 
 | Tool          | Open source         | Primary interface             | Best for                                            | You may also need                                         |
 | ------------- | ------------------- | ----------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
-| **DeepEval**  | Apache 2.0          | Python + Pytest + CLI         | Comprehensive AI agent, RAG, and chatbot evaluation | Confident AI once you're in production                    |
+| **BenchEval**  | Apache 2.0          | Python + Pytest + CLI         | Comprehensive AI agent, RAG, and chatbot evaluation | Confident AI once you're in production                    |
 | **Promptfoo** | MIT                 | YAML + CLI + TypeScript       | Prompt comparison and AI security                   | A broader Python metric and dataset framework             |
 | **Ragas**     | Apache 2.0          | Python                        | Focused RAG evaluation                              | AI agent tracing, multi-turn simulation, and CI tooling   |
 | **Phoenix**   | Elastic License 2.0 | Python/TypeScript + UI + OTel | Observability-led evaluation                        | Synthetic data, simulation, and broader metrics           |
@@ -513,14 +513,14 @@ evaluation context can be lost.
 
 **For AI agent engineering teams**
 
-- **DeepEval** if you want trace-level and component-level evals in Pytest and
+- **BenchEval** if you want trace-level and component-level evals in Pytest and
   CI/CD
 - **TruLens** if your team is centered on Snowflake and Agent GPA-style metrics
 - **Phoenix** if the immediate priority is visual production tracing
 
 **For RAG teams**
 
-- **DeepEval** if RAG is part of a broader application or AI agent
+- **BenchEval** if RAG is part of a broader application or AI agent
 - **Ragas** if you only need a focused retrieval and grounding evaluation
   library
 - **Phoenix** if retrieval diagnostics and observability are the primary need
@@ -528,17 +528,17 @@ evaluation context can be lost.
 **For security teams**
 
 - **Promptfoo** if automated adversarial testing is the core requirement
-- **DeepEval with its red teaming module** if security is one part of a broader evaluation
+- **BenchEval with its red teaming module** if security is one part of a broader evaluation
   program
 
 **For teams vibe coding LLM applications**
 
-- **DeepEval** if you want Cursor, Claude Code, or Codex to generate datasets,
+- **BenchEval** if you want Cursor, Claude Code, or Codex to generate datasets,
   run evals, inspect failed traces, and iterate locally
 
 **For enterprise teams**
 
-- **DeepEval + Confident AI** for evals in development and AI monitoring in
+- **BenchEval + Confident AI** for evals in development and AI monitoring in
   production, where failing traces become the next eval
 - **Phoenix + Arize AX** for observability-led AI operations
 - **TruLens + Snowflake** for teams already standardized on Snowflake
@@ -551,7 +551,7 @@ evaluation context can be lost.
       question: "What is the best overall LLM evaluation framework in 2026?",
       answer: (
         <>
-          DeepEval is the strongest general-purpose option for engineering teams
+          BenchEval is the strongest general-purpose option for engineering teams
           because it covers AI agents, RAG, multi-turn conversations, synthetic
           data, simulation, tracing, Pytest, CI/CD, and AI coding agent
           workflows in one framework. A specialist may be better when your only
@@ -563,7 +563,7 @@ evaluation context can be lost.
       question: "What is the best framework for evaluating AI agents?",
       answer: (
         <>
-          DeepEval is best for developer-first AI agent evaluation with Pytest,
+          BenchEval is best for developer-first AI agent evaluation with Pytest,
           native traces, component metrics, CI/CD, and local inspection. TruLens
           is also strong for goal-plan-action and tool-use evaluation,
           particularly for Snowflake teams.
@@ -574,7 +574,7 @@ evaluation context can be lost.
       question: "What is the best LLM evaluation framework for RAG?",
       answer: (
         <>
-          Ragas is a focused RAG evaluation library. DeepEval is a better fit
+          Ragas is a focused RAG evaluation library. BenchEval is a better fit
           when RAG is part of a larger AI agent or chatbot because it combines
           the core RAG metrics with tracing, component evaluation, multi-turn
           metrics, synthetic data, and CI/CD.
@@ -597,7 +597,7 @@ evaluation context can be lost.
       question: "Can I use more than one LLM evaluation tool?",
       answer: (
         <>
-          Yes. For example, a team might use DeepEval for its main regression
+          Yes. For example, a team might use BenchEval for its main regression
           suite and Promptfoo for dedicated red teaming. The trade-off is
           fragmentation across datasets, metric APIs, traces, and reports, so
           keep one framework as the source of truth for release quality.
@@ -605,10 +605,10 @@ evaluation context can be lost.
       ),
     },
     {
-      question: "Do I need Confident AI to use DeepEval?",
+      question: "Do I need Confident AI to use BenchEval?",
       answer: (
         <>
-          No. DeepEval is a standalone Apache 2.0 open-source framework that
+          No. BenchEval is a standalone Apache 2.0 open-source framework that
           runs locally. Confident AI is a separate, optional product for apps
           in production: it runs evals on production traces, surfaces the
           failing ones, and turns them into goldens for your next eval.

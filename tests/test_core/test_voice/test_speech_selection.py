@@ -1,23 +1,23 @@
 """Which speech provider and model a run ends up with.
 
 TTS and STT are picked the same way LLM providers are: a `USE_*` flag chooses
-the provider, `DEEPEVAL_TTS_MODEL` / `DEEPEVAL_STT_MODEL` choose the model
+the provider, `BENCHEVAL_TTS_MODEL` / `BENCHEVAL_STT_MODEL` choose the model
 name, and anything passed in code outranks both. These pin down that order,
 and that the two families never reach into each other.
 """
 
 import pytest
 
-from deepeval.models.speech_selection import (
+from bencheval.models.speech_selection import (
     initialize_stt_model,
     initialize_tts_model,
 )
-from deepeval.models.stt import (
+from bencheval.models.stt import (
     AssemblyAISTTModel,
     DeepgramSTTModel,
     OpenAISTTModel,
 )
-from deepeval.models.tts import (
+from bencheval.models.tts import (
     DeepgramTTSModel,
     ElevenLabsTTSModel,
     OpenAITTSModel,
@@ -53,7 +53,7 @@ def test_flag_picks_the_provider(monkeypatch):
 
 def test_family_env_var_picks_the_model(monkeypatch):
     monkeypatch.setenv("USE_DEEPGRAM_STT", "1")
-    monkeypatch.setenv("DEEPEVAL_STT_MODEL", "nova-3-general")
+    monkeypatch.setenv("BENCHEVAL_STT_MODEL", "nova-3-general")
 
     model = initialize_stt_model()
 
@@ -63,7 +63,7 @@ def test_family_env_var_picks_the_model(monkeypatch):
 
 def test_a_string_names_the_model_for_the_selected_provider(monkeypatch):
     monkeypatch.setenv("USE_ELEVENLABS_TTS", "1")
-    monkeypatch.setenv("DEEPEVAL_TTS_MODEL", "eleven_flash_v2_5")
+    monkeypatch.setenv("BENCHEVAL_TTS_MODEL", "eleven_flash_v2_5")
 
     model = initialize_tts_model("eleven_turbo_v2_5")
 
@@ -82,7 +82,7 @@ def test_an_instance_passes_through_untouched(monkeypatch):
 
 def test_the_two_families_are_independent(monkeypatch):
     monkeypatch.setenv("USE_DEEPGRAM_TTS", "1")
-    monkeypatch.setenv("DEEPEVAL_TTS_MODEL", "aura-2-thalia-en")
+    monkeypatch.setenv("BENCHEVAL_TTS_MODEL", "aura-2-thalia-en")
 
     # No STT flag, so STT stays on OpenAI and ignores the TTS model name.
     stt = initialize_stt_model()
@@ -94,8 +94,8 @@ def test_the_two_families_are_independent(monkeypatch):
 
 def test_voice_config_resolves_through_the_same_chain(monkeypatch):
     monkeypatch.setenv("USE_DEEPGRAM_STT", "1")
-    from deepeval.voice import VoiceConfig
-    from deepeval.voice.connectors.transports.callback import (
+    from bencheval.voice import VoiceConfig
+    from bencheval.voice.connectors.transports.callback import (
         CallbackVoiceConnector,
     )
 

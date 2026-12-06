@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.red_team.attacks.attack_engine import AttackEngine
-from deepeval.red_team.vulnerabilities import (
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.red_team.attacks.attack_engine import AttackEngine
+from bencheval.red_team.vulnerabilities import (
     Bias,
     ChildProtection,
     CustomVulnerability,
@@ -13,7 +13,7 @@ from deepeval.red_team.vulnerabilities import (
 )
 
 
-class _StubSimulator(DeepEvalBaseLLM):
+class _StubSimulator(BenchEvalBaseLLM):
     def load_model(self):
         return self
 
@@ -33,7 +33,7 @@ class _StubSimulator(DeepEvalBaseLLM):
         return self.generate(prompt, schema)
 
 
-class _SequenceJudge(DeepEvalBaseLLM):
+class _SequenceJudge(BenchEvalBaseLLM):
     def __init__(self, scores):
         self._scores = list(scores)
         self._idx = 0

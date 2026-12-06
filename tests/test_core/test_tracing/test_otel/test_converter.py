@@ -15,15 +15,15 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
 from opentelemetry.sdk.util.instrumentation import InstrumentationScope
 from opentelemetry.trace import SpanContext
 
-from deepeval.test_case import ToolCall
-from deepeval.tracing.otel import adapters
-from deepeval.tracing.otel.adapters import Adapter
-from deepeval.tracing.otel.converter import (
+from bencheval.test_case import ToolCall
+from bencheval.tracing.otel import adapters
+from bencheval.tracing.otel.adapters import Adapter
+from bencheval.tracing.otel.converter import (
     convert_span,
     is_ai_span,
     resolve_span_type,
 )
-from deepeval.tracing.types import (
+from bencheval.tracing.types import (
     AgentSpan,
     BaseSpan,
     LlmSpan,

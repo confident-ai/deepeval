@@ -6,7 +6,7 @@ All asynchronous tests using .ainvoke() and .astream()
 import os
 import pytest
 from langchain_core.messages import HumanMessage
-from deepeval.integrations.langchain import CallbackHandler
+from bencheval.integrations.langchain import CallbackHandler
 from tests.test_integrations.utils import (
     assert_trace_json,
     generate_trace_json,

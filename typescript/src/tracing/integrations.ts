@@ -1,5 +1,5 @@
 // Canonical integration and provider strings for tracing payloads. Port of
-// `deepeval/tracing/integrations.py`; the values are shared with Confident AI
+// `bencheval/tracing/integrations.py`; the values are shared with Confident AI
 // and with telemetry, so they must match Python exactly.
 
 export enum Integration {

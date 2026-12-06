@@ -2,17 +2,17 @@ import warnings
 
 import pytest
 
-from deepeval.dataset import (
+from bencheval.dataset import (
     BackgroundNoiseSettings,
     ConversationalGolden,
     InterruptionBehavior,
     Persona,
 )
-from deepeval.dataset.utils import (
+from bencheval.dataset.utils import (
     convert_convo_goldens_to_convo_test_cases,
     convert_convo_test_cases_to_convo_goldens,
 )
-from deepeval.test_case import Turn
+from bencheval.test_case import Turn
 
 
 class TestPersonaPrompt:

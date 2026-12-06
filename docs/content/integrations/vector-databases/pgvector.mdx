@@ -9,7 +9,7 @@ languages: [python]
 
 PGVector is an open-source PostgreSQL extension that enables **semantic search** and similarity-based retrieval directly within PostgreSQL, making it a scalable, SQL-native solution for LLM applications and RAG pipelines. Learn more about PGVector [here](https://github.com/pgvector/pgvector).
 
-When building your **PGVector** retriever, you'll have to define hyperparameters like `LIMIT` and the `embedding model` to encode your text chunks. DeepEval can help you optimize these parameters by evaluating how well your PGVector retriever does under different hyperparameter combinations:
+When building your **PGVector** retriever, you'll have to define hyperparameters like `LIMIT` and the `embedding model` to encode your text chunks. BenchEval can help you optimize these parameters by evaluating how well your PGVector retriever does under different hyperparameter combinations:
 
 :::info
 To get started, install PGVector and the PostgreSQL client using the following command:
@@ -116,7 +116,7 @@ retrieval_context = search(query)
 Next, we'll insert the `retrieval_context` retrieved from the vector database into our prompt template to generate an LLM response, referred to as `actual_output`. This step finalizes the required parameters needed to construct an `LLMTestCase`.
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 
 ...
 
@@ -144,15 +144,15 @@ test_case = LLMTestCase(
 
 ### Running Evaluations
 
-Before evaluating the `LLMTestCase`, we need to define `deepeval` metrics that measure the effectiveness of the PGVector retriever. Key retrieval metrics include **contextual recall**, **contextual precision**, and **contextual relevancy**, which assesses how well the retrieved `retrieval_context`.
+Before evaluating the `LLMTestCase`, we need to define `bencheval` metrics that measure the effectiveness of the PGVector retriever. Key retrieval metrics include **contextual recall**, **contextual precision**, and **contextual relevancy**, which assesses how well the retrieved `retrieval_context`.
 
 :::info
 You can learn more about these contextual metrics and why they're relevant to retriever evaluation in this [guide](/guides/guides-rag-evaluation).
 :::
 
 ```python
-from deepeval import evaluate
-from deepeval.metrics import (
+from bencheval import evaluate
+from bencheval.metrics import (
     ContextualRecallMetric,
     ContextualPrecisionMetric,
     ContextualRelevancyMetric,

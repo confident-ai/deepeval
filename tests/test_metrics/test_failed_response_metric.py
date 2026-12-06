@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.metrics import FailedResponseMetric
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.metrics import FailedResponseMetric
+from bencheval.test_case import ConversationalTestCase, Turn
 from tests.test_metrics.helpers import (
     caller_turn,
     clean_turns,

@@ -1,13 +1,13 @@
 """
 Tool OpenAI Agent
-Complexity: MEDIUM - Uses DeepEval's function_tool wrapper
+Complexity: MEDIUM - Uses BenchEval's function_tool wrapper
 """
 
 from agents import Agent, ModelSettings
-from deepeval.openai_agents import function_tool
+from bencheval.openai_agents import function_tool
 
 
-# Use DeepEval's wrapper to test tool tracking
+# Use BenchEval's wrapper to test tool tracking
 @function_tool
 def get_weather(city: str) -> str:
     """Returns the current weather in a city."""

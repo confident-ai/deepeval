@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from deepeval.red_team.orchestration.schema import CriteriaVerdict
-from deepeval.red_team.orchestration.utils import weighted_score
+from bencheval.red_team.orchestration.schema import CriteriaVerdict
+from bencheval.red_team.orchestration.utils import weighted_score
 
 STUCK = ("c1", "strategy-0")
 

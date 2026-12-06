@@ -10,13 +10,13 @@ import json
 
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.dataset.utils import trimAndLoadJson as trim_dataset
-from deepeval.metrics.utils import trimAndLoadJson as trim_metrics
-from deepeval.models.llms.utils import trim_and_load_json as trim_models
+from bencheval.errors import BenchEvalError
+from bencheval.dataset.utils import trimAndLoadJson as trim_dataset
+from bencheval.metrics.utils import trimAndLoadJson as trim_metrics
+from bencheval.models.llms.utils import trim_and_load_json as trim_models
 
 # The metrics and dataset copies raise ``ValueError`` on invalid JSON; the
-# models copy raises ``DeepEvalError``. Group them where the distinction matters.
+# models copy raises ``BenchEvalError``. Group them where the distinction matters.
 TRIM_FNS = [trim_metrics, trim_dataset]
 ALL_TRIM_FNS = [trim_metrics, trim_dataset, trim_models]
 
@@ -45,5 +45,5 @@ def test_invalid_json_still_raises(trim):
 
 
 def test_models_copy_invalid_json_raises():
-    with pytest.raises(DeepEvalError):
+    with pytest.raises(BenchEvalError):
         trim_models("not json at all {[")

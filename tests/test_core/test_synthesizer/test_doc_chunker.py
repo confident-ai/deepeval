@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.synthesizer.chunking.doc_chunker import DocumentChunker
+from bencheval.synthesizer.chunking.doc_chunker import DocumentChunker
 
 ##########################
 # Helpers / Test Doubles #
@@ -8,7 +8,7 @@ from deepeval.synthesizer.chunking.doc_chunker import DocumentChunker
 
 
 class StubEmbedder:
-    """A minimal stand-in for DeepEvalBaseEmbeddingModel used in tests.
+    """A minimal stand-in for BenchEvalBaseEmbeddingModel used in tests.
 
     This stub avoids calling a real embedding model by returning fixed length
     dummy vectors. It supports both synchronous and asynchronous methods so
@@ -161,7 +161,7 @@ def test_lazy_imports_langchain_required_on_loader(monkeypatch):
     """
     # simulate LangChain missing by stubbing the getter to raise
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._get_langchain",
+        "bencheval.synthesizer.chunking.doc_chunker._get_langchain",
         lambda: (_ for _ in ()).throw(ImportError("no langchain")),
     )
     dc = DocumentChunker(StubEmbedder())
@@ -185,7 +185,7 @@ def test_lazy_imports_chromadb_required_on_chunk(monkeypatch, tmp_path):
 
     # now simulate chromadb missing only for the chunking path
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker.get_chromadb",
+        "bencheval.synthesizer.chunking.doc_chunker.get_chromadb",
         lambda: (_ for _ in ()).throw(ImportError("no chroma")),
     )
     with pytest.raises(ImportError):
@@ -226,7 +226,7 @@ def test_chunk_doc_batches_and_metadata(monkeypatch, tmp_path):
 
     fake_client = FakeClient()
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         FakeChromaMod(fake_client),
         raising=True,
     )
@@ -255,7 +255,7 @@ async def test_a_chunk_doc_works(monkeypatch, tmp_path):
 
     fake_client = FakeClient()
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         FakeChromaMod(fake_client),
         raising=True,
     )
@@ -283,7 +283,7 @@ def test_chunk_doc_uses_existing_collection(monkeypatch, tmp_path):
     fake_client.collections["processed_chunks_1024_0"] = existing
 
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         FakeChromaMod(fake_client),
         raising=True,
     )
@@ -316,7 +316,7 @@ def test_persistent_path_and_collection_name(monkeypatch, tmp_path):
             return fake_client
 
     monkeypatch.setattr(
-        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        "bencheval.synthesizer.chunking.doc_chunker._chroma_mod",
         CapturingChroma(),
         raising=True,
     )

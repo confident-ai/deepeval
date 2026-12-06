@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import (
+from bencheval.metrics import (
     AbruptCutoffMetric,
     AudioClippingMetric,
     AudioDropoutMetric,
@@ -8,8 +8,8 @@ from deepeval.metrics import (
     DeadStreamMetric,
     HeldToneMetric,
 )
-from deepeval.models.base_model import DeepEvalBaseSTT
-from deepeval.test_case import Audio, ConversationalTestCase, Turn
+from bencheval.models.base_model import BenchEvalBaseSTT
+from bencheval.test_case import Audio, ConversationalTestCase, Turn
 from tests.test_metrics.helpers import (
     RATE,
     STAMPS_NOTE,
@@ -162,7 +162,7 @@ def test_a_dropout_is_described_in_milliseconds():
     assert event["description"] == "Audio dropped out for 180 ms"
 
 
-class StubSTT(DeepEvalBaseSTT):
+class StubSTT(BenchEvalBaseSTT):
     """Returns one scripted transcription per clip."""
 
     def __init__(self, heard):

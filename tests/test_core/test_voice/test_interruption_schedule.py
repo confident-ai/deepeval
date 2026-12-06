@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.dataset import InterruptionBehavior, Persona
-from deepeval.voice.interruption import InterruptionSchedule
+from bencheval.dataset import InterruptionBehavior, Persona
+from bencheval.voice.interruption import InterruptionSchedule
 
 
 def _picks(schedule: InterruptionSchedule, replies: int):

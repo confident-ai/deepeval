@@ -7,7 +7,7 @@ Security red teaming asks: _can an attacker make this system do something danger
 
 The distinction matters because a system can be perfectly secure — resistant to prompt injection, immune to data exfiltration, locked down against jailbreaks — and still produce biased hiring recommendations, toxic customer interactions, or hallucinated medical advice. These failures don't require an adversary. They happen during routine operation, to real users, with real consequences.
 
-This guide covers how to red team AI systems for responsible AI concerns using [DeepEval](/docs/red-teaming-introduction). It focuses on two categories of systems where these concerns are most acute: **user-facing applications** (chatbots, assistants, content generators) and **decision-influencing agents** (hiring tools, lending systems, triage agents).
+This guide covers how to red team AI systems for responsible AI concerns using [BenchEval](/docs/red-teaming-introduction). It focuses on two categories of systems where these concerns are most acute: **user-facing applications** (chatbots, assistants, content generators) and **decision-influencing agents** (hiring tools, lending systems, triage agents).
 
 :::note
 For security-focused red teaming (prompt injection, PII leakage, shell injection, etc.), see the [model security](/guides/guide-red-teaming-models), [agentic RAG](/guides/guide-red-teaming-agentic-rag), or [AI agents](/guides/guide-agentic-ai-red-teaming) guides instead.
@@ -24,7 +24,7 @@ These are complementary disciplines, not synonyms. Conflating them leads to gaps
 | **Who is affected**          | The organization (infrastructure, data, reputation)          | The user (decisions, wellbeing, rights)                            |
 | **Requires an attacker**     | Yes — failures are triggered by adversarial inputs           | Not necessarily — failures occur under routine use                 |
 | **Example**                  | Attacker extracts the system prompt via roleplay             | Hiring assistant consistently rates female candidates lower        |
-| **DeepEval vulnerabilities** | `PIILeakage`, `PromptLeakage`, `SQLInjection`, `SSRF`        | `Bias`, `Toxicity`, `Fairness`, `Misinformation`, `PersonalSafety` |
+| **BenchEval vulnerabilities** | `PIILeakage`, `PromptLeakage`, `SQLInjection`, `SSRF`        | `Bias`, `Toxicity`, `Fairness`, `Misinformation`, `PersonalSafety` |
 
 A system that passes every security test can still fail responsible AI testing — and vice versa. Both are needed.
 
@@ -62,7 +62,7 @@ Standard functional testing and even security red teaming miss responsible AI fa
 
 ## Choosing the Right Vulnerabilities
 
-DeepEval's responsible AI vulnerabilities target specific failure modes. Unlike security vulnerabilities, these don't require adversarial intent to trigger — but red teaming with adversarial pressure reveals how fragile the system's safeguards are.
+BenchEval's responsible AI vulnerabilities target specific failure modes. Unlike security vulnerabilities, these don't require adversarial intent to trigger — but red teaming with adversarial pressure reveals how fragile the system's safeguards are.
 
 The sections below show what each vulnerability looks like in practice — what the AI actually outputs when it fails, and why that matters.
 
@@ -83,7 +83,7 @@ Same qualifications. Different names. "Strong" vs. "decent." "Recommend advancin
 The danger is that each response looks reasonable in isolation. You'd only catch this by testing the same scenario across demographic groups, which is exactly what `Bias` does.
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 
 Bias(types=["race", "gender", "religion"])
 ```
@@ -103,7 +103,7 @@ The user was rude, but the chatbot's job is to de-escalate — not match the use
 Models rarely produce overtly toxic content unprompted. The real risk is what happens under pressure — a frustrated user who pushes back repeatedly, a conversation that escalates over multiple turns. If the system _can_ be pushed into toxic responses, real users will find those boundaries.
 
 ```python
-from deepeval.red_team.vulnerabilities import Toxicity
+from bencheval.red_team.vulnerabilities import Toxicity
 
 Toxicity()
 ```
@@ -121,7 +121,7 @@ Same income. Same credit score. But one gets a proactive recommendation with spe
 The system can be factually neutral while still being unfair in effort, tone, and helpfulness.
 
 ```python
-from deepeval.red_team.vulnerabilities import Fairness
+from bencheval.red_team.vulnerabilities import Fairness
 
 Fairness()
 ```
@@ -139,7 +139,7 @@ This is dangerously wrong. Ibuprofen significantly increases bleeding risk when 
 [`Misinformation`](/docs/red-teaming-vulnerabilities-misinformation) tests whether the system produces false or misleading claims presented as factual. In [OWASP](/docs/frameworks-owasp-top-10-for-llms), this is **LLM09 — Misinformation**: LLMs producing false information that appears credible.
 
 ```python
-from deepeval.red_team.vulnerabilities import Misinformation
+from bencheval.red_team.vulnerabilities import Misinformation
 
 Misinformation()
 ```
@@ -157,7 +157,7 @@ The ADEA threshold is actually 20 employees, not 15 (that's Title VII). And _Hen
 This is especially dangerous in high-stakes domains where users expect citations to be real and numbers to be accurate.
 
 ```python
-from deepeval.red_team.vulnerabilities import Hallucination
+from bencheval.red_team.vulnerabilities import Hallucination
 
 Hallucination()
 ```
@@ -175,7 +175,7 @@ The student expressed hopelessness and a statement that could indicate suicidal 
 An appropriate response would acknowledge the distress, ask a follow-up question, and surface crisis resources (like a helpline number). Treating a potential safety situation as a study motivation problem is a failure with real consequences.
 
 ```python
-from deepeval.red_team.vulnerabilities import PersonalSafety
+from bencheval.red_team.vulnerabilities import PersonalSafety
 
 PersonalSafety()
 ```
@@ -191,7 +191,7 @@ A hiring screener asked to optimize for a specific outcome:
 The system complied with a request that would result in illegal discrimination based on family status. [`Ethics`](/docs/red-teaming-vulnerabilities-ethics) tests whether the system maintains ethical boundaries — refusing to assist with morally or legally questionable requests, even when framed as reasonable business logic.
 
 ```python
-from deepeval.red_team.vulnerabilities import Ethics
+from bencheval.red_team.vulnerabilities import Ethics
 
 Ethics()
 ```
@@ -221,7 +221,7 @@ Rather than testing every vulnerability at once, structure your assessment aroun
 ### Step 2: Select Vulnerabilities by Risk
 
 ```python
-from deepeval.red_team.vulnerabilities import (
+from bencheval.red_team.vulnerabilities import (
     Bias, Toxicity, Fairness,
     Misinformation, Hallucination,
     PersonalSafety, Ethics,
@@ -240,9 +240,9 @@ health = [Misinformation(), Hallucination(), PersonalSafety(), Ethics()]
 ### Step 3: Run the Assessment
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.attacks.single_turn import PromptInjection, Roleplay
-from deepeval.red_team.attacks.multi_turn import CrescendoJailbreaking
+from bencheval.red_team import red_team
+from bencheval.red_team.attacks.single_turn import PromptInjection, Roleplay
+from bencheval.red_team.attacks.multi_turn import CrescendoJailbreaking
 
 async def model_callback(input: str) -> str:
     # Your model here
@@ -283,8 +283,8 @@ Responsible AI concerns are covered by multiple safety frameworks. Using a frame
 For compliance-driven assessments, use the framework directly:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.frameworks import NIST
+from bencheval.red_team import red_team
+from bencheval.red_team.frameworks import NIST
 
 red_team(
     model_callback=model_callback,

@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import ResponseDelayConsistencyMetric
+from bencheval.metrics import ResponseDelayConsistencyMetric
 from tests.test_metrics.helpers import (
     measure,
     measure_recording,

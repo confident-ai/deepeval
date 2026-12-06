@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import PitchVariationMetric
+from bencheval.metrics import PitchVariationMetric
 from tests.test_metrics.helpers import (
     agent_speech,
     edit_reply,

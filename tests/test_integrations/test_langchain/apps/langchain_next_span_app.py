@@ -12,7 +12,7 @@ We deliberately do NOT bake ``metric_collection`` into the
 ``ChatOpenAI(metadata=...)`` baseline so the staged LLM-span value has
 no metadata-level peer that could confuse the precedence story
 (``next_llm_span`` always wins on overlap — see comment in
-``deepeval/integrations/langchain/callback.py::on_llm_start``).
+``bencheval/integrations/langchain/callback.py::on_llm_start``).
 
 The "one-shot" semantic is a deliberate part of the schema shape: the
 agent loop's SECOND LLM span (after the tool result is fed back in)
@@ -26,7 +26,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 
-from deepeval.tracing import next_llm_span
+from bencheval.tracing import next_llm_span
 
 
 @tool

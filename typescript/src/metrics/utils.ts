@@ -3,7 +3,7 @@ import {
   AmazonBedrockModel,
   AnthropicModel,
   AzureOpenAIModel,
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   DeepSeekModel,
   GeminiModel,
   GrokModel,
@@ -21,7 +21,7 @@ import {
   ToolCall,
   ArenaTestCase,
 } from "@/test-case";
-import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
+import { BenchEvalError, MissingTestCaseParamsError } from "@/errors";
 import { extractJson } from "@/models/utils";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import {
@@ -31,7 +31,7 @@ import {
   usesSystemOne,
   type EvalModeName,
 } from "@/config/eval-mode";
-import { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
+import { BenchEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import { TypeSafeModel } from "@/models/system-one/typesafe-model";
 
 // Canonical helper lives in test-case (used by serialization boundaries too).
@@ -39,7 +39,7 @@ export { resolveRetrievalContext } from "@/test-case";
 
 const MODEL_BY_PROVIDER: Record<
   ProviderId,
-  (model?: string) => DeepEvalBaseLLM
+  (model?: string) => BenchEvalBaseLLM
 > = {
   openai: (model) => new OpenAIModel({ model }),
   gemini: (model) => new GeminiModel({ model }),
@@ -58,14 +58,14 @@ const MODEL_BY_PROVIDER: Record<
 /**
  * Resolve a metric's `model` option into a concrete model.
  *
- * TS counterpart of Python's `initialize_model`. Every DeepEval TS model returns
+ * TS counterpart of Python's `initialize_model`. Every BenchEval TS model returns
  * `{ output, cost }`, so they are all "native" (cost is always accrued).
  */
-export function initializeModel(model?: DeepEvalBaseLLM | string): {
-  model: DeepEvalBaseLLM;
+export function initializeModel(model?: BenchEvalBaseLLM | string): {
+  model: BenchEvalBaseLLM;
   usingNativeModel: boolean;
 } {
-  if (model instanceof DeepEvalBaseLLM) {
+  if (model instanceof BenchEvalBaseLLM) {
     return { model, usingNativeModel: true };
   }
 
@@ -85,32 +85,32 @@ export function initializeModel(model?: DeepEvalBaseLLM | string): {
  * fails here, at construction, rather than mid-evaluation.
  */
 export function initializeSystemOneModel(
-  model: DeepEvalBaseSystemOneModel | string | undefined,
+  model: BenchEvalBaseSystemOneModel | string | undefined,
   evalMode: EvalModeName,
-): DeepEvalBaseSystemOneModel | undefined {
+): BenchEvalBaseSystemOneModel | undefined {
   if (!usesSystemOne(evalMode)) return undefined;
-  if (model instanceof DeepEvalBaseSystemOneModel) return model;
+  if (model instanceof BenchEvalBaseSystemOneModel) return model;
   if (model !== undefined && typeof model !== "string") {
     throw new TypeError(
       "Unsupported type for systemOneModel. Expected undefined, a string, " +
-        "or a DeepEvalBaseSystemOneModel.",
+        "or a BenchEvalBaseSystemOneModel.",
     );
   }
   try {
     return new TypeSafeModel({ model });
   } catch (e) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `${EVAL_MODE_ENV_VAR}=${evalMode} routes metric decisions to TypeSafe ` +
         `AI Jev, but it is not usable: ${(e as Error).message} Configure it ` +
-        "with `npx deepeval set-typesafe --prompt-api-key` or switch back " +
-        `with \`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+        "with `npx bencheval set-typesafe --prompt-api-key` or switch back " +
+        `with \`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
     );
   }
 }
 
 export interface MetricModelOptions {
-  model?: DeepEvalBaseLLM | string;
-  systemOneModel?: DeepEvalBaseSystemOneModel | string;
+  model?: BenchEvalBaseLLM | string;
+  systemOneModel?: BenchEvalBaseSystemOneModel | string;
   evalMode?: EvalModeName;
   /**
    * `false` for a metric that never asks Jev (JSON Correctness): no System
@@ -163,11 +163,11 @@ export async function generateWithSchema<T>(
 ): Promise<T> {
   if (!metric.model) {
     if (metric.evalMode === EvalMode.SYSTEM_ONE) {
-      throw new DeepEvalError(
+      throw new BenchEvalError(
         `${metric.name} runs on System One under ${EVAL_MODE_ENV_VAR}=` +
           `${EvalMode.SYSTEM_ONE} and has no LLM for this step. Switch it ` +
           `back with \`evalMode: "${EvalMode.LLM}"\` or ` +
-          `\`npx deepeval set-eval-mode ${EvalMode.LLM}\`.`,
+          `\`npx bencheval set-eval-mode ${EvalMode.LLM}\`.`,
       );
     }
     throw new Error("This metric has no model configured.");
@@ -190,7 +190,7 @@ export async function generateWithSchema<T>(
     }
   }
 
-  throw new DeepEvalError(
+  throw new BenchEvalError(
     `The evaluation model '${metric.model.getModelName()}' did not return output matching the schema ` +
       `the '${metric.name}' metric asked for. A custom model's \`generate\` must honor its \`schema\` ` +
       `argument and return the parsed object as \`output\`.`,
@@ -202,7 +202,7 @@ export function checkAtLeastOneMetricHasThreshold(
   metrics: BaseMetricCore[],
 ): void {
   if (metrics.some((m) => m.threshold !== null && !m.flaky)) return;
-  throw new DeepEvalError(
+  throw new BenchEvalError(
     "You must provide at least one non-flaky metric with a 'threshold', " +
       "otherwise test cases can never pass or fail.",
   );
@@ -248,7 +248,7 @@ export function checkMultimodalSupport(metric: BaseMetricCore): void {
         `\`evalMode: "llm"\` or \`evalMode: "hybrid"\`.`
       : `The '${metric.name}' metric has no evaluation model and cannot evaluate multimodal test cases.`;
     metric.error = err;
-    throw new DeepEvalError(err);
+    throw new BenchEvalError(err);
   }
 
   // Listed in full, as Python does — any subset would be an arbitrary
@@ -262,7 +262,7 @@ export function checkMultimodalSupport(metric: BaseMetricCore): void {
     `The evaluation model '${model.getModelName()}' does not support multimodal evaluations, ` +
     `which the '${metric.name}' metric needs for this test case.${suggestion}`;
   metric.error = err;
-  throw new DeepEvalError(err);
+  throw new BenchEvalError(err);
 }
 
 function joinMissingParams(params: string[]): string {
@@ -285,7 +285,7 @@ export function checkSingleTurnParams(
   if (!(testCase instanceof LLMTestCase)) {
     const err = `Unable to evaluate test cases that are not of type 'LLMTestCase' using the '${metric.name}' metric.`;
     metric.error = err;
-    throw new DeepEvalError(err);
+    throw new BenchEvalError(err);
   }
 
   metric.multimodal = testCase.multimodal;
@@ -402,8 +402,8 @@ export function warnScoreDirectionFlipped(metricName: string): void {
   if (scoreDirectionWarned.has(metricName)) return;
   scoreDirectionWarned.add(metricName);
   console.warn(
-    `[deepeval] '${metricName}' now scores in the same direction as every other ` +
-      "deepeval metric: 1 is a pass, 0 is a failure, and 'threshold' is the " +
+    `[bencheval] '${metricName}' now scores in the same direction as every other ` +
+      "bencheval metric: 1 is a pass, 0 is a failure, and 'threshold' is the " +
       "MINIMUM passing score. It previously scored the proportion of " +
       "violations, where 'threshold' was a maximum. Review any 'threshold' you " +
       "pass and any code reading '.score' — a threshold of 0.2 that used to " +

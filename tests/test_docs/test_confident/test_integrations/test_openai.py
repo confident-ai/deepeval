@@ -1,7 +1,7 @@
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.openai import OpenAI
-from deepeval.tracing import observe
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.openai import OpenAI
+from bencheval.tracing import observe
 
 client = OpenAI()
 

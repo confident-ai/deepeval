@@ -1,9 +1,9 @@
-# Contributing to DeepEval 🥳
+# Contributing to BenchEval 🥳
 
-Thanks for thinking about contributing to DeepEval! We accept fixes, improvements, or even entire new features. Some reasons why you might want to contribute:
+Thanks for thinking about contributing to BenchEval! We accept fixes, improvements, or even entire new features. Some reasons why you might want to contribute:
 
 - there's a bug that you want fixed
-- there's a cool new feature you're thinking about that might be useful for DeepEval
+- there's a cool new feature you're thinking about that might be useful for BenchEval
 - there's a metric or benchmark that you want implemented
 - there's room for improvement in the docs
 
@@ -31,15 +31,15 @@ Other than that, there are no strict rules to follow, except for optionally runn
 
 Metrics contributed by the community go through a staged process:
 
-1. **Start in the community section.** New metrics land under `deepeval/metrics/community/` in the codebase and under the "Community" section of the metrics docs. Community metrics are **not** exported from `deepeval.metrics` — users import them explicitly:
+1. **Start in the community section.** New metrics land under `bencheval/metrics/community/` in the codebase and under the "Community" section of the metrics docs. Community metrics are **not** exported from `bencheval.metrics` — users import them explicitly:
 
 ```python
-from deepeval.metrics.community import YourNewMetric
+from bencheval.metrics.community import YourNewMetric
 ```
 
-2. **Promotion over time.** Metrics that prove useful — through adoption, feedback, and stability — will be promoted out of the community section and into `deepeval.metrics` proper, alongside the built-in metrics.
+2. **Promotion over time.** Metrics that prove useful — through adoption, feedback, and stability — will be promoted out of the community section and into `bencheval.metrics` proper, alongside the built-in metrics.
 
-When adding a community metric, mirror the structure of existing metrics (a folder containing the metric class, `schema.py`, and `template.py`), export it from `deepeval/metrics/community/__init__.py`, add a docs page under the community section, and include tests.
+When adding a community metric, mirror the structure of existing metrics (a folder containing the metric class, `schema.py`, and `template.py`), export it from `bencheval/metrics/community/__init__.py`, add a docs page under the community section, and include tests.
 
 Thank you and come ask any questions or discuss any new PRs you have in mind on our [Discord](https://discord.com/invite/a3K9c8GRGt)!
 

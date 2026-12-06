@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from deepeval.red_team.code_scanner import collect_changed_files, collect_files
+from bencheval.red_team.code_scanner import collect_changed_files, collect_files
 
 
 def _tree(tmp_path: Path) -> Path:

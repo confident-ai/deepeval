@@ -1,6 +1,6 @@
 # To run this example, you need to install the following dependencies:
 #
-# pip install datasets langchain langchain-text-splitters openai qdrant-client deepeval
+# pip install datasets langchain langchain-text-splitters openai qdrant-client bencheval
 #
 
 # Set connection credentials for OpenAI, Confident AI, and Qdrant below
@@ -17,7 +17,7 @@ from tqdm import tqdm
 from langchain.docstore.document import Document as LangchainDocument
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from openai import OpenAI
-import deepeval
+import bencheval
 
 # Get your key from https://platform.openai.com/api-keys
 OPENAI_API_KEY = "<OPENAI_API_KEY>"
@@ -29,7 +29,7 @@ CONFIDENT_AI_API_KEY = "<CONFIDENT_AI_API_KEY>"
 # More info: https://qdrant.tech/documentation/cloud/create-cluster/
 QDRANT_URL = "<QDRANT_URL>"
 QDRANT_API_KEY = "<QDRANT_API_KEY>"
-COLLECTION_NAME = "qdrant-deepeval"
+COLLECTION_NAME = "qdrant-bencheval"
 
 EVAL_SIZE = 10
 RETRIEVAL_SIZE = 3
@@ -126,7 +126,7 @@ def query_with_context(query, limit):
 qdrant_qna_dataset = load_dataset("atitaarora/qdrant_doc_qna", split="train")
 
 
-def create_deepeval_dataset(dataset, eval_size, retrieval_window_size):
+def create_bencheval_dataset(dataset, eval_size, retrieval_window_size):
     test_cases = []
     for i in range(eval_size):
         entry = dataset[i]
@@ -135,7 +135,7 @@ def create_deepeval_dataset(dataset, eval_size, retrieval_window_size):
         context, rag_response = query_with_context(
             question, retrieval_window_size
         )
-        test_case = deepeval.test_case.LLMTestCase(
+        test_case = bencheval.test_case.LLMTestCase(
             input=question,
             actual_output=rag_response,
             expected_output=answer,
@@ -145,19 +145,19 @@ def create_deepeval_dataset(dataset, eval_size, retrieval_window_size):
     return test_cases
 
 
-test_cases = create_deepeval_dataset(
+test_cases = create_bencheval_dataset(
     qdrant_qna_dataset, EVAL_SIZE, RETRIEVAL_SIZE
 )
 
-deepeval.login(CONFIDENT_AI_API_KEY)
+bencheval.login(CONFIDENT_AI_API_KEY)
 
-deepeval.evaluate(
+bencheval.evaluate(
     test_cases=test_cases,
     metrics=[
-        deepeval.metrics.AnswerRelevancyMetric(),
-        deepeval.metrics.FaithfulnessMetric(),
-        deepeval.metrics.ContextualPrecisionMetric(),
-        deepeval.metrics.ContextualRecallMetric(),
-        deepeval.metrics.ContextualRelevancyMetric(),
+        bencheval.metrics.AnswerRelevancyMetric(),
+        bencheval.metrics.FaithfulnessMetric(),
+        bencheval.metrics.ContextualPrecisionMetric(),
+        bencheval.metrics.ContextualRecallMetric(),
+        bencheval.metrics.ContextualRelevancyMetric(),
     ],
 )

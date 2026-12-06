@@ -1,13 +1,13 @@
 /**
- * Judge-model credentials for DeepEval's LLM metrics.
+ * Judge-model credentials for BenchEval's LLM metrics.
  *
- * DeepEval resolves a judge provider by first-match on its `USE_*` flags and
+ * BenchEval resolves a judge provider by first-match on its `USE_*` flags and
  * otherwise falls back to OpenAI, reading every secret from the process
  * environment or an autoloaded dotenv (`.env.local` wins among files). This
  * mirrors that resolution so the wizard can tell whether metrics can actually
  * run before an agent spends a turn finding out.
  *
- * The catalog covers every provider DeepEval's `initialize_model` can select.
+ * The catalog covers every provider BenchEval's `initialize_model` can select.
  * `settings` lists only what a provider has no default for, so a provider with
  * a built-in default model asks the user nothing beyond its key.
  */
@@ -30,7 +30,7 @@ export type JudgeProviderId =
 export interface JudgeSecret {
   envVar: string;
   label: string;
-  /** DeepEval can authenticate without it, e.g. an ambient AWS role. */
+  /** BenchEval can authenticate without it, e.g. an ambient AWS role. */
   optional?: boolean;
   /** Optional only while this variable is set, e.g. Gemini through Vertex AI. */
   optionalWhen?: string;
@@ -49,15 +49,15 @@ export interface JudgeProvider {
   label: string;
   hint: string;
   secrets: JudgeSecret[];
-  /** Non-secret values DeepEval requires because it has no default for them. */
+  /** Non-secret values BenchEval requires because it has no default for them. */
   settings: JudgeSetting[];
   /**
-   * Written verbatim so DeepEval selects this provider, and matched to detect
-   * it. `"true"` matches DeepEval's boolean parsing; anything else is exact.
-   * OpenAI needs no flag because it is DeepEval's fallback.
+   * Written verbatim so BenchEval selects this provider, and matched to detect
+   * it. `"true"` matches BenchEval's boolean parsing; anything else is exact.
+   * OpenAI needs no flag because it is BenchEval's fallback.
    */
   flags: Record<string, string>;
-  /** Position in DeepEval's `initialize_model` chain, which is first-match. */
+  /** Position in BenchEval's `initialize_model` chain, which is first-match. */
   precedence: number;
 }
 
@@ -71,7 +71,7 @@ export const judgeProviders: readonly JudgeProvider[] = [
   {
     id: "openai",
     label: "OpenAI",
-    hint: "DeepEval's default judge; needs nothing but the key",
+    hint: "BenchEval's default judge; needs nothing but the key",
     secrets: [apiKey("OPENAI_API_KEY", "OpenAI")],
     settings: [],
     flags: {},
@@ -80,7 +80,7 @@ export const judgeProviders: readonly JudgeProvider[] = [
   {
     id: "anthropic",
     label: "Anthropic",
-    hint: "Claude as the judge, on DeepEval's default model",
+    hint: "Claude as the judge, on BenchEval's default model",
     secrets: [apiKey("ANTHROPIC_API_KEY", "Anthropic")],
     settings: [],
     flags: { USE_ANTHROPIC_MODEL: "true" },
@@ -89,7 +89,7 @@ export const judgeProviders: readonly JudgeProvider[] = [
   {
     id: "gemini",
     label: "Google Gemini",
-    hint: "Gemini as the judge, on DeepEval's default model",
+    hint: "Gemini as the judge, on BenchEval's default model",
     secrets: [
       {
         ...apiKey("GOOGLE_API_KEY", "Google"),
@@ -156,7 +156,7 @@ export const judgeProviders: readonly JudgeProvider[] = [
   {
     id: "openrouter",
     label: "OpenRouter",
-    hint: "Any OpenRouter model, on DeepEval's default model",
+    hint: "Any OpenRouter model, on BenchEval's default model",
     secrets: [apiKey("OPENROUTER_API_KEY", "OpenRouter")],
     settings: [],
     flags: { USE_OPENROUTER_MODEL: "true" },
@@ -271,7 +271,7 @@ export const judgeProviders: readonly JudgeProvider[] = [
       {
         envVar: "LOCAL_MODEL_API_KEY",
         label: "API key your server expects (any value if it needs none)",
-        // DeepEval reads this exact value as its Ollama marker.
+        // BenchEval reads this exact value as its Ollama marker.
         reservedValues: ["ollama"],
       },
     ],
@@ -328,7 +328,7 @@ export const judgeMissing = (
 ];
 
 /**
- * Providers holding a key in this environment. DeepEval ignores a key whose
+ * Providers holding a key in this environment. BenchEval ignores a key whose
  * `USE_*` flag is unset, so these are offered first: setting the flag costs
  * the user nothing, while pasting a key they already have is busywork.
  */
@@ -340,7 +340,7 @@ export const providersWithKey = (env: EnvValues): JudgeProvider[] =>
     }),
   );
 
-/** Which judge DeepEval would pick, and what it is still missing. */
+/** Which judge BenchEval would pick, and what it is still missing. */
 export const detectJudge = (env: EnvValues): JudgeStatus | undefined => {
   const flagged = judgeProviders
     .filter((provider) => Object.keys(provider.flags).length > 0)

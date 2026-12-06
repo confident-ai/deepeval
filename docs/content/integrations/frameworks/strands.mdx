@@ -9,13 +9,13 @@ languages: [python]
 
 The [Strands Agents SDK](https://strandsagents.com/) is a Python framework for building agents with tools, streaming, and multi-agent patterns.
 
-The `deepeval` integration auto-instruments Strands apps through OpenTelemetry. Every agent invocation, model call, and tool call becomes a span you can inspect, without wiring trace structure by hand.
+The `bencheval` integration auto-instruments Strands apps through OpenTelemetry. Every agent invocation, model call, and tool call becomes a span you can inspect, without wiring trace structure by hand.
 
 <AgentTraceTerminal
-  title="strands_agent · deepeval"
+  title="strands_agent · bencheval"
   ariaLabel="Example Strands agent trace with per-step metric scores"
   lines={[
-    { kind: "cmd", name: "deepeval test run test_strands_agent.py" },
+    { kind: "cmd", name: "bencheval test run test_strands_agent.py" },
     { kind: "blank" },
     { kind: "root", prefix: "●", name: "test_strands_agent" },
     { kind: "blank", prefix: "│" },
@@ -61,11 +61,11 @@ The `deepeval` integration auto-instruments Strands apps through OpenTelemetry. 
   ]}
 />
 
-`deepeval`'s Strands integration enables you to:
+`bencheval`'s Strands integration enables you to:
 
 - **Auto-instrument every Strands `Agent` invocation** — each agent call produces a trace, and each agent, LLM, and tool call becomes a component span.
 - **Evaluate the complete ordered [agent trajectory](/docs/evaluation-trajectory-based-llm-evals)** across its agent, LLM, and tool spans.
-- **Evaluate traces or model / agent components** with any `deepeval` metric.
+- **Evaluate traces or model / agent components** with any `bencheval` metric.
 - **Run evals from scripts or CI/CD** — same metrics, different surfaces.
 - **Customize trace and span data at runtime** from tool bodies, wrappers, or staged span config.
 
@@ -82,10 +82,10 @@ If you deploy the same Strands agent on [Amazon Bedrock AgentCore](https://aws.a
 ### Installation
 
 ```bash
-pip install -U deepeval strands-agents
+pip install -U bencheval strands-agents
 ```
 
-Under the hood the integration registers an OpenTelemetry span processor that translates Strands spans into `deepeval` traces.
+Under the hood the integration registers an OpenTelemetry span processor that translates Strands spans into `bencheval` traces.
 
 </Step>
 
@@ -93,7 +93,7 @@ Under the hood the integration registers an OpenTelemetry span processor that tr
 
 ### Instrument and evaluate
 
-Call `instrument_strands(...)` before creating or invoking your Strands agent. From that point on, Strands spans are available to `deepeval`.
+Call `instrument_strands(...)` before creating or invoking your Strands agent. From that point on, Strands spans are available to `bencheval`.
 
 ```python title="strands_agent.py" showLineNumbers
 import os
@@ -101,9 +101,9 @@ import os
 from strands import Agent
 from strands.models.openai import OpenAIModel
 
-from deepeval.integrations.strands import instrument_strands
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric
+from bencheval.integrations.strands import instrument_strands
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
 
 instrument_strands()
 
@@ -121,7 +121,7 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
     agent(golden.input)  # Produces trace for evaluation
 ```
 
-Done ✅. You've run your first eval with full traceability into Strands via `deepeval`.
+Done ✅. You've run your first eval with full traceability into Strands via `bencheval`.
 
 </Step>
 
@@ -151,7 +151,7 @@ There are two surfaces for running evals against a Strands agent. Pick by where 
 
 ### In CI/CD (pytest)
 
-Use the `deepeval` pytest integration. Each parametrized test invocation becomes one agent run; failing metrics fail the test, which fails the build.
+Use the `bencheval` pytest integration. Each parametrized test invocation becomes one agent run; failing metrics fail the test, which fails the build.
 
 ```python title="test_strands_agent.py" showLineNumbers
 import os
@@ -161,10 +161,10 @@ import pytest
 from strands import Agent
 from strands.models.openai import OpenAIModel
 
-from deepeval import assert_test
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.integrations.strands import instrument_strands
-from deepeval.metrics import TaskCompletionMetric
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.integrations.strands import instrument_strands
+from bencheval.metrics import TaskCompletionMetric
 
 instrument_strands()
 
@@ -188,7 +188,7 @@ def test_strands_agent(golden: Golden):
 Run it with:
 
 ```bash
-deepeval test run test_strands_agent.py
+bencheval test run test_strands_agent.py
 ```
 
 ### In a script
@@ -210,9 +210,9 @@ for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
 Trajectory evaluation scores the complete ordered trace: every agent decision, LLM call, and tool interaction in sequence across the applicable spans. This is distinct from output-only evaluation, which scores only the final response, and individual component evaluation, which scores one span at a time.
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.integrations.strands import instrument_strands
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
+from bencheval.integrations.strands import instrument_strands
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric, StepEfficiencyMetric, PlanAdherenceMetric
 ...
 
 instrument_strands()
@@ -236,8 +236,8 @@ The `metrics=[...]` you passed to `evals_iterator` evaluates the **trace**. To e
 ### Agent spans
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.tracing import next_agent_span
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
 ...
 
 def run_strands(prompt: str):
@@ -248,8 +248,8 @@ def run_strands(prompt: str):
 ### LLM calls
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing import next_llm_span
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing import next_llm_span
 ...
 
 def run_strands(prompt: str):
@@ -263,14 +263,14 @@ For deterministic tool calls, prefer `update_current_span(...)` to add metadata,
 
 Trace-level fields you pass to `instrument_strands(...)` are defaults. For anything dynamic, the right API depends on where your code runs.
 
-Strands creates most of the trace structure for you, which means the agent, LLM, and tool spans are mostly hidden behind the app invocation. Calls like `update_current_trace(...)` and `update_current_span(...)` only work while there is an active `deepeval` trace/span in context. In practice, tool bodies are the clearest mutation point, because Strands has already opened the trace and tool span before your function runs.
+Strands creates most of the trace structure for you, which means the agent, LLM, and tool spans are mostly hidden behind the app invocation. Calls like `update_current_trace(...)` and `update_current_span(...)` only work while there is an active `bencheval` trace/span in context. In practice, tool bodies are the clearest mutation point, because Strands has already opened the trace and tool span before your function runs.
 
 If you need to customize from outside a tool, use `instrument_strands(...)` for static defaults, `next_*_span(...)` to stage config for the next Strands-created span, or `@observe` / `with trace(...)` when you own the outer operation.
 
 ### Trace-level fields from inside a tool
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.tracing import update_current_trace
+from bencheval.tracing import update_current_trace
 ...
 
 def lookup_order(order_id: str) -> dict:
@@ -282,7 +282,7 @@ def lookup_order(order_id: str) -> dict:
 ### Span-level fields from inside a tool
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.tracing import update_current_span
+from bencheval.tracing import update_current_span
 ...
 
 def lookup_order(order_id: str) -> dict:
@@ -300,8 +300,8 @@ The primitives above — `instrument_strands(...)`, `@observe`, `with trace(...)
 `next_*_span(metrics=[...])` stages a metric for the next matching Strands component span. Use this when you want to evaluate a subagent or model step instead of the full trace. Pick the helper that matches the span you want to score: `next_agent_span(...)` or `next_llm_span(...)`.
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.metrics import TaskCompletionMetric
-from deepeval.tracing import next_agent_span
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import next_agent_span
 ...
 
 def run_agent(prompt: str):
@@ -320,7 +320,7 @@ This is how you'd run it:
 
 ```python title="test_strands_agent.py" showLineNumbers
 import pytest
-from deepeval import assert_test
+from bencheval import assert_test
 ...
 
 @pytest.mark.parametrize("golden", dataset.goldens)
@@ -332,7 +332,7 @@ def test_agent_span(golden: Golden):
 Then finally:
 
 ```bash
-deepeval test run test_strands_agent.py
+bencheval test run test_strands_agent.py
 ```
 
 </Tab>
@@ -353,7 +353,7 @@ for golden in dataset.evals_iterator():
 When the agent is part of a larger operation, decorate the outer function with `@observe`. Strands spans nest under your observed span automatically.
 
 ```python title="strands_agent.py" showLineNumbers
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 ...
 
 @observe(name="respond_to_user")
@@ -413,7 +413,7 @@ For runtime helpers (`update_current_trace`, `update_current_span`, `next_agent_
           Yes. Call <code>instrument_strands()</code> before your test, invoke
           the agent inside a parametrized <code>pytest</code> case, and gate the
           build with <code>assert_test(...)</code> plus{" "}
-          <code>deepeval test run</code>.
+          <code>bencheval test run</code>.
         </>
       ),
     },

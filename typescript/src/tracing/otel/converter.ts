@@ -1,4 +1,4 @@
-/** Convert confident-trace's OTel spans into deepeval spans. */
+/** Convert confident-trace's OTel spans into bencheval spans. */
 
 import type { Attributes, HrTime } from "@opentelemetry/api";
 import { SpanStatusCode } from "@opentelemetry/api";

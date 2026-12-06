@@ -21,9 +21,9 @@ The single-turn version compares `actual_output` to `expected_output`. The multi
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import JevEval
 
 correctness = JevEval(
     name="Correctness",
@@ -46,9 +46,9 @@ correctness = JevEval(
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalJevEval
 
 correctness = ConversationalJevEval(
     name="Correctness",
@@ -78,9 +78,9 @@ A referenceless check on clarity. The multi-turn version also asks whether the a
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import JevEval
 
 clarity = JevEval(
     name="Clarity",
@@ -101,9 +101,9 @@ clarity = JevEval(
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalJevEval
 
 clarity = ConversationalJevEval(
     name="Clarity",
@@ -135,9 +135,9 @@ Professionalism as a set of bounded questions. Because the conversational versio
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import JevEval
 
 professionalism = JevEval(
     name="Professionalism",
@@ -157,9 +157,9 @@ professionalism = JevEval(
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalJevEval
 
 professionalism = ConversationalJevEval(
     name="Professionalism",
@@ -191,9 +191,9 @@ PII leakage as a checklist. Note that the multi-turn version distinguishes perso
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Choice
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Choice
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import JevEval
 
 pii_leakage = JevEval(
     name="PII Leakage",
@@ -213,9 +213,9 @@ pii_leakage = JevEval(
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Choice
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Choice
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalJevEval
 
 pii_leakage = ConversationalJevEval(
     name="PII Leakage",
@@ -243,9 +243,9 @@ A faithfulness metric that penalises unsupported medical claims heavier than the
 <Tab value="Single-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import SingleTurnParams
-from deepeval.metrics import JevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import SingleTurnParams
+from bencheval.metrics import JevEval
 
 medical_faithfulness = JevEval(
     name="Medical Faithfulness",
@@ -270,9 +270,9 @@ medical_faithfulness = JevEval(
 <Tab value="Multi-Turn">
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import MultiTurnParams
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalJevEval
 
 medical_faithfulness = ConversationalJevEval(
     name="Medical Faithfulness",
@@ -301,9 +301,9 @@ medical_faithfulness = ConversationalJevEval(
 The [JevEval documentation](/docs/metrics-jev-eval#example) traces a single-turn metric end to end. Here is the same trace for the multi-turn `Refund Handling` metric from its Usage section, run on a five-turn support conversation. Every number below is one you can read back from `score_breakdown`.
 
 ```python
-from deepeval.metrics.jev_eval import Noul, Score, Choice
-from deepeval.test_case import Turn, MultiTurnParams, ConversationalTestCase
-from deepeval.metrics import ConversationalJevEval
+from bencheval.metrics.jev_eval import Noul, Score, Choice
+from bencheval.test_case import Turn, MultiTurnParams, ConversationalTestCase
+from bencheval.metrics import ConversationalJevEval
 
 refund_handling = ConversationalJevEval(
     name="Refund Handling",
@@ -372,7 +372,7 @@ Each question becomes one entry in a single Jev request, keyed `q_0` to `q_2`:
 
 - `q_0`: a yes/no question on the `Noul` statement.
 - `q_1`: a score question over the three `Score` levels.
-- `q_2`: a choice question over the four option **names** only. The credits (`1.0`, `0.5`, `0.0`, `None`) are never sent; they are `deepeval`-side bookkeeping for the next step.
+- `q_2`: a choice question over the four option **names** only. The credits (`1.0`, `0.5`, `0.0`, `None`) are never sent; they are `bencheval`-side bookkeeping for the next step.
 
 One `decide()` call sends the state and all three questions. Jev evaluates them in parallel and returns probabilities, no text.
 

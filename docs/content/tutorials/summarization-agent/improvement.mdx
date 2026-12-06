@@ -7,7 +7,7 @@ languages: [python]
 
 import { ASSETS } from "@site/src/assets";
 
-In this section, we'll explore multiple strategies to improve your summarization agent using `deepeval`. We'll create a full evaluation suite that allows us to iterate on our summarization agent to find the best hyperparameters that help improve it.
+In this section, we'll explore multiple strategies to improve your summarization agent using `bencheval`. We'll create a full evaluation suite that allows us to iterate on our summarization agent to find the best hyperparameters that help improve it.
 
 Like most LLM applications, our summarizer includes tunable hyperparameters that can significantly influence the performance of our application. In our case, the key hyperparameters for the `MeetingSummarizer` that can improve our agent are:
 
@@ -23,7 +23,7 @@ In the previous section, we've seen [how to create datasets](/tutorials/summariz
 Here's how we can pull datasets from the cloud:
 
 ```python
-from deepeval.dataset import EvaluationDataset
+from bencheval.dataset import EvaluationDataset
 
 dataset = EvaluationDataset()
 dataset.pull(alias="MeetingSummarizer Dataset")
@@ -32,7 +32,7 @@ dataset.pull(alias="MeetingSummarizer Dataset")
 The dataset pulled contains goldens, which can be used to create test cases during run time and run evals. Here's how to create test cases using datasets:
 
 ```python
-from deepeval.test_case import LLMTestCase
+from bencheval.test_case import LLMTestCase
 from meeting_summarizer import MeetingSummarizer # import your summarizer here
 
 summarizer = MeetingSummarizer() # Initialize with your best config
@@ -137,10 +137,10 @@ These are more elaborate and clear system prompts that are updated by taking the
 We can pull a dataset and use that dataset to iterate over our hyperparameters to initialize our summarization agent with different configurations to produce different test cases. Here's how we can do that:
 
 ```python
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-from deepeval.dataset import EvaluationDataset
-from deepeval.metrics import GEval
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.dataset import EvaluationDataset
+from bencheval.metrics import GEval
+from bencheval import evaluate
 from meeting_summarizer import MeetingSummarizer  # import your summarizer here
 
 dataset = EvaluationDataset()
@@ -191,7 +191,7 @@ for model in models:
 :::tip
 Logging hyperparameters in `evaluate()` saves them with each test run, so you can trace score changes back to specific hyperparameter adjustments. Switch to the SQLite [local backend](/docs/evaluation-local-backend-storage) if you want to query scores by model across runs, and see the [evaluation introduction](/docs/evaluation-introduction) for more on `evaluate()`.
 
-If you're logged in to [Confident AI](https://deepeval.com/tutorials/tutorial-setup), each test run also shows the hyperparameters it was run with:
+If you're logged in to [Confident AI](https://bencheval.com/tutorials/tutorial-setup), each test run also shows the hyperparameters it was run with:
 
 <div
   style={{
@@ -212,7 +212,7 @@ If you're logged in to [Confident AI](https://deepeval.com/tutorials/tutorial-se
 To log in, run the following command:
 
 ```bash
-deepeval login
+bencheval login
 ```
 
 :::
@@ -234,12 +234,12 @@ From these results, we can see that `gpt-4o` and `gpt-4-turbo` perform well but 
 
 This raises an issue of which model to choose among the both as they each excel at their own tasks.
 
-In this situation, you can either use more test cases to run evaluations to get more data or use `deepeval`'s latest `ArenaGEval` to test which model is better among them by evaluating arena test cases. You can learn more about it [here](docs/metrics-arena-g-eval).
+In this situation, you can either use more test cases to run evaluations to get more data or use `bencheval`'s latest `ArenaGEval` to test which model is better among them by evaluating arena test cases. You can learn more about it [here](docs/metrics-arena-g-eval).
 
 **OR** alternatively, you can update your `MeetingSummarizer` to to use two different models for different tasks. Here's how you can do that:
 
 ```python {6-7,9-10,14,17,25,28,36,39}
-from deepeval.tracing import observe
+from bencheval.tracing import observe
 class MeetingSummarizer:
       ...
     @observe()

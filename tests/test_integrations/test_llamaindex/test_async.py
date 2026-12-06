@@ -5,8 +5,8 @@ All asynchronous tests using .aquery(), .achat(), or .astream_chat()
 
 import os
 import pytest
-from deepeval.tracing import trace
-from deepeval.prompt import Prompt
+from bencheval.tracing import trace
+from bencheval.prompt import Prompt
 
 from tests.test_integrations.utils import (
     assert_trace_json,
@@ -14,11 +14,11 @@ from tests.test_integrations.utils import (
     is_generate_mode,
 )
 
-from deepeval.tracing.trace_context import AgentSpanContext, LlmSpanContext
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.trace_test_manager import trace_testing_manager
-from deepeval.tracing.context import current_trace_context, current_span_context
+from bencheval.tracing.trace_context import AgentSpanContext, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.context import current_trace_context, current_span_context
 from tests.test_integrations.test_llamaindex.apps.eval_app import (
     get_evals_agent,
 )
@@ -172,12 +172,12 @@ class TestAsyncRouterApp:
 
 
 # =============================================================================
-# DEEPEVAL FEATURES TESTS (ASYNC)
+# BENCHEVAL FEATURES TESTS (ASYNC)
 # =============================================================================
 
 
-class TestDeepEvalFeaturesAsync:
-    """Tests for DeepEval specific features based on official docs."""
+class TestBenchEvalFeaturesAsync:
+    """Tests for BenchEval specific features based on official docs."""
 
     @pytest.fixture(autouse=True)
     def reset_instrumentation(self):

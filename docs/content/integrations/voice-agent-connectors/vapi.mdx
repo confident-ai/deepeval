@@ -4,13 +4,13 @@ sidebar_label: Vapi
 languages: [python]
 ---
 
-In `deepeval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against an assistant hosted on Vapi. The connector creates a call on Vapi's WebSocket transport, plays the simulated user's audio into it, and captures the spoken reply along with how long it took to start.
+In `bencheval`, you can run a [voice simulation](/docs/conversation-simulator-voice-mode) against an assistant hosted on Vapi. The connector creates a call on Vapi's WebSocket transport, plays the simulated user's audio into it, and captures the spoken reply along with how long it took to start.
 
 No phone number is involved. Vapi rejects phone parameters on this transport, so the simulator is the only caller and nothing routes through telephony. The connector speaks Vapi's API directly, so no Vapi SDK is required.
 
 ### Setting Up Your API Key
 
-Your key mints the call that the WebSocket carries, so it's required. DeepEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+Your key mints the call that the WebSocket carries, so it's required. BenchEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
 
 **Recommended (local dev):**
 
@@ -38,7 +38,7 @@ If you're working in a notebook environment (Jupyter or Colab), set your `VAPI_A
 Pass a `VapiConnector` to `VoiceConfig`, naming the assistant to call:
 
 ```python
-from deepeval.voice import VapiConnector, VoiceConfig
+from bencheval.voice import VapiConnector, VoiceConfig
 
 connector = VapiConnector(assistant_id="your-assistant-id")
 voice_config = VoiceConfig(
@@ -56,7 +56,7 @@ There are **ONE** mandatory and **THREE** optional parameters when creating a `V
 - [Optional] `turn_detection`: A string preset — `"eager"`, `"balanced"`, or `"patient"` — controlling how long a pause has to last before your assistant is considered finished speaking. Defaulted to `"balanced"`.
 
 :::tip
-Vapi sends a `speech-update` message when your assistant stops speaking, and `deepeval` reads it off the wire, so end-of-turn is known rather than inferred from silence. `turn_detection` only sets the ceiling that stops an assistant which never stops talking from hanging the run.
+Vapi sends a `speech-update` message when your assistant stops speaking, and `bencheval` reads it off the wire, so end-of-turn is known rather than inferred from silence. `turn_detection` only sets the ceiling that stops an assistant which never stops talking from hanging the run.
 :::
 
 ### Personalizing a Call
@@ -74,7 +74,7 @@ connector = VapiConnector(
 ```
 
 :::note
-`deepeval` reads two of Vapi's [client messages](https://docs.vapi.ai/api-reference/webhooks/client-message): `speech-update` to know when a turn ended, and `transcript` for what your assistant said. Both are on by default. If you narrow `clientMessages` in your overrides, the connector adds those two back, since losing them would silently cost end-of-turn detection and make every turn pay for transcription.
+`bencheval` reads two of Vapi's [client messages](https://docs.vapi.ai/api-reference/webhooks/client-message): `speech-update` to know when a turn ended, and `transcript` for what your assistant said. Both are on by default. If you narrow `clientMessages` in your overrides, the connector adds those two back, since losing them would silently cost end-of-turn detection and make every turn pay for transcription.
 :::
 
 ### Transcripts

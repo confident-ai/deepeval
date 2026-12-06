@@ -10,12 +10,12 @@ The Multi-Turn MCP Use metric is a conversational metric that uses LLM-as-a-judg
 
 ## Required Arguments
 
-To use the `MultiTurnMCPUseMetric`, you'll have to provide the following arguments when creating a [`ConversationalTestCase`](https://www.deepeval.com/docs/evaluation-multiturn-test-cases):
+To use the `MultiTurnMCPUseMetric`, you'll have to provide the following arguments when creating a [`ConversationalTestCase`](https://www.bencheval.com/docs/evaluation-multiturn-test-cases):
 
 - `turns`
 - <Term py="mcp_servers" ts="mcpServers"/>
 
-You will also need to provide <Term py="mcp_tools_called" ts="mcpToolsCalled"/>, <Term py="mcp_resources_called" ts="mcpResourcesCalled"/> and <Term py="mcp_prompts_called" ts="mcpPromptsCalled"/> inside the turns whenever there is an MCP interaction in your agent's workflow. You can learn more about [creating MCP test cases here](https://www.deepeval.com/docs/evaluation-mcp).
+You will also need to provide <Term py="mcp_tools_called" ts="mcpToolsCalled"/>, <Term py="mcp_resources_called" ts="mcpResourcesCalled"/> and <Term py="mcp_prompts_called" ts="mcpPromptsCalled"/> inside the turns whenever there is an MCP interaction in your agent's workflow. You can learn more about [creating MCP test cases here](https://www.bencheval.com/docs/evaluation-mcp).
 
 You can learn more about how it is calculated [here](#how-is-it-calculated).
 
@@ -30,9 +30,9 @@ The `MultiTurnMCPUseMetric()` can be used for [end-to-end](/docs/evaluation-end-
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase, MCPServer
-from deepeval.metrics import MultiTurnMCPUseMetric
-from deepeval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase, MCPServer
+from bencheval.metrics import MultiTurnMCPUseMetric
+from bencheval import evaluate
 
 convo_test_case = ConversationalTestCase(
     turns=[Turn(role="...", content="..."), Turn(role="...", content="...")],
@@ -52,9 +52,9 @@ evaluate(test_cases=[convo_test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase, MCPServer } from "deepeval/test-case";
-import { MultiTurnMCPUseMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { Turn, ConversationalTestCase, MCPServer } from "bencheval/test-case";
+import { MultiTurnMCPUseMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const convoTestCase = new ConversationalTestCase({
   turns: [new Turn({ role: "user", content: "..." }), new Turn({ role: "assistant", content: "..." })],
@@ -90,7 +90,7 @@ There are **SIX** optional parameters when creating a `MultiTurnMCPUseMetric`:
 </Switch>
 
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
@@ -98,7 +98,7 @@ There are **SIX** optional parameters when creating a `MultiTurnMCPUseMetric`:
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
 - [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
 
 ### As a standalone
@@ -182,7 +182,7 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
       answer: (
         <>
           <code>turns</code> and <Term py="mcp_servers" ts="mcpServers"/> go on the{" "}
-          <a href="https://www.deepeval.com/docs/evaluation-multiturn-test-cases">
+          <a href="https://www.bencheval.com/docs/evaluation-multiturn-test-cases">
             ConversationalTestCase
           </a>
           , but <Term py="mcp_tools_called" ts="mcpToolsCalled"/>,{" "}

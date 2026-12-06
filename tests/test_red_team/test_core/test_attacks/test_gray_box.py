@@ -1,5 +1,5 @@
 import pytest
-from deepeval.red_team.attacks.single_turn import GrayBox
+from bencheval.red_team.attacks.single_turn import GrayBox
 
 
 class TestGrayBox:

@@ -58,7 +58,7 @@ const RETRYABLE_ERROR_CODES = [
   "CERT_HAS_EXPIRED",
 ];
 
-const logger = getLogger("deepeval.confident.api");
+const logger = getLogger("bencheval.confident.api");
 
 let insecureAgent: https.Agent | undefined;
 let warnedAboutSsl = false;

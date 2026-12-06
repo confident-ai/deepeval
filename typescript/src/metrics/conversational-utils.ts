@@ -1,5 +1,5 @@
 import { ConversationalTestCase, MultiTurnParams, Turn } from "@/test-case";
-import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
+import { BenchEvalError, MissingTestCaseParamsError } from "@/errors";
 import { BaseConversationalMetric } from "@/metrics/base-conversational-metric";
 import { checkMultimodalSupport } from "@/metrics/utils";
 
@@ -17,7 +17,7 @@ export function checkConversationalTestCaseParams(
   if (!(testCase instanceof ConversationalTestCase)) {
     const err = `Unable to evaluate test cases that are not of type 'ConversationalTestCase' using the conversational '${metric.name}' metric.`;
     metric.error = err;
-    throw new DeepEvalError(err);
+    throw new BenchEvalError(err);
   }
 
   metric.multimodal = testCase.multimodal;

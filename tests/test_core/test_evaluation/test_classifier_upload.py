@@ -4,14 +4,14 @@ run even when no metric ran."""
 
 import pytest
 
-from deepeval import evaluate
-from deepeval.classifiers.base_classifier import BaseClassifier, Label
-from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
-from deepeval.test_run import global_test_run_manager
-from deepeval.test_run.api import Classification
-from deepeval.test_run.test_run import (
+from bencheval import evaluate
+from bencheval.classifiers.base_classifier import BaseClassifier, Label
+from bencheval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from bencheval.test_run import global_test_run_manager
+from bencheval.test_run.api import Classification
+from bencheval.test_run.test_run import (
     TestRun,
     TestRunManager,
     TestRunResultDisplay,

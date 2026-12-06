@@ -5,14 +5,14 @@ sidebar_label: Azure OpenAI
 languages: [python, typescript]
 ---
 
-`deepeval` allows you to directly integrate Azure OpenAI models into all available LLM-based metrics. You can easily configure the model through the command line or directly within your python code.
+`bencheval` allows you to directly integrate Azure OpenAI models into all available LLM-based metrics. You can easily configure the model through the command line or directly within your python code.
 
 ### Command Line
 
-Run the following command in your terminal to configure your deepeval environment to use Azure OpenAI for all metrics.
+Run the following command in your terminal to configure your bencheval environment to use Azure OpenAI for all metrics.
 
 ```bash
-deepeval set-azure-openai \
+bencheval set-azure-openai \
     --base-url=<endpoint> \ # e.g. https://example-resource.azure.openai.com/
     --model-name=<model_name> \ # e.g. gpt-4.1
     --deployment-name=<deployment_name> \  # e.g. Test Deployment
@@ -23,7 +23,7 @@ deepeval set-azure-openai \
 The CLI command above sets Azure OpenAI as the default provider for all metrics, unless overridden in code. To use a different default model provider, you must first unset Azure OpenAI:
 
 ```bash
-deepeval unset-azure-openai
+bencheval unset-azure-openai
 ```
 
 :::
@@ -35,7 +35,7 @@ See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-co
 
 ### In Code
 
-Alternatively, you can specify your model directly in code using `AzureOpenAIModel` from `deepeval`'s model collection.
+Alternatively, you can specify your model directly in code using `AzureOpenAIModel` from `bencheval`'s model collection.
 
 :::tip
 This approach is ideal when you need to use separate models for specific metrics.
@@ -49,8 +49,8 @@ This approach is ideal when you need to use separate models for specific metrics
 <Tab value="Python">
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
-from deepeval.models import AzureOpenAIModel
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import AzureOpenAIModel
 
 model = AzureOpenAIModel(
     model="gpt-4.1",
@@ -72,21 +72,21 @@ There are **ZERO** mandatory and **NINE** optional parameters when creating an `
 - [Optional] `azure_ad_token_provider`: A callback of either `AsyncAzureADTokenProvider` or `AzureADTokenProvider` that can be used for credentials [(see example usage)](https://github.com/openai/openai-python/blob/main/examples/azure_ad.py#L20). Raises an error at runtime if `api_key` and `azure_ad_token` are also unset.
 - [Optional] `base_url`: A string specifying your Azure OpenAI endpoint URL. Defaults to `AZURE_OPENAI_ENDPOINT` if not passed; raises an error at runtime if unset.
 - [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
-- [Optional] `cost_per_input_token`: A float specifying the cost for each input token for the provided model. Defaults to `OPENAI_COST_PER_INPUT_TOKEN` if available in `deepeval`'s model cost registry, else `None`.
-- [Optional] `cost_per_output_token`: A float specifying the cost for each output token for the provided model. Defaults to `OPENAI_COST_PER_OUTPUT_TOKEN` if available in `deepeval`'s model cost registry, else `None`.
+- [Optional] `cost_per_input_token`: A float specifying the cost for each input token for the provided model. Defaults to `OPENAI_COST_PER_INPUT_TOKEN` if available in `bencheval`'s model cost registry, else `None`.
+- [Optional] `cost_per_output_token`: A float specifying the cost for each output token for the provided model. Defaults to `OPENAI_COST_PER_OUTPUT_TOKEN` if available in `bencheval`'s model cost registry, else `None`.
 - [Optional] `deployment_name`: A string specifying the name of your Azure OpenAI deployment. Defaults to `AZURE_DEPLOYMENT_NAME` if not passed; raises an error at runtime if unset.
 - [Optional] `api_version`: A string specifying the OpenAI API version used in your deployment. Defaults to `OPENAI_API_VERSION` if not passed; raises an error at runtime if unset.
 - [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the Azure OpenAI `chat.completions.create(...)` and `beta.chat.completions.parse(...)` calls.
 
-Parameters may be explicitly passed to the model at initialization time, or configured with optional settings. The **mandatory** parameters are required at runtime, but you can provide them either explicitly as constructor arguments, **or** via `deepeval` settings / environment variables (constructor args take precedence). See [Environment variables and settings](/docs/evaluation-flags-and-configs#model-settings-azure-openai) for the Azure OpenAI-related environment variables.
+Parameters may be explicitly passed to the model at initialization time, or configured with optional settings. The **mandatory** parameters are required at runtime, but you can provide them either explicitly as constructor arguments, **or** via `bencheval` settings / environment variables (constructor args take precedence). See [Environment variables and settings](/docs/evaluation-flags-and-configs#model-settings-azure-openai) for the Azure OpenAI-related environment variables.
 
 </Tab>
 <Tab value="ENV">
 
-To use any Azure OpenAI model directly in `deepeval`, set the `USE_AZURE_OPENAI=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+To use any Azure OpenAI model directly in `bencheval`, set the `USE_AZURE_OPENAI=1` in your `env` and simply pass the name of your desired model in your metric initialization:
 
 ```python
-from deepeval.metrics import AnswerRelevancyMetric
+from bencheval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
     model="gpt-4.1",
@@ -106,8 +106,8 @@ You should also set the other necessary vars like `AZURE_OPENAI_API_KEY` to be a
 <Tab value="TypeScript">
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { AzureOpenAIModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { AzureOpenAIModel } from "bencheval/models";
 
 const model = new AzureOpenAIModel({
   model: "gpt-4.1",
@@ -123,16 +123,16 @@ const answerRelevancy = new AnswerRelevancyMetric({ model });
 
 There are **ZERO** mandatory and **EIGHT** optional parameters when creating an `AzureOpenAIModel`:
 
-- [Optional] `model`: A string specifying the name of the Azure OpenAI model your deployment serves. Used to look up pricing and capabilities in `deepeval`'s model registry, and used as the deployment name when `deployment` is not passed.
+- [Optional] `model`: A string specifying the name of the Azure OpenAI model your deployment serves. Used to look up pricing and capabilities in `bencheval`'s model registry, and used as the deployment name when `deployment` is not passed.
 - [Optional] `deployment`: A string specifying the name of your Azure OpenAI deployment, which requests are routed by. Defaults to `model`, then `AZURE_DEPLOYMENT_NAME`, then `AZURE_MODEL_NAME` if not passed; raises an error if unset.
 - [Optional] `endpoint`: A string specifying your Azure OpenAI endpoint URL. Defaults to `AZURE_OPENAI_ENDPOINT` if not passed; raises an error if unset.
 - [Optional] `apiKey`: A string specifying your Azure OpenAI API key. Defaults to `AZURE_OPENAI_API_KEY` if not passed; raises an error at runtime if unset.
 - [Optional] `apiVersion`: A string specifying the OpenAI API version used in your deployment. Defaults to `OPENAI_API_VERSION` if not passed.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
-- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
-- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
 
-Any other key you pass is forwarded as-is to the Azure OpenAI `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest:
+Any other key you pass is forwarded as-is to the Azure OpenAI `chat.completions.create(...)` call, so generation parameters `bencheval` does not name go inline alongside the rest:
 
 ```typescript
 const model = new AzureOpenAIModel({
@@ -145,7 +145,7 @@ const model = new AzureOpenAIModel({
 </Tab>
 <Tab value="ENV">
 
-`deepeval` autoloads `.env.local` then `.env` at import time, so you can keep your Azure OpenAI configuration out of your code entirely:
+`bencheval` autoloads `.env.local` then `.env` at import time, so you can keep your Azure OpenAI configuration out of your code entirely:
 
 ```bash
 # .env.local
@@ -159,8 +159,8 @@ OPENAI_API_VERSION=2025-01-01-preview
 Then create the model with no arguments and pass it to any metric:
 
 ```typescript
-import { AnswerRelevancyMetric } from "deepeval/metrics";
-import { AzureOpenAIModel } from "deepeval/models";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { AzureOpenAIModel } from "bencheval/models";
 
 const answerRelevancy = new AnswerRelevancyMetric({
   model: new AzureOpenAIModel(),

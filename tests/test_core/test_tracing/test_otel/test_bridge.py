@@ -1,4 +1,4 @@
-"""Which confident-trace spans ``DeepEvalSpanBridge`` keeps, and how."""
+"""Which confident-trace spans ``BenchEvalSpanBridge`` keeps, and how."""
 
 import asyncio
 import json
@@ -6,13 +6,13 @@ import json
 import pytest
 from opentelemetry.trace import set_span_in_context
 
-from deepeval.config.settings import reset_settings
-from deepeval.contextvars import set_current_golden
-from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import ToolCall
-from deepeval.tracing import (
+from bencheval.config.settings import reset_settings
+from bencheval.contextvars import set_current_golden
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
+from bencheval.models import BenchEvalBaseLLM
+from bencheval.test_case import ToolCall
+from bencheval.tracing import (
     next_llm_span,
     observe,
     trace,
@@ -20,13 +20,13 @@ from deepeval.tracing import (
     update_current_trace,
     update_llm_span,
 )
-from deepeval.tracing.otel.setup import (
+from bencheval.tracing.otel.setup import (
     ensure_confident_trace,
 )
-from deepeval.tracing.trace_context import LlmSpanContext
-from deepeval.tracing.trace_test_manager import trace_testing_manager
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.types import (
+from bencheval.tracing.trace_context import LlmSpanContext
+from bencheval.tracing.trace_test_manager import trace_testing_manager
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.types import (
     LlmSpan,
     TraceSpanStatus,
 )
@@ -42,7 +42,7 @@ from .helpers import (  # noqa: E402
 )
 
 
-class _JudgeModel(DeepEvalBaseLLM):
+class _JudgeModel(BenchEvalBaseLLM):
     """Stands in for a judge model whose provider confident-trace traces."""
 
     def load_model(self):
@@ -62,7 +62,7 @@ class _JudgeModel(DeepEvalBaseLLM):
 ################ Ownership ################
 
 
-def test_spans_outside_deepeval_are_left_to_confident_trace(exporter, ended):
+def test_spans_outside_bencheval_are_left_to_confident_trace(exporter, ended):
     with ct.span("bare"):
         pass
 
@@ -91,7 +91,7 @@ def test_observe_owns_the_spans_inside_it(exporter, ended):
     (generate,) = plan.children
     assert isinstance(generate, LlmSpan)
     assert generate.model == "gpt-4o"
-    # A nested span's entry fields describe it, not the deepeval trace.
+    # A nested span's entry fields describe it, not the bencheval trace.
     assert (collected.name, collected.output) == (None, "done")
 
 
@@ -114,7 +114,7 @@ def test_a_root_span_fills_only_unset_trace_fields(exporter, ended):
     assert second.name == "mine"
 
 
-def test_a_later_model_call_in_a_deepeval_trace_sets_its_output(tracer, ended):
+def test_a_later_model_call_in_a_bencheval_trace_sets_its_output(tracer, ended):
     def generate(answer):
         reply = [
             {
@@ -131,7 +131,7 @@ def test_a_later_model_call_in_a_deepeval_trace_sets_its_output(tracer, ended):
         ):
             pass
 
-    # Each call is a trace of its own to OTel, but one deepeval trace.
+    # Each call is a trace of its own to OTel, but one bencheval trace.
     @observe(name="endpoint")
     def endpoint():
         generate("thinking")
@@ -142,7 +142,7 @@ def test_a_later_model_call_in_a_deepeval_trace_sets_its_output(tracer, ended):
     assert ended[0].output == "sunny"
 
 
-def test_span_defaults_staged_in_deepeval(exporter, ended):
+def test_span_defaults_staged_in_bencheval(exporter, ended):
     from_context, staged = RecordingMetric(), RecordingMetric()
     context = LlmSpanContext(metrics=[from_context], expected_output="x")
 
@@ -359,7 +359,7 @@ def test_an_owned_native_trace_gets_its_content_from_its_spans(
     assert [call.name for call in agent.tools_called] == ["lookup"]
 
 
-def test_a_deepeval_trace_fills_only_what_its_code_left_unset(tracer, ended):
+def test_a_bencheval_trace_fills_only_what_its_code_left_unset(tracer, ended):
     with trace(output="mine"):
         native_agent_run(tracer)
 
@@ -369,7 +369,7 @@ def test_a_deepeval_trace_fills_only_what_its_code_left_unset(tracer, ended):
     assert [call.name for call in collected.tools_called] == ["lookup"]
 
 
-################ deepeval code inside collected spans ################
+################ bencheval code inside collected spans ################
 
 
 def test_span_updates_override_what_a_collected_span_recorded(exporter, ended):
@@ -377,13 +377,13 @@ def test_span_updates_override_what_a_collected_span_recorded(exporter, ended):
     with trace():
         with ct.span("generate", type="llm", model="recorded"):
             update_current_span(
-                name="renamed", metadata={"from": "deepeval"}, metrics=[staged]
+                name="renamed", metadata={"from": "bencheval"}, metrics=[staged]
             )
             update_llm_span(model="gpt-4o")
 
     (generate,) = ended[0].root_spans
     assert (generate.name, generate.model) == ("renamed", "gpt-4o")
-    assert generate.metadata == {"from": "deepeval"}
+    assert generate.metadata == {"from": "bencheval"}
     assert generate.metrics == [staged]
 
 
@@ -412,19 +412,19 @@ def test_observe_nests_inside_collected_spans_and_back(exporter, ended):
 def test_trace_updates_win_over_what_spans_recorded(exporter, async_evaluation):
     @ct.span(name="app")
     def app():
-        update_current_trace(output="mine", tags=["deepeval"])
+        update_current_trace(output="mine", tags=["bencheval"])
         return "recorded"
 
     app()
 
     (collected,) = async_evaluation.traces_to_evaluate
-    assert (collected.output, collected.tags) == ("mine", ["deepeval"])
+    assert (collected.output, collected.tags) == ("mine", ["bencheval"])
 
 
 def test_updates_inside_exported_spans_reach_confident_trace(exporter, ended):
     with ct.span("bare"):
         update_current_span(
-            metadata={"from": "deepeval"},
+            metadata={"from": "bencheval"},
             tools_called=[ToolCall(name="lookup")],
             metrics=[RecordingMetric()],
         )
@@ -433,7 +433,7 @@ def test_updates_inside_exported_spans_reach_confident_trace(exporter, ended):
     ct.flush()
     (bare,) = exporter.get_finished_spans()
     assert json.loads(bare.attributes["confident.span.metadata"]) == {
-        "from": "deepeval"
+        "from": "bencheval"
     }
     assert json.loads(bare.attributes["confident.span.tools_called"]) == [
         {"name": "lookup", "type": "FUNCTION"}
@@ -443,7 +443,7 @@ def test_updates_inside_exported_spans_reach_confident_trace(exporter, ended):
     assert ended == []
 
 
-################ deepeval's own model calls ################
+################ bencheval's own model calls ################
 
 
 def test_judge_model_calls_are_not_traced(exporter, async_evaluation):
@@ -529,7 +529,7 @@ def test_trace_metrics_score_a_bare_openai_call(
 
 
 def test_flushing_traces_flushes_exported_spans(tracer, exporter):
-    from deepeval.tracing import flush_traces
+    from bencheval.tracing import flush_traces
 
     with tracer.start_as_current_span(
         "chat", attributes={"gen_ai.operation.name": "chat"}

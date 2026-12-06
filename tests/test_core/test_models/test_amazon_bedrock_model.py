@@ -7,8 +7,8 @@ from typing import Any, Dict, Optional
 from unittest.mock import MagicMock, patch
 
 from tests.test_core.stubs import _RecordingClient
-from deepeval.models.llms.amazon_bedrock_model import AmazonBedrockModel
-from deepeval.test_case import Audio, MLLMImage
+from bencheval.models.llms.amazon_bedrock_model import AmazonBedrockModel
+from bencheval.test_case import Audio, MLLMImage
 
 
 class RecordingBedrockClient(_RecordingClient):
@@ -219,10 +219,10 @@ async def test_bedrock_a_generate_reads_text_block_when_first(monkeypatch):
 
 
 def _mk_model_with_prices(input_price, output_price):
-    from deepeval.models.base_model import DeepEvalModelData
+    from bencheval.models.base_model import BenchEvalModelData
 
     m = AmazonBedrockModel.__new__(AmazonBedrockModel)
-    m.model_data = DeepEvalModelData(
+    m.model_data = BenchEvalModelData(
         input_price=input_price, output_price=output_price
     )
     return m
@@ -253,7 +253,7 @@ def test_bedrock_calculate_cost_with_zero_tokens():
     assert cost == 0.0
 
 
-@patch("deepeval.models.llms.amazon_bedrock_model.require_dependency")
+@patch("bencheval.models.llms.amazon_bedrock_model.require_dependency")
 def test_bedrock_user_supplied_costs_are_written_to_model_data(
     mock_require_dep, settings
 ):

@@ -6,7 +6,7 @@ from mcp.client.stdio import stdio_client
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
-from deepeval.test_case import (
+from bencheval.test_case import (
     MCPServer,
     MCPToolCall,
     ConversationalTestCase,

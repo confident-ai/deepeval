@@ -46,7 +46,7 @@ import {
   TurnFaithfulnessMetric,
   TurnRelevancyMetric,
 } from "@/metrics";
-import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
+import { BenchEvalBaseLLM, type GenerationResult } from "@/models";
 import {
   ConversationalTestCase,
   LLMTestCase,
@@ -63,12 +63,12 @@ import {
 } from "./system-one-fakes";
 
 beforeEach(() => {
-  delete process.env.DEEPEVAL_EVAL_MODE;
-  delete process.env.DEEPEVAL_MODE;
+  delete process.env.BENCHEVAL_EVAL_MODE;
+  delete process.env.BENCHEVAL_MODE;
 });
 
 /** Replies with the first route whose key is in the prompt, else `fallback`. */
-class RoutingLLM extends DeepEvalBaseLLM {
+class RoutingLLM extends BenchEvalBaseLLM {
   prompts: string[] = [];
 
   constructor(

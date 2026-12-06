@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.tracing import observe, trace_manager
-from deepeval.tracing.context import current_span_context, current_trace_context
+from bencheval.tracing import observe, trace_manager
+from bencheval.tracing.context import current_span_context, current_trace_context
 
 
 @pytest.fixture(autouse=True)
@@ -47,7 +47,7 @@ def test_trace_not_dropped_by_default(completed_traces):
 @observe(type="agent")
 def app_drop_then_update():
     current_trace_context.drop()
-    from deepeval.tracing import update_current_trace
+    from bencheval.tracing import update_current_trace
 
     update_current_trace(name="updated_name")
     return "done"

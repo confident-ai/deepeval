@@ -5,7 +5,7 @@
 // rightly refuses to retry). Estimating the size before the call gives the
 // user a clear "too large for Jev" error instead of an opaque 400/422.
 
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import {
   JEV_MAX_REQUEST_TOKENS,
   JEV_MAX_STATE_TOKENS,
@@ -16,7 +16,7 @@ import {
 // high side and the pre-check conservative.
 const CHARS_PER_TOKEN = 3;
 
-export class SystemOneContextLimitError extends DeepEvalError {
+export class SystemOneContextLimitError extends BenchEvalError {
   readonly estimatedTokens: number;
   readonly limitTokens: number;
 

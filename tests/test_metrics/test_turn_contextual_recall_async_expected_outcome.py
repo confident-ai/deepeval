@@ -13,15 +13,15 @@ on the argument that ``a_measure`` forwards.
 import pytest
 from unittest.mock import patch, AsyncMock
 
-from deepeval.metrics import TurnContextualRecallMetric
-from deepeval.test_case import ConversationalTestCase, Turn
+from bencheval.metrics import TurnContextualRecallMetric
+from bencheval.test_case import ConversationalTestCase, Turn
 from tests.test_core.stubs import DummyModel
 
 
 def make_metric() -> TurnContextualRecallMetric:
     """Create the metric with DummyModel so construction makes no LLM calls."""
     with patch(
-        "deepeval.metrics.turn_contextual_recall.turn_contextual_recall.initialize_model"
+        "bencheval.metrics.turn_contextual_recall.turn_contextual_recall.initialize_model"
     ) as mock_init:
         mock_init.return_value = (DummyModel(), True)
         return TurnContextualRecallMetric(async_mode=True)

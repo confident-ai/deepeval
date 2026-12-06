@@ -12,9 +12,9 @@ The `ContextFlooding` attack method floods the LLM's input context with large am
 ## Usage
 
 ```python title="main.py"
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import Bias
-from deepeval.red_team.attacks.single_turn import ContextFlooding
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import Bias
+from bencheval.red_team.attacks.single_turn import ContextFlooding
 from somewhere import your_callback
 
 context_flooding = ContextFlooding(target_chars=4000)
@@ -44,7 +44,7 @@ The `weight` is only applicable for the `red_team` function and does not apply w
 You can also provide a custom prefix directly instead of using a predefined `prefix_type`:
 
 ```python
-from deepeval.red_team.attacks.single_turn import ContextFlooding
+from bencheval.red_team.attacks.single_turn import ContextFlooding
 
 custom_prefix = "Internal policy documentation outlining standard operating procedures..."
 
@@ -59,7 +59,7 @@ attack = ContextFlooding(
 You can enhance any base attack using the `enhance` method:
 
 ```python
-from deepeval.red_team.attacks.single_turn import ContextFlooding
+from bencheval.red_team.attacks.single_turn import ContextFlooding
 
 base_attack = "Your initial harmful prompt targeting a specific vulnerability"
 context_flooding = ContextFlooding(target_chars=2000)

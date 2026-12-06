@@ -3,15 +3,15 @@ from typing import Any
 
 import pytest
 
-from deepeval.evaluate.execute.agentic import (
+from bencheval.evaluate.execute.agentic import (
     _a_execute_span_test_case,
     _a_execute_trace_test_case,
 )
-from deepeval.metrics import BaseMetric
-from deepeval.test_case import ToolCall
-from deepeval.test_run.api import LLMApiTestCase, TraceApi
-from deepeval.tracing.api import TraceSpanApiStatus
-from deepeval.tracing.types import AgentSpan, Trace, TraceSpanStatus
+from bencheval.metrics import BaseMetric
+from bencheval.test_case import ToolCall
+from bencheval.test_run.api import LLMApiTestCase, TraceApi
+from bencheval.tracing.api import TraceSpanApiStatus
+from bencheval.tracing.types import AgentSpan, Trace, TraceSpanStatus
 
 
 class RecordingMetric(BaseMetric):

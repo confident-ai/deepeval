@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer singleTurn={true} custom={true} />
 
-The Image Helpfulness metric assesses how effectively images **contribute to a user's comprehension of the text**, including providing additional insights, clarifying complex ideas, or supporting textual details. `deepeval`'s Image Helpfulness metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
+The Image Helpfulness metric assesses how effectively images **contribute to a user's comprehension of the text**, including providing additional insights, clarifying complex ideas, or supporting textual details. `bencheval`'s Image Helpfulness metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
 
 :::info
 Image Helpfulness evaluates MLLM responses containing text accompanied by retrieved or generated images.
@@ -32,9 +32,9 @@ The `input` and <Term py="actual_output" ts="actualOutput"/> are required to cre
 <Case id="python">
 
 ```python
-from deepeval.test_case import LLMTestCase, MLLMImage
-from deepeval.metrics import ImageHelpfulnessMetric
-from deepeval import evaluate
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import ImageHelpfulnessMetric
+from bencheval import evaluate
 
 metric = ImageHelpfulnessMetric(
     threshold=0.7,
@@ -61,9 +61,9 @@ evaluate(test_cases=[m_test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { LLMTestCase, MLLMImage } from "deepeval/test-case";
-import { ImageHelpfulnessMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { ImageHelpfulnessMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const metric = new ImageHelpfulnessMetric({
   threshold: 0.7,

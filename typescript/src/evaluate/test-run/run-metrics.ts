@@ -5,7 +5,7 @@ import {
 import { ConversationalTestCase, resolveRetrievalContext } from "@/test-case";
 import { Golden } from "@/dataset";
 import { BaseMetric, BaseConversationalMetric } from "@/metrics";
-import { DeepEvalError } from "@/errors";
+import { BenchEvalError } from "@/errors";
 import {
   getMaxConcurrent,
   shouldIgnoreErrors,
@@ -54,7 +54,7 @@ function assertSingleTurn(metrics: AnyMetric[]): void {
   );
   if (conversational.length > 0) {
     const names = conversational.map((m) => m.name).join(", ");
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `Metric(s) [${names}] cannot evaluate a trace: trace-level metrics must ` +
         `be single-turn.`,
     );
@@ -83,7 +83,7 @@ export interface MetricsOutcome {
   failureMessage: string;
 }
 
-/** Strict by default; `deepeval test run` flags relax it for the whole run. */
+/** Strict by default; `bencheval test run` flags relax it for the whole run. */
 function runErrorConfig(): Required<ErrorConfig> {
   return {
     ignoreErrors: shouldIgnoreErrors(),
@@ -106,7 +106,7 @@ export async function evaluateCase(
       : "an LLMTestCase (single-turn)";
     const expected = isConversational ? "multi-turn" : "single-turn";
     const names = mismatched.map((m) => m.name).join(", ");
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       `Metric(s) [${names}] cannot evaluate ${caseKind}: it requires ` +
         `${expected} metrics only. Do not mix single-turn and multi-turn ` +
         `metrics in a single toPass call.`,
@@ -163,7 +163,7 @@ export async function runCallbackMetrics(
 
   const { traces } = await collectTracesFrom(fn);
   if (traces.length === 0) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       "expect(callback).toPass() ran the callback but no trace was produced. " +
         "Instrument the code under test (an `observe`d function, or a framework " +
         "integration) so there is something to evaluate.",
@@ -172,7 +172,7 @@ export async function runCallbackMetrics(
 
   const primary = primaryTraceFor(traces);
   if (golden?.expectations?.hasConditions && !primary) {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       "Unable to evaluate expectations: no observed trace was captured.",
     );
   }
@@ -195,7 +195,7 @@ export async function runCallbackMetrics(
       // has nothing to judge. Say so instead of silently scoring nothing.
       const needsInput = !metrics.some((m) => m.requiresTrace);
       if (!golden && needsInput && primary.input == null) {
-        throw new DeepEvalError(
+        throw new BenchEvalError(
           "expect(...).toPass([...]) has trace-level metrics but the trace " +
             "has no input. Prefer `expect(golden).toPass(metrics, { task })`, " +
             "call `updateCurrentTrace({ input })`, or use a trace-based metric.",
@@ -281,7 +281,7 @@ export async function runMetrics(
 ): Promise<MetricsOutcome> {
   if (target instanceof Golden) {
     if (!options.task) {
-      throw new DeepEvalError(
+      throw new BenchEvalError(
         "expect(golden).toPass() needs a `task` callback — " +
           "`expect(golden).toPass(metrics, { task: (g) => myAgent(g.input) })` — " +
           "so the trace being judged is exactly the one your call produced.",
@@ -303,7 +303,7 @@ export async function runMetrics(
   // `expect(myAgent(input))` instead of `expect(() => myAgent(input))`: the call
   // already started, so its traces are outside the window we capture.
   if (typeof (target as { then?: unknown })?.then === "function") {
-    throw new DeepEvalError(
+    throw new BenchEvalError(
       "expect(...).toPass() received a promise. Pass a Golden with `task`, or " +
         "a callback — `expect(golden).toPass(metrics, { task: (g) => myAgent(g.input) })` " +
         "or `expect(() => myAgent(input))` — so the call runs inside the assertion " +

@@ -4,8 +4,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 
-from deepeval.tracing.tracing import trace_manager
-from deepeval.tracing.types import EvalMode, EvalSession
+from bencheval.tracing.tracing import trace_manager
+from bencheval.tracing.types import EvalMode, EvalSession
 
 from .helpers import MEASURED
 
@@ -73,9 +73,9 @@ def provider():
 
 @pytest.fixture
 def exporter(provider):
-    """A fresh confident-trace that exports to memory, started by deepeval."""
+    """A fresh confident-trace that exports to memory, started by bencheval."""
     pytest.importorskip("confident_trace")
-    from deepeval.tracing.otel.setup import (
+    from bencheval.tracing.otel.setup import (
         ensure_confident_trace,
         shutdown_confident_trace,
     )
@@ -98,7 +98,7 @@ def tracer(provider, exporter):
 
 @pytest.fixture
 def ended(monkeypatch):
-    """The deepeval traces that end outside an evaluation."""
+    """The bencheval traces that end outside an evaluation."""
     traces = []
     end_trace = trace_manager.end_trace
 

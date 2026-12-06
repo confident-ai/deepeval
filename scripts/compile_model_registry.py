@@ -1,6 +1,6 @@
 """Compile the Python model registries into the TypeScript package's models.json.
 
-``deepeval/models/llms/constants.py`` is the single source of truth for per-model
+``bencheval/models/llms/constants.py`` is the single source of truth for per-model
 pricing and capability data, and for the default model each provider falls back
 to. This projects both into a committed artifact at
 ``typescript/src/models/registry/models.json``.
@@ -22,14 +22,14 @@ from pathlib import Path
 from typing import Any, Dict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CONSTANTS_PY = REPO_ROOT / "deepeval" / "models" / "llms" / "constants.py"
+CONSTANTS_PY = REPO_ROOT / "bencheval" / "models" / "llms" / "constants.py"
 MODELS_JSON = (
     REPO_ROOT / "typescript" / "src" / "models" / "registry" / "models.json"
 )
 
 # Namespaces that carry a default model but no pricing registry, so
 # `_build_defaults` must not demand a registry entry for them. OpenRouter model
-# names are `provider/model` strings that DeepEval deliberately does not validate.
+# names are `provider/model` strings that BenchEval deliberately does not validate.
 REGISTRYLESS_DEFAULTS = {"openrouter"}
 
 # Python registry variable -> namespace key in the emitted JSON.
@@ -44,7 +44,7 @@ REGISTRIES = {
     "BEDROCK_MODELS_DATA": "bedrock",
 }
 
-# Every field of DeepEvalModelData, with its Python default. A field is emitted
+# Every field of BenchEvalModelData, with its Python default. A field is emitted
 # only when it differs from the default, and the TS side re-applies the same
 # defaults.
 FIELDS: Dict[str, Any] = {
@@ -69,35 +69,35 @@ def _camel(name: str) -> str:
 
 
 class _RecordingModelData:
-    """Stands in for ``DeepEvalModelData`` and captures the kwargs it was built with."""
+    """Stands in for ``BenchEvalModelData`` and captures the kwargs it was built with."""
 
     def __init__(self, **kwargs: Any) -> None:
         self.recorded = kwargs
 
 
 def _load_constants() -> types.ModuleType:
-    """Execute ``constants.py`` against a stubbed ``deepeval.models.base_model``.
+    """Execute ``constants.py`` against a stubbed ``bencheval.models.base_model``.
 
-    Importing it normally would pull in ``deepeval/__init__`` and its
-    third-party dependencies; stubbing its one deepeval import keeps this script,
+    Importing it normally would pull in ``bencheval/__init__`` and its
+    third-party dependencies; stubbing its one bencheval import keeps this script,
     and so the CI drift check, on the standard library alone.
     """
-    stub = types.ModuleType("deepeval.models.base_model")
-    stub.DeepEvalModelData = _RecordingModelData
+    stub = types.ModuleType("bencheval.models.base_model")
+    stub.BenchEvalModelData = _RecordingModelData
 
     packages = {}
-    for name in ("deepeval", "deepeval.models"):
+    for name in ("bencheval", "bencheval.models"):
         package = types.ModuleType(name)
         package.__path__ = []  # mark as a package so submodule imports resolve
         packages[name] = package
-    packages["deepeval.models"].base_model = stub
+    packages["bencheval.models"].base_model = stub
 
-    injected = {**packages, "deepeval.models.base_model": stub}
+    injected = {**packages, "bencheval.models.base_model": stub}
     saved = {name: sys.modules.get(name) for name in injected}
     sys.modules.update(injected)
     try:
         spec = importlib.util.spec_from_file_location(
-            "_deepeval_model_constants", CONSTANTS_PY
+            "_bencheval_model_constants", CONSTANTS_PY
         )
         if spec is None or spec.loader is None:
             raise RuntimeError(f"Could not load {CONSTANTS_PY}")
@@ -185,7 +185,7 @@ def build_registry() -> dict:
     bundle: dict = {
         "_meta": {
             "generatedBy": "scripts/compile_model_registry.py",
-            "source": "deepeval/models/llms/constants.py",
+            "source": "bencheval/models/llms/constants.py",
             "doNotEdit": True,
         }
     }

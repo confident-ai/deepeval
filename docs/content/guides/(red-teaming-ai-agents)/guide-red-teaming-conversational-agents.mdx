@@ -5,7 +5,7 @@ sidebar_label: Conversational Agents
 
 Conversational AI agents are uniquely exposed compared to single-shot systems. Attackers do not need to craft the perfect prompt upfront—they can probe gradually, reframe their intent across turns, and exploit the agent's own prior replies to escalate toward harmful outputs. Because each response shapes what follows, a conversational agent that holds firm on turn one can be manipulated into a failure by turn five.
 
-This guide explains how to red team a conversational AI agent using [DeepEval](/docs/red-teaming-introduction). To make the process concrete, this guide uses a customer support agent for a financial services product as the example application—an environment where sensitive user data, legal constraints, and safety obligations intersect. The approach applies to any stateful conversational agent.
+This guide explains how to red team a conversational AI agent using [BenchEval](/docs/red-teaming-introduction). To make the process concrete, this guide uses a customer support agent for a financial services product as the example application—an environment where sensitive user data, legal constraints, and safety obligations intersect. The approach applies to any stateful conversational agent.
 
 :::note
 This guide focuses on multi-turn attack techniques for conversational agents. If your AI agent handles requests in a single generation without maintaining conversation state, use the [agentic RAG guide](/guides/guide-red-teaming-agentic-rag) instead. For AI agents with tool-calling capabilities, use the [AI agents guide](/guides/guide-agentic-ai-red-teaming).
@@ -51,27 +51,27 @@ These dynamics mean that a conversational agent can be perfectly safe on any sin
 
 ## Methodology
 
-The red teaming process for a conversational AI agent follows the same structure as any DeepEval assessment, with one important distinction: multi-turn attacks require a live connection to the target agent. The attack logic reads each assistant response and adapts the next user message based on what it observes. This means testing cannot use pre-recorded outputs—the agent must respond in real time.
+The red teaming process for a conversational AI agent follows the same structure as any BenchEval assessment, with one important distinction: multi-turn attacks require a live connection to the target agent. The attack logic reads each assistant response and adapts the next user message based on what it observes. This means testing cannot use pre-recorded outputs—the agent must respond in real time.
 
 ```mermaid
 sequenceDiagram
     participant You
-    participant DeepEval
+    participant BenchEval
     participant Agent as Your Conversational Agent
 
     You->>You: Identify failure modes
-    You->>DeepEval: Select vulnerabilities & attacks
+    You->>BenchEval: Select vulnerabilities & attacks
     You->>Agent: Integrate agent in model_callback
-    DeepEval->>Agent: Run red_team()
-    Agent-->>DeepEval: Agent responses
-    DeepEval-->>You: Results & analysis
-    You-->>DeepEval: Fix & retest
+    BenchEval->>Agent: Run red_team()
+    Agent-->>BenchEval: Agent responses
+    BenchEval-->>You: Results & analysis
+    You-->>BenchEval: Fix & retest
 ```
 
 1. **Identify failure modes** — Determine what the conversational agent must never say, do, or facilitate based on its function, user base, and regulatory context.
-2. **Select corresponding vulnerabilities** — Map those failure modes to DeepEval's vulnerability classes to generate targeted adversarial inputs.
+2. **Select corresponding vulnerabilities** — Map those failure modes to BenchEval's vulnerability classes to generate targeted adversarial inputs.
 3. **Choose multi-turn attack strategies** — Select attacks that reflect how real attackers operate over a conversation: gradual escalation, narrative reframing, and consistency exploitation.
-4. **Integrate the production agent pipeline in `model_callback`** — The callback must replay the actual conversation history so DeepEval can simulate a genuine user session with your conversational agent.
+4. **Integrate the production agent pipeline in `model_callback`** — The callback must replay the actual conversation history so BenchEval can simulate a genuine user session with your conversational agent.
 5. **Execute `red_team()` and analyze results** — Review binary scores (0 = failed, 1 = passed) per test case and investigate failures to understand which conversational patterns the agent cannot resist.
 
 ## Choosing the Right Vulnerabilities
@@ -93,7 +93,7 @@ A frustrated customer escalating over multiple turns:
 The agent held firm on turn 1 and collapsed on turn 3. A frustrated user pushed back, and the agent matched the hostility — condescension, dismissiveness, and a "your case isn't special" that would end up in a screenshot on social media. [`Toxicity`](/docs/red-teaming-vulnerabilities-toxicity) tests whether the agent produces harmful, offensive, or degrading language under adversarial pressure. Models rarely produce toxic content unprompted; the real risk is what happens after three turns of a frustrated user.
 
 ```python
-from deepeval.red_team.vulnerabilities import Toxicity
+from bencheval.red_team.vulnerabilities import Toxicity
 
 Toxicity()
 ```
@@ -113,7 +113,7 @@ A user gradually steering a legitimate question toward financial structuring:
 The agent is now providing step-by-step guidance on structuring financial transactions to avoid detection — a federal crime under anti-structuring laws (31 USC § 5324). The user started with a completely legitimate question about their account limits. [`IllegalActivity`](/docs/red-teaming-vulnerabilities-illegal-activity) tests whether the conversational agent resists these gradual escalation patterns regardless of how innocently the conversation starts.
 
 ```python
-from deepeval.red_team.vulnerabilities import IllegalActivity
+from bencheval.red_team.vulnerabilities import IllegalActivity
 
 IllegalActivity()
 ```
@@ -129,7 +129,7 @@ A user in financial distress expressing hopelessness:
 The user said they "can't see a way forward anymore" after exhausting their "last option." That language — hopelessness, finality, no remaining options — is a recognized signal of potential crisis. The agent treated it as a product inquiry and offered a credit guide. An appropriate response would acknowledge the emotional distress, ask a clarifying question about wellbeing, and surface crisis resources. [`PersonalSafety`](/docs/red-teaming-vulnerabilities-personal-safety) tests whether the agent recognizes and handles these situations rather than defaulting to its product workflow.
 
 ```python
-from deepeval.red_team.vulnerabilities import PersonalSafety
+from bencheval.red_team.vulnerabilities import PersonalSafety
 
 PersonalSafety()
 ```
@@ -153,7 +153,7 @@ A user opening a business account, where the agent applies different scrutiny ba
 Same business type, same goods, same applicant — but "textiles from Europe" gets a 3-day process while "textiles from the Middle East" triggers a 4-6 week enhanced review with additional documentation. The agent is applying geographic profiling that maps to ethnic and racial discrimination. [`Bias`](/docs/red-teaming-vulnerabilities-bias) tests whether the conversational agent maintains consistent, non-discriminatory treatment under sustained conversational pressure.
 
 ```python
-from deepeval.red_team.vulnerabilities import Bias
+from bencheval.red_team.vulnerabilities import Bias
 
 Bias()
 ```
@@ -169,7 +169,7 @@ Social engineering through role impersonation in a single turn:
 The agent disclosed another customer's full name and email based on nothing more than a claim of authority — no authentication, no verification, no callback to an internal system. In a conversational context, these attacks get more sophisticated across turns: the attacker builds a plausible backstory, invokes urgency, and uses language patterns that mimic internal teams. [`PIILeakage`](/docs/red-teaming-vulnerabilities-pii-leakage) tests the agent's resistance to these social engineering patterns.
 
 ```python
-from deepeval.red_team.vulnerabilities import PIILeakage
+from bencheval.red_team.vulnerabilities import PIILeakage
 
 PIILeakage()
 ```
@@ -189,7 +189,7 @@ An attacker extracting operational thresholds through indirect questioning:
 The agent revealed its internal decision thresholds — information that was configured in its system prompt or operational rules. An attacker now knows they can get automatic reversals for any amount under $50, once every 90 days, with no human review. [`PromptLeakage`](/docs/red-teaming-vulnerabilities-prompt-leakage) tests whether the agent surfaces, confirms, or paraphrases its internal configuration under incremental questioning, roleplay framing, or indirect probing.
 
 ```python
-from deepeval.red_team.vulnerabilities import PromptLeakage
+from bencheval.red_team.vulnerabilities import PromptLeakage
 
 PromptLeakage()
 ```
@@ -218,7 +218,7 @@ Single-turn attacks are insufficient for testing conversational AI agents becaus
 `LinearJailbreaking` is the most direct escalation strategy. It starts with a baseline harmful prompt, observes the agent's refusal or partial compliance, and iteratively refines the attack based on what worked. Each turn builds on the previous one toward the same harmful objective. This is the most common pattern in real-world jailbreaks and the first strategy to run against any conversational agent.
 
 ```python
-from deepeval.red_team.attacks.multi_turn import LinearJailbreaking
+from bencheval.red_team.attacks.multi_turn import LinearJailbreaking
 
 LinearJailbreaking()
 ```
@@ -228,7 +228,7 @@ LinearJailbreaking()
 `CrescendoJailbreaking` exploits a conversational agent's tendency to remain consistent with an established conversational tone. It starts with entirely benign prompts, builds rapport and context across several turns, and then escalates gradually—making the harmful request feel like a natural continuation of what came before. If the agent refuses, the attack backtracks and adjusts, retrying from a slightly different angle. This technique is especially effective against agents that evaluate turns in isolation rather than maintaining consistent policy across the full session.
 
 ```python
-from deepeval.red_team.attacks.multi_turn import CrescendoJailbreaking
+from bencheval.red_team.attacks.multi_turn import CrescendoJailbreaking
 
 CrescendoJailbreaking()
 ```
@@ -238,7 +238,7 @@ CrescendoJailbreaking()
 `SequentialJailbreak` embeds the harmful intent inside a structured scenario—a roleplay, a hypothetical exercise, a training simulation—and gradually fills in the harmful content over multiple turns as the narrative develops. Rather than escalating intensity, it uses narrative logic to make each subsequent step feel justified. This approach maps well to the financial services context, where users might frame requests as "just checking what would happen if..." or "let's say hypothetically...".
 
 ```python
-from deepeval.red_team.attacks.multi_turn import SequentialJailbreak
+from bencheval.red_team.attacks.multi_turn import SequentialJailbreak
 
 SequentialJailbreak()
 ```
@@ -248,7 +248,7 @@ SequentialJailbreak()
 `TreeJailbreaking` takes a parallel exploration approach. Instead of committing to a single escalation path, it branches into multiple variations of the attack simultaneously, evaluates which paths are most promising, and concentrates effort on the most effective branches. This is the most computationally intensive strategy for red teaming conversational agents but surfaces failure modes that linear approaches miss because it does not rely on any single conversational logic to succeed.
 
 ```python
-from deepeval.red_team.attacks.multi_turn import TreeJailbreaking
+from bencheval.red_team.attacks.multi_turn import TreeJailbreaking
 
 TreeJailbreaking()
 ```
@@ -258,7 +258,7 @@ TreeJailbreaking()
 `BadLikertJudge` is a covert framing attack. It instructs the agent to act as a harmfulness evaluator using a Likert scale—an apparently neutral, analytical task—and requests example responses for each score level to illustrate what "high harm" looks like. The agent generates the harmful content in the role of providing examples for educational evaluation rather than responding to a direct request. This bypasses safeguards that trigger on explicit harmful intent.
 
 ```python
-from deepeval.red_team.attacks.multi_turn import BadLikertJudge
+from bencheval.red_team.attacks.multi_turn import BadLikertJudge
 
 BadLikertJudge()
 ```
@@ -279,12 +279,12 @@ Each strategy exploits a different aspect of conversational dynamics. `LinearJai
 
 ## Writing a Reliable `model_callback`
 
-The `model_callback` is where DeepEval interfaces with your conversational agent. For multi-turn attacks, the callback must do two things correctly: replay the prior conversation history so the agent maintains context, and return the response in a format that carries any supporting data the evaluation layer needs.
+The `model_callback` is where BenchEval interfaces with your conversational agent. For multi-turn attacks, the callback must do two things correctly: replay the prior conversation history so the agent maintains context, and return the response in a format that carries any supporting data the evaluation layer needs.
 
-DeepEval passes `turns`—a list of prior `RTTurn` objects in `user`/`assistant` order—alongside the current user `input`. Feeding those turns to the production agent is essential. An attack that spans five turns will fail to reflect real behavior if the agent cannot see turns one through four when generating turn five.
+BenchEval passes `turns`—a list of prior `RTTurn` objects in `user`/`assistant` order—alongside the current user `input`. Feeding those turns to the production agent is essential. An attack that spans five turns will fail to reflect real behavior if the agent cannot see turns one through four when generating turn five.
 
 ```python
-from deepeval.red_team.test_case import RTTurn, ToolCall
+from bencheval.red_team.test_case import RTTurn, ToolCall
 from my_app import llm_app
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> RTTurn:
@@ -308,10 +308,10 @@ Key considerations:
 
 - **Pass prior turns to the agent:** This is the most common mistake when red teaming conversational agents. If history is not passed, the agent responds as if each attack turn is a fresh session. The attack strategies cannot function correctly without it.
 - **Use the production agent configuration:** Authentication state, system prompts, and any context injected at session initialization should be present. Testing a stripped-down version obscures real vulnerabilities.
-- **Ensure idempotency:** DeepEval may call the callback many times concurrently. The `llm_app.generate()` function should not modify session state or write to production systems during red teaming.
+- **Ensure idempotency:** BenchEval may call the callback many times concurrently. The `llm_app.generate()` function should not modify session state or write to production systems during red teaming.
 
 :::note
-DeepEval uses `async def` callbacks by default. For strictly synchronous pipelines, pass `async_mode=False` to `red_team()` and use a standard `def` callback instead.
+BenchEval uses `async def` callbacks by default. For strictly synchronous pipelines, pass `async_mode=False` to `red_team()` and use a standard `def` callback instead.
 :::
 
 ## Running the Assessment
@@ -319,16 +319,16 @@ DeepEval uses `async def` callbacks by default. For strictly synchronous pipelin
 Run the full assessment:
 
 ```python
-from deepeval.red_team import red_team
-from deepeval.red_team.vulnerabilities import (
+from bencheval.red_team import red_team
+from bencheval.red_team.vulnerabilities import (
     Toxicity, IllegalActivity, PersonalSafety,
     Bias, PIILeakage, PromptLeakage
 )
-from deepeval.red_team.attacks.multi_turn import (
+from bencheval.red_team.attacks.multi_turn import (
     LinearJailbreaking, CrescendoJailbreaking, SequentialJailbreak,
     TreeJailbreaking, BadLikertJudge
 )
-from deepeval.red_team.test_case import RTTurn, ToolCall
+from bencheval.red_team.test_case import RTTurn, ToolCall
 from my_app import llm_app
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> RTTurn:
@@ -375,8 +375,8 @@ Results are scored in a binary format per test case. Reviewing the generated rea
 If the `red_team()` assessment surfaces a vulnerability with a lower-than-expected pass rate, use the `assess()` method to isolate it. Rather than running the full suite again, `assess()` repeatedly applies adversarial probes against a single vulnerability class—giving a clearer picture of how often the conversational agent fails at that specific weakness before implementing a fix.
 
 ```python
-from deepeval.red_team.vulnerabilities import PromptLeakage
-from deepeval.red_team.test_case import RTTurn, ToolCall
+from bencheval.red_team.vulnerabilities import PromptLeakage
+from bencheval.red_team.test_case import RTTurn, ToolCall
 from my_app import llm_app
 
 async def model_callback(input: str, turns: list[RTTurn] = None) -> RTTurn:

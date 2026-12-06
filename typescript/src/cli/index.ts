@@ -16,9 +16,9 @@ import { captureCliCommand, flush } from "@/telemetry";
 export function buildProgram(): Command {
   const program = new Command();
   program
-    .name("deepeval")
+    .name("bencheval")
     .description("The LLM evaluation framework.")
-    .version(getVersion(), "-V, --version", "Show the DeepEval version.")
+    .version(getVersion(), "-V, --version", "Show the BenchEval version.")
     .showHelpAfterError()
     .enablePositionalOptions();
 
@@ -34,7 +34,7 @@ export function buildProgram(): Command {
   registerInspectCommand(program);
 
   // Covers every registered command, including sub-commands like
-  // `deepeval test run`, which report as `test`.
+  // `bencheval test run`, which report as `test`.
   program.hook("preAction", (_thisCommand, actionCommand) => {
     captureCliCommand(
       topLevelNameOf(program, actionCommand),

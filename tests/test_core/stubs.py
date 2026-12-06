@@ -6,12 +6,12 @@ from unittest.mock import MagicMock
 from types import SimpleNamespace
 from typing import Callable, List, Optional, Protocol, runtime_checkable
 
-from deepeval.constants import ProviderSlug as PS
-from deepeval.metrics import BaseMetric, TaskCompletionMetric
-from deepeval.models.retry_policy import create_retry_decorator
-from deepeval.optimizer.types import ModuleId
-from deepeval.prompt.prompt import Prompt
-from deepeval.tracing.types import TraceSpanStatus
+from bencheval.constants import ProviderSlug as PS
+from bencheval.metrics import BaseMetric, TaskCompletionMetric
+from bencheval.models.retry_policy import create_retry_decorator
+from bencheval.optimizer.types import ModuleId
+from bencheval.prompt.prompt import Prompt
+from bencheval.tracing.types import TraceSpanStatus
 
 
 @runtime_checkable

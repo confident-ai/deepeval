@@ -1,6 +1,6 @@
 import pytest
 
-from deepeval.metrics import AudioLoopMetric
+from bencheval.metrics import AudioLoopMetric
 from tests.test_metrics.helpers import (
     loop_clip,
     measure,

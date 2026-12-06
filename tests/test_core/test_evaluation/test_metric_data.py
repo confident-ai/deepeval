@@ -1,18 +1,18 @@
 import pytest
 
-from deepeval import assert_test, evaluate
-from deepeval.evaluate.utils import create_metric_data
-from deepeval.metrics import (
+from bencheval import assert_test, evaluate
+from bencheval.evaluate.utils import create_metric_data
+from bencheval.metrics import (
     BaseConversationalMetric,
     BaseMetric,
     ExactMatchMetric,
 )
-from deepeval.metrics.utils import (
+from bencheval.metrics.utils import (
     check_at_least_one_metric_has_threshold,
     copy_metrics,
 )
-from deepeval.test_case import LLMTestCase
-from deepeval.tracing.api import MetricData
+from bencheval.test_case import LLMTestCase
+from bencheval.tracing.api import MetricData
 
 
 class StubMetric(BaseMetric):

@@ -1,5 +1,5 @@
 /**
- * deepeval's AI SDK integration, built on confident-trace (AI SDK 7).
+ * bencheval's AI SDK integration, built on confident-trace (AI SDK 7).
  *
  * Pass the tracer to `@ai-sdk/otel`'s integration:
  *
@@ -43,7 +43,7 @@ export interface AiSdkInstrumentationOptions {
 
 let currentOptions: AiSdkInstrumentationOptions | null = null;
 
-/** A tracer that traces AI SDK calls for deepeval. */
+/** A tracer that traces AI SDK calls for bencheval. */
 export function configureAiSdkTracing(
   options: AiSdkInstrumentationOptions = {},
 ): Tracer {

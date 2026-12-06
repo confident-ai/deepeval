@@ -1,5 +1,5 @@
 // /**
-//  * Example script demonstrating how to work with datasets in deepeval.ts
+//  * Example script demonstrating how to work with datasets in bencheval.ts
 //  *
 //  * This script shows:
 //  * 1. Loading a dataset from a CSV file
@@ -16,14 +16,14 @@ import { EvaluationDataset } from "../../src/dataset";
 
 // // When using as an installed package, you can import in several ways:
 // // Option 1: Import specific types directly from the root
-// // import { EvaluationDataset, LLMTestCase, ToolCall } from "deepeval-ts";
+// // import { EvaluationDataset, LLMTestCase, ToolCall } from "bencheval-ts";
 
 // // Option 2: Import from specific submodules
-// // import { EvaluationDataset } from "deepeval-ts/dataset";
-// // import { LLMTestCase, ToolCall } from "deepeval-ts/testCase";
+// // import { EvaluationDataset } from "bencheval-ts/dataset";
+// // import { LLMTestCase, ToolCall } from "bencheval-ts/testCase";
 
 // async function main() {
-//   console.log("DeepEval.ts Dataset Examples\n");
+//   console.log("BenchEval.ts Dataset Examples\n");
 
 //   // Example 1: Loading a dataset from a CSV file
 //   console.log("Example 1: Loading dataset from CSV file");
@@ -178,7 +178,7 @@ import { EvaluationDataset } from "../../src/dataset";
 //   } catch (error: any) {
 //     console.error("Error pushing dataset:", error);
 //     // If the error is about not being logged in, provide guidance
-//     if (error.message && error.message.includes("deepeval login")) {
+//     if (error.message && error.message.includes("bencheval login")) {
 //       console.log(
 //         "\nTo push datasets to Confident AI, you need to set your API key."
 //       );
@@ -223,7 +223,7 @@ import { EvaluationDataset } from "../../src/dataset";
 //   } catch (error: any) {
 //     console.error("Error pulling dataset:", error);
 //     // If the error is about not being logged in, provide guidance
-//     if (error.message && error.message.includes("deepeval login")) {
+//     if (error.message && error.message.includes("bencheval login")) {
 //       console.log(
 //         "\nTo pull datasets from Confident AI, you need to set your API key."
 //       );

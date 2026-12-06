@@ -1,7 +1,7 @@
 import pytest
 
-from deepeval.errors import DeepEvalError
-from deepeval.voice import (
+from bencheval.errors import BenchEvalError
+from bencheval.voice import (
     LiveKitProvider,
     PhoneConnector,
     SilenceTimeoutMixin,
@@ -10,11 +10,11 @@ from deepeval.voice import (
     SipTransport,
     TwilioProvider,
 )
-from deepeval.voice.connectors.providers.livekit import (
+from bencheval.voice.connectors.providers.livekit import (
     connector as livekit_module,
 )
-from deepeval.voice.connectors.providers.livekit import sip as sip_module
-from deepeval.voice.protocol import VoiceProtocol
+from bencheval.voice.connectors.providers.livekit import sip as sip_module
+from bencheval.voice.protocol import VoiceProtocol
 from tests.test_core.test_voice.helpers import install_fake_livekit
 
 CREDENTIALS = dict(url="wss://livekit.test", api_key="key", api_secret="secret")
@@ -79,12 +79,12 @@ def test_the_provider_picks_the_connector_behind_each_call():
 
 
 def test_a_phone_connector_needs_a_provider():
-    with pytest.raises(DeepEvalError, match="LiveKitProvider or"):
+    with pytest.raises(BenchEvalError, match="LiveKitProvider or"):
         PhoneConnector("+14155550100")
 
 
 def test_a_sip_connector_only_calls_through_livekit():
-    with pytest.raises(DeepEvalError, match="LiveKitProvider, got Twilio"):
+    with pytest.raises(BenchEvalError, match="LiveKitProvider, got Twilio"):
         SIPConnector(
             "sip:agent@sip.example.com",
             provider=TwilioProvider(public_url="https://x.ngrok.app"),
@@ -92,20 +92,20 @@ def test_a_sip_connector_only_calls_through_livekit():
 
 
 def test_a_sip_call_has_no_trunk_to_go_through():
-    with pytest.raises(DeepEvalError, match="trunk settings do not apply"):
+    with pytest.raises(BenchEvalError, match="trunk settings do not apply"):
         _sip(provider=_provider(trunk_id="ST_trunk"))
 
 
 @pytest.mark.parametrize("number", ["4155550100", "+0123", "+1 415 555 0100"])
 def test_a_phone_number_must_be_e164(number):
-    with pytest.raises(DeepEvalError, match="E.164"):
+    with pytest.raises(BenchEvalError, match="E.164"):
         PhoneConnector(number, provider=_provider(trunk_id="ST_trunk"))
 
 
 def test_a_phone_number_needs_an_outbound_trunk(monkeypatch):
     monkeypatch.delenv("LIVEKIT_SIP_OUTBOUND_TRUNK_ID", raising=False)
 
-    with pytest.raises(DeepEvalError, match="outbound SIP trunk"):
+    with pytest.raises(BenchEvalError, match="outbound SIP trunk"):
         _phone(provider=_provider())
 
 
@@ -175,13 +175,13 @@ async def test_a_phone_call_can_dial_through_an_inline_trunk(livekit):
 
 
 def test_an_inline_trunk_must_be_a_sip_address():
-    with pytest.raises(DeepEvalError, match="SIP address"):
+    with pytest.raises(BenchEvalError, match="SIP address"):
         _phone(provider=_provider(trunk_uri="trunk.example.com"))
 
 
 @pytest.mark.parametrize("uri", ["agent@example.com", "sip:example.com"])
 def test_a_sip_address_must_be_valid(uri):
-    with pytest.raises(DeepEvalError, match="SIP address"):
+    with pytest.raises(BenchEvalError, match="SIP address"):
         _sip(uri)
 
 
@@ -195,7 +195,7 @@ async def test_a_sip_call_dials_the_address_directly(livekit):
     [request] = _requests(calls, "dial")
     assert request.sip_trunk_id == ""
     assert request.sip_call_to == "riley"
-    assert request.sip_number == "deepeval"
+    assert request.sip_number == "bencheval"
     assert request.trunk.hostname == "sip.vapi.ai"
     assert request.trunk.auth_username == "user"
     assert request.trunk.auth_password == "pass"
@@ -253,7 +253,7 @@ async def test_a_failed_dial_explains_why_and_cleans_up(
     _, calls = livekit(dial_error=error)
     connector = _phone()
 
-    with pytest.raises(DeepEvalError, match=message):
+    with pytest.raises(BenchEvalError, match=message):
         await _dial(connector)
 
     assert len(_requests(calls, "delete_room")) == 1

@@ -1,5 +1,5 @@
 // SQLite local store for finished test runs. Opt in with
-// `DEEPEVAL_LOCAL_STORE=sqlite` (Node 24+); see `store.ts` for the schema.
+// `BENCHEVAL_LOCAL_STORE=sqlite` (Node 24+); see `store.ts` for the schema.
 
 export {
   LOCAL_STORE_JSON,

@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 import {
-  DeepEvalBaseLLM,
+  BenchEvalBaseLLM,
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
@@ -52,7 +52,7 @@ export interface AISDKModelOptions extends ExtraGenerationParams {
   costPerOutputToken?: number;
 }
 
-export class AISDKModel extends DeepEvalBaseLLM {
+export class AISDKModel extends BenchEvalBaseLLM {
   private readonly aiModel: any;
   private readonly maxOutputTokens?: number;
   private readonly extraParams: ExtraGenerationParams;

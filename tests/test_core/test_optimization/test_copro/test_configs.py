@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import random
 
-from deepeval.optimizer.algorithms import COPRO
+from bencheval.optimizer.algorithms import COPRO
 
 
 def test_copro_defaults() -> None:

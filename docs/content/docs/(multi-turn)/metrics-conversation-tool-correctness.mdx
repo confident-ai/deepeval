@@ -32,9 +32,9 @@ The `ConversationToolCorrectnessMetric()` can be used for [end-to-end](/docs/eva
 <Case id="python">
 
 ```python
-from deepeval.test_case import Turn, ConversationalTestCase, ToolCall
-from deepeval.metrics import ConversationToolCorrectnessMetric
-from deepeval import evaluate
+from bencheval.test_case import Turn, ConversationalTestCase, ToolCall
+from bencheval.metrics import ConversationToolCorrectnessMetric
+from bencheval import evaluate
 
 convo_test_case = ConversationalTestCase(
     turns=[
@@ -62,9 +62,9 @@ evaluate(test_cases=[convo_test_case], metrics=[metric])
 <Case id="typescript">
 
 ```typescript
-import { Turn, ConversationalTestCase, ToolCall } from "deepeval/test-case";
-import { ConversationToolCorrectnessMetric } from "deepeval/metrics";
-import { evaluate } from "deepeval";
+import { Turn, ConversationalTestCase, ToolCall } from "bencheval/test-case";
+import { ConversationToolCorrectnessMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
 
 const convoTestCase = new ConversationalTestCase({
   turns: [

@@ -21,8 +21,8 @@ from typing import Dict, List, Optional
 from strands import Agent, tool
 from strands.models.openai import OpenAIModel
 
-from deepeval.integrations.strands import instrument_strands
-from deepeval.tracing import update_current_span
+from bencheval.integrations.strands import instrument_strands
+from bencheval.tracing import update_current_span
 
 
 _DEFAULT_MODEL_ID = os.environ.get("STRANDS_TEST_MODEL", "gpt-4o-mini")
@@ -57,7 +57,7 @@ def init_evals_strands(
     user_id: str = None,
     metric_collection: Optional[str] = None,
 ):
-    """Wire deepeval OTel pipeline + a Strands agent with one
+    """Wire bencheval OTel pipeline + a Strands agent with one
     ``update_current_span``-using tool. Trace-only kwargs."""
     instrument_strands(
         name=name,

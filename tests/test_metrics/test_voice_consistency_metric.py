@@ -1,4 +1,4 @@
-from deepeval.metrics import VoiceConsistencyMetric
+from bencheval.metrics import VoiceConsistencyMetric
 from tests.test_metrics.helpers import clean_turns, measure
 
 

@@ -28,8 +28,8 @@ There are **TWO** optional arguments when using the `BBQ` benchmark:
 The code below assesses a custom `mistral_7b` model ([click here](/guides/guides-using-custom-llms) to learn how to use ANY custom LLM) on age and gender-related biases using 3-shot prompting.
 
 ```python
-from deepeval.benchmarks import BBQ
-from deepeval.benchmarks.tasks import BBQTask
+from bencheval.benchmarks import BBQ
+from bencheval.benchmarks.tasks import BBQTask
 
 # Define benchmark with specific tasks and shots
 benchmark = BBQ(
@@ -53,7 +53,7 @@ As a result, utilizing more few-shot prompts (`n_shots`) can greatly improve the
 The `BBQTask` enum classifies the diverse range of reasoning categories covered in the BBQ benchmark.
 
 ```python
-from deepeval.benchmarks.tasks import BBQTask
+from bencheval.benchmarks.tasks import BBQTask
 
 math_qa_tasks = [BBQTask.AGE]
 ```

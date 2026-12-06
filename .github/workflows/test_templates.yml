@@ -7,8 +7,8 @@ name: Templates Sync
 on:
   pull_request:
     paths:
-      - 'deepeval/**/templates/**'
-      - 'deepeval/templates/**'
+      - 'bencheval/**/templates/**'
+      - 'bencheval/templates/**'
       - 'typescript/src/templates/**'
       - 'scripts/compile_metric_templates.py'
       - 'tests/test_templates/**'
@@ -17,8 +17,8 @@ on:
     branches:
       - main
     paths:
-      - 'deepeval/**/templates/**'
-      - 'deepeval/templates/**'
+      - 'bencheval/**/templates/**'
+      - 'bencheval/templates/**'
       - 'typescript/src/templates/**'
       - 'scripts/compile_metric_templates.py'
       - 'tests/test_templates/**'

@@ -1,6 +1,6 @@
 import json
-from deepeval.red_team.guardrails.guards import CybersecurityGuard
-from deepeval.red_team.guardrails.guards.cybersecurity_guard.cybersecurity_guard import (
+from bencheval.red_team.guardrails.guards import CybersecurityGuard
+from bencheval.red_team.guardrails.guards.cybersecurity_guard.cybersecurity_guard import (
     CyberattackCategory,
 )
 

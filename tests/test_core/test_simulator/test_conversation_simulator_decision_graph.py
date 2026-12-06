@@ -2,13 +2,13 @@ from typing import List, Optional
 
 import pytest
 
-from deepeval.dataset.golden import ConversationalGolden
-from deepeval.simulator import (
+from bencheval.dataset.golden import ConversationalGolden
+from bencheval.simulator import (
     ConversationSimulator,
     SimulationNode,
     default_simulation_node,
 )
-from deepeval.test_case.conversational_test_case import Turn
+from bencheval.test_case.conversational_test_case import Turn
 from tests.test_core.test_simulator.helpers import (
     StaticSimulatorModel,
     async_static_callback,
