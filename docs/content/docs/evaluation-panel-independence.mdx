@@ -1,0 +1,92 @@
+---
+id: evaluation-panel-independence
+title: Panel Independence
+sidebar_label: Panel Independence
+languages: [python]
+---
+
+:::caution
+`panel_independence()` is **experimental**. It runs only with [`DEEPEVAL_MODE=experimental`](/docs/environment-variables#deepeval-mode), and it may change or break between releases.
+:::
+
+When several judges score the same test cases, their agreement is easy to read as confidence. Judges that share a blind spot agree as well: two judges that make the same mistakes are worth one judge, however often they agree. `panel_independence()` reads the result of an `evaluate()` run in which several judges gave a verdict on the same test cases, and reports how many independent judges the panel holds, beside what the test cases alone would explain. With expected verdicts it also reports how often the judges were wrong together.
+
+## Usage
+
+```python
+from deepeval import evaluate
+from deepeval.evaluate.panel_independence import panel_independence
+from deepeval.metrics import GEval
+from deepeval.test_case import LLMTestCase, SingleTurnParams
+
+judges = [
+    GEval(
+        name="Grounded",
+        criteria="Is every claim in the actual output supported by the retrieval context?",
+        evaluation_params=[
+            SingleTurnParams.ACTUAL_OUTPUT,
+            SingleTurnParams.RETRIEVAL_CONTEXT,
+        ],
+        model=model,
+    )
+    for model in ["gpt-4.1", "gpt-4.1-mini", "o4-mini"]
+]
+
+test_cases = [
+    LLMTestCase(
+        input="How long is the warranty?",
+        actual_output="Every model has a five-year warranty.",
+        retrieval_context=["The premium models have a five-year warranty."],
+        # Optional: the verdict a person gave, and a category to split by
+        metadata={"expected": False, "category": "warranty"},
+    ),
+    # ... more test cases, each with a unique name
+]
+
+result = evaluate(test_cases=test_cases, metrics=judges)
+report = panel_independence(
+    result, expected_key="expected", category_key="category"
+)
+print(report.summary())
+```
+
+Run it with `DEEPEVAL_MODE=experimental` set, or after `deepeval set-mode experimental`.
+
+Each metric is a judge, told apart by its name and its evaluation model (`Grounded [GEval] (gpt-4.1)`), and its verdict on a test case is `pass` or `fail`. A metric that errored on a test case, or that has no threshold and so no pass or fail, gives no verdict there. The judges should all judge the same thing, as above: three models on one criterion. Different criteria are expected to disagree.
+
+`panel_independence()` takes one required argument and six optional ones:
+
+- `result`: what `evaluate()` returned, or its `test_results`.
+- [Optional] `judges`: the judges to keep, by the names above. Defaulted to every judge in the run.
+- [Optional] `expected_key`: a key of the test case `metadata` that holds the expected verdict: `True` or `"pass"`, `False` or `"fail"`. Test cases without one are left out of the numbers that need it.
+- [Optional] `category_key`: a key of the test case `metadata` that holds a category. Each category is then also measured on its own; a category with fewer than two test cases or judges is listed in `skipped_categories`.
+- [Optional] `classifiers`: when `True`, the judges are the run's [classifiers](/docs/classifiers-introduction) instead of its metrics, and a verdict is the label a classifier gave. The expected verdict is then a label, taken from `expected_key` or from the expected label the classifiers were given. Defaulted to `False`.
+- [Optional] `seed`: fixes the random deals of the baseline. Defaulted to a seed derived from the verdicts, so the same run always gives the same numbers.
+- [Optional] `baseline_draws`: how many random deals the baseline uses. Defaulted to `2000`. Fewer run faster, and the numbers then differ from other implementations of the specification.
+
+## What It Reports
+
+`panel_independence()` returns a `PanelIndependenceReport`: `overall` for the whole run, `by_category` for each category, and `skipped_categories`. `summary()` puts them in words. Each result holds:
+
+- `effective_judges`: how many independent judges the panel holds. It is 1 when every judge gives the same verdicts, and comes close to the number of judges when their verdicts are unrelated. A judge that always gives the opposite verdict of another counts as the same judge.
+- `item_baseline`: what the test cases alone explain. Each test case keeps its verdicts, and they are dealt out among the judges at random; `mean`, `p2_5` and `p97_5` are taken over the deals. Judges that never look at each other still agree on a test case whose verdict most of them would give.
+- `reading`: whether `effective_judges` is `below`, `within` or `above` the 95% range of `item_baseline`.
+- `mean_pairwise_agreement` and `missing_verdict_rate`.
+- `expected`, when expected verdicts were given:
+  - `accuracy` of each judge, `best_single_accuracy`, and `majority_accuracy` (the verdict most judges gave; a tie counts as wrong).
+  - `mean_error_phi`: the mean correlation of the judges' errors over the pairs of judges, and `kish_effective_judges`, Kish's effective number `k / (1 + (k - 1) * mean_error_phi)` for `k` judges.
+  - `all_wrong`: on how many of the `joint_test_cases` (those two or more judges judged) every judge that gave a verdict was wrong.
+
+## How To Read It
+
+Below the range of `item_baseline`, some judges agree with each other more than the test cases explain: they are likely to share a bias or a blind spot. Within the range, the agreement is what the test cases alone explain, so the run does not show that the judges depend on each other.
+
+On test cases with a right answer, independent judges that are all right also agree, so `effective_judges` reads low there. The error numbers do not have that problem: `mean_error_phi` and `kish_effective_judges` ask how much the judges are wrong together. The error correlation needs judges that are sometimes right and sometimes wrong: a pair is left out when one of the two is right on every test case it shares with the other, or wrong on every one. When `pairs_used` is below `pairs_possible`, or `kish_above_judges` is `True`, read `all_wrong` and the accuracies before the Kish number.
+
+A whole run can average out what one category hides: a category in which every judge fails on the same test cases. `category_key` shows each category on its own.
+
+## How Is It Calculated?
+
+`panel_independence()` follows sections 1 to 6b of the [yoriai-measure-v2 specification](https://github.com/ogasurfproject-jpg/yoriai/blob/main/SPEC.md). Each verdict is a centred one-hot vector, `effective_judges` is the participation ratio `N² / Σ S_ij²` of the cosine similarities `S` between the judges' vectors, every sum runs left to right, and the random deals of the baseline come from SHA-256 in counter mode. The numbers are therefore the same in every Python version, and the tests check them against the specification's published conformance vectors. It uses the Python standard library only and sends nothing anywhere.
+
+It takes a few seconds for five judges on 500 test cases.
