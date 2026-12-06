@@ -69,33 +69,37 @@ function toolCallType(tool: ToolCall): ToolCallType {
 
 /**
  * Largest sum of match scores over one-to-one pairings of expected and called
- * tools: the Hungarian algorithm on the score matrix padded to a square with
- * zeros. Picking each expected tool's best remaining call in turn depends on
- * the order of the expected tools.
+ * tools: the Hungarian algorithm on the rectangular score matrix, with the
+ * shorter list as rows, so the work is O(rows^2 * columns). Picking each
+ * expected tool's best remaining call in turn depends on the order of the
+ * expected tools.
  */
-function bestTotalMatchScore(scores: number[][]): number {
-  const size = Math.max(scores.length, ...scores.map((row) => row.length));
-  if (size === 0) return 0;
-  // Minimize the negated scores; padded cells pair a tool with nothing and score 0.
-  const cost = (i: number, j: number): number =>
-    i < scores.length && j < scores[i].length ? -scores[i][j] : 0;
-  const u = new Array<number>(size + 1).fill(0);
-  const v = new Array<number>(size + 1).fill(0);
-  const rowOfCol = new Array<number>(size + 1).fill(0);
-  const way = new Array<number>(size + 1).fill(0);
-  for (let i = 1; i <= size; i++) {
+function bestTotalMatchScore(matrix: number[][]): number {
+  if (matrix.length === 0 || matrix[0].length === 0) return 0;
+  const scores =
+    matrix.length > matrix[0].length
+      ? matrix[0].map((_, j) => matrix.map((row) => row[j]))
+      : matrix;
+  const rows = scores.length;
+  const cols = scores[0].length;
+  // Minimize the negated scores. Every row gets a column; spare columns stay unpaired.
+  const u = new Array<number>(rows + 1).fill(0);
+  const v = new Array<number>(cols + 1).fill(0);
+  const rowOfCol = new Array<number>(cols + 1).fill(0);
+  const way = new Array<number>(cols + 1).fill(0);
+  for (let i = 1; i <= rows; i++) {
     rowOfCol[0] = i;
     let j0 = 0;
-    const minSlack = new Array<number>(size + 1).fill(Infinity);
-    const used = new Array<boolean>(size + 1).fill(false);
+    const minSlack = new Array<number>(cols + 1).fill(Infinity);
+    const used = new Array<boolean>(cols + 1).fill(false);
     do {
       used[j0] = true;
       const i0 = rowOfCol[j0];
       let delta = Infinity;
       let j1 = 0;
-      for (let j = 1; j <= size; j++) {
+      for (let j = 1; j <= cols; j++) {
         if (used[j]) continue;
-        const slack = cost(i0 - 1, j - 1) - u[i0] - v[j];
+        const slack = -scores[i0 - 1][j - 1] - u[i0] - v[j];
         if (slack < minSlack[j]) {
           minSlack[j] = slack;
           way[j] = j0;
@@ -105,7 +109,7 @@ function bestTotalMatchScore(scores: number[][]): number {
           j1 = j;
         }
       }
-      for (let j = 0; j <= size; j++) {
+      for (let j = 0; j <= cols; j++) {
         if (used[j]) {
           u[rowOfCol[j]] += delta;
           v[j] -= delta;
@@ -122,8 +126,8 @@ function bestTotalMatchScore(scores: number[][]): number {
     }
   }
   let total = 0;
-  for (let j = 1; j <= size; j++) {
-    if (rowOfCol[j]) total -= cost(rowOfCol[j] - 1, j - 1);
+  for (let j = 1; j <= cols; j++) {
+    if (rowOfCol[j]) total += scores[rowOfCol[j] - 1][j - 1];
   }
   return total;
 }

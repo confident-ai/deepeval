@@ -50,37 +50,33 @@ TOOL_SELECTION_LEVELS = [
 def _best_total_match_score(scores: List[List[float]]) -> float:
     """Largest sum of match scores over one-to-one pairings of expected and called tools.
 
-    Hungarian algorithm on the score matrix padded to a square with zeros. Picking each
-    expected tool's best remaining call in turn depends on the order of the expected tools.
+    Hungarian algorithm on the rectangular score matrix, with the shorter list as rows,
+    so the work is O(rows^2 * columns). Picking each expected tool's best remaining call
+    in turn depends on the order of the expected tools.
     """
-    size = max([len(scores)] + [len(row) for row in scores])
-    if size == 0:
+    if not scores or not scores[0]:
         return 0.0
-    # Minimize the negated scores; padded cells pair a tool with nothing and score 0.
-    cost = [
-        [
-            -scores[i][j] if i < len(scores) and j < len(scores[i]) else 0.0
-            for j in range(size)
-        ]
-        for i in range(size)
-    ]
-    u, v = [0.0] * (size + 1), [0.0] * (size + 1)
-    row_of_col, way = [0] * (size + 1), [0] * (size + 1)
-    for i in range(1, size + 1):
+    if len(scores) > len(scores[0]):
+        scores = [list(column) for column in zip(*scores)]
+    rows, cols = len(scores), len(scores[0])
+    # Minimize the negated scores. Every row gets a column; spare columns stay unpaired.
+    u, v = [0.0] * (rows + 1), [0.0] * (cols + 1)
+    row_of_col, way = [0] * (cols + 1), [0] * (cols + 1)
+    for i in range(1, rows + 1):
         row_of_col[0], j0 = i, 0
-        min_slack = [float("inf")] * (size + 1)
-        used = [False] * (size + 1)
+        min_slack = [float("inf")] * (cols + 1)
+        used = [False] * (cols + 1)
         while True:
             used[j0] = True
             i0, delta, j1 = row_of_col[j0], float("inf"), 0
-            for j in range(1, size + 1):
+            for j in range(1, cols + 1):
                 if not used[j]:
-                    slack = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                    slack = -scores[i0 - 1][j - 1] - u[i0] - v[j]
                     if slack < min_slack[j]:
                         min_slack[j], way[j] = slack, j0
                     if min_slack[j] < delta:
                         delta, j1 = min_slack[j], j
-            for j in range(size + 1):
+            for j in range(cols + 1):
                 if used[j]:
                     u[row_of_col[j]] += delta
                     v[j] -= delta
@@ -94,8 +90,8 @@ def _best_total_match_score(scores: List[List[float]]) -> float:
             row_of_col[j0] = row_of_col[j1]
             j0 = j1
     return sum(
-        -cost[row_of_col[j] - 1][j - 1]
-        for j in range(1, size + 1)
+        scores[row_of_col[j] - 1][j - 1]
+        for j in range(1, cols + 1)
         if row_of_col[j]
     )
 
