@@ -339,7 +339,7 @@ class DeepEvalSpanBridge(SpanProcessor):
                 setattr(collected, key, value)
         _attach(trace, state, collected)
         if isinstance(collected, AgentSpan):
-            _fill_agent_content(collected)
+            _fill_agent_content(state, collected)
         if not collected.tools_called:
             # Like ``@observe``, a span lists the tools run under it; an
             # integration's agent also lists those its intermediate steps ran.
@@ -570,7 +570,7 @@ def _trace_content(
         (span for span in candidates if isinstance(span, AgentSpan)),
         candidates[0] if candidates else None,
     )
-    content_input, content_output = _content_of(candidates)
+    content_input, content_output = _content_of(state, candidates)
     roots = {
         state.conversations[root.uuid]
         for root in trace.root_spans
@@ -592,9 +592,14 @@ def _trace_content(
     }
 
 
-def _content_of(spans: Sequence[BaseSpan]) -> Tuple[Any, Any]:
+def _content_of(
+    state: _TraceState, spans: Sequence[BaseSpan]
+) -> Tuple[Any, Any]:
     """The earliest input, narrowed to the latest user message, and the
-    latest-ending output among ``spans``."""
+    latest-ending output among ``spans``. Of spans that end at the same time,
+    the one that ended last gives the output."""
+    # ``state.spans`` is in the order spans ended.
+    ended = {uuid: order for order, uuid in enumerate(state.spans)}
     with_input = [span for span in spans if span.input is not None]
     with_output = [span for span in spans if span.output is not None]
     return (
@@ -606,19 +611,24 @@ def _content_of(spans: Sequence[BaseSpan]) -> Tuple[Any, Any]:
             else None
         ),
         (
-            max(with_output, key=lambda span: span.end_time).output
+            max(
+                with_output,
+                key=lambda span: (span.end_time, ended.get(span.uuid, -1)),
+            ).output
             if with_output
             else None
         ),
     )
 
 
-def _fill_agent_content(agent: AgentSpan) -> None:
+def _fill_agent_content(state: _TraceState, agent: AgentSpan) -> None:
     """An agent that records no content takes it from its own model calls
     and the agents it ran."""
     if agent.input is not None and agent.output is not None:
         return
-    content_input, content_output = _content_of(list(_content_spans(agent)))
+    content_input, content_output = _content_of(
+        state, list(_content_spans(agent))
+    )
     if agent.input is None:
         agent.input = content_input
     if agent.output is None:
@@ -645,7 +655,7 @@ def _derive_content(trace: Trace, state: _TraceState, span: BaseSpan) -> None:
             trace, state, "input", span.start_time, latest_user_text(span.input)
         )
     if span.output is not None and _replaceable(
-        trace, state, "output", lambda chosen: span.end_time > chosen
+        trace, state, "output", lambda chosen: span.end_time >= chosen
     ):
         _derive(trace, state, "output", span.end_time, span.output)
 
