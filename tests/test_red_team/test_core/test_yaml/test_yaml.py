@@ -75,3 +75,12 @@ def test_models_loads_from_yaml_class():
     )
     assert isinstance(simulator_model, DeepEvalBaseLLM)
     assert isinstance(evaluation_model, DeepEvalBaseLLM)
+
+
+def test_load_config_non_ascii(tmp_path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        'target:\n  purpose: "中文客服助手 — 保护隐私"\n', encoding="utf-8"
+    )
+    cfg = _load_config(str(config_path))
+    assert cfg["target"]["purpose"] == "中文客服助手 — 保护隐私"

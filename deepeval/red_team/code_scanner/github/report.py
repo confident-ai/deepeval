@@ -37,7 +37,7 @@ def _pr_number() -> Optional[int]:
     event_path = os.environ.get("GITHUB_EVENT_PATH")
     if event_path and os.path.exists(event_path):
         try:
-            with open(event_path) as f:
+            with open(event_path, encoding="utf-8") as f:
                 event = json.load(f)
             num = (event.get("pull_request") or {}).get("number")
             if num is None:
