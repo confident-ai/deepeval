@@ -176,9 +176,19 @@ def construct_base_model(
 ###################################
 
 
+def _unwrap_optional(annotation: Any) -> Any:
+    origin = get_origin(annotation)
+    if origin in (Union, UnionType):
+        args = [a for a in get_args(annotation) if a is not type(None)]
+        if len(args) == 1:
+            return args[0]
+    return annotation
+
+
 def _process_array_item(
     item_type: Any, field_name: str, parent_id: str
 ) -> List[OutputSchemaField]:
+    item_type = _unwrap_optional(item_type)
     field_id = str(uuid.uuid4())
     is_model = (
         hasattr(item_type, "__bases__") and BaseModel in item_type.__mro__
@@ -228,12 +238,8 @@ def _process_model(
         field_type = "STRING"
 
         # Unwrap Optional[X] (Union[X, None]) to its inner type
+        annotation = _unwrap_optional(annotation)
         origin = get_origin(annotation)
-        if origin in (Union, UnionType):
-            args = [a for a in get_args(annotation) if a is not type(None)]
-            if len(args) == 1:
-                annotation = args[0]
-                origin = get_origin(annotation)
 
         if annotation == str:
             field_type = "STRING"
