@@ -192,7 +192,7 @@ def main():
         test_cases=[test_case],
         metrics=[
             MCPUseMetric(threshold=0.5),
-            ToolCorrectnessMetric(should_consider_ordering=True),
+            ToolCorrectnessMetric(threshold=1.0, should_consider_ordering=True),
         ],
     )
 

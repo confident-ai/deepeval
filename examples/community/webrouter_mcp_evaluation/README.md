@@ -10,7 +10,7 @@ to search, then read the official page before answering. DeepEval scores the
 run with two metrics:
 
 - `MCPUseMetric`: whether the agent picked suitable MCP tools and arguments for the question.
-- `ToolCorrectnessMetric` with `should_consider_ordering=True`: whether it called `search` and then `extract`.
+- `ToolCorrectnessMetric` with `threshold=1.0` and `should_consider_ordering=True`: passes only when the agent called `search` and then `extract`.
 
 ## Setup
 
