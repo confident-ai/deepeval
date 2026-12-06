@@ -68,7 +68,7 @@ Each metric is a judge, told apart by its name and its evaluation model (`Ground
 
 `panel_independence()` returns a `PanelIndependenceReport`: `overall` for the whole run, `by_category` for each category, and `skipped_categories`. `summary()` puts them in words. Each result holds:
 
-- `effective_judges`: how many independent judges the panel holds. It is 1 when every judge gives the same verdicts, and comes close to the number of judges when their verdicts are unrelated. A judge that always gives the opposite verdict of another counts as the same judge.
+- `effective_judges`: how many independent judges the panel holds. It is 1 when every judge gives the same verdicts. It reaches the number of judges only when the judges' vectors are orthogonal: with pass and fail, when every pair of judges agrees on exactly half of the test cases both judged. Judges that give their verdicts independently usually score less, so read it against `item_baseline`. A judge that always gives the opposite verdict of another counts as the same judge.
 - `item_baseline`: what the test cases alone explain. Each test case keeps its verdicts, and they are dealt out among the judges at random; `mean`, `p2_5` and `p97_5` are taken over the deals. Judges that never look at each other still agree on a test case whose verdict most of them would give.
 - `reading`: whether `effective_judges` is `below`, `within` or `above` the 95% range of `item_baseline`.
 - `mean_pairwise_agreement` and `missing_verdict_rate`.
