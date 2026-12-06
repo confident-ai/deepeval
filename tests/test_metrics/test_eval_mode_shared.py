@@ -22,6 +22,7 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalMode
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase
+from deepeval.semantic_layer.evaluator import EvaluatorEvalMode
 
 from tests.test_metrics.system_one_fakes import (
     ExplodingSystemOneModel,
@@ -68,11 +69,19 @@ def _takes(cls, name):
     return name in inspect.signature(cls.__init__).parameters
 
 
+def _offers_system_one(cls):
+    # Metrics such as the voice roll-ups take a system_one_model for their
+    # hybrid decision points but don't offer `system_one` as a mode.
+    info = getattr(cls, "evaluator_info", None)
+    return info is None or EvaluatorEvalMode.SYSTEM_ONE in info.eval_modes
+
+
 def test_every_system_one_metric_uses_its_system_one_model():
     missing = [
         cls.__name__
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
+        and _offers_system_one(cls)
         and cls.__name__ not in NO_WHOLE_METRIC_FORM
         and not has_whole_metric_form(object.__new__(cls))
     ]
@@ -84,6 +93,7 @@ def test_every_system_one_metric_takes_eval_mode():
         cls.__name__
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
+        and _offers_system_one(cls)
         and not _takes(cls, "eval_mode")
         and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
     ]
