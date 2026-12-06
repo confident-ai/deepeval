@@ -1,0 +1,462 @@
+---
+id: ai-sdk
+title: Vercel AI SDK
+sidebar_label: Vercel AI SDK
+languages: [typescript]
+---
+
+<IntegrationTagsDisplayer otel={true} cicdEvals={true} traceability={true} />
+
+[Vercel AI SDK](https://ai-sdk.dev/) is a TypeScript toolkit for calling LLMs — `generateText`, `streamText`, tools, structured output, and embeddings — with built-in OpenTelemetry spans for every step.
+
+The `bencheval` integration registers an OpenTelemetry processor that turns those `ai.*` spans into traces you can inspect and evaluate. No rewrite of your AI SDK calls beyond enabling telemetry.
+
+:::tip[Judge model vs tracing]
+This page covers **tracing and evaluating** AI SDK apps. To use an AI SDK `LanguageModel` as the judge behind a metric, see [Vercel AI SDK (models)](/integrations/models/ai-sdk).
+:::
+
+<AgentTraceTerminal
+  title="ai_sdk_agent · bencheval"
+  ariaLabel="Example Vercel AI SDK trace with per-step metric scores"
+  lines={[
+    { kind: "cmd", name: "npx bencheval test run ai-sdk-agent.test.ts" },
+    { kind: "blank" },
+    { kind: "root", prefix: "●", name: "ai_sdk_agent" },
+    { kind: "blank", prefix: "│" },
+    {
+      kind: "llm",
+      prefix: "└─",
+      name: "ai.generateText",
+      metric: "Task Completion",
+      score: "0.96",
+      duration: "180ms",
+      pass: true,
+    },
+    {
+      kind: "llm",
+      prefix: "   ├─",
+      name: "gpt-4o-mini · chooseTool",
+      metric: "G-Eval",
+      score: "0.44",
+      duration: "62ms",
+      pass: false,
+    },
+    {
+      kind: "tool",
+      prefix: "   ├─",
+      name: 'getWeather(city="Tokyo")',
+      duration: "18ms",
+    },
+    {
+      kind: "llm",
+      prefix: "   └─",
+      name: "gpt-4o-mini · finalAnswer",
+      metric: "Answer Relevancy",
+      score: "0.95",
+      duration: "74ms",
+      pass: true,
+    },
+    { kind: "blank" },
+    {
+      kind: "summary",
+      name: "Trace score  0.78   ·   2/3 metrics passed",
+      pass: false,
+    },
+  ]}
+/>
+
+`bencheval`'s Vercel AI SDK integration enables you to:
+
+- **Trace every AI SDK call** — `configureAiSdkTracing(...)` once, then pass its tracer to `@ai-sdk/otel`'s `OpenTelemetry` integration in each call's `telemetry`.
+- **Evaluate the complete ordered [generation/tool-loop trajectory](/docs/evaluation-trajectory-based-llm-evals)** across all applicable LLM, tool, and retriever spans.
+- **Evaluate traces or individual components** with any `bencheval` metric.
+- **Run evals from scripts or CI/CD** — same instrumentation, different surfaces.
+- **Customize trace and span data** through configure options and `bencheval`'s span-staging helpers.
+
+## Version Compatibility
+
+:::warning[AI SDK 7 only]
+`bencheval` traces AI SDK 7 (`ai>=7.0.93 <8`) through `@ai-sdk/otel`, on [confident-trace](https://www.npmjs.com/package/confident-trace), which needs Node.js 22 or later. AI SDK 5 and 6's `experimental_telemetry` is no longer supported.
+:::
+
+## Getting Started
+
+<Steps>
+
+<Step>
+
+### Installation
+
+```bash
+npm install bencheval ai @ai-sdk/openai @ai-sdk/otel
+```
+
+No Confident AI account is needed to evaluate locally. Traces are built in-process either way; a `CONFIDENT_API_KEY` only adds the upload, so run `npx bencheval login` when you want them in a shared dashboard too.
+
+</Step>
+
+<Step>
+
+### Instrument and evaluate
+
+Call `configureAiSdkTracing(...)` once at startup, then pass its tracer to `@ai-sdk/otel`'s `OpenTelemetry` integration in the `telemetry` of every AI SDK call you want traced.
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import { generateText, tool, stepCountIs } from "ai";
+import { openai } from "@ai-sdk/openai";
+import { z } from "zod";
+
+import { OpenTelemetry } from "@ai-sdk/otel";
+import { configureAiSdkTracing } from "bencheval/integrations/ai-sdk";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+
+const telemetry = {
+  integrations: [
+    new OpenTelemetry({ tracer: configureAiSdkTracing({ name: "weather-app" }) }),
+  ],
+};
+
+const ask = (question: string) =>
+  generateText({
+    model: openai("gpt-4o-mini"),
+    prompt: question,
+    tools: {
+      getWeather: tool({
+        description: "Get the current weather for a city.",
+        inputSchema: z.object({ city: z.string() }),
+        execute: async ({ city }) => ({
+          weather: city.toLowerCase() === "tokyo" ? "Sunny, 72F" : "Rainy, 55F",
+        }),
+      }),
+    },
+    stopWhen: stepCountIs(2),
+    telemetry,
+  });
+
+// Goldens are the inputs you want to evaluate.
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What's the weather in Tokyo?" })],
+});
+
+// The `TaskCompletionMetric` is passed into the `evalsIterator`.
+for await (const golden of dataset.evalsIterator({
+  metrics: [new TaskCompletionMetric()],
+})) {
+  await ask((golden as Golden).input);
+}
+```
+
+Done ✅. You've run your first eval with full traceability into the Vercel AI SDK via `bencheval`.
+
+</Step>
+
+</Steps>
+
+:::caution[Telemetry is opt-in per call]
+AI SDK only emits spans for calls whose `telemetry` lists the `OpenTelemetry` integration with `bencheval`'s tracer. Forgetting it means `bencheval` never sees the call — configure once, pass `telemetry` on every `generateText` / `streamText` you care about.
+:::
+
+## What gets traced
+
+Each top-level AI SDK call (`generateText`, `streamText`, `generateObject`, `streamObject`) that has telemetry enabled produces a **trace**. Inside it, AI SDK's spans map to `bencheval` span types:
+
+| AI SDK span                                              | `bencheval` span |
+| -------------------------------------------------------- | --------------- |
+| `ai.generateText`, `ai.streamText`, `ai.generateObject`, `ai.streamObject` | Agent |
+| their model calls (`.doGenerate` / `.doStream`)          | LLM             |
+| `ai.toolCall`                                            | Tool            |
+
+```text
+Trace                              ← what the user observes
+└── Agent: ai.generateText          ← one generateText(...) call
+    ├── LLM: chat gpt-4o-mini        ← model chooses a tool
+    ├── Tool: getWeather             ← tool input + output
+    └── LLM: chat gpt-4o-mini        ← final answer
+```
+
+The trace and its component spans are independently evaluable. Every tool call is also collected onto the agent and the trace's `toolsCalled` so trace-level metrics can reason about tool use. Stage agent / LLM / tool metrics with `nextAgentSpan` / `nextLlmSpan` / `nextToolSpan`, or score the whole run with trace-level metrics on `evalsIterator`. Embedding calls aren't traced.
+
+## Running evals
+
+There are two surfaces for running evals against an AI SDK app. Pick by where you want results to surface — your terminal during development, or your CI pipeline as a pass/fail gate.
+
+### In CI/CD (Vitest)
+
+Use the `toPass()` matcher. The golden is the subject; `task` produces the trace judged against it. A failing metric fails the test, which fails the build.
+
+```typescript title="ai-sdk-agent.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { ask } from "./ai-sdk-agent";
+import "bencheval/vitest";
+
+const dataset = new EvaluationDataset({
+  goldens: [
+    new Golden({ input: "What's the weather in Tokyo?" }),
+    new Golden({ input: "What's the weather in London?" }),
+  ],
+});
+
+it.each(dataset.goldens as Golden[])(
+  "completes the weather task",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => ask(g.input),
+    });
+  },
+);
+```
+
+Run it with:
+
+```bash
+npx bencheval test run ai-sdk-agent.test.ts
+```
+
+### In a script
+
+Use `EvaluationDataset` + `evalsIterator(...)`. Each `Golden` becomes one AI SDK run, and metrics passed to the iterator score the resulting trace end-to-end.
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+const dataset = new EvaluationDataset({
+  goldens: [
+    new Golden({ input: "What's the weather in Tokyo?" }),
+    new Golden({ input: "What's the weather in London?" }),
+  ],
+});
+
+for await (const golden of dataset.evalsIterator({
+  metrics: [new TaskCompletionMetric()],
+})) {
+  await ask((golden as Golden).input);
+}
+```
+
+:::note[Evals keep spans in-process automatically]
+While `evalsIterator()` or `toPass()` is running, `bencheval` collects the spans in-process so metrics can read them. Outside evals, with a `CONFIDENT_API_KEY`, spans export over OTLP to Confident AI.
+:::
+
+## Evaluate agent trajectories
+
+For AI SDK, trajectory evaluation scores the complete ordered generation/tool-loop trace: the root generation and every applicable model, tool, and retriever span in execution order. There is no separate agent span. This differs from output-only evaluation, which judges only the final response, and component evaluation, which scores one span without considering the full tool loop.
+
+Pass trajectory metrics to `evalsIterator(...)`, then call the instrumented `ask(...)` function from above once per golden. Its `telemetry` configuration keeps the generation and tool loop in one trace.
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import {
+  TaskCompletionMetric,
+  StepEfficiencyMetric,
+  PlanAdherenceMetric,
+} from "bencheval/metrics";
+...
+
+const trajectoryMetrics = [
+  new TaskCompletionMetric(),
+  new StepEfficiencyMetric(),
+  new PlanAdherenceMetric(),
+];
+
+for await (const golden of dataset.evalsIterator({
+  metrics: trajectoryMetrics,
+})) {
+  await ask((golden as Golden).input);
+}
+```
+
+See the [trajectory evaluation guide](/docs/evaluation-trajectory-based-llm-evals) for metric selection and CI/CD patterns. To diagnose a trajectory score at a narrower level, apply metrics to the individual components below.
+
+## Applying metrics to components
+
+Passing `metrics=[...]` to `evalsIterator` evaluates the overall AI SDK run. To evaluate a component instead, stage metrics onto the next span the processor opens.
+
+### LLM calls
+
+Wrap the call in `nextLlmSpan(...)`. The processor drains the staged metric onto the **first LLM span** it opens inside the callback — typically the root `ai.generateText` / `ai.streamText` span.
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    ask((golden as Golden).input),
+  );
+}
+```
+
+:::caution[One-shot per run]
+`nextLlmSpan` stages config for the **first** LLM span AI SDK opens inside the callback. Later model steps in the same `generateText` — the tool-choice `doGenerate` followed by the final-answer `doGenerate` — won't receive it. To score every model call, use `setTracingContext(...)` instead, or score the run end-to-end with trace-level metrics on `evalsIterator({ metrics: [...] })`.
+:::
+
+### Tool calls
+
+Inside a tool `execute` body your code **is** the tool span, so reach it with `updateCurrentSpan(...)`:
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import { updateCurrentSpan } from "bencheval/tracing";
+import { tool } from "ai";
+import { z } from "zod";
+...
+
+const getWeather = tool({
+  description: "Get the current weather for a city.",
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => {
+    updateCurrentSpan({
+      metadata: { operation: "getWeather" },
+    });
+    return {
+      weather: city.toLowerCase() === "tokyo" ? "Sunny, 72F" : "Rainy, 55F",
+    };
+  },
+});
+```
+
+`nextToolSpan(...)` stages the same fields from outside the tool, on the same one-shot semantic as `nextLlmSpan`.
+
+## Customizing trace and span data
+
+AI SDK owns the span lifecycle, so customization happens at configure time or the span-staging boundary.
+
+- Use `configureAiSdkTracing({...})` for defaults that apply to every trace.
+- Use `nextAgentSpan(...)` / `nextLlmSpan(...)` / `nextToolSpan(...)` to stage component-level fields onto the next span AI SDK opens.
+- Use `updateCurrentSpan(...)` / `updateCurrentTrace(...)` inside a tool body, where your code already sits on the span.
+
+Configure-level defaults:
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+const tracer = configureAiSdkTracing({
+  name: "weather-app",
+  environment: "development",
+});
+```
+
+## Advanced patterns
+
+### Score every matching span with `setTracingContext`
+
+Where `next*Span(...)` is one-shot, `setTracingContext(...)` is scope-wide: it applies to **every** matching span in the callback. Use this when a tool loop makes several model calls and you want all of them scored.
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import { AnswerRelevancyMetric, ToolCorrectnessMetric } from "bencheval/metrics";
+import { setTracingContext } from "bencheval/tracing";
+...
+
+await setTracingContext(
+  {
+    llmSpanContext: {
+      metrics: [new AnswerRelevancyMetric()],
+      toolsMetrics: [new ToolCorrectnessMetric()],
+    },
+  },
+  () => ask("What's the weather in Tokyo?"),
+);
+```
+
+`toolsMetrics` is declared on `llmSpanContext` but targets the tool spans in scope.
+
+### Streaming
+
+`streamText` / `streamObject` produce the same span types as their non-streaming counterparts. Consume the stream fully so the span can end with a complete output:
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import { streamText } from "ai";
+...
+
+const { textStream } = streamText({
+  model: openai("gpt-4o-mini"),
+  prompt: "Count from 1 to 5.",
+  telemetry,
+});
+
+for await (const chunk of textStream) {
+  // consume chunks so the span completes
+}
+```
+
+## API reference
+
+`configureAiSdkTracing({...})` accepts the following options and returns an OpenTelemetry `Tracer` to pass to `@ai-sdk/otel`'s `OpenTelemetry` integration.
+
+| Field                   | Type      | Description                                                                 |
+| ----------------------- | --------- | --------------------------------------------------------------------------- |
+| `name`                  | `string`  | Default trace name.                                                         |
+| `environment`           | `string`  | Trace environment, e.g. `"development"` or `"production"`.                    |
+
+Also exported:
+
+- `forceFlush()` — wait for pending spans to be sent (useful before a process exits outside an eval).
+
+For native tracing helpers (`observe`, `updateCurrentTrace`, `updateCurrentSpan`, `nextLlmSpan`) see the [tracing reference](/docs/evaluation-llm-tracing).
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "Do I need an API key to evaluate an AI SDK app locally?",
+      answer: (
+        <>
+          No. Without a <code>CONFIDENT_API_KEY</code>, <code>bencheval</code> still
+          collects every span in-process, so metrics, datasets,{" "}
+          <code>evalsIterator()</code> and <code>toPass()</code> all work. The key
+          buys one thing: uploading the trace to Confident AI.
+        </>
+      ),
+    },
+    {
+      question: "Why don't I see any spans?",
+      answer: (
+        <>
+          AI SDK telemetry is opt-in. Confirm you called{" "}
+          <code>configureAiSdkTracing(...)</code> once and passed its tracer to{" "}
+          <code>@ai-sdk/otel</code>'s <code>OpenTelemetry</code> integration in
+          the <code>telemetry</code> of the <code>generateText</code> /{" "}
+          <code>streamText</code> call. Without it, AI SDK emits no spans.
+        </>
+      ),
+    },
+    {
+      question: "Can I gate CI/CD on my AI SDK app's metrics?",
+      answer: (
+        <>
+          Yes. Use{" "}
+          <code>
+            expect(golden).toPass([...], {"{ task: (g) => ask(g.input) }"})
+          </code>{" "}
+          in a Vitest test and run <code>npx bencheval test run</code> so a
+          failing metric fails the build.
+        </>
+      ),
+    },
+    {
+      question: "Is this the same as the Vercel AI SDK model page?",
+      answer: (
+        <>
+          No. This page instruments your app's{" "}
+          <code>generateText</code> / tools / embeddings for tracing and evals.
+          The{" "}
+          <a href="/integrations/models/ai-sdk">models page</a> wraps an AI SDK{" "}
+          <code>LanguageModel</code> as the judge behind a metric (
+          <code>AISDKModel</code>).
+        </>
+      ),
+    },
+    {
+      question: "Can I monitor an AI SDK app in production?",
+      answer: (
+        <>
+          Yes. Keep <code>configureAiSdkTracing(...)</code> registered, pass
+          <code>telemetry</code> on each call, and set <code>threadId</code> with{" "}
+          <code>updateCurrentTrace(...)</code> from a
+          tool.{" "}
+          <a href="https://www.confident-ai.com/products/llm-observability">Confident AI</a> flags the failing production
+          traces.
+        </>
+      ),
+    },
+  ]}
+/>

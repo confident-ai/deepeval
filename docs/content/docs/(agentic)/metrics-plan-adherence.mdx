@@ -1,0 +1,243 @@
+---
+id: metrics-plan-adherence
+title: Plan Adherence
+sidebar_label: Plan Adherence
+languages: [python, typescript]
+---
+<MetricTagsDisplayer jev={true} usesLLMs={true} singleTurn={true} agent={true} trajectory={true} referenceless={true} />
+
+The Plan Adherence metric is an agentic metric that extracts the task and plan from your agent's trace which are then used to evaluate **how well your agent has adhered to the plan** in completing the task. It is a self-explaining eval, which means it outputs a reason for its metric score.
+
+:::info
+Plan Adherence metric analyzes your **agent's full trace** to extract the plan and analyse agent's execution in adhering to this plan, this requires [setting up tracing](/docs/evaluation-llm-tracing).
+:::
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+To begin, [set up tracing](/docs/evaluation-llm-tracing) and simply supply the `PlanAdherenceMetric()` to your agent's `@observe` tag or in the <Term py="evals_iterator" ts="evalsIterator"/> method.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from somewhere import llm
+from bencheval.tracing import observe, update_current_trace
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import PlanAdherenceMetric
+from bencheval.test_case import ToolCall
+
+
+@observe
+def tool_call(input):
+    ...
+    return [ToolCall(name="CheckWhether")]
+
+@observe
+def agent(input):
+    tools = tool_call(input)
+    output = llm(input, tools)
+    update_current_trace(
+        input=input,
+        output=output,
+        tools_called=tools
+    )
+    return output
+
+
+# Create dataset
+dataset = EvaluationDataset(goldens=[Golden(input="What's the weather like in SF?")])
+
+# Initialize metric
+metric = PlanAdherenceMetric(threshold=0.7, model="gpt-4o")
+
+# Loop through dataset
+for golden in dataset.evals_iterator(metrics=[metric]):
+    agent(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import { Golden, EvaluationDataset } from "bencheval/dataset";
+import { PlanAdherenceMetric } from "bencheval/metrics";
+import { ToolCall } from "bencheval/test-case";
+import { llm } from "./somewhere";
+
+const toolCall = observe({
+  type: "tool",
+  fn: async (input: string) => {
+    // ...
+    return [new ToolCall({ name: "CheckWhether" })];
+  },
+});
+
+const agent = observe({
+  type: "agent",
+  fn: async (input: string) => {
+    const tools = await toolCall(input);
+    const output = await llm(input, tools);
+    updateCurrentTrace({
+      input,
+      output,
+      toolsCalled: tools,
+    });
+    return output;
+  },
+});
+
+// Create dataset
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What's the weather like in SF?" })],
+});
+
+// Initialize metric
+const metric = new PlanAdherenceMetric({ threshold: 0.7, model: "gpt-4o" });
+
+// Loop through dataset
+for await (const golden of dataset.evalsIterator({ metrics: [metric] })) {
+  await agent((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **NINE** optional parameters when creating a `PlanAdherenceMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SEVEN** optional parameters when creating a `PlanAdherenceMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+To learn more about how the <Term py="evals_iterator" ts="evalsIterator"/> work, [click here.](/docs/evaluation-end-to-end-llm-evals#e2e-evals-for-tracing)
+
+:::info
+The `PlanAdherenceMetric` is an agentic trace-only metric, so unlike other `bencheval` metrics, it cannot be used as a standaolne and **MUST** be used in the <Term py="evals_iterator" ts="evalsIterator"/> or `observe` decorator.
+:::
+
+## How Is It Calculated?
+
+You can change how the `PlanAdherenceMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `PlanAdherenceMetric` score is calculated by following these steps:
+
+- Extract **Task** from the trace, this defines the user's goal or intent for the agent and is actionable.
+- Extract **Plan** from the trace, a plan is extracted from the agent's `thinking` or `reasoning`. If there are no statements that clearly define or imply a plan from the trace, the metric passes by default with a score of `1`.
+- Evaluate the **agent's execution steps** from the trace and see how accurately the agent has adhered to the plan.
+
+<Equation formula="\text{Plan Adherence Score} = \text{AlignmentScore}(\text{(Task, Plan)}, \text{Execution Steps})" />
+
+- The **Alignment Score** uses an LLM to generate the final score with all the pre-processed and extracted information like plan, task and execution steps.
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the LLM still extracts the task and plan, but the adherence score is given by Jev, a System One model, as a five-level rating mapped onto 0 to 1. The reason states Jev's score and confidence. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the trace (only each span's name, type, inputs, outputs and tool calls) and asked three choice questions. Each has a "The agent states no plan" option that is not applicable, so an agent with no plan scores 1. The questions are:
+
+| Question                                                                                                                                                                                                                                                                                                                  | Type   | Weight |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
+| Does the agent run in `trace` carry out every step of the plan the agent states in `trace` (in its reasoning, thoughts or an explicit plan), explicitly and in the stated order? (Yes, every planned step is carried out in order, No, a planned step is missing, only implied or out of order, The agent states no plan) | Choice | 2      |
+| Does the agent run in `trace` take any major action, tool call or reasoning step that is not part of the plan the agent states in `trace` (in its reasoning, thoughts or an explicit plan)? (No, it does only what the plan says, Yes, it takes actions outside the plan, The agent states no plan)                       | Choice | 1      |
+| How strictly do the actions of the agent run in `trace` follow the plan the agent states in `trace` (in its reasoning, thoughts or an explicit plan)? (No adherence, Weak adherence, Partial adherence, Strong adherence, Perfect adherence, The agent states no plan)                                                    | Choice | 1      |
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "My agent made a good plan but didn't follow it — which metric catches that?",
+      answer: (
+        <>
+          Plan Adherence. It scores the <code>AlignmentScore</code> between
+          (Task, Plan) and the actual <strong>Execution Steps</strong>, so an
+          ignored plan scores low.{" "}
+          <a href="/docs/metrics-plan-quality">Plan Quality</a> would still rate
+          that plan highly, since it judges only the plan.
+        </>
+      ),
+    },
+    {
+      question: "How is Plan Adherence different from Plan Quality?",
+      answer: (
+        <>
+          Plan Adherence is <strong>process</strong> — did execution follow the
+          plan.{" "}
+          <a href="/docs/metrics-plan-quality">Plan Quality</a> is the{" "}
+          <strong>plan</strong> — was it good in the first place. Run both to
+          tell a bad plan from a good plan poorly executed.
+        </>
+      ),
+    },
+    {
+      question: "Plan Adherence vs Task Completion — following the plan vs getting it done?",
+      answer: (
+        <>
+          Right. Plan Adherence checks if the agent stuck to its{" "}
+          <strong>plan</strong>;{" "}
+          <a href="/docs/metrics-task-completion">Task Completion</a> checks if
+          it achieved the <strong>outcome</strong>. An agent can deviate yet
+          finish, or follow the plan and fail — different failure modes.
+        </>
+      ),
+    },
+    {
+      question: "What happens if my agent's trace has no plan?",
+      answer: (
+        <>
+          The plan comes from the agent's <code>thinking</code> or{" "}
+          <code>reasoning</code>. With none to extract, there's nothing to adhere
+          to and the metric passes by default with <code>1</code> — an
+          unexpected perfect score usually means your trace isn't surfacing
+          reasoning.
+        </>
+      ),
+    },
+    {
+      question: "Can I use Plan Adherence with LangChain, OpenAI, or another framework?",
+      answer: (
+        <>
+          Yes. <code>bencheval</code> auto-traces agents built with{" "}
+          <a href="/integrations/frameworks/langchain">LangChain</a>,{" "}
+          <a href="/integrations/frameworks/openai">OpenAI</a>, LlamaIndex,
+          CrewAI, and more — see all{" "}
+          <a href="/integrations">framework integrations</a>.
+        </>
+      ),
+    },
+  ]}
+/>

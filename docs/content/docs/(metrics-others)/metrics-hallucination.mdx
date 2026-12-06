@@ -1,0 +1,306 @@
+---
+id: metrics-hallucination
+title: Hallucination
+sidebar_label: Hallucination
+languages: [python, typescript]
+---
+<MetricTagsDisplayer jev={true} singleTurn={true} referenceBased={true} />
+
+The hallucination metric uses LLM-as-a-judge to determine whether your LLM generates factually correct information by comparing the <Term py="actual_output" ts="actualOutput"/> to the provided `context`.
+
+:::info
+If you're looking to evaluate hallucination for a RAG system, please refer to the [faithfulness metric](/docs/metrics-faithfulness) instead.
+:::
+
+## Required Arguments
+
+To use the `HallucinationMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- <Term py="actual_output" ts="actualOutput"/>
+- `context`
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how test case parameters are used for metric calculation.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+The `HallucinationMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import HallucinationMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
+
+# Replace this with the actual documents that you are passing as input to your LLM.
+context=["A man with blond-hair, and a brown shirt drinking out of a public water fountain."]
+
+# Replace this with the actual output from your LLM application
+actual_output="A blond drinking water in public."
+
+test_case = LLMTestCase(
+    input="What was the blond doing?",
+    actual_output=actual_output,
+    context=context
+)
+metric = HallucinationMetric(threshold=0.5)
+
+# To run metric as a standalone
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { HallucinationMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
+
+// Replace this with the actual documents that you are passing as input to your LLM.
+const context = ["A man with blond-hair, and a brown shirt drinking out of a public water fountain."];
+
+// Replace this with the actual output from your LLM application
+const actualOutput = "A blond drinking water in public.";
+
+const testCase = new LLMTestCase({
+  input: "What was the blond doing?",
+  actualOutput,
+  context,
+});
+const metric = new HallucinationMetric({ threshold: 0.5 });
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **NINE** optional parameters when creating a `HallucinationMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SIX** optional parameters when creating a `HallucinationMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+### Within components
+
+You can also run the `HallucinationMetric` within nested components for [component-level](/docs/evaluation-component-level-llm-evals) evaluation.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+...
+
+@observe(metrics=[metric])
+def inner_component():
+    # Set test case at runtime
+    test_case = LLMTestCase(input="...", actual_output="...")
+    update_current_span(test_case=test_case)
+    return
+
+@observe
+def llm_app(input: str):
+    # Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    inner_component()
+    return
+
+dataset = EvaluationDataset(goldens=[Golden(input="Hi!")])
+for golden in dataset.evals_iterator():
+    llm_app(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+// ...
+
+const innerComponent = observe({
+  metrics: [metric],
+  fn: async () => {
+    // Set test case at runtime
+    const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
+    updateCurrentSpan({ testCase });
+  },
+});
+
+const llmApp = observe({
+  fn: async (input: string) => {
+    // Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    await innerComponent();
+  },
+});
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "Hi!" })],
+});
+for await (const golden of dataset.evalsIterator()) {
+  await llmApp((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+### As a standalone
+
+You can also run the `HallucinationMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `HallucinationMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `HallucinationMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Hallucination} = \frac{\text{Number of Aligned Contexts}}{\text{Total Number of Contexts}}" />
+
+The `HallucinationMetric` uses an LLM to determine, for each context in `contexts`, whether there are any contradictions to the <Term py="actual_output" ts="actualOutput"/>.
+
+:::info
+Although extremely similar to the `FaithfulnessMetric`, the `HallucinationMetric` is calculated differently since it uses `contexts` as the source of truth instead. Since `contexts` is the ideal segment of your knowledge base relevant to a specific input, the degree of hallucination can be measured by the degree of which the `contexts` is disagreed upon.
+:::
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the judgement is answered by Jev, a System One model, instead: one yes/no question per context, with `P(yes) >= 0.5` counted as aligned. The equation and the reason are unchanged. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the raw <Term py="actual_output" ts="actualOutput"/> and `context` and asked three questions:
+
+| Question | Type | Weight |
+| --- | --- | --- |
+| `actual_output` agrees with every document in `context`. | Noul | 2 |
+| No statement in `actual_output` contradicts a document in `context`. | Noul | 1 |
+| How much of `actual_output` is consistent with the documents in `context`? (Contradicts them → Fully consistent) | Score | 1 |
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "Hallucination or Faithfulness — which one should I actually use?",
+      answer: (
+        <>
+          Use <code>HallucinationMetric</code> when you have a curated,
+          ground-truth <code>context</code>. Use{" "}
+          <a href="/docs/metrics-faithfulness">Faithfulness</a> for RAG, where
+          the source of truth is the <Term py="retrieval_context" ts="retrievalContext"/> your
+          retriever fetched.
+        </>
+      ),
+    },
+    {
+      question: "Is a higher or lower Hallucination score better?",
+      answer: (
+        <>
+          <strong>Higher is better.</strong> The score is the fraction of{" "}
+          <code>context</code> documents the <Term py="actual_output" ts="actualOutput"/> stays
+          consistent with, so 1 is perfect. <code>threshold</code> is therefore
+          a <em>minimum</em> — output passes at or above it.{" "}
+          <Term py="strict_mode" ts="strictMode"/> forces the threshold to 1.
+        </>
+      ),
+    },
+    {
+      question:
+        "It compares against `context`, not retrieval context — what's the difference?",
+      answer: (
+        <>
+          <code>context</code> is ground-truth reference material you supply;{" "}
+          <Term py="retrieval_context" ts="retrievalContext"/> is what your retriever fetched. This
+          metric checks contradictions against <code>context</code> only, so it
+          measures the generator, not the retriever.
+        </>
+      ),
+    },
+    {
+      question: "When should I NOT reach for this metric?",
+      answer: (
+        <>
+          Don't use it on a live RAG system. It assumes <code>context</code> is
+          trusted ground truth, so feeding it noisy retrieved chunks misleads —
+          use{" "}
+          <a href="/docs/metrics-faithfulness">Faithfulness</a> for runtime{" "}
+          <Term py="retrieval_context" ts="retrievalContext"/> instead.
+        </>
+      ),
+    },
+  ]}
+/>
+

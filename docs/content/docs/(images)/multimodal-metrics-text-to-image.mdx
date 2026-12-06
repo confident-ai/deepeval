@@ -1,0 +1,202 @@
+---
+id: multimodal-metrics-text-to-image
+title: Text to Image
+sidebar_label: Text to Image
+languages: [python, typescript]
+---
+<MetricTagsDisplayer singleTurn={true} custom={true} />
+
+The Text to Image metric assesses the performance of **image generation tasks** by evaluating the quality of synthesized images based on semantic consistency and perceptual quality. `bencheval`'s Text to Image metric is a self-explaining MLLM-Eval, meaning it outputs a reason for its metric score.
+
+:::tip
+The Text to Image metric achieves scores **comparable to human evaluations** when GPT-4v is used as the evaluation model. This metric excels in artifact detection.
+:::
+
+## Required Arguments
+
+To use the `TextToImageMetric`, you'll have to provide the following arguments when creating a [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- <Term py="actual_output" ts="actualOutput"/>
+
+:::note
+The input should contain exactly **0 images**, and the output should contain exactly **1 image**.
+:::
+
+The `input` and <Term py="actual_output" ts="actualOutput"/> are required to create an `LLMTestCase` (and hence required by all metrics) even though they might not be used for metric calculation. Read the [How Is It Calculated](#how-is-it-calculated) section below to learn more.
+
+## Usage
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import TextToImageMetric
+from bencheval import evaluate
+
+metric = TextToImageMetric(
+    threshold=0.7,
+)
+m_test_case = LLMTestCase(
+    input=f"Generate an image of a blue pair of shoes.",
+    # Replace with your MLLM app output
+    actual_output=f"{MLLMImage(url='https://shoe-images.com/edited-shoes', local=False)}",
+)
+
+
+evaluate(test_cases=[m_test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { TextToImageMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+
+const metric = new TextToImageMetric({
+  threshold: 0.7,
+});
+const mTestCase = new LLMTestCase({
+  input: "Generate an image of a blue pair of shoes.",
+  // Replace with your MLLM app output
+  actualOutput: `${new MLLMImage({ url: "https://shoe-images.com/edited-shoes", local: false })}`,
+});
+
+
+await evaluate([mTestCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **FIVE** optional parameters when creating a `TextToImageMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **FOUR** optional parameters when creating a `TextToImageMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+
+### As a standalone
+
+You can also run the `TextToImageMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(m_test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(mTestCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+The `TextToImageMetric` score is calculated according to the following equation:
+
+<Equation formula="O = \sqrt{\text{min}(\alpha_1, \ldots, \alpha_i) \cdot \text{min}(\beta_1, \ldots, \beta_i)}" />
+
+The `TextToImageMetric` score combines Semantic Consistency (SC) and Perceptual Quality (PQ) sub-scores to provide a comprehensive evaluation of the synthesized image. The final overall score is derived by taking the square root of the product of the minimum SC and PQ scores.
+
+### SC Scores
+
+These scores assess aspects such as alignment with the prompt and resemblance to concepts. The minimum value among these sub-scores represents the SC score. During the SC evaluation, both the input conditions and the synthesized image are used.
+
+### PQ Scores
+
+These scores evaluate the naturalness and absence of artifacts in the image. The minimum value among these sub-scores represents the PQ score. For the PQ evaluation, only the synthesized image is used to prevent confusion from the input conditions.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "Should I use Text to Image or Image Editing to evaluate my model?",
+      answer: (
+        <>
+          <code>TextToImageMetric</code> when generating from a prompt alone (no
+          source image). Use the{" "}
+          <a href="/docs/multimodal-metrics-image-editing">
+            <code>ImageEditingMetric</code>
+          </a>{" "}
+          when transforming an existing image.
+        </>
+      ),
+    },
+    {
+      question:
+        "How many images should the input and output contain for this metric?",
+      answer: (
+        <>
+          <strong>0 images</strong> in the <code>input</code> and exactly{" "}
+          <strong>1</strong> <code>MLLMImage</code> in the{" "}
+          <Term py="actual_output" ts="actualOutput"/>. A source image in the input means you want
+          Image Editing instead.
+        </>
+      ),
+    },
+    {
+      question:
+        "My Text to Image score is low — is it a prompt-alignment or an image-quality problem?",
+      answer: (
+        <>
+          Check the SC and PQ sub-scores separately: low SC means the image
+          doesn't match the prompt, low PQ means artifacts or unnatural
+          results. Read <code>metric.reason</code> to see which dragged the score
+          down.
+        </>
+      ),
+    },
+    {
+      question: "Why does one weak sub-score tank the overall score so hard?",
+      answer: (
+        <>
+          The score is <code>O = sqrt(min(SC) · min(PQ))</code>, multiplying the{" "}
+          <em>minimum</em> SC and PQ sub-scores. So a single failing aspect (e.g.
+          one badly rendered object) intentionally caps the whole result.
+        </>
+      ),
+    },
+  ]}
+/>
+

@@ -1,0 +1,216 @@
+---
+id: metrics-turn-relevancy
+title: Turn Relevancy
+sidebar_label: Turn Relevancy
+languages: [python, typescript]
+---
+<MetricTagsDisplayer
+  multiTurn={true}
+  chatbot={true}
+  referenceless={true}
+  rag={true}
+/>
+
+The turn relevancy metric is a conversational metric that determines whether your LLM chatbot is able to consistently generate relevant responses **throughout a conversation**.
+
+## Required Arguments
+
+To use the `TurnRelevancyMetric`, you'll have to provide the following arguments when creating a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases):
+
+- `turns`
+
+You must provide the `role` and `content` for evaluation to happen. Read the [How Is It Calculated](#how-is-it-calculated) section below to learn more.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+The `TurnRelevancyMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) multi-turn evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import TurnRelevancyMetric
+from bencheval import evaluate
+
+convo_test_case = ConversationalTestCase(
+    turns=[Turn(role="...", content="..."), Turn(role="...", content="...")]
+)
+metric = TurnRelevancyMetric(threshold=0.5)
+
+# To run metric as a standalone
+# metric.measure(convo_test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[convo_test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+
+const convoTestCase = new ConversationalTestCase({
+  turns: [new Turn({ role: "user", content: "..." }), new Turn({ role: "assistant", content: "..." })],
+});
+const metric = new TurnRelevancyMetric({ threshold: 0.5 });
+
+// To run metric as a standalone
+// await metric.measure(convoTestCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([convoTestCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **TEN** optional parameters when creating a `TurnRelevancyMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SEVEN** optional parameters when creating a `TurnRelevancyMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="window_size" ts="windowSize"/>: an integer which defines the size of the sliding window of turns used during evaluation. Defaulted to `10`.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+### As a standalone
+
+You can also run the `ContextualRelevancyMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(convo_test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+...
+
+await metric.measure(convoTestCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `TurnRelevancyMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `TurnRelevancyMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Conversation Relevancy} = \frac{\text{Number of Turns with Relevant Assistant Content}}{\text{Total Number of Assistant Turns}}" />
+
+The `TurnRelevancyMetric` first constructs a sliding windows of turns for each turn, before using an LLM to determine whether the last turn in each sliding window has an `"assistant"` content that is relevant to the previous conversational context found in the sliding window.
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the relevancy verdict for each sliding window is answered by Jev, a System One model, instead: one yes/no question on whether the last assistant turn is relevant to the conversation so far, with `P(yes) >= 0.5` counted as relevant. The equation and the LLM-written reason are unchanged. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the whole conversation and asked three questions:
+
+| Question                                                                                                            | Type  | Weight |
+| ------------------------------------------------------------------------------------------------------------------- | ----- | ------ |
+| Every assistant turn in `turns` is relevant to the conversation so far, given the user turns before it.             | Noul  | 2      |
+| No assistant turn in `turns` ignores the user turn it responds to or changes the subject.                           | Noul  | 1      |
+| Across `turns`, how relevant are the assistant turns to the conversation so far? (Mostly irrelevant → All relevant) | Score | 1      |
+
+:::note
+Under `system_one` Jev judges the conversation as a whole, whereas the LLM chain scores each sliding window and averages the verdicts.
+:::
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "When should I use `TurnRelevancyMetric` instead of the single-turn `AnswerRelevancyMetric`?",
+      answer: (
+        <>
+          On a <code>ConversationalTestCase</code> when each assistant reply must
+          stay relevant given prior turns. The single-turn{" "}
+          <a href="/docs/metrics-answer-relevancy">AnswerRelevancyMetric</a>{" "}
+          judges one input/output pair in isolation.
+        </>
+      ),
+    },
+    {
+      question: "Which turns actually get scored?",
+      answer: (
+        <>
+          Only <code>"assistant"</code> turns — relevant assistant turns over
+          total assistant turns. User and tool turns never affect the numerator.
+        </>
+      ),
+    },
+    {
+      question:
+        "Each reply looks fine on its own but my score is low — why?",
+      answer: (
+        <>
+          Relevancy is judged against a sliding window of prior turns, not just
+          the last message. A reply that ignores context established several
+          turns ago counts as irrelevant. Use <Term py="verbose_mode" ts="verboseMode"/> to see
+          which window dragged the score down.
+        </>
+      ),
+    },
+    {
+      question: "What does window size control and when should I change it?",
+      answer: (
+        <>
+          <Term py="window_size" ts="windowSize"/> (default <code>10</code>) sets how many recent
+          turns are bundled per judgment. Lower it when only recent exchanges
+          matter; raise it when older context still counts.
+        </>
+      ),
+    },
+  ]}
+/>
+

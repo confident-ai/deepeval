@@ -1,0 +1,419 @@
+import pytest
+
+
+def test_metrics_imports():
+    """Test that all metrics can be imported."""
+    from bencheval.metrics import (
+        # Base classes
+        BaseMetric,
+        BaseConversationalMetric,
+        BaseArenaMetric,
+        # Core metrics
+        GEval,
+        JevEval,
+        ArenaGEval,
+        ConversationalGEval,
+        ConversationalJevEval,
+        DAGMetric,
+        DeepAcyclicGraph,
+        # RAG metrics
+        AnswerRelevancyMetric,
+        FaithfulnessMetric,
+        ContextualRecallMetric,
+        ContextualRelevancyMetric,
+        ContextualPrecisionMetric,
+        # MCP metrics
+        MCPUseMetric,
+        MCPTaskCompletionMetric,
+        MultiTurnMCPUseMetric,
+        # Non-LLM metrics
+        JsonCorrectnessMetric,
+        ExactMatchMetric,
+        PatternMatchMetric,
+        # Other metrics
+        HallucinationMetric,
+        SummarizationMetric,
+        PromptAlignmentMetric,
+        # Safety and compliance metrics
+        BiasMetric,
+        ToxicityMetric,
+        PIILeakageMetric,
+        NonAdviceMetric,
+        MisuseMetric,
+        RoleViolationMetric,
+        # Agentic metrics
+        ToolCorrectnessMetric,
+        TaskCompletionMetric,
+        ArgumentCorrectnessMetric,
+        GoalAccuracyMetric,
+        TopicAdherenceMetric,
+        PlanAdherenceMetric,
+        PlanQualityMetric,
+        ToolUseMetric,
+        StepEfficiencyMetric,
+        # Conversational metrics
+        TurnRelevancyMetric,
+        ConversationCompletenessMetric,
+        KnowledgeRetentionMetric,
+        RoleAdherenceMetric,
+        TurnContextualPrecisionMetric,
+        TurnContextualRecallMetric,
+        TurnContextualRelevancyMetric,
+        TurnFaithfulnessMetric,
+        # Multimodal metrics
+        TextToImageMetric,
+        ImageEditingMetric,
+        ImageCoherenceMetric,
+        ImageHelpfulnessMetric,
+        ImageReferenceMetric,
+    )
+
+    # Verify all imports are not None
+    all_metrics = [
+        BaseMetric,
+        BaseConversationalMetric,
+        BaseArenaMetric,
+        GEval,
+        JevEval,
+        ArenaGEval,
+        ConversationalGEval,
+        ConversationalJevEval,
+        DAGMetric,
+        DeepAcyclicGraph,
+        AnswerRelevancyMetric,
+        FaithfulnessMetric,
+        ContextualRecallMetric,
+        ContextualRelevancyMetric,
+        ContextualPrecisionMetric,
+        MCPTaskCompletionMetric,
+        MCPUseMetric,
+        MultiTurnMCPUseMetric,
+        HallucinationMetric,
+        BiasMetric,
+        ExactMatchMetric,
+        PatternMatchMetric,
+        ToxicityMetric,
+        SummarizationMetric,
+        PIILeakageMetric,
+        NonAdviceMetric,
+        MisuseMetric,
+        RoleViolationMetric,
+        RoleAdherenceMetric,
+        ToolCorrectnessMetric,
+        JsonCorrectnessMetric,
+        PromptAlignmentMetric,
+        TaskCompletionMetric,
+        ArgumentCorrectnessMetric,
+        GoalAccuracyMetric,
+        TopicAdherenceMetric,
+        PlanAdherenceMetric,
+        PlanQualityMetric,
+        ToolUseMetric,
+        StepEfficiencyMetric,
+        KnowledgeRetentionMetric,
+        TurnRelevancyMetric,
+        TurnContextualPrecisionMetric,
+        TurnContextualRecallMetric,
+        TurnContextualRelevancyMetric,
+        TurnFaithfulnessMetric,
+        ConversationCompletenessMetric,
+        TextToImageMetric,
+        ImageEditingMetric,
+        ImageCoherenceMetric,
+        ImageHelpfulnessMetric,
+        ImageReferenceMetric,
+    ]
+
+    for metric in all_metrics:
+        assert metric is not None
+
+
+def test_g_eval_imports():
+    from bencheval.metrics.g_eval import Rubric
+
+    assert Rubric is not None
+
+
+def test_dag_imports():
+    from bencheval.metrics.dag import (
+        DeepAcyclicGraph,
+        TaskNode,
+        BinaryJudgementNode,
+        NonBinaryJudgementNode,
+        VerdictNode,
+    )
+
+    assert DeepAcyclicGraph is not None
+    assert TaskNode is not None
+    assert BinaryJudgementNode is not None
+    assert NonBinaryJudgementNode is not None
+    assert VerdictNode is not None
+
+
+def test_conversational_dag_imports():
+    from bencheval.metrics.conversational_dag import (
+        ConversationalTaskNode,
+        ConversationalBinaryJudgementNode,
+        ConversationalNonBinaryJudgementNode,
+        ConversationalVerdictNode,
+    )
+
+    assert ConversationalTaskNode is not None
+    assert ConversationalBinaryJudgementNode is not None
+    assert ConversationalNonBinaryJudgementNode is not None
+    assert ConversationalVerdictNode is not None
+
+
+def test_core_modules_import(shutdown_confident_trace_after):
+    """Test that core modules can be imported."""
+    import bencheval
+    import bencheval.metrics
+    import bencheval.test_case
+    import bencheval.test_run
+    import bencheval.evaluate
+    import bencheval.dataset
+    import bencheval.synthesizer
+    import bencheval.tracing
+    import bencheval.models
+    import bencheval.prompt
+    import bencheval.annotation
+    import bencheval.confident
+    import bencheval.scorer
+    import bencheval.simulator
+    import bencheval.plugins
+    import bencheval.openai
+    import bencheval.cli
+
+    # Verify modules exist
+    assert bencheval is not None
+    assert bencheval.metrics is not None
+    assert bencheval.test_case is not None
+    assert bencheval.test_run is not None
+    assert bencheval.evaluate is not None
+    assert bencheval.dataset is not None
+    assert bencheval.synthesizer is not None
+    assert bencheval.tracing is not None
+    assert bencheval.models is not None
+    assert bencheval.prompt is not None
+    assert bencheval.annotation is not None
+    assert bencheval.confident is not None
+    assert bencheval.scorer is not None
+    assert bencheval.simulator is not None
+    assert bencheval.plugins is not None
+    assert bencheval.openai is not None
+    assert bencheval.cli is not None
+
+
+def test_test_case_imports():
+    from bencheval.test_case import (
+        LLMTestCase,
+        ConversationalTestCase,
+        ArenaTestCase,
+        Turn,
+        MLLMImage,
+        ToolCall,
+        ToolCallParams,
+        MultiTurnParams,
+        SingleTurnParams,
+        MCPServer,
+        MCPPromptCall,
+        MCPResourceCall,
+        MCPToolCall,
+    )
+
+    assert LLMTestCase is not None
+    assert ConversationalTestCase is not None
+    assert ArenaTestCase is not None
+    assert Turn is not None
+    assert MLLMImage is not None
+    assert ToolCall is not None
+    assert ToolCallParams is not None
+    assert MultiTurnParams is not None
+    assert SingleTurnParams is not None
+    assert MCPServer is not None
+    assert MCPPromptCall is not None
+    assert MCPResourceCall is not None
+    assert MCPToolCall is not None
+
+
+def test_evaluate_imports():
+    """Test that evaluation functions can be imported."""
+    from bencheval import evaluate, assert_test, compare
+
+    assert evaluate is not None
+    assert assert_test is not None
+    assert compare is not None
+
+    from bencheval.evaluate.configs import (
+        AsyncConfig,
+        DisplayConfig,
+        CacheConfig,
+        ErrorConfig,
+    )
+
+    assert AsyncConfig is not None
+    assert DisplayConfig is not None
+    assert CacheConfig is not None
+    assert ErrorConfig is not None
+
+
+def test_dataset_imports():
+    """Test that dataset classes can be imported."""
+    from bencheval.dataset import (
+        EvaluationDataset,
+        Golden,
+        ConversationalGolden,
+    )
+
+    assert EvaluationDataset is not None
+    assert Golden is not None
+    assert ConversationalGolden is not None
+
+
+def test_models_imports():
+    """Test that model classes can be imported."""
+    from bencheval.models import (
+        BenchEvalBaseModel,
+        BenchEvalBaseLLM,
+        BenchEvalBaseEmbeddingModel,
+        OpenAIModel,
+        AzureOpenAIModel,
+        LocalModel,
+        OllamaModel,
+        AnthropicModel,
+        GeminiModel,
+        AmazonBedrockModel,
+        LiteLLMModel,
+        KimiModel,
+        GrokModel,
+        DeepSeekModel,
+        OpenAIEmbeddingModel,
+        AzureOpenAIEmbeddingModel,
+        LocalEmbeddingModel,
+        OllamaEmbeddingModel,
+        OpenRouterModel,
+    )
+
+    # Verify all model classes can be imported
+    model_classes = [
+        BenchEvalBaseModel,
+        BenchEvalBaseLLM,
+        BenchEvalBaseEmbeddingModel,
+        OpenAIModel,
+        AzureOpenAIModel,
+        LocalModel,
+        OllamaModel,
+        AnthropicModel,
+        GeminiModel,
+        AmazonBedrockModel,
+        LiteLLMModel,
+        KimiModel,
+        GrokModel,
+        DeepSeekModel,
+        OpenAIEmbeddingModel,
+        AzureOpenAIEmbeddingModel,
+        LocalEmbeddingModel,
+        OllamaEmbeddingModel,
+        OpenRouterModel,
+    ]
+
+    for model_class in model_classes:
+        assert model_class is not None
+
+
+@pytest.mark.parametrize(
+    "module_name",
+    [
+        "bencheval.models",
+        "bencheval.models.llms",
+        "bencheval.models.llms.openai_model",
+    ],
+)
+def test_gpt_model_alias_is_deprecated(module_name):
+    """'GPTModel' still resolves to 'OpenAIModel', but warns."""
+    import importlib
+
+    from bencheval.models import OpenAIModel
+
+    module = importlib.import_module(module_name)
+    with pytest.warns(DeprecationWarning, match="GPTModel"):
+        assert module.GPTModel is OpenAIModel
+
+
+def test_benchmarks_imports():
+    """Test that benchmark modules can be imported."""
+    from bencheval.benchmarks import (
+        MMLU,
+        BigBenchHard,
+        ARC,
+        BBQ,
+        DROP,
+        HumanEval,
+        IFEval,
+        LAMBADA,
+        LogiQA,
+        MathQA,
+        SQuAD,
+        TruthfulQA,
+        Winogrande,
+        GSM8K,
+        BoolQ,
+        EquityMedQA,
+    )
+
+    assert MMLU is not None
+    assert BigBenchHard is not None
+    assert ARC is not None
+    assert BBQ is not None
+    assert DROP is not None
+    assert HumanEval is not None
+    assert IFEval is not None
+    assert LAMBADA is not None
+    assert LogiQA is not None
+    assert MathQA is not None
+    assert SQuAD is not None
+    assert TruthfulQA is not None
+    assert Winogrande is not None
+    assert GSM8K is not None
+    assert BoolQ is not None
+    assert EquityMedQA is not None
+
+
+def test_tracing_imports():
+    from bencheval.tracing import (
+        update_current_span,
+        update_current_trace,
+        BaseSpan,
+        Trace,
+        observe,
+        trace_manager,
+        evaluate_thread,
+        evaluate_trace,
+        evaluate_span,
+    )
+
+    assert update_current_span is not None
+    assert update_current_trace is not None
+    assert BaseSpan is not None
+    assert Trace is not None
+    assert observe is not None
+    assert trace_manager is not None
+    assert evaluate_thread is not None
+    assert evaluate_trace is not None
+    assert evaluate_span is not None
+
+
+def test_evaluate_configs_submodule_accessible_via_dotted_import():
+    """`bencheval.evaluate` is reassigned to the `evaluate` callable, so
+    `bencheval.evaluate.configs` must still resolve to the configs submodule
+    for `import bencheval.evaluate.configs` to keep working (see #2216)."""
+    import bencheval
+    import bencheval.evaluate.configs
+
+    assert bencheval.evaluate.configs.AsyncConfig() is not None
+    assert bencheval.evaluate.configs.DisplayConfig() is not None
+    assert bencheval.evaluate.configs.CacheConfig() is not None
+    assert bencheval.evaluate.configs.ErrorConfig() is not None
+
+    # The primary calling convention must keep working too.
+    assert callable(bencheval.evaluate)

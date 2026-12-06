@@ -1,0 +1,306 @@
+---
+id: metrics-prompt-alignment
+title: Prompt Alignment
+sidebar_label: Prompt Alignment
+languages: [python, typescript]
+---
+<MetricTagsDisplayer jev={true} singleTurn={true} referenceless={true} />
+
+The prompt alignment metric uses LLM-as-a-judge to measure whether your LLM application is able to generate <Term py="actual_output" ts="actualOutput"/>s that aligns with any **instructions** specified in your prompt template. `bencheval`'s prompt alignment metric is a self-explaining LLM-Eval, meaning it outputs a reason for its metric score.
+
+:::tip
+Not sure if this metric is for you? Run the follow command to find out:
+
+```bash
+bencheval recommend metrics
+```
+
+:::
+
+## Required Arguments
+
+To use the `PromptAlignmentMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- <Term py="actual_output" ts="actualOutput"/>
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how test case parameters are used for metric calculation.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+The `PromptAlignmentMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import PromptAlignmentMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
+
+metric = PromptAlignmentMetric(
+    prompt_instructions=["Reply in all uppercase"],
+    model="gpt-4",
+    include_reason=True
+)
+test_case = LLMTestCase(
+    input="What if these shoes don't fit?",
+    # Replace this with the actual output from your LLM application
+    actual_output="We offer a 30-day full refund at no extra cost."
+)
+
+# To run metric as a standalone
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { PromptAlignmentMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
+
+const metric = new PromptAlignmentMetric({
+  promptInstructions: ["Reply in all uppercase"],
+  model: "gpt-4",
+  includeReason: true,
+});
+const testCase = new LLMTestCase({
+  input: "What if these shoes don't fit?",
+  // Replace this with the actual output from your LLM application
+  actualOutput: "We offer a 30-day full refund at no extra cost.",
+});
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **ONE** mandatory and **NINE** optional parameters when creating an `PromptAlignmentMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **ONE** mandatory and **SIX** optional parameters when creating an `PromptAlignmentMetric`:
+
+</Case>
+
+</Switch>
+
+- <Term py="prompt_instructions" ts="promptInstructions"/>: a list of strings specifying the instructions you want followed in your prompt template.
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+### Within components
+
+You can also run the `PromptAlignmentMetric` within nested components for [component-level](/docs/evaluation-component-level-llm-evals) evaluation.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+...
+
+@observe(metrics=[metric])
+def inner_component():
+    # Set test case at runtime
+    test_case = LLMTestCase(input="...", actual_output="...")
+    update_current_span(test_case=test_case)
+    return
+
+@observe
+def llm_app(input: str):
+    # Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    inner_component()
+    return
+
+dataset = EvaluationDataset(goldens=[Golden(input="Hi!")])
+for golden in dataset.evals_iterator():
+    llm_app(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+// ...
+
+const innerComponent = observe({
+  metrics: [metric],
+  fn: async () => {
+    // Set test case at runtime
+    const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
+    updateCurrentSpan({ testCase });
+  },
+});
+
+const llmApp = observe({
+  fn: async (input: string) => {
+    // Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    await innerComponent();
+  },
+});
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "Hi!" })],
+});
+for await (const golden of dataset.evalsIterator()) {
+  await llmApp((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+### As a standalone
+
+You can also run the `PromptAlignmentMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `PromptAlignmentMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `PromptAlignmentMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Prompt Alignment} = \frac{\text{Number of Instructions Followed}}{\text{Total Number of Instructions}}" />
+
+The `PromptAlignmentMetric` uses an LLM to classify whether each prompt instruction is followed in the <Term py="actual_output" ts="actualOutput"/> using additional context from the `input`.
+
+:::tip
+
+By providing an initial list of <Term py="prompt_instructions" ts="promptInstructions"/> instead of the entire prompt template, the `PromptAlignmentMetric` is able to more accurately determine whether the core instructions laid out in your prompt template is followed.
+
+:::
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the classification is answered by Jev, a System One model, instead: one yes/no question per instruction, with `P(yes) >= 0.5` counted as followed. The equation and the reason are unchanged. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the raw `input` and <Term py="actual_output" ts="actualOutput"/> and asked one question per entry in <Term py="prompt_instructions" ts="promptInstructions"/>, so the score is the share of instructions followed, weighted by how confidently each holds:
+
+| Question | Type | Weight |
+| --- | --- | --- |
+| `actual_output` completely follows this prompt instruction when responding to `input`: *&lt;instruction&gt;* | Noul | 1 |
+
+One row per instruction; each instruction's text is written into its question.
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "Why do I pass prompt instructions separately instead of the full prompt template?",
+      answer: (
+        <>
+          A full template mixes instructions with examples and formatting, making
+          the judge less reliable. Listing only the{" "}
+          <Term py="prompt_instructions" ts="promptInstructions"/> you want obeyed lets the metric score
+          each one cleanly and pinpoint which was followed or ignored.
+        </>
+      ),
+    },
+    {
+      question: "How do I find out which specific instruction was violated?",
+      answer: (
+        <>
+          Keep <Term py="include_reason=True" ts="includeReason: true"/> (default) for a{" "}
+          <code>reason</code> naming the failed instructions, or set{" "}
+          <Term py="verbose_mode=True" ts="verboseMode: true"/> for the per-instruction classification.
+          Splitting bundled instructions into separate entries isolates the
+          offender.
+        </>
+      ),
+    },
+    {
+      question: "Should each prompt instruction be a single rule or can I bundle several?",
+      answer: (
+        <>
+          One atomic rule per entry. Each item in{" "}
+          <Term py="prompt_instructions" ts="promptInstructions"/> is classified as followed or not, so
+          bundling (e.g. "uppercase and under 20 words") forces an
+          all-or-nothing verdict and hides which half failed.
+        </>
+      ),
+    },
+    {
+      question: "What does a score of `1.0` actually mean here?",
+      answer: (
+        <>
+          Every instruction in <Term py="prompt_instructions" ts="promptInstructions"/> was followed in
+          the <Term py="actual_output" ts="actualOutput"/> — but only the ones you listed are
+          evaluated. <Term py="strict_mode" ts="strictMode"/> forces this same binary 1-or-0
+          outcome and sets the threshold to 1.
+        </>
+      ),
+    },
+  ]}
+/>
+

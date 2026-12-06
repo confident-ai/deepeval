@@ -1,0 +1,168 @@
+import type { Expectations } from "@/dataset/expectations";
+import { z } from "zod";
+import {
+  Turn,
+  LLMTestCase,
+  ConversationalTestCase,
+  ArenaTestCase,
+  ToolCallType,
+} from "@/test-case";
+import type { Hyperparameters } from "@/evaluate/hyperparameters";
+
+// Mirrors bencheval/evaluate/types.py (+ test_run MetricData), trimmed to what
+// the local runner needs today. Extend toward the Python shape as we grow.
+
+export enum ExpectationKind {
+  MUST = "MUST",
+  MUST_NOT = "MUST_NOT",
+}
+
+export interface ExpectationVerdict {
+  kind: ExpectationKind;
+  condition: string;
+  status: "pass" | "fail" | "unable_to_evaluate";
+  reason: string;
+  evidence: string;
+}
+
+export interface ExpectationsData {
+  success?: boolean;
+  score?: number;
+  reason?: string;
+  verdicts: ExpectationVerdict[];
+  evaluationModel?: string;
+  evaluationCost?: number;
+  error?: string;
+}
+
+export interface MetricData {
+  name: string;
+  /** `null` = score-only. */
+  threshold: number | null;
+  success?: boolean;
+  score?: number;
+  reason?: string;
+  strictMode: boolean;
+  /** Recorded, but never fails its test case. */
+  flaky: boolean;
+  evaluationModel?: string;
+  evaluationCost?: number;
+  verboseLogs?: string;
+  error?: string;
+  skipped: boolean;
+  expectationsData?: ExpectationsData;
+}
+
+/** Every uploaded metrics list goes through this. */
+export function withoutExpectations(metricsData: MetricData[]): MetricData[] {
+  return metricsData.filter((m) => m.expectationsData == null);
+}
+
+/** Flaky and score-only metrics don't vote. */
+export function metricVotes(m: MetricData): boolean {
+  return !m.flaky && m.success !== undefined;
+}
+
+/** A test case passes unless some voting metric actually failed. */
+export function aggregateSuccess(metricsData: MetricData[]): boolean {
+  return !metricsData.some(
+    (m) => !m.skipped && metricVotes(m) && m.success === false,
+  );
+}
+
+export interface TestResult {
+  expectations?: Expectations;
+  name: string;
+  success: boolean;
+  metricsData: MetricData[] | null;
+  conversational: boolean;
+  index?: number;
+  // single-turn fields
+  input?: string;
+  actualOutput?: string;
+  expectedOutput?: string;
+  context?: string[];
+  retrievalContext?: string[];
+  // conversational field
+  turns?: Turn[];
+}
+
+export interface EvaluationResult {
+  testResults: TestResult[];
+  // Confident AI integration is not wired yet — placeholders for parity.
+  confidentLink: string | null;
+  testRunId: string | null;
+}
+
+// --- Confident AI posting payloads -----------------------------------------
+// Defined as zod schemas: `z.infer` gives the type and `.parse(obj)` does the
+// conversion (validating + stripping extra fields like `skipped`).
+
+export const ApiToolCallSchema = z.object({
+  name: z.string(),
+  type: z.enum(ToolCallType).nullish(),
+  description: z.string().nullish(),
+  reasoning: z.string().nullish(),
+  output: z.unknown(),
+  inputParameters: z.record(z.string(), z.unknown()).nullish(),
+  turn: z.number().int().nullish(),
+});
+export type ApiToolCall = z.infer<typeof ApiToolCallSchema>;
+
+export const ApiMetricDataSchema = z.object({
+  name: z.string(),
+  threshold: z.number().nullish(),
+  success: z.boolean().nullish(),
+  score: z.number().nullish(),
+  reason: z.string().nullish(),
+  strictMode: z.boolean(),
+  flaky: z.boolean().default(false),
+  evaluationModel: z.string().nullish(),
+  error: z.string().nullish(),
+  evaluationCost: z.number().nullish(),
+  verboseLogs: z.string().nullish(),
+});
+export type ApiMetricData = z.infer<typeof ApiMetricDataSchema>;
+
+export type AnyTestCase = LLMTestCase | ConversationalTestCase;
+
+/** A test case paired with its metric results (input to `postTestRun`). */
+export interface EvaluatedCase {
+  testCase: AnyTestCase;
+  metricsData: MetricData[];
+  runDuration: number;
+  /** A serialized trace (TraceApi) to embed + link on the posted test case. */
+  trace?: unknown;
+  // True when this case is the trace scope rather than a single span.
+  isTraceScope?: boolean;
+  // Report this case locally but do not post it. Component (span) results belong
+  displayOnly?: boolean;
+}
+
+/** A snapshot of one arena case's result, since the metric is reused (input to `postExperiment`). */
+export interface ArenaCaseResult {
+  testCase: ArenaTestCase;
+  index: number;
+  winner: string | null;
+  reason?: string;
+  error?: string;
+  evaluationModel?: string;
+  evaluationCost?: number;
+  verboseLogs?: string;
+  runDuration: number;
+}
+
+export interface ContestantRun {
+  identifier: string;
+  testCases: Record<string, unknown>[];
+  scores: number[];
+  passes: number;
+  fails: number;
+  errors: number;
+  testPassed: number;
+  testFailed: number;
+  runDuration: number;
+  evaluationCost: number;
+  hasCost: boolean;
+  hyperparameters: Hyperparameters;
+}

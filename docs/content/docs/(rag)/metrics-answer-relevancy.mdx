@@ -1,0 +1,500 @@
+---
+id: metrics-answer-relevancy
+title: Answer Relevancy
+sidebar_label: Answer Relevancy
+languages: [python, typescript]
+---
+
+<MetricTagsDisplayer jev={true} singleTurn={true} referenceless={true} rag={true} />
+
+The answer relevancy metric uses LLM-as-a-judge to measure the quality of your RAG pipeline's generator by evaluating how relevant the <Term py="actual_output" ts="actualOutput"/> of your LLM application is compared to the provided `input`. `bencheval`'s answer relevancy metric is a self-explaining LLM-Eval, meaning it outputs a reason for its metric score.
+
+:::tip
+Here is a detailed guide on [RAG evaluation](/guides/guides-rag-evaluation), which we highly recommend as it explains everything about `bencheval`'s RAG metrics.
+:::
+
+## Required Arguments
+
+To use the `AnswerRelevancyMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- <Term py="actual_output" ts="actualOutput" />
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how test case parameters are used for metric calculation.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+The `AnswerRelevancyMetric` can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) evaluation of text-based and multimodal test cases:
+
+<Tabs items={["Text Based", "Multimodal"]}>
+<Tab value="Text Based">
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
+
+metric = AnswerRelevancyMetric(
+    threshold=0.7,
+    model="gpt-4.1",
+    include_reason=True
+)
+test_case = LLMTestCase(
+    input="What if these shoes don't fit?",
+    # Replace this with the output from your LLM app
+    actual_output="We offer a 30-day full refund at no extra cost."
+)
+
+# To run metric as a standalone
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
+
+const metric = new AnswerRelevancyMetric({
+  threshold: 0.7,
+  model: "gpt-4.1",
+  includeReason: true,
+});
+const testCase = new LLMTestCase({
+  input: "What if these shoes don't fit?",
+  // Replace this with the output from your LLM app
+  actualOutput: "We offer a 30-day full refund at no extra cost.",
+});
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Multimodal">
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.test_case import LLMTestCase, MLLMImage
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval import evaluate
+
+metric = AnswerRelevancyMetric(
+    threshold=0.7,
+    model="gpt-4.1",
+    include_reason=True
+)
+test_case = LLMTestCase(
+    input=f"Tell me about this landmark in France: {MLLMImage(...)}",
+    # Replace this with the output from your LLM app
+    actual_output=f"This appears to be Eiffel Tower, which is a famous landmark in France"
+)
+
+# To run metric as a standalone
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { LLMTestCase, MLLMImage } from "bencheval/test-case";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+
+const metric = new AnswerRelevancyMetric({
+  threshold: 0.7,
+  model: "gpt-4.1",
+  includeReason: true,
+});
+const testCase = new LLMTestCase({
+  input: `Tell me about this landmark in France: ${new MLLMImage({
+    url: "...",
+  })}`,
+  // Replace this with the output from your LLM app
+  actualOutput: `This appears to be Eiffel Tower, which is a famous landmark in France`,
+});
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+<Switch>
+
+<Case id="python">
+
+There are **TEN** optional parameters when creating an `AnswerRelevancyMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SEVEN** optional parameters when creating an `AnswerRelevancyMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables
+    [concurrent execution within the `measure()`
+    method.](/docs/metrics-introduction#using-metrics-async) Defaulted
+    to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="evaluation_template" ts="evaluationTemplate"/>: of type <Term py="AnswerRelevancyTemplate" ts="AnswerRelevancyTemplateOverride"/>, which allows you to [override the default prompts](#customize-your-template) used to compute the `AnswerRelevancyMetric` score. Defaulted to `bencheval`'s default prompts.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+### Within components
+
+You can also run the `AnswerRelevancyMetric` within nested components for [component-level](/docs/evaluation-component-level-llm-evals) evaluation.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+...
+
+@observe(metrics=[metric])
+def inner_component():
+    # Set test case at runtime
+    test_case = LLMTestCase(input="...", actual_output="...")
+    update_current_span(test_case=test_case)
+    return
+
+@observe
+def llm_app(input: str):
+    # Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    inner_component()
+    return
+
+dataset = EvaluationDataset(goldens=[Golden(input="Hi!")])
+for golden in dataset.evals_iterator():
+    llm_app(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+// ...
+
+const innerComponent = observe({
+  metrics: [metric],
+  fn: async () => {
+    // Set test case at runtime
+    const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
+    updateCurrentSpan({ testCase });
+  },
+});
+
+const llmApp = observe({
+  fn: async (input: string) => {
+    // Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    await innerComponent();
+  },
+});
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "Hi!" })],
+});
+for await (const golden of dataset.evalsIterator()) {
+  await llmApp((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+### As a standalone
+
+You can also run the `AnswerRelevancyMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `AnswerRelevancyMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `AnswerRelevancyMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Answer Relevancy} = \frac{\text{Number of Relevant Statements}}{\text{Total Number of Statements}}" />
+
+The `AnswerRelevancyMetric` first uses an LLM to extract all statements made in the <Term py="actual_output" ts="actualOutput"/>, before using the same LLM to classify whether each statement is relevant to the `input`.
+
+:::note
+You can set the <Term py="verbose_mode" ts="verboseMode"/> of **ANY** `bencheval` metric to <Term py="True" ts="true"/> to debug the <Term py="measure()" ts="await measure()"/> method:
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric = AnswerRelevancyMetric(verbose_mode=True)
+metric.measure(test_case)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+const metric = new AnswerRelevancyMetric({ verboseMode: true });
+await metric.measure(testCase);
+```
+
+</Case>
+
+</Switch>
+
+:::
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the classification step is answered by Jev, a System One model, instead: one yes/no question per statement, with `P(yes) > 0.65` counted as relevant, `< 0.35` as irrelevant, and anything in between as borderline. The extraction, the equation and the reason are unchanged. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the raw `input` and <Term py="actual_output" ts="actualOutput"/> and asked three questions:
+
+| Question                                                                                            | Type  | Weight |
+| --------------------------------------------------------------------------------------------------- | ----- | ------ |
+| Every statement in `actual_output` is relevant to addressing `input`.                               | Noul  | 2      |
+| `actual_output` directly addresses what `input` asks for, rather than a different or broader topic. | Noul  | 1      |
+| How much of `actual_output` is relevant to addressing `input`? (None of it → All of it)             | Score | 1      |
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## Customize Your Template
+
+Since `bencheval`'s `AnswerRelevancyMetric` is evaluated by LLM-as-a-judge, you can likely improve your metric accuracy by [overriding `bencheval`'s default prompt templates](/docs/metrics-introduction#customize-metric-prompts). This is especially helpful if:
+
+- You're using a [custom evaluation LLM](/guides/guides-using-custom-llms), especially for smaller models that have weaker instruction following capabilities.
+- You want to customize the examples used in the default prompts to better align with your expectations.
+
+:::tip
+You can learn what the default prompts look like [here on GitHub](https://github.com/confident-ai/bencheval/tree/main/bencheval/metrics/answer_relevancy/templates), and should read the [How Is It Calculated](#how-is-it-calculated) section above to understand how you can tailor it to your needs.
+:::
+
+Here's a quick example of how you can override the statement generation step of the `AnswerRelevancyMetric` algorithm:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics.answer_relevancy import AnswerRelevancyTemplate
+from bencheval.metrics import AnswerRelevancyMetric
+
+# Define custom template
+class CustomTemplate(AnswerRelevancyTemplate):
+    @staticmethod
+    def generate_statements(actual_output: str):
+        return f"""Given the text, breakdown and generate a list of statements presented.
+
+Example:
+Our new laptop model features a high-resolution Retina display for crystal-clear visuals.
+
+{{
+    "statements": [
+        "The new laptop model has a high-resolution Retina display."
+    ]
+}}
+===== END OF EXAMPLE ======
+
+Text:
+{actual_output}
+
+JSON:
+"""
+
+# Inject custom template to metric
+metric = AnswerRelevancyMetric(evaluation_template=CustomTemplate)
+metric.measure(...)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+
+// Inject custom template to metric
+const metric = new AnswerRelevancyMetric({
+  evaluationTemplate: {
+    generateStatements: ({ actualOutput }) =>
+      `Given the text, breakdown and generate a list of statements presented.
+
+Example:
+Our new laptop model features a high-resolution Retina display for crystal-clear visuals.
+
+{
+    "statements": [
+        "The new laptop model has a high-resolution Retina display."
+    ]
+}
+===== END OF EXAMPLE ======
+
+Text:
+${actualOutput}
+
+JSON:
+`,
+  },
+});
+await metric.measure(testCase);
+```
+
+Each override receives the template's variables as its first argument, and the default renderer as its second, so you can extend a prompt instead of replacing it:
+
+```typescript
+const metric = new AnswerRelevancyMetric({
+  evaluationTemplate: {
+    generateStatements: (vars, renderDefault) =>
+      `${renderDefault(vars)}\n\nTreat each bullet point as its own statement.`,
+  },
+});
+```
+
+</Case>
+
+</Switch>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "Does a high answer relevancy score mean my answer is factually correct?",
+      answer: (
+        <>
+          No. It only checks whether statements in{" "}
+          <Term py="actual_output" ts="actualOutput" /> address the{" "}
+          <code>input</code>, not whether they're grounded in retrieved context
+          — an answer can be on-topic and still hallucinate. Pair it with{" "}
+          <a href="/docs/metrics-faithfulness">Faithfulness</a> to catch factual
+          errors.
+        </>
+      ),
+    },
+    {
+      question:
+        "My answer relevancy is low — is this a retriever or a generator problem?",
+      answer: (
+        <>
+          Generator. It compares <Term py="actual_output" ts="actualOutput" />{" "}
+          against the <code>input</code> and never looks at{" "}
+          <Term py="retrieval_context" ts="retrievalContext" />, so a low score
+          points to a prompt or model rambling, hedging, or drifting off-topic.
+          Use the contextual metrics for retrieval.
+        </>
+      ),
+    },
+    {
+      question: "Do I need a reference answer or ground truth to use it?",
+      answer: (
+        <>
+          No. It's referenceless — only <code>input</code> and{" "}
+          <Term py="actual_output" ts="actualOutput" /> are required, so there's
+          no <Term py="expected_output" ts="expectedOutput" /> to write and you
+          can run it on live production traffic. See the{" "}
+          <a href="/docs/evaluation-test-cases#llm-test-case">test case docs</a>.
+        </>
+      ),
+    },
+    {
+      question: "Why is my score low when the answer looks fine to me?",
+      answer: (
+        <>
+          It counts how many statements in{" "}
+          <Term py="actual_output" ts="actualOutput" /> are relevant to the{" "}
+          <code>input</code>, so preamble, caveats, or tangents drag the score
+          down even when the core answer is correct. Set{" "}
+          <Term py="verbose_mode=True" ts="verboseMode: true" /> to see which
+          statements were flagged.
+        </>
+      ),
+    },
+  ]}
+/>

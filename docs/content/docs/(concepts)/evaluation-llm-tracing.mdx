@@ -1,0 +1,898 @@
+---
+id: evaluation-llm-tracing
+title: LLM Tracing
+sidebar_label: Tracing
+languages: [python, typescript]
+---
+
+import { ASSETS } from "@site/src/assets";
+import { SendToBack, ArrowDownWideNarrow, Workflow } from "lucide-react";
+import AgentTraceTerminal from "@site/src/components/AgentTraceTerminal";
+import ClaudeCodeTerminal from "@site/src/sections/home/ClaudeCodeTerminal";
+import TraceLoopConnector from "@site/src/sections/home/TraceLoopConnector";
+
+Tracing your LLM application records its full execution from start to finish. This makes it possible to evaluate the complete trajectory taken by an AI agent, debug individual components, and monitor any [LLM interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction) no matter how complex the application becomes.
+
+## Quick Summary
+
+An LLM trace is made up of multiple individual spans. A **span** is a flexible, user-defined scope for evaluation or debugging. A full **trace** of your application contains one or more spans.
+
+<ImageDisplayer id="diagrams/in-house/tracing/trace-span-tree" />
+
+The most important thing to understand is how traces and spans map to evaluation scopes in `bencheval`:
+
+- A **trace** captures the complete run. Its top-level [`LLMTestCase`](/docs/evaluation-test-cases) fields support [end-to-end evals](/docs/evaluation-end-to-end-llm-evals), while its ordered tree of spans supports [trajectory-based evals](/docs/evaluation-trajectory-based-llm-evals).
+- A **span** is the `LLMTestCase` for [component-level evals](/docs/evaluation-component-level-llm-evals) — the same parameters apply, but they describe what happened **inside that one component** (a retriever, a tool, an LLM call, an agent step).
+
+The same trace can therefore carry three scopes of evaluation: the observable result, the complete agent trajectory, and selected individual components. The primitives (`LLMTestCase`, [metrics](/docs/metrics-introduction), goldens) you already use for unit-style evals work across these scopes.
+
+<details>
+
+<summary>Learn how bencheval's tracing is non-intrusive</summary>
+
+`bencheval`'s tracing is **non-intrusive**, it requires **minimal code changes** and **doesn't add latency** to your LLM application. It also:
+
+- **Uses concepts you already know**: Tracing a component in your LLM app takes on average 3 lines of code, which uses the same `LLMTestCase`s and [metrics](/docs/metrics-introduction) that you're already familiar with.
+
+- **Does not affect production code**: If you're worried that tracing will affect your LLM calls in production, it won't. This is because the `@observe` decorators that you add for tracing is only invoked if called explicitly during evaluation.
+
+- **Non-opinionated**: `bencheval` does not care what you consider a "component" - in fact a component can be anything, at any scope, as long as you're able to set your `LLMTestCase` within that scope for evaluation.
+
+Tracing only runs when you want it to run, and takes 3 lines of code:
+
+<Switch>
+
+<Case id="python">
+
+```python showLineNumbers {2,7,14}
+from bencheval.tracing import observe, update_current_span
+from bencheval.metrics import AnswerRelevancyMetric
+from openai import OpenAI
+
+client = OpenAI()
+
+@observe(metrics=[AnswerRelevancyMetric()])
+def get_res(query: str):
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": query}]
+    ).choices[0].message.content
+
+    update_current_span(input=query, output=response)
+    return response
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript showLineNumbers {3,7,17}
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import OpenAI from "openai";
+
+const client = new OpenAI();
+
+const getRes = observe({
+  metrics: [new AnswerRelevancyMetric()],
+  fn: async (query: string) => {
+    const response = (
+      await client.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: query }],
+      })
+    ).choices[0].message.content;
+
+    updateCurrentSpan({ input: query, output: response });
+    return response;
+  },
+});
+```
+
+</Case>
+
+</Switch>
+
+</details>
+
+## Why Tracing?
+
+Tracing turns the local eval loop — run the agent, inspect the trace, identify the failing span, patch the prompt or code, run the eval again — into something both you and a coding agent can drive without any context switch:
+
+<AgentTraceTerminal />
+
+<TraceLoopConnector />
+
+<ClaudeCodeTerminal />
+
+Concretely, tracing your LLM application lets you:
+
+- **Generate test cases dynamically:** Many components rely on upstream outputs. Tracing lets you define `LLMTestCase`s at runtime as data flows through the system.
+
+- **Debug with precision:** See exactly where and why things fail — whether it's tool calls, intermediate outputs, or context retrieval steps.
+
+- **Run targeted metrics on specific components:** Attach `LLMTestCase`s to agents, tools, retrievers, or LLMs and apply metrics like answer relevancy or context precision — without needing to restructure your app.
+
+- **Evaluate complete agent trajectories:** Pass trajectory metrics to <Term py="evals_iterator()" ts="evalsIterator()"/> to analyze how plans, model calls, tools, handoffs, and intermediate steps work together.
+
+- **Run end-to-end evals with trace data:** Use black-box metrics when you only need to score the trace's observable input and output.
+
+::::info[Tracing is required for trajectory-based evals]
+An output alone cannot show whether an agent followed its plan, chose an efficient path, or recovered from a failed step. Tracing preserves that ordered execution path so [trajectory metrics](/docs/evaluation-trajectory-based-llm-evals) can evaluate it after the run finishes.
+::::
+
+## Setup Your First Trace
+
+To set up tracing in your LLM app, you need to understand two key concepts:
+
+- **Trace**: The full execution of your app, whose ordered spans form the trajectory taken through the run.
+- **Span**: A specific component or unit of work—like an LLM call, tool invocation, or document retrieval.
+
+Tracing works locally with no account. To also send traces to Confident AI, log in:
+
+```bash
+bencheval login
+```
+
+Finally, pick how you want to instrument your app. `bencheval` also offers **first-class integrations** for popular agent frameworks where `bencheval` produces traces with zero or one line of setup.
+
+<Tabs items={["Manual Instrumentation", "LangChain", "LangGraph", "OpenAI", "Pydantic AI", "AgentCore", "Strands", "Anthropic", "LlamaIndex", "OpenAI Agents", "Google ADK", "CrewAI"]}>
+<Tab value="Manual Instrumentation">
+
+Wrap any function in your LLM app with `@observe` — each call becomes a **span**, and the outermost call becomes the **trace**. Spans nest naturally as `@observe`'d functions call each other.
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" showLineNumbers {2,4,9}
+from openai import OpenAI
+from bencheval.tracing import observe
+
+@observe()
+def retriever(query: str) -> list[str]:
+    # Your retrieval logic
+    return [f"Context for the given {query}"]
+
+@observe()
+def llm_app(query: str) -> str:
+    context = retriever(query)
+    return OpenAI().chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": f"{query}\n\n{context}"}],
+    ).choices[0].message.content
+
+llm_app("Who founded BenchEval?")
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts" showLineNumbers {2,4,11}
+import { observe } from "bencheval/tracing";
+import OpenAI from "openai";
+
+const retriever = observe({
+  fn: async (query: string) => {
+    // Your retrieval logic
+    return [`Context for the given ${query}`];
+  },
+});
+
+const llmApp = observe({
+  fn: async (query: string) => {
+    const context = await retriever(query);
+    const response = await new OpenAI().chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: `${query}\n\n${context}` }],
+    });
+    return response.choices[0].message.content;
+  },
+});
+
+await llmApp("Who founded BenchEval?");
+```
+
+</Case>
+
+</Switch>
+
+`@observe` accepts a few optional parameters:
+
+- [Optional] `metrics`: a list of `BaseMetric`s to attach for [component-level evals](/docs/evaluation-component-level-llm-evals).
+- [Optional] `name`: how this span is displayed in the trace tree (defaults to the function name).
+- [Optional] `type`: classifies the span — see [Classify spans by type](#classify-spans-by-type).
+
+</Tab>
+<Tab value="LangChain">
+
+Build your agent with `create_agent` and pass `bencheval`'s `CallbackHandler` to its `invoke` method.
+
+```python title="langchain_agent.py" showLineNumbers {1,3,15}
+from langchain.agents import create_agent
+from bencheval.integrations.langchain import CallbackHandler
+
+def multiply(a: int, b: int) -> int:
+    """Multiply two numbers."""
+    return a * b
+
+agent = create_agent(
+    model="openai:gpt-4o-mini",
+    tools=[multiply],
+    system_prompt="Be concise.",
+)
+
+agent.invoke(
+    {"messages": [{"role": "user", "content": "What is 3 * 12?"}]},
+    config={"callbacks": [CallbackHandler()]},
+)
+```
+
+See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+
+</Tab>
+<Tab value="LangGraph">
+
+Wire your `StateGraph` (LangGraph's core abstraction) and pass `bencheval`'s `CallbackHandler` to its `invoke` method.
+
+```python title="langgraph_agent.py" showLineNumbers {2,3,18}
+from langchain.chat_models import init_chat_model
+from langgraph.graph import StateGraph, MessagesState, START, END
+from bencheval.integrations.langchain import CallbackHandler
+
+llm = init_chat_model("openai:gpt-4o-mini")
+
+def chatbot(state: MessagesState):
+    return {"messages": [llm.invoke(state["messages"])]}
+
+graph = (
+    StateGraph(MessagesState)
+    .add_node(chatbot)
+    .add_edge(START, "chatbot")
+    .add_edge("chatbot", END)
+    .compile()
+)
+
+graph.invoke(
+    {"messages": [{"role": "user", "content": "What is 3 * 12?"}]},
+    config={"callbacks": [CallbackHandler()]},
+)
+```
+
+See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+
+</Tab>
+<Tab value="OpenAI">
+
+Drop-in replace `from openai import OpenAI` with `from bencheval.openai import OpenAI`. Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span automatically.
+
+<Switch>
+
+<Case id="python">
+
+```python title="openai_app.py" showLineNumbers {1}
+from bencheval.openai import OpenAI
+
+client = OpenAI()
+client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="openai_app.ts" showLineNumbers {2,4}
+import { instrumentOpenAI } from "bencheval/openai";
+import OpenAI from "openai";
+
+const client = new OpenAI();
+instrumentOpenAI(client);
+await client.chat.completions.create({
+  model: "gpt-4o",
+  messages: [{ role: "user", content: "Hello" }],
+});
+```
+
+</Case>
+
+</Switch>
+
+See the [OpenAI integration](/integrations/frameworks/openai) for the full surface (including async, streaming, and tool-calling).
+
+</Tab>
+<Tab value="Pydantic AI">
+
+Pass `BenchEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword.
+
+```python title="pydanticai.py" showLineNumbers {2,7}
+from pydantic_ai import Agent
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+
+agent = Agent(
+    "openai:gpt-4.1",
+    system_prompt="Be concise.",
+    instrument=BenchEvalInstrumentationSettings(),
+)
+
+agent.run_sync("Greetings, AI Agent.")
+```
+
+See the [Pydantic AI integration](/integrations/frameworks/pydanticai) for the full surface.
+
+</Tab>
+<Tab value="AgentCore">
+
+Call `instrument_agentcore()` before creating your AgentCore app. The same call also instruments [Strands](https://strandsagents.com/) agents running inside AgentCore.
+
+```python title="agentcore_agent.py" showLineNumbers {3,5}
+from bedrock_agentcore import BedrockAgentCoreApp
+from strands import Agent
+from bencheval.integrations.agentcore import instrument_agentcore
+
+instrument_agentcore()
+
+app = BedrockAgentCoreApp()
+agent = Agent(model="amazon.nova-lite-v1:0")
+
+@app.entrypoint
+def invoke(payload, context):
+    return {"result": str(agent(payload.get("prompt")))}
+```
+
+See the [AgentCore integration](/integrations/frameworks/agentcore) for the full surface (including Strands-specific spans).
+
+</Tab>
+<Tab value="Strands">
+
+Call `instrument_strands()` before creating or invoking your Strands agent. Use this when you run Strands directly (scripts, services, notebooks); if your outer boundary is the AgentCore app entrypoint, use the AgentCore tab instead.
+
+```python title="strands_agent.py" showLineNumbers {4,6}
+from strands import Agent
+from strands.models.openai import OpenAIModel
+
+from bencheval.integrations.strands import instrument_strands
+
+instrument_strands()
+
+agent = Agent(
+    model=OpenAIModel(model_id="gpt-4o-mini"),
+    system_prompt="You are a helpful assistant.",
+)
+
+agent("Help me return my order.")
+```
+
+See the [Strands integration](/integrations/frameworks/strands) for the full surface.
+
+</Tab>
+<Tab value="Anthropic">
+
+Drop-in replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic`. Every `messages.create(...)` call becomes an LLM span automatically.
+
+```python title="anthropic_app.py" showLineNumbers {1}
+from bencheval.anthropic import Anthropic
+
+client = Anthropic()
+client.messages.create(
+    model="claude-sonnet-4-5",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Hello"}],
+)
+```
+
+See the [Anthropic integration](/integrations/frameworks/anthropic) for the full surface (including async, streaming, and tool-use).
+
+</Tab>
+<Tab value="LlamaIndex">
+
+Register `bencheval`'s event handler against LlamaIndex's instrumentation dispatcher.
+
+```python title="llamaindex.py" showLineNumbers {6,8}
+import asyncio
+from llama_index.llms.openai import OpenAI
+from llama_index.core.agent import FunctionAgent
+import llama_index.core.instrumentation as instrument
+
+from bencheval.integrations.llama_index import instrument_llama_index
+
+instrument_llama_index(instrument.get_dispatcher())
+
+def multiply(a: float, b: float) -> float:
+    return a * b
+
+agent = FunctionAgent(
+    tools=[multiply],
+    llm=OpenAI(model="gpt-4o-mini"),
+    system_prompt="You are a helpful calculator.",
+)
+
+asyncio.run(agent.run("What is 8 multiplied by 6?"))
+```
+
+See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the full surface.
+
+</Tab>
+<Tab value="OpenAI Agents">
+
+Register `BenchEvalTracingProcessor` once, then build your agent with `bencheval`'s `Agent` and `function_tool` shims.
+
+```python title="openai_agents.py" showLineNumbers {2,4}
+from agents import Runner, add_trace_processor
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+
+add_trace_processor(BenchEvalTracingProcessor())
+
+@function_tool
+def get_weather(city: str) -> str:
+    return f"It's always sunny in {city}!"
+
+agent = Agent(
+    name="weather_agent",
+    instructions="Answer weather questions concisely.",
+    tools=[get_weather],
+)
+
+Runner.run_sync(agent, "What's the weather in Paris?")
+```
+
+See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
+
+</Tab>
+<Tab value="Google ADK">
+
+Call `instrument_google_adk()` once before building your `LlmAgent`.
+
+```python title="google_adk.py" showLineNumbers {6,8}
+import asyncio
+from google.adk.agents import LlmAgent
+from google.adk.runners import InMemoryRunner
+from google.genai import types
+
+from bencheval.integrations.google_adk import instrument_google_adk
+
+instrument_google_adk()
+
+agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Be concise.")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-quickstart")
+```
+
+See the [Google ADK integration](/integrations/frameworks/google-adk) for the full surface.
+
+</Tab>
+<Tab value="CrewAI">
+
+Call `instrument_crewai()` once, then build your crew with `bencheval`'s `Crew`, `Agent`, and `@tool` shims.
+
+```python title="crewai.py" showLineNumbers {2,4}
+from crewai import Task
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+
+instrument_crewai()
+
+coder = Agent(
+    role="Consultant",
+    goal="Write a clear, concise explanation.",
+    backstory="An expert consultant with a keen eye for software trends.",
+)
+
+task = Task(
+    description="Explain the latest trends in AI.",
+    agent=coder,
+    expected_output="A clear and concise explanation.",
+)
+
+crew = Crew(agents=[coder], tasks=[task])
+crew.kickoff()
+```
+
+See the [CrewAI integration](/integrations/frameworks/crewai) for the full surface.
+
+</Tab>
+</Tabs>
+
+🎉🥳 **Congratulations!** Calling your instrumented app now produces a trace. The rest of this page covers what to do with it — attaching test cases, classifying spans by type, and adding metadata.
+
+:::caution
+The examples on the rest of this documentation shows how to perform operations on manually instrumented AI agents, but the same is available for **all integrations.** [Click here](/integrations) to learn how to do it for your integration of choice.
+:::
+
+## Set test cases on traces and spans
+
+This is the **most important concept on this page**: a trace preserves both the top-level test case and the ordered span tree, while every span can carry its own component test case.
+
+- **Trace = end-to-end result + agent trajectory** — the trace-level `LLMTestCase` describes what the user asked and what the app finally produced, while the nested spans preserve the path taken between them. Use the first for [end-to-end evals](/docs/evaluation-end-to-end-llm-evals) and the complete ordered trace for [trajectory-based evals](/docs/evaluation-trajectory-based-llm-evals). Set trace-level fields with `update_current_trace`.
+- **Span = component-level `LLMTestCase`** — the same parameters, but scoped to what happened **inside that one component** (a retriever, a tool, a single LLM call). Used for [component-level evals](/docs/evaluation-component-level-llm-evals). Set with `update_current_span`.
+
+Both functions accept the **same** `LLMTestCase` parameters, and both can be called from anywhere inside your `@observe`'d code. A typical pattern is to set span-level test cases inside the components you want to grade individually, let trace-level data accumulate from those spans, and retain the complete span order for trajectory metrics:
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" showLineNumbers {2,9,17,18}
+from openai import OpenAI
+from bencheval.tracing import observe, update_current_trace, update_current_span
+
+@observe()
+def retriever(query: str) -> list[str]:
+    chunks = ["List", "of", "text", "chunks"]
+    update_current_span(input=query, retrieval_context=chunks)   # span test case
+    update_current_trace(retrieval_context=chunks)               # contributes to trace test case
+    return chunks
+
+@observe()
+def llm_app(query: str) -> str:
+    chunks = retriever(query)
+    res = OpenAI().chat.completions.create(
+        model="gpt-4o", messages=[{"role": "user", "content": f"{query}\n\n{chunks}"}],
+    ).choices[0].message.content
+
+    update_current_span(input=query, output=res)       # span test case
+    update_current_trace(input=query, output=res)      # finishes trace test case
+    return res
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts" showLineNumbers {2,7,8,23,24}
+import {
+  observe,
+  updateCurrentTrace,
+  updateCurrentSpan,
+} from "bencheval/tracing";
+import OpenAI from "openai";
+
+const retriever = observe({
+  fn: async (query: string) => {
+    const chunks = ["List", "of", "text", "chunks"];
+    updateCurrentSpan({ input: query, retrievalContext: chunks });   // span test case
+    updateCurrentTrace({ retrievalContext: chunks });                // contributes to trace test case
+    return chunks;
+  },
+});
+
+const llmApp = observe({
+  fn: async (query: string) => {
+    const chunks = await retriever(query);
+    const res = (
+      await new OpenAI().chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: `${query}\n\n${chunks}` }],
+      })
+    ).choices[0].message.content;
+
+    updateCurrentSpan({ input: query, output: res });    // span test case
+    updateCurrentTrace({ input: query, output: res });   // finishes trace test case
+    return res;
+  },
+});
+```
+
+</Case>
+
+</Switch>
+
+You can call either function **multiple times** from different spans — values are merged across calls, with later calls overriding earlier ones.
+
+This is what lets the trace-level test case build up incrementally as data flows through your app: a retriever span contributes `retrieval_context`, a generator span contributes `output`, and you end up with a complete `LLMTestCase` plus an evaluable agent trajectory by the time the run finishes.
+
+## Map test case parameters to traces and spans
+
+Both `update_current_trace` and `update_current_span` accept the same set of `LLMTestCase` parameters, fanned out as keyword arguments. The names line up one-to-one with [`LLMTestCase`](/docs/evaluation-test-cases) — the only one that's been renamed is `actual_output`, which becomes plain `output` on a trace/span (it's still the same field, just shorter):
+
+| `LLMTestCase` parameter | `update_current_trace` / `update_current_span` |
+| ----------------------- | ---------------------------------------------- |
+| `input`                 | `input`                                        |
+| `actual_output`         | `output`                                       |
+| `expected_output`       | `expected_output`                              |
+| `retrieval_context`     | `retrieval_context`                            |
+| `context`               | `context`                                      |
+| `tools_called`          | `tools_called`                                 |
+| `expected_tools`        | `expected_tools`                               |
+| `tags`                  | `tags` _(trace only)_                          |
+| `metadata`              | `metadata`                                     |
+
+:::tip[Use `tags` and `metadata` in evals]
+`tags` and `metadata` aren't just for filtering and visualization — they're real test case fields that custom metrics like [`GEval`](/docs/metrics-llm-evals) can read. If your eval criteria depend on, say, the user tier or the retrieval source, set those on the trace/span via `tags` / `metadata` and reference them in your `GEval` criteria.
+:::
+
+## Prettifying traces for coding agents
+
+Traces aren't only read by humans. When you run evals locally and a metric fails, the failing trace is also what coding agents like **Claude Code, Codex, and Cursor** load into context to figure out which prompt, retriever, or tool actually caused the regression.
+
+The more self-describing the trace tree is, the less the agent has to guess from function names — and the faster it can propose a real fix instead of a generic one.
+
+### Trace name
+
+By default, a trace has no name. Set one at runtime with `update_current_trace(name=...)` so the failing run reads as "Customer support flow failed at retriever" rather than "`llm_app` failed at `retrieve`":
+
+<Switch>
+
+<Case id="python">
+
+```python showLineNumbers {5}
+from bencheval.tracing import observe, update_current_trace
+
+@observe()
+def llm_app(query: str):
+    update_current_trace(name="Customer support flow")
+    # ...
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript showLineNumbers {5}
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+
+const llmApp = observe({
+  fn: async (query: string) => {
+    updateCurrentTrace({ name: "Customer support flow" });
+    // ...
+  },
+});
+```
+
+</Case>
+
+</Switch>
+
+Span names default to the function name they decorate, which is usually descriptive enough — but you can override with `update_current_span(name=...)` whenever the function name doesn't reflect what the span actually does.
+
+### Span types
+
+The `type` parameter on `@observe` is a **label**, not an eval input. It does **not** affect scoring — `metrics` only care about the scope of the span. What it does is turn the trace tree from a generic call graph into a typed one, so a coding agent reading "this `retriever` span returned 0 chunks for input `X`" gets there immediately without having to infer roles from function names.
+
+There are four built-in types plus a custom fallback. Each type accepts a few type-specific kwargs:
+
+| `type`                  | Purpose                              | Type-specific kwargs                                                                                                                  |
+| ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `"llm"`                 | A call to a language model           | `model`, `cost_per_input_token`, `cost_per_output_token` (decorator); `input_token_count`, `output_token_count` via `update_llm_span` |
+| `"retriever"`           | Fetches chunks from a vector store   | `embedder` (decorator); `top_k`, `chunk_size` via `update_retriever_span`                                                             |
+| `"tool"`                | A function the LLM/agent invokes     | `description`                                                                                                                         |
+| `"agent"`               | An autonomous decision-making step   | `available_tools`, `handoff_agents`                                                                                                   |
+| anything else (default) | Custom — grouping or general-purpose | —                                                                                                                                     |
+
+<Switch>
+
+<Case id="python">
+
+```python showLineNumbers
+from bencheval.tracing import observe
+
+@observe(type="retriever", embedder="text-embedding-3-small")
+def retrieve(query: str) -> list[str]: ...
+
+@observe(type="llm", model="gpt-4o")
+def generate(prompt: str) -> str: ...
+
+@observe(type="tool", description="Search the web for a query.")
+def web_search(query: str) -> str: ...
+
+@observe(type="agent", available_tools=["search", "calculator"])
+def supervisor_agent(query: str) -> str: ...
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript showLineNumbers
+import { observe } from "bencheval/tracing";
+
+const retrieve = observe({
+  type: "retriever",
+  embedder: "text-embedding-3-small",
+  fn: async (query: string) => { /* ... */ },
+});
+
+const generate = observe({
+  type: "llm",
+  model: "gpt-4o",
+  fn: async (prompt: string) => { /* ... */ },
+});
+
+const webSearch = observe({
+  type: "tool",
+  description: "Search the web for a query.",
+  fn: async (query: string) => { /* ... */ },
+});
+
+const supervisorAgent = observe({
+  type: "agent",
+  availableTools: ["search", "calculator"],
+  fn: async (query: string) => { /* ... */ },
+});
+```
+
+</Case>
+
+</Switch>
+
+:::tip[Span types carry over]
+If you also send your traces to [Confident AI](#evaluating-production-traces), span types carry over — model + token cost on LLM spans, chunk size and top-k on retriever spans, tool descriptions on tool spans. Same `type` parameter, no extra code.
+:::
+
+## Reference goldens at runtime
+
+In `bencheval`, a **golden** is the reference test case used by your metrics, for example, to compare actual and expected outputs. During evaluation, you can read the active golden and pass its `expected_output` to spans or traces:
+
+```python showLineNumbers
+from bencheval.dataset import get_current_golden
+from bencheval.tracing import observe, update_current_span, update_current_trace
+
+@observe()
+def tool(input: str):
+    result = ...  # produce your model or tool output
+
+    golden = get_current_golden()                  # active golden for this test
+    expected = golden.expected_output if golden else None
+
+    # set on the span (component-level)
+    update_current_span(input=input, output=result, expected_output=expected)
+
+    # or set on the trace (end-to-end)
+    update_current_trace(input=input, output=result, expected_output=expected)
+    return result
+```
+
+If you don't want to use the dataset's `expected_output`, pass your own string instead.
+
+---
+
+## Flushing Traces Before Shutdown
+
+Traces are exported to Confident AI in batches from a background thread, so a process that tears down immediately after its last traced call can exit before those traces are sent. Call `flush_traces()` to wait for them:
+
+```python title="main.py" showLineNumbers {6}
+import bencheval
+
+def main():
+    run_agent()
+
+    if not bencheval.flush_traces(timeout=30.0):
+        print("Some traces were not sent before shutdown")
+```
+
+It returns `True` once nothing is left to send, and `False` if `timeout` (30 seconds by default) elapsed with traces still pending. Use `a_flush_traces()` from `async` code so the event loop keeps running while you wait:
+
+```python title="main.py" showLineNumbers {6}
+import bencheval
+
+async def main():
+    await run_agent()
+
+    await bencheval.a_flush_traces(timeout=30.0)
+```
+
+This is the right tool for short-lived jobs, serverless handlers, and sandboxes that are torn down on demand. Pending traces are also sent when the interpreter exits, but that gives you no way to know whether they landed.
+
+## Evaluating Production Traces
+
+Everything above runs entirely locally — you don't need an account for any of it. Once your app is live, the same traces can go to [Confident AI](https://www.confident-ai.com/products/llm-observability), which surfaces failing production traces before anyone has written an eval for them, clusters them into failure modes, and shows user sentiment and behavior across traces:
+
+<VideoDisplayer
+  src={ASSETS.tracingTraces}
+  confidentUrl="/docs/llm-tracing/introduction"
+  label="Learn how to setup LLM tracing for Confident AI"
+  description="Stream traces in real time from your @observe-decorated app."
+/>
+
+You get this with **zero additional code** — just log in:
+
+```bash
+bencheval login
+```
+
+Once logged in, the same `@observe`-decorated app streams its traces in real time. Failing traces can be routed to the right annotators and turned into goldens for your next eval, and [online evals](https://www.confident-ai.com/docs/llm-tracing/online-evals) run on complete trajectories or individual spans as traces come in.
+
+## Next Steps
+
+Now that you have your traces, you can evaluate the observable result end-to-end, the complete agent trajectory, or individual components.
+
+<Cards>
+  <Card
+    icon={<SendToBack />}
+    title="End-to-End Evals"
+    description="Score the observable input and output as a black box."
+    href="/docs/evaluation-end-to-end-llm-evals"
+  />
+  <Card
+    icon={<Workflow />}
+    title="Trajectory-Based Evals"
+    description="Score the complete ordered path taken by an AI agent."
+    href="/docs/evaluation-trajectory-based-llm-evals"
+  />
+  <Card
+    icon={<ArrowDownWideNarrow />}
+    title="Component-Level Evals"
+    description="Score selected spans inside the trace."
+    href="/docs/evaluation-component-level-llm-evals"
+  />
+</Cards>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "What is tracing and why would I use it for evals?",
+      answer: (
+        <>
+          Tracing records the execution of your LLM app as a tree of spans
+          (retrievers, tools, LLM calls, agents). That ordered tree enables{" "}
+          <a href="/docs/evaluation-trajectory-based-llm-evals">
+            trajectory-based evaluation
+          </a>{" "}
+          of the complete agent path, while individual spans support{" "}
+          <a href="/docs/evaluation-component-level-llm-evals">
+            component-level evaluation
+          </a>{" "}
+          without rewriting your code to bubble up intermediate values.
+        </>
+      ),
+    },
+    {
+      question: "How much code does it take to set up tracing?",
+      answer: (
+        <>
+          Usually a single <code>@observe</code> decorator per component. You
+          add metrics and a test case with <code>update_current_span()</code>{" "}
+          inside the function, and <code>bencheval</code> handles the rest.
+        </>
+      ),
+    },
+    {
+      question:
+        "Do I have to use `@observe`, or does tracing work with my framework automatically?",
+      answer: (
+        <>
+          Both. Beyond manual <code>@observe</code> instrumentation,{" "}
+          <code>bencheval</code> ships native{" "}
+          <a href="/integrations">integrations</a> for LangChain, LangGraph,
+          LlamaIndex, Pydantic AI, CrewAI, and more that auto-trace the spans
+          your framework emits. This preserves both the complete trajectory and
+          its individual components, typically with one setup call.
+        </>
+      ),
+    },
+    {
+      question: "Does tracing run my metrics in production?",
+      answer: (
+        <>
+          By default, no. When you run your <code>@observe</code>-decorated app
+          outside of <code>evaluate()</code> or <code>assert_test()</code>,
+          metrics don't run.
+        </>
+      ),
+    },
+    {
+      question: "Do I need an account to use tracing?",
+      answer:
+        "No. Everything — spans, test cases on spans, span types, metadata, token costs — runs entirely locally. An account is only needed if you want to send traces to Confident AI.",
+    },
+    {
+      question:
+        "Can I use these traces to catch failures in production?",
+      answer: (
+        <>
+          Yes. Logging into{" "}
+          <a href="https://www.confident-ai.com/products/llm-observability">
+            Confident AI
+          </a>{" "}
+          sends the same traces with zero extra code. It surfaces failing
+          production traces before anyone has written an eval for them, routes
+          them to the right annotators, and turns them into goldens for your
+          next eval. It's optional and local tracing works the same without it.
+        </>
+      ),
+    },
+  ]}
+/>

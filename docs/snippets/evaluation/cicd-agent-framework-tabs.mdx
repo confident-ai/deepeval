@@ -1,0 +1,721 @@
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Manual Instrumentation", "LangChain", "LangGraph", "OpenAI", "Pydantic AI", "AgentCore", "Strands", "Anthropic", "LlamaIndex", "OpenAI Agents", "Google ADK", "CrewAI"]}>
+<Tab value="Manual Instrumentation">
+
+```python title="test_llm_app.py" showLineNumbers
+import pytest
+from bencheval import assert_test
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.tracing import observe, update_current_trace
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+@observe()
+def my_ai_agent(query: str) -> str:
+    answer = "Pi rounded to 2 decimal places is 3.14."
+    update_current_trace(input=query, output=answer)
+    return answer
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_llm_app(golden: Golden):
+    my_ai_agent(golden.input)
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Wrap your agent's top-level function with `@observe` and set the trace-level test case fields with `update_current_trace(...)`. See [LLM tracing](/docs/evaluation-llm-tracing) for the full surface.
+
+</Tab>
+<Tab value="LangChain">
+
+```python title="test_langchain_app.py" showLineNumbers
+import pytest
+from langchain.agents import create_agent
+from bencheval import assert_test
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+agent = create_agent(
+    model="openai:gpt-4o-mini",
+    tools=[],
+    system_prompt="Answer math questions concisely.",
+)
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_langchain_app(golden: Golden):
+    agent.invoke(
+        {"messages": [{"role": "user", "content": golden.input}]},
+        config={"callbacks": [CallbackHandler()]},
+    )
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Pass `bencheval`'s `CallbackHandler` to your agent's `invoke` method. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+
+</Tab>
+<Tab value="LangGraph">
+
+```python title="test_langgraph_app.py" showLineNumbers
+import pytest
+from langchain.chat_models import init_chat_model
+from langgraph.graph import StateGraph, MessagesState, START, END
+from bencheval import assert_test
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+llm = init_chat_model("openai:gpt-4o-mini")
+
+def chatbot(state: MessagesState):
+    return {"messages": [llm.invoke(state["messages"])]}
+
+graph = (
+    StateGraph(MessagesState)
+    .add_node(chatbot)
+    .add_edge(START, "chatbot")
+    .add_edge("chatbot", END)
+    .compile()
+)
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_langgraph_app(golden: Golden):
+    graph.invoke(
+        {"messages": [{"role": "user", "content": golden.input}]},
+        config={"callbacks": [CallbackHandler()]},
+    )
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Pass `bencheval`'s `CallbackHandler` to your `StateGraph`'s `invoke` method. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+
+</Tab>
+<Tab value="OpenAI">
+
+```python title="test_openai_app.py" showLineNumbers
+import pytest
+from bencheval import assert_test
+from bencheval.openai import OpenAI
+from bencheval.tracing import trace
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent (drop-in replace `from openai import OpenAI`)
+client = OpenAI()
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_openai_app(golden: Golden):
+    with trace():
+        client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "Answer in one short sentence."},
+                {"role": "user", "content": golden.input},
+            ],
+        )
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Drop-in replace `from openai import OpenAI` with `from bencheval.openai import OpenAI` — every completion call becomes an LLM span automatically. See the [OpenAI integration](/integrations/frameworks/openai) for the full surface.
+
+</Tab>
+<Tab value="Pydantic AI">
+
+```python title="test_pydantic_ai_app.py" showLineNumbers
+import pytest
+from pydantic_ai import Agent
+from bencheval import assert_test
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+agent = Agent(
+    "openai:gpt-5",
+    system_prompt="Answer in one short sentence.",
+    instrument=BenchEvalInstrumentationSettings(),
+)
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_pydantic_ai_app(golden: Golden):
+    agent.run_sync(golden.input)
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Pass `BenchEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword. See the [Pydantic AI integration](/integrations/frameworks/pydanticai) for the full surface.
+
+</Tab>
+<Tab value="AgentCore">
+
+```python title="test_agentcore_app.py" showLineNumbers
+import pytest
+from bedrock_agentcore import BedrockAgentCoreApp
+from strands import Agent
+from bencheval import assert_test
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+instrument_agentcore()
+
+app = BedrockAgentCoreApp()
+agent = Agent(model="amazon.nova-lite-v1:0")
+
+@app.entrypoint
+def invoke(payload):
+    result = agent(payload["prompt"])
+    return {"result": result.message}
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_agentcore_app(golden: Golden):
+    invoke({"prompt": golden.input})
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Call `instrument_agentcore()` before creating your AgentCore app — it also instruments [Strands](https://strandsagents.com/) agents running inside AgentCore. See the [AgentCore integration](/integrations/frameworks/agentcore) for the full surface.
+
+</Tab>
+<Tab value="Strands">
+
+```python title="test_strands_agent.py" showLineNumbers
+import pytest
+from strands import Agent
+from strands.models.openai import OpenAIModel
+from bencheval import assert_test
+from bencheval.integrations.strands import instrument_strands
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="Help me return my order.")])
+
+# 2. Instrument your agent
+instrument_strands()
+
+agent = Agent(
+    model=OpenAIModel(model_id="gpt-4o-mini"),
+    system_prompt="You are a helpful assistant.",
+)
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_strands_agent(golden: Golden):
+    agent(golden.input)
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Call `instrument_strands()` before creating or invoking your agent (for AgentCore-hosted Strands, use the AgentCore tab). See the [Strands integration](/integrations/frameworks/strands) for the full surface.
+
+</Tab>
+<Tab value="Anthropic">
+
+```python title="test_anthropic_app.py" showLineNumbers
+import pytest
+from bencheval import assert_test
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent (drop-in replace `from anthropic import Anthropic`)
+client = Anthropic()
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_anthropic_app(golden: Golden):
+    with trace():
+        client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=1024,
+            system="Answer in one short sentence.",
+            messages=[{"role": "user", "content": golden.input}],
+        )
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Drop-in replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic` — every `messages.create(...)` call becomes an LLM span automatically. See the [Anthropic integration](/integrations/frameworks/anthropic) for the full surface.
+
+</Tab>
+<Tab value="LlamaIndex">
+
+```python title="test_llamaindex_app.py" showLineNumbers
+import asyncio
+import pytest
+from llama_index.llms.openai import OpenAI
+from llama_index.core.agent import FunctionAgent
+import llama_index.core.instrumentation as instrument
+from bencheval import assert_test
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+instrument_llama_index(instrument.get_dispatcher())
+
+agent = FunctionAgent(
+    tools=[],
+    llm=OpenAI(model="gpt-4o-mini"),
+    system_prompt="Answer math questions concisely.",
+)
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_llamaindex_app(golden: Golden):
+    asyncio.run(agent.run(golden.input))
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Register `bencheval`'s event handler against LlamaIndex's instrumentation dispatcher. See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the full surface.
+
+</Tab>
+<Tab value="OpenAI Agents">
+
+```python title="test_openai_agents_app.py" showLineNumbers
+import pytest
+from agents import Runner, add_trace_processor
+from bencheval import assert_test
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+add_trace_processor(BenchEvalTracingProcessor())
+
+agent = Agent(
+    name="math_agent",
+    instructions="Answer math questions concisely.",
+)
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_openai_agents_app(golden: Golden):
+    Runner.run_sync(agent, golden.input)
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Register `BenchEvalTracingProcessor` once, then build your agent with `bencheval`'s `Agent` shim. See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
+
+</Tab>
+<Tab value="Google ADK">
+
+```python title="test_google_adk_app.py" showLineNumbers
+import asyncio
+import pytest
+from google.adk.agents import LlmAgent
+from google.adk.runners import InMemoryRunner
+from google.genai import types
+from bencheval import assert_test
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+instrument_google_adk()
+
+agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Answer math questions concisely.")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-google-adk")
+
+async def run_agent(prompt: str) -> str:
+    session = await runner.session_service.create_session(app_name="bencheval-google-adk", user_id="demo-user")
+    message = types.Content(role="user", parts=[types.Part(text=prompt)])
+    async for event in runner.run_async(user_id="demo-user", session_id=session.id, new_message=message):
+        if event.is_final_response() and event.content:
+            return "".join(part.text for part in event.content.parts if getattr(part, "text", None))
+    return ""
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_google_adk_app(golden: Golden):
+    asyncio.run(run_agent(golden.input))
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Call `instrument_google_adk()` once before building your `LlmAgent`. See the [Google ADK integration](/integrations/frameworks/google-adk) for the full surface.
+
+</Tab>
+<Tab value="CrewAI">
+
+```python title="test_crewai_app.py" showLineNumbers
+import pytest
+from crewai import Task
+from bencheval import assert_test
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.metrics import TaskCompletionMetric
+
+# 1. Load your dataset of goldens
+dataset = EvaluationDataset(goldens=[Golden(input="What is pi rounded to 2 decimal places?")])
+
+# 2. Instrument your agent
+instrument_crewai()
+
+tutor = Agent(
+    role="Math Tutor",
+    goal="Answer math questions accurately and concisely.",
+    backstory="An experienced tutor who explains simple math clearly.",
+)
+task = Task(
+    description="{question}",
+    expected_output="Pi rounded to 2 decimal places is 3.14.",
+    agent=tutor,
+)
+crew = Crew(agents=[tutor], tasks=[task])
+
+# 3. Evaluate end-to-end on each golden
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_crewai_app(golden: Golden):
+    crew.kickoff({"question": golden.input})
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+Call `instrument_crewai()` once, then build your crew with `bencheval`'s `Crew` and `Agent` shims. See the [CrewAI integration](/integrations/frameworks/crewai) for the full surface.
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+Every tab below uses the same matcher: the golden is the subject, and `task` produces the trace judged against it. Importing `bencheval/vitest` registers `toPass()`, and `npx bencheval test run` injects it for you.
+
+<Tabs items={["Manual Instrumentation", "LangChain", "Mastra", "LangGraph", "OpenAI", "OpenAI Agents", "Vercel AI SDK"]}>
+<Tab value="Manual Instrumentation">
+
+```typescript title="llm-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your agent
+const myAiAgent = observe({
+  type: "agent",
+  fn: async (query: string): Promise<string> => {
+    const answer = "Pi rounded to 2 decimal places is 3.14.";
+    updateCurrentTrace({ input: query, output: answer });
+    return answer;
+  },
+});
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => myAiAgent(g.input),
+    });
+  },
+);
+```
+
+Wrap your agent's top-level function with `observe` and set the trace-level test case fields with `updateCurrentTrace(...)`. See [LLM tracing](/docs/evaluation-llm-tracing) for the full surface.
+
+</Tab>
+<Tab value="LangChain">
+
+```typescript title="langchain-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { createAgent } from "langchain";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your agent
+const agent = createAgent({
+  model: "openai:gpt-4o-mini",
+  tools: [],
+  systemPrompt: "Answer math questions concisely.",
+});
+
+const handler = new BenchEvalCallbackHandler({});
+
+const ask = (prompt: string) =>
+  agent.invoke(
+    { messages: [{ role: "user", content: prompt }] },
+    { callbacks: [handler] },
+  );
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => ask(g.input),
+    });
+  },
+);
+```
+
+Pass `bencheval`'s `BenchEvalCallbackHandler` to your agent's `invoke` method. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+
+</Tab>
+<Tab value="Mastra">
+
+```typescript title="mastra-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { Observability } from "@mastra/observability";
+import { Mastra } from "@mastra/core/mastra";
+import { BenchEvalExporter } from "bencheval/integrations/mastra";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your agent
+const mastra = new Mastra({
+  agents: { mathAgent },
+  observability: new Observability({
+    configs: {
+      bencheval: {
+        serviceName: "math-app",
+        exporters: [new BenchEvalExporter()],
+      },
+    },
+  }),
+});
+
+const ask = (prompt: string) => mastra.getAgent("mathAgent").generate(prompt);
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => ask(g.input),
+    });
+  },
+);
+```
+
+`toPass()` waits for the exporter to settle before scoring, so no manual flush is needed inside a test. See the [Mastra integration](/integrations/frameworks/mastra) for the full surface.
+
+</Tab>
+<Tab value="LangGraph">
+
+```typescript title="langgraph-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { StateGraph, MessagesAnnotation, START, END } from "@langchain/langgraph";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your graph
+const graph = new StateGraph(MessagesAnnotation)
+  .addNode("chatbot", chatbot)
+  .addEdge(START, "chatbot")
+  .addEdge("chatbot", END)
+  .compile();
+
+const handler = new BenchEvalCallbackHandler({});
+
+const ask = (prompt: string) =>
+  graph.invoke(
+    { messages: [{ role: "user", content: prompt }] },
+    { callbacks: [handler] },
+  );
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => ask(g.input),
+    });
+  },
+);
+```
+
+The same `BenchEvalCallbackHandler` covers LangGraph, since LangGraph runs on LangChain's callback system. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+
+</Tab>
+<Tab value="OpenAI">
+
+```typescript title="openai-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { OpenAI } from "openai";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { instrumentOpenAI } from "bencheval/openai";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your client
+const client = new OpenAI();
+instrumentOpenAI(client);
+
+const respond = (prompt: string) =>
+  client.chat.completions.create({
+    model: "gpt-4o",
+    messages: [{ role: "user", content: prompt }],
+  });
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "answers the question #%$",
+  async (golden) => {
+    await expect(golden).toPass([new AnswerRelevancyMetric()], {
+      task: (g) => respond(g.input),
+    });
+  },
+);
+```
+
+`instrumentOpenAI` patches the client in place, so every call it makes becomes an LLM span. See the [OpenAI integration](/integrations/frameworks/openai) for the full surface.
+
+</Tab>
+<Tab value="OpenAI Agents">
+
+```typescript title="openai-agents-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { Agent, run, addTraceProcessor } from "@openai/agents";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your agent
+addTraceProcessor(new BenchEvalTracingProcessor());
+
+const agent = new Agent({
+  name: "mathAgent",
+  instructions: "Answer math questions concisely.",
+  model: "gpt-4o-mini",
+});
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => run(agent, g.input),
+    });
+  },
+);
+```
+
+Register the processor once and every `run(...)` becomes a trace. See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
+
+</Tab>
+<Tab value="Vercel AI SDK">
+
+```typescript title="ai-sdk-app.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { generateText } from "ai";
+import { openai } from "@ai-sdk/openai";
+import { OpenTelemetry } from "@ai-sdk/otel";
+import { configureAiSdkTracing } from "bencheval/integrations/ai-sdk";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+
+// 1. Load your dataset of goldens
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What is pi rounded to 2 decimal places?" })],
+});
+
+// 2. Instrument your app
+const telemetry = {
+  integrations: [
+    new OpenTelemetry({ tracer: configureAiSdkTracing({ name: "math-app" }) }),
+  ],
+};
+
+const ask = (prompt: string) =>
+  generateText({
+    model: openai("gpt-4o-mini"),
+    prompt,
+    telemetry,
+  });
+
+// 3. Evaluate end-to-end on each golden
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await expect(golden).toPass([new TaskCompletionMetric()], {
+      task: (g) => ask(g.input),
+    });
+  },
+);
+```
+
+Telemetry is opt-in per call: a call without `isEnabled` and a `tracer` is never traced. See the [Vercel AI SDK integration](/integrations/frameworks/ai-sdk) for the full surface.
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>

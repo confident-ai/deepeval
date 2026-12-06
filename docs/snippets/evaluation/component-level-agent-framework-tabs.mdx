@@ -1,0 +1,1090 @@
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Manual Instrumentation", "LangChain", "LangGraph", "OpenAI", "Pydantic AI", "AgentCore", "Strands", "Anthropic", "LlamaIndex", "OpenAI Agents", "Google ADK", "CrewAI"]}>
+<Tab value="Manual Instrumentation">
+
+Wrap the top-level function with `@observe`, set trace-level fields with `update_current_trace(...)`, and wrap inner functions you want to grade with `@observe` too. Attach a component metric by passing `metrics=[...]` to `@observe` and registering its test case with `update_current_span(test_case=...)`:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="main.py" showLineNumbers
+import asyncio
+from bencheval.tracing import observe, update_current_span, update_current_trace
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+@observe()
+async def my_ai_agent(query: str) -> str:
+    chunks = await retrieve(query)
+    answer = await generate(query, chunks)
+    update_current_trace(input=query, output=answer)
+    return answer
+
+@observe()
+async def retrieve(query: str) -> list[str]:
+    return ["..."]
+
+@observe(metrics=[AnswerRelevancyMetric()])
+async def generate(query: str, chunks: list[str]) -> str:
+    response = "..."  # await your LLM call here with `query` and `chunks`
+    update_current_span(
+        test_case=LLMTestCase(input=query, actual_output=response, retrieval_context=chunks),
+    )
+    return response
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(my_ai_agent(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="main.py" showLineNumbers
+from bencheval.evaluate import AsyncConfig
+from bencheval.tracing import observe, update_current_span, update_current_trace
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+@observe()
+def my_ai_agent(query: str) -> str:
+    chunks = retrieve(query)
+    answer = generate(query, chunks)
+    update_current_trace(input=query, output=answer)
+    return answer
+
+@observe()
+def retrieve(query: str) -> list[str]:
+    return ["..."]
+
+@observe(metrics=[AnswerRelevancyMetric()])
+def generate(query: str, chunks: list[str]) -> str:
+    response = "..."  # call your LLM here with `query` and `chunks`
+    update_current_span(
+        test_case=LLMTestCase(input=query, actual_output=response, retrieval_context=chunks),
+    )
+    return response
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    my_ai_agent(golden.input)
+```
+
+</Tab>
+</Tabs>
+
+The same pattern works on any `@observe`'d function — retrievers, tool wrappers, sub-agents. See [tracing](/docs/evaluation-llm-tracing) for the full surface.
+
+</Tab>
+<Tab value="LangChain">
+
+Build your agent with `create_agent`, then pass `bencheval`'s `CallbackHandler` to its `invoke` / `ainvoke` method inside the loop. Stage a component metric for the next LLM call with `next_llm_span(...)` — the `CallbackHandler` drains it onto the first LLM span LangChain opens during the agent run:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="langchain_app.py" showLineNumbers
+import asyncio
+from langchain.agents import create_agent
+from bencheval.tracing import next_llm_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+def multiply(a: int, b: int) -> int:
+    """Multiply two numbers."""
+    return a * b
+
+agent = create_agent(
+    model="openai:gpt-4o-mini",
+    tools=[multiply],
+    system_prompt="Be concise.",
+)
+
+async def run_agent(prompt: str):
+    with next_llm_span(metrics=[AnswerRelevancyMetric()]):
+        return await agent.ainvoke(
+            {"messages": [{"role": "user", "content": prompt}]},
+            config={"callbacks": [CallbackHandler()]},
+        )
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_agent(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="langchain_app.py" showLineNumbers
+from langchain.agents import create_agent
+from bencheval.tracing import next_llm_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+def multiply(a: int, b: int) -> int:
+    """Multiply two numbers."""
+    return a * b
+
+agent = create_agent(
+    model="openai:gpt-4o-mini",
+    tools=[multiply],
+    system_prompt="Be concise.",
+)
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with next_llm_span(metrics=[AnswerRelevancyMetric()]):
+        agent.invoke(
+            {"messages": [{"role": "user", "content": golden.input}]},
+            config={"callbacks": [CallbackHandler()]},
+        )
+```
+
+</Tab>
+</Tabs>
+
+`next_llm_span` is one-shot — only the first LLM span in the agent run picks up the metric, so later turns inside `create_agent`'s loop won't be scored. To score every LLM call, drive the loop yourself (`next_llm_span` per `agent.invoke(...)`) or score end-to-end with trace-level metrics on `CallbackHandler(metrics=[...])`. For retrievers, use `next_retriever_span(...)` the same way; for deterministic tool calls, prefer `next_tool_span(...)` + `update_current_span(...)`. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+
+</Tab>
+<Tab value="LangGraph">
+
+Wire your `StateGraph`, then pass `bencheval`'s `CallbackHandler` to its `invoke` / `ainvoke` method inside the loop. Stage a component metric for the next LLM call with `next_llm_span(...)` — the `CallbackHandler` drains it onto the first LLM span LangGraph opens during the graph run:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="langgraph_app.py" showLineNumbers
+import asyncio
+from langchain.chat_models import init_chat_model
+from langgraph.graph import StateGraph, MessagesState, START, END
+from bencheval.tracing import next_llm_span
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+llm = init_chat_model("openai:gpt-4o-mini")
+
+async def chatbot(state: MessagesState):
+    return {"messages": [await llm.ainvoke(state["messages"])]}
+
+graph = (
+    StateGraph(MessagesState)
+    .add_node(chatbot)
+    .add_edge(START, "chatbot")
+    .add_edge("chatbot", END)
+    .compile()
+)
+
+async def run_graph(prompt: str):
+    with next_llm_span(metrics=[AnswerRelevancyMetric()]):
+        return await graph.ainvoke(
+            {"messages": [{"role": "user", "content": prompt}]},
+            config={"callbacks": [CallbackHandler()]},
+        )
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_graph(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="langgraph_app.py" showLineNumbers
+from langchain.chat_models import init_chat_model
+from langgraph.graph import StateGraph, MessagesState, START, END
+from bencheval.tracing import next_llm_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.langchain import CallbackHandler
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+llm = init_chat_model("openai:gpt-4o-mini")
+
+def chatbot(state: MessagesState):
+    return {"messages": [llm.invoke(state["messages"])]}
+
+graph = (
+    StateGraph(MessagesState)
+    .add_node(chatbot)
+    .add_edge(START, "chatbot")
+    .add_edge("chatbot", END)
+    .compile()
+)
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with next_llm_span(metrics=[AnswerRelevancyMetric()]):
+        graph.invoke(
+            {"messages": [{"role": "user", "content": golden.input}]},
+            config={"callbacks": [CallbackHandler()]},
+        )
+```
+
+</Tab>
+</Tabs>
+
+`next_llm_span` is one-shot — only the first LLM span the graph emits picks up the metric, so later loop turns through the `chatbot` node won't be scored. To score every LLM call, drive the loop yourself (`next_llm_span` per `graph.invoke(...)`) or score end-to-end with trace-level metrics on `CallbackHandler(metrics=[...])`. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+
+</Tab>
+<Tab value="OpenAI">
+
+Drop-in replace `from openai import OpenAI` with `from bencheval.openai import OpenAI` (or `AsyncOpenAI`). Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span. Wrap a call in `with trace(llm_span_context=LlmSpanContext(metrics=[...])):` to stage a component metric for it:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="openai_app.py" showLineNumbers
+import asyncio
+from bencheval.openai import AsyncOpenAI
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+client = AsyncOpenAI()
+
+async def call_openai(prompt: str):
+    with trace(llm_span_context=LlmSpanContext(metrics=[AnswerRelevancyMetric()])):
+        return await client.chat.completions.create(
+            model="gpt-4o",
+            messages=[{"role": "user", "content": prompt}],
+        )
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(call_openai(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="openai_app.py" showLineNumbers
+from bencheval.openai import OpenAI
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.evaluate import AsyncConfig
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+client = OpenAI()
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with trace(llm_span_context=LlmSpanContext(metrics=[AnswerRelevancyMetric()])):
+        client.chat.completions.create(
+            model="gpt-4o",
+            messages=[{"role": "user", "content": golden.input}],
+        )
+```
+
+</Tab>
+</Tabs>
+
+See the [OpenAI integration](/integrations/frameworks/openai) for streaming and tool-calling.
+
+</Tab>
+<Tab value="Pydantic AI">
+
+Pass `BenchEvalInstrumentationSettings()` to your `Agent`'s `instrument` keyword. Stage a component metric for the next Pydantic-emitted span with `next_llm_span(...)` (LLM call) or `next_agent_span(...)` (agent span):
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="pydanticai_agent.py" showLineNumbers
+import asyncio
+from pydantic_ai import Agent
+from bencheval.tracing import next_llm_span
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+agent = Agent(
+    "openai:gpt-4.1",
+    system_prompt="Be concise.",
+    instrument=BenchEvalInstrumentationSettings(),
+)
+
+async def run_agent(prompt: str):
+    with next_llm_span(metrics=[AnswerRelevancyMetric()]):
+        return await agent.run(prompt)
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_agent(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="pydanticai_agent.py" showLineNumbers
+from pydantic_ai import Agent
+from bencheval.tracing import next_llm_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.pydantic_ai import BenchEvalInstrumentationSettings
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+agent = Agent(
+    "openai:gpt-4.1",
+    system_prompt="Be concise.",
+    instrument=BenchEvalInstrumentationSettings(),
+)
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with next_llm_span(metrics=[AnswerRelevancyMetric()]):
+        agent.run_sync(golden.input)
+```
+
+</Tab>
+</Tabs>
+
+See the [Pydantic AI integration](/integrations/frameworks/pydanticai) for the full surface.
+
+</Tab>
+<Tab value="AgentCore">
+
+Call `instrument_agentcore()` before creating your agent. The same call also instruments [Strands](https://strandsagents.com/) agents running inside AgentCore. Stage a component metric for the next AgentCore-emitted span with `next_agent_span(...)` or `next_llm_span(...)`:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="agentcore_agent.py" showLineNumbers
+import asyncio
+from strands import Agent
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_agentcore()
+
+agent = Agent(model="amazon.nova-lite-v1:0")
+
+async def run_agent(prompt: str):
+    with next_agent_span(metrics=[TaskCompletionMetric()]):
+        return await agent.invoke_async(prompt)
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_agent(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="agentcore_agent.py" showLineNumbers
+from strands import Agent
+from bencheval.tracing import next_agent_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.agentcore import instrument_agentcore
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_agentcore()
+
+agent = Agent(model="amazon.nova-lite-v1:0")
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with next_agent_span(metrics=[TaskCompletionMetric()]):
+        agent(golden.input)
+```
+
+</Tab>
+</Tabs>
+
+See the [AgentCore integration](/integrations/frameworks/agentcore) for the full surface (including the `BedrockAgentCoreApp` entrypoint pattern).
+
+</Tab>
+<Tab value="Strands">
+
+Call `instrument_strands()` before invoking your Strands agent (for AgentCore-hosted Strands, use the AgentCore tab instead). Stage a component metric for the next Strands-emitted span with `next_agent_span(...)` or `next_llm_span(...)`:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="strands_agent.py" showLineNumbers
+import asyncio
+from strands import Agent
+from strands.models.openai import OpenAIModel
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.strands import instrument_strands
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_strands()
+
+agent = Agent(
+    model=OpenAIModel(model_id="gpt-4o-mini"),
+    system_prompt="You are a helpful assistant.",
+)
+
+async def run_agent(prompt: str):
+    with next_agent_span(metrics=[TaskCompletionMetric()]):
+        return await agent.invoke_async(prompt)
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_agent(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="strands_agent.py" showLineNumbers
+from strands import Agent
+from strands.models.openai import OpenAIModel
+from bencheval.tracing import next_agent_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.strands import instrument_strands
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_strands()
+
+agent = Agent(
+    model=OpenAIModel(model_id="gpt-4o-mini"),
+    system_prompt="You are a helpful assistant.",
+)
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with next_agent_span(metrics=[TaskCompletionMetric()]):
+        agent(golden.input)
+```
+
+</Tab>
+</Tabs>
+
+See the [Strands integration](/integrations/frameworks/strands) for the full surface.
+
+</Tab>
+<Tab value="Anthropic">
+
+Drop-in replace `from anthropic import Anthropic` with `from bencheval.anthropic import Anthropic` (or `AsyncAnthropic`). Wrap a call in `with trace(llm_span_context=LlmSpanContext(metrics=[...])):` to stage a component metric for its LLM span:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="anthropic_app.py" showLineNumbers
+import asyncio
+from bencheval.anthropic import AsyncAnthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+client = AsyncAnthropic()
+
+async def call_claude(prompt: str):
+    with trace(llm_span_context=LlmSpanContext(metrics=[AnswerRelevancyMetric()])):
+        return await client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=1024,
+            messages=[{"role": "user", "content": prompt}],
+        )
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(call_claude(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="anthropic_app.py" showLineNumbers
+from bencheval.anthropic import Anthropic
+from bencheval.tracing import trace, LlmSpanContext
+from bencheval.evaluate import AsyncConfig
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+client = Anthropic()
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with trace(llm_span_context=LlmSpanContext(metrics=[AnswerRelevancyMetric()])):
+        client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=1024,
+            messages=[{"role": "user", "content": golden.input}],
+        )
+```
+
+</Tab>
+</Tabs>
+
+See the [Anthropic integration](/integrations/frameworks/anthropic) for streaming and tool-use.
+
+</Tab>
+<Tab value="LlamaIndex">
+
+Register `bencheval`'s event handler against LlamaIndex's instrumentation dispatcher. Stage a component metric for the agent span with `AgentSpanContext` (or the next LLM span with `LlmSpanContext`) inside `with trace(...)`. `agent.run(...)` is async-only, so the sync variant uses `asyncio.run(...)`:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="llamaindex_agent.py" showLineNumbers
+import asyncio
+from llama_index.llms.openai import OpenAI
+from llama_index.core.agent import FunctionAgent
+import llama_index.core.instrumentation as instrument
+from bencheval.tracing import trace, AgentSpanContext
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_llama_index(instrument.get_dispatcher())
+
+def multiply(a: float, b: float) -> float:
+    return a * b
+
+agent = FunctionAgent(
+    tools=[multiply],
+    llm=OpenAI(model="gpt-4o-mini"),
+    system_prompt="You are a helpful calculator.",
+)
+
+async def run_agent(prompt: str):
+    with trace(agent_span_context=AgentSpanContext(metrics=[TaskCompletionMetric()])):
+        return await agent.run(prompt)
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_agent(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="llamaindex_agent.py" showLineNumbers
+import asyncio
+from llama_index.llms.openai import OpenAI
+from llama_index.core.agent import FunctionAgent
+import llama_index.core.instrumentation as instrument
+from bencheval.tracing import trace, AgentSpanContext
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.llama_index import instrument_llama_index
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_llama_index(instrument.get_dispatcher())
+
+def multiply(a: float, b: float) -> float:
+    return a * b
+
+agent = FunctionAgent(
+    tools=[multiply],
+    llm=OpenAI(model="gpt-4o-mini"),
+    system_prompt="You are a helpful calculator.",
+)
+
+async def run_agent(prompt: str):
+    with trace(agent_span_context=AgentSpanContext(metrics=[TaskCompletionMetric()])):
+        return await agent.run(prompt)
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    asyncio.run(run_agent(golden.input))
+```
+
+</Tab>
+</Tabs>
+
+See the [LlamaIndex integration](/integrations/frameworks/llamaindex) for the full surface.
+
+</Tab>
+<Tab value="OpenAI Agents">
+
+Register `BenchEvalTracingProcessor` once, then build your agent with `bencheval`'s `Agent` and `function_tool` shims. Attach component metrics directly on the `Agent` (`agent_metrics` for the agent span, `llm_metrics` for the LLM span) and on `@function_tool` (for the tool span):
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="openai_agents_app.py" showLineNumbers
+import asyncio
+from agents import Runner, add_trace_processor
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+from bencheval.metrics import TaskCompletionMetric, AnswerRelevancyMetric, GEval
+from bencheval.test_case import LLMTestCaseParams
+...
+
+add_trace_processor(BenchEvalTracingProcessor())
+
+@function_tool(metrics=[GEval(
+    name="Helpful Weather Lookup",
+    criteria="Output must be a clear weather summary for the requested city.",
+    evaluation_params=[LLMTestCaseParams.INPUT, LLMTestCaseParams.ACTUAL_OUTPUT],
+)])
+def get_weather(city: str) -> str:
+    return f"It's always sunny in {city}!"
+
+agent = Agent(
+    name="weather_agent",
+    instructions="Answer weather questions concisely.",
+    tools=[get_weather],
+    agent_metrics=[TaskCompletionMetric()],
+    llm_metrics=[AnswerRelevancyMetric()],
+)
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(Runner.run(agent, golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="openai_agents_app.py" showLineNumbers
+from agents import Runner, add_trace_processor
+from bencheval.evaluate import AsyncConfig
+from bencheval.openai_agents import Agent, BenchEvalTracingProcessor, function_tool
+from bencheval.metrics import TaskCompletionMetric, AnswerRelevancyMetric, GEval
+from bencheval.test_case import LLMTestCaseParams
+...
+
+add_trace_processor(BenchEvalTracingProcessor())
+
+@function_tool(metrics=[GEval(
+    name="Helpful Weather Lookup",
+    criteria="Output must be a clear weather summary for the requested city.",
+    evaluation_params=[LLMTestCaseParams.INPUT, LLMTestCaseParams.ACTUAL_OUTPUT],
+)])
+def get_weather(city: str) -> str:
+    return f"It's always sunny in {city}!"
+
+agent = Agent(
+    name="weather_agent",
+    instructions="Answer weather questions concisely.",
+    tools=[get_weather],
+    agent_metrics=[TaskCompletionMetric()],
+    llm_metrics=[AnswerRelevancyMetric()],
+)
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    Runner.run_sync(agent, golden.input)
+```
+
+</Tab>
+</Tabs>
+
+`agent_metrics` apply on every run (including handoffs to sub-agents). See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
+
+</Tab>
+<Tab value="Google ADK">
+
+Call `instrument_google_adk()` once before building your `LlmAgent`. Stage a component metric for the next Google-ADK-emitted span with `next_agent_span(...)` or `next_llm_span(...)`. ADK's `runner.run_async(...)` is async-only, so the sync variant uses `asyncio.run(...)`:
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="google_adk_agent.py" showLineNumbers
+import asyncio
+from google.adk.agents import LlmAgent
+from google.adk.runners import InMemoryRunner
+from google.genai import types
+from bencheval.tracing import next_agent_span
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_google_adk()
+
+agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Be concise.")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-quickstart")
+
+async def run_agent(prompt: str) -> str:
+    session = await runner.session_service.create_session(
+        app_name="bencheval-quickstart", user_id="demo-user",
+    )
+    message = types.Content(role="user", parts=[types.Part(text=prompt)])
+    async for event in runner.run_async(
+        user_id="demo-user", session_id=session.id, new_message=message,
+    ):
+        if event.is_final_response() and event.content:
+            return "".join(part.text for part in event.content.parts if getattr(part, "text", None))
+    return ""
+
+async def run_with_metric(prompt: str) -> str:
+    with next_agent_span(metrics=[TaskCompletionMetric()]):
+        return await run_agent(prompt)
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(run_with_metric(golden.input))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="google_adk_agent.py" showLineNumbers
+import asyncio
+from google.adk.agents import LlmAgent
+from google.adk.runners import InMemoryRunner
+from google.genai import types
+from bencheval.tracing import next_agent_span
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.google_adk import instrument_google_adk
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_google_adk()
+
+agent = LlmAgent(model="gemini-2.0-flash", name="assistant", instruction="Be concise.")
+runner = InMemoryRunner(agent=agent, app_name="bencheval-quickstart")
+
+async def run_agent(prompt: str) -> str:
+    session = await runner.session_service.create_session(
+        app_name="bencheval-quickstart", user_id="demo-user",
+    )
+    message = types.Content(role="user", parts=[types.Part(text=prompt)])
+    async for event in runner.run_async(
+        user_id="demo-user", session_id=session.id, new_message=message,
+    ):
+        if event.is_final_response() and event.content:
+            return "".join(part.text for part in event.content.parts if getattr(part, "text", None))
+    return ""
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    with next_agent_span(metrics=[TaskCompletionMetric()]):
+        asyncio.run(run_agent(golden.input))
+```
+
+</Tab>
+</Tabs>
+
+See the [Google ADK integration](/integrations/frameworks/google-adk) for the full surface.
+
+</Tab>
+<Tab value="CrewAI">
+
+Call `instrument_crewai()` once, then build your crew with `bencheval`'s `Crew`, `Agent`, `LLM`, and `@tool` shims. Attach component metrics directly on `Agent` (agent span), `LLM` (LLM span), or `@tool` (tool span):
+
+<Tabs items={["Async", "Sync"]}>
+<Tab value="Async">
+
+```python title="crewai_app.py" showLineNumbers
+import asyncio
+from crewai import Task
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_crewai()
+
+tutor = Agent(
+    role="Math Tutor",
+    goal="Answer math questions accurately and concisely.",
+    backstory="An experienced tutor who explains simple math clearly.",
+    metrics=[TaskCompletionMetric()],
+)
+answer_task = Task(
+    description="{question}",
+    expected_output="An accurate, concise answer.",
+    agent=tutor,
+)
+crew = Crew(agents=[tutor], tasks=[answer_task])
+
+for golden in dataset.evals_iterator():
+    task = asyncio.create_task(crew.kickoff_async({"question": golden.input}))
+    dataset.evaluate(task)
+```
+
+</Tab>
+<Tab value="Sync">
+
+```python title="crewai_app.py" showLineNumbers
+from crewai import Task
+from bencheval.evaluate import AsyncConfig
+from bencheval.integrations.crewai import instrument_crewai, Crew, Agent
+from bencheval.metrics import TaskCompletionMetric
+...
+
+instrument_crewai()
+
+tutor = Agent(
+    role="Math Tutor",
+    goal="Answer math questions accurately and concisely.",
+    backstory="An experienced tutor who explains simple math clearly.",
+    metrics=[TaskCompletionMetric()],
+)
+task = Task(
+    description="{question}",
+    expected_output="An accurate, concise answer.",
+    agent=tutor,
+)
+crew = Crew(agents=[tutor], tasks=[task])
+
+for golden in dataset.evals_iterator(async_config=AsyncConfig(run_async=False)):
+    crew.kickoff({"question": golden.input})
+```
+
+</Tab>
+</Tabs>
+
+See the [CrewAI integration](/integrations/frameworks/crewai) for the full surface (including `LLM` and `@tool` metric attachment).
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["Manual Instrumentation", "LangChain", "Mastra", "LangGraph", "OpenAI", "OpenAI Agents", "Vercel AI SDK"]}>
+<Tab value="Manual Instrumentation">
+
+Wrap the top-level function with `observe`, set trace-level fields with `updateCurrentTrace(...)`, and wrap inner functions you want to grade with `observe` too. Attach a component metric by passing `metrics` to `observe` and registering its test case with `updateCurrentSpan({ testCase })`:
+
+```typescript title="main.ts" showLineNumbers
+import {
+  observe,
+  updateCurrentSpan,
+  updateCurrentTrace,
+} from "bencheval/tracing";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+...
+
+const retrieve = observe({
+  type: "retriever",
+  fn: async (query: string): Promise<string[]> => ["..."],
+});
+
+const generate = observe({
+  type: "llm",
+  metrics: [new AnswerRelevancyMetric()],
+  fn: async (query: string, chunks: string[]): Promise<string> => {
+    const response = "..."; // await your LLM call here with `query` and `chunks`
+    updateCurrentSpan({
+      testCase: new LLMTestCase({
+        input: query,
+        actualOutput: response,
+        retrievalContext: chunks,
+      }),
+    });
+    return response;
+  },
+});
+
+const myAiAgent = observe({
+  type: "agent",
+  fn: async (query: string): Promise<string> => {
+    const chunks = await retrieve(query);
+    const answer = await generate(query, chunks);
+    updateCurrentTrace({ input: query, output: answer });
+    return answer;
+  },
+});
+
+for await (const golden of dataset.evalsIterator()) {
+  await myAiAgent((golden as Golden).input);
+}
+```
+
+The same pattern works on any observed function — retrievers, tool wrappers, sub-agents. See [tracing](/docs/evaluation-llm-tracing) for the full surface.
+
+</Tab>
+<Tab value="LangChain">
+
+Build your agent with `createAgent`, then pass `bencheval`'s `BenchEvalCallbackHandler` to its `invoke` method. Stage a component metric for the next LLM call with `nextLlmSpan(...)` — the handler drains it onto the first LLM span LangChain opens during the agent run:
+
+```typescript title="langchain-agent.ts" showLineNumbers
+import { createAgent } from "langchain";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+const agent = createAgent({
+  model: "openai:gpt-4o-mini",
+  tools: [multiply],
+  systemPrompt: "Be concise.",
+});
+
+const handler = new BenchEvalCallbackHandler({});
+
+const ask = (prompt: string) =>
+  agent.invoke(
+    { messages: [{ role: "user", content: prompt }] },
+    { callbacks: [handler] },
+  );
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    ask((golden as Golden).input),
+  );
+}
+```
+
+`nextLlmSpan` is one-shot — only the first LLM span in the agent run picks up the metric, so later turns inside `createAgent`'s loop won't be scored. To score every LLM call, use `setTracingContext({ llmSpanContext: { metrics: [...] } }, ...)` or score end-to-end with trace-level metrics on `evalsIterator`. For retrievers use `nextRetrieverSpan(...)` the same way; for deterministic tool calls prefer `updateCurrentSpan(...)` inside the tool body. See the [LangChain integration](/integrations/frameworks/langchain) for the full surface.
+
+</Tab>
+<Tab value="Mastra">
+
+Register a `BenchEvalExporter` on your `Mastra` instance's `Observability` config, then stage a component metric for the next LLM call with `nextLlmSpan(...)`:
+
+```typescript title="mastra-agent.ts" showLineNumbers
+import { Observability } from "@mastra/observability";
+import { Mastra } from "@mastra/core/mastra";
+import { BenchEvalExporter } from "bencheval/integrations/mastra";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+const mastra = new Mastra({
+  agents: { weatherAgent },
+  observability: new Observability({
+    configs: {
+      bencheval: {
+        serviceName: "weather-app",
+        exporters: [new BenchEvalExporter()],
+      },
+    },
+  }),
+});
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    mastra.getAgent("weatherAgent").generate((golden as Golden).input),
+  );
+}
+```
+
+Mastra's `MODEL_GENERATION` spans arrive as LLM spans and its tool calls as tool spans, so `nextToolSpan(...)` works the same way. See the [Mastra integration](/integrations/frameworks/mastra) for the full surface.
+
+</Tab>
+<Tab value="LangGraph">
+
+Wire your `StateGraph`, then pass `bencheval`'s `BenchEvalCallbackHandler` to its `invoke` method. Stage a component metric for the next LLM call with `nextLlmSpan(...)` — the handler drains it onto the first LLM span the graph emits:
+
+```typescript title="langgraph-agent.ts" showLineNumbers
+import { StateGraph, MessagesAnnotation, START, END } from "@langchain/langgraph";
+import { BenchEvalCallbackHandler } from "bencheval/integrations/langchain";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+const graph = new StateGraph(MessagesAnnotation)
+  .addNode("chatbot", chatbot)
+  .addEdge(START, "chatbot")
+  .addEdge("chatbot", END)
+  .compile();
+
+const handler = new BenchEvalCallbackHandler({});
+
+const ask = (prompt: string) =>
+  graph.invoke(
+    { messages: [{ role: "user", content: prompt }] },
+    { callbacks: [handler] },
+  );
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    ask((golden as Golden).input),
+  );
+}
+```
+
+`nextLlmSpan` is one-shot — only the first LLM span the graph emits picks up the metric, so later loop turns through the `chatbot` node won't be scored. See the [LangGraph integration](/integrations/frameworks/langgraph) for the full surface.
+
+</Tab>
+<Tab value="OpenAI">
+
+Call `instrumentOpenAI(client)` once on the client you already construct. Every `chat.completions.create(...)`, `chat.completions.parse(...)`, and `responses.create(...)` call becomes an LLM span. Stage a component metric for one call with `nextLlmSpan(...)`:
+
+```typescript title="openai-app.ts" showLineNumbers
+import { OpenAI } from "openai";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { instrumentOpenAI } from "bencheval/openai";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+const client = new OpenAI();
+instrumentOpenAI(client);
+
+const respond = (prompt: string) =>
+  client.chat.completions.create({
+    model: "gpt-4o",
+    messages: [{ role: "user", content: prompt }],
+  });
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    respond((golden as Golden).input),
+  );
+}
+```
+
+See the [OpenAI integration](/integrations/frameworks/openai) for tool-calling and scope-wide `LlmSpanContext`.
+
+</Tab>
+<Tab value="OpenAI Agents">
+
+Register `BenchEvalTracingProcessor` once with the agents SDK, then stage a component metric for the next LLM call with `nextLlmSpan(...)` (or the agent span with `nextAgentSpan(...)`):
+
+```typescript title="openai-agents-app.ts" showLineNumbers
+import { Agent, run, addTraceProcessor } from "@openai/agents";
+import { BenchEvalTracingProcessor } from "bencheval/integrations/openai-agents";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+addTraceProcessor(new BenchEvalTracingProcessor());
+
+const agent = new Agent({
+  name: "weatherAgent",
+  instructions: "Answer weather questions concisely.",
+  model: "gpt-4o-mini",
+  tools: [getWeather],
+});
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    run(agent, (golden as Golden).input),
+  );
+}
+```
+
+See the [OpenAI Agents integration](/integrations/frameworks/openai-agents) for the full surface.
+
+</Tab>
+<Tab value="Vercel AI SDK">
+
+Call `configureAiSdkTracing(...)` once, pass its tracer to `@ai-sdk/otel`'s `OpenTelemetry` integration in the `telemetry` of every call you want traced, then stage a component metric with `nextLlmSpan(...)`:
+
+```typescript title="ai-sdk-agent.ts" showLineNumbers
+import { generateText } from "ai";
+import { openai } from "@ai-sdk/openai";
+import { OpenTelemetry } from "@ai-sdk/otel";
+import { configureAiSdkTracing } from "bencheval/integrations/ai-sdk";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { nextLlmSpan } from "bencheval/tracing";
+...
+
+const telemetry = {
+  integrations: [
+    new OpenTelemetry({ tracer: configureAiSdkTracing({ name: "weather-app" }) }),
+  ],
+};
+
+const ask = (prompt: string) =>
+  generateText({
+    model: openai("gpt-4o-mini"),
+    prompt,
+    telemetry,
+  });
+
+for await (const golden of dataset.evalsIterator()) {
+  await nextLlmSpan({ metrics: [new AnswerRelevancyMetric()] }, () =>
+    ask((golden as Golden).input),
+  );
+}
+```
+
+AI SDK emits no agent span — its root is the generation call itself — so stage metrics with `nextLlmSpan` / `nextToolSpan` / `nextRetrieverSpan`, or score the run end-to-end. See the [Vercel AI SDK integration](/integrations/frameworks/ai-sdk) for the full surface.
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>

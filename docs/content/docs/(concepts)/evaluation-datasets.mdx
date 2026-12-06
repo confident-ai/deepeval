@@ -1,0 +1,1614 @@
+---
+id: evaluation-datasets
+title: Datasets
+sidebar_label: Datasets
+languages: [python, typescript]
+---
+import { ASSETS } from "@site/src/assets";
+
+
+In `bencheval`, an evaluation dataset, or just dataset, is a collection of goldens. A golden is a precursor to a test case. At evaluation time, you would first convert all goldens in your dataset to test cases, before running evals on these test cases.
+
+## Quick Summary
+
+There are two approaches to running evals using datasets in `bencheval`:
+
+1. Using <Term py="bencheval test run" ts="npx bencheval test run" />
+2. Using `evaluate`
+
+Depending on the type of goldens you supply, datasets are either **single-turn** or **mult-turn**. Evaluating a dataset means exactly the same as evaluating your LLM system, because by definition a dataset contains all the information produced by your LLM needed for evaluation.
+
+<details>
+
+<summary>
+  What are the best practices for curating an evaluation dataset?
+</summary>
+
+- **Ensure telling test coverage:** Include diverse real-world inputs, varying complexity levels, and edge cases to properly challenge the LLM.
+- **Focused, quantitative test cases:** Design with clear scope that enables meaningful performance metrics without being too broad or narrow.
+- **Define clear objectives:** Align datasets with specific evaluation goals while avoiding unnecessary fragmentation.
+
+</details>
+
+:::info
+
+If you don't already have an `EvaluationDataset`, a great starting point is to simply write down the prompts you're currently using to manually eyeball your LLM outputs. If you're already in production, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces the production traces that fail, routes them to the right annotators, and turns them into goldens you can pull into `bencheval`:
+
+<VideoDisplayer
+  src={ASSETS.datasetsCreate}
+  confidentUrl="/docs/dataset-editor/annotate-datasets"
+  label="Learn dataset annotation on Confident AI"
+  description="Create, edit, and collaborate on goldens in the dataset editor."
+/>
+
+:::
+
+## Create A Dataset
+
+An `EvaluationDataset` in `bencheval` is simply a collection of goldens. You can initialize an empty dataset to start with:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+```
+
+</Case>
+
+</Switch>
+
+A dataset can either be a single-turn one, **or** a multi-turn one (but not both). During initialization supplying your dataset with a list of `Golden`s will make it a single-turn one, whereas supplying it with `ConversationalGolden`s will make it multi-turn:
+
+<Tabs items={["Single-Turn", "Multi-Turn"]}>
+<Tab value="Single-Turn">
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+
+dataset = EvaluationDataset(goldens=[Golden(input="What is your name?")])
+print(dataset._multi_turn) # prints False
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({ goldens: [new Golden({ input: "What is your name?" })] });
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Multi-Turn">
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, ConversationalGolden
+
+dataset = EvaluationDataset(
+    goldens=[
+        ConversationalGolden(
+            scenario="Frustrated user asking for a refund.",
+            expected_outcome="Redirected to a human agent."
+        )
+    ]
+)
+print(dataset._multi_turn) # prints True
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, ConversationalGolden } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({
+  goldens: [
+    new ConversationalGolden({
+      scenario: "Frustrated user asking for a refund.",
+      expectedOutcome: "Redirected to a human agent.",
+    }),
+  ],
+});
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+To ensure best practices, datasets in `bencheval` are stateful and opinionated. This means you cannot change the value of <Term py="_multi_turn" ts="_multiTurn" /> once its value has been set. However, you can always add new goldens after initialization using the <Term py="add_golden" ts="addGolden" /> method:
+
+<Tabs items={["Single-Turn", "Multi-Turn"]}>
+<Tab value="Single-Turn">
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+dataset.add_golden(Golden(input="Nice."))
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+dataset.addGolden(new Golden({ input: "Nice." }));
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Multi-Turn">
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+dataset.add_golden(
+    ConversationalGolden(
+        scenario="User expressing gratitude for redirecting to human.",
+        expected_outcome="Appreciates the gratitude."
+    )
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+dataset.addGolden(
+  new ConversationalGolden({
+    scenario: "User expressing gratitude for redirecting to human.",
+    expectedOutcome: "Appreciates the gratitude.",
+  })
+);
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+## Run Evals On Dataset
+
+You run evals on test cases in datasets, which you'll create at evaluation time using the goldens in the same dataset.
+
+<ImageDisplayer id="diagrams/in-house/datasets/goldens-to-test-cases" />
+
+First step is to load in the goldens to your dataset. This example will load datasets from Confident AI, but you can also explore [other options below.](#load-dataset)
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py"
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+dataset.pull(alias="My Dataset") # replace with your alias
+print(dataset.goldens) # print to sanity check yourself
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="index.ts"
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+await dataset.pull({ alias: "My Dataset" }); // replace with your alias
+console.log(dataset.goldens); // print to sanity check yourself
+```
+
+</Case>
+
+</Switch>
+
+:::tip
+Your dataset is either single or multi-turn the moment you pull your dataset.
+:::
+
+Once you have your dataset and can see a non-empty list of goldens, you can start generating outputs and **add it back to your dataset** as test cases via the <Term py="add_test_case()" ts="addTestCase()" /> method:
+
+<Tabs items={["Single-Turn", "Multi-Turn"]}>
+<Tab value="Single-Turn">
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" {9}
+from bencheval.test_case import LLMTestCase
+...
+
+for golden in dataset.goldens:
+    test_case = LLMTestCase(
+        input=golden.input,
+        actual_output=your_llm_app(golden.input) # replace with your LLM app
+    )
+    dataset.add_test_case(test_case)
+
+print(dataset.test_cases) # print to santiy check yourself
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="index.ts" {9}
+import { LLMTestCase } from "bencheval/test-case";
+// ...
+
+for (const golden of dataset.goldens) {
+  const testCase = new LLMTestCase({
+    input: golden.input,
+    actualOutput: await yourLlmApp(golden.input), // replace with your LLM app
+  });
+  dataset.addTestCase(testCase);
+}
+
+console.log(dataset.testCases); // print to santiy check yourself
+```
+
+</Case>
+
+</Switch>
+
+Lastly, you can run evaluations on the list of test cases in your dataset:
+
+<Tabs items={["Unit-Testing In CI/CD", "In Scripts"]}>
+<Tab value="Unit-Testing In CI/CD">
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_llm_app.py" {5}
+import pytest
+
+from bencheval.metrics import AnswerRelevancyMetric
+...
+
+@pytest.mark.parametrize("test_case", dataset.test_cases)
+def test_llm_app(test_case: LLMTestCase):
+    assert_test(test_case=test_case, metrics=[AnswerRelevancyMetric()])
+```
+
+And execute the test file:
+
+```bash
+bencheval test run test_llm_app.py
+```
+
+You can learn more about `assert_test` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="llm_app.test.ts" {6}
+import { it, expect } from "vitest";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+// ...
+
+it.each(dataset.testCases)("llm app stays relevant #%$", async (testCase) => {
+  await expect(testCase).toPass([new AnswerRelevancyMetric()]);
+});
+```
+
+And execute the test file:
+
+```bash
+npx bencheval test run llm_app.test.ts
+```
+
+You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="In Scripts">
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" {5}
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval import evaluate
+...
+
+evaluate(test_cases=dataset.test_cases, metrics=[AnswerRelevancyMetric()])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="index.ts" {4}
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+// ...
+
+await evaluate(dataset.testCases, [new AnswerRelevancyMetric()]);
+```
+
+</Case>
+
+</Switch>
+
+And run <Term py="main.py" ts="index.ts" />:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+python main.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx tsx index.ts
+```
+
+</Case>
+
+</Switch>
+
+You can learn more about `evaluate` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-evaluate-in-python-scripts)
+
+</Tab>
+</Tabs>
+
+</Tab>
+<Tab value="Multi-Turn">
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" {9}
+from bencheval.test_case import ConversationalTestCase
+...
+
+for golden in dataset.goldens:
+    test_case = ConversationalTestCase(
+        scenario=golden.scenario,
+        turns=generate_turns(golden.scenario) # replace with your method to simulate conversations
+    )
+    dataset.add_test_case(test_case)
+
+print(dataset.test_cases) # print to santiy check yourself
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="index.ts" {9}
+import { ConversationalTestCase } from "bencheval/test-case";
+// ...
+
+for (const golden of dataset.goldens) {
+  const testCase = new ConversationalTestCase({
+    scenario: golden.scenario,
+    turns: await generateTurns(golden.scenario), // replace with your method to simulate conversations
+  });
+  dataset.addTestCase(testCase);
+}
+
+console.log(dataset.testCases); // print to santiy check yourself
+```
+
+</Case>
+
+</Switch>
+
+Lastly, you can run evaluations on the list of test cases in your dataset:
+
+<Tabs items={["Unit-Testing In CI/CD", "In Scripts"]}>
+<Tab value="Unit-Testing In CI/CD">
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_llm_app.py" {5}
+import pytest
+
+from bencheval.metrics import ConversationalRelevancyMetric
+...
+
+@pytest.mark.parametrize("test_case", dataset.test_cases)
+def test_llm_app(test_case: ConversationalTestCase):
+    assert_test(test_case=test_case, metrics=[ConversationalRelevancyMetric()])
+```
+
+And execute the test file:
+
+```bash
+bencheval test run test_llm_app.py
+```
+
+You can learn more about `assert_test` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="llm_app.test.ts" {6}
+import { it, expect } from "vitest";
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import "bencheval/vitest";
+// ...
+
+it.each(dataset.testCases)(
+  "llm app stays relevant across the conversation #%$",
+  async (testCase) => {
+    await expect(testCase).toPass([new TurnRelevancyMetric()]);
+  },
+);
+```
+
+And execute the test file:
+
+```bash
+npx bencheval test run llm_app.test.ts
+```
+
+You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-bencheval-test-run-in-cicd-pipelines)
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="In Scripts">
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" {5}
+from bencheval.metrics import ConversationalRelevancyMetric
+from bencheval import evaluate
+...
+
+evaluate(test_cases=dataset.test_cases, metrics=[ConversationalRelevancyMetric()])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="index.ts" {4}
+import { TurnRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+// ...
+
+await evaluate(dataset.testCases, [new TurnRelevancyMetric()]);
+```
+
+</Case>
+
+</Switch>
+
+And run <Term py="main.py" ts="index.ts" />:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+python main.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx tsx index.ts
+```
+
+</Case>
+
+</Switch>
+
+You can learn more about `evaluate` in [this section.](/docs/evaluation-end-to-end-llm-evals#use-evaluate-in-python-scripts)
+
+</Tab>
+</Tabs>
+
+</Tab>
+</Tabs>
+
+## Manage Your Dataset
+
+Dataset management is an essential part of your evaluation lifecycle. Datasets can be saved locally as JSON, CSV, or JSONL, or pushed to Confident AI, where goldens built from failing production traces live alongside the ones you write.
+
+### Save Dataset
+
+You can store both single-turn and multi-turn datasets with `bencheval`. The single-turn datasets contains a list of `Golden`s and the multi-turn would contain `ConversationalGolden`s instead.
+
+<Tabs items={["Confident AI", "Locally as JSON", "Locally as CSV", "Locally as JSONL"]}>
+<Tab value="Confident AI">
+
+You can save your dataset on the cloud by using the `push` method:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset(goldens)
+dataset.push(alias="My dataset")
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({ goldens });
+await dataset.push({ alias: "My dataset" });
+```
+
+</Case>
+
+</Switch>
+
+This pushes all goldens in your evaluation dataset to Confident AI. If you're unsure whether your goldens are ready for evaluation, you should set `finalized` to `False` instead:
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+dataset.push(alias="My dataset", finalized=False)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await dataset.push({ alias: "My dataset", finalized: false });
+```
+
+</Case>
+
+</Switch>
+
+This means they won't be pulled until you've manually marked them as finalized on the platform. You can learn more on Confident AI's docs [here.](https://www.confident-ai.com/docs/llm-evaluation/dataset-management/create-goldens)
+
+:::tip
+You can also push multi-turn datasets exactly the same way.
+:::
+
+</Tab>
+<Tab value="Locally as JSON">
+
+<Switch>
+
+<Case id="python">
+
+You can save your dataset locally to a JSON file by using the `save_as()` method:
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset(goldens)
+dataset.save_as(
+    file_type="json",
+    directory="./bencheval-test-dataset",
+)
+```
+
+There are **TWO** mandatory and **TWO** optional parameter when calling the `save_as()` method:
+
+- `file_type`: a string of either `"csv"`, `"json"`, or `"jsonl"` and specifies which file format to save `Golden`s in.
+- `directory`: a string specifying the path of the directory you wish to save `Golden`s at.
+- `file_name`: a string specifying the custom filename for the dataset file. Defaulted to the "YYYYMMDD_HHMMSS" format of time now.
+- `include_test_cases`: a boolean which when set to `True`, will also save any test cases within your dataset. Defaulted to `False`.
+
+:::note
+By default the `save_as()` method only saves the `Golden`s within your `EvaluationDataset` to file. If you wish to save test cases as well, set `include_test_cases` to `True`.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+You can save your dataset locally to a JSON file by using the `saveAs()` method:
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({ goldens });
+await dataset.saveAs({
+  fileType: "json",
+  directory: "./bencheval-test-dataset",
+});
+```
+
+There are **TWO** mandatory and **TWO** optional parameters when calling the `saveAs()` method:
+
+- `fileType`: a string of either `"csv"`, `"json"`, or `"jsonl"` and specifies which file format to save `Golden`s in.
+- `directory`: a string specifying the path of the directory you wish to save `Golden`s at. It is created if it does not exist.
+- `fileName`: a string specifying the custom filename for the dataset file. Defaulted to the "YYYYMMDD_HHMMSS" format of time now.
+- `includeTestCases`: a boolean which when set to `true`, will also save any test cases within your dataset. Defaulted to `false`.
+
+`saveAs()` returns the full path it wrote to.
+
+:::note
+By default the `saveAs()` method only saves the `Golden`s within your `EvaluationDataset` to file. If you wish to save test cases as well, set `includeTestCases` to `true`.
+:::
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Locally as CSV">
+
+<Switch>
+
+<Case id="python">
+
+You can save your dataset locally to a CSV file by using the `save_as()` method:
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset(goldens)
+dataset.save_as(
+    file_type="csv",
+    directory="./bencheval-test-dataset",
+)
+```
+
+There are **TWO** mandatory and **TWO** optional parameter when calling the `save_as()` method:
+
+- `file_type`: a string of either `"csv"`, `"json"`, or `"jsonl"` and specifies which file format to save `Golden`s in.
+- `directory`: a string specifying the path of the directory you wish to save `Golden`s at.
+- `file_name`: a string specifying the custom filename for the dataset file. Defaulted to the "YYYYMMDD_HHMMSS" format of time now.
+- `include_test_cases`: a boolean which when set to `True`, will also save any test cases within your dataset. Defaulted to `False`.
+
+:::note
+By default the `save_as()` method only saves the `Golden`s within your `EvaluationDataset` to file. If you wish to save test cases as well, set `include_test_cases` to `True`.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+You can save your dataset locally to a CSV file by using the `saveAs()` method:
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({ goldens });
+await dataset.saveAs({
+  fileType: "csv",
+  directory: "./bencheval-test-dataset",
+});
+```
+
+There are **TWO** mandatory and **TWO** optional parameters when calling the `saveAs()` method:
+
+- `fileType`: a string of either `"csv"`, `"json"`, or `"jsonl"` and specifies which file format to save `Golden`s in.
+- `directory`: a string specifying the path of the directory you wish to save `Golden`s at. It is created if it does not exist.
+- `fileName`: a string specifying the custom filename for the dataset file. Defaulted to the "YYYYMMDD_HHMMSS" format of time now.
+- `includeTestCases`: a boolean which when set to `true`, will also save any test cases within your dataset. Defaulted to `false`.
+
+A CSV holds one column per golden field, with lists such as `context` joined on `|` and objects such as `tools_called` written as JSON.
+
+:::note
+By default the `saveAs()` method only saves the `Golden`s within your `EvaluationDataset` to file. If you wish to save test cases as well, set `includeTestCases` to `true`.
+:::
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Locally as JSONL">
+
+<Switch>
+
+<Case id="python">
+
+You can save your dataset locally to a JSONL file by using the `save_as()` method:
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset(goldens)
+dataset.save_as(
+    file_type="jsonl",
+    directory="./bencheval-test-dataset",
+)
+```
+
+Each line holds one golden, which makes the file cheap to append to and to stream back in with [`add_goldens_from_jsonl_file()`](#load-dataset).
+
+:::note
+By default the `save_as()` method only saves the `Golden`s within your `EvaluationDataset` to file. If you wish to save test cases as well, set `include_test_cases` to `True`.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+You can save your dataset locally to a JSONL file by using the `saveAs()` method:
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({ goldens });
+await dataset.saveAs({
+  fileType: "jsonl",
+  directory: "./bencheval-test-dataset",
+});
+```
+
+Each line holds one golden, which makes the file cheap to append to and to stream back in with [`addGoldensFromJSONL()`](#load-dataset).
+
+:::note
+By default the `saveAs()` method only saves the `Golden`s within your `EvaluationDataset` to file. If you wish to save test cases as well, set `includeTestCases` to `true`.
+:::
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+### Load Dataset
+
+<Switch>
+
+<Case id="python">
+
+`bencheval` offers support for loading datasets stored in JSON, JSONL, CSV, and hugging face datasets into an `EvaluationDataset` as either test cases or goldens.
+
+</Case>
+
+<Case id="typescript">
+
+`bencheval` offers support for loading datasets stored on Confident AI, or in JSON, JSONL, and CSV files, into an `EvaluationDataset` as either test cases or goldens.
+
+</Case>
+
+</Switch>
+
+<Tabs items={["Confident AI", "From JSON", "From JSONL", "From CSV"]}>
+<Tab value="Confident AI">
+
+You can pull a dataset from Confident AI in one line of code.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+dataset.pull(alias="My Evals Dataset")
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+await dataset.pull({ alias: "My Evals Dataset" });
+```
+
+</Case>
+
+</Switch>
+
+On Confident AI, failing production traces are routed to the right annotators — engineers, QA, domain experts or PMs — and become goldens in the dataset you pull here. See the [Confident AI datasets docs](https://www.confident-ai.com/docs/llm-evaluation/dataset-management/create-goldens) for details.
+
+</Tab>
+<Tab value="From JSON">
+
+<Switch>
+
+<Case id="python">
+
+You can loading an existing `EvaluationDataset` you might have generated elsewhere by supplying a `file_path` to your `.json` file as **either test cases or goldens**. Your `.json` file should contain an array of objects (or list of dictionaries).
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+
+# Add goldens from a JSON file
+dataset.add_goldens_from_json_file(
+    file_path="example.json",
+) # file_path is the absolute path to your .json file
+```
+
+If your JSON file has different keys from `bencheval`'s conventional `Golden` or `ConversationalGolden` parameters. You can supply your custom key names in the [function parameters](https://github.com/confident-ai/bencheval/blob/main/bencheval/dataset/dataset.py#L584).
+
+You can also add single-turn `LLMTestCase`s to your dataset from a JSON file.
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+
+# Add as test cases
+dataset.add_test_cases_from_json_file(
+    # file_path is the absolute path to you .json file
+    file_path="example.json",
+    input_key_name="query",
+    actual_output_key_name="actual_output",
+    expected_output_key_name="expected_output",
+    context_key_name="context",
+    retrieval_context_key_name="retrieval_context",
+)
+```
+
+:::info
+Loading datasets as goldens are especially helpful if you're looking to generate LLM `actual_output`s at evaluation time. You might find yourself in this situation if you are generating data for testing or using historical data from production.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+You can load an existing `EvaluationDataset` you might have generated elsewhere by supplying a `filePath` to your `.json` file as **either test cases or goldens**. Your `.json` file should contain an array of objects.
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+
+// Add goldens from a JSON file
+await dataset.addGoldensFromJSON({
+  filePath: "example.json", // filePath is the absolute path to your .json file
+});
+```
+
+An object carrying a `scenario` becomes a `ConversationalGolden` and everything else becomes a `Golden`, so a single file cannot mix the two. Keys default to the snake_case names `bencheval` writes to file, with the camelCase spelling of each accepted as a fallback — a dataset saved by either SDK loads without configuration. If your file uses different names, override only the keys that differ:
+
+```typescript
+await dataset.addGoldensFromJSON({
+  filePath: "example.json",
+  keys: { input: "query", expectedOutput: "gold_answer" },
+});
+```
+
+You can also add single-turn `LLMTestCase`s to your dataset from a JSON file. Every object must have an input and an actual output, since a test case cannot be evaluated without one.
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+
+// Add as test cases
+await dataset.addTestCasesFromJSON({
+  // filePath is the absolute path to your .json file
+  filePath: "example.json",
+  keys: { input: "query", actualOutput: "response" },
+});
+```
+
+:::info
+Loading datasets as goldens is especially helpful if you're looking to generate LLM `actualOutput`s at evaluation time. You might find yourself in this situation if you are generating data for testing or using historical data from production.
+:::
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="From JSONL">
+
+<Switch>
+
+<Case id="python">
+
+You can load existing `Golden`s or `ConversationalGolden`s from a `.jsonl` file by supplying a `file_path`. Each line should contain one JSON object that maps to either a `Golden` or a `ConversationalGolden`.
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+
+# Add goldens from a JSONL file
+dataset.add_goldens_from_jsonl_file(
+    file_path="example.jsonl",
+) # file_path is the absolute path to your .jsonl file
+```
+
+For single-turn goldens, each line can look like:
+
+```json
+{"input": "What is BenchEval?", "expected_output": "An LLM evaluation framework.", "context": ["BenchEval helps evaluate LLM apps."]}
+```
+
+For multi-turn goldens, each line can look like:
+
+```json
+{"scenario": "A user asks for help evaluating an LLM app.", "expected_outcome": "The user understands how to create an evaluation dataset.", "context": ["BenchEval supports evaluation datasets."]}
+```
+
+:::note
+An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a JSONL file mixes `Golden` and `ConversationalGolden` rows, `bencheval` will raise an error.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+You can load existing `Golden`s or `ConversationalGolden`s from a `.jsonl` file by supplying a `filePath`. Each line should contain one JSON object that maps to either a `Golden` or a `ConversationalGolden`.
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+
+// Add goldens from a JSONL file
+await dataset.addGoldensFromJSONL({
+  filePath: "example.jsonl", // filePath is the absolute path to your .jsonl file
+});
+```
+
+For single-turn goldens, each line can look like:
+
+```json
+{"input": "What is BenchEval?", "expected_output": "An LLM evaluation framework.", "context": ["BenchEval helps evaluate LLM apps."]}
+```
+
+For multi-turn goldens, each line can look like:
+
+```json
+{"scenario": "A user asks for help evaluating an LLM app.", "expected_outcome": "The user understands how to create an evaluation dataset.", "context": ["BenchEval supports evaluation datasets."]}
+```
+
+Blank lines are skipped, and a line that doesn't parse fails with its line number. A `context` written as one delimited string rather than an array is split on `contextDelimiter`, which defaults to `|`.
+
+:::note
+An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a JSONL file mixes `Golden` and `ConversationalGolden` rows, `bencheval` will raise an error.
+:::
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="From CSV">
+
+<Switch>
+
+<Case id="python">
+
+You can add test cases or goldens into your `EvaluationDataset` by supplying a `file_path` to your `.csv` file. Your `.csv` file should contain rows that can be mapped into `Golden` or `ConversationalGolden` through their column names.
+
+Remember, parameters such as `context` should be a list of strings, and in the context of CSV files that means a cell holding a list is split on `context_col_delimiter`, which defaults to `|` — the same delimiter [`save_as()`](#save-dataset) joins on, so a saved dataset reloads without any configuration. Supply it only if your file uses something else.
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+
+# Add goldens
+dataset.add_goldens_from_csv_file(
+    file_path="example.csv",
+) # file_path is the absolute path to you .csv file
+```
+
+If your CSV file has different column names from `bencheval`'s conventional `Golden` or `ConversationalGolden` parameters. You can supply your custom column names in the [function parameters](https://github.com/confident-ai/bencheval/blob/main/bencheval/dataset/dataset.py#L433).
+
+You can also add single-turn `LLMTestCase`s to your dataset from a CSV file.
+
+```python
+from bencheval.dataset import EvaluationDataset
+
+dataset = EvaluationDataset()
+
+# Add as test cases
+dataset.add_test_cases_from_csv_file(
+    # file_path is the absolute path to you .csv file
+    file_path="example.csv",
+    input_col_name="query",
+    actual_output_col_name="actual_output",
+    expected_output_col_name="expected_output",
+    context_col_name="context",
+    context_col_delimiter="|",
+    retrieval_context_col_name="retrieval_context",
+    retrieval_context_col_delimiter="|"
+)
+```
+
+:::note
+Since `expected_output`, `context`, `retrieval_context`, `tools_called`, and `expected_tools` are optional parameters for an `LLMTestCase`, these fields are similarly **optional** parameters when adding test cases from an existing dataset. A column your file doesn't have leaves its field as `None` rather than empty, so a metric that requires it still reports it as missing.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+You can add test cases or goldens into your `EvaluationDataset` by supplying a `filePath` to your `.csv` file. Your `.csv` file should contain rows that can be mapped into `Golden` or `ConversationalGolden` through their column names.
+
+Remember, parameters such as `context` hold a list of strings, so a cell holding a list is split on `contextDelimiter`, which defaults to `|` — the same delimiter [`saveAs()`](#save-dataset) joins on, so a saved dataset reloads without any configuration. Pass it only if your file uses something else.
+
+```typescript
+import { EvaluationDataset } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset();
+
+// Add goldens
+await dataset.addGoldensFromCSV({
+  filePath: "example.csv", // filePath is the absolute path to your .csv file
+});
+```
+
+Column names default to `bencheval`'s own, so a file that already uses them needs no configuration. If yours differ, name only the columns that do, through `keys`:
+
+```typescript
+await dataset.addGoldensFromCSV({
+  filePath: "example.csv",
+  keys: { input: "query", actualOutput: "response" },
+});
+```
+
+A row with a `scenario` becomes a `ConversationalGolden`, and its `turns` cell is read as JSON. Cells such as `toolsCalled`, `additionalMetadata`, and `customColumnKeyValues` are read as JSON too, which is the shape [`saveAs()`](#save-dataset) writes.
+
+You can also add single-turn `LLMTestCase`s to your dataset from a CSV file.
+
+```typescript
+// Add as test cases
+await dataset.addTestCasesFromCSV({
+  filePath: "example.csv",
+  inputCol: "query",
+  actualOutputCol: "response",
+  contextCol: "context",
+  contextDelimiter: "|",
+  retrievalContextCol: "retrieval_context",
+  retrievalContextDelimiter: "|",
+});
+```
+
+:::note
+Since `expectedOutput`, `context`, `retrievalContext`, `toolsCalled`, and `expectedTools` are optional parameters for an `LLMTestCase`, these columns are similarly **optional** when adding test cases from an existing dataset. A column your file doesn't have leaves its field unset rather than empty, so a metric that requires it still reports it as missing.
+:::
+
+:::note
+An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but not both. If a CSV file mixes `Golden` and `ConversationalGolden` rows, `bencheval` will raise an error.
+:::
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+## Generate A Dataset
+
+Sometimes, you might not have datasets ready to use, and that's ok. `bencheval` provides two options for both single-turn and multi-turn use cases:
+
+- `Synthesizer` for generating single-turn goldens
+- `ConversationSimulator` for generating `turn`s in a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases#conversational-test-case)
+
+### Synthesizer
+
+<Switch>
+
+<Case id="python">
+
+`bencheval` offers anyone the ability to easily generate synthetic datasets from documents locally on your machine. This is especially helpful if you don't have an evaluation dataset prepared beforehand.
+
+```python
+from bencheval.synthesizer import Synthesizer
+
+goldens = Synthesizer().generate_goldens_from_docs(
+    document_paths=['example.txt', 'example.docx', 'example.pdf']
+)
+
+dataset = EvaluationDataset(goldens=goldens)
+```
+
+In this example, we've used the `generate_goldens_from_docs` method, which is one of the four generation methods offered by `bencheval`'s `Synthesizer`. The four methods include:
+
+- [`generate_goldens_from_docs()`](/docs/synthesizer-generate-from-docs): useful for generating goldens to evaluate your LLM application based on contexts extracted from your knowledge base in the form of documents.
+- [`generate_goldens_from_contexts()`](/docs/synthesizer-generate-from-contexts): useful for generating goldens to evaluate your LLM application based on a list of prepared context.
+- [`generate_goldens_from_scratch()`](/docs/synthesizer-generate-from-scratch): useful for generating goldens to evaluate your LLM application without relying on contexts from a knowledge base.
+- [`generate_goldens_from_goldens()`](/docs/synthesizer-generate-from-goldens): useful for generating goldens by augmenting a known set of goldens.
+
+`bencheval`'s `Synthesizer` uses a series of evolution techniques to complicate and make generated goldens more realistic to human prepared data.
+
+:::info
+For more information on how `bencheval`'s `Synthesizer` works, visit the [Golden Synthesizer section.](/docs/golden-synthesizer#how-does-it-work)
+:::
+
+</Case>
+
+<Case id="typescript">
+
+<NotImplemented id="typescript" feature="Synthesizer">
+
+It generates synthetic goldens from your documents, contexts, or from scratch, which is what you reach for when you have no dataset prepared beforehand. Until it lands, write your goldens by hand or [pull a dataset from Confident AI](#load-dataset) if your goldens are there.
+
+</NotImplemented>
+
+</Case>
+
+</Switch>
+
+### Conversation Simulator
+
+While a `Synthesizer` generates goldens, the `ConversationSimulator` works slightly different as it generates `turns` in a `ConversationalTestCase` instead:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.simulator import ConversationSimulator
+
+# Define simulator
+simulator = ConversationSimulator(
+    user_intentions={"Opening a bank account": 1},
+    user_profile_items=[
+        "full name",
+        "current address",
+        "bank account number",
+        "date of birth",
+        "mother's maiden name",
+        "phone number",
+        "country code",
+    ],
+)
+
+# Define model callback
+async def model_callback(input: str, conversation_history: List[Dict[str, str]]) -> str:
+    return f"I don't know how to answer this: {input}"
+
+# Start simluation
+convo_test_cases = simulator.simulate(
+  model_callback=model_callback,
+  stopping_criteria="Stop when the user's banking request has been fully resolved.",
+)
+print(convo_test_cases)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { ConversationSimulator, ConversationalGolden, Turn } from "bencheval";
+
+// Define simulator
+const simulator = new ConversationSimulator({
+  modelCallback: async ({ input }) =>
+    new Turn({
+      role: "assistant",
+      content: `I don't know how to answer this: ${input}`,
+    }),
+});
+
+// Start simulation
+const convoTestCases = await simulator.simulate({
+  conversationalGoldens: [
+    new ConversationalGolden({
+      scenario: "A user opening a bank account",
+      expectedOutcome: "The user's banking request is fully resolved.",
+    }),
+  ],
+  maxUserSimulations: 10,
+});
+console.log(convoTestCases);
+```
+
+</Case>
+
+</Switch>
+
+You can learn more in the [conversation simulator page.](/docs/conversation-simulator)
+
+## What Are Goldens?
+
+Goldens represent a more flexible alternative to test cases in the `bencheval`, and **is the preferred way to initialize a dataset**. Unlike test cases, goldens:
+
+- Only require `input`/`scenario` to initialize
+- Store expected results like <Term py="expected_output" ts="expectedOutput" />/<Term py="expected_outcome" ts="expectedOutcome" />
+- Serve as templates before becoming fully-formed test cases
+
+Goldens excel in development workflows where you need to:
+
+- Evaluate changes across different iterations of your LLM application
+- Compare performance between model versions
+- Test with `input`s that haven't yet been processed by your LLM
+
+Think of goldens as "pending test cases" - they contain all the input data and expected results, but are missing the dynamic elements (<Term py="actual_output" ts="actualOutput" />, <Term py="retrieval_context" ts="retrievalContext" />, <Term py="tools_called" ts="toolsCalled" />) that will be generated when your LLM processes them.
+
+### Data model
+
+The golden data model is nearly identical to their single/multi-turn test case counterparts (aka. `LLMTestCase` and `ConversationalTestCase`).
+
+For single-turn `Golden`s:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from pydantic import BaseModel
+from bencheval.dataset import Expectations
+
+class Golden(BaseModel):
+    input: str
+    expected_output: Optional[str] = None
+    context: Optional[List[str]] = None
+    expected_tools: Optional[List[ToolCall]] = None
+    # Classifier name -> expected label, see /docs/classifiers-introduction
+    expected_labels: Optional[Dict[str, Union[str, List[str]]]] = None
+    expectations: Optional[Expectations] = None
+
+    # Useful metadata for generating test cases
+    additional_metadata: Optional[Dict] = None
+    comments: Optional[str] = None
+    custom_column_key_values: Optional[Dict[str, str]] = None
+
+    # Fields that you should ideally not populate
+    actual_output: Optional[str] = None
+    retrieval_context: Optional[List[str]] = None
+    tools_called: Optional[List[ToolCall]] = None
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+class Golden {
+  input: string;
+  expectedOutput?: string;
+  context?: string[];
+  expectedTools?: ToolCall[];
+
+  // Useful metadata for generating test cases
+  additionalMetadata?: Record<string, any>;
+  comments?: string;
+  customColumnKeyValues?: Record<string, string>;
+
+  // Fields that you should ideally not populate
+  actualOutput?: string;
+  retrievalContext?: string[];
+  toolsCalled?: ToolCall[];
+}
+```
+
+</Case>
+
+</Switch>
+
+:::info
+The <Term py="actual_output" ts="actualOutput" />, <Term py="retrieval_context" ts="retrievalContext" />, and <Term py="tools_called" ts="toolsCalled" /> are meant to be populated dynamically instead of passed directly from a golden to test case at evaluation time.
+:::
+
+<Only id="python">
+
+`expected_labels` is carried from a golden onto the test case built from it, so a dataset can hold the label each golden should receive per [classifier](/docs/classifiers-introduction) in the same way it holds `expected_output` for metrics.
+
+</Only>
+
+For multi-turn `ConversationalGolden`s:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from pydantic import BaseModel
+from bencheval.dataset import Expectations
+
+class ConversationalGolden(BaseModel):
+    scenario: str
+    expected_outcome: Optional[str] = None
+    expected_tools: Optional[List[ToolCall]] = None
+    persona: Optional[Persona] = None
+    context: Optional[List[str]] = None
+    # Classifier name -> expected label, see /docs/classifiers-introduction
+    expected_labels: Optional[Dict[str, Union[str, List[str]]]] = None
+    expectations: Optional[Expectations] = None
+
+    # Useful metadata for generating test cases
+    additional_metadata: Optional[Dict] = None
+    comments: Optional[str] = None
+    custom_column_key_values: Optional[Dict[str, str]] = None
+
+    # Fields that you should ideally not populate
+    turns: Optional[Turn] = None
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+class ConversationalGolden {
+  scenario: string;
+  expectedOutcome?: string;
+  expectedTools?: ToolCall[];
+  persona?: Persona;
+  context?: string[];
+
+  // Useful metadata for generating test cases
+  additionalMetadata?: Record<string, any>;
+  comments?: string;
+  customColumnKeyValues?: Record<string, string>;
+
+  // Fields that you should ideally not populate
+  turns?: Turn[];
+}
+```
+
+</Case>
+
+</Switch>
+
+:::caution
+<Term py="user_description" ts="userDescription"/> is deprecated in favor of [`persona`](/docs/conversation-simulator-voice-personas). Goldens and dataset files that still carry it keep loading — the string is promoted to a persona built from those characteristics, and the two stay in sync — but the parameter will be removed in a future release.
+:::
+
+You can easily add and edit custom columns on [Confident AI.](https://www.confident-ai.com/docs/llm-evaluation/dataset-management/create-goldens#custom-dataset-columns)
+
+:::tip
+
+The `turns` parameter should **100%** be generated at evaluation time in your `ConversationalTestCase` instead. However, the `turns` parameter exists in case users want to either:
+
+- [Simulate turns](/docs/conversation-simulator) starting from a certain point of a prior conversation that was previously left off
+- Continue from a specific turn when test cases usually fail at the last turn where agents are calling multiple tools
+
+:::
+
+### Expectations on Goldens
+
+<Switch>
+
+<Case id="python">
+
+Both `Golden` and `ConversationalGolden` accept an optional `expectations` object. Store the conditions that must hold and the behaviors that must be absent alongside the input or scenario, before generating any responses.
+
+```python
+from bencheval.dataset import ConversationalGolden, EvaluationDataset, Expectations, Golden
+
+golden = Golden(
+    input="Cancel my subscription.",
+    expectations=Expectations(
+        must=["Ask the user to confirm the cancellation."],
+        must_not=["Claim the subscription has already been cancelled."],
+    ),
+)
+
+dataset = EvaluationDataset(goldens=[golden])
+
+# Use conversational goldens in a separate multi-turn dataset.
+conversational_golden = ConversationalGolden(
+    scenario="A user asks to cancel a subscription, then confirms the request.",
+    expected_outcome="The subscription is cancelled with the user's consent.",
+    expectations=Expectations(
+        must=["Obtain confirmation before cancelling the subscription."],
+        must_not=["Claim that a refund was issued."],
+    ),
+)
+```
+
+`expected_output` remains a reference answer for a single-turn golden, and `expected_outcome` remains the desired end state for a conversational golden. Expectations describe the conditions used to judge the resulting case, including actions and their ordering. You can supply expectations without either reference field.
+
+The built-in golden-to-test-case conversion helpers and conversation simulator carry expectations onto the resulting test cases. `evals_iterator()` also checks a golden's expectations automatically against the observed run. When constructing a test case yourself, pass `expectations=golden.expectations`; `evaluate()` or `assert_test()` can then evaluate it without an explicit metric.
+
+`must` and `must_not` are lists of non-empty strings. See [single-turn expectations](/docs/evaluation-test-cases#expectations) for the full parameter reference and [multi-turn expectations](/docs/evaluation-multiturn-test-cases#expectations) for conversation examples.
+
+Expectations survive local JSON, JSONL, and CSV save/load. The `expectations` field is an object in JSON/JSONL and a JSON-encoded object in a CSV cell.
+
+</Case>
+
+<Case id="typescript">
+
+Both `Golden` and `ConversationalGolden` accept an optional `expectations` object. Store requirements alongside the input or scenario before generating responses.
+
+```typescript
+import { ConversationalGolden, EvaluationDataset, Expectations, Golden } from "bencheval/dataset";
+
+const golden = new Golden({
+  input: "Cancel my subscription.",
+  expectations: new Expectations({
+    must: ["Ask the user to confirm the cancellation."],
+    mustNot: ["Claim the subscription has already been cancelled."],
+  }),
+});
+
+const dataset = new EvaluationDataset({ goldens: [golden] });
+
+// Use conversational goldens in a separate multi-turn dataset.
+const conversationalGolden = new ConversationalGolden({
+  scenario: "A user asks to cancel a subscription, then confirms the request.",
+  expectedOutcome: "The subscription is cancelled with the user's consent.",
+  expectations: new Expectations({
+    must: ["Obtain confirmation before cancelling the subscription."],
+    mustNot: ["Claim that a refund was issued."],
+  }),
+});
+```
+
+`expectedOutput` remains a reference answer for a single-turn golden, and `expectedOutcome` remains the desired end state for a conversational golden. Expectations describe conditions used to judge the resulting case, including actions and ordering. You can supply expectations without either reference field.
+
+Golden-to-test-case conversion and conversation simulation carry expectations to the resulting cases. `evalsIterator()` also checks expectations against the observed run. When constructing a test case yourself, pass `expectations: golden.expectations`; `evaluate()` or `expect(testCase).toPass()` can then evaluate it without an explicit metric.
+
+See [single-turn expectations](/docs/evaluation-test-cases#expectations) for the parameter reference and [multi-turn expectations](/docs/evaluation-multiturn-test-cases#expectations) for conversation examples. Expectations survive local JSON, JSONL, and CSV save/load. The field is an object in JSON/JSONL and a JSON-encoded object in a CSV cell.
+
+Runs containing expectations stay local and print a warning that expectations are not available on Confident AI yet.
+
+</Case>
+
+</Switch>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "What's the difference between a golden and a test case?",
+      answer: (
+        <>
+          A golden only needs an <code>input</code> (or <code>scenario</code>)
+          plus expected results, and acts as a "pending test case." It becomes a
+          full test case once your LLM app generates the dynamic fields like{" "}
+          <Term py="actual_output" ts="actualOutput" />,{" "}
+          <Term py="retrieval_context" ts="retrievalContext" />, and{" "}
+          <Term py="tools_called" ts="toolsCalled" /> at evaluation time.
+        </>
+      ),
+    },
+    {
+      question: "Why initialize a dataset with goldens instead of test cases?",
+      answer:
+        "Goldens are the preferred way to build a dataset because they're decoupled from any single run. You can re-run the same goldens across model versions and app iterations, generating fresh outputs each time, which makes regression testing and comparisons clean.",
+    },
+    {
+      question: "Do I need production data to create a dataset?",
+      answer: (
+        <Switch>
+          <Case id="python">
+            No. You can generate synthetic goldens with the{" "}
+            <a href="/docs/golden-synthesizer">Synthesizer</a> from documents or
+            from scratch, or simulate multi-turn conversations with the{" "}
+            <a href="/docs/conversation-simulator">conversation simulator</a>.
+          </Case>
+          <Case id="typescript">
+            No. You can simulate multi-turn conversations with the{" "}
+            <a href="/docs/conversation-simulator">conversation simulator</a>,
+            or write goldens by hand and grow the dataset from there. The{" "}
+            <code>Synthesizer</code> that generates single-turn goldens for you
+            has not landed in TypeScript yet.
+          </Case>
+        </Switch>
+      ),
+    },
+    {
+      question: "Can I load datasets from local files?",
+      answer: (
+        <Switch>
+          <Case id="python">
+            Yes. You can save and load datasets locally, including importing
+            goldens from JSON and JSONL files, and convert them to test cases
+            when you run evals.
+          </Case>
+          <Case id="typescript">
+            Yes. You can load goldens from JSON, JSONL, and CSV with{" "}
+            <code>addGoldensFromJSON()</code>,{" "}
+            <code>addGoldensFromJSONL()</code>, and{" "}
+            <code>addGoldensFromCSV()</code>, test cases with{" "}
+            <code>addTestCasesFromJSON()</code> and{" "}
+            <code>addTestCasesFromCSV()</code>, and write a dataset back to
+            disk with <code>saveAs()</code>.
+          </Case>
+        </Switch>
+      ),
+    },
+    {
+      question: "Can I add custom columns to a golden?",
+      answer: (
+        <>
+          Yes. Goldens support{" "}
+          <Term py="additional_metadata" ts="additionalMetadata" />,{" "}
+          <code>comments</code>, and{" "}
+          <Term py="custom_column_key_values" ts="customColumnKeyValues" /> for
+          arbitrary metadata you want to carry through evaluation.
+        </>
+      ),
+    },
+    {
+      question:
+        "Can I build datasets from production failures?",
+      answer: (
+        <>
+          Yes. Datasets are fully usable locally, and once your app is live,{" "}
+          <a href="https://www.confident-ai.com/products/llm-observability">
+            Confident AI
+          </a>{" "}
+          surfaces failing production traces, routes them to the right
+          annotators, and turns them into goldens you pull back into code with
+          the same API. It's optional and local datasets behave identically.
+        </>
+      ),
+    },
+  ]}
+/>

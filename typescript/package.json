@@ -1,0 +1,303 @@
+{
+  "name": "bencheval",
+  "version": "0.9.26",
+  "description": "The LLM Evaluation Framework for TypeScript",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/confident-ai/bencheval.git",
+    "directory": "typescript"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "bencheval": "dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./dataset": {
+      "import": "./dist/dataset/index.js",
+      "require": "./dist/dataset/index.js",
+      "types": "./dist/dataset/index.d.ts"
+    },
+    "./metrics": {
+      "import": "./dist/metrics/index.js",
+      "require": "./dist/metrics/index.js",
+      "types": "./dist/metrics/index.d.ts"
+    },
+    "./test-case": {
+      "import": "./dist/test-case/index.js",
+      "require": "./dist/test-case/index.js",
+      "types": "./dist/test-case/index.d.ts"
+    },
+    "./tracing": {
+      "import": "./dist/tracing/index.js",
+      "require": "./dist/tracing/index.js",
+      "types": "./dist/tracing/index.d.ts"
+    },
+    "./models": {
+      "import": "./dist/models/index.js",
+      "require": "./dist/models/index.js",
+      "types": "./dist/models/index.d.ts"
+    },
+    "./confident": {
+      "import": "./dist/confident/index.js",
+      "require": "./dist/confident/index.js",
+      "types": "./dist/confident/index.d.ts"
+    },
+    "./prompt": {
+      "import": "./dist/prompt/index.js",
+      "require": "./dist/prompt/index.js",
+      "types": "./dist/prompt/index.d.ts"
+    },
+    "./sqlite-store": {
+      "import": "./dist/sqlite-store/index.js",
+      "require": "./dist/sqlite-store/index.js",
+      "types": "./dist/sqlite-store/index.d.ts"
+    },
+    "./openai": {
+      "import": "./dist/openai/index.js",
+      "require": "./dist/openai/index.js",
+      "types": "./dist/openai/index.d.ts"
+    },
+    "./integrations/ai-sdk": {
+      "import": "./dist/integrations/ai-sdk/index.js",
+      "require": "./dist/integrations/ai-sdk/index.js",
+      "types": "./dist/integrations/ai-sdk/index.d.ts"
+    },
+    "./integrations/langchain": {
+      "import": "./dist/integrations/langchain/callback-handler.js",
+      "require": "./dist/integrations/langchain/callback-handler.js",
+      "types": "./dist/integrations/langchain/callback-handler.d.ts"
+    },
+    "./integrations/openai-agents": {
+      "import": "./dist/integrations/openai-agents/index.js",
+      "require": "./dist/integrations/openai-agents/index.js",
+      "types": "./dist/integrations/openai-agents/index.d.ts"
+    },
+    "./integrations/mastra": {
+      "import": "./dist/integrations/mastra/index.js",
+      "require": "./dist/integrations/mastra/index.js",
+      "types": "./dist/integrations/mastra/index.d.ts"
+    },
+    "./integrations/openinference": {
+      "import": "./dist/integrations/openinference/index.js",
+      "require": "./dist/integrations/openinference/index.js",
+      "types": "./dist/integrations/openinference/index.d.ts"
+    },
+    "./integrations": {
+      "import": "./dist/integrations/index.js",
+      "require": "./dist/integrations/index.js",
+      "types": "./dist/integrations/index.d.ts"
+    },
+    "./vitest": {
+      "import": "./dist/integrations/vitest/index.mjs",
+      "types": "./dist/integrations/vitest/index.d.mts"
+    },
+    "./vitest/global-setup": {
+      "import": "./dist/integrations/vitest/global-setup.mjs",
+      "types": "./dist/integrations/vitest/global-setup.d.mts"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "annotation": [
+        "dist/annotation/index.d.ts"
+      ],
+      "dataset": [
+        "dist/dataset/index.d.ts"
+      ],
+      "metrics": [
+        "dist/metrics/index.d.ts"
+      ],
+      "test-case": [
+        "dist/test-case/index.d.ts"
+      ],
+      "tracing": [
+        "dist/tracing/index.d.ts"
+      ],
+      "models": [
+        "dist/models/index.d.ts"
+      ],
+      "confident": [
+        "dist/confident/index.d.ts"
+      ],
+      "prompt": [
+        "dist/prompt/index.d.ts"
+      ],
+      "sqlite-store": [
+        "dist/sqlite-store/index.d.ts"
+      ],
+      "openai": [
+        "dist/openai/index.d.ts"
+      ],
+      "integrations/ai-sdk": [
+        "dist/integrations/ai-sdk/index.d.ts"
+      ],
+      "integrations/langchain": [
+        "dist/integrations/langchain/callback-handler.d.ts"
+      ],
+      "integrations/openai-agents": [
+        "dist/integrations/openai-agents/index.d.ts"
+      ],
+      "integrations/mastra": [
+        "dist/integrations/mastra/index.d.ts"
+      ],
+      "integrations/openinference": [
+        "dist/integrations/openinference/index.d.ts"
+      ],
+      "integrations": [
+        "dist/integrations/index.d.ts"
+      ],
+      "vitest": [
+        "dist/integrations/vitest/index.d.ts"
+      ],
+      "*": [
+        "dist/*.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc && tsc-alias && npm run build:inspect-ui",
+    "build:inspect-ui": "tsc -p tsconfig.inspect.json && node scripts/mark-inspect-ui-esm.mjs",
+    "prepublishOnly": "npm run build",
+    "test": "jest",
+    "test:e2e": "node dist/cli/index.js test run tests/bencheval-test-run-test/suites --identifier ts-e2e",
+    "test:e2e:conversational": "node dist/cli/index.js test run tests/bencheval-test-run-test/conversational --identifier ts-e2e-conversational",
+    "test:e2e:negative": "node dist/cli/index.js test run tests/bencheval-test-run-test/negative",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "check:env-parity": "node scripts/check-env-parity.mjs",
+    "lint": "eslint",
+    "lint:fix": "eslint --fix"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/core": "^2.2.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.207.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "^0.211.0",
+    "@opentelemetry/resources": "^2.2.0",
+    "@opentelemetry/sdk-trace-base": "^2.2.0",
+    "@opentelemetry/sdk-trace-node": "^2.2.0",
+    "@opentelemetry/semantic-conventions": "^1.37.0",
+    "axios": "^1.6.0",
+    "cli-progress": "^3.12.0",
+    "commander": "^14.0.3",
+    "confident-trace": "^0.1.0",
+    "csv-parser": "^3.2.0",
+    "dotenv": "^16.5.0",
+    "nunjucks": "^3.2.4",
+    "open": "^9.1.0",
+    "openai": "^6.8.1",
+    "ora": "^6.3.0",
+    "papaparse": "^5.5.3",
+    "posthog-node": "^5.10.3",
+    "uuid": "^9.0.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@ai-sdk/openai": "^4.0.60",
+    "@ai-sdk/otel": "^1.0.93",
+    "@babel/core": "^7.29.7",
+    "@babel/preset-env": "^7.29.7",
+    "@babel/preset-typescript": "^7.29.7",
+    "@eslint/js": "^9.38.0",
+    "@google/genai": "^2.8.0",
+    "@jest/globals": "^29.5.0",
+    "@langchain/core": "^1.2.9",
+    "@langchain/openai": "^1.2.9",
+    "@mastra/core": "^1.64.0",
+    "@mastra/observability": "^1.17.5",
+    "@openai/agents": "^0.17.0",
+    "@types/cli-progress": "^3.11.0",
+    "@types/jest": "^29.5.0",
+    "@types/node": "^20.17.30",
+    "@types/nunjucks": "^3.2.6",
+    "@types/papaparse": "^5.3.16",
+    "@types/react": "^19.2.18",
+    "@types/uuid": "^9.0.0",
+    "ai": "^7.0.93",
+    "babel-jest": "^29.7.0",
+    "eslint": "^9.38.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.4.0",
+    "husky": "^9.1.7",
+    "jest": "^29.5.0",
+    "jiti": "^2.6.1",
+    "lint-staged": "^16.2.6",
+    "prettier": "3.6.2",
+    "ts-jest": "^29.1.0",
+    "ts-node": "^10.9.2",
+    "tsc-alias": "^1.9.1",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.46.2",
+    "vitest": "^4.1.10"
+  },
+  "lint-staged": {
+    "*.js": "eslint --cache --fix",
+    "*.{js,css,md}": "prettier --write"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": ">=0.30.0",
+    "@aws-sdk/client-bedrock-runtime": ">=3.0.0",
+    "@google/genai": ">=1.0.0",
+    "@langchain/core": ">=1.2.9 <2",
+    "@mastra/core": ">=1.64.0 <2.0.0-0",
+    "@mastra/observability": ">=1.17.5 <2.0.0-0",
+    "@openai/agents": ">=0.17.0 <0.18.0",
+    "@typesafe-ai/sdk": ">=0.6.0",
+    "ai": ">=7.0.93 <8",
+    "ollama": ">=0.5.0",
+    "vitest": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    },
+    "@aws-sdk/client-bedrock-runtime": {
+      "optional": true
+    },
+    "@google/genai": {
+      "optional": true
+    },
+    "@langchain/core": {
+      "optional": true
+    },
+    "@mastra/core": {
+      "optional": true
+    },
+    "@mastra/observability": {
+      "optional": true
+    },
+    "@openai/agents": {
+      "optional": true
+    },
+    "@typesafe-ai/sdk": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "ollama": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "optionalDependencies": {
+    "ink": "^7.1.1",
+    "react": "^19.2.8"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

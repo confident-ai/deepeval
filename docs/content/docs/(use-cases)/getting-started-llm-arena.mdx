@@ -1,0 +1,468 @@
+---
+id: getting-started-llm-arena
+title: LLM Arena Evaluation Quickstart
+sidebar_label: LLM Arena
+languages: [python, typescript]
+---
+import { ASSETS } from "@site/src/assets";
+import { Bot, FileSearch, MessagesSquare } from 'lucide-react';
+
+Learn how to evaluate different versions of your LLM app using LLM Arena-as-a-Judge in `bencheval`, a comparison-based LLM eval.
+
+## Overview
+
+Instead of comparing LLM outputs using a single-output LLM-as-a-Judge method as seen in previous sections, you can also compare n-pairwise test cases to find the best version of your LLM app. This method although does not provide numerical scores, allows you to more reliably choose the "winning" LLM output for a given set of inputs and outputs.
+
+**In this 5 min quickstart, you'll learn how to:**
+
+- Setup an LLM arena
+- Use Arena G-Eval to pick the best performing LLM app
+
+## Prerequisites
+
+- Install `bencheval`
+- Optionally, a Confident AI API key
+
+:::info
+If you have a Confident AI API key, set it in the CLI and your arena runs are sent there too:
+
+```bash
+CONFIDENT_API_KEY="confident_us..."
+```
+
+:::
+
+## Setup LLM Arena
+
+In `bencheval`, arena test cases are used to compare different versions of your LLM app to see which one performs better. Each test case is an arena containing different contestants as different versions of your LLM app which are evaluated based on their corresponding `LLMTestCase`
+
+`ArenaGEval` picks its winner with an LLM judge, which defaults to OpenAI. You can judge with any model `bencheval` supports instead:
+
+<include cwd>snippets/models/configure-llm-judge-tabs.mdx</include>
+
+<Steps>
+
+<Step>
+### Create an arena test case
+
+
+Create an `ArenaTestCase` by passing a list of contestants.
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py"
+from bencheval.test_case import ArenaTestCase, LLMTestCase, Contestant
+
+contestant_1 = Contestant(
+    name="Version 1",
+    hyperparameters={"model": "gpt-3.5-turbo"},
+    test_case=LLMTestCase(
+        input="What is the capital of France?",
+        actual_output="Paris",
+    ),
+)
+
+contestant_2 = Contestant(
+    name="Version 2",
+    hyperparameters={"model": "gpt-4o"},
+    test_case=LLMTestCase(
+        input="What is the capital of France?",
+        actual_output="Paris is the capital of France.",
+    ),
+)
+
+contestant_3 = Contestant(
+    name="Version 3",
+    hyperparameters={"model": "gpt-4.1"},
+    test_case=LLMTestCase(
+        input="What is the capital of France?",
+        actual_output="Absolutely! The capital of France is Paris 😊",
+    ),
+)
+
+test_case = ArenaTestCase(contestants=[contestant_1, contestant_2, contestant_3])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts"
+import { ArenaTestCase, Contestant, LLMTestCase } from "bencheval/test-case";
+
+const contestant1 = new Contestant({
+  name: "Version 1",
+  hyperparameters: { model: "gpt-3.5-turbo" },
+  testCase: new LLMTestCase({
+    input: "What is the capital of France?",
+    actualOutput: "Paris",
+  }),
+});
+
+const contestant2 = new Contestant({
+  name: "Version 2",
+  hyperparameters: { model: "gpt-4o" },
+  testCase: new LLMTestCase({
+    input: "What is the capital of France?",
+    actualOutput: "Paris is the capital of France.",
+  }),
+});
+
+const contestant3 = new Contestant({
+  name: "Version 3",
+  hyperparameters: { model: "gpt-4.1" },
+  testCase: new LLMTestCase({
+    input: "What is the capital of France?",
+    actualOutput: "Absolutely! The capital of France is Paris 😊",
+  }),
+});
+
+const testCase = new ArenaTestCase({
+  contestants: [contestant1, contestant2, contestant3],
+});
+```
+
+</Case>
+
+</Switch>
+
+You can learn more about an `ArenaTestCase` [here](https://bencheval.com/docs/evaluation-arena-test-cases).
+
+</Step>
+
+<Step>
+### Define arena metric
+
+
+The [`ArenaGEval`](https://bencheval.com/docs/metrics-arena-g-eval) metric is the only metric that is compatible with `ArenaTestCase`. It picks a winner among the contestants based on the criteria defined.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import ArenaGEval
+from bencheval.test_case import SingleTurnParams
+
+arena_geval = ArenaGEval(
+    name="Friendly",
+    criteria="Choose the winner of the more friendly contestant based on the input and actual output",
+    evaluation_params=[
+        SingleTurnParams.INPUT,
+        SingleTurnParams.ACTUAL_OUTPUT,
+    ]
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { SingleTurnParams } from "bencheval/test-case";
+import { ArenaGEval } from "bencheval/metrics";
+
+const arenaGEval = new ArenaGEval({
+  name: "Friendly",
+  criteria:
+    "Choose the winner of the more friendly contestant based on the input and actual output",
+  evaluationParams: [
+    SingleTurnParams.INPUT,
+    SingleTurnParams.ACTUAL_OUTPUT,
+  ],
+});
+```
+
+</Case>
+
+</Switch>
+
+</Step>
+
+</Steps>
+
+## Run Your First Arena Evals
+
+Now that you have created an arena with contestants and defined a metric, you can begin running arena evals to determine the winning contestant.
+
+<Steps>
+
+<Step>
+### Run an evaluation
+
+
+You can run arena evals by using the `compare()` function.
+
+<Switch>
+
+<Case id="python">
+
+```python {3,11} title="main.py"
+from bencheval.test_case import ArenaTestCase, LLMTestCase, SingleTurnParams
+from bencheval.metrics import ArenaGEval
+from bencheval import compare
+
+test_case = ArenaTestCase(
+    contestants=[...], # Use the same contestants you've created before
+)
+
+arena_geval = ArenaGEval(...) # Use the same metric you've created before
+
+compare(test_cases=[test_case], metric=arena_geval)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript {3,11} title="main.ts"
+import { ArenaTestCase } from "bencheval/test-case";
+import { ArenaGEval } from "bencheval/metrics";
+import { compare } from "bencheval";
+
+const testCase = new ArenaTestCase({
+  contestants: [contestant1, contestant2, contestant3], // Use the same contestants you've created before
+});
+
+const arenaGEval = new ArenaGEval({ /* ... */ }); // Use the same metric you've created before
+
+await compare([testCase], arenaGEval);
+```
+
+</Case>
+
+</Switch>
+
+<details>
+  <summary>Log prompts and models</summary>
+
+Each contestant carries its own `hyperparameters`, which is how you attribute a winning contestant to the prompt and model that produced it.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.prompt import Prompt, PromptMessage
+from bencheval.test_case import Contestant, LLMTestCase
+
+prompt_1 = Prompt(
+    alias="First Prompt",
+    messages_template=[PromptMessage(role="system", content="You are a helpful assistant.")]
+)
+prompt_2 = Prompt(
+    alias="Second Prompt",
+    messages_template=[PromptMessage(role="system", content="You are a helpful assistant.")]
+)
+
+contestant_1 = Contestant(
+    name="Version 1",
+    hyperparameters={"model": "gpt-3.5-turbo", "prompt": prompt_1},
+    test_case=LLMTestCase(...),
+)
+contestant_2 = Contestant(
+    name="Version 2",
+    hyperparameters={"model": "gpt-4o", "prompt": prompt_2},
+    test_case=LLMTestCase(...),
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { Contestant, LLMTestCase } from "bencheval/test-case";
+import { Prompt } from "bencheval";
+
+const prompt1 = new Prompt({ alias: "First Prompt" });
+const prompt2 = new Prompt({ alias: "Second Prompt" });
+await Promise.all([prompt1.pull(), prompt2.pull()]);
+
+const contestant1 = new Contestant({
+  name: "Version 1",
+  hyperparameters: { model: "gpt-3.5-turbo", prompt: prompt1 },
+  testCase: new LLMTestCase({ /* ... */ }),
+});
+const contestant2 = new Contestant({
+  name: "Version 2",
+  hyperparameters: { model: "gpt-4o", prompt: prompt2 },
+  testCase: new LLMTestCase({ /* ... */ }),
+});
+```
+
+:::note
+A `Prompt` has to be pulled before you can log it — that's what gives it the version Confident AI attributes the win to.
+:::
+
+</Case>
+
+</Switch>
+
+</details>
+
+You can now run this file to get your results:
+
+<Switch>
+
+<Case id="python">
+
+```bash title="bash"
+python main.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash title="bash"
+npx tsx main.ts
+```
+
+</Case>
+
+</Switch>
+
+This should let you see the results of the arena as shown below:
+
+<Switch>
+
+<Case id="python">
+
+```text
+Counter({'Version 3': 1})
+```
+
+</Case>
+
+<Case id="typescript">
+
+```text
+{ 'Version 3': 1 }
+```
+
+</Case>
+
+</Switch>
+
+🎉🥳 **Congratulations!** You have just ran your first LLM arena-based evaluation. Here's what happened:
+
+- When you call `compare()`, `bencheval` loops through each `ArenaTestCase`
+- For each test case, `bencheval` uses the `ArenaGEval` metric to pick the "winner"
+- To make the arena unbiased, `bencheval` masks the names of each contestant and randomizes their positions
+- In the end, you get the number of "wins" each contestant got as the final output.
+
+Unlike single-output LLM-as-a-Judge (which is everything but LLM arena evals), the concept of a "passing" test case does not exist for arena evals.
+
+</Step>
+
+<Step>
+### View the run on Confident AI (optional)
+
+
+If you've set your `CONFIDENT_API_KEY`, your arena comparisons also appear as an experiment on Confident AI.
+
+<VideoDisplayer
+  src={ASSETS.arenaEvalsExperiment}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/experiments"
+  label="Experiments on Confident AI"
+  description="Arena comparisons from bencheval, shown as an experiment."
+/>
+
+</Step>
+
+</Steps>
+
+## Next Steps
+
+Arena comparisons also show up on Confident AI in these views:
+
+<Tabs items={["Quick Comparisons", "Experiments", "Traced Comparisons", "Metric Comparisons", "Log Prompts and Models"]}>
+<Tab value="Quick Comparisons">
+
+Compare model outputs directly using arena evaluations.
+
+<VideoDisplayer
+  src={ASSETS.arenaEvalsQuickRun}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/no-code-evals/arena"
+  label="Quick comparisons on Confident AI"
+  description="Run the same input through multiple contestants side-by-side."
+/>
+
+</Tab>
+<Tab value="Experiments">
+
+Create an experiment to run comprehensive comparisons on an evaluation dataset and set of metrics.
+
+<VideoDisplayer
+  src={ASSETS.arenaEvalsRunExperiment}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/experiments"
+  label="Experiments on Confident AI"
+  description="Compare versions of your AI app on a full dataset with statistical rigor."
+/>
+
+</Tab>
+<Tab value="Traced Comparisons">
+
+View detailed traces of LLM and tool calls during model comparisons.
+
+<VideoDisplayer
+  src={ASSETS.arenaEvalsTracedComparisons}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/experiments"
+  label="Traced comparisons on Confident AI"
+  description="See the LLM and tool calls behind every comparison output."
+/>
+
+</Tab>
+<Tab value="Metric Comparisons">
+
+Apply custom evaluation metrics to determine winning models in head-to-head comparisons.
+
+<VideoDisplayer
+  src={ASSETS.arenaEvalsMetricComparisons}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/experiments"
+  label="Metric comparisons on Confident AI"
+  description="Declare winners using any bencheval metric, not just ArenaGEval."
+/>
+
+</Tab>
+<Tab value="Log Prompts and Models">
+
+Track prompts and model configurations to understand which hyperparameters lead to better performance.
+
+<VideoDisplayer
+  src={ASSETS.arenaEvalsLogPrompts}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/dashboards/model-and-prompt-insights"
+  label="Log prompts and models on Confident AI"
+  description="Track which prompts and model configs lead to better performance."
+/>
+
+</Tab>
+</Tabs>
+
+Now that you have run your first Arena evals, you should:
+
+1. **Customize your metrics**: You can change the criteria of your metric to be more specific to your use-case.
+2. **Prepare a dataset**: If you don't have one, [generate one](/docs/golden-synthesizer) as a starting point to store your inputs as goldens. If you're already in production, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing production traces and turns them into goldens, so your contestants compete on the inputs your app actually gets wrong.
+
+The arena metric is only used for picking winners among the contestants, it's not used for evaluating the answers themselves. To evaluate your LLM application on specific use cases you can read the other quickstarts here:
+
+<Cards>
+  <Card icon={<Bot />} title="AI Agents" href="/docs/getting-started-agents">
+    - Setup LLM tracing
+    - Test end-to-end task completion
+    - Evaluate individual components
+  </Card>
+  <Card icon={<FileSearch />} title="RAG" href="/docs/getting-started-rag">
+    - Evaluate RAG end-to-end
+    - Test retriever and generator separately
+    - Multi-turn RAG evals
+  </Card>
+  <Card icon={<MessagesSquare />} title="Chatbots" href="/docs/getting-started-chatbots">
+    - Setup multi-turn test cases
+    - Evaluate turns in a conversation
+    - Simulate user interactions
+  </Card>
+</Cards>

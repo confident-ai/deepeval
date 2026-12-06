@@ -1,5 +1,5 @@
 import os
-from deepeval.dataset import (
+from bencheval.dataset import (
     create_evaluation_query_answer_pairs,
     EvaluationDataset,
 )

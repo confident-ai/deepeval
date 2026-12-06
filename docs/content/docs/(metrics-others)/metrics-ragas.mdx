@@ -1,0 +1,155 @@
+---
+id: metrics-ragas
+title: RAGAS Metrics
+sidebar_label: RAGAS
+languages: [python]
+---
+
+
+The RAGAS metric in `bencheval` is the average of four RAGAS metrics: answer relevancy, faithfulness, contextual precision, and contextual recall.
+
+The four metrics are:
+
+- `RAGASAnswerRelevancyMetric`
+- `RAGASFaithfulnessMetric`
+- `RAGASContextualPrecisionMetric`
+- `RAGASContextualRecallMetric`
+
+It provides a score to holistically evaluate of your RAG pipeline's generator and retriever.
+
+:::info[WHAT'S THE DIFFERENCE?]
+The `RAGASMetric` uses the `ragas` library under the hood and are available on `bencheval` with the intention to allow users of `bencheval` can have access to `ragas` in `bencheval`'s ecosystem as well. They are implemented in an almost identical way to `bencheval`'s default RAG metrics. However there are a few differences, including but not limited to:
+
+- `bencheval`'s RAG metrics generates a reason that corresponds to the score equation. Although both `ragas` and `bencheval` has equations attached to their default metrics, `bencheval` incorporates an LLM judges' reasoning along the way.
+- `bencheval`'s RAG metrics are debuggable - meaning you can inspect the LLM judges' judgements along the way to see why the score is a certain way.
+- `bencheval`'s RAG metrics are JSON confineable. You'll often meet `NaN` scores in `ragas` because of invalid JSONs generated - but `bencheval` offers a way for you to use literally any custom LLM for evaluation and [JSON confine them in a few lines of code.](/guides/guides-using-custom-llms)
+- `bencheval`'s RAG metrics integrates **fully** with `bencheval`'s ecosystem. This means you'll get access to metrics caching, native support for `pytest` integrations, first-class error handling, and so much more.
+
+Due to these reasons, we highly recommend that you use `bencheval`'s RAG metrics instead. They're proven to work, and if not better according to [examples shown in some studies.](https://arxiv.org/pdf/2409.06595)
+
+:::
+
+## Required Arguments
+
+To use the `RagasMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- `actual_output`
+- `expected_output`
+- `retrieval_context`
+
+## Usage
+
+First, install `ragas`:
+
+```bash
+pip install ragas
+```
+
+Then, use it within `bencheval`:
+
+```python
+from bencheval import evaluate
+from bencheval.metrics.ragas import RagasMetric
+from bencheval.test_case import LLMTestCase
+
+# Replace this with the actual output from your LLM application
+actual_output = "We offer a 30-day full refund at no extra cost."
+
+# Replace this with the expected output from your RAG generator
+expected_output = "You are eligible for a 30 day full refund at no extra cost."
+
+# Replace this with the actual retrieved context from your RAG pipeline
+retrieval_context = ["All customers are eligible for a 30 day full refund at no extra cost."]
+
+metric = RagasMetric(threshold=0.5, model="gpt-3.5-turbo")
+test_case = LLMTestCase(
+    input="What if these shoes don't fit?",
+    actual_output=actual_output,
+    expected_output=expected_output,
+    retrieval_context=retrieval_context
+)
+
+metric.measure(test_case)
+print(metric.score)
+
+# or evaluate test cases in bulk
+evaluate([test_case], [metric])
+```
+
+There are **THREE** optional parameters when creating a `RagasMetric`:
+
+- [Optional] `threshold`: a float representing the minimum passing threshold, defaulted to 0.5.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** any one of langchain's [chat models](https://python.langchain.com/docs/integrations/chat/) of type `BaseChatModel`. Defaulted to 'gpt-3.5-turbo'.
+- [Optional] `embeddings`: any one of langchain's [embedding models](https://python.langchain.com/docs/integrations/text_embedding) of type `Embeddings`. Custom `embeddings` provided to the `RagasMetric` will only be used in the `RAGASAnswerRelevancyMetric`, since it is the only metric that requires embeddings for calculating cosine similarity.
+
+:::info
+You can also choose to import and execute each metric individually:
+
+```python
+from bencheval.metrics.ragas import RAGASAnswerRelevancyMetric
+from bencheval.metrics.ragas import RAGASFaithfulnessMetric
+from bencheval.metrics.ragas import RAGASContextualRecallMetric
+from bencheval.metrics.ragas import RAGASContextualPrecisionMetric
+```
+
+These metrics accept the same arguments as the `RagasMetric`.
+:::
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "Should I use bencheval's native RAG metrics or the RAGAS metric?",
+      answer: (
+        <>
+          Prefer <code>bencheval</code>'s native RAG metrics: they give reasons,
+          are debuggable, are JSON-confineable (avoiding <code>ragas</code>'{" "}
+          <code>NaN</code> scores), and integrate with caching and{" "}
+          <code>pytest</code>. Use <code>RagasMetric</code>{" "}
+          only if you're already standardized on <code>ragas</code>.
+        </>
+      ),
+    },
+    {
+      question: "Why am I getting `NaN` scores from the RAGAS metric?",
+      answer: (
+        <>
+          <code>ragas</code> returns <code>NaN</code> when the model emits invalid
+          JSON, and <code>RagasMetric</code> wraps it directly.{" "}
+          <code>bencheval</code>'s native RAG metrics let you{" "}
+          <a href="/guides/guides-using-custom-llms">JSON-confine</a> any custom
+          LLM to avoid this.
+        </>
+      ),
+    },
+    {
+      question:
+        "Can I run just one sub-metric instead of the full averaged score?",
+      answer: (
+        <>
+          Yes. Import and run <code>RAGASAnswerRelevancyMetric</code>,{" "}
+          <code>RAGASFaithfulnessMetric</code>,{" "}
+          <code>RAGASContextualRecallMetric</code>, or{" "}
+          <code>RAGASContextualPrecisionMetric</code> individually — same
+          arguments as the combined <code>RagasMetric</code>.
+        </>
+      ),
+    },
+    {
+      question: "What do I need to install and provide before it will run?",
+      answer: (
+        <>
+          Run <code>pip install ragas</code> separately, and provide all four
+          fields per test case: <code>input</code>, <code>actual_output</code>,{" "}
+          <code>expected_output</code>, and <code>retrieval_context</code>. See
+          the{" "}
+          <a href="/docs/evaluation-test-cases#llm-test-case">test case docs</a>.
+        </>
+      ),
+    },
+  ]}
+/>
+

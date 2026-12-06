@@ -1,0 +1,25 @@
+First, set the [eval mode](/docs/evaluation-eval-modes):
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval set-eval-mode llm         # LLM-as-a-judge (default)
+bencheval set-eval-mode hybrid      # LLM extracts, Jev decides
+bencheval set-eval-mode system_one  # Jev-as-a-judge, no LLM
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval set-eval-mode llm         # LLM-as-a-judge (default)
+npx bencheval set-eval-mode hybrid      # LLM extracts, Jev decides
+npx bencheval set-eval-mode system_one  # Jev-as-a-judge, no LLM
+```
+
+</Case>
+
+</Switch>

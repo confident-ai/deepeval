@@ -1,0 +1,613 @@
+---
+id: evaluation-end-to-end-single-turn
+title: Single-Turn End-to-End Evaluation
+sidebar_label: Single-Turn
+languages: [python, typescript]
+---
+
+import { ASSETS } from "@site/src/assets";
+
+A single-turn end-to-end test scores **one input → one output** per LLM interaction, captured as an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-cases). This is the right flavor for any LLM application with a "flat" shape — agents treated as a black box, RAG / QA, summarization, classifiers, writing assistants, and so on.
+
+If you haven't already, read the [end-to-end overview](/docs/evaluation-end-to-end-llm-evals) for the concepts and how single-turn compares to multi-turn.
+
+There are two ways to run a single-turn E2E test:
+
+| Approach                                                                                                                    | When to choose it                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **<Term py="dataset.evals_iterator()" ts="dataset.evalsIterator()"/> with tracing** **— recommended**                        | Your app is (or can be) instrumented with [tracing](/docs/evaluation-llm-tracing). Test cases are built from traces automatically. |
+| **`evaluate()`**                                                                                                            | You can't (or don't want to) instrument your app — e.g. a QA engineer evaluating a deployed system. You build `LLMTestCase`s up front and hand them to `evaluate()`.                          |
+
+For projects you own, prefer the iterator — same code, plus traces, plus a clean upgrade path to [component-level evaluation](/docs/evaluation-component-level-llm-evals).
+
+## Approach 1: `evals_iterator()` with tracing (recommended)
+
+<Term py="evals_iterator()" ts="evalsIterator()"/> opens a test run, yields each golden, builds an `LLMTestCase` from the captured trace, scores your metrics against it, and uploads the trace + scores together — all in one loop.
+
+:::caution[Don't have access to your app's code?]
+This approach requires instrumenting your app with <Term py="@observe" ts="observe()"/> or a framework integration. If you can't modify the app — e.g. you're testing someone else's API — skip ahead to **[Approach 2: `evaluate()`](#approach-2-evaluate)**.
+:::
+
+```mermaid
+sequenceDiagram
+    participant You as Your loop
+    participant Eval as Evals iterator
+    participant App as Traced LLM app
+    participant Metrics as Metrics
+
+    You->>Eval: Open a test run with trace-level metrics
+    loop For each golden
+        Eval-->>You: yield golden
+        You->>App: call with golden.input
+        App-->>Eval: trace captured
+        Eval->>Eval: build LLMTestCase from trace
+        Eval->>Metrics: score test case
+        Metrics-->>Eval: scores
+    end
+    Eval-->>You: upload test run with traces + scores
+```
+
+<Steps>
+<Step>
+
+### Build dataset
+
+[Datasets](/docs/evaluation-datasets) in `bencheval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — precursors to test cases. You loop over goldens at evaluation time, run your traced LLM app on each, and `bencheval` builds an `LLMTestCase` from the resulting trace.
+
+<include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
+
+:::tip
+This page covers **sourcing** goldens for an eval run only. To **persist** a dataset (push to Confident AI, save as CSV/JSON, version it across runs), see [the datasets page](/docs/evaluation-datasets).
+:::
+
+</Step>
+
+<Step>
+
+### Instrument/trace and evaluate
+
+Instrument your AI agent based on your tech stack, then loop with the iterator, passing <Term py="metrics=[...]" ts="metrics: [...]"/>, to score each captured trace as one end-to-end test case.
+
+<Only id="python">
+
+Each integration ships **Async** (default — fastest) and **Sync** variants:
+
+- **Async** keeps `evals_iterator()` on its default async dispatch and wraps each invocation in `asyncio.create_task(...)` + `dataset.evaluate(task)` so goldens run concurrently.
+- **Sync** passes `AsyncConfig(run_async=False)` and runs the loop body one golden at a time. Useful for debugging, rate-limited providers, or anywhere asyncio gets in the way (e.g. some Jupyter setups).
+
+</Only>
+
+<include cwd>snippets/evaluation/end-to-end-agent-framework-tabs.mdx</include>
+
+<Switch>
+
+<Case id="python">
+
+There are **SIX** optional parameters on `evals_iterator()`:
+
+- [Optional] `metrics`: a list of `BaseMetric`s applied at the **trace** level — these are the end-to-end metrics that score the whole trace.
+- [Optional] `identifier`: a string label for this test run on Confident AI.
+- [Optional] `async_config`: an `AsyncConfig` controlling concurrency. See [async configs](/docs/evaluation-flags-and-configs#async-configs).
+- [Optional] `display_config`: a `DisplayConfig` controlling console output. See [display configs](/docs/evaluation-flags-and-configs#display-configs).
+- [Optional] `error_config`: an `ErrorConfig` controlling error handling. See [error configs](/docs/evaluation-flags-and-configs#error-configs).
+- [Optional] `cache_config`: a `CacheConfig` controlling caching. See [cache configs](/docs/evaluation-flags-and-configs#cache-configs).
+
+</Case>
+
+<Case id="typescript">
+
+There are **FIVE** optional parameters on `evalsIterator()`, all passed in a single options object:
+
+- [Optional] `metrics`: an array of `BaseMetric`s applied at the **trace** level — these are the end-to-end metrics that score the whole trace.
+- [Optional] `identifier`: a string label for this test run on Confident AI.
+- [Optional] `hyperparameters`: the model, prompt, and settings that produced these outputs. See [hyperparameters](#hyperparameters).
+- [Optional] `displayConfig`: a `DisplayConfig` controlling console output. See [display configs](/docs/evaluation-flags-and-configs#display-configs).
+- [Optional] `errorConfig`: an `ErrorConfig` controlling error handling. See [error configs](/docs/evaluation-flags-and-configs#error-configs).
+
+`evalsIterator()` is an async generator, so it always runs concurrently — there's no sync variant or `asyncConfig` to configure.
+
+</Case>
+
+</Switch>
+
+Every run of the iterator is snapshotted to disk, so you can open it in a trace-tree TUI with bare <Term py="bencheval inspect" ts="npx bencheval inspect"/>. See the [inspect reference](/docs/command-line-interface#inspect) for full details.
+
+To grade **individual components** (the retriever, a tool call, an inner LLM call) instead of (or in addition to) the trace, see [component-level evaluation](/docs/evaluation-component-level-llm-evals).
+
+</Step>
+</Steps>
+
+If you're logged in to Confident AI via <Term py="bencheval login" ts="npx bencheval login"/>, the test run and its traces also appear there:
+
+<VideoDisplayer
+  src={ASSETS.evaluationSingleTurnE2eReportTracing}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/dashboards/testing-reports"
+  label="Test reports for evals and traces on Confident AI"
+  description="Drill into each test case's scores, reasons, and the trace behind it."
+/>
+
+## Approach 2: `evaluate()`
+
+Use this when you can't (or don't want to) instrument your app — for example a QA engineer testing a deployed system, or a quick one-off eval where adding tracing is overkill. You build a list of `LLMTestCase`s up front from inputs and outputs you've already collected, pick metrics, and call `evaluate()`.
+
+**How it works:**
+
+1. You build a list of `LLMTestCase`s yourself by looping over goldens and calling your LLM app.
+2. You hand the test cases and metrics to `evaluate()` in a single call.
+3. `bencheval` runs every metric on every test case (concurrently by default) and rolls the results into a test run.
+
+```mermaid
+sequenceDiagram
+    participant User as Your code
+    participant App as Your LLM app
+    participant Eval as evaluate()
+    participant M as Metrics
+
+    loop For each golden
+        User->>App: call with golden.input
+        App-->>User: actual output, retrieval context, ...
+        User->>User: build LLMTestCase
+    end
+    User->>Eval: evaluate(test cases, metrics)
+    par Concurrent metric execution
+        Eval->>M: score(test_case)
+        M-->>Eval: pass / fail + reason
+    end
+    Eval-->>User: EvaluationResult (test run)
+```
+
+Your LLM app and `bencheval` stay completely decoupled — `evaluate()` only sees the data you pass to it. That's why this approach has no tracing dependency.
+
+:::caution[Don't preload the actual output on your goldens]
+Because `evaluate()` only reads what you pass in, nothing stops you from skipping the app call entirely and preloading a dataset where <Term py="actual_output" ts="actualOutput"/> is already filled in (e.g. outputs you collected last week). **We don't recommend this** — a test run should reflect the _current_ version of your LLM app, so you should re-run the app on every golden inside your loop. Treat goldens as inputs only; let the actual output be produced fresh each run.
+:::
+
+<Steps>
+<Step>
+### Build dataset
+
+Same as [Approach 1](#approach-1-evals_iterator-with-tracing-recommended) — wrap your goldens in an `EvaluationDataset`. Pick whichever source fits where your goldens live today:
+
+<include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
+
+To persist a dataset (push to Confident AI, save as CSV/JSON, version across runs), see [the datasets page](/docs/evaluation-datasets).
+
+</Step>
+
+<Step>
+### Construct test cases
+
+Loop over your goldens, call your LLM app, and wrap each result in an `LLMTestCase`:
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py"
+from your_app import your_llm_app  # replace with your LLM app
+from bencheval.test_case import LLMTestCase
+...
+
+for golden in dataset.goldens:
+    answer, retrieved_chunks = your_llm_app(golden.input)
+    dataset.add_test_case(
+        LLMTestCase(
+            input=golden.input,
+            actual_output=answer,
+            retrieval_context=retrieved_chunks,
+        )
+    )
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts"
+import { LLMTestCase } from "bencheval/test-case";
+import { Golden } from "bencheval/dataset";
+import { yourLlmApp } from "./your-app";
+
+for (const golden of dataset.goldens as Golden[]) {
+  const { answer, retrievedChunks } = await yourLlmApp(golden.input);
+  dataset.addTestCase(
+    new LLMTestCase({
+      input: golden.input,
+      actualOutput: answer,
+      retrievalContext: retrievedChunks,
+    }),
+  );
+}
+```
+
+</Case>
+
+</Switch>
+
+:::info
+The fields you populate on `LLMTestCase` must match what your metrics need. For example, `FaithfulnessMetric` requires <Term py="retrieval_context" ts="retrievalContext"/>. See [test cases](/docs/evaluation-test-cases#llm-test-cases) for the full parameter list.
+:::
+
+</Step>
+
+<Step>
+### Run `evaluate()`
+
+Now pick the metrics you want to grade your application on, and pass both your test cases and metrics to `evaluate()`.
+
+:::tip[Recommended metrics mix]
+Keep your metrics tight — **no more than 5 per run**, made up of:
+
+- **2–3 generic metrics** for your application type (agentic, RAG, chatbot, etc.)
+- **1–2 custom metrics** for the specific things you care about ([`GEval`](/docs/metrics-llm-evals) or a [custom metric](/docs/metrics-custom))
+
+See [the metrics section](/docs/metrics-introduction) for the 50+ built-in metrics, or ask for tailored recommendations on [Discord](https://discord.com/invite/a3K9c8GRGt).
+:::
+
+When you pass metrics to `evaluate()`, it returns an `EvaluationResult`. Read <Term py="test_results" ts="testResults"/> to see which test cases passed and how each metric scored. For runs saved to Confident AI, the result also includes <Term py="test_run_id" ts="testRunId"/> and <Term py="confident_link" ts="confidentLink"/>.
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py"
+from bencheval import evaluate
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+...
+
+result = evaluate(
+    test_cases=dataset.test_cases,
+    metrics=[AnswerRelevancyMetric(), FaithfulnessMetric()],
+)
+
+for case in result.test_results:
+    print(case.name, case.success)
+    for metric in case.metrics_data or []:
+        print(metric.name, metric.score)
+```
+
+There are **TWO** mandatory and **SIX** optional parameters when calling `evaluate()` for end-to-end evaluation:
+
+- `test_cases`: a list of `LLMTestCase`s **OR** `ConversationalTestCase`s, or an `EvaluationDataset`. You cannot mix `LLMTestCase`s and `ConversationalTestCase`s in the same test run.
+- `metrics`: a list of metrics of type `BaseMetric`. Can be omitted when `classifiers` is provided.
+- [Optional] `classifiers`: a list of [`Classifier`](/docs/classifiers-custom)s to label each test case alongside the metrics. See [classifiers](/docs/classifiers-introduction).
+- [Optional] `identifier`: a string label for this test run on Confident AI.
+- [Optional] `async_config`: an `AsyncConfig` controlling concurrency. See [async configs](/docs/evaluation-flags-and-configs#async-configs).
+- [Optional] `display_config`: a `DisplayConfig` controlling console output. See [display configs](/docs/evaluation-flags-and-configs#display-configs).
+- [Optional] `error_config`: an `ErrorConfig` controlling how errors are handled. See [error configs](/docs/evaluation-flags-and-configs#error-configs).
+- [Optional] `cache_config`: a `CacheConfig` controlling caching behavior. See [cache configs](/docs/evaluation-flags-and-configs#cache-configs).
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts"
+import { evaluate } from "bencheval";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+
+const result = await evaluate(dataset.testCases, [
+  new AnswerRelevancyMetric(),
+  new FaithfulnessMetric(),
+]);
+
+for (const testCase of result.testResults) {
+  console.log(testCase.name, testCase.success);
+  for (const metric of testCase.metricsData ?? []) {
+    console.log(metric.name, metric.score);
+  }
+}
+```
+
+There are **TWO** mandatory and **FIVE** optional parameters when calling `evaluate()` for end-to-end evaluation. The two mandatory ones are positional; the optional ones go in a third options object:
+
+- `testCases`: an array of `LLMTestCase`s **OR** `ConversationalTestCase`s. You cannot mix `LLMTestCase`s and `ConversationalTestCase`s in the same test run.
+- `metrics`: an array of metrics of type `BaseMetric`.
+- [Optional] `identifier`: a string label for this test run on Confident AI.
+- [Optional] `hyperparameters`: the model, prompt, and settings that produced these outputs. See [hyperparameters](#hyperparameters).
+- [Optional] `displayConfig`: a `DisplayConfig` controlling console output. See [display configs](/docs/evaluation-flags-and-configs#display-configs).
+- [Optional] `errorConfig`: an `ErrorConfig` controlling how errors are handled. See [error configs](/docs/evaluation-flags-and-configs#error-configs).
+- [Optional] `cacheConfig`: a `CacheConfig` controlling caching behavior. See [cache configs](/docs/evaluation-flags-and-configs#cache-configs).
+
+</Case>
+
+</Switch>
+
+This is the same as the assertion used by <Term py="bencheval test run" ts="npx bencheval test run"/>, exposed as a function call instead.
+
+<Switch>
+
+<Case id="python">
+
+:::info[Sync vs async metric execution]
+By default, `evaluate()` runs metrics **concurrently** using `asyncio` under the hood — every metric for every test case is dispatched in parallel, with concurrency capped by `AsyncConfig.max_concurrent`. Set `run_async=False` to execute metrics sequentially instead:
+
+```python
+from bencheval.evaluate import AsyncConfig
+
+evaluate(
+    test_cases=test_cases,
+    metrics=[AnswerRelevancyMetric()],
+    async_config=AsyncConfig(
+        run_async=False,     # run metrics one at a time
+        max_concurrent=20,   # only used when run_async=True
+        throttle_value=0,    # delay (in seconds) between dispatches
+    ),
+)
+```
+
+[TODO: when should you choose sync vs async? trade-offs, common pitfalls (e.g. Jupyter event loops, rate-limiting providers), recommended defaults]
+:::
+
+:::info[Adding classifiers]
+Pass `classifiers=` to label each test case in the same run. A classifier only passes or fails a test case when the test case sets `expected_labels` for it; otherwise its classification is simply recorded:
+
+```python
+from bencheval.classifiers import Classifier
+from bencheval import evaluate
+
+topic = Classifier(name="topic", labels=["billing", "refund", "shipping"])
+
+evaluate(
+    test_cases=test_cases,
+    metrics=[AnswerRelevancyMetric()],
+    classifiers=[topic],
+)
+```
+
+Classifiers are not yet supported on `evals_iterator()` or on traced components. See the [classifiers introduction](/docs/classifiers-introduction#expected-labels) for how expected labels work.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+:::info[Metric execution is always concurrent]
+`evaluate()` dispatches every metric for every test case concurrently and resolves once they've all settled, so it must be awaited. There's no sync mode to opt into.
+:::
+
+</Case>
+
+</Switch>
+
+</Step>
+</Steps>
+
+## Hyperparameters
+
+Log the model, prompt, and other configuration values with each test run so you can tell which configuration produced which scores. Values must be `str | int | float` or a [`Prompt`](/docs/evaluation-prompts):
+
+<Switch>
+
+<Case id="python">
+
+```python
+import bencheval
+from bencheval.metrics import TaskCompletionMetric
+
+@bencheval.log_hyperparameters
+def hyperparameters():
+    return {"model": "gpt-4.1", "system_prompt": "Be concise."}
+
+for golden in dataset.evals_iterator(metrics=[TaskCompletionMetric()]):
+    my_ai_agent(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { TaskCompletionMetric } from "bencheval/metrics";
+
+const iterator = dataset.evalsIterator({
+  metrics: [new TaskCompletionMetric()],
+  hyperparameters: { model: "gpt-4.1", systemPrompt: "Be concise." },
+});
+
+for await (const golden of iterator) {
+  await myAiAgent(golden.input);
+}
+```
+
+</Case>
+
+</Switch>
+
+The logged values are attached to the test run, including on Confident AI if you're logged in:
+
+<VideoDisplayer
+  src={ASSETS.evaluationParameterInsights}
+  confidentUrl="https://www.confident-ai.com/docs/llm-evaluation/dashboards/model-and-prompt-insights"
+  label="Parameter insights to find the best model"
+  description="Compare metric scores across models and prompts to pick a winner."
+/>
+
+## In CI/CD
+
+To run single-turn end-to-end evaluations on every PR, swap `evaluate()` / the iterator for an assertion inside a <Term py="pytest" ts="vitest"/> test, then run it with <Term py="bencheval test run" ts="npx bencheval test run"/>.
+
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["With tracing", "Without tracing"]}>
+<Tab value="With tracing">
+
+```python title="test_llm_app.py"
+import pytest
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.metrics import TaskCompletionMetric
+from your_app import my_ai_agent  # @observe-instrumented
+
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_llm_app(golden: Golden):
+    my_ai_agent(golden.input)
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+</Tab>
+<Tab value="Without tracing">
+
+```python title="test_llm_app.py"
+import pytest
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric
+from your_app import my_ai_agent
+
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_llm_app(golden: Golden):
+    output = my_ai_agent(golden.input)
+    test_case = LLMTestCase(input=golden.input, actual_output=output)
+    assert_test(test_case=test_case, metrics=[AnswerRelevancyMetric()])
+```
+
+</Tab>
+</Tabs>
+
+```bash
+bencheval test run test_llm_app.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["With tracing", "Without tracing"]}>
+<Tab value="With tracing">
+
+```typescript title="llm_app.test.ts"
+import { it, expect } from "vitest";
+import { Golden } from "bencheval/dataset";
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { myAiAgent } from "./your-app"; // observe()-instrumented
+import "bencheval/vitest";
+
+it.each(dataset.goldens as Golden[])(
+  "completes the task #%$",
+  async (golden) => {
+    await myAiAgent(golden.input);
+    await expect(golden).toPass([new TaskCompletionMetric()]);
+  },
+);
+```
+
+</Tab>
+<Tab value="Without tracing">
+
+```typescript title="llm_app.test.ts"
+import { it, expect } from "vitest";
+import { Golden } from "bencheval/dataset";
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { myAiAgent } from "./your-app";
+import "bencheval/vitest";
+
+it.each(dataset.goldens as Golden[])(
+  "answers the user's question #%$",
+  async (golden) => {
+    const output = await myAiAgent(golden.input);
+    const testCase = new LLMTestCase({
+      input: golden.input,
+      actualOutput: output,
+    });
+    await expect(testCase).toPass([new AnswerRelevancyMetric()]);
+  },
+);
+```
+
+</Tab>
+</Tabs>
+
+```bash
+npx bencheval test run llm_app.test.ts
+```
+
+</Case>
+
+</Switch>
+
+See [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd) for assertion parameters, YAML pipeline examples, and <Term py="bencheval test run" ts="npx bencheval test run"/> flags.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "What is single-turn end-to-end evaluation?",
+      answer: (
+        <>
+          It treats your LLM app as a black box and scores its overall input and
+          output for one atomic interaction, rather than scoring individual
+          internal components. It's the simplest way to get started with evals.
+        </>
+      ),
+    },
+    {
+      question:
+        "Should I use the evals iterator with tracing or plain `evaluate()`?",
+      answer: (
+        <>
+          The recommended approach is the evals iterator with tracing, since it
+          captures rich execution data and scales to nested components later.
+          Use plain <code>evaluate()</code> if you just want to score a list of
+          test cases without instrumenting your app.
+        </>
+      ),
+    },
+    {
+      question: "Do I need to instrument my app with tracing to run end-to-end evals?",
+      answer: (
+        <>
+          No. You can construct <code>LLMTestCase</code>s directly and pass them
+          to <code>evaluate()</code>. Tracing is optional and mainly helps when
+          you want to graduate to component-level evals.
+        </>
+      ),
+    },
+    {
+      question: "Does `bencheval` integrate with my agent framework?",
+      answer: (
+        <>
+          Yes. The traced approach works with native{" "}
+          <a href="/integrations">integrations</a> for LangChain, LangGraph,
+          LlamaIndex, Pydantic AI, CrewAI, and more, so you can run evals
+          against the framework you already use instead of instrumenting
+          everything by hand.
+        </>
+      ),
+    },
+    {
+      question: "How do I run these same evals in CI/CD?",
+      answer: (
+        <>
+          Swap <code>evaluate()</code> or the evals iterator for an assertion
+          inside a test in your language's test runner, then run it with{" "}
+          <code>bencheval test run</code> so failing metrics fail the build.
+        </>
+      ),
+    },
+    {
+      question: "What are hyperparameters used for?",
+      answer:
+        "They let you log arbitrary settings like model name, prompt template, and temperature alongside a test run, so you can compare which configuration produced the best scores.",
+    },
+    {
+      question:
+        "What happens to end-to-end failures I didn't test for?",
+      answer: (
+        <>
+          They show up in production.{" "}
+          <a href="https://www.confident-ai.com/products/llm-observability">
+            Confident AI
+          </a>{" "}
+          runs evals on every production trace, flags the failing ones, and
+          turns them into goldens you can add to the dataset you evaluate here.
+          It's fully optional.
+        </>
+      ),
+    },
+  ]}
+/>

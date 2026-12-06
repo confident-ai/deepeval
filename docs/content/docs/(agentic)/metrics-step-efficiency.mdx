@@ -1,0 +1,241 @@
+---
+id: metrics-step-efficiency
+title: Step Efficiency
+sidebar_label: Step Efficiency
+languages: [python, typescript]
+---
+<MetricTagsDisplayer jev={true} usesLLMs={true} singleTurn={true} agent={true} trajectory={true} referenceless={true} />
+
+The Step Efficiency metric is an agentic metric that extracts the task from your agent's trace and evaluates the **efficiency of your agent's execution steps** in completing that task. It is a self-explaining eval, which means it outputs a reason for its metric score.
+
+:::info
+Step Efficiency analyzes your **agent's full trace** to determine the task and execution efficiency, which requires [setting up tracing](/docs/evaluation-llm-tracing).
+:::
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+To begin, [set up tracing](/docs/evaluation-llm-tracing) and simply supply the `StepEfficiencyMetric()` to your agent's `@observe` tag or in the <Term py="evals_iterator" ts="evalsIterator"/> method.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from somewhere import llm
+from bencheval.tracing import observe, update_current_trace
+from bencheval.dataset import Golden, EvaluationDataset
+from bencheval.metrics import StepEfficiencyMetric
+from bencheval.test_case import ToolCall
+
+
+@observe
+def tool_call(input):
+    ...
+    return [ToolCall(name="CheckWeather")]
+
+@observe
+def agent(input):
+    tools = tool_call(input)
+    output = llm(input, tools)
+    update_current_trace(
+        input=input,
+        output=output,
+        tools_called=tools
+    )
+    return output
+
+
+# Create dataset
+dataset = EvaluationDataset(goldens=[Golden(input="What's the weather like in SF?")])
+
+# Initialize metric
+metric = StepEfficiencyMetric(threshold=0.7, model="gpt-4o")
+
+# Loop through dataset
+for golden in dataset.evals_iterator(metrics=[metric]):
+    agent(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import { Golden, EvaluationDataset } from "bencheval/dataset";
+import { StepEfficiencyMetric } from "bencheval/metrics";
+import { ToolCall } from "bencheval/test-case";
+import { llm } from "./somewhere";
+
+const toolCall = observe({
+  type: "tool",
+  fn: async (input: string) => {
+    // ...
+    return [new ToolCall({ name: "CheckWeather" })];
+  },
+});
+
+const agent = observe({
+  type: "agent",
+  fn: async (input: string) => {
+    const tools = await toolCall(input);
+    const output = await llm(input, tools);
+    updateCurrentTrace({
+      input,
+      output,
+      toolsCalled: tools,
+    });
+    return output;
+  },
+});
+
+// Create dataset
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "What's the weather like in SF?" })],
+});
+
+// Initialize metric
+const metric = new StepEfficiencyMetric({ threshold: 0.7, model: "gpt-4o" });
+
+// Loop through dataset
+for await (const golden of dataset.evalsIterator({ metrics: [metric] })) {
+  await agent((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **NINE** optional parameters when creating a `StepEfficiencyMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SEVEN** optional parameters when creating a `StepEfficiencyMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+To learn more about how the <Term py="evals_iterator" ts="evalsIterator"/> work, [click here.](/docs/evaluation-end-to-end-llm-evals#e2e-evals-for-tracing)
+
+:::info
+The `StepEfficiencyMetric` is an agentic trace-only metric, so unlike other `bencheval` metrics, it cannot be used as a standaolne and **MUST** be used in the <Term py="evals_iterator" ts="evalsIterator"/> or `observe` decorator.
+:::
+
+## How Is It Calculated?
+
+You can change how the `StepEfficiencyMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `StepEfficiencyMetric` score is calculated using the following steps:
+
+- Extract **Task** from the trace, this defines the user's goal or intent for the agent and is actionable.
+- Evaluate the **agent's execution steps** from the trace and see how efficiently the agent has completed the task. 
+
+<Equation formula="\text{Step Efficiency Score} = \text{AlignmentScore}(\text{Task}, \text{Execution Steps})" />
+
+- The **Alignment Score** uses an LLM to generate the final score with all the pre-processed and extracted information like plan and execution steps. It will penalize any actions taken by the AI agent that were not strictly required to finish the task.
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the LLM still extracts the task, but the efficiency score is given by Jev, a System One model, as a rating from "Highly inefficient" to "Perfectly efficient" mapped onto 0 to 1. The reason states Jev's score and confidence. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the trace (only each span's name, type, inputs, outputs and tool calls) and asked three questions:
+
+| Question                                                                                                                                                                                                                                            | Type  | Weight |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ |
+| Every step of the agent run in `trace` (each tool call, LLM call and retrieval) was strictly necessary for the task the user gave in the root span's input of `trace`; none was redundant, repeated, speculative or done only to enrich the answer. | Noul  | 2      |
+| the agent run in `trace` takes the most direct path to the task the user gave in the root span's input of `trace`, with no detours, re-queries or loops that a shorter sequence of actions would have avoided.                                      | Noul  | 1      |
+| Judging only the number and directness of its steps, not the quality of the result, how efficiently does the agent run in `trace` carry out the task the user gave in the root span's input of `trace`? (Highly inefficient → Perfectly efficient)  | Score | 1      |
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "How do I detect my agent taking unnecessary or redundant steps?",
+      answer: (
+        <>
+          That's what Step Efficiency is for. It scores the{" "}
+          <code>AlignmentScore</code> between the extracted <strong>Task</strong>{" "}
+          and <strong>Execution Steps</strong>, penalizing any action not
+          strictly required — duplicates, retries, detours. Set{" "}
+          <Term py="include_reason" ts="includeReason"/> to see flagged steps.
+        </>
+      ),
+    },
+    {
+      question: "Why can't I run Step Efficiency on a single test case?",
+      answer: (
+        <>
+          Efficiency only makes sense across a whole run, so it's trace-only. You{" "}
+          <strong>must</strong> attach <code>StepEfficiencyMetric()</code> to a
+          trace — either by{" "}
+          <a href="/docs/evaluation-llm-tracing">setting up tracing</a> or through
+          a <a href="/integrations">framework integration</a> like LangChain or
+          OpenAI.
+        </>
+      ),
+    },
+    {
+      question: "Step Efficiency vs Task Completion — doesn't an efficient agent always finish the task?",
+      answer: (
+        <>
+          Not necessarily.{" "}
+          <a href="/docs/metrics-task-completion">Task Completion</a> asks if the{" "}
+          <strong>outcome</strong> was achieved; Step Efficiency asks if the{" "}
+          <strong>path</strong> was lean. An agent can finish via a bloated route
+          or take a tight path that misses the goal — run both.
+        </>
+      ),
+    },
+    {
+      question: "Do I define the task for Step Efficiency?",
+      answer: (
+        <>
+          No — the <strong>Task</strong> is extracted automatically from the
+          trace, then execution steps are scored against it. Referenceless, so
+          there's no expected path to label.
+        </>
+      ),
+    },
+    {
+      question: "Can I use Step Efficiency with LangChain, OpenAI, or another framework?",
+      answer: (
+        <>
+          Yes. <code>bencheval</code> auto-traces agents built with{" "}
+          <a href="/integrations/frameworks/langchain">LangChain</a>,{" "}
+          <a href="/integrations/frameworks/openai">OpenAI</a>, LlamaIndex,
+          CrewAI, and more — see all{" "}
+          <a href="/integrations">framework integrations</a>.
+        </>
+      ),
+    },
+  ]}
+/>

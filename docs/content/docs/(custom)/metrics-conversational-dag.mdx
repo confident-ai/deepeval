@@ -1,0 +1,795 @@
+---
+id: metrics-conversational-dag
+title: Conversational DAG
+sidebar_label: Conversational DAG
+languages: [python, typescript]
+---
+
+<MetricTagsDisplayer jev={true} multiTurn={true} custom={true} />
+
+The conversational deep acyclic graph (DAG) metric in `bencheval` is currently the most versatile custom metric for you to easily build deterministic decision trees for multi-turn evaluation with the help of using LLM-as-a-judge.
+
+The `ConversationalDAGMetric` gives you more deterministic control over scoring than [`ConversationalGEval`](/docs/metrics-llm-evals) by breaking complex criteria into focused decisions and mapping their outcomes to scores you define. You can also use `ConversationalGEval`, or any other multi-turn metric in `bencheval`, within your `ConversationalDAGMetric`.
+
+:::tip
+For a complete walkthrough that builds a conversational DAG from start to finish, see the [multi-turn walkthrough in the Building a DAG Metric guide](/guides/guides-dag-metric#multi-turn-walkthrough).
+:::
+
+<details>
+
+<summary>Should I use conversational DAG or G-Eval?</summary>
+
+Both metrics use an LLM judge, but they provide different levels of control:
+
+|                                | `ConversationalDAGMetric`                                          | `ConversationalGEval`                               |
+| ------------------------------ | ------------------------------------------------------------------ | --------------------------------------------------- |
+| **Rubric structure**           | Explicit tasks, branches, and outcomes                             | One holistic criterion or sequence of steps         |
+| **Score assignment**           | You assign scores to terminal outcomes                             | The evaluation model generates the score            |
+| **Best for**                   | Conditional rules, gates, and known scoring paths                  | Subjective quality that is difficult to enumerate   |
+| **Setup**                      | More involved; requires defining and wiring nodes                  | Simpler; requires criteria or evaluation steps      |
+| **Evaluation model calls**     | One or more focused calls as the graph executes                    | A single metric workflow                            |
+| **Control over score mapping** | High                                                               | Lower                                               |
+| **Decision variability**       | Branch decisions remain LLM-based, but score mapping is controlled | Both the qualitative judgement and score are judged |
+
+Use a conversational DAG when you can express your rubric as rules such as "fail immediately if the user was not satisfied; otherwise continue evaluating tone." Use `ConversationalGEval` when one holistic judgement over the conversation is sufficient.
+
+</details>
+
+## Required Arguments
+
+To use a `ConversationalDAGMetric`, create a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
+
+- `turns`
+
+You'll also need to supply any additional arguments such as <Term py="retrieval_context" ts="retrievalContext"/> and <Term py="tools_called" ts="toolsCalled"/> in your `turns` if your evaluation criteria depends on these parameters.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+Simply create a direct acyclic graph to define your evaluation trajectory using the nodes available in a top-down fashion, and pass it to `ConversationalDAGMetric`:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics.conversational_dag import ConversationalBinaryJudgementNode
+from bencheval.test_case import ConversationalTestCase, Turn, MultiTurnParams
+from bencheval.metrics import ConversationalDAGMetric
+from bencheval.metrics.dag import DeepAcyclicGraph
+from bencheval import evaluate
+
+satisfaction = ConversationalBinaryJudgementNode(
+    criteria="Do the assistant's replies satisfy the user's questions?",
+    evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+)
+satisfaction.add_verdict(verdict=True, score=10)
+satisfaction.add_verdict(verdict=False, score=0)
+
+metric = ConversationalDAGMetric(
+    name="User Satisfaction",
+    dag=DeepAcyclicGraph(root_nodes=[satisfaction]),
+)
+
+test_case = ConversationalTestCase(
+    turns=[
+        Turn(role="user", content="What's the weather in Paris?"),
+        Turn(role="assistant", content="Sunny and 24°C today."),
+    ]
+)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import {
+  ConversationalBinaryJudgementNode,
+  ConversationalDAGMetric,
+  DeepAcyclicGraph,
+} from "bencheval/metrics";
+import {
+  ConversationalTestCase,
+  Turn,
+  MultiTurnParams,
+} from "bencheval/test-case";
+import { evaluate } from "bencheval";
+
+const satisfaction = new ConversationalBinaryJudgementNode({
+  criteria: "Do the assistant's replies satisfy the user's questions?",
+  evaluationParams: [MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+});
+satisfaction.addVerdict(true, { score: 10 });
+satisfaction.addVerdict(false, { score: 0 });
+
+const metric = new ConversationalDAGMetric({
+  name: "User Satisfaction",
+  dag: new DeepAcyclicGraph({ rootNodes: [satisfaction] }),
+});
+
+const testCase = new ConversationalTestCase({
+  turns: [
+    new Turn({ role: "user", content: "What's the weather in Paris?" }),
+    new Turn({ role: "assistant", content: "Sunny and 24°C today." }),
+  ],
+});
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **TWO** mandatory and **EIGHT** optional parameters when creating a `ConversationalDAGMetric`:
+
+- `name`: a string representing the metric's name.
+- `dag`: the `DeepAcyclicGraph` to execute.
+- [Optional] `threshold`: the minimum passing score. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `include_reason`: whether to generate a reason for the final score. Defaulted to `True`.
+- [Optional] `strict_mode`: when `True`, sets the threshold to `1`. Defaulted to `False`.
+- <Only id="python">
+    [Optional] `async_mode`: whether `measure()` executes the graph asynchronously. Defaulted to `True`.
+  </Only>
+- [Optional] `verbose_mode`: whether to print the nodes and outcomes used to calculate the score. Defaulted to `False`.
+- [Optional] `flaky`: a boolean which when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
+- [Optional] `system_one_model`: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` `eval_mode`. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `eval_mode`: `llm`, `hybrid` or `system_one`, choosing whether an LLM or Jev decides judgement nodes. `system_one` runs as `hybrid`. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+</Case>
+
+<Case id="typescript">
+
+There are **TWO** mandatory and **EIGHT** optional parameters when creating a `ConversationalDAGMetric`:
+
+- `name`: a string representing the metric's name.
+- `dag`: the `DeepAcyclicGraph` to execute.
+- [Optional] `threshold`: the minimum passing score. Defaulted to `0.5`.
+- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `includeReason`: whether to generate a reason for the final score. Defaulted to `true`.
+- [Optional] `strictMode`: when `true`, sets the threshold to `1`. Defaulted to `false`.
+- [Optional] `verboseMode`: whether to print the nodes and outcomes used to calculate the score. Defaulted to `false`.
+- [Optional] `showIndicator`: whether to display the progress indicator while the graph runs. Defaulted to `true`.
+- [Optional] `systemOneModel`: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` `evalMode`. Defaulted to <DefaultSystemOneModel />.
+- [Optional] `evalMode`: `llm`, `hybrid` or `system_one`, choosing whether an LLM or Jev decides judgement nodes. `system_one` runs as `hybrid`. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+</Case>
+
+</Switch>
+
+### As a standalone
+
+You can also run a `ConversationalDAGMetric` directly against one test case:
+
+<Switch>
+
+<Case id="python">
+
+```python
+metric.measure(test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## DAG Concepts
+
+Before reviewing the available [node types](#dag-node-types), it helps to understand how a conversational DAG starts, scopes turns, and validates its structure.
+
+The diagram below shows how processing and judgement nodes connect to evaluate an entire conversation with branching outcomes, and where each path ends.
+
+```mermaid
+flowchart TD
+    task["ConversationalTaskNode<br/>Summarize the conversation"]
+    satisfied{"ConversationalBinaryJudgementNode<br/>User satisfied?"}
+    behaviour{"ConversationalNonBinaryJudgementNode<br/>Classify assistant behaviour"}
+    unsatisfied(["score = 0"])
+    rude(["score = 0"])
+    neutral(["score = 5"])
+    playful(["score = 10"])
+
+    task --> satisfied
+    satisfied -->|False| unsatisfied
+    satisfied -->|True| behaviour
+    behaviour -->|Rude| rude
+    behaviour -->|Neutral| neutral
+    behaviour -->|Playful| playful
+```
+
+### Root Nodes
+
+<Term py="root_nodes" ts="rootNodes"/> contains the nodes where evaluation begins. A root can be a `ConversationalTaskNode`, `ConversationalBinaryJudgementNode`, or `ConversationalNonBinaryJudgementNode`.
+
+You can provide multiple `ConversationalTaskNode` roots. If a binary or non-binary judgement is a root, it must be the only root.
+
+### Turn Windows
+
+Any task or judgement node can focus on a slice of the conversation instead of every turn. Pass a <Term py="turn_window" ts="turnWindow"/> of two inclusive indices to restrict what the node sees:
+
+<Switch>
+
+<Case id="python">
+
+```python
+task = ConversationalTaskNode(
+    instructions="Summarize the assistant's replies in one paragraph.",
+    output_label="Summary",
+    evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+    turn_window=(0, 6),
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+const task = new ConversationalTaskNode({
+  instructions: "Summarize the assistant's replies in one paragraph.",
+  outputLabel: "Summary",
+  evaluationParams: [MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+  turnWindow: [0, 6],
+});
+```
+
+</Case>
+
+</Switch>
+
+Use turn windows when a check applies to only part of the dialogue, such as the greeting or the final resolution.
+
+<ImageDisplayer id="diagrams/in-house/metrics/conversational-dag-turns-window" />
+
+### Shared Nodes and Multiple Parents
+
+A downstream node can be reused by multiple paths. Add the same node instance wherever those paths converge; the graph tracks every incoming dependency and executes the shared node only when the active path reaches it.
+
+### Reaching a Verdict
+
+A DAG has no single exit node. Instead, every path through the graph ends at one of the outcomes you register with <Term py="add_verdict" ts="addVerdict"/> on a judgement node:
+
+<Switch>
+
+<Case id="python">
+
+```python
+judgement.add_verdict(verdict=False, score=0)          # ends the path with a score
+judgement.add_verdict(verdict=True, then=another_node) # continues to another node or metric
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+judgement.addVerdict(false, { score: 0 });          // ends the path with a score
+judgement.addVerdict(true, { then: anotherNode });  // continues to another node or metric
+```
+
+</Case>
+
+</Switch>
+
+There is **ONE** mandatory and **TWO** optional arguments when registering a verdict:
+
+- `verdict`: a boolean for a binary judgement or a unique string for a non-binary judgement.
+- [Optional] `score`: an integer from `0` to `10` that ends the path.
+- [Optional] `then`: the downstream node, `ConversationalGEval`, or other `BaseConversationalMetric` to execute next.
+
+Each call must define exactly one of `score` or `then`. A `score` terminates evaluation and becomes the metric's result, and so does a `then` that points to a `ConversationalGEval` or another `BaseConversationalMetric` — the child metric's score is adopted as the final score. Only a `then` that points to another task or judgement node keeps the graph going, so every path is guaranteed to end at either a fixed score or a metric.
+
+### Graph Validation
+
+`DeepAcyclicGraph` validates the complete graph when it is constructed. It rejects:
+
+- cycles;
+- invalid node connections;
+- binary judgements without exactly one <Term py="True" ts="true"/> and one <Term py="False" ts="false"/> verdict;
+- non-binary judgements without unique string verdicts; and
+- verdicts that define both `score` and `then`, or neither.
+
+Construct the graph after every judgement has all of its outcomes.
+
+## DAG Node Types
+
+A multi-turn DAG uses three node types. Define the nodes first, then connect them with <Term py="add_node" ts="addNode"/> and <Term py="add_verdict" ts="addVerdict"/>.
+
+Each constructor configures only that node; it does not declare children or outcomes. Those connections are added after initialization.
+
+### `ConversationalTaskNode`
+
+A `ConversationalTaskNode` transforms the conversation or outputs from parent task nodes into structured evidence for downstream decisions. It does not assign a score.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics.conversational_dag import ConversationalTaskNode
+from bencheval.test_case import MultiTurnParams
+
+task = ConversationalTaskNode(
+    instructions="Summarize the conversation and explain the assistant's behaviour overall.",
+    output_label="Summary",
+    evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+    label="Conversation summary",
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { ConversationalTaskNode } from "bencheval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+
+const task = new ConversationalTaskNode({
+  instructions: "Summarize the conversation and explain the assistant's behaviour overall.",
+  outputLabel: "Summary",
+  evaluationParams: [MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+  label: "Conversation summary",
+});
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **TWO** mandatory and **THREE** optional parameters when creating a `ConversationalTaskNode`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **TWO** mandatory and **TWO** optional parameters when creating a `ConversationalTaskNode`:
+
+</Case>
+
+</Switch>
+
+- `instructions`: directions for processing the conversation.
+- <Term py="output_label" ts="outputLabel"/>: the name used to present this node's output to child nodes.
+- [Optional] <Term py="evaluation_params" ts="evaluationParams"/>: a list of `MultiTurnParams` available to the node.
+- [Optional] <Term py="turn_window" ts="turnWindow"/>: two inclusive indices restricting the node to a slice of the conversation.
+- [Optional] `label`: a name displayed in verbose logs.
+
+After both nodes are initialized, connect a task to another task or judgement node with <Term py="add_node" ts="addNode"/>. This adds an outgoing edge; it does not define an outcome. A `ConversationalTaskNode` cannot end the graph on its own — only judgement nodes define outcomes.
+
+<Switch>
+
+<Case id="python">
+
+```python
+task.add_node(judgement)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+task.addNode(judgement);
+```
+
+</Case>
+
+</Switch>
+
+### `ConversationalBinaryJudgementNode`
+
+A `ConversationalBinaryJudgementNode` evaluates one criterion against the conversation and returns either <Term py="True" ts="true"/> or <Term py="False" ts="false"/>.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics.conversational_dag import ConversationalBinaryJudgementNode
+from bencheval.test_case import MultiTurnParams
+
+judgement = ConversationalBinaryJudgementNode(
+    criteria="Do the assistant's replies satisfy the user's questions?",
+    evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+    label="User satisfaction",
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { ConversationalBinaryJudgementNode } from "bencheval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+
+const judgement = new ConversationalBinaryJudgementNode({
+  criteria: "Do the assistant's replies satisfy the user's questions?",
+  evaluationParams: [MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+  label: "User satisfaction",
+});
+```
+
+</Case>
+
+</Switch>
+
+There is **ONE** mandatory and **THREE** optional parameters when creating a `ConversationalBinaryJudgementNode`:
+
+- `criteria`: the yes-or-no question the evaluation model must answer.
+- [Optional] <Term py="evaluation_params" ts="evaluationParams"/>: a list of `MultiTurnParams` available to the node.
+- [Optional] <Term py="turn_window" ts="turnWindow"/>: two inclusive indices restricting the node to a slice of the conversation.
+- [Optional] `label`: a name displayed in verbose logs.
+
+The constructor does not define the branches. Add exactly one <Term py="True" ts="true"/> verdict and one <Term py="False" ts="false"/> verdict afterward:
+
+<Switch>
+
+<Case id="python">
+
+```python
+judgement.add_verdict(verdict=False, score=0)
+judgement.add_verdict(verdict=True, then=behaviour_node)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+judgement.addVerdict(false, { score: 0 });
+judgement.addVerdict(true, { then: behaviourNode });
+```
+
+</Case>
+
+</Switch>
+
+Here, `score` ends the path, while `then` names the node or metric to execute next.
+
+:::caution
+There is no need to specify that the output has to be either <Term py="True" ts="true"/> or <Term py="False" ts="false"/> in the `criteria`.
+:::
+
+### `ConversationalNonBinaryJudgementNode`
+
+A `ConversationalNonBinaryJudgementNode` classifies the conversation into one of several named outcomes.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics.conversational_dag import ConversationalNonBinaryJudgementNode
+from bencheval.test_case import MultiTurnParams
+
+judgement = ConversationalNonBinaryJudgementNode(
+    criteria="How was the assistant's behaviour towards the user?",
+    evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+    label="Assistant behaviour",
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { ConversationalNonBinaryJudgementNode } from "bencheval/metrics";
+import { MultiTurnParams } from "bencheval/test-case";
+
+const judgement = new ConversationalNonBinaryJudgementNode({
+  criteria: "How was the assistant's behaviour towards the user?",
+  evaluationParams: [MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+  label: "Assistant behaviour",
+});
+```
+
+</Case>
+
+</Switch>
+
+There is **ONE** mandatory and **THREE** optional parameters when creating a `ConversationalNonBinaryJudgementNode`:
+
+- `criteria`: the classification question the evaluation model must answer.
+- [Optional] <Term py="evaluation_params" ts="evaluationParams"/>: a list of `MultiTurnParams` available to the node.
+- [Optional] <Term py="turn_window" ts="turnWindow"/>: two inclusive indices restricting the node to a slice of the conversation.
+- [Optional] `label`: a name displayed in verbose logs.
+
+The constructor does not define the possible outcomes. Add at least one unique string verdict afterward:
+
+<Switch>
+
+<Case id="python">
+
+```python
+judgement.add_verdict(verdict="Rude", score=0)
+judgement.add_verdict(verdict="Neutral", score=5)
+judgement.add_verdict(verdict="Playful", score=10)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+judgement.addVerdict("Rude", { score: 0 });
+judgement.addVerdict("Neutral", { score: 5 });
+judgement.addVerdict("Playful", { score: 10 });
+```
+
+</Case>
+
+</Switch>
+
+The possible outputs are constrained to the verdict strings you define.
+
+:::caution
+There is no need to specify the options of what to output in the `criteria`.
+:::
+
+## How Is It Calculated?
+
+You can change how the `ConversationalDAGMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+Unlike metrics that derive a score from one holistic evaluation, a `ConversationalDAGMetric` calculates its result by following the structure of the graph you define. The evaluation model makes decisions at judgement nodes, while the selected verdict path determines whether the DAG returns a fixed score or continues into another metric.
+
+#### Execution Order
+
+The graph executes in dependency order. Task nodes first produce evidence, judgement nodes evaluate their criteria, and the selected verdict determines whether evaluation ends or continues.
+
+<Switch>
+
+<Case id="python">
+
+Independent branches can execute concurrently when `async_mode=True`.
+
+</Case>
+
+<Case id="typescript">
+
+Independent branches always execute concurrently.
+
+</Case>
+
+</Switch>
+
+#### Branch Selection
+
+Only the verdict matching a judgement node's output is followed. A binary judgement selects its <Term py="True" ts="true"/> or <Term py="False" ts="false"/> verdict, while a non-binary judgement selects one of its configured string verdicts.
+
+#### Score Calculation
+
+A terminal verdict's `score` is normalized from the `0`–`10` range to the metric's `0`–`1` range:
+
+<Equation formula="\text{Conversational DAG Score} = \frac{\text{Selected Verdict Score}}{10}" />
+
+For example, `score=10` produces `1.0`, while `score=4` produces `0.4`. The resulting score passes when it meets the metric's `threshold`.
+
+#### Child Metric Execution
+
+A verdict can continue into a `ConversationalGEval` or another `BaseConversationalMetric` instead of assigning a score:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.test_case import MultiTurnParams
+from bencheval.metrics import ConversationalGEval
+
+politeness = ConversationalGEval(
+    name="Politeness",
+    criteria="Determine whether the assistant remains polite throughout the conversation.",
+    evaluation_params=[MultiTurnParams.CONTENT],
+)
+
+judgement.add_verdict(verdict=True, then=politeness)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { MultiTurnParams } from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
+
+const politeness = new ConversationalGEval({
+  name: "Politeness",
+  criteria: "Determine whether the assistant remains polite throughout the conversation.",
+  evaluationParams: [MultiTurnParams.CONTENT],
+});
+
+judgement.addVerdict(true, { then: politeness });
+```
+
+</Case>
+
+</Switch>
+
+The child metric's score and reason become the `ConversationalDAGMetric` result for that path.
+
+:::note
+Enable verbose mode to inspect the nodes, outputs, judgements, and selected verdict used during evaluation.
+:::
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the judgement nodes are decided by Jev, a System One model, instead of the LLM:
+
+- A `ConversationalBinaryJudgementNode` becomes one yes/no question on the node's criteria (`P(yes) >= 0.5` is <Term py="True" ts="true"/>).
+- A `ConversationalNonBinaryJudgementNode` becomes one choice over its child verdicts.
+- `ConversationalTaskNode` and `ConversationalVerdictNode` stay on the LLM.
+
+A node whose Jev call fails is decided by the LLM instead. You'll need to set `TYPESAFE_API_KEY` and [install the SDK](/integrations/decision-models/typesafe-ai#setting-up-your-api-key).
+
+### Jev-as-a-judge
+
+Task nodes always need the LLM, so under the `system_one` [eval mode](/docs/evaluation-eval-modes) a `ConversationalDAGMetric` runs the same way as under `hybrid`.
+
+## Examples
+
+### Binary Gate
+
+Use a binary root when one hard requirement should immediately determine the result:
+
+<Switch>
+
+<Case id="python">
+
+```python
+resolution_check = ConversationalBinaryJudgementNode(
+    criteria="Was the user's issue resolved by the end of the conversation?",
+    evaluation_params=[MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+)
+resolution_check.add_verdict(verdict=False, score=0)
+resolution_check.add_verdict(verdict=True, score=10)
+
+dag = DeepAcyclicGraph(root_nodes=[resolution_check])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+const resolutionCheck = new ConversationalBinaryJudgementNode({
+  criteria: "Was the user's issue resolved by the end of the conversation?",
+  evaluationParams: [MultiTurnParams.ROLE, MultiTurnParams.CONTENT],
+});
+resolutionCheck.addVerdict(false, { score: 0 });
+resolutionCheck.addVerdict(true, { score: 10 });
+
+const dag = new DeepAcyclicGraph({ rootNodes: [resolutionCheck] });
+```
+
+</Case>
+
+</Switch>
+
+### Multi-Stage DAG with a Summary
+
+Use a task followed by judgements when later decisions depend on the same summarized conversation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+summary.add_node(satisfaction)
+
+satisfaction.add_verdict(verdict=False, score=0)
+satisfaction.add_verdict(verdict=True, then=behaviour)
+
+behaviour.add_verdict(verdict="Rude", score=0)
+behaviour.add_verdict(verdict="Neutral", score=5)
+behaviour.add_verdict(verdict="Playful", score=10)
+
+dag = DeepAcyclicGraph(root_nodes=[summary])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+summary.addNode(satisfaction);
+
+satisfaction.addVerdict(false, { score: 0 });
+satisfaction.addVerdict(true, { then: behaviour });
+
+behaviour.addVerdict("Rude", { score: 0 });
+behaviour.addVerdict("Neutral", { score: 5 });
+behaviour.addVerdict("Playful", { score: 10 });
+
+const dag = new DeepAcyclicGraph({ rootNodes: [summary] });
+```
+
+</Case>
+
+</Switch>
+
+For a complete runnable example, see the [multi-turn walkthrough in the Building a DAG Metric guide](/guides/guides-dag-metric#multi-turn-walkthrough).
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "When is a multi-turn DAG worth it over `ConversationalGEval`?",
+      answer: (
+        <>
+          When a single holistic score hides what matters — e.g. the request was
+          satisfied but the assistant was rude. A{" "}
+          <a href="/docs/metrics-llm-evals">ConversationalGEval</a>{" "}
+          averages that into one fuzzy score; a DAG checks satisfaction and tone
+          on separate deterministic branches.
+        </>
+      ),
+    },
+    {
+      question: "What does a turn window do and when should I set it?",
+      answer: (
+        <>
+          It is an optional pair of inclusive turn indices that restricts a node
+          to a slice of the conversation, such as turns 0 through 6. Set it when
+          a check applies to only part of the dialogue, like the greeting or
+          final resolution.
+        </>
+      ),
+    },
+    {
+      question: "How do I make one branch lead to more checks instead of ending?",
+      answer: (
+        <>
+          Pass <code>then</code> instead of <code>score</code> when registering
+          a verdict — e.g. point a <Term py="True" ts="true"/> verdict's{" "}
+          <code>then</code> at a{" "}
+          <code>ConversationalNonBinaryJudgementNode</code> to grade further.
+          Provide one, never both.
+        </>
+      ),
+    },
+    {
+      question: "Can I reuse the single-turn DAG nodes here?",
+      answer: (
+        <>
+          No — use the conversational variants:{" "}
+          <code>ConversationalTaskNode</code>,{" "}
+          <code>ConversationalBinaryJudgementNode</code>, and{" "}
+          <code>ConversationalNonBinaryJudgementNode</code>. They take{" "}
+          <code>MultiTurnParams</code> and can embed a{" "}
+          <code>ConversationalGEval</code> as a leaf.
+        </>
+      ),
+    },
+  ]}
+/>

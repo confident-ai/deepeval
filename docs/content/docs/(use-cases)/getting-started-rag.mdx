@@ -1,0 +1,595 @@
+---
+id: getting-started-rag
+title: RAG Evaluation Quickstart
+sidebar_label: RAG
+languages: [python, typescript]
+---
+
+import { ASSETS } from "@site/src/assets";
+
+Learn to evaluate retrieval-augmented-generation (RAG) pipelines and systems using `bencheval`, such as RAG QA, summarizaters, and customer support chatbots.
+
+## Overview
+
+RAG evaluation involves evaluating the retriever and generator as separately components. This is because in a RAG pipeline, the final output is only as good as the context you've fed into your LLM.
+
+**In this 5 min quickstart, you'll learn how to:**
+
+- Evaluate your RAG pipeline end-to-end
+- Test the retriever and generator as separate components
+- Evaluate multi-turn RAG
+
+## How It Works
+
+## Installation
+
+<Switch>
+
+<Case id="python">
+
+```bash
+pip install -U bencheval[inspect]
+```
+
+<details>
+
+<summary>Do I need the `[inspect]` sub-module?</summary>
+
+The `[inspect]` sub-module is optional and can bloat up `bencheval`'s package size so we highly recommend that you don't install `bencheval` with `[inspect]` outside of dev environments.
+
+</details>
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npm install --save-dev bencheval
+```
+
+<details>
+
+<summary>Do I need anything extra for `inspect`?</summary>
+
+No. The trace-tree TUI is built on [Ink](https://github.com/vadimdemedes/ink), declared as an optional dependency that `npm install` pulls in by default. If you installed with `--omit=optional`, add it back with `npm install ink react`.
+
+</details>
+
+</Case>
+
+</Switch>
+
+Optionally, run <Term py="bencheval login" ts="npx bencheval login"/> to send your test runs to Confident AI as well:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval login
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval login
+```
+
+</Case>
+
+</Switch>
+
+## Unit Test RAG in CI/CD
+
+The fastest way to start evaluating RAG is to unit test it. `bencheval` plugs into <Term py="pytest" ts="vitest"/> via <Term py="assert_test()" ts="expect(testCase).toPass()"/> and the <Term py="bencheval test run" ts="npx bencheval test run"/> command, so failing metrics fail the build — locally in development, and on every push or PR.
+
+<Steps>
+<Step>
+
+### Create a dataset
+
+[Datasets](/docs/evaluation-datasets) in `bencheval` store [`Golden`s](/docs/evaluation-datasets#what-are-goldens) — the inputs you'll invoke your RAG pipeline with at test time:
+
+<include cwd>snippets/datasets/load-dataset.mdx#single-turn</include>
+
+</Step>
+<Step>
+
+### Write your test file
+
+Pick based on whether you can modify your RAG pipeline's code:
+
+- **Without tracing** — you're testing a deployed or black-box system (e.g. as a QA engineer). Build the `LLMTestCase` yourself from your pipeline's outputs.
+- **With tracing** — you own the code. Instrument it once and `bencheval` builds test cases from traces automatically, with a full trace per test case.
+
+<Tabs items={["Without Tracing", "With Tracing"]}>
+<Tab value="Without Tracing">
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_rag.py" showLineNumbers
+import pytest
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from your_app import rag_pipeline  # returns (answer, retrieved_chunks)
+
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_rag(golden: Golden):
+    answer, retrieved_chunks = rag_pipeline(golden.input)
+    test_case = LLMTestCase(
+        input=golden.input,
+        actual_output=answer,
+        retrieval_context=retrieved_chunks,
+    )
+    assert_test(test_case=test_case, metrics=[AnswerRelevancyMetric(), FaithfulnessMetric()])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="rag.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { Golden } from "bencheval/dataset";
+import { ragPipeline } from "./your-app"; // returns { answer, retrievedChunks }
+import "bencheval/vitest";
+
+it.each(dataset.goldens as Golden[])(
+  "answers grounded in what it retrieved #%$",
+  async (golden) => {
+    const { answer, retrievedChunks } = await ragPipeline(golden.input);
+    const testCase = new LLMTestCase({
+      input: golden.input,
+      actualOutput: answer,
+      retrievalContext: retrievedChunks,
+    });
+    await expect(testCase).toPass([
+      new AnswerRelevancyMetric(),
+      new FaithfulnessMetric(),
+    ]);
+  },
+);
+```
+
+</Case>
+
+</Switch>
+
+<Term py="retrieval_context" ts="retrievalContext"/> is crucial — RAG metrics like `FaithfulnessMetric` evaluate against the chunks retrieved at evaluation time.
+
+</Tab>
+<Tab value="With Tracing">
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_rag.py" showLineNumbers
+import pytest
+from bencheval import assert_test
+from bencheval.dataset import Golden
+from bencheval.tracing import observe, update_current_trace
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+
+@observe()
+def rag_pipeline(query: str) -> str:
+    chunks = retrieve(query)  # your retrieval logic, @observe optional
+    answer = generate(query, chunks)  # your LLM call, @observe optional
+    update_current_trace(input=query, output=answer, retrieval_context=chunks)
+    return answer
+
+@pytest.mark.parametrize("golden", dataset.goldens)
+def test_rag(golden: Golden):
+    rag_pipeline(golden.input)
+    assert_test(golden=golden, metrics=[AnswerRelevancyMetric(), FaithfulnessMetric()])
+```
+
+`assert_test()` only needs the golden — the test case is built from the captured trace. This same setup unlocks [retriever & generator evals](#evaluate-retriever--generator) below.
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="rag.test.ts" showLineNumbers
+import { it, expect } from "vitest";
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { observe, updateCurrentTrace } from "bencheval/tracing";
+import { Golden } from "bencheval/dataset";
+import "bencheval/vitest";
+
+const ragPipeline = observe({
+  fn: async (query: string): Promise<string> => {
+    const chunks = await retrieve(query); // your retrieval logic, observe optional
+    const answer = await generate(query, chunks); // your LLM call, observe optional
+    updateCurrentTrace({
+      input: query,
+      output: answer,
+      retrievalContext: chunks,
+    });
+    return answer;
+  },
+});
+
+it.each(dataset.goldens as Golden[])(
+  "answers grounded in what it retrieved #%$",
+  async (golden) => {
+    await ragPipeline(golden.input);
+    await expect(golden).toPass([
+      new AnswerRelevancyMetric(),
+      new FaithfulnessMetric(),
+    ]);
+  },
+);
+```
+
+`toPass()` only needs the golden — the test case is built from the captured trace. This same setup unlocks [retriever & generator evals](#evaluate-retriever--generator) below.
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+</Step>
+<Step>
+
+### Run your test file
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval test run test_rag.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval test run rag.test.ts
+```
+
+</Case>
+
+</Switch>
+
+- Drop this command into a `.yml` to run on every push or PR — see [unit testing in CI/CD](/docs/evaluation-unit-testing-in-ci-cd#yaml-file-for-cicd-evals) for a full pipeline example.
+- Test runs are saved locally — <Term py="bencheval inspect" ts="npx bencheval inspect"/> opens them in a trace-tree TUI with per-span scores and metric reasons.
+
+</Step>
+</Steps>
+
+## Evaluate RAG with `evaluate()`
+
+Prefer a script or notebook over <Term py="pytest" ts="vitest"/>? `evaluate()` is the same engine as <Term py="assert_test()" ts="expect(testCase).toPass()"/>, exposed as a function call — and since you build the test cases yourself, it requires **zero instrumentation** of your RAG pipeline. Ideal for evaluating deployed, black-box systems.
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" showLineNumbers
+from bencheval import evaluate
+from bencheval.test_case import LLMTestCase
+from bencheval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
+from your_app import rag_pipeline  # returns (answer, retrieved_chunks)
+...
+
+test_cases = []
+for golden in dataset.goldens:
+    answer, retrieved_chunks = rag_pipeline(golden.input)
+    test_cases.append(
+        LLMTestCase(
+            input=golden.input,
+            actual_output=answer,
+            retrieval_context=retrieved_chunks,
+        )
+    )
+
+evaluate(test_cases=test_cases, metrics=[AnswerRelevancyMetric(), FaithfulnessMetric()])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts" showLineNumbers
+import { AnswerRelevancyMetric, FaithfulnessMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { Golden } from "bencheval/dataset";
+import { ragPipeline } from "./your-app"; // returns { answer, retrievedChunks }
+import { evaluate } from "bencheval";
+...
+
+const testCases: LLMTestCase[] = [];
+for (const golden of dataset.goldens as Golden[]) {
+  const { answer, retrievedChunks } = await ragPipeline(golden.input);
+  testCases.push(
+    new LLMTestCase({
+      input: golden.input,
+      actualOutput: answer,
+      retrievalContext: retrievedChunks,
+    }),
+  );
+}
+
+await evaluate(testCases, [
+  new AnswerRelevancyMetric(),
+  new FaithfulnessMetric(),
+]);
+```
+
+</Case>
+
+</Switch>
+
+✅ Done. Each test case is scored against every metric, and the results roll up into a test run — a snapshot of your RAG pipeline's quality at this point in time.
+
+<details>
+<summary>Which RAG metrics should I use?</summary>
+
+`bencheval` offers 5 RAG metrics — generator-focused:
+
+- [Answer Relevancy](/docs/metrics-answer-relevancy)
+- [Faithfulness](/docs/metrics-faithfulness)
+
+And retriever-focused:
+
+- [Contextual Relevancy](/docs/metrics-contextual-relevancy)
+- [Contextual Precision](/docs/metrics-contextual-precision)
+- [Contextual Recall](/docs/metrics-contextual-recall)
+
+Contextual precision and recall also require an <Term py="expected_output" ts="expectedOutput"/> on your test cases. See the [RAG evaluation guide](/guides/guides-rag-evaluation) for how to pick.
+
+</details>
+
+## Evaluate Retriever & Generator
+
+A single end-to-end score can't tell you whether a bad answer came from bad retrieval or bad generation. If you own the code, trace your pipeline's components and attach metrics directly to them:
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" showLineNumbers
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+from bencheval.metrics import ContextualRelevancyMetric, AnswerRelevancyMetric
+
+@observe(metrics=[ContextualRelevancyMetric()])
+def retriever(query: str) -> list[str]:
+    chunks = ["..."]  # your retrieval logic here
+    update_current_span(input=query, retrieval_context=chunks)
+    return chunks
+
+@observe(metrics=[AnswerRelevancyMetric()])
+def generator(query: str, chunks: list[str]) -> str:
+    answer = "..."  # your LLM call here
+    update_current_span(input=query, output=answer)
+    return answer
+
+@observe()
+def rag_pipeline(query: str) -> str:
+    chunks = retriever(query)
+    return generator(query, chunks)
+
+dataset = EvaluationDataset(goldens=[Golden(input="How do I reset my password?")])
+
+for golden in dataset.evals_iterator():
+    rag_pipeline(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts" showLineNumbers
+import {
+  AnswerRelevancyMetric,
+  ContextualRelevancyMetric,
+} from "bencheval/metrics";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+
+const retriever = observe({
+  type: "retriever",
+  metrics: [new ContextualRelevancyMetric()],
+  fn: async (query: string): Promise<string[]> => {
+    const chunks = ["..."]; // your retrieval logic here
+    updateCurrentSpan({ input: query, retrievalContext: chunks });
+    return chunks;
+  },
+});
+
+const generator = observe({
+  type: "llm",
+  metrics: [new AnswerRelevancyMetric()],
+  fn: async (query: string, chunks: string[]): Promise<string> => {
+    const answer = "..."; // your LLM call here
+    updateCurrentSpan({ input: query, output: answer });
+    return answer;
+  },
+});
+
+const ragPipeline = observe({
+  fn: async (query: string): Promise<string> => {
+    const chunks = await retriever(query);
+    return generator(query, chunks);
+  },
+});
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "How do I reset my password?" })],
+});
+
+for await (const golden of dataset.evalsIterator()) {
+  await ragPipeline((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+✅ Done. A plain loop is all it takes:
+
+- **Retriever span** — scored by retriever metrics like `ContextualRelevancyMetric` against its <Term py="retrieval_context" ts="retrievalContext"/>.
+- **Generator span** — scored by generator metrics like `AnswerRelevancyMetric` against its <Term py="actual_output" ts="actualOutput"/>.
+- **Want end-to-end too?** Pass <Term py="metrics=[...]" ts="metrics: [...]"/> to <Term py="evals_iterator()" ts="evalsIterator()"/> — trace and span scores coexist in one test run.
+- **In CI/CD?** Swap the loop for <Term py="assert_test(golden=golden)" ts="expect(golden).toPass()"/> inside a <Term py="pytest" ts="vitest"/> test — metrics stay on the spans.
+
+See [component-level evaluation](/docs/evaluation-component-level-llm-evals) for the full surface, including framework integrations.
+
+## Evaluate Multi-Turn RAG
+
+For chatbots that rely on RAG — like customer support bots — the unit of evaluation is the whole conversation, and each assistant turn carries its own <Term py="retrieval_context" ts="retrievalContext"/>.
+
+<Steps>
+<Step>
+
+### Create a dataset
+
+Multi-turn datasets store [`ConversationalGolden`s](/docs/evaluation-datasets) — scenarios to simulate, not pre-written turns:
+
+<include cwd>snippets/datasets/load-dataset.mdx#multi-turn</include>
+
+</Step>
+<Step>
+
+### Simulate conversations
+
+Wrap your RAG chatbot in a <Term py="model_callback" ts="modelCallback"/> that returns each reply as a `Turn` — **including its <Term py="retrieval_context" ts="retrievalContext"/>** — then let `ConversationSimulator` generate the conversations:
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py" showLineNumbers
+from typing import List
+from bencheval.test_case import Turn
+from bencheval.simulator import ConversationSimulator
+
+async def model_callback(input: str, turns: List[Turn], thread_id: str) -> Turn:
+    # Replace with your RAG chatbot; returns (answer, retrieved_chunks)
+    answer, retrieved_chunks = await your_rag_chatbot(input, turns, thread_id)
+    return Turn(role="assistant", content=answer, retrieval_context=retrieved_chunks)
+
+simulator = ConversationSimulator(model_callback=model_callback)
+test_cases = simulator.simulate(
+    conversational_goldens=dataset.goldens,
+    max_user_simulations=10,
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts" showLineNumbers
+import { ConversationalGolden } from "bencheval/dataset";
+import { ConversationSimulator } from "bencheval";
+import { Turn } from "bencheval/test-case";
+
+const simulator = new ConversationSimulator({
+  modelCallback: async ({ input, turns, threadId }): Promise<Turn> => {
+    // Replace with your RAG chatbot; returns { answer, retrievedChunks }
+    const { answer, retrievedChunks } = await yourRagChatbot(
+      input,
+      turns,
+      threadId,
+    );
+    return new Turn({
+      role: "assistant",
+      content: answer,
+      retrievalContext: retrievedChunks,
+    });
+  },
+});
+
+const testCases = await simulator.simulate({
+  conversationalGoldens: dataset.goldens as ConversationalGolden[],
+  maxUserSimulations: 10,
+});
+```
+
+</Case>
+
+</Switch>
+
+The <Term py="retrieval_context" ts="retrievalContext"/> on each assistant turn is what lets RAG metrics check grounding turn-by-turn.
+
+</Step>
+<Step>
+
+### Run an evaluation
+
+Score the simulated conversations with multi-turn RAG metrics:
+
+<Switch>
+
+<Case id="python">
+
+```python title="main.py"
+from bencheval import evaluate
+from bencheval.metrics import TurnFaithfulnessMetric, TurnContextualRelevancyMetric
+...
+
+evaluate(test_cases=test_cases, metrics=[TurnFaithfulnessMetric(), TurnContextualRelevancyMetric()])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="main.ts"
+import {
+  TurnContextualRelevancyMetric,
+  TurnFaithfulnessMetric,
+} from "bencheval/metrics";
+import { evaluate } from "bencheval";
+...
+
+await evaluate(testCases, [
+  new TurnFaithfulnessMetric(),
+  new TurnContextualRelevancyMetric(),
+]);
+```
+
+</Case>
+
+</Switch>
+
+✅ Done. Each assistant turn is evaluated against the chunks it retrieved:
+
+- `TurnFaithfulnessMetric` — does each reply stay grounded in its <Term py="retrieval_context" ts="retrievalContext"/>?
+- `TurnContextualRelevancyMetric` — were the retrieved chunks relevant to that point in the conversation?
+- Add general conversational metrics like `TurnRelevancyMetric` too — see the [chatbot quickstart](/docs/getting-started-chatbots) for the full multi-turn surface.
+
+</Step>
+</Steps>
+
+## Next Steps
+
+Now that you have run your first RAG evals, you should:
+
+1. **Customize your metrics**: Include all 5 [RAG metrics](/docs/metrics-introduction) based on your use case.
+2. **Prepare a dataset**: If you don't have one, [generate one](/docs/golden-synthesizer) as a starting point.
+
+In production, [Confident AI](https://www.confident-ai.com/products/llm-observability) surfaces failing traces no eval covers yet, clusters them into failure modes, and turns them into goldens for your next RAG eval.
+
+<VideoDisplayer
+  src={ASSETS.tracingTraces}
+  confidentUrl="/docs/llm-tracing/introduction"
+  label="RAG evaluation in production"
+  description="Run evals on retrievals and generations in every production trace."
+/>

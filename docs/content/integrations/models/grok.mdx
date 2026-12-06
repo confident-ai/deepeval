@@ -1,0 +1,181 @@
+---
+# id: grok
+title: Grok
+sidebar_label: Grok
+languages: [python, typescript]
+---
+
+<Switch>
+
+<Case id="python">
+
+BenchEval allows you to run evals with Grok models via xAI’s SDK, either through the CLI or directly in Python. BenchEval currently validates model names against a supported list—see [Available Grok Models](#available-grok-models).
+
+:::info
+To use Grok, you must first install the xAI SDK:
+
+```bash
+pip install xai-sdk
+```
+
+:::
+
+</Case>
+
+<Case id="typescript">
+
+BenchEval allows you to run evals with Grok models via xAI’s OpenAI-compatible API, either through the CLI or directly in code. For commonly used model names, see [Available Grok Models](#available-grok-models).
+
+</Case>
+
+</Switch>
+
+### Command Line
+
+To configure Grok through the CLI, run the following command:
+
+```bash
+bencheval set-grok --model grok-4.1 \
+    --temperature=0
+```
+
+The CLI command above sets the specified Grok model as the default llm-judge for all metrics, unless overridden in code. To use a different default model provider, you must first unset Grok:
+
+```bash
+bencheval unset-grok
+```
+
+:::tip[Persisting settings]
+You can persist CLI settings with the optional `--save` flag.
+See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+:::
+
+### In Code
+
+Alternatively, you can specify your model directly in code using `GrokModel` from BenchEval's model collection.
+
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+from bencheval.metrics import AnswerRelevancyMetric
+from bencheval.models import GrokModel
+
+model = GrokModel(
+    model="grok-4.1",
+    api_key="your-api-key",
+    temperature=0
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+There are **ZERO** mandatory and **SIX** optional parameters when creating a `GrokModel`:
+
+- [Optional] `model`: A string specifying the name of the Grok model to use. Defaults to `GROK_MODEL_NAME` if not passed; raises an error at runtime if unset.
+- [Optional] `api_key`: A string specifying your Grok API key for authentication. Defaults to `GROK_API_KEY` if not passed; raises an error at runtime if unset.
+- [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
+- [Optional] `cost_per_input_token`: A float specifying the cost for each input token for the provided model. Defaults to `GROK_COST_PER_INPUT_TOKEN` if available in `bencheval`'s model cost registry, else `None`.
+- [Optional] `cost_per_output_token`: A float specifying the cost for each output token for the provided model. Defaults to `GROK_COST_PER_OUTPUT_TOKEN` if available in `bencheval`'s model cost registry, else `None`.
+- [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the xAI SDK `client.chat.create(...)` call.
+
+</Tab>
+<Tab value="ENV">
+
+To use any Grok model directly in `bencheval`, set the `USE_GROK_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+
+```python
+from bencheval.metrics import AnswerRelevancyMetric
+
+answer_relevancy = AnswerRelevancyMetric(
+    model="grok-4.1",
+)
+```
+
+You should also set the other necessary vars like `GROK_API_KEY` to be able to use the Grok models as shown above.
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["TypeScript", "ENV"]}>
+<Tab value="TypeScript">
+
+```typescript
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { GrokModel } from "bencheval/models";
+
+const model = new GrokModel({
+  model: "grok-4.1",
+  apiKey: "your-api-key",
+  temperature: 0,
+});
+
+const answerRelevancy = new AnswerRelevancyMetric({ model });
+```
+
+There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `GrokModel`:
+
+- [Optional] `model`: A string specifying the name of the Grok model to use. Defaults to `GROK_MODEL_NAME` if not passed; falls back to `grok-3` if unset.
+- [Optional] `apiKey`: A string specifying your Grok API key for authentication. Defaults to `GROK_API_KEY`, then `XAI_API_KEY`, if not passed; raises an error at runtime if unset.
+- [Optional] `baseURL`: A string specifying the base URL for the Grok API endpoint. Defaults to `https://api.x.ai/v1`.
+- [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
+- [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `bencheval`'s model cost registry, else `null`.
+
+Any other key you pass is forwarded as-is to the OpenAI `chat.completions.create(...)` call, so generation parameters `bencheval` does not name go inline alongside the rest:
+
+```typescript
+const model = new GrokModel({
+  model: "grok-4",
+  top_p: 0.9,
+  max_tokens: 512,
+});
+```
+
+</Tab>
+<Tab value="ENV">
+
+To use any Grok model directly in `bencheval`, set `GROK_MODEL_NAME` and `GROK_API_KEY` in your `env` and create a `GrokModel` with no arguments:
+
+```typescript
+import { AnswerRelevancyMetric } from "bencheval/metrics";
+import { GrokModel } from "bencheval/models";
+
+const answerRelevancy = new AnswerRelevancyMetric({
+  model: new GrokModel(),
+});
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>
+
+:::tip
+Before passing additional generation parameters, we request you to double check the params supported by the model and your model provider in their [official docs](https://docs.x.ai/docs/guides/function-calling#function-calling-modes).
+:::
+
+### Available Grok Models
+
+Below is the comprehensive list of available Grok models in BenchEval:
+
+- `grok-4.1`
+- `grok-4`
+- `grok-4-heavy`
+- `grok-4-fast`
+- `grok-beta`
+- `grok-3`
+- `grok-2`
+- `grok-2-mini`
+- `grok-code-fast-1`

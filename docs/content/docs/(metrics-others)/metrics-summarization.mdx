@@ -1,0 +1,411 @@
+---
+id: metrics-summarization
+title: Summarization
+sidebar_label: Summarization
+languages: [python, typescript]
+---
+<MetricTagsDisplayer jev={true} referenceless={true} />
+
+The summarization metric uses LLM-as-a-judge to determine whether your LLM (application) is generating factually correct summaries while including the necessary details from the original text. In a summarization task within `bencheval`, the original text refers to the `input` while the summary is the <Term py="actual_output" ts="actualOutput"/>.
+
+:::note
+The `SummarizationMetric` is the only default metric in `bencheval` that is not cacheable.
+:::
+
+## Required Arguments
+
+To use the `SummarizationMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- <Term py="actual_output" ts="actualOutput"/>
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how test case parameters are used for metric calculation.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+Let's take this `input` and <Term py="actual_output" ts="actualOutput"/> as an example:
+
+<Switch>
+
+<Case id="python">
+
+```python
+# This is the original text to be summarized
+input = """
+The 'coverage score' is calculated as the percentage of assessment questions
+for which both the summary and the original document provide a 'yes' answer. This
+method ensures that the summary not only includes key information from the original
+text but also accurately represents it. A higher coverage score indicates a
+more comprehensive and faithful summary, signifying that the summary effectively
+encapsulates the crucial points and details from the original content.
+"""
+
+# This is the summary, replace this with the actual output from your LLM application
+actual_output="""
+The coverage score quantifies how well a summary captures and
+accurately represents key information from the original text,
+with a higher score indicating greater comprehensiveness.
+"""
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// This is the original text to be summarized
+const input = `
+The 'coverage score' is calculated as the percentage of assessment questions
+for which both the summary and the original document provide a 'yes' answer. This
+method ensures that the summary not only includes key information from the original
+text but also accurately represents it. A higher coverage score indicates a
+more comprehensive and faithful summary, signifying that the summary effectively
+encapsulates the crucial points and details from the original content.
+`;
+
+// This is the summary, replace this with the actual output from your LLM application
+const actualOutput = `
+The coverage score quantifies how well a summary captures and
+accurately represents key information from the original text,
+with a higher score indicating greater comprehensiveness.
+`;
+```
+
+</Case>
+
+</Switch>
+
+You can use the `SummarizationMetric` as follows for [end-to-end](/docs/evaluation-end-to-end-llm-evals) evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import SummarizationMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
+...
+
+test_case = LLMTestCase(input=input, actual_output=actual_output)
+metric = SummarizationMetric(
+    threshold=0.5,
+    model="gpt-4",
+    assessment_questions=[
+        "Is the coverage score based on a percentage of 'yes' answers?",
+        "Does the score ensure the summary's accuracy with the source?",
+        "Does a higher score mean a more comprehensive summary?"
+    ]
+)
+
+# To run metric as a standalone
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { SummarizationMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
+// ...
+
+const testCase = new LLMTestCase({ input, actualOutput });
+const metric = new SummarizationMetric({
+  threshold: 0.5,
+  model: "gpt-4",
+  assessmentQuestions: [
+    "Is the coverage score based on a percentage of 'yes' answers?",
+    "Does the score ensure the summary's accuracy with the source?",
+    "Does a higher score mean a more comprehensive summary?",
+  ],
+});
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **TWELVE** optional parameters when instantiating an `SummarizationMetric` class:
+
+</Case>
+
+<Case id="typescript">
+
+There are **NINE** optional parameters when instantiating an `SummarizationMetric` class:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: the passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] <Term py="assessment_questions" ts="assessmentQuestions"/>: a list of **close-ended questions that can be answered with either a 'yes' or a 'no'**. These are questions you want your summary to be able to ideally answer, and is especially helpful if you already know what a good summary for your use case looks like. If <Term py="assessment_questions" ts="assessmentQuestions"/> is not provided, we will generate a set of <Term py="assessment_questions" ts="assessmentQuestions"/> for you at evaluation time. The <Term py="assessment_questions" ts="assessmentQuestions"/> are used to calculate the coverage score.
+- [Optional] `n`: the number of assessment questions to generate when <Term py="assessment_questions" ts="assessmentQuestions"/> is not provided. Defaulted to 5.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to True, enforces a strict evaluation criterion. In strict mode, the metric score becomes binary: a score of 1 indicates a perfect result, and any outcome less than perfect is scored as 0. Defaulted as <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="truths_extraction_limit" ts="truthsExtractionLimit"/>: a number which when set, determines the maximum number of factual truths to extract from the `input`. The truths extracted will used to determine the alignment score, and will be ordered by importance, decided by your evaluation `model`. Defaulted to <Term py="None" ts="null"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+:::note
+Sometimes, you may want to only consider the most important factual truths in the `input`. If this is the case, you can choose to set the <Term py="truths_extraction_limit" ts="truthsExtractionLimit"/> parameter to limit the maximum number of truths to consider during evaluation.
+:::
+
+### Within components
+
+You can also run the `SummarizationMetric` within nested components for [component-level](/docs/evaluation-component-level-llm-evals) evaluation.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+...
+
+@observe(metrics=[metric])
+def inner_component():
+    # Set test case at runtime
+    test_case = LLMTestCase(input="...", actual_output="...")
+    update_current_span(test_case=test_case)
+    return
+
+@observe
+def llm_app(input: str):
+    # Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    inner_component()
+    return
+
+dataset = EvaluationDataset(goldens=[Golden(input="Hi!")])
+for golden in dataset.evals_iterator():
+    llm_app(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+// ...
+
+const innerComponent = observe({
+  metrics: [metric],
+  fn: async () => {
+    // Set test case at runtime
+    const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
+    updateCurrentSpan({ testCase });
+  },
+});
+
+const llmApp = observe({
+  fn: async (input: string) => {
+    // Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    await innerComponent();
+  },
+});
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "Hi!" })],
+});
+for await (const golden of dataset.evalsIterator()) {
+  await llmApp((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+### As a standalone
+
+You can also run the `SummarizationMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `SummarizationMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `SummarizationMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Summarization} = \min(\text{Alignment Score}, \text{Coverage Score})" />
+
+To break it down, the:
+
+- The **alignment score** determines whether the summary contains hallucinated or contradictory information to the original text.
+- The **coverage score** determines whether the summary contains the necessary information from the original text.
+
+While the alignment score is similar to that of the [`HallucinationMetric`](/docs/metrics-hallucination), the coverage score is first calculated by generating `n` closed-ended questions that can only be answered with either a 'yes or a 'no', before calculating the ratio of which the original text and summary yields the same answer.
+
+You can access both scores through a `SummarizationMetric`'s score breakdown as follows:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import SummarizationMetric
+from bencheval.test_case import LLMTestCase
+...
+
+test_case = LLMTestCase(...)
+metric = SummarizationMetric(...)
+
+metric.measure(test_case)
+print(metric.score)
+print(metric.reason)
+print(metric.score_breakdown)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { SummarizationMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+// ...
+
+const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
+const metric = new SummarizationMetric({ threshold: 0.5 });
+
+await metric.measure(testCase);
+console.log(metric.score);
+console.log(metric.reason);
+console.log(metric.scoreBreakdown);
+```
+
+</Case>
+
+</Switch>
+
+:::note
+Since the summarization score is the minimum of the alignment and coverage scores, a 0 value for either one of these scores will result in a final summarization score of 0.
+:::
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the alignment classification is answered by Jev, a System One model, instead: one yes/no question per summary claim, with `P(yes) > 0.65` counted as aligned, `< 0.35` as contradictory, and anything in between as borderline. The extraction, the equation and the reason are unchanged. If a Jev call fails, the LLM makes that decision instead. The coverage score stays on the LLM.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the original text (`input`) and the summary (<Term py="actual_output" ts="actualOutput"/>) and asked:
+
+| Question | Type | Weight |
+| --- | --- | --- |
+| Every claim in the summary `actual_output` agrees with the facts in the original text `input`; none contradicts it or adds information the original does not contain. | Noul | 2 |
+| The summary `actual_output` covers the main points of the original text `input`. | Noul | 1 |
+| How much of the important information in the original text `input` does the summary `actual_output` preserve? (Almost none → All of it) | Score | 1 |
+| Reading only the summary `actual_output`, this question can be answered the same way as from the original text `input`: *&lt;assessment question&gt;* | Noul | 1 |
+
+The last row is repeated once per entry in <Term py="assessment_questions" ts="assessmentQuestions"/>, and omitted when none are given.
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "My summary is factually accurate, so why is it scored so low?",
+      answer: (
+        <>
+          The score is{" "}
+          the lower of the alignment and coverage
+          scores, so an accurate summary that drops key details is capped by a low
+          coverage score. Check{" "}
+          <Term py="metric.score_breakdown" ts="metric.scoreBreakdown"/> to see
+          which half is dragging it down.
+        </>
+      ),
+    },
+    {
+      question:
+        "How does the metric detect hallucinated vs. omitted information?",
+      answer: (
+        <>
+          Two separate checks. The alignment score flags summary claims that
+          contradict or invent detail (hallucination); the coverage score uses
+          yes/no questions to catch key points left out (omission).
+        </>
+      ),
+    },
+    {
+      question:
+        "When should I supply assessment questions instead of letting bencheval generate them?",
+      answer: (
+        <>
+          Supply <Term py="assessment_questions" ts="assessmentQuestions"/> when you know what a good
+          summary must answer — they pin the coverage score to the
+          points you care about. Omitting them auto-generates <code>n</code>{" "}
+          questions (default 5), fine for exploration but less deterministic.
+        </>
+      ),
+    },
+    {
+      question: "How do I keep the metric focused on only the most important facts?",
+      answer: (
+        <>
+          Set <Term py="truths_extraction_limit" ts="truthsExtractionLimit"/> to cap how many factual
+          truths are pulled from the <code>input</code>. Truths are ordered by
+          importance, so a limit avoids penalizing long documents over minor
+          details. Defaults to <Term py="None" ts="null"/>.
+        </>
+      ),
+    },
+  ]}
+/>
+

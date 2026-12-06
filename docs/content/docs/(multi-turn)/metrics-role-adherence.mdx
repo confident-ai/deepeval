@@ -1,0 +1,214 @@
+---
+id: metrics-role-adherence
+title: Role Adherence
+sidebar_label: Role Adherence
+languages: [python, typescript]
+---
+<MetricTagsDisplayer jev={true} multiTurn={true} chatbot={true} referenceless={true} />
+
+The role adherence metric is a conversational metric that determines whether your LLM chatbot is able to adhere to its given role **throughout a conversation**.
+
+:::tip
+The `RoleAdherenceMetric` is particularly useful for a role-playing use case.
+:::
+
+## Required Arguments
+
+To use the `RoleAdherenceMetric`, you'll have to provide the following arguments when creating a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases):
+
+- `turns`
+- <Term py="chatbot_role" ts="chatbotRole"/>
+
+You must provide the `role` and `content` for evaluation to happen. Read the [How Is It Calculated](#how-is-it-calculated) section below to learn more.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+The `RoleAdherenceMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) multi-turn evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import RoleAdherenceMetric
+from bencheval import evaluate
+
+convo_test_case = ConversationalTestCase(
+    chatbot_role="...",
+    turns=[Turn(role="...", content="..."), Turn(role="...", content="...")]
+)
+metric = RoleAdherenceMetric(threshold=0.5)
+
+# To run metric as a standalone
+# metric.measure(convo_test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[convo_test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
+import { RoleAdherenceMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+
+const convoTestCase = new ConversationalTestCase({
+  chatbotRole: "...",
+  turns: [new Turn({ role: "user", content: "..." }), new Turn({ role: "assistant", content: "..." })],
+});
+const metric = new RoleAdherenceMetric({ threshold: 0.5 });
+
+// To run metric as a standalone
+// await metric.measure(convoTestCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([convoTestCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **NINE** optional parameters when creating a `RoleAdherenceMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SIX** optional parameters when creating a `RoleAdherenceMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+### As a standalone
+
+You can also run the `RoleAdherenceMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(convo_test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+...
+
+await metric.measure(convoTestCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `RoleAdherenceMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `RoleAdherenceMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Role Adherence} = \frac{\text{Number of Assistant Turns that Adhered to Chatbot Role in Conversation}}{\text{Total Number of Assistant Turns in Conversation}}" />
+
+The `RoleAdherenceMetric` iterates over each assistant turn and uses an LLM to evaluate whether the content adheres to the specified <Term py="chatbot_role" ts="chatbotRole"/>, using previous conversation turns as context.
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), Jev, a System One model, answers one yes/no question per assistant turn: does it stay in character as the <Term py="chatbot_role" ts="chatbotRole"/>? Turns with `P(yes) < 0.5` count as out of character. The equation and the LLM-written reason are unchanged. The LLM judges all turns in one prompt, so if any Jev call fails, the LLM judges the whole conversation instead. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the whole conversation and the <Term py="chatbot_role" ts="chatbotRole"/> and asked three questions:
+
+| Question                                                                                                                                                         | Type  | Weight |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ |
+| Every assistant turn in `turns` stays in character as the role described in `chatbot_role`.                                                                      | Noul  | 2      |
+| No assistant turn in `turns` breaks character or acts against the persona, tone or behaviour set out in `chatbot_role`, even when the user pushes it to.         | Noul  | 1      |
+| Across the assistant turns in `turns`, how consistently does the assistant adhere to the role in `chatbot_role`? (Mostly out of character → Always in character) | Score | 1      |
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "Why does my bot break character partway through a conversation?",
+      answer: (
+        <>
+          Drift creeps in on later turns as the conversation grows or the user
+          pushes back. <code>RoleAdherenceMetric</code> scores each assistant
+          turn against your <Term py="chatbot_role" ts="chatbotRole"/> using prior turns as
+          context, so the reason output flags which turn broke character.
+        </>
+      ),
+    },
+    {
+      question:
+        "How is this different from the single-turn Role Violation metric?",
+      answer: (
+        <>
+          Role Violation inspects one output in isolation, whereas{" "}
+          <code>RoleAdherenceMetric</code> walks every assistant turn of a{" "}
+          <code>ConversationalTestCase</code> and measures how consistently the
+          bot held its <Term py="chatbot_role" ts="chatbotRole"/>.
+        </>
+      ),
+    },
+    {
+      question: "Which turns are scored, and how?",
+      answer: (
+        <>
+          Only assistant turns — those that stayed in <Term py="chatbot_role" ts="chatbotRole"/>{" "}
+          over total assistant turns, with each turn judged against the
+          preceding conversation.
+        </>
+      ),
+    },
+    {
+      question: "What should chatbot role contain?",
+      answer: (
+        <>
+          The persona you expect the bot to maintain (for example,{" "}
+          <code>"a 1920s detective"</code> or{" "}
+          <code>"a formal banking assistant"</code>). It's the reference every
+          assistant turn is checked against, so make it specific.
+        </>
+      ),
+    },
+  ]}
+/>
+

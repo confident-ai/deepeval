@@ -1,0 +1,349 @@
+---
+id: metrics-json-correctness
+title: Json Correctness
+sidebar_label: Json Correctness
+languages: [python, typescript]
+---
+<MetricTagsDisplayer singleTurn={true} usesLLMs={false} referenceless={true} />
+
+The json correctness metric measures whether your LLM application is able to generate <Term py="actual_output" ts="actualOutput"/>s with the correct **json schema**.
+
+:::note
+
+The `JsonCorrectnessMetric` like the `ExactMatchMetric` is not an LLM-eval, and you'll have to supply your expected Json schema when creating a `JsonCorrectnessMetric`.
+
+:::
+
+## Required Arguments
+
+To use the `JsonCorrectnessMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- <Term py="actual_output" ts="actualOutput"/>
+
+Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how test case parameters are used for metric calculation.
+
+## Usage
+
+First define your schema by creating a `pydantic` `BaseModel`:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from pydantic import BaseModel
+
+class ExampleSchema(BaseModel):
+    name: str
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { z } from "zod";
+
+const ExampleSchema = z.object({
+  name: z.string(),
+});
+```
+
+</Case>
+
+</Switch>
+
+:::tip
+If your <Term py="actual_output" ts="actualOutput"/> is a list of JSON objects, you can simply create a list schema by wrapping your existing schema in a `RootModel`. For example:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from pydantic import RootModel
+from typing import List
+
+...
+
+class ExampleSchemaList(RootModel[List[ExampleSchema]]):
+    pass
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+const ExampleSchemaList = z.array(ExampleSchema);
+```
+
+</Case>
+
+</Switch>
+
+:::
+
+Then supply it as the <Term py="expected_schema" ts="expectedSchema"/> when creating a `JsonCorrectnessMetric`, which can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.metrics import JsonCorrectnessMetric
+from bencheval.test_case import LLMTestCase
+from bencheval import evaluate
+
+
+metric = JsonCorrectnessMetric(
+    expected_schema=ExampleSchema,
+    model="gpt-4",
+    include_reason=True
+)
+test_case = LLMTestCase(
+    input="Output me a random Json with the 'name' key",
+    # Replace this with the actual output from your LLM application
+    actual_output="{'name': null}"
+)
+
+# To run metric as a standalone
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { JsonCorrectnessMetric } from "bencheval/metrics";
+import { LLMTestCase } from "bencheval/test-case";
+import { evaluate } from "bencheval";
+
+const metric = new JsonCorrectnessMetric({
+  expectedSchema: ExampleSchema,
+  model: "gpt-4",
+  includeReason: true,
+});
+const testCase = new LLMTestCase({
+  input: "Output me a random Json with the 'name' key",
+  // Replace this with the actual output from your LLM application
+  actualOutput: "{'name': null}",
+});
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **ONE** mandatory and **EIGHT** optional parameters when creating an `PromptAlignmentMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **ONE** mandatory and **SIX** optional parameters when creating an `PromptAlignmentMetric`:
+
+</Case>
+
+</Switch>
+
+- <Term py="expected_schema" ts="expectedSchema"/>: a `pydantic` `BaseModel` specifying the schema of the Json that is expected from your LLM.
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use to generate reasons, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `eval_mode`: `deterministic` or `llm`. The score is always computed in code; the eval mode only decides the reason for an invalid output: the schema validation error itself under `deterministic`, with no model called, or written by an LLM under `llm`. Defaulted to `llm`, or to `deterministic` when the configured [eval mode](/docs/evaluation-eval-modes) is `system_one`. `system_one` and `hybrid` are still accepted as deprecated spellings of `deterministic` and `llm`.
+  </Only>
+- <Only id="typescript">
+    [Optional] `evalMode`: `llm`, `hybrid` or `system_one`. Only decides the reason for an invalid output: written by an LLM, or under `system_one` the schema validation error itself. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+  </Only>
+
+:::info
+Unlike other metrics, the `model` is used for generating reason instead of evaluation. It will only be used if the <Term py="actual_output" ts="actualOutput"/> has the wrong schema, **AND** if <Term py="include_reason" ts="includeReason"/> is set to <Term py="True" ts="true"/>.
+:::
+
+### Within components
+
+You can also run the `JsonCorrectnessMetric` within nested components for [component-level](/docs/evaluation-component-level-llm-evals) evaluation.
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+from bencheval.tracing import observe, update_current_span
+...
+
+@observe(metrics=[metric])
+def inner_component():
+    # Set test case at runtime
+    test_case = LLMTestCase(input="...", actual_output="...")
+    update_current_span(test_case=test_case)
+    return
+
+@observe
+def llm_app(input: str):
+    # Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    inner_component()
+    return
+
+dataset = EvaluationDataset(goldens=[Golden(input="Hi!")])
+for golden in dataset.evals_iterator():
+    llm_app(golden.input)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+import { observe, updateCurrentSpan } from "bencheval/tracing";
+// ...
+
+const innerComponent = observe({
+  metrics: [metric],
+  fn: async () => {
+    // Set test case at runtime
+    const testCase = new LLMTestCase({ input: "...", actualOutput: "..." });
+    updateCurrentSpan({ testCase });
+  },
+});
+
+const llmApp = observe({
+  fn: async (input: string) => {
+    // Component can be anything from an LLM call, retrieval, agent, tool use, etc.
+    await innerComponent();
+  },
+});
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "Hi!" })],
+});
+for await (const golden of dataset.evalsIterator()) {
+  await llmApp((golden as Golden).input);
+}
+```
+
+</Case>
+
+</Switch>
+
+### As a standalone
+
+You can also run the `JsonCorrectnessMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+The `PromptAlignmentMetric` score is calculated according to the following equation:
+
+<Equation
+  formula="\text{Json Correctness} = \begin{cases}
+1 & \text{If the actual output fits the expected schema}, \\
+0 & \text{Otherwise}
+\end{cases}"
+/>
+
+The `JsonCorrectnessMetric` does not use an LLM for evaluation and instead uses the provided <Term py="expected_schema" ts="expectedSchema"/> to determine whether the <Term py="actual_output" ts="actualOutput"/> can be loaded into the schema.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "Why do I still need to pass a model if the metric is deterministic?",
+      answer: (
+        <>
+          Scoring is deterministic — it only checks whether{" "}
+          <Term py="actual_output" ts="actualOutput"/> loads into your <Term py="expected_schema" ts="expectedSchema"/>.
+          The <code>model</code> only <em>generates the reason</em> on invalid
+          schemas when <Term py="include_reason" ts="includeReason"/> is <Term py="True" ts="true"/>; set{" "}
+          <Term py="include_reason=False" ts="includeReason: false"/> to skip it.
+        </>
+      ),
+    },
+    {
+      question: "Does scoring cost money or call an LLM?",
+      answer: (
+        <>
+          Schema validation is free and deterministic. A model is only invoked
+          — incurring token cost — when an output fails the schema and{" "}
+          <Term py="include_reason" ts="includeReason"/> is <Term py="True" ts="true"/>.
+        </>
+      ),
+    },
+    {
+      question: "How do I validate an output that's a list of JSON objects?",
+      answer: (
+        <>
+          Wrap your <code>pydantic</code> <code>BaseModel</code> in a{" "}
+          <code>RootModel</code> — e.g.{" "}
+          <code>class ExampleSchemaList(RootModel[List[ExampleSchema]])</code>{" "}
+          — and pass it as the <Term py="expected_schema" ts="expectedSchema"/>.
+        </>
+      ),
+    },
+    {
+      question: "When should I use Json Correctness over an LLM-judge metric?",
+      answer: (
+        <>
+          When you care about <em>structure</em> rather than meaning —
+          verifying tool calls, function arguments, or API responses parse into
+          the expected fields and types. To judge the JSON's <em>contents</em>,
+          pair it with an LLM-based metric.
+        </>
+      ),
+    },
+  ]}
+/>
+

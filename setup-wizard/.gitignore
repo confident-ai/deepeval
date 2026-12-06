@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+coverage/
+*.blob
+bencheval-setup
+.env.local
+examples/
+.bencheval/
+.pytest_cache/

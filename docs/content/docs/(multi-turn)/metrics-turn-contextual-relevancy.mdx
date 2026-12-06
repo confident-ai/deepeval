@@ -1,0 +1,252 @@
+---
+id: metrics-turn-contextual-relevancy
+title: Turn Contextual Relevancy
+sidebar_label: Turn Contextual Relevancy
+languages: [python, typescript]
+---
+<MetricTagsDisplayer
+  multiTurn={true}
+  chatbot={true}
+  referenceFree={false}
+  rag={true}
+/>
+
+The turn contextual relevancy metric is a conversational metric that evaluates whether the retrieval context contains relevant information to address the user's input **throughout a conversation**.
+
+## Required Arguments
+
+To use the `TurnContextualRelevancyMetric`, you'll have to provide the following arguments when creating a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases):
+
+- `turns`
+
+You must provide the `role`, `content`, and <Term py="retrieval_context" ts="retrievalContext"/> for evaluation to happen. Read the [How Is It Calculated](#how-is-it-calculated) section below to learn more.
+
+## Usage
+
+<include cwd>snippets/metrics/set-eval-mode.mdx</include>
+
+The `TurnContextualRelevancyMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-llm-evals) multi-turn evaluation:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import TurnContextualRelevancyMetric
+from bencheval import evaluate
+
+content = "We offer a 30-day full refund at no extra cost."
+retrieval_context = [
+    "All customers are eligible for a 30 day full refund at no extra cost."
+]
+
+convo_test_case = ConversationalTestCase(
+    turns=[
+        Turn(role="user", content="What if these shoes don't fit?"),
+        Turn(role="assistant", content=content, retrieval_context=retrieval_context)
+    ],
+    expected_outcome="The chatbot must explain the store policies like refunds, discounts, ..etc.",
+)
+
+metric = TurnContextualRelevancyMetric(threshold=0.5)
+
+# To run metric as a standalone
+# metric.measure(convo_test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[convo_test_case], metrics=[metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { Turn, ConversationalTestCase } from "bencheval/test-case";
+import { TurnContextualRelevancyMetric } from "bencheval/metrics";
+import { evaluate } from "bencheval";
+
+const content = "We offer a 30-day full refund at no extra cost.";
+const retrievalContext = [
+  "All customers are eligible for a 30 day full refund at no extra cost.",
+];
+
+const convoTestCase = new ConversationalTestCase({
+  turns: [
+    new Turn({ role: "user", content: "What if these shoes don't fit?" }),
+    new Turn({ role: "assistant", content, retrievalContext }),
+  ],
+  expectedOutcome: "The chatbot must explain the store policies like refunds, discounts, ..etc.",
+});
+
+const metric = new TurnContextualRelevancyMetric({ threshold: 0.5 });
+
+// To run metric as a standalone
+// await metric.measure(convoTestCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([convoTestCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
+<Switch>
+
+<Case id="python">
+
+There are **TEN** optional parameters when creating a `TurnContextualRelevancyMetric`:
+
+</Case>
+
+<Case id="typescript">
+
+There are **SEVEN** optional parameters when creating a `TurnContextualRelevancyMetric`:
+
+</Case>
+
+</Switch>
+
+- [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `BenchEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="python">
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+  </Only>
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="window_size" ts="windowSize"/>: an integer which defines the size of the sliding window of turns used during evaluation. Defaulted to `10`.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `BenchEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
+- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`, choosing whether an LLM, Jev, or both judge. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+
+### As a standalone
+
+You can also run the `TurnContextualRelevancyMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
+
+```python
+...
+
+metric.measure(convo_test_case)
+print(metric.score, metric.reason)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+...
+
+await metric.measure(convoTestCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
+## How Is It Calculated?
+
+You can change how the `TurnContextualRelevancyMetric` is calculated by setting the [eval mode](/docs/evaluation-eval-modes).
+
+### LLM-as-a-judge
+
+The `TurnContextualRelevancyMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Turn Contextual Relevancy} = \frac{\sum \text{Turn Contextual Relevancy Scores}}{\text{Total Number of Assistant Turns}}" />
+
+The `TurnContextualRelevancyMetric` first constructs a sliding windows of turns. For each window, it:
+
+1. **Extracts statements** from each retrieval context node
+2. **Evaluates each statement** to determine if it is relevant to the user's input
+3. **Calculates the interaction score** as the ratio of relevant statements to total statements
+
+<Equation formula="\text{Contextual Relevancy} = \frac{\text{Number of Relevant Statements}}{\text{Total Number of Statements}}" />
+
+The final score is the average of all relevancy scores across the conversation. This measures whether your retrieval system is returning contextually relevant information for each turn.
+
+### Hybrid
+
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), each node in an assistant turn's <Term py="retrieval_context" ts="retrievalContext"/> is split into sentences in code, and Jev, a System One model, answers one yes/no question per statement: is it relevant to the user's message? `P(yes) >= 0.5` counts as relevant. The equation and the LLM-written reasons are unchanged. If a Jev call fails, the LLM makes that decision instead.
+
+### Jev-as-a-judge
+
+Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the whole metric in one request. It is sent the whole conversation (with each assistant turn's <Term py="retrieval_context" ts="retrievalContext"/>) and asked three questions:
+
+| Question                                                                                                                                                 | Type  | Weight |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ |
+| Every statement in the `retrieval_context` of each assistant turn in `turns` is relevant to addressing the user turns before it.                         | Noul  | 2      |
+| Every node in the `retrieval_context` of each assistant turn in `turns` contains at least one statement relevant to addressing the user turns before it. | Noul  | 1      |
+| Across `turns`, how much of the `retrieval_context` of the assistant turns is relevant to addressing the user turns before it? (None of it → All of it)  | Score | 1      |
+
+:::note
+Under `system_one` Jev judges the conversation as a whole, whereas the LLM chain scores each window and averages them.
+:::
+
+<include cwd>snippets/metrics/system-one-scoring.mdx</include>
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question:
+        "When should I use `TurnContextualRelevancyMetric` instead of the single-turn version?",
+      answer: (
+        <>
+          When retrieval happens turn-by-turn in a{" "}
+          <code>ConversationalTestCase</code> and you want each turn's{" "}
+          <Term py="retrieval_context" ts="retrievalContext"/> signal-to-noise measured in context.
+          The single-turn{" "}
+          <a href="/docs/metrics-contextual-relevancy">
+            ContextualRelevancyMetric
+          </a>{" "}
+          inspects one retrieval against one query.
+        </>
+      ),
+    },
+    {
+      question: "Is this a retriever metric or a generator metric?",
+      answer: (
+        <>
+          A <strong>retriever</strong> metric. It only measures how much of each
+          turn's <Term py="retrieval_context" ts="retrievalContext"/> is relevant to the user's input
+          and never reads the answer — a low score points to a noisy retriever,
+          not a bad generator.
+        </>
+      ),
+    },
+    {
+      question:
+        "How is relevancy different from Turn Contextual Recall and Precision?",
+      answer: (
+        <>
+          Relevancy measures signal vs noise,{" "}
+          <a href="/docs/metrics-turn-contextual-recall">recall</a> measures
+          completeness, and{" "}
+          <a href="/docs/metrics-turn-contextual-precision">precision</a>{" "}
+          measures ranking.
+        </>
+      ),
+    },
+    {
+      question:
+        "My chatbot answered correctly but this score is low — is that a bug?",
+      answer: (
+        <>
+          No. It grades the retrieved context, not the reply, so irrelevant
+          nodes lower the score even when the answer is good. Tighten retrieval
+          (fewer, more targeted chunks) to raise it.
+        </>
+      ),
+    },
+  ]}
+/>
+

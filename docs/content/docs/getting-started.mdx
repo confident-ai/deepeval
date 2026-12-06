@@ -1,0 +1,896 @@
+---
+id: getting-started
+title: BenchEval 5-min Quickstart
+sidebar_label: Human 5-min Quickstart
+languages: [python, typescript]
+---
+
+import { ASSETS } from "@site/src/assets";
+import { Bot, FileSearch, MessagesSquare } from "lucide-react";
+
+This quickstart takes you from installing BenchEval to your first passing eval in a few
+minutes. You'll create a small test case, choose a metric, and run it with
+<Term py="bencheval test run" ts="npx bencheval test run"/>.
+
+By the end of this quickstart, you should be able to:
+
+- Run your first local eval with a test case, metric, and <Term py="bencheval test run" ts="npx bencheval test run"/>.
+- Evaluate an AI agent's complete trajectory and diagnose its internal components with tracing.
+- Know where to go next for datasets, integrations, and production
+  monitoring.
+
+New to BenchEval? Checkout the [introduction](/docs/introduction) to learn more about this framework.
+
+:::tip[Prefer to have your coding agent do this for you?]
+This page walks you through setting up BenchEval **by hand**. If you'd rather install a skill in **Cursor, Claude Code, Codex, Windsurf**, or any other AI coding tool — and have your coding agent write the test suite, run <Term py="bencheval test run" ts="npx bencheval test run"/>, and iterate on failures for you — start at the **[5-min Vibe Coder Quickstart →](/docs/vibe-coder-quickstart)** instead.
+:::
+
+## Installation
+
+<Switch>
+
+<Case id="python">
+
+In a newly created virtual environment, run:
+
+```bash
+pip install -U bencheval
+```
+
+`bencheval` plugs into Pytest, so `bencheval test run` collects and runs your eval files the same way `pytest` would.
+
+</Case>
+
+<Case id="typescript">
+
+In your project, run:
+
+```bash
+npm install --save-dev bencheval
+```
+
+The package ships a `bencheval` binary, so every command below runs through `npx`. `bencheval` plugs into [Vitest](https://vitest.dev), so `npx bencheval test run` collects and runs your eval files the same way `vitest` would.
+
+</Case>
+
+</Switch>
+
+:::info
+
+Everything in this quickstart runs locally. To also send traces and test runs to [Confident AI](https://www.confident-ai.com/products/llm-observability), log in:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval login
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval login
+```
+
+</Case>
+
+</Switch>
+
+:::
+
+For CI or other non-interactive environments, pass an existing key with <Term py="bencheval login --api-key ..." ts="npx bencheval login --api-key ..."/>.
+
+<details>
+
+<summary>Configure Environment Variables</summary>
+
+BenchEval autoloads environment files (at import time)
+
+- **Precedence:** existing process env -> `.env.local` -> `.env`
+- **Opt-out:** set `BENCHEVAL_DISABLE_DOTENV=1`
+
+More information on `env` settings can be [found here.](/docs/evaluation-flags-and-configs#environment-flags)
+
+```bash
+# quickstart
+cp .env.example .env.local
+# then edit .env.local (ignored by git)
+```
+
+</details>
+
+## Create Your First Test Run
+
+Create a test file to run your first **end-to-end evaluation**.
+
+<Tabs items={["Single-Turn", "Multi-Turn"]}>
+<Tab value="Single-Turn">
+
+An [LLM test case](/docs/evaluation-test-cases#llm-test-case) in `bencheval` represents a **single unit of LLM app interaction**, and contains mandatory fields such as the `input` and <Term py="actual_output" ts="actualOutput"/> (LLM generated output), and optional ones like <Term py="expected_output" ts="expectedOutput"/>.
+
+<ImageDisplayer id="diagrams/in-house/evaluation/llm-test-case" />
+
+Run <Term py="touch test_example.py" ts="touch example.test.ts"/> in your terminal and paste in the following code:
+
+<Tabs items={["LLM-as-a-judge", "Jev-as-a-judge"]}>
+<Tab value="LLM-as-a-judge">
+
+Set your `OPENAI_API_KEY` as an env variable (or [configure any other LLM](/docs/metrics-introduction#configure-llm-judges)) before running this example.
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_example.py"
+from bencheval import assert_test
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import GEval
+
+def test_correctness():
+    correctness_metric = GEval(
+        name="Correctness",
+        criteria="Determine if the 'actual output' is correct based on the 'expected output'.",
+        evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT, SingleTurnParams.EXPECTED_OUTPUT],
+        threshold=0.5
+    )
+    test_case = LLMTestCase(
+        input="I have a persistent cough and fever. Should I be worried?",
+        # Replace this with the actual output from your LLM application
+        actual_output="A persistent cough and fever could be a viral infection or something more serious. See a doctor if symptoms worsen or don't improve in a few days.",
+        expected_output="A persistent cough and fever could indicate a range of illnesses, from a mild viral infection to more serious conditions like pneumonia or COVID-19. You should seek medical attention if your symptoms worsen, persist for more than a few days, or are accompanied by difficulty breathing, chest pain, or other concerning signs."
+    )
+    assert_test(test_case, [correctness_metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="example.test.ts"
+import { it, expect } from "vitest";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { GEval } from "bencheval/metrics";
+import "bencheval/vitest";
+
+it("gives medically sound advice", async () => {
+  const correctnessMetric = new GEval({
+    name: "Correctness",
+    criteria:
+      "Determine if the 'actual output' is correct based on the 'expected output'.",
+    evaluationParams: [
+      SingleTurnParams.ACTUAL_OUTPUT,
+      SingleTurnParams.EXPECTED_OUTPUT,
+    ],
+    threshold: 0.5,
+  });
+  const testCase = new LLMTestCase({
+    input: "I have a persistent cough and fever. Should I be worried?",
+    // Replace this with the actual output from your LLM application
+    actualOutput:
+      "A persistent cough and fever could be a viral infection or something more serious. See a doctor if symptoms worsen or don't improve in a few days.",
+    expectedOutput:
+      "A persistent cough and fever could indicate a range of illnesses, from a mild viral infection to more serious conditions like pneumonia or COVID-19. You should seek medical attention if your symptoms worsen, persist for more than a few days, or are accompanied by difficulty breathing, chest pain, or other concerning signs.",
+  });
+  await expect(testCase).toPass([correctnessMetric]);
+});
+```
+
+Importing `bencheval/vitest` registers the `toPass()` matcher. `npx bencheval test run` injects it for you, so the import only matters when you run the same file with `vitest` directly.
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Jev-as-a-judge">
+
+Set your `TYPESAFE_API_KEY` as an env variable ([configure Jev](/docs/metrics-introduction#configure-jev)) before running this example. No LLM key is needed.
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_example.py"
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.test_case import LLMTestCase, SingleTurnParams
+from bencheval.metrics import JevEval
+from bencheval import assert_test
+
+def test_correctness():
+    correctness_metric = JevEval(
+        name="Correctness",
+        evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT, SingleTurnParams.EXPECTED_OUTPUT],
+        questions=[
+            Noul("No fact in actual_output contradicts a fact in expected_output.", weight=2),
+            Score(
+                "How much of the detail in expected_output is present in actual_output?",
+                levels=["Almost none", "Some", "Most", "All of it"],
+            ),
+        ],
+        threshold=0.5,
+    )
+    test_case = LLMTestCase(
+        input="I have a persistent cough and fever. Should I be worried?",
+        # Replace this with the actual output from your LLM application
+        actual_output="A persistent cough and fever could be a viral infection or something more serious. See a doctor if symptoms worsen or don't improve in a few days.",
+        expected_output="A persistent cough and fever could indicate a range of illnesses, from a mild viral infection to more serious conditions like pneumonia or COVID-19. You should seek medical attention if your symptoms worsen, persist for more than a few days, or are accompanied by difficulty breathing, chest pain, or other concerning signs.",
+    )
+    assert_test(test_case, [correctness_metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="example.test.ts"
+import { it, expect } from "vitest";
+import { LLMTestCase, SingleTurnParams } from "bencheval/test-case";
+import { JevEval, Noul, Score } from "bencheval/metrics";
+import "bencheval/vitest";
+
+it("gives medically sound advice", async () => {
+  const correctnessMetric = new JevEval({
+    name: "Correctness",
+    evaluationParams: [
+      SingleTurnParams.ACTUAL_OUTPUT,
+      SingleTurnParams.EXPECTED_OUTPUT,
+    ],
+    questions: [
+      new Noul({
+        statement:
+          "No fact in actual_output contradicts a fact in expected_output.",
+        weight: 2,
+      }),
+      new Score({
+        question:
+          "How much of the detail in expected_output is present in actual_output?",
+        levels: ["Almost none", "Some", "Most", "All of it"],
+      }),
+    ],
+    threshold: 0.5,
+  });
+  const testCase = new LLMTestCase({
+    input: "I have a persistent cough and fever. Should I be worried?",
+    // Replace this with the actual output from your LLM application
+    actualOutput:
+      "A persistent cough and fever could be a viral infection or something more serious. See a doctor if symptoms worsen or don't improve in a few days.",
+    expectedOutput:
+      "A persistent cough and fever could indicate a range of illnesses, from a mild viral infection to more serious conditions like pneumonia or COVID-19. You should seek medical attention if your symptoms worsen, persist for more than a few days, or are accompanied by difficulty breathing, chest pain, or other concerning signs.",
+  });
+  await expect(testCase).toPass([correctnessMetric]);
+});
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+Then, run <Term py="bencheval test run" ts="npx bencheval test run"/> from the root directory of your project to evaluate your LLM app **end-to-end**:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval test run test_example.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval test run example.test.ts
+```
+
+</Case>
+
+</Switch>
+
+Congratulations! Your test case should have passed ✅ Let's breakdown what happened.
+
+- The variable `input` mimics a user input, and <Term py="actual_output" ts="actualOutput"/> is a placeholder for what your application's supposed to output based on this input.
+- The variable <Term py="expected_output" ts="expectedOutput"/> represents the ideal answer for a given `input`, and [`GEval`](/docs/metrics-llm-evals) is a research-backed metric provided by `bencheval` for you to evaluate your LLM output's on any custom metric with human-like accuracy.
+- In this example, the metric `criteria` is correctness of the <Term py="actual_output" ts="actualOutput"/> based on the provided <Term py="expected_output" ts="expectedOutput"/>, but not all metrics require an <Term py="expected_output" ts="expectedOutput"/>.
+- All metric scores range from 0 - 1, which the <Term py="threshold=0.5" ts="threshold: 0.5"/> threshold ultimately determines if your test have passed or not.
+
+If you run more than one test run, you will be able to **catch regressions** by comparing test cases side-by-side.
+
+</Tab>
+<Tab value="Multi-Turn">
+
+A [conversational test case](/docs/evaluation-multiturn-test-cases#conversational-test-case) in `bencheval` represents a **multi-turn interaction with your LLM app**, and contains information such as the actual conversation that took place in the format of `turn`s, and optionally the scenario of which a conversation happened.
+
+<ImageDisplayer
+  id="diagrams/in-house/evaluation/conversational-test-case"
+/>
+
+Run <Term py="touch test_example.py" ts="touch example.test.ts"/> in your terminal and paste in the following code:
+
+<Tabs items={["LLM-as-a-judge", "Jev-as-a-judge"]}>
+<Tab value="LLM-as-a-judge">
+
+Set your `OPENAI_API_KEY` as an env variable (or [configure any other LLM](/docs/metrics-introduction#configure-llm-judges)) before running this example.
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_example.py"
+from bencheval import assert_test
+from bencheval.test_case import Turn, ConversationalTestCase
+from bencheval.metrics import ConversationalGEval
+
+def test_professionalism():
+    professionalism_metric = ConversationalGEval(
+        name="Professionalism",
+        criteria="Determine whether the assistant has acted professionally based on the content.",
+        threshold=0.5
+    )
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="What is BenchEval?"),
+            Turn(role="assistant", content="BenchEval is an open-source LLM eval package.")
+        ]
+    )
+    assert_test(test_case, [professionalism_metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="example.test.ts"
+import { it, expect } from "vitest";
+import {
+  ConversationalTestCase,
+  MultiTurnParams,
+  Turn,
+} from "bencheval/test-case";
+import { ConversationalGEval } from "bencheval/metrics";
+import "bencheval/vitest";
+
+it("stays professional across the conversation", async () => {
+  const professionalismMetric = new ConversationalGEval({
+    name: "Professionalism",
+    criteria:
+      "Determine whether the assistant has acted professionally based on the content.",
+    evaluationParams: [MultiTurnParams.CONTENT],
+    threshold: 0.5,
+  });
+  const testCase = new ConversationalTestCase({
+    turns: [
+      new Turn({ role: "user", content: "What is BenchEval?" }),
+      new Turn({
+        role: "assistant",
+        content: "BenchEval is an open-source LLM eval package.",
+      }),
+    ],
+  });
+  await expect(testCase).toPass([professionalismMetric]);
+});
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+<Tab value="Jev-as-a-judge">
+
+Set your `TYPESAFE_API_KEY` as an env variable ([configure Jev](/docs/metrics-introduction#configure-jev)) before running this example. No LLM key is needed.
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_example.py"
+from bencheval.test_case import Turn, ConversationalTestCase, MultiTurnParams
+from bencheval.metrics.jev_eval import Noul, Score
+from bencheval.metrics import ConversationalJevEval
+from bencheval import assert_test
+
+def test_professionalism():
+    professionalism_metric = ConversationalJevEval(
+        name="Professionalism",
+        evaluation_params=[MultiTurnParams.CONTENT],
+        questions=[
+            Noul("Every assistant turn in turns is polite and professional in tone.", weight=2),
+            Score(
+                "How professional is the assistant across turns?",
+                levels=["Unprofessional", "Mostly unprofessional", "Mostly professional", "Fully professional"],
+            ),
+        ],
+        threshold=0.5,
+    )
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="What is BenchEval?"),
+            Turn(role="assistant", content="BenchEval is an open-source LLM eval package.")
+        ]
+    )
+    assert_test(test_case, [professionalism_metric])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="example.test.ts"
+import { it, expect } from "vitest";
+import {
+  ConversationalTestCase,
+  MultiTurnParams,
+  Turn,
+} from "bencheval/test-case";
+import { ConversationalJevEval, Noul, Score } from "bencheval/metrics";
+import "bencheval/vitest";
+
+it("stays professional across the conversation", async () => {
+  const professionalismMetric = new ConversationalJevEval({
+    name: "Professionalism",
+    evaluationParams: [MultiTurnParams.CONTENT],
+    questions: [
+      new Noul({
+        statement:
+          "Every assistant turn in turns is polite and professional in tone.",
+        weight: 2,
+      }),
+      new Score({
+        question: "How professional is the assistant across turns?",
+        levels: [
+          "Unprofessional",
+          "Mostly unprofessional",
+          "Mostly professional",
+          "Fully professional",
+        ],
+      }),
+    ],
+    threshold: 0.5,
+  });
+  const testCase = new ConversationalTestCase({
+    turns: [
+      new Turn({ role: "user", content: "What is BenchEval?" }),
+      new Turn({
+        role: "assistant",
+        content: "BenchEval is an open-source LLM eval package.",
+      }),
+    ],
+  });
+  await expect(testCase).toPass([professionalismMetric]);
+});
+```
+
+</Case>
+
+</Switch>
+
+</Tab>
+</Tabs>
+
+Then, run <Term py="bencheval test run" ts="npx bencheval test run"/> from the root directory of your project to evaluate your LLM app **end-to-end**:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval test run test_example.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval test run example.test.ts
+```
+
+</Case>
+
+</Switch>
+
+🎉 Congratulations! Your test case should have passed ✅ Let's breakdown what happened.
+
+- The variable `role` distinguishes between the end user and your LLM application, and `content` contains either the user’s input or the LLM’s output.
+- In this example, the `criteria` metric evaluates the professionalism of the sequence of `content`.
+- All metric scores range from 0 - 1, which the <Term py="threshold=0.5" ts="threshold: 0.5"/> threshold ultimately determines if your test have passed or not.
+
+If you run more than one test run, you will be able to **catch regressions** by comparing test cases side-by-side.
+
+</Tab>
+</Tabs>
+
+### Save Results
+
+Test runs are cached locally, and you can choose where results are saved. If you're logged in, they also appear on Confident AI.
+
+<Tabs items={["Locally in JSON", "Confident AI"]}>
+<Tab value="Locally in JSON">
+
+Simply set the `BENCHEVAL_RESULTS_FOLDER` environment variable to your relative path of choice. Everything `bencheval` stores locally, including the SQLite alternative, is explained [here](/docs/evaluation-local-backend-storage).
+
+```bash
+# linux
+export BENCHEVAL_RESULTS_FOLDER="./data"
+
+# or windows
+set BENCHEVAL_RESULTS_FOLDER=.\data
+```
+
+</Tab>
+<Tab value="Confident AI">
+
+Run <Term py="bencheval view" ts="npx bencheval view"/> to view your newly ran test run on the platform:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval view
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval view
+```
+
+</Case>
+
+</Switch>
+
+The <Term py="bencheval view" ts="npx bencheval view"/> command requires that the test run that you ran above has been successfully cached locally. If something errors, simply run a new test run after logging in with <Term py="bencheval login" ts="npx bencheval login"/>:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+bencheval login
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx bencheval login
+```
+
+</Case>
+
+</Switch>
+
+<VideoDisplayer
+  src={ASSETS.evaluationOverview}
+  confidentUrl="/docs/getting-started/setup"
+  label="Watch full guide on Confident AI"
+  description="A complete walkthrough of running and analyzing your first evals."
+/>
+
+</Tab>
+</Tabs>
+
+<span id="evals-with-llm-tracing" />
+
+## Evaluate an AI Agent
+
+AI agents often take many steps before producing a result. To evaluate whether an agent completed its task and how it got there, first instrument it with [LLM tracing](/docs/evaluation-llm-tracing), then score its complete trajectory.
+
+<Steps>
+<Step>
+
+### Build Dataset
+
+Create a small dataset of representative tasks for your agent:
+
+<Switch>
+
+<Case id="python">
+
+```python
+from bencheval.dataset import EvaluationDataset, Golden
+
+dataset = EvaluationDataset(goldens=[Golden(input="Plan a three-day trip to Paris")])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { EvaluationDataset, Golden } from "bencheval/dataset";
+
+const dataset = new EvaluationDataset({
+  goldens: [new Golden({ input: "Plan a three-day trip to Paris" })],
+});
+```
+
+</Case>
+
+</Switch>
+
+</Step>
+<Step>
+
+### Instrument and Evaluate Trajectory
+
+Each example instruments the agent, captures one complete trace per golden, and applies `TaskCompletionMetric` to the full trajectory.
+
+<Switch>
+
+<Case id="python">
+
+Pick your stack below, paste the snippet, and run it. Every integration ships an **Async** sample (the default — runs goldens concurrently) and a **Sync** sample (one golden at a time, useful for debugging or rate-limited providers):
+
+</Case>
+
+<Case id="typescript">
+
+Paste the snippet below and run it — goldens are evaluated concurrently as your app produces their traces:
+
+</Case>
+
+</Switch>
+
+<include cwd>snippets/evaluation/end-to-end-agent-framework-tabs.mdx</include>
+
+Then run the file:
+
+<Switch>
+
+<Case id="python">
+
+```bash
+python main.py
+```
+
+</Case>
+
+<Case id="typescript">
+
+```bash
+npx tsx main.ts
+```
+
+</Case>
+
+</Switch>
+
+🎉 Congratulations! Your eval should have run ✅ A quick recap of what happened:
+
+- <Term py="evals_iterator()" ts="evalsIterator()" /> looped through your dataset,
+  capturing one trace per golden.
+- <Switch><Case id="python">Your integration's adapter (or `@observe`) created spans</Case><Case id="typescript">Your integration (or `observe`)</Case></Switch> recorded the agent's internal steps.
+- `TaskCompletionMetric` analyzed the complete ordered trace after the agent finished.
+- BenchEval aggregated everything into one test run.
+
+</Step>
+<Step>
+
+### Evaluate Individual Components
+
+Trajectory-based evaluation tells you whether the complete path was effective. [Component-level evaluation](/docs/evaluation-component-level-llm-evals) uses the same trace to score one span at a time, helping you identify which planner, retriever, tool call, LLM generation, or sub-agent caused a failure.
+
+<ImageDisplayer
+  id="diagrams/in-house/evaluation/component-level-evals"
+/>
+
+Once your agent is traced, attach component metrics only to the spans you need to diagnose. Trajectory and component scores can run together in the same test run. See the [component-level guide](/docs/evaluation-component-level-llm-evals) for stack-specific examples, sub-agent evaluation, retriever scoring, and span customization.
+
+</Step>
+</Steps>
+
+To run the trajectory eval inside your test suite, invoke the traced agent from the assertion and pass the trajectory metric. Any component metrics attached to its spans run during the same test:
+
+<Switch>
+
+<Case id="python">
+
+```python title="test_agent.py"
+from bencheval.metrics import TaskCompletionMetric
+from bencheval.dataset import Golden
+from bencheval import assert_test
+from agent import my_agent
+import pytest
+
+goldens = [Golden(input="Plan a three-day trip to Paris")]
+
+@pytest.mark.parametrize("golden", goldens)
+def test_agent(golden: Golden):
+    my_agent(golden.input)
+    assert_test(golden=golden, metrics=[TaskCompletionMetric()])
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript title="agent.test.ts"
+import { TaskCompletionMetric } from "bencheval/metrics";
+import { Golden } from "bencheval/dataset";
+import { myAgent } from "./agent";
+import { expect, it } from "vitest";
+import "bencheval/vitest";
+
+const goldens = [new Golden({ input: "Plan a three-day trip to Paris" })];
+
+it.each(goldens)("completes the agent trajectory #%$", async (golden) => {
+  await expect(golden).toPass([new TaskCompletionMetric()], {
+    task: (g) => myAgent(g.input),
+  });
+});
+```
+
+</Case>
+
+</Switch>
+
+Either way, run it with <Term py="bencheval test run" ts="npx bencheval test run"/> like any other test file.
+
+:::tip
+Every <Term py="evals_iterator()" ts="evalsIterator()"/> run is snapshotted to disk, so you can open it in a trace-tree TUI — with trajectory scores, per-span scores, and metric reasons — by running bare <Term py="bencheval inspect" ts="npx bencheval inspect"/>. See the [`bencheval inspect` reference](/docs/command-line-interface#inspect) for full details.
+
+<ImageDisplayer
+  id="screenshots/bencheval/inspect-trace-tree"
+/>
+
+:::
+
+## Evaluating Production Traces
+
+The tests above cover what you knew to test. Once your app is live, the same traces can go to [Confident AI](https://www.confident-ai.com/products/llm-observability), which runs evals on **traces, spans, and threads (conversations) in production** and surfaces the failing ones so they can become your next test cases.
+
+Get an [API key from Confident AI](https://cloud.confident-ai.com) and set it in the CLI:
+
+```bash
+CONFIDENT_API_KEY="confident_us..."
+```
+
+✅ Done. Every trace your AI agent produces will now be sent to Confident AI, and failing traces will show up there.
+
+`bencheval`'s LLM tracing implementation is **non-instrusive**, meaning it will not affect any part of your code.
+
+<Tabs items={["Trace-Level Evals in Prod", "Span (component-level) Evals in Prod", "Thread (conversation) Evals in Prod"]}>
+<Tab value="Trace-Level Evals in Prod">
+
+Trace-level evals can score the observable result with [end-to-end evaluation](/docs/evaluation-end-to-end-llm-evals) or analyze an agent's complete internal path with [trajectory-based evaluation](/docs/evaluation-trajectory-based-llm-evals).
+
+<VideoDisplayer
+  src={ASSETS.tracingTraces}
+  confidentUrl="/docs/llm-tracing/introduction"
+  label="Trace-level evals in production"
+  description="Score complete results or agent trajectories on production traces."
+/>
+
+</Tab>
+<Tab value="Span (component-level) Evals in Prod">
+
+Spans make up a trace and evals on spans represents [component-level evaluations](/docs/evaluation-component-level-llm-evals), where individual components in your LLM app are being evaluated.
+
+<VideoDisplayer
+  src={ASSETS.tracingSpans}
+  confidentUrl="/docs/llm-tracing/introduction"
+  label="Span-level evals in production"
+  description="Evaluate individual components like tool calls and retrievals inside each trace."
+/>
+
+</Tab>
+<Tab value="Thread (conversation) Evals in Prod">
+
+Threads are made up of **one or more traces**, and represents a multi-turn interaction to be evaluated.
+
+<VideoDisplayer
+  src={ASSETS.tracingThreads}
+  confidentUrl="/docs/llm-tracing/introduction"
+  label="Thread (conversation) evals in production"
+  description="Group traces into threads to evaluate whole conversations."
+/>
+
+</Tab>
+</Tabs>
+
+## Framework Integrations
+
+Already building with an agent framework? BenchEval integrations capture its traces and spans so the same metrics can evaluate complete trajectories and individual components with minimal instrumentation.
+
+Here are a few examples available for your selected SDK:
+
+<include cwd>
+  snippets/integrations/framework-integration-card-examples.mdx
+</include>
+
+[Browse all framework integrations →](/integrations)
+
+## Next Steps
+
+- Learn the core concepts if you want to build a repeatable eval suite:
+
+  - [Test cases](/docs/evaluation-test-cases)
+  - [Metrics](/docs/metrics-introduction)
+  - [Datasets](/docs/evaluation-datasets)
+
+- Follow a use-case quickstart if you want a path tailored to your system:
+
+  - [AI agents](/docs/getting-started-agents)
+  - [Voice agents](/docs/evaluation-voice)
+  - [Chatbots](/docs/getting-started-chatbots)
+  - [RAG](/docs/getting-started-rag)
+
+- Explore other workflows when you're ready to go beyond a single eval:
+
+  - [Generate synthetic data](/docs/synthesizer-introduction)
+  - [Simulate conversations](/docs/conversation-simulator)
+  - [Use integrations](/integrations) with LangChain, LangGraph, OpenAI, CrewAI, and more
+
+If you're already in production, [Confident AI](https://www.confident-ai.com/products/llm-observability)
+surfaces the production traces that fail before anyone has written an eval for
+them, and turns them into goldens for your next dataset.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "Why did my eval get stuck?",
+      answer:
+        "Most LLM-as-a-judge metrics call an evaluation model. If the provider is rate-limited, out of quota, or slow to respond, the eval may appear stuck. Check your model provider key, quota, and network access.",
+    },
+    {
+      question: "Do I need Confident AI for this quickstart?",
+      answer: (
+        <>
+          No. BenchEval runs locally. Confident AI is optional and comes in once
+          your app is in production, where it surfaces failing traces and
+          turns them into your next eval.
+        </>
+      ),
+    },
+    {
+      question: "Where should I put this test file?",
+      answer: (
+        <>
+          Put it anywhere your test runner can discover it, usually alongside
+          your app or in a <code>tests/</code> folder. Then run{" "}
+          <Term
+            py="bencheval test run path/to/test_file.py"
+            ts="npx bencheval test run path/to/file.test.ts"
+          />
+          .
+        </>
+      ),
+    },
+    {
+      question: "Can I use a model other than OpenAI?",
+      answer:
+        "Yes. BenchEval supports multiple model providers and custom/local models for evaluation. OpenAI is only the quickest default path for many examples.",
+    },
+    {
+      question: "What should I read after this?",
+      answer: (
+        <>
+          If you're evaluating an agent, start with tracing. If you're building
+          a repeatable eval suite, start with datasets and metrics.
+        </>
+      ),
+    },
+  ]}
+/>
+
+<Only id="python">
+
+## Full Example
+
+You can find the full example [here on our Github](https://github.com/confident-ai/bencheval/blob/main/examples/getting_started/test_example.py).
+
+</Only>

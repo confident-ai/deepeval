@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -121,6 +121,7 @@ celerybeat.pid
 
 # Environments
 .env
+.env.local
 .venv
 env/
 venv/
@@ -160,15 +161,30 @@ cython_debug/
 .idea/
 docs/.docusaurus
 node_modules
-.deepeval
-.deepeval-cache.json
-.deepeval_telemetry.txt
+.bencheval
+.bencheval-cache.json
+.bencheval_telemetry.txt
 .vector_db
 */cache
 
-# deepeval tests
+# bencheval tests
 secrets
+
+# Generated voice simulation audio (voice_simulations/ was the old default)
+.bencheval-voice-simulations/
+voice_simulations/
 
 # Mac OS system files
 **/.DS_Store
 
+# Cursor IDE local config (rules, etc.)
+.cursor/
+
+
+# Local voice QA runs
+voice_qa/
+
+# Local Claude Code instructions
+CLAUDE.md
+
+.claude/
