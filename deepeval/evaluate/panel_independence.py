@@ -345,12 +345,10 @@ def _collect(
             if keep is not None and judge not in keep:
                 continue
             if judge in cast:
-                if not classifiers:
-                    raise ValueError(
-                        "test case %r has two metrics named %r: give them "
-                        "distinct names" % (name, judge)
-                    )
-                verdict = None  # two labels from one classifier: no verdict
+                raise ValueError(
+                    "test case %r has two judges named %r: give them "
+                    "distinct names" % (name, judge)
+                )
             cast[judge] = verdict
             if expected_label is not None:
                 labels.add(expected_label)
@@ -395,13 +393,30 @@ def _verdicts(
     tr: TestResult, classifiers: bool
 ) -> Iterable[Tuple[str, Optional[str], Optional[str]]]:
     if classifiers:
+        # A classifier that gives several labels gives one Classification per
+        # label, and only the first carries the model and the error. So an
+        # entry without a model that follows one with the same name is
+        # another label of the same classifier, not another judge.
+        groups: List[list] = []
         for c in tr.classifications or []:
-            judge = _judge_name(c.name, c.evaluation_model)
-            label = c.label if c.error is None else None
-            expected = (
-                c.expected_label if isinstance(c.expected_label, str) else None
-            )
-            yield judge, label, expected
+            if (
+                groups
+                and c.evaluation_model is None
+                and c.name == groups[-1][0].name
+            ):
+                groups[-1].append(c)
+            else:
+                groups.append([c])
+        for group in groups:
+            first = group[0]
+            judge = _judge_name(first.name, first.evaluation_model)
+            # An error, or more than one label, is no single verdict.
+            if first.error is not None or len(group) > 1:
+                label = None
+            else:
+                label = first.label
+            expected = first.expected_label
+            yield judge, label, expected if isinstance(expected, str) else None
         return
     for md in tr.metrics_data or []:
         if getattr(md, "expectations_data", None) is not None:
@@ -794,15 +809,18 @@ def _expected(
             if all(x == 1 for x in given):
                 wrong += 1
 
-    def label(o: Union[int, str]) -> str:
-        return slots[o] if isinstance(o, int) else o
+    def right(o: Union[int, str], expected: str) -> bool:
+        # Only a label can be right. Section 6a compares the outcome's text,
+        # so a label literally named "split" or "abstain" would let a tie or
+        # a missing majority count as right; no published vector has one.
+        return isinstance(o, int) and slots[o] == expected
 
     return ExpectedVerdictResult(
         test_cases=len(graded),
         accuracy=accuracy,
         best_single_accuracy=max(values) if values else None,
         majority_accuracy=sum(
-            1 for t in graded if label(outcome[t]) == gold[cases[t]]
+            1 for t in graded if right(outcome[t], gold[cases[t]])
         )
         / len(graded),
         split_test_cases=sum(1 for t in graded if outcome[t] == "split"),
