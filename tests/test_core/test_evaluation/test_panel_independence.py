@@ -367,3 +367,57 @@ def test_reads_an_evaluate_run(experimental, quiet_test_run, run_async):
     assert got == _measure(
         VOTES, options=[FAIL, PASS], abstain=frozenset(), gold=EXPECTED
     )
+
+
+def test_a_classifier_with_several_labels_is_one_judge(experimental):
+    def entry(label, model, expected):
+        return Classification(
+            name="Topic",
+            label=label,
+            expectedLabel=expected,
+            evaluationModel=model,
+        )
+
+    def case(name, entries):
+        return TestResult(
+            name=name,
+            success=True,
+            conversational=False,
+            metrics_data=None,
+            classifications=entries,
+        )
+
+    # Only the first label of a classifier carries its model.
+    run = [
+        case(
+            "t0",
+            [entry("billing", A, "billing"), entry("refund", None, "billing")]
+            + [entry("billing", B, "billing")],
+        ),
+        case(
+            "t1", [entry("refund", A, "refund"), entry("refund", B, "refund")]
+        ),
+        case(
+            "t2", [entry("billing", A, "refund"), entry("refund", B, "refund")]
+        ),
+    ]
+    got = panel_independence(run, classifiers=True).overall
+    assert got.judges == ["Topic (model-a)", "Topic (model-b)"]
+    votes = {
+        "Topic (model-a)": {"t0": None, "t1": "refund", "t2": "billing"},
+        "Topic (model-b)": {"t0": "billing", "t1": "refund", "t2": "refund"},
+    }
+    gold = {"t0": "billing", "t1": "refund", "t2": "refund"}
+    assert got == _measure(votes, abstain=frozenset(), gold=gold)
+
+
+def test_a_label_named_like_an_outcome_is_not_a_majority():
+    # A tie on t1, and the expected label is literally "split".
+    votes = {
+        "a": {"t0": "split", "t1": "split", "t2": "x"},
+        "b": {"t0": "split", "t1": "x", "t2": "x"},
+    }
+    gold = {"t0": "split", "t1": "split", "t2": "x"}
+    got = _measure(votes, abstain=frozenset(), gold=gold).expected
+    assert got.split_test_cases == 1
+    assert got.majority_accuracy == pytest.approx(2 / 3)
