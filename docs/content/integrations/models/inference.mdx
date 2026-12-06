@@ -5,26 +5,27 @@ sidebar_label: Inference.net
 languages: [python, typescript]
 ---
 
-`deepeval` supports running evaluations with any provider that exposes an OpenAI-compatible Chat Completions API. You can connect [Inference.net](https://inference.net/) through `LocalModel` to run `deepeval` metrics against hosted open-weight models—such as `deepseek/deepseek-v4.1-flash`, `deepseek/deepseek-v4.1-flash-1017-cyber` (available via Privileged Model Access), `moonshotai/kimi-k3.1-pro`, and `zai-org/glm-5.3`.
+`deepeval` supports running evaluations with any provider that exposes an OpenAI-compatible Chat Completions API. You can connect [Inference.net](https://inference.net/) through `LocalModel` to run `deepeval` metrics against hosted open-weight models such as `deepseek-v4.1-flash`, `deepseek-v4.1-flash-1017-cyber` (available via Privileged Model Access), `moonshotai/kimi-k3.1-pro`, and `glm-5.3`.
 
 Follow the [Inference.net getting started guide](https://inference.net/docs/getting-started/) to create an `INFERENCE_API_KEY` and check the [Inference.net model catalog](https://inference.net/models/) for current model IDs.
 
 ### Command Line
 
-To configure an Inference.net model as the default evaluator through the CLI, run:
+To configure an Inference.net model as the default evaluator through the CLI and persist the prompted API key to `.env.local`, run:
 
 ```bash
 deepeval set-local-model \
-    --model="deepseek/deepseek-v4.1-flash" \
+    --model="deepseek-v4.1-flash" \
     --base-url="https://api.inference.net/v1" \
-    --prompt-api-key
+    --prompt-api-key \
+    --save=dotenv
 ```
 
-Enter your `INFERENCE_API_KEY` when prompted. For US data residency, use `--base-url="https://us.api.inference.net/v1"`.
+Enter your `INFERENCE_API_KEY` when prompted. For US data residency on Inference.net-hosted models carrying the `US` badge in the model catalog, use `--base-url="https://us.api.inference.net/v1"`.
 
 :::tip[Persisting settings]
-You can persist CLI settings with the optional `--save` flag.
-See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+`--save=dotenv` writes the prompted API key and settings to `.env.local` so subsequent evaluations can load `LOCAL_MODEL_API_KEY`.
+See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save) for other `--save` targets.
 :::
 
 ### In Code
@@ -44,7 +45,7 @@ from deepeval.metrics import AnswerRelevancyMetric
 from deepeval.models import LocalModel
 
 model = LocalModel(
-    model="deepseek/deepseek-v4.1-flash",
+    model="deepseek-v4.1-flash",
     base_url="https://api.inference.net/v1",
     api_key=os.environ["INFERENCE_API_KEY"],
     temperature=0,
@@ -55,9 +56,9 @@ answer_relevancy = AnswerRelevancyMetric(model=model)
 
 There are **ZERO** mandatory and **SIX** optional parameters when creating a `LocalModel`:
 
-- [Optional] `model`: A string specifying the Inference.net model ID to use (for example, `"deepseek/deepseek-v4.1-flash"`, `"moonshotai/kimi-k3.1-pro"`, or `"zai-org/glm-5.3"`). Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error at runtime if unset.
+- [Optional] `model`: A string specifying the Inference.net model ID to use (for example, `"deepseek-v4.1-flash"`, `"moonshotai/kimi-k3.1-pro"`, or `"glm-5.3"`). Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error at runtime if unset.
 - [Optional] `api_key`: A string specifying your Inference.net API key (`INFERENCE_API_KEY`). Defaults to `LOCAL_MODEL_API_KEY` if not passed; raises an error at runtime if unset.
-- [Optional] `base_url`: A string specifying the Inference.net OpenAI-compatible endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US data residency). Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
+- [Optional] `base_url`: A string specifying the Inference.net OpenAI-compatible endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US-hosted models). Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
 - [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
 - [Optional] `format`: A string stored by `LocalModel` but not used in requests. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset. To request a response format, pass `response_format` through `generation_kwargs` instead.
 - [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the `chat.completions.create(...)` call.
@@ -69,13 +70,13 @@ Any `**kwargs` you would like to use for your model can be passed directly to `L
 </Tab>
 <Tab value="ENV">
 
-To use an Inference.net model via environment variables in `deepeval`, set `USE_LOCAL_MODEL=1`, `LOCAL_MODEL_BASE_URL=https://api.inference.net/v1`, `LOCAL_MODEL_API_KEY=$INFERENCE_API_KEY`, and `LOCAL_MODEL_NAME=deepseek/deepseek-v4.1-flash` in your environment, then pass the model name to your metric:
+To use an Inference.net model via environment variables in `deepeval`, set `USE_LOCAL_MODEL=1`, `LOCAL_MODEL_BASE_URL=https://api.inference.net/v1`, `LOCAL_MODEL_API_KEY=$INFERENCE_API_KEY`, and `LOCAL_MODEL_NAME=deepseek-v4.1-flash` in your environment, then pass the model name to your metric:
 
 ```python
 from deepeval.metrics import AnswerRelevancyMetric
 
 answer_relevancy = AnswerRelevancyMetric(
-    model="deepseek/deepseek-v4.1-flash",
+    model="deepseek-v4.1-flash",
 )
 ```
 
@@ -94,7 +95,7 @@ import { AnswerRelevancyMetric } from "deepeval/metrics";
 import { LocalModel } from "deepeval/models";
 
 const model = new LocalModel({
-  model: "deepseek/deepseek-v4.1-flash",
+  model: "deepseek-v4.1-flash",
   baseURL: "https://api.inference.net/v1",
   apiKey: process.env.INFERENCE_API_KEY,
   temperature: 0,
@@ -107,7 +108,7 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `
 
 - [Optional] `model`: A string specifying the Inference.net model ID to use. Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error if unset.
 - [Optional] `apiKey`: A string specifying your Inference.net API key. Defaults to `LOCAL_MODEL_API_KEY` if not passed.
-- [Optional] `baseURL`: A string specifying the Inference.net endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US data residency). Defaults to `LOCAL_MODEL_BASE_URL` if not passed; raises an error if unset.
+- [Optional] `baseURL`: A string specifying the Inference.net endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US-hosted models). Defaults to `LOCAL_MODEL_BASE_URL` if not passed; raises an error if unset.
 - [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely.
 - [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
 - [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
@@ -120,7 +121,7 @@ There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `
 
 ```bash
 # .env.local
-LOCAL_MODEL_NAME=deepseek/deepseek-v4.1-flash
+LOCAL_MODEL_NAME=deepseek-v4.1-flash
 LOCAL_MODEL_BASE_URL=https://api.inference.net/v1
 LOCAL_MODEL_API_KEY=<your-inference-api-key>
 ```
@@ -145,12 +146,12 @@ const answerRelevancy = new AnswerRelevancyMetric({
 
 ### Reverting to OpenAI
 
-To disable the custom OpenAI-compatible endpoint and return to OpenAI:
+To disable the custom OpenAI-compatible endpoint and clear the saved `.env.local` settings:
 
 ```bash
-deepeval unset-local-model
+deepeval unset-local-model --save=dotenv
 ```
 
 :::info
-See the [Inference.net documentation](https://inference.net/docs/getting-started/) for authentication and US data-residency options (`https://us.api.inference.net/v1`), and the [Inference.net model catalog](https://inference.net/models/) for available models (including `deepseek/deepseek-v4.1-flash-1017-cyber` for accounts with Privileged Model Access).
+See the [Inference.net documentation](https://inference.net/docs/getting-started/) for authentication and US data-residency options (`https://us.api.inference.net/v1`), and the [Inference.net model catalog](https://inference.net/models/) for available models (including `deepseek-v4.1-flash-1017-cyber` for accounts with Privileged Model Access).
 :::
