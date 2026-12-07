@@ -4,17 +4,29 @@ from typing import Optional, List
 from deepeval.dataset.golden import Golden, ConversationalGolden
 
 
+def copy_golden_for_api(golden):
+    """Return a copy of a golden that ``_prepare_for_api`` can change freely.
+
+    The preparation drops the name and retrieval context sources, which must
+    stay on the user's own golden. It reassigns those fields rather than
+    editing them in place, so a shallow copy (plus copies of the turns it
+    edits) is enough, and fields such as a live judge model in
+    ``expectations`` are shared rather than deep-copied.
+    """
+    copy = golden.model_copy()
+    if getattr(copy, "turns", None):
+        copy.turns = [turn.model_copy() for turn in copy.turns]
+    return copy
+
+
 def _prepare_copies_for_api(api_dataset) -> None:
-    # Pydantic keeps the caller's golden instances, so prepare copies: the
-    # preparation drops names and retrieval context sources, which must stay
-    # on the user's local goldens.
     if api_dataset.goldens:
         api_dataset.goldens = [
-            golden.model_copy(deep=True) for golden in api_dataset.goldens
+            copy_golden_for_api(golden) for golden in api_dataset.goldens
         ]
     if api_dataset.conversational_goldens:
         api_dataset.conversational_goldens = [
-            golden.model_copy(deep=True)
+            copy_golden_for_api(golden)
             for golden in api_dataset.conversational_goldens
         ]
     for golden in api_dataset.goldens or []:

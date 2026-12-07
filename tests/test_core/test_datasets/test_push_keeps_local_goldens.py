@@ -93,3 +93,21 @@ def test_update_golden_does_not_modify_passed_golden(api):
     assert "name" not in body
     assert body["retrievalContext"] == ["ctx"]
     _assert_golden_intact(golden)
+
+
+def test_api_copy_shares_fields_it_does_not_change():
+    # A golden can hold objects that can't be deep-copied, such as a live
+    # judge model with an HTTP client; the copy must not try to copy them.
+    from deepeval.dataset.api import copy_golden_for_api
+
+    golden = _golden()
+    golden.additional_metadata = {"client": object()}
+    convo = _convo_golden()
+
+    golden_copy = copy_golden_for_api(golden)
+    convo_copy = copy_golden_for_api(convo)
+
+    assert golden_copy is not golden
+    assert golden_copy.additional_metadata is golden.additional_metadata
+    assert convo_copy.turns is not convo.turns
+    assert convo_copy.turns[0] is not convo.turns[0]

@@ -32,6 +32,7 @@ from deepeval.dataset.utils import (
     trimAndLoadJson,
 )
 from deepeval.dataset.api import (
+    copy_golden_for_api,
     APIDataset,
     DatasetHttpResponse,
     APIQueueDataset,
@@ -1205,7 +1206,7 @@ class EvaluationDataset:
         api = Api(api_key=self.confident_api_key)
 
         # Prepare a copy so the caller's golden keeps its name and sources.
-        golden = golden.model_copy(deep=True)
+        golden = copy_golden_for_api(golden)
         golden._prepare_for_api()
         try:
             golden_body = golden.model_dump(by_alias=True, exclude_none=True)
