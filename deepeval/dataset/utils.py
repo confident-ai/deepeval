@@ -337,6 +337,7 @@ def parse_turns(turns_str: Any) -> List[Turn]:
             raise ValueError(f"Turn at index {i} is missing a valid 'content'.")
 
         if "retrieval_context" in turn:
+            turn = dict(turn)
             turn["retrieval_context"] = reconstruct_retrieval_context(
                 turn["retrieval_context"]
             )
