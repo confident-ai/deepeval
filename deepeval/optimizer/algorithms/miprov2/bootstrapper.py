@@ -8,6 +8,8 @@ from typing import List, Optional, Union, TYPE_CHECKING, Tuple
 from deepeval.errors import DeepEvalError
 from deepeval.dataset.golden import Golden, ConversationalGolden
 from deepeval.prompt.prompt import Prompt
+from deepeval.optimizer.utils import _create_prompt
+from deepeval.utils import serialize_to_json
 from deepeval.metrics.utils import copy_metrics
 from deepeval.optimizer.scorer import Scorer
 from deepeval.optimizer.scorer.utils import (
@@ -380,6 +382,11 @@ def render_prompt_with_demonstrations(
             new_messages[0] = PromptMessage(
                 role=first.role, content=f"{demo_text}\n\n{first.content}"
             )
-        return Prompt(messages_template=new_messages)
+        return _create_prompt(
+            prompt,
+            serialize_to_json(
+                [message.model_dump() for message in new_messages]
+            ),
+        )
     else:
-        return Prompt(text_template=f"{demo_text}\n\n{prompt.text_template}")
+        return _create_prompt(prompt, f"{demo_text}\n\n{prompt.text_template}")
