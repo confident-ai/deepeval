@@ -58,36 +58,19 @@ def to_hex_string(id_value: int | bytes, length: int = 32) -> str:
 
 def set_trace_time(trace: Trace):
     """
-    Set the trace time based on the root span with the largest start and end time gap.
+    Set the trace interval to include all completed root spans.
 
     Args:
         trace: The trace object to update
     """
 
-    if not trace.root_spans:
+    completed_spans = [
+        span for span in trace.root_spans if span.end_time is not None
+    ]
+    if not completed_spans:
         return
-
-    # Find the root span with the largest time gap
-    max_gap = 0
-    target_span = None
-
-    for span in trace.root_spans:
-        # Skip spans that don't have both start and end times
-        if span.end_time is None:
-            continue
-
-        # Calculate the time gap
-        time_gap = span.end_time - span.start_time
-
-        # Update if this span has a larger gap
-        if time_gap > max_gap:
-            max_gap = time_gap
-            target_span = span
-
-    # If we found a valid span, set the trace time to match
-    if target_span is not None:
-        trace.start_time = target_span.start_time
-        trace.end_time = target_span.end_time
+    trace.start_time = min(span.start_time for span in completed_spans)
+    trace.end_time = max(span.end_time for span in completed_spans)
 
 
 def _flatten_system_instructions(system_instructions: list) -> list:
