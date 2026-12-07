@@ -85,3 +85,39 @@ class TestCodeScanner:
     def test_instruction_stored(self, no_model_init):
         sc = CodeScanner(model=object(), instruction="be strict")
         assert sc.instruction == "be strict"
+
+    def test_scan_records_failed_batches(self, no_model_init, monkeypatch):
+        calls = {"n": 0}
+
+        def flaky(*a, **k):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise RuntimeError("boom")
+            return CodeFindingsList(findings=[_finding(fp=f"f{calls['n']}.py")])
+
+        monkeypatch.setattr(cs_module, "generate", flaky)
+        sc = CodeScanner(model=object(), limit=50)
+        out = sc.scan(_chunks(3))
+        assert len(out) == 2
+        assert sc.batch_count == 3
+        assert [str(e) for e in sc.batch_errors] == ["boom"]
+
+        # The next scan starts from a clean slate.
+        monkeypatch.setattr(
+            cs_module,
+            "generate",
+            lambda *a, **k: CodeFindingsList(findings=[]),
+        )
+        sc.scan(_chunks(1))
+        assert sc.batch_count == 1
+        assert sc.batch_errors == []
+
+    def test_a_scan_records_failed_batches(self, no_model_init, monkeypatch):
+        async def boom(*a, **k):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(cs_module, "a_generate", boom)
+        sc = CodeScanner(model=object(), limit=50)
+        assert asyncio.run(sc.a_scan(_chunks(2))) == []
+        assert sc.batch_count == 2
+        assert [str(e) for e in sc.batch_errors] == ["boom", "boom"]

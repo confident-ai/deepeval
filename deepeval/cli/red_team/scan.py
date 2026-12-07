@@ -86,6 +86,21 @@ def scan(
         findings = asyncio.run(scanner.a_scan(chunks))
     else:
         findings = scanner.scan(chunks)
+    if scanner.batch_errors:
+        failed, total = len(scanner.batch_errors), scanner.batch_count
+        if failed == total:
+            # Nothing was scanned; reporting "no vulnerabilities" would pass CI.
+            typer.echo(
+                f"Scan failed: all {total} batch(es) raised an error, so no "
+                f"code was scanned. Last error: {scanner.batch_errors[-1]}",
+                err=True,
+            )
+            raise typer.Exit(code=1)
+        typer.echo(
+            f"Warning: {failed} of {total} batch(es) failed; findings for "
+            "the code in them are missing from this report.",
+            err=True,
+        )
     findings = filter_by_severity(findings, min_severity or cfg.min_severity)
 
     rendered = formatters[output_format](findings)

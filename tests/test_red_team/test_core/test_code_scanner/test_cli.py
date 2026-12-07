@@ -122,3 +122,24 @@ class TestScanCli:
         )
         assert r.exit_code == 0
         assert len(calls) == 1 and len(calls[0]) == 1
+
+    def test_scan_fails_when_every_batch_errors(
+        self, runner, scan_dir, monkeypatch
+    ):
+        def boom(*a, **k):
+            raise RuntimeError("401 invalid api key")
+
+        monkeypatch.setattr(cs_module, "generate", boom)
+        r = runner.invoke(
+            app,
+            ["red-team", "--scan", scan_dir, "--no-fail-on-findings"],
+        )
+        # Nothing was scanned, so this must not read as a clean pass.
+        assert r.exit_code == 1
+        assert "No vulnerabilities found" not in r.stdout
+        assert "401 invalid api key" in r.stderr
+
+    def test_empty_scan_still_passes(self, runner, tmp_path):
+        r = runner.invoke(app, ["red-team", "--scan", str(tmp_path)])
+        assert r.exit_code == 0
+        assert "No vulnerabilities found" in r.stdout
