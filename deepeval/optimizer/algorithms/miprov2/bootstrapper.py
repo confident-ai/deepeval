@@ -132,7 +132,11 @@ class DemonstrationBootstrapper:
         self.random_state.shuffle(shuffled_indices)
 
         max_attempts = min(
-            len(goldens), self.max_bootstrapped_demonstrations * 3
+            len(goldens),
+            max(
+                self.max_bootstrapped_demonstrations * 3,
+                self.max_labeled_demonstrations * self.num_demonstration_sets,
+            ),
         )
         prompt_dict = {"__module__": prompt}
 
@@ -221,7 +225,11 @@ class DemonstrationBootstrapper:
         self.random_state.shuffle(shuffled_indices)
 
         max_attempts = min(
-            len(goldens), self.max_bootstrapped_demonstrations * 3
+            len(goldens),
+            max(
+                self.max_bootstrapped_demonstrations * 3,
+                self.max_labeled_demonstrations * self.num_demonstration_sets,
+            ),
         )
         selected_indices = shuffled_indices[:max_attempts]
 
