@@ -304,3 +304,22 @@ class TestPromptLoad:
         assert prompt.type == PromptType.TEXT
         assert prompt.messages_template is None
         assert prompt.interpolate(name="Ada") == "Hello, Ada!"
+
+    def test_load_keeps_dots_in_alias_from_filename(self, tmp_path):
+        file_path = tmp_path / "summarize.v2.txt"
+        file_path.write_text("Summarize {text}.")
+
+        prompt = Prompt()
+        prompt.load(str(file_path))
+
+        assert prompt.alias == "summarize.v2"
+
+    def test_load_keeps_explicit_alias(self, tmp_path):
+        file_path = tmp_path / "example.txt"
+        file_path.write_text("You are a helpful assistant.")
+
+        prompt = Prompt(alias="support-bot")
+        prompt.load(str(file_path))
+
+        assert prompt.alias == "support-bot"
+        assert prompt.text_template == "You are a helpful assistant."
