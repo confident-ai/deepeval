@@ -1073,7 +1073,7 @@ class Prompt:
             api = Api(api_key=self.confident_api_key)
             try:
                 if label:
-                    data, _ = api.send_request(
+                    data, _ = await api.a_send_request(
                         method=HttpMethods.GET,
                         endpoint=Endpoints.PROMPTS_LABEL_ENDPOINT,
                         url_params={
@@ -1082,7 +1082,7 @@ class Prompt:
                         },
                     )
                 elif version:
-                    data, _ = api.send_request(
+                    data, _ = await api.a_send_request(
                         method=HttpMethods.GET,
                         endpoint=Endpoints.PROMPTS_VERSION_ID_ENDPOINT,
                         url_params={
@@ -1091,14 +1091,18 @@ class Prompt:
                         },
                     )
                 else:
-                    data, _ = api.send_request(
+                    data, _ = await api.a_send_request(
                         method=HttpMethods.GET,
                         endpoint=Endpoints.PROMPTS_COMMIT_HASH_ENDPOINT,
                         url_params={
                             "alias": self.alias,
                             "hash": hash or "latest",
                         },
-                        params={"branch": branch or self.branch},
+                        params=(
+                            {"branch": branch or self.branch}
+                            if branch or self.branch
+                            else None
+                        ),
                     )
 
                 response = PromptHttpResponse(
