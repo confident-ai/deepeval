@@ -81,8 +81,10 @@ def _test_case() -> ConversationalTestCase:
     ],
 )
 def test_one_out_of_character_turn_scores_two_thirds(verdicts, async_mode):
+    # Pin the LLM eval mode so a local DEEPEVAL_EVAL_MODE can't swap the stub
+    # judge for another model.
     metric = RoleAdherenceMetric(
-        model=_StubLLM(verdicts), async_mode=async_mode
+        model=_StubLLM(verdicts), async_mode=async_mode, eval_mode="llm"
     )
     metric.measure(_test_case(), _show_indicator=False)
 
