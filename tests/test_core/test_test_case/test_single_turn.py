@@ -1,5 +1,7 @@
 import pytest
 import uuid
+from datetime import datetime
+from decimal import Decimal
 from unittest.mock import patch
 from pydantic import ValidationError
 
@@ -522,6 +524,34 @@ class TestToolCallFunctionality:
         assert 'name="minimal_tool"' in repr_str
         assert "description=" not in repr_str
         assert "reasoning=" not in repr_str
+
+    @pytest.mark.parametrize(
+        "kwargs, expected",
+        [
+            (
+                {"output": {"created_at": datetime(2026, 1, 2, 3, 4, 5)}},
+                '"created_at": "2026-01-02 03:04:05"',
+            ),
+            ({"output": {"total": Decimal("9.99")}}, '"total": "9.99"'),
+            (
+                {"input_parameters": {"order_id": uuid.UUID(int=7)}},
+                '"order_id": "00000000-0000-0000-0000-000000000007"',
+            ),
+            ({"input_parameters": {"tags": {"vip"}}}, '"vip"'),
+        ],
+        ids=["datetime-output", "decimal-output", "uuid-input", "set-input"],
+    )
+    def test_tool_call_repr_with_values_json_cannot_encode(
+        self, kwargs, expected
+    ):
+        # Tool outputs often hold datetimes, Decimals or UUIDs. Metrics put
+        # repr(tool_call) in their prompts and reasons, so repr must not raise.
+        tool_call = ToolCall(name="get_order", **kwargs)
+
+        assert expected in repr(tool_call)
+        assert expected in repr(
+            LLMTestCase(input="q", actual_output="a", tools_called=[tool_call])
+        )
 
 
 class TestEdgeCases:

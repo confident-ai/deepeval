@@ -10,7 +10,6 @@ from pydantic import (
 )
 from typing import List, Optional, Dict, Any, Union
 from enum import Enum
-import json
 import uuid
 import re
 import os
@@ -19,7 +18,7 @@ import base64
 import warnings
 from dataclasses import dataclass, field
 from urllib.parse import urlparse, unquote
-from deepeval.utils import make_model_config
+from deepeval.utils import make_model_config, serialize_to_json
 
 from deepeval.test_case.mcp import (
     MCPServer,
@@ -310,7 +309,7 @@ class ToolCall(BaseModel):
 
         # Handle nested fields like input_parameters
         if self.input_parameters:
-            formatted_input = json.dumps(
+            formatted_input = serialize_to_json(
                 self.input_parameters, indent=4, ensure_ascii=False
             )
             formatted_input = self._indent_nested_field(
@@ -320,7 +319,7 @@ class ToolCall(BaseModel):
 
         # Handle nested fields like output
         if isinstance(self.output, dict):
-            formatted_output = json.dumps(
+            formatted_output = serialize_to_json(
                 self.output, indent=4, ensure_ascii=False
             )
             formatted_output = self._indent_nested_field(
