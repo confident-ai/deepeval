@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -58,9 +59,7 @@ def test_failed_replacement_cleans_up_the_written_temporary_file(
         )
         raise OSError("replace failed")
 
-    monkeypatch.setattr(
-        "deepeval.evaluate.local_store.os.replace", fail_replace
-    )
+    monkeypatch.setattr(os, "replace", fail_replace)
     with pytest.raises(OSError, match="replace failed"):
         _dump(Run(identifier="new"), path)
 
