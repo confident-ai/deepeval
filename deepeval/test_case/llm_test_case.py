@@ -10,6 +10,7 @@ from pydantic import (
 )
 from typing import List, Optional, Dict, Any, Union
 from enum import Enum
+import json
 import uuid
 import re
 import os
@@ -18,7 +19,7 @@ import base64
 import warnings
 from dataclasses import dataclass, field
 from urllib.parse import urlparse, unquote
-from deepeval.utils import make_model_config, serialize_to_json
+from deepeval.utils import make_model_config
 
 from deepeval.test_case.mcp import (
     MCPServer,
@@ -245,6 +246,13 @@ def _make_hashable(obj):
         return obj
 
 
+def _json_default(value: Any) -> Any:
+    """Encode what json cannot: sets as lists, anything else as its str()."""
+    if isinstance(value, (set, frozenset)):
+        return list(value)
+    return str(value)
+
+
 class ToolCall(BaseModel):
     name: str
     type: ToolCallType = ToolCallType.FUNCTION
@@ -309,8 +317,11 @@ class ToolCall(BaseModel):
 
         # Handle nested fields like input_parameters
         if self.input_parameters:
-            formatted_input = serialize_to_json(
-                self.input_parameters, indent=4, ensure_ascii=False
+            formatted_input = json.dumps(
+                self.input_parameters,
+                indent=4,
+                ensure_ascii=False,
+                default=_json_default,
             )
             formatted_input = self._indent_nested_field(
                 "input_parameters", formatted_input
@@ -319,8 +330,11 @@ class ToolCall(BaseModel):
 
         # Handle nested fields like output
         if isinstance(self.output, dict):
-            formatted_output = serialize_to_json(
-                self.output, indent=4, ensure_ascii=False
+            formatted_output = json.dumps(
+                self.output,
+                indent=4,
+                ensure_ascii=False,
+                default=_json_default,
             )
             formatted_output = self._indent_nested_field(
                 "output", formatted_output

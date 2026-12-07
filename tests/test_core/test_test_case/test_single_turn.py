@@ -538,8 +538,16 @@ class TestToolCallFunctionality:
                 '"order_id": "00000000-0000-0000-0000-000000000007"',
             ),
             ({"input_parameters": {"tags": {"vip"}}}, '"vip"'),
+            # plain strings keep their content, NUL included
+            ({"input_parameters": {"text": "a\x00b"}}, '"text": "a\\u0000b"'),
         ],
-        ids=["datetime-output", "decimal-output", "uuid-input", "set-input"],
+        ids=[
+            "datetime-output",
+            "decimal-output",
+            "uuid-input",
+            "set-input",
+            "nul-in-string",
+        ],
     )
     def test_tool_call_repr_with_values_json_cannot_encode(
         self, kwargs, expected
