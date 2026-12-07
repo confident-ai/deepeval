@@ -110,7 +110,10 @@ class AzureOpenAIEmbeddingModel(DeepEvalBaseEmbeddingModel):
         response = client.embeddings.create(
             input=texts, model=self.name, **self.generation_kwargs
         )
-        return [item.embedding for item in response.data]
+        return [
+            item.embedding
+            for item in sorted(response.data, key=lambda item: item.index)
+        ]
 
     @retry_azure
     async def a_embed_text(self, text: str) -> List[float]:
@@ -126,7 +129,10 @@ class AzureOpenAIEmbeddingModel(DeepEvalBaseEmbeddingModel):
         response = await client.embeddings.create(
             input=texts, model=self.name, **self.generation_kwargs
         )
-        return [item.embedding for item in response.data]
+        return [
+            item.embedding
+            for item in sorted(response.data, key=lambda item: item.index)
+        ]
 
     def load_model(self, async_mode: bool = False):
         if not async_mode:
