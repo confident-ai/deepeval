@@ -593,8 +593,12 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         self, test_case: ConversationalTestCase, args: Dict[str, Any]
     ) -> Dict[str, Any]:
         turns = test_case.turns or []
-        start = int(args.get("start", 0))
-        end = int(args.get("end", len(turns)))
+        raw_start = args.get("start")
+        raw_end = args.get("end")
+        start, end, _ = slice(
+            None if raw_start is None else int(raw_start),
+            None if raw_end is None else int(raw_end),
+        ).indices(len(turns))
         result: Dict[str, Any] = {
             "total_turns": len(turns),
             "turns": [
@@ -1187,14 +1191,24 @@ def _converter(annotation: Any) -> Optional[Tuple[str, Callable[[Any], Any]]]:
 
         return f"one of {list(args)}", to_literal
     if origin is Union or origin is getattr(types, "UnionType", None):
+        allow_none = type(None) in args
         options = [a for a in args if a is not type(None)]
         built = [_converter(a) for a in options]
         if any(b is None for b in built):
             return None
         if len(built) == 1:
-            return built[0]
+            type_name, convert = built[0]
+            if not allow_none:
+                return type_name, convert
+
+            def to_optional(v, _convert=convert):
+                return None if v is None else _convert(v)
+
+            return type_name, to_optional
 
         def to_union(v):
+            if allow_none and v is None:
+                return None
             for _, convert in built:
                 try:
                     return convert(v)
