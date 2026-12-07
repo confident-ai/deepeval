@@ -103,15 +103,27 @@ class ToolCorrectnessMetric(BaseMetric):
         self.available_tools = available_tools
         self.threshold = 1 if strict_mode else threshold
         self.eval_mode = resolve_eval_mode(eval_mode)
-        self.model, self.using_native_model = initialize_model(
-            model, self.eval_mode
-        )
-        self.system_one_model = initialize_system_one_model(
-            system_one_model, self.eval_mode
-        )
-        self.evaluation_model = (
-            self.model or self.system_one_model
-        ).get_model_name()
+        if (
+            available_tools is None
+            and model is None
+            and system_one_model is None
+        ):
+            # Without available_tools the score is computed in code only (as in
+            # ConversationToolCorrectnessMetric), so don't require model credentials.
+            self.model = None
+            self.using_native_model = None
+            self.system_one_model = None
+            self.evaluation_model = None
+        else:
+            self.model, self.using_native_model = initialize_model(
+                model, self.eval_mode
+            )
+            self.system_one_model = initialize_system_one_model(
+                system_one_model, self.eval_mode
+            )
+            self.evaluation_model = (
+                self.model or self.system_one_model
+            ).get_model_name()
         self.async_mode = async_mode
         self.include_reason = include_reason
         self.strict_mode = strict_mode
