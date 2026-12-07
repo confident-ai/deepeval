@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -36,3 +37,35 @@ def test_successful_snapshot_replaces_the_previous_run(tmp_path):
     _dump(Run(identifier="new", hyperparameters={"temperature": 0}), path)
     assert json.loads(path.read_text(encoding="utf-8"))["identifier"] == "new"
     assert set(target.iterdir()) == {path}
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_failed_replacement_cleans_up_the_written_temporary_file(
+    tmp_path, monkeypatch, existing
+):
+    target = tmp_path / "snapshots"
+    target.mkdir()
+    path = target / "run.json"
+    previous = '{"identifier": "previous"}'
+    if existing:
+        path.write_text(previous, encoding="utf-8")
+
+    def fail_replace(source, destination):
+        assert destination == path
+        assert (
+            json.loads(Path(source).read_text(encoding="utf-8"))["identifier"]
+            == "new"
+        )
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(
+        "deepeval.evaluate.local_store.os.replace", fail_replace
+    )
+    with pytest.raises(OSError, match="replace failed"):
+        _dump(Run(identifier="new"), path)
+
+    if existing:
+        assert path.read_text(encoding="utf-8") == previous
+    else:
+        assert not path.exists()
+    assert set(target.iterdir()) == ({path} if existing else set())
