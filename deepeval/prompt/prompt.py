@@ -87,19 +87,20 @@ def _get_or_create_polling_loop() -> asyncio.AbstractEventLoop:
 
     with _polling_loop_lock:
         if _polling_loop is None or not _polling_loop.is_running():
+            loop = asyncio.new_event_loop()
+            ready = threading.Event()
 
             def run_loop():
-                global _polling_loop
-                _polling_loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(_polling_loop)
-                _polling_loop.run_forever()
+                asyncio.set_event_loop(loop)
+                loop.call_soon(ready.set)
+                loop.run_forever()
 
+            _polling_loop = loop
             _polling_thread = threading.Thread(target=run_loop, daemon=True)
             _polling_thread.start()
 
-            # Wait for loop to be ready
-            while _polling_loop is None:
-                time.sleep(0.01)
+            # The new loop must be running before callers submit work to it.
+            ready.wait()
 
         return _polling_loop
 
