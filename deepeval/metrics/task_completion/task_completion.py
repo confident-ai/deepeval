@@ -146,8 +146,7 @@ class TaskCompletionMetric(BaseMetric):
                     return self.score
 
                 task, self.outcome = self._extract_task_and_outcome(test_case)
-                if self.task is None or not self._is_task_provided:
-                    self.task = task
+                self._task = self.task if self._is_task_provided else task
                 self.verdict, self.reason = self._generate_verdicts()
                 self.score = self._calculate_score()
                 if not self.include_reason:
@@ -156,7 +155,7 @@ class TaskCompletionMetric(BaseMetric):
                 self.verbose_logs = construct_verbose_logs(
                     self,
                     steps=[
-                        f"Task: {self.task}",
+                        f"Task: {self._task}",
                         f"Outcome: {self.outcome}",
                         f"Score: {self.score}\nReason: {self.reason}",
                     ],
@@ -183,8 +182,7 @@ class TaskCompletionMetric(BaseMetric):
             task, self.outcome = await self._a_extract_task_and_outcome(
                 test_case
             )
-            if self.task is None or not self._is_task_provided:
-                self.task = task
+            self._task = self.task if self._is_task_provided else task
             self.verdict, self.reason = await self._a_generate_verdicts()
             self.score = self._calculate_score()
             if not self.include_reason:
@@ -193,7 +191,7 @@ class TaskCompletionMetric(BaseMetric):
             self.verbose_logs = construct_verbose_logs(
                 self,
                 steps=[
-                    f"Task: {self.task}",
+                    f"Task: {self._task}",
                     f"Outcome: {self.outcome}",
                     f"Score: {self.score}\nReason: {self.reason}",
                 ],
@@ -207,7 +205,7 @@ class TaskCompletionMetric(BaseMetric):
             return value, self._system_one_reason(value)
         prompt = self._get_prompt(
             "generate_verdict",
-            task=self.task,
+            task=self._task,
             actual_outcome=self.outcome,
         )
         return await a_generate_with_schema_and_extract(
@@ -224,7 +222,7 @@ class TaskCompletionMetric(BaseMetric):
             return value, self._system_one_reason(value)
         prompt = self._get_prompt(
             "generate_verdict",
-            task=self.task,
+            task=self._task,
             actual_outcome=self.outcome,
         )
         return generate_with_schema_and_extract(
@@ -295,7 +293,7 @@ class TaskCompletionMetric(BaseMetric):
         return SystemOneScoreSpec(
             instructions=self._get_prompt("_experimental_system_one_score"),
             levels=TASK_COMPLETION_LEVELS,
-            state={"task": self.task, "outcome": self.outcome},
+            state={"task": self._task, "outcome": self.outcome},
         )
 
     def _system_one_reason(self, value: float) -> Optional[str]:
