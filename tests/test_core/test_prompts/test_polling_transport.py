@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from deepeval.config.settings import reset_settings
+from deepeval.config.settings import get_settings, reset_settings
 from deepeval.prompt import Prompt
 from deepeval.prompt.prompt import CACHE_FILE_NAME
 
@@ -52,6 +52,7 @@ def delayed_prompt_server(monkeypatch):
     monkeypatch.setenv(
         "CONFIDENT_BASE_URL", f"http://127.0.0.1:{server.server_port}"
     )
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     reset_settings(reload_dotenv=False)
     try:
         yield received, release, finished, requests
@@ -72,6 +73,7 @@ class ObservedPrompt(Prompt):
         self.updated.set()
 
 
+@pytest.mark.parametrize("use_proxy", [False, True], ids=["direct", "proxy"])
 @pytest.mark.parametrize(
     ("version", "label", "branch", "path", "query"),
     [
@@ -88,9 +90,24 @@ class ObservedPrompt(Prompt):
     ],
 )
 def test_refresh_keeps_event_loop_responsive(
-    delayed_prompt_server, version, label, branch, path, query
+    delayed_prompt_server,
+    version,
+    label,
+    branch,
+    path,
+    query,
+    use_proxy,
+    monkeypatch,
 ):
     received, release, finished, requests = delayed_prompt_server
+    if use_proxy:
+        monkeypatch.setenv("http_proxy", get_settings().CONFIDENT_BASE_URL)
+        monkeypatch.setenv("no_proxy", "")
+        monkeypatch.setenv("NO_PROXY", "")
+        monkeypatch.setenv(
+            "CONFIDENT_BASE_URL", "http://prompt-refresh.invalid"
+        )
+        reset_settings(reload_dotenv=False)
 
     async def run():
         prompt = ObservedPrompt()
@@ -123,6 +140,8 @@ def test_refresh_keeps_event_loop_responsive(
             )
             assert requests[0].path == path
             assert parse_qs(requests[0].query) == query
+            if use_proxy:
+                assert requests[0].hostname == "prompt-refresh.invalid"
         finally:
             release.set()
             for task in tasks:

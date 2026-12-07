@@ -350,7 +350,7 @@ class Api:
         if body is not None:
             body = _sanitize_body(body)
 
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(trust_env=True) as session:
             async with session.request(
                 method=method.value,
                 url=url,
