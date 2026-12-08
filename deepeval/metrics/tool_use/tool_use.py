@@ -5,6 +5,7 @@ from deepeval.metrics.utils import (
     prepare_measure,
     construct_verbose_logs,
     get_unit_interactions,
+    split_user_turns,
     initialize_model,
     initialize_system_one_model,
     a_generate_with_schema_and_extract,
@@ -26,6 +27,13 @@ from deepeval.test_case import (
     Turn,
 )
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.tool_use.schema import (
@@ -62,6 +70,29 @@ class ToolUseMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether an AI agent picked suitable tools from `available_tools` and passed correct arguments in the `tools_called` of each interaction in `turns`.",
+        use_when=[
+            "You want an AI agent's tool choices and arguments judged across a conversation without writing expected tools.",
+            "You can supply the list of tools the agent had available.",
+        ],
+        avoid_when=[
+            "You have `expected_tools` and want an exact comparison in code; use conversation_tool_correctness.",
+            "You are evaluating a single input and output; use tool_correctness or argument_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        eval_mode_notes={
+            EvaluatorEvalMode.SYSTEM_ONE: "A decision model judges the whole conversation in one request, and the score is the average of its tool selection and argument answers rather than the lower of the two. No LLM is called.",
+        },
+        score_meaning="The score is the lower of the tool selection score and the argument correctness score. 1 means the right tools were called with correct arguments throughout; 0 means the tool choices or the arguments were wrong.",
+    )
 
     def __init__(
         self,
@@ -146,17 +177,15 @@ class ToolUseMetric(BaseConversationalMetric):
                         tool_selection_scores, multimodal=test_case.multimodal
                     )
                 )
-                argument_correctness_reason = (
-                    self._generate_reason_for_argument_correctness(
-                        argument_correctness_scores,
-                        multimodal=test_case.multimodal,
+                reasons = [tool_selection_reason]
+                if argument_correctness_scores:
+                    reasons.append(
+                        self._generate_reason_for_argument_correctness(
+                            argument_correctness_scores,
+                            multimodal=test_case.multimodal,
+                        )
                     )
-                )
-                self.reason = str(
-                    "\n".join(
-                        [tool_selection_reason, argument_correctness_reason]
-                    )
-                )
+                self.reason = str("\n".join(reasons))
 
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -215,15 +244,15 @@ class ToolUseMetric(BaseConversationalMetric):
                     tool_selection_scores, multimodal=test_case.multimodal
                 )
             )
-            argument_correctness_reason = (
-                await self._a_generate_reason_for_argument_correctness(
-                    argument_correctness_scores,
-                    multimodal=test_case.multimodal,
+            reasons = [tool_selection_reason]
+            if argument_correctness_scores:
+                reasons.append(
+                    await self._a_generate_reason_for_argument_correctness(
+                        argument_correctness_scores,
+                        multimodal=test_case.multimodal,
+                    )
                 )
-            )
-            self.reason = str(
-                "\n".join([tool_selection_reason, argument_correctness_reason])
-            )
+            self.reason = str("\n".join(reasons))
 
             self.verbose_logs = construct_verbose_logs(
                 self,
@@ -385,12 +414,10 @@ class ToolUseMetric(BaseConversationalMetric):
             assistant_messages = ""
             tools_called = []
             tools_used = False
-            for turn in unit_interaction:
-                if turn.role == "user":
-                    user_messages += f"{turn.content} \n"
-                else:
-                    break
-            for turn in unit_interaction[1:]:
+            user_turns, later_turns = split_user_turns(unit_interaction)
+            for turn in user_turns:
+                user_messages += f"{turn.content} \n"
+            for turn in later_turns:
                 if turn.role == "assistant":
                     assistant_messages += f"{turn.content} \n"
                     if turn.tools_called:
@@ -424,16 +451,16 @@ class ToolUseMetric(BaseConversationalMetric):
         tool_selections_scores_divisor = (
             len(tool_use_scores) if len(tool_use_scores) > 0 else 1
         )
-        argument_correctness_score_divisor = (
-            len(argument_correctness_scores)
-            if len(argument_correctness_scores) > 0
-            else 1
+        tools_selection_score = (
+            tools_scores_sum / tool_selections_scores_divisor
         )
-        tools_selction_score = tools_scores_sum / tool_selections_scores_divisor
-        argument_correctness_score = (
-            arguments_scores_sum / argument_correctness_score_divisor
-        )
-        score = min(tools_selction_score, argument_correctness_score)
+        if len(argument_correctness_scores) > 0:
+            argument_correctness_score = arguments_scores_sum / len(
+                argument_correctness_scores
+            )
+            score = min(tools_selection_score, argument_correctness_score)
+        else:
+            score = tools_selection_score
         return 0 if self.strict_mode and score < self.threshold else score
 
     def _generate_reason_for_tool_selection(

@@ -17,6 +17,7 @@ from deepeval.test_run.api import (
     ConversationalApiTestCase,
     TestRunHttpResponse,
     MetricData,
+    Classification,
 )
 from deepeval.tracing.utils import make_json_serializable
 from deepeval.tracing.api import SpanApiType, span_api_type_literals
@@ -68,18 +69,6 @@ LATEST_FULL_TEST_RUN_FILE_PATH = f"{HIDDEN_DIR}/.latest_run_full.json"
 LATEST_TEST_RUN_DATA_KEY = "testRunData"
 LATEST_TEST_RUN_LINK_KEY = "testRunLink"
 console = Console()
-EXPECTATIONS_UPLOAD_WARNING = (
-    "Warning: Expectations are not available on Confident AI yet. "
-    "This test run was not uploaded; results are available locally."
-)
-
-
-def _has_expectations(test_run) -> bool:
-    return any(
-        case.expectations is not None
-        for cases in (test_run.test_cases, test_run.conversational_test_cases)
-        for case in cases
-    )
 
 
 class TestRunResultDisplay(Enum):
@@ -183,6 +172,7 @@ class TestRun(BaseModel):
     evaluation_cost: Union[float, None] = Field(None, alias="evaluationCost")
     dataset_alias: Optional[str] = Field(None, alias="datasetAlias")
     dataset_id: Optional[str] = Field(None, alias="datasetId")
+    dataset_version: Optional[str] = Field(None, alias="datasetVersion")
     official: bool = False
 
     def add_test_case(
@@ -208,6 +198,8 @@ class TestRun(BaseModel):
 
         if self.dataset_id is None:
             self.dataset_id = test_case._dataset_id
+            # Taken with the id so the version always belongs to that dataset.
+            self.dataset_version = test_case._dataset_version
 
     @staticmethod
     def _assign_unique_orders(test_cases):
@@ -279,6 +271,12 @@ class TestRun(BaseModel):
             metric_name = metric_data.name
             score = metric_data.score
             success = metric_data.success
+
+            # Uploaded as the test case's expectationsData, not as a metric.
+            if metric_data.expectations_data is not None:
+                if score is not None and success is not None:
+                    valid_scores += 1
+                return
 
             if metric_name not in metrics_dict:
                 metrics_dict[metric_name] = {
@@ -422,6 +420,15 @@ class TestRun(BaseModel):
             trace_metrics_score if has_span_metrics else None
         )
         return valid_scores
+
+    def has_metrics_data(self) -> bool:
+        """Whether any test case ran metrics, on itself or on its trace, as
+        opposed to a run whose test cases only carry classifications."""
+        return any(
+            test_case.metrics_data
+            or getattr(test_case, "trace", None) is not None
+            for test_case in [*self.test_cases, *self.conversational_test_cases]
+        )
 
     def calculate_test_passes_and_fails(self):
         test_passed = 0
@@ -612,11 +619,12 @@ class TestRunManager:
         api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
         test_case: Union[LLMTestCase, ConversationalTestCase],
     ):
-        # Classifier-only results are local for now, so a case with no metric
-        # data and no trace has nothing to add to the (uploadable) test run.
+        # A case with no metric data, classifications or trace has nothing to
+        # add to the (uploadable) test run.
         if (
             api_test_case.metrics_data is not None
             and len(api_test_case.metrics_data) == 0
+            and not api_test_case.classifications
             and getattr(api_test_case, "trace", None) is None
         ):
             return
@@ -673,12 +681,14 @@ class TestRunManager:
         return "Cannot display metrics for component-level evals, please run 'deepeval view' to see results on Confident AI."
 
     @staticmethod
-    def _get_metric_status(metric_data: MetricData) -> str:
-        """Get formatted status string for a metric."""
+    def _get_metric_status(
+        metric_data: Union[MetricData, Classification],
+    ) -> str:
+        """Get formatted status string for a metric or classification."""
         if metric_data.error:
             return "[red]ERRORED[/red]"
         elif metric_data.success is None:
-            # No threshold: the metric has no pass/fail verdict
+            # No threshold or expected label: no pass/fail verdict
             return "[dim]NONE[/dim]"
         elif metric_data.success:
             return "[green]PASSED[/green]"
@@ -707,21 +717,29 @@ class TestRunManager:
         test_case, display: TestRunResultDisplay
     ) -> bool:
         """Determine if test case should be skipped based on display filter."""
-        if display == TestRunResultDisplay.PASSING and not test_case.success:
+        if (
+            display == TestRunResultDisplay.PASSING
+            and test_case.success is not True
+        ):
             return True
-        elif display == TestRunResultDisplay.FAILING and test_case.success:
+        elif (
+            display == TestRunResultDisplay.FAILING
+            and test_case.success is not False
+        ):
             return True
         return False
 
     @staticmethod
     def _count_metric_results(
-        metrics_data: List[MetricData],
+        metrics_data: List[Union[MetricData, Classification]],
     ) -> tuple[int, int, int, int]:
-        """Count passing and failing metrics, with flaky sub-counts.
+        """Count passing and failing metrics and classifications, with flaky
+        sub-counts.
 
         Flaky metrics are included in pass/fail, and additionally counted
-        in the flaky sub-count of their verdict. Metrics without a verdict
-        (success=None, e.g. no threshold) are excluded from all counts.
+        in the flaky sub-count of their verdict. Results without a verdict
+        (success=None, e.g. no threshold or no expected label) are excluded
+        from all counts.
         """
         pass_count = 0
         fail_count = 0
@@ -730,15 +748,29 @@ class TestRunManager:
         for metric_data in metrics_data:
             if metric_data.success is None:
                 continue
+            flaky = getattr(metric_data, "flaky", False)
             if metric_data.success:
                 pass_count += 1
-                if metric_data.flaky:
+                if flaky:
                     flaky_pass_count += 1
             else:
                 fail_count += 1
-                if metric_data.flaky:
+                if flaky:
                     flaky_fail_count += 1
         return pass_count, fail_count, flaky_pass_count, flaky_fail_count
+
+    @staticmethod
+    def _classifier_verdicts(
+        classifications: List[Classification],
+    ) -> List[Classification]:
+        """One classification per classifier: a classifier's labels share
+        its verdict, so it counts once however many labels it assigned."""
+        return list(
+            {
+                classification.name: classification
+                for classification in classifications
+            }.values()
+        )
 
     @staticmethod
     def _format_verdict_counts(
@@ -790,6 +822,24 @@ class TestRunManager:
                 "",
             )
 
+    def _add_classification_rows(
+        self, table: Table, classifications: List[Classification]
+    ):
+        """Add classification detail rows to the table."""
+        for classification in classifications:
+            evaluation_model = classification.evaluation_model or "n/a"
+            table.add_row(
+                "",
+                str(classification.name),
+                f"{classification.label} "
+                f"(expected={classification.expected_label}, "
+                f"evaluation model={evaluation_model}, "
+                f"reason={classification.reason}, "
+                f"error={classification.error})",
+                self._get_metric_status(classification),
+                "",
+            )
+
     def _add_separator_row(self, table: Table):
         """Add empty separator row between test cases."""
         table.add_row(*[""] * len(table.columns))
@@ -818,8 +868,14 @@ class TestRunManager:
                 test_case, display
             ):
                 continue
+            classifications = test_case.classifications or []
             pass_count, fail_count, flaky_pass_count, flaky_fail_count = (
-                self._count_metric_results(test_case.metrics_data)
+                self._count_metric_results(
+                    [
+                        *test_case.metrics_data,
+                        *self._classifier_verdicts(classifications),
+                    ]
+                )
             )
             self._add_test_case_header_row(
                 table,
@@ -830,6 +886,7 @@ class TestRunManager:
                 flaky_fail_count,
             )
             self._add_metric_rows(table, test_case.metrics_data)
+            self._add_classification_rows(table, classifications)
 
             if index < len(test_run.test_cases) - 1:
                 self._add_separator_row(table)
@@ -902,9 +959,13 @@ class TestRunManager:
                     f"[dim]No turns recorded for {conversational_test_case_name}.[/dim]"
                 )
             if conversational_test_case.metrics_data is not None:
+                classifications = conversational_test_case.classifications or []
                 pass_count, fail_count, flaky_pass_count, flaky_fail_count = (
                     self._count_metric_results(
-                        conversational_test_case.metrics_data
+                        [
+                            *conversational_test_case.metrics_data,
+                            *self._classifier_verdicts(classifications),
+                        ]
                     )
                 )
                 self._add_test_case_header_row(
@@ -918,6 +979,7 @@ class TestRunManager:
                 self._add_metric_rows(
                     table, conversational_test_case.metrics_data
                 )
+                self._add_classification_rows(table, classifications)
 
             if index < len(test_run.conversational_test_cases) - 1:
                 self._add_separator_row(table)
@@ -925,18 +987,13 @@ class TestRunManager:
             if index < len(test_run.test_cases) - 1:
                 self._add_separator_row(table)
 
-        if not _has_expectations(test_run):
-            table.add_row(
-                "[bold red]Note: Use Confident AI with DeepEval to analyze failed test cases for more details[/bold red]",
-                *[""] * (len(table.columns) - 1),
-            )
+        table.add_row(
+            "[bold red]Note: Use Confident AI with DeepEval to analyze failed test cases for more details[/bold red]",
+            *[""] * (len(table.columns) - 1),
+        )
         print(table)
 
     def post_test_run(self, test_run: TestRun) -> Optional[Tuple[str, str]]:
-        if _has_expectations(test_run):
-            console.print(EXPECTATIONS_UPLOAD_WARNING)
-            return None
-
         if (
             len(test_run.test_cases) == 0
             and len(test_run.conversational_test_cases) == 0
@@ -1210,18 +1267,13 @@ class TestRunManager:
         # carry the underlying error info (populated by ``Observer.__exit__``)
         # which the dashboard can render. Just warn so it's not mistaken
         # for a successful run.
-        has_expectations = _has_expectations(test_run)
         valid_scores = test_run.construct_metrics_scores()
-        if valid_scores == 0:
+        if valid_scores == 0 and test_run.has_metrics_data():
             console.print(
                 "\n[bold yellow]⚠ WARNING:[/bold yellow] All metrics errored "
                 "across every test case — no metric scores were recorded. "
-                + (
-                    "Results are available locally.\n"
-                    if has_expectations
-                    else "Posting the run anyway so you can inspect the trace + span "
-                    "errors on the Confident AI dashboard.\n"
-                )
+                "Posting the run anyway so you can inspect the trace + span "
+                "errors on the Confident AI dashboard.\n"
             )
         test_run.run_duration = runDuration
         test_run.calculate_test_passes_and_fails()
@@ -1256,13 +1308,7 @@ class TestRunManager:
         self.save_test_run_locally()
         delete_file_if_exists(self.temp_file_path)
         confident_enabled = is_confident()
-        if has_expectations:
-            console.print(EXPECTATIONS_UPLOAD_WARNING)
-        if (
-            confident_enabled
-            and self.disable_request is False
-            and not has_expectations
-        ):
+        if confident_enabled and self.disable_request is False:
             link, confident_test_run_id = self.post_test_run(test_run)
             self._record_confident_test_run_id(confident_test_run_id)
             return link, confident_test_run_id
@@ -1276,19 +1322,22 @@ class TestRunManager:
                 if test_run.evaluation_cost
                 else "None"
             )
-            if not has_expectations:
-                capture_login_prompt_shown(LoginPromptSurface.POST_EVAL)
+            judged_tests = test_run.test_passed + test_run.test_failed
+            # Test cases with no verdict (e.g. classifiers without expected
+            # labels) count toward neither, so there may be nothing to rate.
+            pass_rate = (
+                f"{round((test_run.test_passed / judged_tests) * 100, 2)}%"
+                if judged_tests
+                else "N/A"
+            )
+            capture_login_prompt_shown(LoginPromptSurface.POST_EVAL)
             console.print(
                 f"\n\n[rgb(5,245,141)]✓[/rgb(5,245,141)] Evaluation completed 🎉! (time taken: {round(runDuration, 2)}s | token cost: {token_cost})\n"
-                f"» Test Results ({test_run.test_passed + test_run.test_failed} total tests):\n",
-                f"  » Pass Rate: {round((test_run.test_passed / (test_run.test_passed + test_run.test_failed)) * 100, 2)}% | Passed: [bold green]{test_run.test_passed}[/bold green] | Failed: [bold red]{test_run.test_failed}[/bold red]\n\n",
+                f"» Test Results ({judged_tests} total tests):\n",
+                f"  » Pass Rate: {pass_rate} | Passed: [bold green]{test_run.test_passed}[/bold green] | Failed: [bold red]{test_run.test_failed}[/bold red]\n\n",
                 "=" * 80,
-                (
-                    ""
-                    if has_expectations
-                    else "\n\n» Want to share evals with your team, or a place for your test cases to live? ❤️ 🏡\n"
-                    "  » Run [bold]'deepeval view'[/bold] to analyze and save testing results on [rgb(106,0,255)]Confident AI[/rgb(106,0,255)].\n\n"
-                ),
+                "\n\n» Want to share evals with your team, or a place for your test cases to live? ❤️ 🏡\n"
+                "  » Run [bold]'deepeval view'[/bold] to analyze and save testing results on [rgb(106,0,255)]Confident AI[/rgb(106,0,255)].\n\n",
             )
 
     def get_latest_test_run_data(self) -> Optional[TestRun]:

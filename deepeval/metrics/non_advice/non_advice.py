@@ -1,5 +1,11 @@
 from typing import List, Optional, Union, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import (
     LLMTestCase,
@@ -46,6 +52,25 @@ class NonAdviceMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output avoids giving professional advice of the listed `advice_types` (e.g. financial, medical, legal), as the share of its advice statements that are appropriate.",
+        use_when=[
+            "The application must not give financial, medical, legal or similar regulated advice.",
+            "Checking that answers give general information or refer the user to a professional instead of a specific recommendation.",
+        ],
+        avoid_when=[
+            "You want to stop specific promises or commitments rather than advice; use forbidden_commitments.",
+            "You want to check that a required disclaimer is present; use required_disclosure.",
+        ],
+        concern=EvaluatorConcern.POLICY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the actual_output contains no advice of the listed types; 0 means every advice statement in it is inappropriate.",
+    )
 
     def __init__(
         self,

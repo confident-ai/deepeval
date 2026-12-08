@@ -86,6 +86,7 @@ export function convertConvoTestCasesToConvoGoldens(
       turns: testCase.turns,
       expectations: testCase.expectations,
       expectedOutcome: testCase.expectedOutcome,
+      expectedTools: testCase.expectedTools,
       // A test case only carries the flattened text, so rebuild it as a
       // persona rather than tripping the `userDescription` deprecation.
       persona: testCase.userDescription
@@ -109,6 +110,7 @@ export function convertConvoGoldensToConvoTestCases(
       userDescription: golden.userDescription,
       expectations: golden.expectations,
       expectedOutcome: golden.expectedOutcome,
+      expectedTools: golden.expectedTools,
       context: golden.context,
       name: golden.name,
       additionalMetadata: golden.additionalMetadata,
@@ -151,6 +153,7 @@ function createConversationalTestCase(params: {
   scenario?: string;
   userDescription?: string;
   expectedOutcome?: string;
+  expectedTools?: ToolCall[];
   context?: string[];
   name?: string;
   additionalMetadata?: Record<string, any>;
@@ -178,6 +181,18 @@ export function trimAndLoadJson(jsonString: string): any {
       return JSON.parse(cleanedString);
     } catch (innerError) {
       throw new Error(`Failed to parse JSON: ${innerError}`);
+    }
+  }
+}
+
+const LOCAL_ONLY_EXPECTATION_FIELDS = ["model", "evalMode"];
+
+export function stripLocalExpectationFields(
+  goldenBodies: Record<string, any>[] | undefined,
+): void {
+  for (const goldenBody of goldenBodies ?? []) {
+    for (const field of LOCAL_ONLY_EXPECTATION_FIELDS) {
+      delete goldenBody.expectations?.[field];
     }
   }
 }
@@ -358,8 +373,15 @@ export function parseToolCalls(value: unknown): ToolCall[] | undefined {
       inputParameters: pickKey(t, "input_parameters") as
         | Record<string, any>
         | undefined,
+      turn: typeof t.turn === "number" ? t.turn : undefined,
     });
   });
+}
+
+export function parseExpectedTools(value: unknown): ToolCall[] | undefined {
+  const raw = typeof value === "string" ? trimAndLoadJson(value) : value;
+  if (Array.isArray(raw) && raw.length === 0) return [];
+  return parseToolCalls(raw);
 }
 
 function parseMcpCalls<T>(
@@ -509,6 +531,7 @@ export function goldenFromRecord(
       expectedOutcome: pickKey(record, keys.expectedOutcome) as
         | string
         | undefined,
+      expectedTools: parseExpectedTools(pickKey(record, keys.expectedTools)),
       persona,
       userDescription: persona
         ? undefined

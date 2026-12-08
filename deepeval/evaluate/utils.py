@@ -24,7 +24,15 @@ from deepeval.evaluate.types import TestResult
 
 if TYPE_CHECKING:
     from deepeval.classifiers.base_classifier import BaseClassifier
-from deepeval.tracing.api import TraceApi, BaseApiSpan, TraceSpanApiStatus
+from deepeval.tracing.api import (
+    BaseApiSpan,
+    ExpectationKind,
+    ExpectationVerdict,
+    ExpectationsData,
+    TraceApi,
+    TraceSpanApiStatus,
+)
+from deepeval.evaluate.expectations import _ExpectationEvaluator
 from deepeval.tracing.tracing import BaseSpan, Trace
 from deepeval.tracing.types import TraceSpanStatus
 from deepeval.tracing.utils import (
@@ -56,9 +64,41 @@ def _is_metric_successful(metric_data: MetricData) -> bool:
     return False
 
 
+def create_expectations_data(
+    metric: _ExpectationEvaluator, metric_data: MetricData
+) -> ExpectationsData:
+    conditions = [
+        (ExpectationKind.MUST, condition)
+        for condition in metric.expectations.must
+    ] + [
+        (ExpectationKind.MUST_NOT, condition)
+        for condition in metric.expectations.must_not
+    ]
+    return ExpectationsData(
+        success=metric_data.success,
+        score=metric_data.score,
+        reason=metric_data.reason,
+        verdicts=[
+            ExpectationVerdict(
+                kind=kind,
+                condition=condition,
+                status=verdict.status,
+                reason=verdict.reason,
+                evidence=verdict.evidence,
+            )
+            for (kind, condition), verdict in zip(
+                conditions, metric.verdicts or []
+            )
+        ],
+        evaluationModel=metric_data.evaluation_model,
+        evaluationCost=metric_data.evaluation_cost,
+        error=metric_data.error,
+    )
+
+
 def create_metric_data(metric: BaseMetric) -> MetricData:
     if metric.error is not None:
-        return MetricData(
+        metric_data = MetricData(
             name=metric.__name__,
             threshold=metric.threshold,
             score=None,
@@ -74,7 +114,7 @@ def create_metric_data(metric: BaseMetric) -> MetricData:
             verboseLogs=metric.verbose_logs,
         )
     else:
-        return MetricData(
+        metric_data = MetricData(
             name=metric.__name__,
             score=metric.score,
             threshold=metric.threshold,
@@ -89,26 +129,46 @@ def create_metric_data(metric: BaseMetric) -> MetricData:
             outputTokenCount=metric.output_tokens,
             verboseLogs=metric.verbose_logs,
         )
+    if isinstance(metric, _ExpectationEvaluator):
+        metric_data.expectations_data = create_expectations_data(
+            metric, metric_data
+        )
+    return metric_data
 
 
-def create_classification(
-    classifier: "BaseClassifier", expected_label: Optional[str]
-) -> Classification:
-    """Classifier counterpart of ``create_metric_data``. ``expected_label``
-    comes from ``test_case.expected_labels[classifier.name]`` and decides
-    whether the classification carries a verdict at all."""
-    return Classification(
-        name=classifier.__name__,
-        label=None if classifier.error is not None else classifier.label,
-        expectedLabel=expected_label,
-        success=classifier.is_successful(expected_label),
-        reason=None if classifier.error is not None else classifier.reason,
-        evaluationModel=classifier.evaluation_model,
-        error=classifier.error,
-        evaluationCost=classifier.evaluation_cost,
-        inputTokenCount=classifier.input_tokens,
-        outputTokenCount=classifier.output_tokens,
+def create_classifications(
+    classifier: "BaseClassifier",
+    expected_label: Optional[Union[str, List[str]]],
+) -> List[Classification]:
+    """Classifier counterpart of ``create_metric_data``: one ``Classification``
+    per label the classifier assigned, or a single one with ``label=None`` when
+    it assigned none or errored. ``expected_label`` comes from
+    ``test_case.expected_labels[classifier.name]``. Cost, tokens, model and
+    error belong to the run, so only the first carries them."""
+    success = classifier.is_successful(expected_label)
+    assigned = (
+        [c.model_copy(deep=True) for c in classifier.classifications or []]
+        if classifier.error is None
+        else []
     )
+    classifications = assigned or [
+        Classification(
+            name=classifier.__name__,
+            label=None if classifier.error is not None else classifier.label,
+            reason=None if classifier.error is not None else classifier.reason,
+        )
+    ]
+    for classification in classifications:
+        classification.name = classifier.__name__
+        classification.expected_label = expected_label
+        classification.success = success
+    first = classifications[0]
+    first.evaluation_model = classifier.evaluation_model
+    first.error = classifier.error
+    first.evaluation_cost = classifier.evaluation_cost
+    first.input_tokens = classifier.input_tokens
+    first.output_tokens = classifier.output_tokens
+    return classifications
 
 
 def create_arena_metric_data(metric: ArenaGEval, contestant: str) -> MetricData:
@@ -144,41 +204,43 @@ def create_arena_metric_data(metric: ArenaGEval, contestant: str) -> MetricData:
         )
 
 
-def _local_success(
+def attach_classifications(
     api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
     classifications: Optional[List[Classification]],
-) -> Optional[bool]:
-    """Case verdict as seen locally (console, `assert_test`).
+) -> None:
+    """Attach a test case's classifications so they upload with it, folding
+    their verdicts and cost into the case the same way metrics are.
 
-    Classifications are never attached to `api_test_case`, whose `success` is
-    uploaded to Confident AI. Here they are folded in the same way metrics
-    are: a failed classification fails the case, one without a verdict leaves
-    it untouched. API test cases default to `success=True` before any metric
+    A failed classification fails the case, one without a verdict leaves it
+    untouched. API test cases default to `success=True` before any metric
     runs, so with no metric data the starting point is "no verdict".
     """
     if not classifications:
-        return api_test_case.success
+        return
 
-    success = api_test_case.success
+    api_test_case.classifications = classifications
     if not api_test_case.metrics_data:
-        success = None
+        api_test_case.success = None
 
     for classification in classifications:
         if classification.success is False:
-            return False
-        if classification.success is True and success is None:
-            success = True
-    return success
+            api_test_case.success = False
+        elif classification.success is True and api_test_case.success is None:
+            api_test_case.success = True
+
+        if classification.evaluation_cost is not None:
+            api_test_case.evaluation_cost = (
+                api_test_case.evaluation_cost or 0
+            ) + classification.evaluation_cost
 
 
 def create_test_result(
     api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
-    classifications: Optional[List[Classification]] = None,
 ) -> TestResult:
     name = api_test_case.name
     index = api_test_case.order
-    success = _local_success(api_test_case, classifications)
-    classifications = classifications or None
+    success = api_test_case.success
+    classifications = api_test_case.classifications or None
 
     if isinstance(api_test_case, ConversationalApiTestCase):
         return TestResult(
@@ -247,8 +309,8 @@ def create_api_trace(trace: Trace, golden: Golden) -> TraceApi:
     # doing it twice (here + walker) would either double-emit or require
     # the walker to dedupe.
     #
-    # Trace-level fields (``name``, ``tags``, ``thread_id``, ``user_id``,
-    # ``metadata``, ``environment``) are forwarded from the trace so that
+    # Trace-level fields (``name``, ``tags``, ``thread_id``, ``metadata``,
+    # ``environment``) are forwarded from the trace so that
     # OTel-based integrations whose users configured them via instrumentation
     # settings or ``update_current_trace(...)`` see them on the dashboard.
     # The non-eval REST path (``trace_manager.create_trace_api``) already
@@ -300,7 +362,6 @@ def create_api_trace(trace: Trace, golden: Golden) -> TraceApi:
         name=trace.name,
         tags=trace.tags,
         threadId=trace.thread_id,
-        userId=trace.user_id,
         environment=trace.environment,
         status=(
             TraceSpanApiStatus.SUCCESS

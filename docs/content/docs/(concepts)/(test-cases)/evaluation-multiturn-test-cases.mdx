@@ -5,8 +5,6 @@ sidebar_label: Multi-Turn
 languages: [python, typescript]
 ---
 
-import { ASSETS } from "@site/src/assets";
-
 ## Quick Summary
 
 A **multi-turn test case** is a blueprint provided by `deepeval` to unit test a series of LLM interactions. A multi-turn test case in `deepeval` is represented by a `ConversationalTestCase`, and has the following parameters:
@@ -14,6 +12,7 @@ A **multi-turn test case** is a blueprint provided by `deepeval` to unit test a 
 - `turns`
 - [Optional] `scenario`
 - [Optional] `expected_outcome`
+- [Optional] <Term py="expected_tools" ts="expectedTools"/>
 - [Optional] `context`
 - [Optional] `chatbot_role`
 - [Optional] `expectations`
@@ -67,7 +66,7 @@ const testCase = new ConversationalTestCase({
 
 Different from a [single-turn LLM interaction](/docs/evaluation-test-cases#what-is-an-llm-interaction), a multi-turn LLM interaction encapsulates exchanges between a user and a conversational agent/chatbot, which is represented by a `ConversationalTestCase` in `deepeval`.
 
-<ImageDisplayer src={ASSETS.conversationalTestCase} alt="Conversational Test Case" />
+<ImageDisplayer id="diagrams/in-house/evaluation/conversational-test-case" />
 
 The `turns` parameter in a conversational test case is vital to specifying the roles and content of a conversation (in OpenAI API format), and allows you to supply any optional `tools_called` and `retrieval_context`. Additional optional parameters such as `scenario` and `expected outcome` is best suited for users converting [`ConversationalGolden`s](/docs/evaluation-datasets#goldens-data-model) to test cases at evaluation time.
 
@@ -160,7 +159,15 @@ class Turn:
 - **`latency_ms`** — how long the assistant took to start speaking after the user finished (assistant turns).
 - **`interrupted`** — `True` if a user barge-in cut this assistant reply short; `None` otherwise.
 
-A `ConversationalTestCase` whose turns carry audio has its `voice` flag set to `True` automatically. See [Voice](/docs/evaluation-voice) for what these fields mean in a simulation.
+The `ConversationalTestCase` itself can carry a recording of the whole call as `audio`, also an `Audio` object. As a stereo WAV, with the caller on the left channel and the agent on the right, it lets voice metrics hear both sides on one clock. The simulator attaches one when [`record_call=True`](/docs/conversation-simulator-voice-mode). It stays local and is never uploaded.
+
+```python
+from deepeval.test_case import Audio, ConversationalTestCase
+
+test_case = ConversationalTestCase(turns=turns, audio=Audio(url="call.wav"))
+```
+
+A `ConversationalTestCase` with full call audio, or whose turns carry audio, has its `voice` flag set to `True` automatically. See [Voice](/docs/evaluation-voice) for what these fields mean in a simulation.
 
 </Only>
 
@@ -231,6 +238,42 @@ const testCase = new ConversationalTestCase({
 
 </Switch>
 
+### Expected Tools
+
+The <Term py="expected_tools" ts="expectedTools"/> parameter is an **optional** list of `ToolCall`s the assistant should call during the conversation, used by the [conversation tool correctness metric](/docs/metrics-conversation-tool-correctness).
+
+<Switch>
+
+<Case id="python">
+
+```python
+from deepeval.test_case import Turn, ConversationalTestCase, ToolCall
+
+test_case = ConversationalTestCase(
+    scenario="User wants to book a flight to Tokyo.",
+    expected_tools=[ToolCall(name="search_flights"), ToolCall(name="book_flight")],
+    turns=[Turn(...)]
+)
+```
+
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { Turn, ConversationalTestCase, ToolCall } from "deepeval/test-case";
+
+const testCase = new ConversationalTestCase({
+  scenario: "User wants to book a flight to Tokyo.",
+  expectedTools: [new ToolCall({ name: "search_flights" }), new ToolCall({ name: "book_flight" })],
+  turns: [new Turn({ role: "user", content: "..." })],
+});
+```
+
+</Case>
+
+</Switch>
+
 ### Expectations
 
 <Switch>
@@ -271,7 +314,7 @@ There are **FOUR** optional parameters when creating an `Expectations` object:
 
 - [Optional] `must`: a list of non-empty strings describing conditions that must be satisfied. Defaulted to `[]`.
 - [Optional] `must_not`: a list of non-empty strings describing behaviors that must be absent. Write the prohibited behavior itself, such as "Claim a refund was issued". Defaulted to `[]`.
-- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM` used to evaluate conditions in `llm` mode. Defaulted to `None`, which uses the configured default evaluation model. Model names are preserved when saving a dataset; custom model instances serialize as `null` and must be reattached after loading.
+- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM` used to evaluate conditions in `llm` mode. Defaulted to `None`, which uses the configured default evaluation model. Model names are preserved when saving a dataset; custom model instances serialize as `null` and must be reattached after loading.
 - [Optional] `eval_mode`: `"llm"` or `"system_one"`, choosing how to judge the conditions. Defaulted to `None`, which uses the configured global eval mode or `llm` if none is set. An explicit global `DEEPEVAL_EVAL_MODE` setting overrides the object's `eval_mode`. Expectations do not accept `eval_mode="hybrid"`; a global `hybrid` setting resolves to `llm`, matching classifiers. In `system_one` mode, the configured default System One judge answers the conditions without calling the LLM. It requires the same System One setup as metrics and does not fall back to the LLM on errors.
 
 At least one condition in `must` or `must_not` is required to evaluate expectations.
@@ -312,7 +355,7 @@ There are **FOUR** optional parameters when creating an `Expectations` object:
 
 - [Optional] `must`: a list of non-empty strings describing conditions that must be satisfied. Defaulted to `[]`.
 - [Optional] `mustNot`: a list of non-empty strings describing behaviors that must be absent. Write the prohibited behavior itself, such as "Claim a refund was issued". Defaulted to `[]`.
-- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM` used in `llm` mode. Uses the configured default evaluation model when omitted. Model names survive dataset save/load; custom model instances serialize as `null` and must be reattached after loading.
+- [Optional] `model`: a model name string or a [custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM` used in `llm` mode. Uses the configured default evaluation model when omitted. Model names survive dataset save/load; custom model instances serialize as `null` and must be reattached after loading.
 - [Optional] `evalMode`: `"llm"` or `"system_one"`. Uses the configured global eval mode or `llm` when omitted. An explicit global `DEEPEVAL_EVAL_MODE` overrides this setting; global `hybrid` resolves to `llm`. Expectations do not accept `"hybrid"` directly. In `system_one` mode, the default System One judge answers the conditions without an LLM or fallback.
 
 At least one condition in `must` or `mustNot` is required to evaluate expectations.
@@ -400,7 +443,7 @@ A single-turn `LLMTestCase` also contains `context`.
 
 ### Expected Labels
 
-The `expected_labels` parameter is an **optional** `Dict[str, str]` that maps a [classifier](/docs/classifiers-introduction)'s `name` to the label this conversation should receive. A classifier only passes or fails a test case when its name appears here; otherwise its classification is recorded but does not affect the test case's status. Metrics never read this parameter.
+The `expected_labels` parameter is an **optional** `Dict[str, Union[str, List[str]]]` that maps a [classifier](/docs/classifiers-introduction)'s `name` to the label (or, for a `multi_label` classifier, the list of labels) this conversation should receive. A classifier only passes or fails a test case when its name appears here; otherwise its classification is recorded but does not affect the test case's status. Metrics never read this parameter.
 
 ```python
 from deepeval.test_case import Turn, ConversationalTestCase
@@ -408,11 +451,14 @@ from deepeval.test_case import Turn, ConversationalTestCase
 test_case = ConversationalTestCase(
     scenario="User asks to cancel a subscription.",
     turns=[Turn(...)],
-    expected_labels={"resolution": "resolved"},
+    expected_labels={
+        "resolution": "resolved",
+        "issues": ["Asked For Account Twice", "Cancellation Not Confirmed"],
+    },
 )
 ```
 
-Each value must be one of the labels declared on the classifier with that name, otherwise `evaluate()` raises a `ValueError` before any judge call. A key that matches no classifier in the run is ignored with a warning.
+A list is for a multi-label classifier, such as `issues` here, and passes only when exactly those labels are assigned. Each value must be one of the labels declared on the classifier with that name, otherwise `evaluate()` raises a `ValueError` before any judge call. A key that matches no classifier in the run is ignored with a warning.
 
 </Only>
 
@@ -576,7 +622,7 @@ test_case = ConversationalTestCase(
 )
 ```
 
-This is most useful for conversations you know are noisy — for example simulated conversations with borderline scores that flip between passing and failing across runs — that you still want to keep evaluating and tracking without letting them gate deployments. The `flaky` status is also logged on Confident AI so you can monitor how often flaky test cases actually fail.
+This is most useful for conversations you know are noisy — for example simulated conversations with borderline scores that flip between passing and failing across runs — that you still want to keep evaluating and tracking without letting them gate deployments. If you're logged into Confident AI, the `flaky` status is sent along with the run.
 
 :::info
 A single-turn `LLMTestCase` can also be marked `flaky`, and so can metrics — a flaky **metric's** failure never decides its test case's pass/fail status.
@@ -584,7 +630,7 @@ A single-turn `LLMTestCase` can also be marked `flaky`, and so can metrics — a
 
 ## Label Test Cases For Confident AI
 
-If you're using Confident AI, these are some additional parameters to help manage your test cases.
+If you're logged into Confident AI, these optional parameters label the test cases in each run you send there.
 
 ### Name
 
@@ -700,17 +746,16 @@ Unlike for single-turn test cases, the concept of component-level evaluation doe
     },
     {
       question:
-        "How can my team share multi-turn conversations and visualize them in a UI?",
+        "Can I turn failing production conversations into test cases?",
       answer: (
         <>
-          Conversations run fully locally, but reading long multi-turn
-          transcripts in a terminal doesn't scale. Logging into{" "}
-          <a href="https://www.confident-ai.com">Confident AI</a> (the platform
-          from the <code>deepeval</code> team) renders the same conversations
-          and their
-          per-turn scores into a shared cloud UI, so a team can review,
-          annotate, and track them over time — with no change to your test case
-          code. It's entirely optional.
+          Yes. Conversations run fully locally, and once you're live{" "}
+          <a href="https://www.confident-ai.com/products/llm-observability">
+            Confident AI
+          </a>{" "}
+          surfaces failing conversation traces, routes them to the right
+          annotators, and turns them into conversational goldens — with no
+          change to your test case code. It's entirely optional.
         </>
       ),
     },

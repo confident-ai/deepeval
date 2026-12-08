@@ -39,7 +39,7 @@ These are the core settings for controlling `deepeval`'s behavior, file paths, a
 
 | Variable                     | Values                     | Effect                                                                                                                                                        |
 | ---------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CONFIDENT_API_KEY`          | `string` / unset           | Logs in to Confident AI. Enables tracing observability, and automatically uploads test results to the cloud when an evaluation completes.                     |
+| `CONFIDENT_API_KEY`          | `string` / unset           | Logs in to Confident AI. Traces are sent there, and test results are uploaded when an evaluation completes.                                                   |
 | `CONFIDENT_REGION`           | <Switch><Case id="python">`US` / `EU` / unset</Case><Case id="typescript">`US` / `EU` / `AU` / unset</Case></Switch> | Confident AI data region. When unset, the region is inferred from your API key prefix.                                                                        |
 | `CONFIDENT_BASE_URL`         | `string` / unset           | Base URL for the Confident AI API server (set only when using a custom or self-hosted endpoint). Takes precedence over `CONFIDENT_REGION`.                    |
 | `CONFIDENT_DISABLE_SSL`      | `1` / `0` / unset          | Disable TLS certificate verification for requests to the Confident AI API server. Only use with self-hosted endpoints that have self-signed certificates.     |
@@ -213,7 +213,7 @@ The value is case-insensitive. Anything other than `stable` or `experimental` fa
 
 #### DeepEval eval mode
 
-`DEEPEVAL_EVAL_MODE` sets the [eval mode](/docs/evaluation-eval-modes), which picks who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>, and is how [Jev](/integrations/models/typesafe-ai), TypeSafe AI's System One model, takes part in an eval:
+`DEEPEVAL_EVAL_MODE` sets the [eval mode](/docs/evaluation-eval-modes), which picks who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>, and is how [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, takes part in an eval:
 
 - `llm` (the default): the LLM runs the whole metric.
 - `hybrid`: the LLM extracts and writes the reason; Jev answers the decision points. If a Jev call fails mid-run, the LLM makes that decision instead.
@@ -244,6 +244,54 @@ npx deepeval test run example.test.ts
 </Switch>
 
 Unset, it means `llm`, so existing setups behave as before; the `DEEPEVAL_MODE` feature channel has no effect on it. An <Term py="eval_mode" ts="evalMode"/> argument on a metric overrides it, and <Term py="deepeval set-eval-mode" ts="npx deepeval set-eval-mode"/> sets it for you. Unrecognised values mean unset. G-Eval metrics are LLM-as-a-judge by definition and ignore it.
+
+#### DeepEval voice eval mode
+
+`DEEPEVAL_VOICE_EVAL_MODE` sets how the voice metrics with an audio check decide:
+
+| Value           | What happens                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `deterministic` | The default. The metric's own detector decides and no model is called.                          |
+| `hybrid`        | An audio decision model (Hume by default) double-checks each flagged event before it is scored. |
+
+```bash
+export DEEPEVAL_VOICE_EVAL_MODE=hybrid
+export HUME_API_KEY=<your-hume-api-key>
+```
+
+An `eval_mode` argument on a voice metric overrides it, and `deepeval set-voice-eval-mode` sets it for you. Unrecognised values mean unset. It is separate from `DEEPEVAL_EVAL_MODE`.
+
+## Tracing
+
+<Only id="python">
+
+| Variable              | Values            | Effect                                                                                                                                                                                                                       |
+| --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEEPEVAL_AUTO_TRACE` | `1` / `0` / unset | While `evals_iterator()` or `deepeval test run` runs, trace every installed library `deepeval` supports, such as the OpenAI SDK or LangChain, without `@observe` or an integration. Defaults to on. Set `0` to trace only your `@observe` code and the integrations you set up. |
+
+</Only>
+
+| Variable                          | Values            | Effect                                                                                                                                                                                                                                            |
+| --------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEEPEVAL_GLOBAL_TRACER_PROVIDER` | `1` / `0` / unset | Install `deepeval`'s tracer provider as the global OpenTelemetry provider when none is set, so your app's own OpenTelemetry spans and other instrumentation are traced too. Defaults to off, which leaves the global provider to your own OpenTelemetry setup, including one you configure after `deepeval` starts tracing. |
+
+<Switch>
+
+<Case id="python">
+
+By default, the Strands, AgentCore, Google ADK and OpenInference integrations, and `instrument_pydantic_ai()`, still use the global provider, because those frameworks create their spans there. When none is set, they install `deepeval`'s provider as the global one. When your app set its own first, they add `deepeval`'s span processors to it, so your exporters keep receiving those spans and `deepeval`'s own spans stay out of them. `DeepEvalInstrumentationSettings` traces its agent without the global provider.
+
+Automatic tracing never uses the global provider. It doesn't record these frameworks' own spans unless you set up their integration.
+
+</Case>
+
+<Case id="typescript">
+
+By default, `deepeval` also keeps tracing when your app registered its own provider first; with `1` it can't attach to that provider and turns tracing off. The OpenInference integration still installs `deepeval`'s provider as the global one when none is set, because OpenInference instrumentors create their spans there.
+
+</Case>
+
+</Switch>
 
 ## Logging
 

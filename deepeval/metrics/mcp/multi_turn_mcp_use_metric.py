@@ -2,11 +2,19 @@ import asyncio
 from typing import Any, Dict, Optional, Union, List
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.utils import (
     prepare_measure,
     construct_verbose_logs,
     get_unit_interactions,
+    split_user_turns,
     initialize_model,
     initialize_system_one_model,
     a_generate_with_schema_and_extract,
@@ -53,6 +61,27 @@ class MultiTurnMCPUseMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well an AI agent used the MCP servers available to it across a conversation, by judging for each user task whether the MCP tools, resources and prompts called in the turns were the right ones and whether their arguments were correct.",
+        use_when=[
+            "Checking that an MCP-based AI agent chose suitable MCP primitives and passed correct arguments throughout a conversation.",
+            "The test case has mcp_servers and turns that record the MCP tools, resources and prompts called.",
+        ],
+        avoid_when=[
+            "You want to know whether the user's tasks were accomplished, not how MCP was used; use mcp_task_completion.",
+            "You are judging one input and its output rather than a conversation; use mcp_use.",
+        ],
+        systems=[EvaluatorSystem.MCP],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the right MCP primitives were called with correct arguments for every task; 0 means the wrong primitives or wrong arguments. It is the lower of the mean primitive-choice score and the mean argument score.",
+    )
+
     _requires_mcp_servers = True
 
     def __init__(
@@ -121,6 +150,7 @@ class MultiTurnMCPUseMetric(BaseConversationalMetric):
                 self.score = self._calculate_score(
                     primitives_accuracy_scores, args_accuracy_scores
                 )
+                self.success = self.is_successful()
                 self.reason = self._generate_reason(
                     primitives_accuracy_scores, args_accuracy_scores
                 )
@@ -132,7 +162,6 @@ class MultiTurnMCPUseMetric(BaseConversationalMetric):
                     (args_score.score, args_score.reason)
                     for args_score in args_accuracy_scores
                 ]
-                self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
                     steps=[
@@ -178,7 +207,8 @@ class MultiTurnMCPUseMetric(BaseConversationalMetric):
             self.score = self._calculate_score(
                 primitives_accuracy_scores, args_accuracy_scores
             )
-            self.reason = self._generate_reason(
+            self.success = self.is_successful()
+            self.reason = await self._a_generate_reason(
                 primitives_accuracy_scores, args_accuracy_scores
             )
             self.tools_scores_reasons_list = [
@@ -189,7 +219,6 @@ class MultiTurnMCPUseMetric(BaseConversationalMetric):
                 (args_score.score, args_score.reason)
                 for args_score in args_accuracy_scores
             ]
-            self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,
                 steps=[
@@ -403,14 +432,12 @@ class MultiTurnMCPUseMetric(BaseConversationalMetric):
         for unit_interaction in unit_interactions:
             if len(unit_interaction) <= 2:
                 continue
+            user_turns, later_turns = split_user_turns(unit_interaction)
             user_messages = ""
-            for turn in unit_interaction:
-                if turn.role == "user":
-                    user_messages += turn.content + "\n"
-                else:
-                    break
+            for turn in user_turns:
+                user_messages += turn.content + "\n"
             new_task = Task(task=user_messages, steps_taken=[])
-            for turn in unit_interaction[1:]:
+            for turn in later_turns:
                 if turn._mcp_interaction:
                     new_task.steps_taken.append(turn_mcp_interaction_text(turn))
                 else:

@@ -2,8 +2,11 @@ import asyncio
 import inspect
 import json
 import re
+import shutil
+import tempfile
+from contextlib import contextmanager
 
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Iterator, TextIO
 
 from deepeval.dataset.api import Golden
 from deepeval.dataset.golden import ConversationalGolden, Persona
@@ -19,6 +22,40 @@ from deepeval.test_case import (
 # them, so a save/load round-trip is lossless.
 DELIMITER = "|"
 TOOLS_DELIMITER = ";"
+
+
+_LOCAL_ONLY_EXPECTATION_FIELDS = ("model", "eval_mode")
+
+
+@contextmanager
+def _open_export_file(
+    file_path: str, newline: Optional[str] = None
+) -> Iterator[TextIO]:
+    """Serialize completely before opening the destination for replacement.
+
+    A disk-backed temporary stream avoids buffering a whole export in memory.
+    Serialization failures leave the destination untouched; copying failures
+    are still ordinary file I/O errors.
+    """
+    with tempfile.TemporaryFile(
+        mode="w+", encoding="utf-8", newline=newline
+    ) as buffer:
+        yield buffer
+        buffer.seek(0)
+        with open(
+            file_path, "w", encoding="utf-8", newline=newline
+        ) as destination:
+            shutil.copyfileobj(buffer, destination)
+
+
+def strip_local_expectation_fields(golden_bodies: List[Dict[str, Any]]):
+    for golden_body in golden_bodies:
+        expectations = golden_body.get("expectations")
+        if not expectations:
+            continue
+        for field in _LOCAL_ONLY_EXPECTATION_FIELDS:
+            expectations.pop(field, None)
+
 
 # RetrievedContextData declares an @model_serializer, so a plain model_dump
 # flattens it and a save/load round-trip loses the source. Serialize each item
@@ -129,6 +166,7 @@ def convert_goldens_to_test_cases(
     goldens: List[Golden],
     _alias: Optional[str] = None,
     _id: Optional[str] = None,
+    _version: Optional[str] = None,
 ) -> List[LLMTestCase]:
     test_cases = []
     for index, golden in enumerate(goldens):
@@ -148,10 +186,11 @@ def convert_goldens_to_test_cases(
             metadata=golden.additional_metadata,
             expected_labels=golden.expected_labels,
             expectations=golden.expectations,
-            _dataset_alias=_alias,
-            _dataset_id=_id,
-            _dataset_rank=index,
         )
+        test_case._dataset_alias = _alias
+        test_case._dataset_id = _id
+        test_case._dataset_version = _version
+        test_case._dataset_rank = index
         test_cases.append(test_case)
     return test_cases
 
@@ -169,6 +208,7 @@ def convert_convo_test_cases_to_convo_goldens(
             "scenario": test_case.scenario,
             "turns": test_case.turns,
             "expected_outcome": test_case.expected_outcome,
+            "expected_tools": test_case.expected_tools,
             # A test case only keeps the flattened text, so rebuild a minimal
             # persona rather than tripping the `user_description` deprecation.
             "persona": (
@@ -188,6 +228,7 @@ def convert_convo_goldens_to_convo_test_cases(
     goldens: List[ConversationalGolden],
     _alias: Optional[str] = None,
     _id: Optional[str] = None,
+    _version: Optional[str] = None,
 ) -> List[ConversationalTestCase]:
     test_cases = []
     for index, golden in enumerate(goldens):
@@ -195,6 +236,7 @@ def convert_convo_goldens_to_convo_test_cases(
             turns=golden.turns or [],
             scenario=golden.scenario,
             expected_outcome=golden.expected_outcome,
+            expected_tools=golden.expected_tools,
             user_description=golden.user_description,
             context=golden.context,
             name=golden.name,
@@ -202,10 +244,11 @@ def convert_convo_goldens_to_convo_test_cases(
             comments=golden.comments,
             expected_labels=golden.expected_labels,
             expectations=golden.expectations,
-            _dataset_alias=_alias,
-            _dataset_id=_id,
-            _dataset_rank=index,
         )
+        test_case._dataset_alias = _alias
+        test_case._dataset_id = _id
+        test_case._dataset_version = _version
+        test_case._dataset_rank = index
         test_cases.append(test_case)
     return test_cases
 
