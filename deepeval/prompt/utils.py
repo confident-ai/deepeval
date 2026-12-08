@@ -1,5 +1,6 @@
 import re
 import uuid
+from types import UnionType
 from jinja2 import Template
 from typing import (
     Any,
@@ -175,6 +176,46 @@ def construct_base_model(
 ###################################
 
 
+def _process_array_item(
+    item_type: Any, field_name: str, parent_id: str
+) -> List[OutputSchemaField]:
+    field_id = str(uuid.uuid4())
+    is_model = (
+        hasattr(item_type, "__bases__") and BaseModel in item_type.__mro__
+    )
+    if is_model:
+        field_type = "OBJECT"
+        field_name = item_type.__name__
+    elif get_origin(item_type) is list:
+        field_type = "ARRAY"
+    else:
+        primitive_map = {
+            str: "STRING",
+            int: "INTEGER",
+            float: "FLOAT",
+            bool: "BOOLEAN",
+        }
+        field_type = primitive_map.get(item_type, "STRING")
+
+    fields = [
+        OutputSchemaField(
+            id=field_id,
+            name=field_name,
+            type=SchemaDataType(field_type),
+            required=True,
+            parent_id=parent_id,
+        )
+    ]
+    if is_model:
+        fields.extend(_process_model(item_type, field_id))
+    elif field_type == "ARRAY":
+        args = get_args(item_type)
+        fields.extend(
+            _process_array_item(args[0] if args else str, field_name, field_id)
+        )
+    return fields
+
+
 def _process_model(
     model_class: Type[BaseModel],
     parent_id: Optional[str] = None,
@@ -188,7 +229,7 @@ def _process_model(
 
         # Unwrap Optional[X] (Union[X, None]) to its inner type
         origin = get_origin(annotation)
-        if origin is Union:
+        if origin in (Union, UnionType):
             args = [a for a in get_args(annotation) if a is not type(None)]
             if len(args) == 1:
                 annotation = args[0]
@@ -220,37 +261,7 @@ def _process_model(
                 parent_id=parent_id,
             )
             fields.append(array_field)
-            item_field_id = str(uuid.uuid4())
-            if (
-                hasattr(item_type, "__bases__")
-                and BaseModel in item_type.__mro__
-            ):
-                item_field = OutputSchemaField(
-                    id=item_field_id,
-                    name=item_type.__name__,
-                    type="OBJECT",
-                    required=True,
-                    parent_id=field_id,
-                )
-                fields.append(item_field)
-                nested_fields = _process_model(item_type, item_field_id)
-                fields.extend(nested_fields)
-            else:
-                primitive_map = {
-                    str: "STRING",
-                    int: "INTEGER",
-                    float: "FLOAT",
-                    bool: "BOOLEAN",
-                }
-                item_schema_type = primitive_map.get(item_type, "STRING")
-                item_field = OutputSchemaField(
-                    id=item_field_id,
-                    name=field_name,
-                    type=item_schema_type,
-                    required=True,
-                    parent_id=field_id,
-                )
-                fields.append(item_field)
+            fields.extend(_process_array_item(item_type, field_name, field_id))
             continue
         elif hasattr(annotation, "__mro__") and BaseModel in annotation.__mro__:
             field_type = "OBJECT"
@@ -315,63 +326,32 @@ def output_schema_to_json_schema(
             SchemaDataType.NULL: "null",
         }.get(dtype, "string")
 
+    def build_field(field: OutputSchemaField) -> Dict[str, Any]:
+        field_type = (
+            field.type.value if hasattr(field.type, "value") else field.type
+        )
+        normalized_type = (
+            SchemaDataType(field_type)
+            if not isinstance(field_type, SchemaDataType)
+            else field_type
+        )
+        field_schema: Dict[str, Any] = {"type": map_type(normalized_type)}
+        if field.description:
+            field_schema["description"] = field.description
+
+        children = children_map.get(field.id, [])
+        if field_type == SchemaDataType.ARRAY.value:
+            field_schema["items"] = build_field(children[0]) if children else {}
+        elif field_type == SchemaDataType.OBJECT.value:
+            field_schema.update(build_node(children))
+        return field_schema
+
     def build_node(field_list: List[OutputSchemaField]) -> Dict[str, Any]:
         properties = {}
         required_fields = []
 
         for field in field_list:
-            field_type = (
-                field.type.value if hasattr(field.type, "value") else field.type
-            )
-            normalized_type = (
-                SchemaDataType(field_type)
-                if not isinstance(field_type, SchemaDataType)
-                else field_type
-            )
-
-            field_schema = {"type": map_type(normalized_type)}
-
-            # Add description if available
-            if field.description:
-                field_schema["description"] = field.description
-
-            if field_type == SchemaDataType.ARRAY.value:
-                children = children_map.get(field.id, [])
-                if children:
-                    item_field = children[0]
-                    item_type = (
-                        item_field.type.value
-                        if hasattr(item_field.type, "value")
-                        else item_field.type
-                    )
-                    item_normalized = (
-                        SchemaDataType(item_type)
-                        if not isinstance(item_type, SchemaDataType)
-                        else item_type
-                    )
-                    item_schema = {"type": map_type(item_normalized)}
-                    if item_type == SchemaDataType.OBJECT.value:
-                        obj_children = children_map.get(item_field.id, [])
-                        if obj_children:
-                            nested = build_node(obj_children)
-                            item_schema.update(nested)
-                        else:
-                            item_schema["properties"] = {}
-                            item_schema["additionalProperties"] = False
-                    field_schema["items"] = item_schema
-                else:
-                    field_schema["items"] = {}
-
-            elif field_type == SchemaDataType.OBJECT.value:
-                children = children_map.get(field.id, [])
-                if children:
-                    nested = build_node(children)
-                    field_schema.update(nested)
-                else:
-                    field_schema["properties"] = {}
-                    field_schema["additionalProperties"] = False
-
-            properties[field.name] = field_schema
+            properties[field.name] = build_field(field)
             if field.required:
                 required_fields.append(field.name)
 

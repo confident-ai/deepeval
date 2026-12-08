@@ -31,6 +31,8 @@ MetricTemplateMethod = Literal[
     "generate_alignment_verdicts",
     "generate_answers",
     "generate_arena_winner",
+    "generate_audio_reason",
+    "generate_audio_verdicts",
     "generate_binary_verdict",
     "generate_claims",
     "generate_evaluation_results",
@@ -64,12 +66,14 @@ MetricTemplateMethod = Literal[
     "get_tool_correctness_score",
     "get_tool_selection_final_reason",
     "get_tool_selection_score",
+    "next_action",
     "rewrite_reason",
     # System One eval modes (`DEEPEVAL_EVAL_MODE`); see EXPERIMENTAL.md.
     # `hybrid`: the Noul asked per QAG item or single verdict, and the
     # Score asked where the LLM prompt returned a graded score.
     "_experimental_system_one_verdict",
     "_experimental_system_one_answered_verdict",
+    "_experimental_system_one_audio_verdict",
     "_experimental_system_one_on_topic_verdict",
     "_experimental_system_one_score",
     "_experimental_system_one_args_score",
@@ -83,24 +87,35 @@ MetricTemplateMethod = Literal[
     # `system_one`: a JSON array of Noul / Score / Choice questions that
     # describe the whole metric as one System One request.
     "_experimental_system_one_questions",
+    "_experimental_system_one_audio_questions",
     "_experimental_system_one_mcp_use_questions",
 ]
 
 # Keep in sync with the method keys in `templates/simulator/templates.json`.
 SimulatorTemplateMethod = Literal[
-    "decide_interrupt",
-    "interruption_bias_frequent",
-    "interruption_bias_normal",
-    "interruption_bias_rare",
     "interruption_frustration",
+    "write_interruption",
 ]
 
 # Keep in sync with the method keys in `templates/classifiers/templates.json`.
 ClassifierTemplateMethod = Literal[
     "classify_single_turn",
     "classify_multi_turn",
-    # System One eval modes (`DEEPEVAL_EVAL_MODE`); see EXPERIMENTAL.md.
-    "_experimental_system_one_classify",
+    "classify_traced_single_turn",
+    "suggest_labels",
+    "cite_evidence",
+    "merge_labels",
+    "review_label",
+    "label_naming_rule",
+    "guidance",
+    "agent_profile",
+    "review_app_note",
+    "reason_rules",
+    # Decision model eval mode (`DEEPEVAL_EVAL_MODE`); see EXPERIMENTAL.md.
+    "_experimental_decision_model_classify",
+    "_experimental_decision_model_label_applies",
+    "_experimental_decision_model_content_format",
+    "_experimental_decision_model_candidate_labels",
 ]
 
 TemplateMethod = (

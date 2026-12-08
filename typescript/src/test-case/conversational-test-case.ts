@@ -1,3 +1,8 @@
+import {
+  Expectations,
+  ExpectationsOptions,
+  resolveExpectations,
+} from "@/dataset/expectations";
 import { ToolCall, RetrievedContextData } from "@/test-case/llm-test-case";
 import {
   checkIfMultimodal,
@@ -27,6 +32,7 @@ export enum MultiTurnParams {
   RETRIEVAL_CONTEXT = "retrievalContext",
   CHATBOT_ROLE = "chatbotRole",
   TOOLS_CALLED = "toolsCalled",
+  EXPECTED_TOOLS = "expectedTools",
   MCP_TOOLS = "mcpToolsCalled",
   MCP_RESOURCES = "mcpResourcesCalled",
   MCP_PROMPTS = "mcpPromptsCalled",
@@ -97,11 +103,13 @@ export class Turn {
 }
 
 export class ConversationalTestCase {
+  expectations?: Expectations;
   turns: Turn[];
   chatbotRole?: string;
   scenario?: string;
   userDescription?: string;
   expectedOutcome?: string;
+  expectedTools?: ToolCall[];
   context?: string[];
   mcpServers?: MCPServer[];
   name?: string;
@@ -116,11 +124,13 @@ export class ConversationalTestCase {
   _datasetId?: string;
 
   constructor(params: {
+    expectations?: Expectations | ExpectationsOptions;
     turns: Turn[];
     chatbotRole?: string;
     scenario?: string;
     userDescription?: string;
     expectedOutcome?: string;
+    expectedTools?: ToolCall[];
     context?: string[];
     mcpServers?: MCPServer[];
     name?: string;
@@ -133,11 +143,13 @@ export class ConversationalTestCase {
     _datasetAlias?: string;
     _datasetId?: string;
   }) {
+    this.expectations = resolveExpectations(params.expectations);
     this.turns = params.turns;
     this.chatbotRole = params.chatbotRole;
     this.scenario = params.scenario;
     this.userDescription = params.userDescription;
     this.expectedOutcome = params.expectedOutcome;
+    this.expectedTools = params.expectedTools;
     this.context = params.context;
     this.mcpServers = params.mcpServers;
     this.name = params.name;

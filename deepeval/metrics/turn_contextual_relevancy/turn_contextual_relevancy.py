@@ -4,6 +4,13 @@ import itertools
 import textwrap
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -38,6 +45,9 @@ from deepeval.metrics.turn_contextual_relevancy.schema import (
     InteractionContextualRelevancyScore,
 )
 from deepeval.templates import make_template_class
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 
 
 def _contextual_relevancy_verdict_kwargs(multimodal: bool) -> Dict[str, str]:
@@ -81,6 +91,26 @@ class TurnContextualRelevancyMetric(BaseConversationalMetric):
         MultiTurnParams.CONTENT,
         MultiTurnParams.RETRIEVAL_CONTEXT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of statements in the `retrieval_context` that are relevant to the user message of each interaction in `turns`, averaged over the conversation.",
+        use_when=[
+            "You want to know how much of what a RAG chatbot retrieved was relevant to what the user asked.",
+            "You have no `expected_outcome` to compare the retrieval against.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use contextual_relevancy.",
+            "You are judging whether the assistant's replies stick to the retrieved text; use turn_faithfulness.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means everything retrieved was relevant to the user's messages; 0 means nothing retrieved was relevant.",
+    )
 
     def __init__(
         self,
@@ -236,7 +266,9 @@ class TurnContextualRelevancyMetric(BaseConversationalMetric):
                 user_content += f"\n{turn.content} "
             else:
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         verdicts = await self._a_generate_verdicts(
             user_content, retrieval_context, multimodal
@@ -266,7 +298,9 @@ class TurnContextualRelevancyMetric(BaseConversationalMetric):
                 user_content += f"\n{turn.content} "
             else:
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         verdicts = self._generate_verdicts(
             user_content, retrieval_context, multimodal
@@ -590,7 +624,8 @@ class TurnContextualRelevancyMetric(BaseConversationalMetric):
         total_score = 0
         for score in scores:
             total_score += score.score
-        return total_score / number_of_scores
+        score = total_score / number_of_scores
+        return 0 if self.strict_mode and score < self.threshold else score
 
     @property
     def __name__(self):

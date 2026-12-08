@@ -1687,7 +1687,7 @@ class Synthesizer:
     ) -> BaseModel:
         if is_native_model(model):
             res, cost = model.generate(prompt, schema)
-            if self.synthesis_cost is not None:
+            if self.synthesis_cost is not None and cost is not None:
                 self.synthesis_cost += cost
             return res
         else:
@@ -1713,7 +1713,7 @@ class Synthesizer:
     ) -> BaseModel:
         if is_native_model(model):
             res, cost = await model.a_generate(prompt, schema)
-            if self.synthesis_cost is not None:
+            if self.synthesis_cost is not None and cost is not None:
                 self.synthesis_cost += cost
             return res
         else:
@@ -1734,7 +1734,7 @@ class Synthesizer:
     def _generate(self, prompt: str) -> str:
         if self.using_native_model:
             res, cost = self.model.generate(prompt)
-            if self.synthesis_cost is not None:
+            if self.synthesis_cost is not None and cost is not None:
                 self.synthesis_cost += cost
             return res
         else:
@@ -1748,7 +1748,7 @@ class Synthesizer:
     async def _a_generate(self, prompt: str) -> str:
         if self.using_native_model:
             res, cost = await self.model.a_generate(prompt)
-            if self.synthesis_cost is not None:
+            if self.synthesis_cost is not None and cost is not None:
                 self.synthesis_cost += cost
             return res
         else:
@@ -1893,7 +1893,8 @@ class Synthesizer:
         """Save synthetic goldens to a file.
 
         Args:
-            file_type: Type of file to save as ('json' or 'csv').
+            file_type: Type of file to save as ('json', 'csv' or 'jsonl', in
+                       any case).
             directory: Directory path where the file will be saved.
             file_name: Optional custom filename without extension. If provided,
                        the file will be saved as "{file_name}.{file_type}".
@@ -1907,11 +1908,11 @@ class Synthesizer:
             ValueError: If file_type is invalid, no synthetic goldens exist,
             or file_name contains periods.
         """
-        if str(file_type).lower() not in valid_file_types:
+        file_type = str(file_type).lower()
+        if file_type not in valid_file_types:
             raise ValueError(
-                "Invalid file type. Available file types to save as: , ".join(
-                    type for type in valid_file_types
-                )
+                "Invalid file type. Available file types to save as: "
+                + ", ".join(valid_file_types)
             )
 
         if file_name and "." in file_name:

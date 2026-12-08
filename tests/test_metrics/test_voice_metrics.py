@@ -1,15 +1,14 @@
+import importlib
 import math
 from array import array
 
 import pytest
 
 from deepeval.metrics.voice import (
+    _RELEASED_PATHS,
     AgentResponsivenessMetric,
     AudioIntegrityMetric,
     SpeechIntelligibilityMetric,
-    TurnTakingNaturalnessMetric,
-    VoiceConsistencyMetric,
-    VoiceNaturalnessMetric,
     VoiceReliabilityMetric,
 )
 from deepeval.test_case import Audio, ConversationalTestCase, Turn
@@ -89,24 +88,6 @@ def test_audio_rejects_negative_timeline_values():
         make_tone(start_time=-0.1)
 
 
-def test_quality_metrics_score_assistant_audio():
-    test_case = voice_case()
-
-    naturalness = VoiceNaturalnessMetric().measure(
-        test_case, _show_indicator=False
-    )
-    intelligibility = SpeechIntelligibilityMetric().measure(
-        test_case, _show_indicator=False
-    )
-    consistency = VoiceConsistencyMetric().measure(
-        test_case, _show_indicator=False
-    )
-
-    assert naturalness is not None and 0 <= naturalness <= 1
-    assert intelligibility is not None and 0 <= intelligibility <= 1
-    assert consistency is not None and 0 <= consistency <= 1
-
-
 @pytest.mark.asyncio
 async def test_voice_metric_sync_async_parity():
     metric = SpeechIntelligibilityMetric()
@@ -116,19 +97,6 @@ async def test_voice_metric_sync_async_parity():
     async_score = await metric.a_measure(test_case, _show_indicator=False)
 
     assert async_score == sync_score
-
-
-def test_turn_taking_uses_timestamped_audio_and_skips_without_it():
-    test_case = voice_case()
-    metric = TurnTakingNaturalnessMetric()
-
-    score = metric.measure(test_case, _show_indicator=False)
-    assert score is not None and 0 <= score <= 1
-    assert metric.score_breakdown["transitions"]
-
-    test_case.turns[0].audio.start_time = None
-    assert metric.measure(test_case, _show_indicator=False) is None
-    assert metric.skipped is True
 
 
 def test_timeline_rendering_preserves_gap_and_overlap():
@@ -160,10 +128,10 @@ def test_responsiveness_and_reliability_critical_failure_override():
         ]
     )
 
-    responsiveness = AgentResponsivenessMetric().measure(
-        test_case, _show_indicator=False
-    )
-    reliability = VoiceReliabilityMetric().measure(
+    responsiveness = AgentResponsivenessMetric(
+        use_speech_detection=False
+    ).measure(test_case, _show_indicator=False)
+    reliability = VoiceReliabilityMetric(use_speech_detection=False).measure(
         test_case, _show_indicator=False
     )
 
@@ -186,3 +154,27 @@ def test_audio_integrity_fails_undecodable_assistant_audio():
 
     assert metric.measure(test_case, _show_indicator=False) == 0
     assert metric.score_breakdown["critical_failure"] is True
+
+
+def test_audio_analysis_without_numpy_says_numpy_is_required(monkeypatch):
+    import builtins
+
+    from deepeval.metrics.voice.utils import analysis as _analysis
+
+    real_import = builtins.__import__
+
+    def no_numpy(name, *args, **kwargs):
+        if name == "numpy":
+            raise ModuleNotFoundError("No module named 'numpy'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(_analysis, "_numpy_mod", None)
+    monkeypatch.setattr(builtins, "__import__", no_numpy)
+
+    with pytest.raises(ImportError, match="numpy is required"):
+        _analysis.rms(array("h", [1, 2, 3]))
+
+
+@pytest.mark.parametrize("old_path", sorted(_RELEASED_PATHS))
+def test_released_import_paths_still_load(old_path):
+    importlib.import_module(f"deepeval.metrics.{old_path}")

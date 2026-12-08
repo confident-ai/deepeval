@@ -21,7 +21,7 @@ from deepeval.evaluate.utils import (
     validate_assert_test_inputs,
     validate_evaluate_inputs,
 )
-from deepeval.evaluate.console_report import EvaluationConsoleReport
+from deepeval.evaluate.console_report import render_and_export_report
 from deepeval.dataset import Golden
 from deepeval.prompt import Prompt
 from deepeval.test_case.utils import (
@@ -125,8 +125,8 @@ def assert_test(
             display_config=display_config,
         )
 
-    elif test_case and (metrics or classifiers):
-        if metrics:
+    elif test_case and (metrics or classifiers or test_case.expectations):
+        if metrics and not test_case.expectations:
             check_at_least_one_metric_has_threshold(metrics)
         if run_async:
             loop = get_or_create_event_loop()
@@ -185,10 +185,19 @@ def assert_test(
             f"{metrics_data.name} (score: {metrics_data.score}, threshold: {metrics_data.threshold}, strict: {metrics_data.strict_mode}, error: {metrics_data.error}, reason: {metrics_data.reason})"
             for metrics_data in failed_metrics_data
         ]
-        failed_parts += [
-            f"{classification.name} (label: {classification.label}, expected: {classification.expected_label}, error: {classification.error}, reason: {classification.reason})"
-            for classification in failed_classifications
-        ]
+        labels_by_classifier: Dict[str, List[str]] = {}
+        for classification in test_result.classifications or []:
+            labels_by_classifier.setdefault(classification.name, []).append(
+                str(classification.label)
+            )
+        reported = set()
+        for classification in failed_classifications:
+            if classification.name in reported:
+                continue
+            reported.add(classification.name)
+            failed_parts.append(
+                f"{classification.name} (label: {', '.join(labels_by_classifier[classification.name])}, expected: {classification.expected_label}, error: {classification.error}, reason: {classification.reason})"
+            )
         failed_metrics_str = ", ".join(failed_parts)
 
         if failed_metrics_data and failed_classifications:
@@ -247,8 +256,9 @@ def evaluate(
         validate_mcp_servers(mcp_servers)
     process_mcp_servers(test_cases, mcp_servers)
 
-    if metrics or classifiers:
-        if metrics:
+    has_expectations = any(case.expectations for case in test_cases)
+    if metrics or classifiers or has_expectations:
+        if metrics and not has_expectations:
             check_at_least_one_metric_has_threshold(metrics)
 
         if not _skip_reset and not get_is_running_deepeval():
@@ -299,30 +309,7 @@ def evaluate(
 
         end_time = time.perf_counter()
         run_duration = end_time - start_time
-        if display_config.print_results:
-            console_report = EvaluationConsoleReport(test_results)
-            console_report.render_to_terminal(
-                truncate_passing_cases=display_config.truncate_passing_cases,
-                display_option=display_config.display_option,
-            )
-
-            # Handle full, un-truncated file exports
-            if display_config.file_output_dir is not None:
-                if display_config.file_type == "html":
-                    console_report.export_to_html(
-                        output_dir=display_config.file_output_dir,
-                        evaluation_name=identifier,
-                        theme_mode="dark",
-                    )
-                elif display_config.file_type == "md":
-                    console_report.export_to_markdown(
-                        output_dir=display_config.file_output_dir,
-                        evaluation_name=identifier,
-                    )
-                else:
-                    raise ValueError(
-                        f"Invalid file type: {display_config.file_type}"
-                    )
+        render_and_export_report(test_results, display_config, identifier)
 
         test_run = global_test_run_manager.get_test_run()
         if hyperparameters is not None or test_run.hyperparameters is None:
@@ -337,15 +324,6 @@ def evaluate(
         if _skip_reset:
             test_run.run_duration += run_duration
             global_test_run_manager.save_test_run(TEMP_FILE_PATH)
-            return EvaluationResult(
-                test_results=test_results,
-                confident_link=None,
-                test_run_id=None,
-            )
-
-        if not metrics:
-            # Classifier-only run: classifications are local-only for now, so
-            # there is no test run to finalize or upload.
             return EvaluationResult(
                 test_results=test_results,
                 confident_link=None,

@@ -25,9 +25,12 @@ EXPECTED_FIELDS = {
     "supportsLogProbs",
     "maxLogProbs",
     "supportsMultimodal",
+    "supportsAudio",
+    "requiresAudio",
     "supportsStructuredOutputs",
     "supportsJson",
     "inputPrice",
+    "audioInputPrice",
     "outputPrice",
     "supportsTemperature",
     "supportsThinking",
@@ -132,7 +135,7 @@ def test_models_json_entries_are_well_formed():
         for model, entry in models.items():
             unknown = set(entry) - EXPECTED_FIELDS
             assert not unknown, f"{namespace}.{model} has unknown {unknown}"
-            for price_field in ("inputPrice", "outputPrice"):
+            for price_field in ("inputPrice", "audioInputPrice", "outputPrice"):
                 price = entry.get(price_field)
                 assert (
                     price is None or price >= 0

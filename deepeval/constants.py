@@ -12,7 +12,6 @@ LOGIN_PROMPT = "\n✨👀 Looking for a place for your LLM test data to live �
 
 
 CONFIDENT_TRACE_VERBOSE = "CONFIDENT_TRACE_VERBOSE"
-CONFIDENT_TRACE_FLUSH = "CONFIDENT_TRACE_FLUSH"
 CONFIDENT_TRACE_SAMPLE_RATE = "CONFIDENT_TRACE_SAMPLE_RATE"
 CONFIDENT_TRACE_ENVIRONMENT = "CONFIDENT_TRACE_ENVIRONMENT"
 CONFIDENT_TRACING_ENABLED = "CONFIDENT_TRACING_ENABLED"
@@ -50,6 +49,7 @@ class ProviderSlug(str, Enum):
     CARTESIA = "cartesia"
     DEEPGRAM = "deepgram"
     ELEVENLABS = "elevenlabs"
+    HUME = "hume"
 
 
 def slugify(value: Union[str, ProviderSlug]) -> str:

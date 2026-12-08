@@ -5,8 +5,6 @@ sidebar_label: Conversational DAG
 languages: [python, typescript]
 ---
 
-import { ASSETS } from "@site/src/assets";
-
 <MetricTagsDisplayer jev={true} multiTurn={true} custom={true} />
 
 The conversational deep acyclic graph (DAG) metric in `deepeval` is currently the most versatile custom metric for you to easily build deterministic decision trees for multi-turn evaluation with the help of using LLM-as-a-judge.
@@ -136,7 +134,7 @@ There are **TWO** mandatory and **EIGHT** optional parameters when creating a `C
 - `name`: a string representing the metric's name.
 - `dag`: the `DeepAcyclicGraph` to execute.
 - [Optional] `threshold`: the minimum passing score. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `include_reason`: whether to generate a reason for the final score. Defaulted to `True`.
 - [Optional] `strict_mode`: when `True`, sets the threshold to `1`. Defaulted to `False`.
 - <Only id="python">
@@ -156,7 +154,7 @@ There are **TWO** mandatory and **EIGHT** optional parameters when creating a `C
 - `name`: a string representing the metric's name.
 - `dag`: the `DeepAcyclicGraph` to execute.
 - [Optional] `threshold`: the minimum passing score. Defaulted to `0.5`.
-- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: an OpenAI model name or a [custom evaluation model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `includeReason`: whether to generate a reason for the final score. Defaulted to `true`.
 - [Optional] `strictMode`: when `true`, sets the threshold to `1`. Defaulted to `false`.
 - [Optional] `verboseMode`: whether to print the nodes and outcomes used to calculate the score. Defaulted to `false`.
@@ -193,10 +191,6 @@ console.log(metric.score, metric.reason);
 </Case>
 
 </Switch>
-
-:::caution
-Standalone execution is useful for debugging, but it does not include the reports, caching, concurrency, and Confident AI integration provided by `evaluate()` or `deepeval test run`.
-:::
 
 ## DAG Concepts
 
@@ -264,7 +258,7 @@ const task = new ConversationalTaskNode({
 
 Use turn windows when a check applies to only part of the dialogue, such as the greeting or the final resolution.
 
-<ImageDisplayer src={ASSETS.dagTurnWindows} alt="DAG with turns window" />
+<ImageDisplayer id="diagrams/in-house/metrics/conversational-dag-turns-window" />
 
 ### Shared Nodes and Multiple Parents
 
@@ -654,7 +648,7 @@ Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the judgement nodes
 - A `ConversationalNonBinaryJudgementNode` becomes one choice over its child verdicts.
 - `ConversationalTaskNode` and `ConversationalVerdictNode` stay on the LLM.
 
-A node whose Jev call fails is decided by the LLM instead. You'll need to set `TYPESAFE_API_KEY` and [install the SDK](/integrations/models/typesafe-ai#setting-up-your-api-key).
+A node whose Jev call fails is decided by the LLM instead. You'll need to set `TYPESAFE_API_KEY` and [install the SDK](/integrations/decision-models/typesafe-ai#setting-up-your-api-key).
 
 ### Jev-as-a-judge
 
