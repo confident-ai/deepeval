@@ -103,13 +103,12 @@ class ToolCorrectnessMetric(BaseMetric):
         self.available_tools = available_tools
         self.threshold = 1 if strict_mode else threshold
         self.eval_mode = resolve_eval_mode(eval_mode)
-        if (
-            available_tools is None
-            and model is None
-            and system_one_model is None
-        ):
-            # Without available_tools the score is computed in code only (as in
-            # ConversationToolCorrectnessMetric), so don't require model credentials.
+        # Without available_tools the score is computed in code only (as in
+        # ConversationToolCorrectnessMetric), so don't require model credentials.
+        self._code_only = (
+            not available_tools and model is None and system_one_model is None
+        )
+        if self._code_only:
             self.model = None
             self.using_native_model = None
             self.system_one_model = None
@@ -141,7 +140,9 @@ class ToolCorrectnessMetric(BaseMetric):
         _in_component: bool = False,
     ) -> float:
 
-        prepare_measure(self, test_case)
+        prepare_measure(
+            self, test_case, multimodal=False if self._code_only else None
+        )
         self.test_case = test_case
 
         with metric_progress_indicator(
@@ -239,7 +240,9 @@ class ToolCorrectnessMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        prepare_measure(self, test_case)
+        prepare_measure(
+            self, test_case, multimodal=False if self._code_only else None
+        )
         with metric_progress_indicator(
             self,
             async_mode=True,
