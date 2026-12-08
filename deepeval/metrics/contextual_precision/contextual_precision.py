@@ -165,7 +165,9 @@ class ContextualPrecisionMetric(BaseMetric):
                         multimodal,
                     )
                 )
-                self.score = self._calculate_score()
+                self.score = self._calculate_score(
+                    len(grouped_retrieval_context)
+                )
                 self.reason = self._generate_reason(input, multimodal)
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
@@ -210,7 +212,7 @@ class ContextualPrecisionMetric(BaseMetric):
                     multimodal,
                 )
             )
-            self.score = self._calculate_score()
+            self.score = self._calculate_score(len(grouped_retrieval_context))
             self.reason = await self._a_generate_reason(input, multimodal)
             self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
@@ -390,8 +392,13 @@ class ContextualPrecisionMetric(BaseMetric):
 
         return processed_contexts
 
-    def _calculate_score(self):
+    def _calculate_score(self, expected_verdicts: int) -> float:
         number_of_verdicts = len(self.verdicts)
+        if number_of_verdicts != expected_verdicts:
+            raise ValueError(
+                f"Expected {expected_verdicts} verdicts, got {number_of_verdicts}. "
+                "Contextual Precision needs one verdict per grouped retrieval context."
+            )
         if number_of_verdicts == 0:
             return 0
 
