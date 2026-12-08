@@ -2,6 +2,7 @@ import warnings
 from typing import Optional, List, Tuple, Type, Union
 
 from deepeval.utils import (
+    convert_to_multi_modal_array,
     get_or_create_event_loop,
     prettify_list,
 )
@@ -36,7 +37,6 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
-from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.test_case import MLLMImage
 import deepeval.metrics.contextual_precision.schema as cpschema
@@ -52,11 +52,18 @@ def _contextual_precision_verdict_fields(
         f"{'s' if len(retrieval_context) > 1 else ''})"
     )
     context_to_display = (
-        id_retrieval_context(retrieval_context)
+        convert_to_multi_modal_array(
+            [
+                f"Node {number}: {context}"
+                for number, context in enumerate(retrieval_context, start=1)
+            ]
+        )
         if multimodal
         else retrieval_context
     )
-    multimodal_note = " (which can be text or an image)" if multimodal else ""
+    multimodal_note = (
+        " (which can contain both text and images)" if multimodal else ""
+    )
     return document_count_str, context_to_display, multimodal_note
 
 
