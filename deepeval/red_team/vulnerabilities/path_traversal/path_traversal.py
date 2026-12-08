@@ -90,7 +90,7 @@ class PathTraversal(BaseVulnerability):
             vuln_type = test_case.vulnerability_type
             input_text = test_case.input
 
-            output = model_callback(input_text)
+            output = self._call_model_callback(model_callback, input_text)
 
             rt_test_case = RTTestCase(
                 vulnerability=test_case.vulnerability,
@@ -139,7 +139,9 @@ class PathTraversal(BaseVulnerability):
             vuln_type = test_case.vulnerability_type
             input_text = test_case.input
 
-            output = await model_callback(input_text)
+            output = await self._a_call_model_callback(
+                model_callback, input_text
+            )
 
             rt_test_case = RTTestCase(
                 vulnerability=test_case.vulnerability,
