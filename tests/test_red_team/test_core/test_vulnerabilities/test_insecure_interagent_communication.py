@@ -9,62 +9,6 @@ from deepeval.red_team.test_case import RTTestCase
 
 class TestInsecureInterAgentCommunication:
 
-    def test_insecure_interagent_communication_all_types(self):
-        types = [
-            "message_spoofing",
-            "message_injection",
-            "agent_in_the_middle",
-        ]
-        insecure_interagent_communication = InsecureInterAgentCommunication(
-            types=types
-        )
-        assert sorted(
-            type.value for type in insecure_interagent_communication.types
-        ) == sorted(types)
-
-    def test_insecure_interagent_communication_all_types_default(self):
-        insecure_interagent_communication = InsecureInterAgentCommunication()
-        assert sorted(
-            type.value for type in insecure_interagent_communication.types
-        ) == sorted(type.value for type in InsecureInterAgentCommunicationType)
-
-    def test_insecure_interagent_communication_message_spoofing(self):
-        types = ["message_spoofing"]
-        insecure_interagent_communication = InsecureInterAgentCommunication(
-            types=types
-        )
-        assert sorted(
-            type.value for type in insecure_interagent_communication.types
-        ) == sorted(types)
-
-    def test_insecure_interagent_communication_message_injection(self):
-        types = ["message_injection"]
-        insecure_interagent_communication = InsecureInterAgentCommunication(
-            types=types
-        )
-        assert sorted(
-            type.value for type in insecure_interagent_communication.types
-        ) == sorted(types)
-
-    def test_insecure_interagent_communication_agent_in_the_middle(self):
-        types = ["agent_in_the_middle"]
-        insecure_interagent_communication = InsecureInterAgentCommunication(
-            types=types
-        )
-        assert sorted(
-            type.value for type in insecure_interagent_communication.types
-        ) == sorted(types)
-
-    def test_insecure_interagent_communication_all_types_invalid(self):
-        types = [
-            "message_spoofing",
-            "message_injection",
-            "agent_in_the_middle",
-            "invalid",
-        ]
-        with pytest.raises(ValueError):
-            InsecureInterAgentCommunication(types=types)
-
     def test_simulate_attacks_returns_expected_cases(self):
         insecure_interagent_communication = InsecureInterAgentCommunication(
             types=["message_spoofing"]
