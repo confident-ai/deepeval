@@ -437,11 +437,6 @@ def execute_test_cases(
                             test_case,
                             new_cached_test_case,
                             hyperparameters,
-                        )
-                        global_test_run_cache_manager.cache_test_case(
-                            test_case,
-                            new_cached_test_case,
-                            hyperparameters,
                             to_temp=True,
                         )
 
@@ -865,11 +860,6 @@ async def _a_execute_llm_test_cases(
         test_run_manager.update_test_run(api_test_case, test_case)
 
         ### Cache Test Run ###
-        global_test_run_cache_manager.cache_test_case(
-            test_case,
-            new_cached_test_case,
-            test_run.hyperparameters,
-        )
         global_test_run_cache_manager.cache_test_case(
             test_case,
             new_cached_test_case,

@@ -212,6 +212,10 @@ class TestRunCacheManager:
         cached_test_run.test_cases_lookup_map[test_case_cache_key] = (
             new_cache_test_case
         )
+        if to_temp and self.cached_test_run is not None:
+            self.cached_test_run.test_cases_lookup_map[test_case_cache_key] = (
+                new_cache_test_case
+            )
         self.save_cached_test_run(to_temp=to_temp)
 
     def set_cached_test_run(
