@@ -1,10 +1,10 @@
 """LLM evaluated metric based on the GEval framework: https://arxiv.org/pdf/2303.16634.pdf"""
 
 import asyncio
-from functools import partial
+import warnings
 from rich.console import Console
-from typing import Dict, Optional, List, Tuple, Union, Type
-from deepeval.errors import MissingTestCaseParamsError
+from typing import Dict, Optional, List, Tuple, Union, Type, get_args
+from deepeval.errors import DeepEvalError, MissingTestCaseParamsError
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
     EvaluatorConcern,
@@ -30,6 +30,7 @@ from deepeval.metrics.utils import (
     generate_rubric_score,
     a_generate_rubric_score,
 )
+from deepeval.metrics.utils.decision import RubricScoreMode
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.g_eval import schema as gschema
@@ -90,12 +91,22 @@ class GEval(BaseMetric):
         _include_g_eval_suffix: bool = True,
         flaky: bool = False,
         evaluation_template: Type[GEvalTemplate] = GEvalTemplate,
+        score_mode: RubricScoreMode = "auto",
     ):
         if evaluation_params is not None and len(evaluation_params) == 0:
             raise ValueError("evaluation_params cannot be an empty list.")
 
         if criteria is not None or evaluation_steps is not None:
             validate_criteria_and_evaluation_steps(criteria, evaluation_steps)
+
+        if score_mode not in get_args(RubricScoreMode):
+            raise ValueError(
+                f"score_mode must be one of {get_args(RubricScoreMode)}"
+            )
+        if strict_mode and score_mode == "logprobs_weighted":
+            raise ValueError(
+                "strict_mode uses binary scores and cannot use logprobs_weighted"
+            )
 
         self.name = name
         self.evaluation_params = evaluation_params
@@ -112,6 +123,7 @@ class GEval(BaseMetric):
         )
         self.threshold = 1 if strict_mode else threshold
         self.top_logprobs = top_logprobs
+        self.score_mode = score_mode
         self.strict_mode = strict_mode
         self.async_mode = async_mode
         self.verbose_mode = verbose_mode
@@ -363,6 +375,29 @@ class GEval(BaseMetric):
             extract_json=lambda d: d["steps"],
         )
 
+    def _weighted_score(self, score, response):
+        try:
+            return calculate_weighted_summed_score(
+                score,
+                response,
+                score_max=self.score_range[1],
+                score_min=self.score_range[0],
+                require_logprobs=True,
+            )
+        except (KeyError, AttributeError, TypeError, ValueError) as exc:
+            if self.score_mode == "logprobs_weighted":
+                raise DeepEvalError(
+                    "G-Eval could not weight the score using the judge's log "
+                    "probabilities. Use score_mode='top_token' to use the reported score."
+                ) from exc
+            warnings.warn(
+                "G-Eval received unusable score token log probabilities and "
+                "is using the judge's reported score. Set score_mode='top_token' "
+                "to request this behavior explicitly.",
+                stacklevel=2,
+            )
+            return score
+
     async def _a_evaluate(
         self,
         test_case: LLMTestCase,
@@ -378,11 +413,8 @@ class GEval(BaseMetric):
             schema_cls=gschema.ReasonScore,
             strict_mode=self.strict_mode,
             top_logprobs=self.top_logprobs,
-            weighted_score_fn=partial(
-                calculate_weighted_summed_score,
-                score_max=self.score_range[1],
-                score_min=self.score_range[0],
-            ),
+            score_mode=self.score_mode,
+            weighted_score_fn=self._weighted_score,
         )
 
     def _evaluate(
@@ -400,11 +432,8 @@ class GEval(BaseMetric):
             schema_cls=gschema.ReasonScore,
             strict_mode=self.strict_mode,
             top_logprobs=self.top_logprobs,
-            weighted_score_fn=partial(
-                calculate_weighted_summed_score,
-                score_max=self.score_range[1],
-                score_min=self.score_range[0],
-            ),
+            score_mode=self.score_mode,
+            weighted_score_fn=self._weighted_score,
         )
 
     def upload(self):

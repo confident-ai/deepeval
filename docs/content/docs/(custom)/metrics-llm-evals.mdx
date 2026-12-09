@@ -125,7 +125,7 @@ const professionalismMetric = new ConversationalGEval({
 
 <Case id="python">
 
-There are **THREE** mandatory and **NINE** optional parameters required when instantiating a G-Eval metric:
+There are **THREE** mandatory and **TEN** optional parameters required when instantiating a G-Eval metric:
 
 </Case>
 
@@ -151,6 +151,7 @@ There are **THREE** mandatory and **SEVEN** optional parameters required when in
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="evaluation_template" ts="evaluationTemplate"/>: a class of type `GEvalTemplate`, which allows you to [override the default prompts](#customize-your-template) used to compute the G-Eval score. Defaulted to `deepeval`'s `GEvalTemplate`.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
+- [Optional, Python single-turn `GEval`] `score_mode`: `"auto"` (default) uses token probabilities when available. For judges without log probability support it uses the reported score. If a judge returns a raw response whose probabilities cannot be used, it warns and uses the reported score. Use `"logprobs_weighted"` to require usable log probabilities and raise an error if the judge cannot provide them. Use `"top_token"` to take the reported score without requesting log probabilities. Binary `strict_mode` is incompatible with `"logprobs_weighted"`.
 
 :::danger
 For accurate and valid results, only the parameters that are mentioned in `criteria`/<Term py="evaluation_steps" ts="evaluationSteps"/> should be included as a member of <Term py="evaluation_params" ts="evaluationParams"/>.
