@@ -423,14 +423,12 @@ class ConversationalGEval(BaseConversationalMetric):
 
         data = MetricPullResponse.model_validate(data)
 
-        self.criteria = data.criteria
-        self.evaluation_steps = data.evaluationSteps
-
-        self.evaluation_params = construct_geval_pull_evaluation_params(
+        # Check the whole response before changing the metric, so a failed
+        # pull leaves the existing configuration untouched.
+        evaluation_params = construct_geval_pull_evaluation_params(
             data.requiredParameters, multi_turn=True
         )
-
-        self.rubric = validate_and_sort_rubrics(
+        rubric = validate_and_sort_rubrics(
             [
                 Rubric(
                     score_range=r.scoreRange,
@@ -441,10 +439,14 @@ class ConversationalGEval(BaseConversationalMetric):
             if data.rubric
             else None
         )
-
         ensure_required_params(
-            self.evaluation_params, self.criteria, self.evaluation_steps
+            evaluation_params, data.criteria, data.evaluationSteps
         )
+
+        self.criteria = data.criteria
+        self.evaluation_steps = data.evaluationSteps
+        self.evaluation_params = evaluation_params
+        self.rubric = rubric
 
         metric_id = data.id
         self.metric_id = metric_id
