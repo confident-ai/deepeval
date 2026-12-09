@@ -6,6 +6,8 @@ from deepeval.models.base_model import (
     DeepEvalBaseSTT,
     DeepEvalBaseSystemOneModel,
     DeepEvalBaseAudioDecisionModel,
+    LLMToolCall,
+    LLMToolResponse,
 )
 from deepeval.models.llms import (
     OpenAIModel,
@@ -57,6 +59,8 @@ __all__ = [
     "DeepEvalBaseSTT",
     "DeepEvalBaseSystemOneModel",
     "DeepEvalBaseAudioDecisionModel",
+    "LLMToolCall",
+    "LLMToolResponse",
     "TypeSafeModel",
     "OpenAIDecisionModel",
     "HumeDecisionModel",
