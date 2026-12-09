@@ -1,0 +1,168 @@
+---
+id: sinogate
+title: SinoGate
+sidebar_label: SinoGate
+languages: [python, typescript]
+---
+
+[SinoGate](https://sinogate.ai) is an OpenAI-compatible API gateway for Chinese foundation models, including DeepSeek, Qwen, GLM, and Kimi. Because it exposes the OpenAI chat completions API, `deepeval` connects to it through `LocalModel`, so any [SinoGate model](https://sinogate.ai/models) can power `deepeval`'s metrics.
+
+### Command Line
+
+1. Create a SinoGate API key. The base URL for the SinoGate API is: `https://api.sinogate.ai/v1`.
+2. Then run the following command to configure `deepeval`:
+
+```bash
+# Any SinoGate chat model id works, e.g. glm-5.4
+deepeval set-local-model \
+    --model="qwen4-max" \
+    --base-url="https://api.sinogate.ai/v1" \
+    --prompt-api-key
+```
+
+:::tip
+`--prompt-api-key` asks for your SinoGate API key (input hidden). In CI, leave the flag off and set `LOCAL_MODEL_API_KEY` to your SinoGate API key instead.
+:::
+
+:::tip[Persisting settings]
+You can persist CLI settings with the optional `--save` flag.
+See [CLI -> Persistence & Secrets](/docs/command-line-interface#persistence--secrets).
+:::
+
+### In Code
+
+Alternatively, you can define `LocalModel` directly in code:
+
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import LocalModel
+
+model = LocalModel(
+    model="qwen4-max",
+    base_url="https://api.sinogate.ai/v1",
+    api_key="sk-sg-...",  # your SinoGate API key
+    temperature=0,
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+There are **ZERO** mandatory and **SIX** optional parameters when creating a `LocalModel`:
+
+- [Optional] `model`: A string specifying the SinoGate model to use, such as `qwen4-max`, `glm-5.4`, `deepseek-v4-1-flash-261017` or `kimi-k3.1-pro`. Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error at runtime if unset.
+- [Optional] `api_key`: A string specifying your SinoGate API key. Defaults to `LOCAL_MODEL_API_KEY` if not passed; raises an error at runtime if unset.
+- [Optional] `base_url`: A string specifying the base URL of the SinoGate API, `https://api.sinogate.ai/v1`. Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
+- [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
+- [Optional] `format`: Stored on the model, defaulting to `LOCAL_MODEL_FORMAT` and then `"json"`, but not sent with requests. To ask SinoGate for JSON output, pass `response_format` through `generation_kwargs` instead, e.g. `{"response_format": {"type": "json_object"}}`.
+- [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to SinoGate's `chat.completions.create(...)` call.
+
+:::tip
+Any `**kwargs` you would like to use for your model can be passed directly to `LocalModel(...)`; these are forwarded to the underlying OpenAI client constructor.
+:::
+
+</Tab>
+<Tab value="ENV">
+
+To use a SinoGate model directly in `deepeval`, set `USE_LOCAL_MODEL=1` in your `env` and simply pass the name of your desired model in your metric initialization:
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+
+answer_relevancy = AnswerRelevancyMetric(
+    model="qwen4-max",
+)
+```
+
+You should also set the other necessary vars like `LOCAL_MODEL_BASE_URL=https://api.sinogate.ai/v1` and `LOCAL_MODEL_API_KEY` to be able to use SinoGate models as shown above.
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["TypeScript", "ENV"]}>
+<Tab value="TypeScript">
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { LocalModel } from "deepeval/models";
+
+const model = new LocalModel({
+  model: "qwen4-max",
+  baseURL: "https://api.sinogate.ai/v1",
+  apiKey: "sk-sg-...", // your SinoGate API key
+  temperature: 0,
+});
+
+const answerRelevancy = new AnswerRelevancyMetric({ model });
+```
+
+There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `LocalModel`:
+
+- [Optional] `model`: A string specifying the SinoGate model to use, such as `qwen4-max`. Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error if unset.
+- [Optional] `apiKey`: A string specifying your SinoGate API key. Defaults to `LOCAL_MODEL_API_KEY` if not passed; falls back to a placeholder string.
+- [Optional] `baseURL`: A string specifying the base URL of the SinoGate API, `https://api.sinogate.ai/v1`. Defaults to `LOCAL_MODEL_BASE_URL` if not passed; raises an error if unset.
+- [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely, which is required by reasoning models that reject it.
+- [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+
+Any other key you pass is forwarded as-is to SinoGate's `chat.completions.create(...)` call, so generation parameters `deepeval` does not name go inline alongside the rest.
+
+</Tab>
+<Tab value="ENV">
+
+`deepeval` autoloads `.env.local` then `.env` at import time, so you can keep your SinoGate details out of your code entirely:
+
+```bash
+# .env.local
+LOCAL_MODEL_NAME=qwen4-max
+LOCAL_MODEL_BASE_URL=https://api.sinogate.ai/v1
+LOCAL_MODEL_API_KEY=sk-sg-...
+```
+
+Then create the model with no arguments and pass it to any metric:
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { LocalModel } from "deepeval/models";
+
+const answerRelevancy = new AnswerRelevancyMetric({
+  model: new LocalModel(),
+});
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>
+
+### Available SinoGate models
+
+Some of the chat model IDs available through SinoGate:
+
+- `qwen4-max`
+- `glm-5.4`
+- `deepseek-v4-1-flash-261017`
+- `kimi-k3.1-pro`
+
+The full, current list is returned by `GET https://api.sinogate.ai/v1/models` or shown on the [SinoGate models page](https://sinogate.ai/models). Use the model ID exactly as listed.
+
+### Reverting to OpenAI
+
+To stop using SinoGate and return to OpenAI:
+
+```bash
+deepeval unset-local-model
+```
