@@ -1077,7 +1077,7 @@ def render_changelog_body(
                     out.append(summary)
                 except Exception as e:
                     # Don't kill changelog rendering if summary fails
-                    print(fr"\[month summary] {month}: {type(e).__name__}: {e}")
+                    print(rf"\[month summary] {month}: {type(e).__name__}: {e}")
                 out.append("")
 
         for category in CATEGORY_ORDER:
