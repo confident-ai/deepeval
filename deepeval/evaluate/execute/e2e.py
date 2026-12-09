@@ -300,6 +300,21 @@ def execute_test_cases(
                                 )
                                 if cached_metric_data:
                                     metric_data = cached_metric_data.metric_data
+                                    metric.score = metric_data.score
+                                    metric.reason = metric_data.reason
+                                    metric.success = metric_data.success
+                                    metric.evaluation_cost = (
+                                        metric_data.evaluation_cost
+                                    )
+                                    metric.input_tokens = (
+                                        metric_data.input_tokens
+                                    )
+                                    metric.output_tokens = (
+                                        metric_data.output_tokens
+                                    )
+                                    metric.verbose_logs = (
+                                        metric_data.verbose_logs
+                                    )
 
                             if metric_data is None:
                                 if id(metric) in batched_ids:
