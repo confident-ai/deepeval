@@ -532,8 +532,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                     fn=_calculate,
                 ),
                 JudgeTool(
-                    name="record_check",
-                    description='Record one thing you checked against what the user asked for: the `claim` checked (such as "leg 2 seat is a window seat"), what was `stated` or asked, what the evidence `found` (name where), and whether they `matches`. A check recorded again with the same claim replaces the earlier one. A passing verdict cannot follow a check that does not match.',
+                    name="cross_check",
+                    description='Cross-check one thing the user asked for against the evidence: the `claim` checked (such as "leg 2 seat is a window seat"), what was `stated` or asked, what the evidence `found` (name where), and whether they `matches`. A check recorded again with the same claim replaces the earlier one. A passing verdict cannot follow a check that does not match.',
                     parameters={
                         "type": "object",
                         "properties": {
@@ -544,7 +544,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                         },
                         "required": ["claim", "stated", "found", "matches"],
                     },
-                    fn=self._record_check,
+                    fn=self._cross_check,
                 ),
             ]
         )
@@ -894,11 +894,11 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             raise self._no_verdict_error()
         return False
 
-    def _record_check(self, args: Dict[str, Any]) -> Dict[str, Any]:
+    def _cross_check(self, args: Dict[str, Any]) -> Dict[str, Any]:
         claim = str(args.get("claim") or "").strip()
         if not claim or not isinstance(args.get("matches"), bool):
             return {
-                "error": "record_check needs a `claim` and `matches` true or false."
+                "error": "cross_check needs a `claim` and `matches` true or false."
             }
         self._checks[claim] = {
             "stated": args.get("stated"),

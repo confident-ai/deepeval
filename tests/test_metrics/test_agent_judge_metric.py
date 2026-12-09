@@ -423,7 +423,7 @@ def test_a_passing_verdict_cannot_follow_a_recorded_mismatch():
     metric, model = judge(
         [
             call(
-                "record_check",
+                "cross_check",
                 claim="answer is 4",
                 stated="4",
                 found="5",
@@ -431,14 +431,14 @@ def test_a_passing_verdict_cannot_follow_a_recorded_mismatch():
             ),
             verdict(0.9),
             call(
-                "record_check",
+                "cross_check",
                 claim="answer is 4",
                 stated="4",
                 found="4",
                 matches=True,
             ),
             call(
-                "record_check",
+                "cross_check",
                 claim="units",
                 stated="none",
                 found="cm",
@@ -463,7 +463,7 @@ def test_a_last_passing_verdict_over_a_mismatch_fails():
     metric, _ = judge(
         [
             call(
-                "record_check",
+                "cross_check",
                 claim="seat",
                 stated="window",
                 found="22E, a middle seat",
@@ -487,7 +487,7 @@ def test_a_native_passing_verdict_over_a_mismatch_goes_back_to_the_agent():
         [
             [
                 use(
-                    "record_check",
+                    "cross_check",
                     claim="seat",
                     stated="window",
                     found="22E",
