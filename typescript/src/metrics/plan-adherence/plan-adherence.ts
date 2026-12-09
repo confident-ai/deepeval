@@ -131,6 +131,7 @@ export class PlanAdherenceMetric extends BaseMetric {
         this.score = this.applyStrictMode(score);
         this.reason = reason;
       }
+      if (!this.includeReason) this.reason = undefined;
       this.success = this.isSuccessful();
       this.verboseLogs = constructVerboseLogs(this, [
         `Task: ${task}`,
