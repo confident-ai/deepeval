@@ -98,7 +98,12 @@ def scan(
             raise typer.Exit(code=1)
         typer.echo(
             f"Warning: {failed} of {total} batch(es) failed; findings for "
-            "the code in them are missing from this report.",
+            "the code in them are missing from this report."
+            + (
+                " Exiting with code 1 because the scan is incomplete."
+                if fail_on_findings
+                else ""
+            ),
             err=True,
         )
     findings = filter_by_severity(findings, min_severity or cfg.min_severity)
@@ -114,5 +119,7 @@ def scan(
     if comment:
         post_pr_comments(findings, pr_number=pr)
 
-    if fail_on_findings and findings:
+    # A partly-scanned run can't vouch for the code it skipped, so it fails
+    # the CI gate too, after the report for the scanned part is written.
+    if fail_on_findings and (findings or scanner.batch_errors):
         raise typer.Exit(code=1)
