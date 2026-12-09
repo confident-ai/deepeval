@@ -121,7 +121,7 @@ Any other key you pass is forwarded as-is to SinoGate's `chat.completions.create
 </Tab>
 <Tab value="ENV">
 
-`deepeval` autoloads `.env.local` then `.env` at import time, so you can keep your SinoGate details out of your code entirely:
+`deepeval` autoloads `.env`, then `.env.<APP_ENV>` when present, then `.env.local` at import time. Later files win, while existing process environment variables take priority over all files. You can keep your SinoGate details out of your code entirely:
 
 ```bash
 # .env.local
