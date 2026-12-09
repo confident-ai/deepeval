@@ -1657,7 +1657,7 @@ OLLAMA_MODELS_DATA = ModelDataRegistry(
         ),
         "gemma3:4b": make_model_data(
             supports_log_probs=True,
-            supports_multimodal=False,
+            supports_multimodal=True,
             supports_structured_outputs=True,
             supports_json=True,
             input_price=None,
@@ -1665,7 +1665,7 @@ OLLAMA_MODELS_DATA = ModelDataRegistry(
         ),
         "gemma3:12b": make_model_data(
             supports_log_probs=True,
-            supports_multimodal=False,
+            supports_multimodal=True,
             supports_structured_outputs=True,
             supports_json=True,
             input_price=None,
@@ -1673,7 +1673,7 @@ OLLAMA_MODELS_DATA = ModelDataRegistry(
         ),
         "gemma3:27b": make_model_data(
             supports_log_probs=True,
-            supports_multimodal=False,
+            supports_multimodal=True,
             supports_structured_outputs=True,
             supports_json=True,
             input_price=None,
