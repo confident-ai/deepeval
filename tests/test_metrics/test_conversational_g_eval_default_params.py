@@ -91,3 +91,58 @@ def test_a_measure_without_evaluation_params():
     asyncio.run(metric.a_measure(_test_case(), _show_indicator=False))
 
     assert metric.score == pytest.approx(0.9)
+
+
+class _FakePullApi:
+    def __init__(self, response):
+        self.response = response
+
+    def send_request(self, *args, **kwargs):
+        return self.response, None
+
+
+def test_failed_pull_leaves_metric_unchanged(monkeypatch):
+    from deepeval.metrics.conversational_g_eval import conversational_g_eval
+
+    monkeypatch.setattr(
+        conversational_g_eval,
+        "Api",
+        lambda: _FakePullApi(
+            {
+                "criteria": "Server criteria.",
+                "requiredParameters": ["input", "actualOutput"],
+            }
+        ),
+    )
+    metric = ConversationalGEval(name="Professionalism", model=_SchemaStubLLM())
+
+    with pytest.raises(ValueError, match="Unsupported evaluation params"):
+        metric.pull()
+
+    assert metric.criteria is None
+    with pytest.raises(ValueError):
+        metric.measure(_test_case())
+
+
+def test_pull_uses_server_params(monkeypatch):
+    from deepeval.metrics.conversational_g_eval import conversational_g_eval
+
+    monkeypatch.setattr(
+        conversational_g_eval,
+        "Api",
+        lambda: _FakePullApi(
+            {
+                "criteria": "Server criteria.",
+                "requiredParameters": ["content", "scenario"],
+            }
+        ),
+    )
+    metric = ConversationalGEval(name="Professionalism", model=_SchemaStubLLM())
+
+    metric.pull()
+
+    assert metric.criteria == "Server criteria."
+    assert metric.evaluation_params == [
+        MultiTurnParams.CONTENT,
+        MultiTurnParams.SCENARIO,
+    ]
