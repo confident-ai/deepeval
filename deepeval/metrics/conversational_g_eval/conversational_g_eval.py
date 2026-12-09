@@ -90,11 +90,13 @@ class ConversationalGEval(BaseConversationalMetric):
             raise ValueError("evaluation_params cannot be an empty list.")
 
         self.name = name
-        if evaluation_params is not None:
-            if MultiTurnParams.CONTENT not in evaluation_params:
-                evaluation_params.append(MultiTurnParams.CONTENT)
-            if MultiTurnParams.ROLE not in evaluation_params:
-                evaluation_params.append(MultiTurnParams.ROLE)
+        if evaluation_params is None:
+            evaluation_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+
+        if MultiTurnParams.CONTENT not in evaluation_params:
+            evaluation_params.append(MultiTurnParams.CONTENT)
+        if MultiTurnParams.ROLE not in evaluation_params:
+            evaluation_params.append(MultiTurnParams.ROLE)
 
         self.evaluation_params = evaluation_params
 

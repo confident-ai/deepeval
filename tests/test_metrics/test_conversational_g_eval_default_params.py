@@ -1,0 +1,93 @@
+"""ConversationalGEval without ``evaluation_params`` (as in the quickstart)
+judges the turns' content and role instead of raising.
+
+These tests run with a stub model, so they need no LLM provider API key.
+"""
+
+import asyncio
+
+import pytest
+
+from deepeval.metrics import ConversationalGEval
+from deepeval.metrics.conversational_g_eval.schema import ReasonScore, Steps
+from deepeval.models.base_model import DeepEvalBaseLLM
+from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
+
+
+class _SchemaStubLLM(DeepEvalBaseLLM):
+    """Answers the steps and scoring prompts and records every prompt."""
+
+    def __init__(self):
+        self.prompts = []
+        super().__init__("stub-llm")
+
+    def load_model(self, *args, **kwargs):
+        return None
+
+    def generate(self, prompt, schema=None, *args, **kwargs):
+        self.prompts.append(prompt)
+        if schema is Steps:
+            return Steps(steps=["Check the assistant is professional."])
+        if schema is ReasonScore:
+            return ReasonScore(reason="Professional throughout.", score=9)
+        raise AssertionError(f"unexpected schema requested: {schema}")
+
+    async def a_generate(self, prompt, schema=None, *args, **kwargs):
+        return self.generate(prompt, schema=schema, *args, **kwargs)
+
+    def get_model_name(self, *args, **kwargs) -> str:
+        return "stub-llm"
+
+
+def _test_case() -> ConversationalTestCase:
+    return ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="What is DeepEval?"),
+            Turn(
+                role="assistant",
+                content="DeepEval is an open-source LLM eval package.",
+            ),
+        ]
+    )
+
+
+def test_evaluation_params_default_to_content_and_role():
+    metric = ConversationalGEval(
+        name="Professionalism",
+        criteria="Determine whether the assistant has acted professionally.",
+        model=_SchemaStubLLM(),
+    )
+
+    assert metric.evaluation_params == [
+        MultiTurnParams.CONTENT,
+        MultiTurnParams.ROLE,
+    ]
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_measure_without_evaluation_params(async_mode):
+    model = _SchemaStubLLM()
+    metric = ConversationalGEval(
+        name="Professionalism",
+        criteria="Determine whether the assistant has acted professionally.",
+        model=model,
+        async_mode=async_mode,
+    )
+
+    metric.measure(_test_case())
+
+    assert metric.score == pytest.approx(0.9)
+    assert metric.reason == "Professional throughout."
+    assert "DeepEval is an open-source LLM eval package." in model.prompts[-1]
+
+
+def test_a_measure_without_evaluation_params():
+    metric = ConversationalGEval(
+        name="Professionalism",
+        criteria="Determine whether the assistant has acted professionally.",
+        model=_SchemaStubLLM(),
+    )
+
+    asyncio.run(metric.a_measure(_test_case(), _show_indicator=False))
+
+    assert metric.score == pytest.approx(0.9)
