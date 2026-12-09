@@ -259,7 +259,7 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             user_content, assistant_content, multimodal
         )
         verdicts = await self._a_generate_verdicts(claims, truths, multimodal)
-        score, reason = self._get_interaction_score_and_reason(
+        score, reason = await self._a_get_interaction_score_and_reason(
             verdicts, multimodal
         )
         interaction_score = InteractionFaithfulnessScore(
