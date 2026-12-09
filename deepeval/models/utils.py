@@ -49,7 +49,10 @@ def token_cost(
     output_tokens: int,
     audio_input_tokens: int = 0,
 ) -> Optional[EvaluationCost]:
-    if model_data.input_price is not None and model_data.output_price is not None:
+    if (
+        model_data.input_price is not None
+        and model_data.output_price is not None
+    ):
         if audio_input_tokens and model_data.audio_input_price is None:
             return EvaluationCost(None, input_tokens, output_tokens)
         text_input_tokens = input_tokens - audio_input_tokens
