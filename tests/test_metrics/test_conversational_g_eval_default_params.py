@@ -10,6 +10,7 @@ import pytest
 
 from deepeval.metrics import ConversationalGEval
 from deepeval.metrics.conversational_g_eval.schema import ReasonScore, Steps
+from deepeval.metrics.g_eval import Rubric
 from deepeval.models.base_model import DeepEvalBaseLLM
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 
@@ -122,6 +123,59 @@ def test_failed_pull_leaves_metric_unchanged(monkeypatch):
     assert metric.criteria is None
     with pytest.raises(ValueError):
         metric.measure(_test_case())
+
+
+@pytest.mark.parametrize(
+    "response, error",
+    [
+        (
+            {
+                "criteria": "Server criteria.",
+                "requiredParameters": ["content"],
+                "rubric": [
+                    {"scoreRange": [0, 5], "expectedOutcome": "Low."},
+                    {"scoreRange": [5, 10], "expectedOutcome": "High."},
+                ],
+            },
+            "Overlapping score ranges",
+        ),
+        (
+            {"requiredParameters": ["content"]},
+            r"Either 'criteria' or 'evaluation_steps' must be provided\.",
+        ),
+    ],
+    ids=["invalid-rubric", "missing-criteria-and-steps"],
+)
+def test_failed_pull_keeps_configured_metric(monkeypatch, response, error):
+    from deepeval.metrics.conversational_g_eval import conversational_g_eval
+
+    monkeypatch.setattr(
+        conversational_g_eval, "Api", lambda: _FakePullApi(response)
+    )
+    metric = ConversationalGEval(
+        name="Professionalism",
+        criteria="Local criteria.",
+        evaluation_steps=["Local step."],
+        evaluation_params=[MultiTurnParams.CONTENT, MultiTurnParams.ROLE],
+        rubric=[Rubric(score_range=(0, 10), expected_outcome="Local.")],
+        model=_SchemaStubLLM(),
+    )
+    before = (
+        metric.criteria,
+        metric.evaluation_steps,
+        list(metric.evaluation_params),
+        metric.rubric,
+    )
+
+    with pytest.raises(ValueError, match=error):
+        metric.pull()
+
+    assert (
+        metric.criteria,
+        metric.evaluation_steps,
+        list(metric.evaluation_params),
+        metric.rubric,
+    ) == before
 
 
 def test_pull_uses_server_params(monkeypatch):
