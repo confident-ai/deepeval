@@ -1,4 +1,5 @@
 from __future__ import annotations
+import copy
 import json
 import re
 import inspect
@@ -147,7 +148,10 @@ def build_prompt_config_snapshots(
     for cfg_id, cfg in prompt_configurations_by_id.items():
         snapshots[cfg_id] = PromptConfigSnapshot(
             parent=cfg.parent,
-            prompts=dict(cfg.prompts),
+            prompts={
+                module_id: _create_prompt(prompt, _parse_prompt(prompt))
+                for module_id, prompt in cfg.prompts.items()
+            },
         )
 
     return snapshots
@@ -177,16 +181,9 @@ def inflate_prompts_from_report(
         module_prompts: Dict[str, Prompt] = {}
 
         for module_id, module_snapshot in cfg_snapshot.prompts.items():
-            if module_snapshot.type == "TEXT":
-                module_prompts[module_id] = Prompt(
-                    text_template=module_snapshot.text_template or ""
-                )
-            else:  # "LIST"
-                messages = [
-                    PromptMessage(role=m.role, content=m.content)
-                    for m in module_snapshot.messages or []
-                ]
-                module_prompts[module_id] = Prompt(messages_template=messages)
+            module_prompts[module_id] = _create_prompt(
+                module_snapshot, _parse_prompt(module_snapshot)
+            )
 
         inflated[cfg_id] = module_prompts
 
@@ -433,7 +430,7 @@ def _parse_prompt(prompt: Prompt) -> str:
 def _create_prompt(old_prompt: Prompt, new_content: str) -> Prompt:
     prompt_kwargs = {
         "alias": old_prompt.alias,
-        "model_settings": old_prompt.model_settings,
+        "model_settings": copy.deepcopy(old_prompt.model_settings),
         "output_type": old_prompt.output_type,
         "output_schema": old_prompt.output_schema,
         "branch": old_prompt.branch,
@@ -467,5 +464,6 @@ def _create_prompt(old_prompt: Prompt, new_content: str) -> Prompt:
     new_prompt = Prompt(**prompt_kwargs)
 
     new_prompt.label = old_prompt.label
+    new_prompt.tools = copy.deepcopy(old_prompt.tools)
 
     return new_prompt
