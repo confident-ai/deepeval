@@ -9,14 +9,12 @@ from deepeval.metrics.voice.timing.user_interruption.user_interruption import (
     agent_had_the_floor,
 )
 from deepeval.metrics.voice.utils.call_activity import (
-    AGENT_PAUSE_SECONDS,
     BACKCHANNEL_MAX_SECONDS,
     CALLER_EVENT_KEYS,
     CallActivity,
     CallerStart,
     call_activity,
     caller_starts,
-    stretches,
 )
 from deepeval.metrics.voice.utils.defects import (
     CALL_RECORDING,
@@ -46,8 +44,8 @@ def _yield_seconds(activity: CallActivity, start: CallerStart) -> float | None:
     the caller's start to the end of the agent's sound that was still going.
     ``None`` when the call never shows the agent stopping."""
     stop = None
-    for span in stretches(activity.agent, AGENT_PAUSE_SECONDS):
-        if span.start < start.at < span.end:
+    for span in activity.agent:
+        if span.start <= start.at < span.end:
             stop = span.end
             break
     if stop is None:

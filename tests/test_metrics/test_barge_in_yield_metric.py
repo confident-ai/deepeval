@@ -200,6 +200,19 @@ def test_a_caller_cut_in_agent_talks_over_threshold(tmp_path):
     assert event["yield_seconds"] > 1.0
 
 
+def test_later_reply_does_not_extend_the_interrupted_speech():
+    """A later agent reply is not counted as time spent yielding."""
+    activity = CallActivity(
+        source=TURN_TIMESTAMPS,
+        agent=(Span(0.0, 2.2), Span(3.0, 4.0)),
+        caller=(Span(2.0, 3.0),),
+        duration=4.0,
+    )
+    start = CallerStart(2.0, 3.0, 1, True, 2.0, 1.0)
+
+    assert barge_in_yield._yield_seconds(activity, start) == pytest.approx(0.2)
+
+
 def test_agent_stopping_near_the_end_is_treated_as_never_stopping(tmp_path):
     """A fade within 0.3 s of the recording end doesn't show a real stop."""
     from deepeval.test_case import ConversationalTestCase
