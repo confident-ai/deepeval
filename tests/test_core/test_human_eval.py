@@ -1,11 +1,14 @@
 from unittest.mock import Mock
 
 from deepeval.benchmarks import HumanEval
+from deepeval.benchmarks.base_benchmark import DeepEvalBaseBenchmark
 from deepeval.benchmarks.tasks import HumanEvalTask
 from deepeval.dataset import Golden
 
 
 def test_human_eval_reuses_samples_only_for_the_same_model(monkeypatch):
+    # The dataset is supplied below. The core CI environment omits datasets.
+    monkeypatch.setattr(DeepEvalBaseBenchmark, "__init__", lambda self: None)
     benchmark = HumanEval(tasks=[HumanEvalTask.ADD], n=2)
     monkeypatch.setattr(
         benchmark,
