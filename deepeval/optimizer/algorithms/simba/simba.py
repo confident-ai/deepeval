@@ -431,7 +431,9 @@ class SIMBA(BaseAlgorithm):
 
             for golden in minibatch:
                 tasks = [
-                    self._a_execute_trace(current_best_config, golden)
+                    self.scorer._bounded(
+                        self._a_execute_trace(current_best_config, golden)
+                    )
                     for _ in range(self.num_samples)
                 ]
                 traces = await asyncio.gather(*tasks)
@@ -536,7 +538,8 @@ class SIMBA(BaseAlgorithm):
                     return None
 
             pb_tasks = [
-                process_bucket(b) for b in buckets[: self.num_candidates]
+                self.scorer._bounded(process_bucket(b))
+                for b in buckets[: self.num_candidates]
             ]
             results = await asyncio.gather(*pb_tasks)
 
