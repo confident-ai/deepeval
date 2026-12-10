@@ -112,6 +112,9 @@ ClassifierTemplateMethod = Literal[
     "agent_profile",
     "review_app_note",
     "reason_rules",
+    # AgentJudgeClassifier
+    "instructions",
+    "next_action",
     # Decision model eval mode (`DEEPEVAL_EVAL_MODE`); see EXPERIMENTAL.md.
     "_experimental_decision_model_classify",
     "_experimental_decision_model_label_applies",

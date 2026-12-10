@@ -181,6 +181,30 @@ class DeepEvalBaseLLM(ABC):
             f"{type(self).__name__} does not return log probabilities."
         )
 
+    def generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        """Returns `(response, cost)` for one turn of a tool-calling exchange.
+        `messages`, `tools` and `tool_choice` use the OpenAI chat format.
+        Override it, with `supports_tool_calling`, on models that can call
+        tools natively."""
+        raise ToolCallingUnsupportedError(
+            f"{type(self).__name__} does not call tools natively."
+        )
+
+    async def a_generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        raise ToolCallingUnsupportedError(
+            f"{type(self).__name__} does not call tools natively."
+        )
+
     # Capabilities
     def supports_log_probs(self) -> Union[bool, None]:
         return None
@@ -205,30 +229,6 @@ class DeepEvalBaseLLM(ABC):
 
     def supports_tool_calling(self) -> Union[bool, None]:
         return None
-
-    def generate_with_tools(
-        self,
-        messages: List[Dict[str, Any]],
-        tools: List[Dict[str, Any]],
-        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
-    ) -> Tuple[LLMToolResponse, Any]:
-        """Returns `(response, cost)` for one turn of a tool-calling exchange.
-        `messages`, `tools` and `tool_choice` use the OpenAI chat format.
-        Override it, with `supports_tool_calling`, on models that can call
-        tools natively."""
-        raise ToolCallingUnsupportedError(
-            f"{type(self).__name__} does not call tools natively."
-        )
-
-    async def a_generate_with_tools(
-        self,
-        messages: List[Dict[str, Any]],
-        tools: List[Dict[str, Any]],
-        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
-    ) -> Tuple[LLMToolResponse, Any]:
-        raise ToolCallingUnsupportedError(
-            f"{type(self).__name__} does not call tools natively."
-        )
 
     def generate_with_schema(self, *args, schema=None, **kwargs):
         if schema is not None:

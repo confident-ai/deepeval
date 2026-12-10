@@ -40,6 +40,7 @@ from typing import (
     Tuple,
     Type,
     Union,
+    cast,
 )
 
 from pydantic import BaseModel
@@ -53,7 +54,7 @@ from deepeval.errors import (
     ToolCallingUnsupportedError,
 )
 from deepeval.metrics import BaseConversationalMetric, BaseMetric
-from deepeval.metrics.agent_judge.schema import JudgeAction
+from deepeval.metrics.agent_judge.schema import AgentAction, JudgeAction
 from deepeval.metrics.g_eval.utils import Rubric, validate_and_sort_rubrics
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
@@ -230,6 +231,12 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     # Asks deepeval to attach the trace when one exists; without one, a
     # single-turn test case is judged on its fields.
     requires_trace = True
+    # What one step of the JSON loop returns: a tool call or the verdict.
+    _action_schema: Type[AgentAction] = JudgeAction
+    # Ends the cross_check tool's description: what a mismatch blocks.
+    _cross_check_gate = (
+        " A passing verdict cannot follow a check that does not match."
+    )
     evaluator_info = EvaluatorInfo(
         summary="Measures whatever you describe in a plain-language prompt, such as whether retrieval is good enough, by having an AI agent decide how to evaluate it: which parts of the test case to inspect and which deepeval evaluators to run, before it gives a verdict. It judges whatever it is given: an AI agent's trace, a conversation, or a single input and output.",
         use_when=[
@@ -533,7 +540,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                 ),
                 JudgeTool(
                     name="cross_check",
-                    description='Cross-check one thing the user asked for against the evidence: the `claim` checked (such as "leg 2 seat is a window seat"), what was `stated` or asked, what the evidence `found` (name where), and whether they `matches`. A check recorded again with the same claim replaces the earlier one. A passing verdict cannot follow a check that does not match.',
+                    description='Cross-check one thing the user asked for against the evidence: the `claim` checked (such as "leg 2 seat is a window seat"), what was `stated` or asked, what the evidence `found` (name where), and whether they `matches`. A check recorded again with the same claim replaces the earlier one.'
+                    + self._cross_check_gate,
                     parameters={
                         "type": "object",
                         "properties": {
@@ -616,15 +624,19 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             action = generate_with_schema_and_extract(
                 metric=self,
                 prompt=self._step_prompt(target, tools, run, force),
-                schema_cls=JudgeAction,
+                schema_cls=self._action_schema,
                 extract_schema=lambda s: s,
-                extract_json=lambda data: JudgeAction(**data),
+                extract_json=lambda data: self._action_schema(**data),
             )
             if self._take_verdict(run, action, force):
                 return run
             tool, args, error = self._resolve_call(by_name, action)
             entry = self._begin_step(run, action.thought, action.tool, args)
-            result = error or self._repeat(run, args) or self._call(tool, args)
+            result = (
+                error
+                or self._repeated_call_note(run, args)
+                or self._call(tool, args)
+            )
             self._end_step(run, entry, result)
         raise AssertionError("unreachable: the last step forces a verdict")
 
@@ -641,9 +653,9 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             action = await a_generate_with_schema_and_extract(
                 metric=self,
                 prompt=self._step_prompt(target, tools, run, force),
-                schema_cls=JudgeAction,
+                schema_cls=self._action_schema,
                 extract_schema=lambda s: s,
-                extract_json=lambda data: JudgeAction(**data),
+                extract_json=lambda data: self._action_schema(**data),
             )
             if self._take_verdict(run, action, force):
                 return run
@@ -651,7 +663,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             entry = self._begin_step(run, action.thought, action.tool, args)
             result = (
                 error
-                or self._repeat(run, args)
+                or self._repeated_call_note(run, args)
                 or await self._a_call(tool, args)
             )
             self._end_step(run, entry, result)
@@ -730,7 +742,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                     )
                     result = (
                         error
-                        or self._repeat(run, args)
+                        or self._repeated_call_note(run, args)
                         or self._call(tool, args)
                     )
                     self._end_step(run, entry, result)
@@ -774,7 +786,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                     )
                     result = (
                         error
-                        or self._repeat(run, args)
+                        or self._repeated_call_note(run, args)
                         or await self._a_call(tool, args)
                     )
                     self._end_step(run, entry, result)
@@ -795,7 +807,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             ),
         }
 
-    def _accrue_native(self, cost: Any) -> None:
+    def _accrue_native(self, cost: Optional[float]) -> None:
         if self.using_native_model:
             self._accrue_cost(cost)
             accrue_token_usage(self, cost)
@@ -820,18 +832,15 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             }
         reason = args.get("reason")
         band = args.get("band")
-        if self.rubric and self._band(band) is None and not force:
-            return {"error": self._band_error()}
-        if not force and self._passes_over_mismatch(score, band):
-            return {"error": self._mismatch_error()}
         action = JudgeAction(
             thought=response.content or "",
             score=score,
             band=None if band is None else str(band),
             reason=None if reason is None else str(reason),
         )
-        self._take_verdict(run, action, force)
-        return None
+        if self._take_verdict(run, action, force):
+            return None
+        return self._verdict_error(action)
 
     def _resolve_native_call(
         self, by_name: Dict[str, JudgeTool], call: LLMToolCall
@@ -859,20 +868,21 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     ##############################################
 
     def _take_verdict(
-        self, run: AgentJudgeRun, action: JudgeAction, force: bool
+        self, run: AgentJudgeRun, action: AgentAction, force: bool
     ) -> bool:
         """Record the verdict and return True when `action` gives one. With a
         rubric the verdict names a band and its score is kept inside it; on
         the last step a missing band is let through. On the last step
         anything else is an error."""
-        band = self._band(action.band)
+        verdict = cast(JudgeAction, action)
+        band = self._band(verdict.band)
         gives_verdict = (
-            action.tool is None
-            and action.score is not None
+            verdict.tool is None
+            and verdict.score is not None
             and (band is not None or not self.rubric or force)
         )
         if gives_verdict:
-            score = min(1.0, max(0.0, float(action.score)))
+            score = min(1.0, max(0.0, float(verdict.score)))
             if band is not None:
                 low, high = band.score_range
                 score = min(high / 10, max(low / 10, score))
@@ -922,14 +932,14 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     def _mismatches(self) -> List[str]:
         return [c for c, v in self._checks.items() if not v["matches"]]
 
-    def _passes_over_mismatch(self, score: float, band: Optional[str]) -> bool:
-        if not self._mismatches():
-            return False
-        rubric_band = self._band(band)
-        if rubric_band is not None:
-            low, high = rubric_band.score_range
-            score = min(high / 10, max(low / 10, score))
-        return score >= self.threshold
+    def _verdict_error(self, action: AgentAction) -> Dict[str, str]:
+        """Why `_take_verdict` turned down `action`."""
+        verdict = cast(JudgeAction, action)
+        if verdict.score is None:
+            return {"error": "Call a tool, or give a score."}
+        if self.rubric and self._band(verdict.band) is None:
+            return {"error": self._band_error()}
+        return {"error": self._mismatch_error()}
 
     def _mismatch_error(self) -> str:
         return (
@@ -1046,12 +1056,14 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         self._notify(run)
 
     @staticmethod
-    def _repeat(
+    def _repeated_call_note(
         run: AgentJudgeRun, args: Dict[str, Any]
     ) -> Optional[Dict[str, str]]:
         """A pointer to an earlier step that made the same call as the step
         just begun and succeeded, so its result is not sent again."""
         tool = run.steps[-1]["tool"]
+        if tool == "cross_check":
+            return None
         for number, step in enumerate(run.steps[:-1], start=1):
             if (
                 step.get("tool") == tool
@@ -1073,20 +1085,12 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             logger.warning("AgentJudge on_step callback failed", exc_info=True)
 
     def _resolve_call(
-        self, by_name: Dict[str, JudgeTool], action: JudgeAction
+        self, by_name: Dict[str, JudgeTool], action: AgentAction
     ) -> Tuple[Optional[JudgeTool], Dict[str, Any], Optional[Dict[str, str]]]:
         """The tool and parsed arguments `action` asks for, or an error to
         hand back to the agent instead."""
         if action.tool is None:
-            if (
-                action.score is not None
-                and self.rubric
-                and (self._band(action.band) is None)
-            ):
-                return None, {}, {"error": self._band_error()}
-            if action.score is not None and self._mismatches():
-                return None, {}, {"error": self._mismatch_error()}
-            return None, {}, {"error": "Call a tool, or give a score."}
+            return None, {}, self._verdict_error(action)
         tool = by_name.get(action.tool)
         if tool is None:
             return (
@@ -1953,8 +1957,14 @@ def _as_date(value: Any) -> date:
     return date.fromisoformat(str(value).strip()[:10])
 
 
+def _round(value: Any, digits: Any = 0) -> Any:
+    if not -15 <= int(digits) <= 15:
+        raise ValueError("round digits must be between -15 and 15")
+    return round(value, int(digits))
+
+
 _CALC_FUNCTIONS: Dict[str, Callable[..., Any]] = {
-    "round": round,
+    "round": _round,
     "abs": abs,
     "min": min,
     "max": max,
@@ -1988,9 +1998,11 @@ def _calc(node: ast.AST) -> Any:
     if isinstance(node, ast.List):
         return [_calc(e) for e in node.elts]
     if isinstance(node, ast.BinOp) and type(node.op) in _CALC_OPS:
-        return _CALC_OPS[type(node.op)](_calc(node.left), _calc(node.right))
+        return _CALC_OPS[type(node.op)](
+            _calc_number(node.left), _calc_number(node.right)
+        )
     if isinstance(node, ast.UnaryOp) and type(node.op) in _CALC_OPS:
-        return _CALC_OPS[type(node.op)](_calc(node.operand))
+        return _CALC_OPS[type(node.op)](_calc_number(node.operand))
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
@@ -1999,6 +2011,13 @@ def _calc(node: ast.AST) -> Any:
     ):
         return _CALC_FUNCTIONS[node.func.id](*[_calc(a) for a in node.args])
     raise ValueError(f"not allowed: {ast.unparse(node)[:80]}")
+
+
+def _calc_number(node: ast.AST) -> Any:
+    value = _calc(node)
+    if not isinstance(value, (int, float)):
+        raise ValueError(f"only numbers take + - * /, not {value!r}"[:120])
+    return value
 
 
 def _calculate(args: Dict[str, Any]) -> Dict[str, Any]:

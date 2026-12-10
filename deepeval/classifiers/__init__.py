@@ -1,6 +1,7 @@
 from deepeval.test_run.api import Classification, Evidence
 
 from .abstention import AbstentionClassifier
+from .agent_judge import AgentJudgeClassifier, AgentJudgeClassifierTemplate
 from .base_classifier import BaseClassifier, Label
 from .clarification import ClarificationClassifier
 from .classifier import (
@@ -70,4 +71,6 @@ __all__ = [
     "ResponseLanguageClassifier",
     "InstructionCompletenessClassifier",
     "ResolutionClassifier",
+    "AgentJudgeClassifier",
+    "AgentJudgeClassifierTemplate",
 ]
