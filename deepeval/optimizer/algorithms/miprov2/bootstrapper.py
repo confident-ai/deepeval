@@ -131,12 +131,17 @@ class DemonstrationBootstrapper:
         shuffled_indices = list(range(len(goldens)))
         self.random_state.shuffle(shuffled_indices)
 
+        max_generation_attempts = self.max_bootstrapped_demonstrations * 3
         max_attempts = min(
-            len(goldens), self.max_bootstrapped_demonstrations * 3
+            len(goldens),
+            max(
+                max_generation_attempts,
+                self.max_labeled_demonstrations * self.num_demonstration_sets,
+            ),
         )
         prompt_dict = {"__module__": prompt}
 
-        for idx in shuffled_indices[:max_attempts]:
+        for attempt, idx in enumerate(shuffled_indices[:max_attempts]):
             golden = goldens[idx]
             input_text = self._extract_input(golden)
             expected = self._extract_expected_output(golden)
@@ -155,7 +160,8 @@ class DemonstrationBootstrapper:
                 )
 
             if (
-                len(all_demonstrations)
+                attempt < max_generation_attempts
+                and len(all_demonstrations)
                 < self.max_bootstrapped_demonstrations
                 * self.num_demonstration_sets
             ):
@@ -220,8 +226,13 @@ class DemonstrationBootstrapper:
         shuffled_indices = list(range(len(goldens)))
         self.random_state.shuffle(shuffled_indices)
 
+        max_generation_attempts = self.max_bootstrapped_demonstrations * 3
         max_attempts = min(
-            len(goldens), self.max_bootstrapped_demonstrations * 3
+            len(goldens),
+            max(
+                max_generation_attempts,
+                self.max_labeled_demonstrations * self.num_demonstration_sets,
+            ),
         )
         selected_indices = shuffled_indices[:max_attempts]
 
@@ -251,7 +262,9 @@ class DemonstrationBootstrapper:
         max_bootstrapped = (
             self.max_bootstrapped_demonstrations * self.num_demonstration_sets
         )
-        tasks_info = tasks_info[:max_bootstrapped]
+        tasks_info = tasks_info[
+            : min(max_bootstrapped, max_generation_attempts)
+        ]
 
         async def evaluate_one(
             idx: int, input_text: str, expected: Optional[str]
