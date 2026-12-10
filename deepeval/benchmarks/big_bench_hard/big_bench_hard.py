@@ -272,8 +272,10 @@ class BigBenchHard(DeepEvalBaseBenchmark):
             # would turn "(A)" into "(A" and silently score it 0 — and diverged
             # from the non-batch `predict`, which never post-processes.
             if not used_schema:
-                prediction = prediction.split()[-1]
-                prediction = prediction[:-1] if self.enable_cot else prediction
+                words = prediction.split()
+                prediction = words[-1] if words else ""
+                if self.enable_cot:
+                    prediction = prediction.removesuffix(".")
             golden = goldens[i]
 
             # Define Metric
