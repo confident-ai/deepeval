@@ -87,6 +87,7 @@ logger = logging.getLogger(__name__)
 
 from deepeval.evaluate.execute._common import (
     _attach_span_tree,
+    _await_test_case_tasks,
     _await_with_outer_deadline,
     _execute_metric,
     _log_gather_timeout,
@@ -1024,14 +1025,4 @@ async def _a_evaluate_traces(
         eval_tasks.append(asyncio.create_task(task))
         await asyncio.sleep(throttle_value)
 
-    try:
-        await asyncio.wait_for(
-            asyncio.gather(*eval_tasks),
-            timeout=get_gather_timeout(),
-        )
-    except (asyncio.TimeoutError, TimeoutError):
-        for t in eval_tasks:
-            if not t.done():
-                t.cancel()
-        await asyncio.gather(*eval_tasks, return_exceptions=True)
-        raise
+    await _await_test_case_tasks(eval_tasks)
