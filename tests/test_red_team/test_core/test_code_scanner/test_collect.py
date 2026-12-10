@@ -85,3 +85,29 @@ class TestCollectChangedFiles:
             )
         }
         assert changed == {"b.py", "c.py"}
+
+    def test_diff_mode_non_ascii_file_name(self, tmp_path):
+        def git(*args):
+            subprocess.run(
+                ["git", "-C", str(tmp_path), *args],
+                check=True,
+                capture_output=True,
+            )
+
+        git("init")
+        git("config", "user.email", "t@t.co")
+        git("config", "user.name", "t")
+        (tmp_path / "a.py").write_text("a = 1\n")
+        git("add", "-A")
+        git("commit", "-m", "base")
+        (tmp_path / "漏洞.py").write_text("x = eval(y)\n")
+        git("add", "-A")
+        git("commit", "-m", "change")
+
+        changed = {
+            c.file_path
+            for c in collect_changed_files(
+                str(tmp_path), base="HEAD~1", head="HEAD"
+            )
+        }
+        assert changed == {"漏洞.py"}
