@@ -813,6 +813,9 @@ class Settings(BaseSettings):
         None, description="Hume API key for the Audio Decisions API."
     )
 
+    # Nace (System One, Drex): `NaceModel`.
+    NACE_API_KEY: Optional[SecretStr] = Field(None, description="Nace API key.")
+
     #
     # Speech Keys (TTS/STT)
     #
