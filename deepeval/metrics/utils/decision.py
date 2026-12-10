@@ -5,6 +5,7 @@ from typing import (
     Callable,
     Dict,
     List,
+    Literal,
     Optional,
     Sequence,
     Tuple,
@@ -600,10 +601,24 @@ def format_decision_reason(metric: Metric, what: str, value: float) -> str:
 # these helpers have no `system_one` branch.
 
 
-def _no_log_prob_support(model) -> bool:
+RubricScoreMode = Literal["auto", "logprobs_weighted", "top_token"]
+
+_LOGPROBS_REQUIRED = (
+    "score_mode='logprobs_weighted' requires usable score token log probabilities. "
+    "Use a judge that provides them or set score_mode='top_token'."
+)
+
+
+def _request_logprobs(model, score_mode: RubricScoreMode) -> bool:
     from deepeval.metrics.g_eval.utils import no_log_prob_support
 
-    return no_log_prob_support(model)
+    if score_mode == "top_token":
+        return False
+    if not no_log_prob_support(model):
+        return True
+    if score_mode == "logprobs_weighted":
+        raise DeepEvalError(_LOGPROBS_REQUIRED)
+    return False
 
 
 def _score_from_raw_response(
@@ -634,33 +649,36 @@ def generate_rubric_score(
     strict_mode: bool,
     top_logprobs: int,
     weighted_score_fn: Callable[[int, Any], Union[int, float]],
+    score_mode: RubricScoreMode = "auto",
     audio: Optional[List[Audio]] = None,
     model: Optional[DeepEvalBaseLLM] = None,
 ) -> Tuple[Union[int, float], str]:
     judge, _ = resolve_judge(metric, model)
     try:
-        if _no_log_prob_support(judge):
-            raise AttributeError("log_probs unsupported.")
-        res, cost = judge.generate_raw_response(
-            prompt, top_logprobs=top_logprobs, **audio_kwargs(audio)
-        )
-        return _score_from_raw_response(
-            metric,
-            res,
-            cost,
-            strict_mode=strict_mode,
-            weighted_score_fn=weighted_score_fn,
-        )
-    except AttributeError:
-        return generate_with_schema_and_extract(
-            metric=metric,
-            prompt=prompt,
-            schema_cls=schema_cls,
-            extract_schema=lambda s: (s.score, s.reason),
-            extract_json=lambda d: (d["score"], d["reason"]),
-            audio=audio,
-            model=model,
-        )
+        if _request_logprobs(judge, score_mode):
+            res, cost = judge.generate_raw_response(
+                prompt, top_logprobs=top_logprobs, **audio_kwargs(audio)
+            )
+            return _score_from_raw_response(
+                metric,
+                res,
+                cost,
+                strict_mode=strict_mode,
+                weighted_score_fn=weighted_score_fn,
+            )
+    except AttributeError as exc:
+        if score_mode == "logprobs_weighted":
+            raise DeepEvalError(_LOGPROBS_REQUIRED) from exc
+
+    return generate_with_schema_and_extract(
+        metric=metric,
+        prompt=prompt,
+        schema_cls=schema_cls,
+        extract_schema=lambda s: (s.score, s.reason),
+        extract_json=lambda d: (d["score"], d["reason"]),
+        audio=audio,
+        model=model,
+    )
 
 
 async def a_generate_rubric_score(
@@ -671,30 +689,33 @@ async def a_generate_rubric_score(
     strict_mode: bool,
     top_logprobs: int,
     weighted_score_fn: Callable[[int, Any], Union[int, float]],
+    score_mode: RubricScoreMode = "auto",
     audio: Optional[List[Audio]] = None,
     model: Optional[DeepEvalBaseLLM] = None,
 ) -> Tuple[Union[int, float], str]:
     judge, _ = resolve_judge(metric, model)
     try:
-        if _no_log_prob_support(judge):
-            raise AttributeError("log_probs unsupported.")
-        res, cost = await judge.a_generate_raw_response(
-            prompt, top_logprobs=top_logprobs, **audio_kwargs(audio)
-        )
-        return _score_from_raw_response(
-            metric,
-            res,
-            cost,
-            strict_mode=strict_mode,
-            weighted_score_fn=weighted_score_fn,
-        )
-    except AttributeError:
-        return await a_generate_with_schema_and_extract(
-            metric=metric,
-            prompt=prompt,
-            schema_cls=schema_cls,
-            extract_schema=lambda s: (s.score, s.reason),
-            extract_json=lambda d: (d["score"], d["reason"]),
-            audio=audio,
-            model=model,
-        )
+        if _request_logprobs(judge, score_mode):
+            res, cost = await judge.a_generate_raw_response(
+                prompt, top_logprobs=top_logprobs, **audio_kwargs(audio)
+            )
+            return _score_from_raw_response(
+                metric,
+                res,
+                cost,
+                strict_mode=strict_mode,
+                weighted_score_fn=weighted_score_fn,
+            )
+    except AttributeError as exc:
+        if score_mode == "logprobs_weighted":
+            raise DeepEvalError(_LOGPROBS_REQUIRED) from exc
+
+    return await a_generate_with_schema_and_extract(
+        metric=metric,
+        prompt=prompt,
+        schema_cls=schema_cls,
+        extract_schema=lambda s: (s.score, s.reason),
+        extract_json=lambda d: (d["score"], d["reason"]),
+        audio=audio,
+        model=model,
+    )
