@@ -104,6 +104,8 @@ def invoke_model_callback(
     """
     result = model_callback(prompt, golden)
     if inspect.isawaitable(result):
+        if inspect.iscoroutine(result):
+            result.close()
         raise DeepEvalError(
             "model_callback returned an awaitable from a synchronous context. "
             "Either declare the callback as `async def` and use async optimization, or call "
