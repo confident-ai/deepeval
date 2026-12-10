@@ -111,13 +111,23 @@ An evaluator's score or label answers its own question, not yours, so the agent 
 
 ### Picking the label
 
-The agent's last step names a label:
+The agent's last step names a label, and the classifier checks it before accepting it:
 
-- It must be one of your labels, ignoring case. Any other name is sent back to the agent, which tries again.
-- On the last step, only a label is accepted. A name that isn't one of your labels is recorded as an error rather than guessed at, and giving no label at all fails with an error that suggests raising `max_steps`.
-- With `allow_none=True`, the agent may give `NONE`, which gives `label=None` and an empty `classifications`.
+```mermaid
+flowchart LR
+    step[Agent gives a label] --> known{One of your labels?}
+    known -->|yes| out[label and reason]
+    known -->|no, steps left| back[Sent back to the agent]
+    back --> step
+    known -->|no, last step| err[Recorded as an error]
+```
 
-Unlike the agent judge, a `cross_check` that doesn't match blocks nothing, since no label is a "pass". The agent is told its label must agree with the checks it recorded, and on the last step it is reminded which ones didn't match.
+| Check | Rule |
+| --- | --- |
+| Known label | One of your labels, ignoring case. Any other name is sent back to the agent, which tries again |
+| No label | `NONE` is accepted only with `allow_none=True`, and gives `label=None` and an empty `classifications` |
+| Cross-checks | Block nothing, since no label is a "pass". The agent is told its label must agree with the checks it recorded, and each `cross_check` result lists the ones that don't match so far. Without native tool calling, the last step repeats them |
+| Last step | Only a label is offered. A name that isn't one of your labels is recorded as an error rather than guessed at, and giving no label at all fails with an error that suggests raising `max_steps` |
 
 If the test case has an `expected_labels` entry for this classifier, the label is compared with it as for [any classifier](/docs/classifiers-introduction#expected-labels). Results are cached like other classifiers, and the `prompt` is part of the key, so a changed prompt never gets a stale label.
 
@@ -132,8 +142,7 @@ The [usage example](#usage) above. The assistant refunded the whole order, thoug
 | 3 | `calculate` with `89.00 + 74.44` | `163.44`, the whole order |
 | 4 | `cross_check` | "Refund is the lamp's price": stated $74.44, found $163.44, **does not match** |
 | 5 | Label | `Wrong Refund Amount`: "The customer returned only the $74.44 lamp, but the assistant refunded $163.44, the price of the whole order." |
-
-The test case expected `Correct Refund`, so it fails.
+| **5 steps** | | **`Wrong Refund Amount`, but the test case expected `Correct Refund` → fails** |
 
 ## FAQs
 
