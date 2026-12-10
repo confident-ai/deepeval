@@ -843,13 +843,27 @@ class TestTestRunManagerIntegration:
             raise sqlite3.OperationalError("disk I/O error")
 
         monkeypatch.setattr(sqlite_store, "write_test_run", boom)
+        # Fixed-length long path: rich's print folds the reason onto its own
+        # line once the path is long enough for typical terminal widths. The
+        # plain warning must stay on one line regardless of path length.
+        monkeypatch.setattr(
+            sqlite_store,
+            "resolve_db_path",
+            lambda **_kw: tmp_path / ("d" * 60) / "deepeval.db",
+        )
         mgr = _TestRunManager()
         mgr.set_test_run(_make_test_run(with_cases=False))
         mgr.configure_local_store(results_folder=str(tmp_path))
 
         mgr.save_test_run_locally()  # must not raise
 
-        assert "disk I/O error" in capsys.readouterr().err
+        lines = [
+            line
+            for line in capsys.readouterr().err.splitlines()
+            if "failed to save test run" in line
+        ]
+        assert len(lines) == 1
+        assert "disk I/O error" in lines[0]
         assert mgr.last_saved_path is None
 
 
