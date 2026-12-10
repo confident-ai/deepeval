@@ -1159,7 +1159,15 @@ def _converter(annotation: Any) -> Optional[Tuple[str, Callable[[Any], Any]]]:
         return "any JSON value", lambda v: v
     if annotation is type(None):
         return "null", lambda v: v
-    if annotation in (str, int, float):
+    if annotation is str:
+
+        def to_str(v):
+            if v is None:
+                raise ValueError("expected a string, got None")
+            return str(v)
+
+        return "str", to_str
+    if annotation in (int, float):
         return annotation.__name__, annotation
     if annotation is bool:
 

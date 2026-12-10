@@ -324,9 +324,27 @@ def test_converter_preserves_none_for_optional_types():
     with pytest.raises(ValueError):
         non_opt_list(None)
 
+    _, non_opt_str = _converter(str)
+    with pytest.raises(ValueError):
+        non_opt_str(None)
+    assert non_opt_str("hello") == "hello"
+
     _, non_opt_union = _converter(Union[int, List[str]])
     with pytest.raises(ValueError):
         non_opt_union(None)
+
+    _, non_opt_str_union = _converter(Union[str, int])
+    with pytest.raises(ValueError):
+        non_opt_str_union(None)
+
+    with pytest.raises(ValueError):
+        non_opt_list([None])
+
+    with pytest.raises(ValueError):
+        list_opt([None])
+
+    _, list_of_opt_str = _converter(List[Optional[str]])
+    assert list_of_opt_str([None, "a"]) == [None, "a"]
 
 
 def test_optional_null_evaluator_arguments_are_preserved():
@@ -337,6 +355,12 @@ def test_optional_null_evaluator_arguments_are_preserved():
     )
     assert task_eval.task is None
     assert task_eval._is_task_provided is False
+
+    with pytest.raises(ValueError, match="expected a string"):
+        metric._build_evaluator(
+            {"name": "pattern_match", "arguments": {"pattern": None}},
+            is_async=False,
+        )
 
     traced = LLMTestCase(
         input="remove temp file",
