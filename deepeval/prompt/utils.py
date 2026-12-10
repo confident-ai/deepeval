@@ -142,8 +142,10 @@ def construct_nested_base_model(
     child_fields: Dict[str, tuple] = {}
     for child in parent_id_map.get(parent.id, []):
         python_type = _resolve_field_type(child, parent_id_map)
-        default = ... if child.required else None
-        child_fields[child.name or child.id] = (python_type, default)
+        if child.required:
+            child_fields[child.name or child.id] = (python_type, ...)
+        else:
+            child_fields[child.name or child.id] = (Optional[python_type], None)
     return create_model(model_name, **child_fields)
 
 
@@ -165,8 +167,10 @@ def construct_base_model(
     root_fields: Dict[str, tuple] = {}
     for field in parent_id_map.get(None, []):
         python_type = _resolve_field_type(field, parent_id_map)
-        default = ... if field.required else None
-        root_fields[field.name] = (python_type, default)
+        if field.required:
+            root_fields[field.name] = (python_type, ...)
+        else:
+            root_fields[field.name] = (Optional[python_type], None)
 
     return create_model(schema.name or "Schema", **root_fields)
 
@@ -311,7 +315,7 @@ def output_schema_to_json_schema(
     # Build parent-child mapping
     children_map: Dict[Optional[str], List[OutputSchemaField]] = {}
     for field in schema.fields:
-        parent_id = field.parent_id
+        parent_id = field.parent_id or None
         children_map.setdefault(parent_id, []).append(field)
 
     # Map SchemaDataType to JSON Schema types
