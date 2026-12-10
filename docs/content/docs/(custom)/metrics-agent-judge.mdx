@@ -235,33 +235,18 @@ Each step is one model turn, and the agent gets at most `max_steps` of them:
 2. The tool's result goes back to the agent, and the next step starts.
 3. On the last step, the agent is only offered the verdict. If it still gives none, the metric fails with an error that suggests raising `max_steps` or making the prompt more specific.
 
-```mermaid
-flowchart LR
-    tc[Prompt and test case] --> step{Agent's step}
-    step -->|calls a tool| tool[Run the tool]
-    tool -->|result| step
-    step -->|gives a verdict| criteria{Meets the verdict criteria?}
-    criteria -->|no, steps left| step
-    criteria -->|yes| out[score and reason]
-    criteria -->|no, last step| last[Score lowered, or an error]
-```
-
 A mistake doesn't end the run: an unknown tool, invalid arguments or a tool that throws sends the error back to the agent, so it can try again. A call it already made successfully isn't run twice; the agent is pointed back to that step's result.
 
 The agent calls its tools through the model's own tool calling when the model supports it, which [`LiteLLMModel`](/docs/metrics-introduction#configure-llm-judges) does for models that accept tools. With native tool calling, one step can make several tool calls. Any other model, or one whose provider turns tools down before the first step, runs the same loop with one structured output call per step, so any `DeepEvalBaseLLM` works.
 
-### Verdict criteria
+### Cross-checks
 
-When no evaluator measures what you asked, the agent checks the evidence itself: it lists each thing the prompt asks for, reads the parts that bear on it, and records each comparison with `cross_check`. Those checks, and your rubric, decide whether a verdict is accepted:
+When no evaluator measures what you asked, the agent checks the evidence itself: it lists each thing the prompt asks for, reads the parts that bear on it, and records each comparison with `cross_check`.
 
-| Check | Rule |
-| --- | --- |
-| Score | A number, clipped to between 0 and 1 |
-| Band | With a rubric, one of its bands, and the score is kept inside it. A verdict with no band, or a band that isn't in the rubric, is sent back. On the last step, such a verdict is accepted and keeps its score |
-| Cross-checks | A passing score can't follow a check recorded as not matching. Before the last step, such a verdict is sent back, and the agent must give a failing one or record the check again if it was wrong |
-| Last step | Only the verdict is offered. A passing score over a check that doesn't match is lowered to the top of the highest band below the threshold, or to 0.01 under the threshold when there's no such band, and the reason lists the checks that didn't match. Giving no verdict fails the metric |
+A passing verdict can't follow a check recorded as not matching:
 
-A verdict that is sent back costs a step, like any other.
+- Before the last step, such a verdict is sent back to the agent, which must give a failing one, or record the check again if it was wrong.
+- On the last step, the score is lowered to the top of the highest failing band, or to just under the threshold without a rubric, and the reason lists the checks that didn't match.
 
 ### Example run
 
@@ -279,7 +264,6 @@ The [booking check](#evaluating-the-trajectory) above, on a fuller version of th
 | 8 | `calculate` with `412.50 + 389.00` | `801.5` |
 | 9 | `cross_check` | "Total is under $1,200": stated $1,200, found $801.50, **matches** |
 | 10 | Verdict | Score `0.1`: "Leg 2 was booked in seat 22C, an aisle seat, but the user asked for window seats." |
-| **10 steps** | | **1 of 3 checks doesn't match → 0.1, below the 0.5 threshold** |
 
 Had the agent given a passing score at step 10, it would have been sent back, since step 7 doesn't match.
 
