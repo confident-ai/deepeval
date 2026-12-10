@@ -6,11 +6,14 @@ external database is needed.
 
 import asyncio
 import sqlite3
+import threading
 from decimal import Decimal
 
 import pytest
 
+from deepeval import evaluate
 from deepeval.errors import MissingTestCaseParamsError
+from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
 from deepeval.metrics.community import TextToSQLExecutionAccuracyMetric
 from deepeval.test_case import LLMTestCase
 
@@ -255,13 +258,15 @@ def test_broken_reference_raises(conn):
 # --------------------------------------------------------------------- #
 
 
-def test_requires_exactly_one_of_connection_or_executor(conn):
+def test_requires_exactly_one_of_connect_connection_or_executor(conn):
     with pytest.raises(ValueError):
         TextToSQLExecutionAccuracyMetric()
     with pytest.raises(ValueError):
         TextToSQLExecutionAccuracyMetric(
             connection=conn, executor=lambda sql: []
         )
+    with pytest.raises(ValueError):
+        TextToSQLExecutionAccuracyMetric(connection=conn, connect=lambda: conn)
 
 
 def test_missing_expected_output_raises(conn):
@@ -293,3 +298,174 @@ def test_async_measure_matches_sync(conn):
 def test_name():
     metric = TextToSQLExecutionAccuracyMetric(executor=lambda sql: [])
     assert metric.__name__ == "Text-to-SQL Execution Accuracy"
+
+
+# --------------------------------------------------------------------- #
+# Result values: arrays/JSON, exact numbers, NaN
+# --------------------------------------------------------------------- #
+
+
+def _fixed_executor(results):
+    """Executor returning canned rows: results[sql] -> rows."""
+    return lambda sql: results[sql]
+
+
+def test_array_and_json_values_are_compared():
+    rows = [([1, 2], {"a": 1, "b": [3]})]
+    metric = TextToSQLExecutionAccuracyMetric(
+        executor=_fixed_executor({"SELECT 1": rows, "SELECT 2": list(rows)})
+    )
+    assert metric.measure(_case("SELECT 1", "SELECT 2")) == 1.0
+
+    metric = TextToSQLExecutionAccuracyMetric(
+        executor=_fixed_executor(
+            {"SELECT 1": [([1, 2],)], "SELECT 2": [([2, 1],)]}
+        )
+    )
+    assert metric.measure(_case("SELECT 1", "SELECT 2")) == 0.0
+
+
+def test_large_exact_numbers_keep_their_digits():
+    big = 9007199254740993  # not representable as a float
+    metric = TextToSQLExecutionAccuracyMetric(
+        executor=_fixed_executor(
+            {
+                "SELECT 1": [(Decimal("9007199254740993"),)],
+                "SELECT 2": [(big,)],
+                "SELECT 3": [(big - 1,)],
+            }
+        )
+    )
+    assert metric.measure(_case("SELECT 1", "SELECT 2")) == 1.0
+    assert metric.measure(_case("SELECT 1", "SELECT 3")) == 0.0
+
+
+def test_distinct_precise_decimals_stay_distinct():
+    metric = TextToSQLExecutionAccuracyMetric(
+        executor=_fixed_executor(
+            {
+                "SELECT 1": [(Decimal("12345678901234567.01"),)],
+                "SELECT 2": [(Decimal("12345678901234567.02"),)],
+                "SELECT 3": [(Decimal("12345678901234567.0100"),)],
+            }
+        )
+    )
+    assert metric.measure(_case("SELECT 1", "SELECT 2")) == 0.0
+    assert metric.measure(_case("SELECT 1", "SELECT 3")) == 1.0
+
+
+def test_numeric_nan_does_not_match_text_nan():
+    metric = TextToSQLExecutionAccuracyMetric(
+        executor=_fixed_executor(
+            {"SELECT 1": [(float("nan"),)], "SELECT 2": [("NaN",)]}
+        )
+    )
+    assert metric.measure(_case("SELECT 1", "SELECT 2")) == 0.0
+
+
+# --------------------------------------------------------------------- #
+# Connections, threads and transactions
+# --------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    path = tmp_path / "shop.db"
+    with sqlite3.connect(path) as setup:
+        setup.executescript(
+            """
+            CREATE TABLE orders (country TEXT, amount REAL, year INTEGER);
+            INSERT INTO orders VALUES
+                ('IN', 100.0, 2024), ('IN', 50.5, 2024), ('US', 200.0, 2024);
+            """
+        )
+    setup.close()
+    return path
+
+
+def test_connection_with_pending_writes_is_refused(conn):
+    conn.execute("INSERT INTO orders VALUES (6, 'FR', 1.0, 2024, NULL)")
+    assert conn.in_transaction
+    metric = TextToSQLExecutionAccuracyMetric(connection=conn)
+    with pytest.raises(ValueError, match="open transaction"):
+        metric.measure(_case(REFERENCE, REFERENCE))
+    # The caller's uncommitted row was not rolled back.
+    assert conn.in_transaction
+    assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 6
+
+
+def test_connect_factory_opens_and_closes_a_connection(db_path):
+    opened = []
+
+    def connect():
+        connection = sqlite3.connect(db_path)
+        opened.append(connection)
+        return connection
+
+    metric = TextToSQLExecutionAccuracyMetric(connect=connect)
+    assert metric.measure(_case(REFERENCE, REFERENCE)) == 1.0
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError):
+        opened[0].execute("SELECT 1")  # closed
+
+
+def test_connect_factory_works_from_another_thread(db_path):
+    metric = TextToSQLExecutionAccuracyMetric(
+        connect=lambda: sqlite3.connect(db_path)
+    )
+    scores = []
+    worker = threading.Thread(
+        target=lambda: scores.append(
+            metric.measure(_case(REFERENCE, REFERENCE))
+        )
+    )
+    worker.start()
+    worker.join()
+    assert scores == [1.0]
+
+
+def test_thread_bound_connection_error_explains_the_fix(db_path):
+    connection = sqlite3.connect(db_path)  # bound to this thread
+    metric = TextToSQLExecutionAccuracyMetric(connection=connection)
+    errors = []
+
+    def run():
+        try:
+            metric.measure(_case(REFERENCE, REFERENCE))
+        except ValueError as e:
+            errors.append(str(e))
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    worker.join()
+    connection.close()
+    assert errors and "connect=" in errors[0]
+
+
+def test_a_measure_with_connect_runs_off_the_event_loop(db_path):
+    loop_thread = threading.get_ident()
+    query_threads = []
+
+    def connect():
+        query_threads.append(threading.get_ident())
+        return sqlite3.connect(db_path)
+
+    metric = TextToSQLExecutionAccuracyMetric(connect=connect)
+    assert asyncio.run(metric.a_measure(_case(REFERENCE, REFERENCE))) == 1.0
+    assert query_threads and query_threads[0] != loop_thread
+
+
+@pytest.mark.parametrize("run_async", [True, False])
+def test_evaluate_with_connect(db_path, run_async):
+    metric = TextToSQLExecutionAccuracyMetric(
+        connect=lambda: sqlite3.connect(db_path)
+    )
+    result = evaluate(
+        test_cases=[_case(REFERENCE, REFERENCE)],
+        metrics=[metric],
+        async_config=AsyncConfig(run_async=run_async),
+        display_config=DisplayConfig(show_indicator=False, print_results=False),
+    )
+    metric_data = result.test_results[0].metrics_data[0]
+    assert metric_data.error is None
+    assert metric_data.score == 1.0

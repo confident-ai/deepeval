@@ -1,7 +1,9 @@
+import asyncio
 import math
 import re
 from collections import Counter
-from decimal import Decimal
+from dataclasses import dataclass
+from decimal import ROUND_HALF_EVEN, Context, Decimal
 from itertools import permutations
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 
@@ -39,6 +41,30 @@ _MAX_PERMUTATION_COLUMNS = 8
 _MAX_ROWS_IN_REASON = 3
 
 
+class _NaN:
+    """Stand-in for numeric NaN (NaN != NaN). A private object, so it can
+    never equal an ordinary result value such as the text 'NaN'."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "NaN"
+
+
+_NAN = _NaN()
+
+
+@dataclass(frozen=True)
+class _Unhashable:
+    """Comparable stand-in for a result value that cannot be hashed."""
+
+    type_name: str
+    text: str
+
+    def __repr__(self) -> str:
+        return self.text
+
+
 class TextToSQLExecutionAccuracyMetric(BaseMetric):
     """Execution accuracy for Text-to-SQL.
 
@@ -54,9 +80,18 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
     order. Numbers are compared after rounding to ``float_precision`` decimal
     places, so ``3``, ``3.0`` and ``Decimal("3.00")`` are equal.
 
-    The metric is deterministic and needs no LLM. Pass either a DB-API 2.0
-    ``connection`` (``sqlite3``, ``psycopg``, ``duckdb``, ...) or an
-    ``executor`` callable that takes a SQL string and returns its rows.
+    The metric is deterministic and needs no LLM. Pass exactly one of:
+
+    - ``connect``: a function that opens a DB-API 2.0 connection
+      (``sqlite3``, ``psycopg``, ``duckdb``, ...). Recommended: each
+      evaluation opens and closes its own connection in the thread that runs
+      it, and ``a_measure`` runs the queries off the event loop.
+    - ``connection``: an open DB-API 2.0 connection. Queries run on the
+      calling thread, so it must be usable from the thread DeepEval
+      evaluates in (for ``sqlite3``, ``check_same_thread=False``). It must
+      not hold uncommitted work, because the metric rolls back after every
+      query.
+    - ``executor``: a callable that takes a SQL string and returns its rows.
 
     Only statements starting with ``SELECT`` or ``WITH`` are executed. This
     guard is best-effort, so use a read-only connection or database user.
@@ -87,6 +122,7 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
         self,
         connection: Optional[Any] = None,
         executor: Optional[Executor] = None,
+        connect: Optional[Callable[[], Any]] = None,
         order_sensitive: bool = False,
         column_order_sensitive: bool = False,
         float_precision: int = 6,
@@ -97,16 +133,18 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
         verbose_mode: bool = False,
         flaky: bool = False,
     ):
-        if (connection is None) == (executor is None):
+        if sum(x is not None for x in (connection, executor, connect)) != 1:
             raise ValueError(
                 "TextToSQLExecutionAccuracyMetric requires exactly one of "
-                "`connection` (a DB-API 2.0 connection) or `executor` "
+                "`connect` (a function that opens a DB-API 2.0 connection), "
+                "`connection` (an open DB-API 2.0 connection) or `executor` "
                 "(a callable that takes a SQL string and returns rows)."
             )
         if float_precision < 0:
             raise ValueError("`float_precision` must be >= 0.")
         self.connection = connection
         self.executor = executor
+        self.connect = connect
         self.order_sensitive = order_sensitive
         self.column_order_sensitive = column_order_sensitive
         self.float_precision = float_precision
@@ -136,31 +174,7 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
             _show_indicator=_show_indicator,
             _in_component=_in_component,
         ):
-            generated_sql = self._clean_sql(test_case.actual_output)
-            reference_sql = self._clean_sql(test_case.expected_output)
-
-            # A broken reference is a dataset problem, not a model failure.
-            reference_rows = self._run(reference_sql, label="expected_output")
-
-            matched, detail = self._evaluate_generated(
-                generated_sql, reference_rows
-            )
-            score = 1.0 if matched else 0.0
-            self.score = (
-                0 if self.strict_mode and score < self.threshold else score
-            )
-            self.success = self.is_successful()
-            self.reason = detail if self.include_reason else None
-            self.verbose_logs = construct_verbose_logs(
-                self,
-                steps=[
-                    f"Generated SQL:\n{generated_sql}",
-                    f"Reference SQL:\n{reference_sql}",
-                    f"Reference rows: {len(reference_rows)}",
-                    f"Score: {self.score}\nReason: {detail}",
-                ],
-            )
-            return self.score
+            return self._score(test_case)
 
     async def a_measure(
         self,
@@ -168,19 +182,104 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        # Deterministic metric: no async work to do; reuse the sync path.
-        return self.measure(
-            test_case,
+        check_llm_test_case_params(
+            test_case, self._required_params, None, None, self
+        )
+        self.test_case = test_case
+        with metric_progress_indicator(
+            self,
+            async_mode=True,
             _show_indicator=_show_indicator,
             _in_component=_in_component,
+        ):
+            if self.connect is not None:
+                # The connection is opened inside the worker thread, so slow
+                # queries do not block the event loop.
+                return await asyncio.to_thread(self._score, test_case)
+            # A user-supplied connection or executor may be bound to this
+            # thread, so it is used where it is.
+            return self._score(test_case)
+
+    def _score(self, test_case: LLMTestCase) -> float:
+        generated_sql = self._clean_sql(test_case.actual_output)
+        reference_sql = self._clean_sql(test_case.expected_output)
+
+        connection = self.connection
+        if self.connect is not None:
+            connection = self.connect()
+        else:
+            self._check_no_pending_transaction()
+        try:
+            # A broken reference is a dataset problem, not a model failure.
+            reference_rows = self._run(
+                reference_sql, "expected_output", connection
+            )
+            matched, detail = self._evaluate_generated(
+                generated_sql, reference_rows, connection
+            )
+        finally:
+            if self.connect is not None:
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+
+        score = 1.0 if matched else 0.0
+        self.score = 0 if self.strict_mode and score < self.threshold else score
+        self.success = self.is_successful()
+        self.reason = detail if self.include_reason else None
+        self.verbose_logs = construct_verbose_logs(
+            self,
+            steps=[
+                f"Generated SQL:\n{generated_sql}",
+                f"Reference SQL:\n{reference_sql}",
+                f"Reference rows: {len(reference_rows)}",
+                f"Score: {self.score}\nReason: {detail}",
+            ],
         )
+        return self.score
 
     # ------------------------------------------------------------------ #
     # Execution
     # ------------------------------------------------------------------ #
 
+    def _check_no_pending_transaction(self) -> None:
+        """Refuse a user connection that holds uncommitted work.
+
+        The metric rolls back after every query (an aborted Postgres
+        transaction must be cleared), which would discard such work and let
+        the two queries see different data.
+        """
+        if self.connection is None:
+            return
+        pending = False
+        try:
+            if isinstance(
+                getattr(self.connection, "in_transaction", None), bool
+            ):
+                pending = self.connection.in_transaction  # sqlite3
+            elif hasattr(self.connection, "get_transaction_status"):
+                pending = (
+                    self.connection.get_transaction_status() != 0
+                )  # psycopg2
+            elif hasattr(
+                getattr(self.connection, "info", None), "transaction_status"
+            ):
+                pending = (
+                    self.connection.info.transaction_status != 0
+                )  # psycopg 3
+        except Exception:
+            return
+        if pending:
+            raise ValueError(
+                "The `connection` passed to TextToSQLExecutionAccuracyMetric "
+                "has an open transaction. The metric rolls back after every "
+                "query, which would discard it. Commit or roll back first, "
+                "or pass `connect=` so the metric opens its own connection."
+            )
+
     def _evaluate_generated(
-        self, generated_sql: str, reference_rows: List[Row]
+        self, generated_sql: str, reference_rows: List[Row], connection: Any
     ) -> Tuple[bool, str]:
         if not self._is_read_only(generated_sql):
             return False, (
@@ -188,7 +287,7 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
                 "single read-only SELECT/WITH statement."
             )
         try:
-            generated_rows = self._execute(generated_sql)
+            generated_rows = self._execute(generated_sql, connection)
         except Exception as e:
             return False, (
                 f"The generated SQL failed to execute: "
@@ -196,24 +295,31 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
             )
         return self._compare(generated_rows, reference_rows)
 
-    def _run(self, sql: str, label: str) -> List[Row]:
+    def _run(self, sql: str, label: str, connection: Any) -> List[Row]:
         if not self._is_read_only(sql):
             raise ValueError(
                 f"The SQL in '{label}' must be a single read-only "
                 f"SELECT/WITH statement."
             )
         try:
-            return self._execute(sql)
+            return self._execute(sql, connection)
         except Exception as e:
+            hint = ""
+            if "same thread" in str(e):
+                hint = (
+                    " DeepEval may run metrics in worker threads: pass "
+                    "`connect=` (a function that opens a connection), or "
+                    "open the sqlite3 connection with check_same_thread=False."
+                )
             raise ValueError(
                 f"The SQL in '{label}' failed to execute: "
-                f"{type(e).__name__}: {e}"
+                f"{type(e).__name__}: {e}{hint}"
             ) from e
 
-    def _execute(self, sql: str) -> List[Row]:
+    def _execute(self, sql: str, connection: Any) -> List[Row]:
         if self.executor is not None:
             return [tuple(row) for row in self.executor(sql)]
-        cursor = self.connection.cursor()
+        cursor = connection.cursor()
         try:
             cursor.execute(sql)
             return [tuple(row) for row in cursor.fetchall()]
@@ -225,7 +331,7 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
             # Never leave a transaction open (and clear an aborted one, as
             # Postgres requires after an error). Queries are read-only, so
             # rolling back loses nothing.
-            rollback = getattr(self.connection, "rollback", None)
+            rollback = getattr(connection, "rollback", None)
             if rollback is not None:
                 try:
                     rollback()
@@ -267,21 +373,51 @@ class TextToSQLExecutionAccuracyMetric(BaseMetric):
             return value
         if isinstance(value, int):
             return value
-        if isinstance(value, (float, Decimal)):
-            as_float = float(value)
-            if math.isnan(as_float):
-                return "NaN"  # NaN != NaN, so give it a comparable stand-in
-            if math.isinf(as_float):
-                return as_float
-            rounded = round(as_float, self.float_precision)
-            if rounded == 0:
-                return 0  # avoid -0.0 vs 0.0
-            if rounded.is_integer():
-                return int(rounded)
-            return rounded
+        if isinstance(value, float):
+            if math.isnan(value):
+                return _NAN
+            if math.isinf(value):
+                return value
+            return self._round_decimal(Decimal(value))
+        if isinstance(value, Decimal):
+            if value.is_nan():
+                return _NAN
+            if value.is_infinite():
+                return float(value)
+            return self._round_decimal(value)
         if isinstance(value, (bytes, bytearray, memoryview)):
             return bytes(value)
+        # Arrays and JSON (lists, dicts) from Postgres, DuckDB, etc.
+        if isinstance(value, (list, tuple)):
+            return tuple(self._normalize_value(v) for v in value)
+        if isinstance(value, dict):
+            return frozenset(
+                (self._normalize_value(k), self._normalize_value(v))
+                for k, v in value.items()
+            )
+        if isinstance(value, (set, frozenset)):
+            return frozenset(self._normalize_value(v) for v in value)
+        try:
+            hash(value)
+        except TypeError:
+            return _Unhashable(type(value).__name__, repr(value))
         return value
+
+    def _round_decimal(self, value: Decimal) -> Any:
+        """Round exactly (no float conversion), so large or precise numbers
+        keep all their digits. Whole numbers become ``int``."""
+        context = Context(
+            prec=max(28, value.adjusted() + self.float_precision + 2),
+            rounding=ROUND_HALF_EVEN,
+        )
+        rounded = value.quantize(
+            Decimal(1).scaleb(-self.float_precision), context=context
+        )
+        if rounded == 0:
+            return 0  # avoid -0 vs 0
+        if rounded == rounded.to_integral_value(context=context):
+            return int(rounded)
+        return rounded.normalize(context)
 
     def _normalize_rows(self, rows: List[Row]) -> List[Row]:
         return [tuple(self._normalize_value(v) for v in row) for row in rows]

@@ -33,7 +33,8 @@ from deepeval.metrics.community import TextToSQLExecutionAccuracyMetric
 from deepeval.test_case import LLMTestCase
 
 metric = TextToSQLExecutionAccuracyMetric(
-    connection=sqlite3.connect("file:shop.db?mode=ro", uri=True),  # read-only
+    # Opens a read-only connection for each evaluation
+    connect=lambda: sqlite3.connect("file:shop.db?mode=ro", uri=True),
 )
 
 test_case = LLMTestCase(
@@ -51,12 +52,13 @@ evaluate(test_cases=[test_case], metrics=[metric])
 
 There is **ONE** required and **NINE** optional parameters when creating a `TextToSQLExecutionAccuracyMetric`:
 
-- `connection` **or** `executor` (exactly one is required):
-  - `connection`: any [DB-API 2.0](https://peps.python.org/pep-0249/) connection, such as `sqlite3`, `psycopg`, `duckdb` or `mysql-connector`. Each query runs on a new cursor, and the transaction is rolled back afterwards.
+- `connect`, `connection` **or** `executor` (exactly one is required):
+  - `connect` (recommended): a function that opens a [DB-API 2.0](https://peps.python.org/pep-0249/) connection, such as `sqlite3`, `psycopg`, `duckdb` or `mysql-connector`. Each evaluation opens its own connection in the thread that runs it and closes it afterwards, and the queries run off the event loop when evaluating asynchronously.
+  - `connection`: an open DB-API 2.0 connection. Queries run on the thread DeepEval evaluates in, so the connection must work across threads (for `sqlite3`, pass `check_same_thread=False`). The transaction is rolled back after every query, so a connection with uncommitted work is refused.
   - `executor`: a callable that takes a SQL string and returns its rows. Use this for SQLAlchemy, warehouse SDKs, or anything else that isn't a DB-API connection.
 - [Optional] `order_sensitive`: a boolean which, when set to `True`, requires rows to come back in the same order. Use it when the question asks for a ranking. Defaulted to `False` (rows are compared as a multiset).
 - [Optional] `column_order_sensitive`: a boolean which, when set to `True`, compares columns strictly by position. Defaulted to `False`, which accepts the same columns in a different order.
-- [Optional] `float_precision`: the number of decimal places numbers are rounded to before comparison. Defaulted to `6`. Integers, floats and `Decimal`s that round to the same value are equal, so `3`, `3.0` and `Decimal("3.00")` all match.
+- [Optional] `float_precision`: the number of decimal places numbers are rounded to before comparison. Defaulted to `6`. Integers, floats and `Decimal`s that round to the same value are equal, so `3`, `3.0` and `Decimal("3.00")` all match. `Decimal` values are rounded exactly, so large or precise numbers keep every digit.
 - [Optional] `strip_code_fences`: a boolean which, when set to `True`, removes a surrounding markdown code fence (`` ```sql ... ``` ``) from the generated SQL. Defaulted to `True`.
 - [Optional] `threshold`: a float representing the minimum passing threshold. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `1.0`.
 - [Optional] `include_reason`: a boolean which, when set to `True`, includes a reason explaining why the result sets matched or differed. Defaulted to `True`.
@@ -65,7 +67,7 @@ There is **ONE** required and **NINE** optional parameters when creating a `Text
 - [Optional] `flaky`: a boolean which, when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
 
 ::::caution
-Only statements that start with `SELECT` or `WITH`, contain a single statement, and contain no data-modifying keywords are executed. Anything else scores `0` without being run. This guard is best-effort, so always pass a **read-only** connection or database user.
+Only statements that start with `SELECT` or `WITH`, contain a single statement, and contain no data-modifying keywords are executed. Anything else scores `0` without being run. This guard is best-effort, so always pass a **read-only** connection or database user. To stop a slow query from holding up a run, set a statement timeout in your database or driver (for example Postgres `statement_timeout`).
 ::::
 
 ### As a Standalone
@@ -84,7 +86,7 @@ print(metric.score, metric.reason)
 The metric runs `expected_output` and then `actual_output` against the database and compares the two result sets:
 
 1. If the generated SQL is not read-only, or fails to execute, the score is `0` and the database error is included in the `reason`.
-2. Values are normalized: numbers are rounded to `float_precision` decimal places, and `NULL`s compare equal to each other.
+2. Values are normalized: numbers are rounded to `float_precision` decimal places, `NULL`s compare equal to each other, and array and JSON values are compared by content.
 3. The rows are compared as a multiset, or as an ordered list when `order_sensitive=True`. When `column_order_sensitive=False`, a match with the columns in a different order also counts.
 
 <Equation formula="\text{Text-to-SQL Execution Accuracy} = \begin{cases} 1 & \text{if the result sets match} \\ 0 & \text{otherwise} \end{cases}" />
