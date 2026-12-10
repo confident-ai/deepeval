@@ -13,6 +13,7 @@ from deepeval.metrics.voice.utils.call_activity import (
     CALLER_EVENT_KEYS,
     CallActivity,
     CallerStart,
+    Span,
     call_activity,
     caller_starts,
 )
@@ -39,17 +40,22 @@ DEFAULT_MAX_YIELD_SECONDS = 0.5
 NEVER_STOPPED_TOLERANCE_SECONDS = 0.3
 
 
+def _agent_span_at(activity: CallActivity, at: float) -> Span | None:
+    """The agent sound covering ``at``, if the agent was actually speaking."""
+    return next(
+        (span for span in activity.agent if span.start <= at < span.end),
+        None,
+    )
+
+
 def _yield_seconds(activity: CallActivity, start: CallerStart) -> float | None:
     """How long the agent kept talking after the caller cut in: the time from
     the caller's start to the end of the agent's sound that was still going.
     ``None`` when the call never shows the agent stopping."""
-    stop = None
-    for span in activity.agent:
-        if span.start <= start.at < span.end:
-            stop = span.end
-            break
-    if stop is None:
+    span = _agent_span_at(activity, start.at)
+    if span is None:
         return None
+    stop = span.end
     if (
         activity.source == CALL_RECORDING
         and stop >= activity.duration - NEVER_STOPPED_TOLERANCE_SECONDS
@@ -142,6 +148,11 @@ class BargeInYieldMetric(BaseDefectMetric):
             if start.stops_at - start.at < BACKCHANNEL_MAX_SECONDS:
                 # A short sound is an "mm-hm" while listening, not a cut-in.
                 continue
+            if _agent_span_at(activity, start.at) is None:
+                # caller_starts allows a little trailing sound after the
+                # agent stops. A caller who starts in that pause did not cut
+                # in over actual speech, so there is no yield to measure.
+                continue
             if not agent_had_the_floor(start):
                 # The caller started over a collision, which Agent
                 # Interruption judges.
@@ -205,7 +216,10 @@ class BargeInYieldMetric(BaseDefectMetric):
                 f"The caller never spoke for {BACKCHANNEL_MAX_SECONDS:g} "
                 "second or more."
             )
-        if any(start.agent_talking for start in long_starts):
+        if any(
+            _agent_span_at(activity, start.at) is not None
+            for start in long_starts
+        ):
             return "The caller never cut in after the agent had the floor."
         return "The agent was not speaking when the caller cut in."
 

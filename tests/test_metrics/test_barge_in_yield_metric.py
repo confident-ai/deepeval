@@ -213,6 +213,33 @@ def test_later_reply_does_not_extend_the_interrupted_speech():
     assert barge_in_yield._yield_seconds(activity, start) == pytest.approx(0.2)
 
 
+def test_caller_starting_after_the_agent_stopped_is_not_eligible():
+    """Trailing sound does not make a caller in a pause a barge-in."""
+    activity = CallActivity(
+        source=TURN_TIMESTAMPS,
+        agent=(Span(0.0, 2.2), Span(2.8, 4.0)),
+        caller=(Span(2.25, 3.5),),
+        duration=4.0,
+    )
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(
+        barge_in_yield, "call_activity", lambda test_case, detection: activity
+    )
+    try:
+        metric = BargeInYieldMetric(
+            max_yield_seconds=2.0, use_speech_detection=False
+        )
+        score, reason, breakdown = metric._evaluate(
+            ConversationalTestCase(turns=[Turn(role="user", content="Hello.")])
+        )
+    finally:
+        monkeypatch.undo()
+
+    assert score is None
+    assert breakdown["eligible_turns"] == 0
+    assert "agent was not speaking" in reason.lower()
+
+
 def test_agent_stopping_near_the_end_is_treated_as_never_stopping(tmp_path):
     """A fade within 0.3 s of the recording end doesn't show a real stop."""
     from deepeval.test_case import ConversationalTestCase
