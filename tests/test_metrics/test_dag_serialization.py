@@ -24,8 +24,11 @@ from deepeval.metrics.conversational_dag import (
     ConversationalTaskNode,
     ConversationalVerdictNode,
 )
+from deepeval.metrics import ConversationalGEval, DAGMetric, GEval
 from deepeval.metrics.dag.utils import is_valid_dag_from_roots
-from deepeval.test_case import SingleTurnParams, MultiTurnParams
+from deepeval.metrics.g_eval import Rubric
+from deepeval.models import DeepEvalBaseLLM
+from deepeval.test_case import LLMTestCase, SingleTurnParams, MultiTurnParams
 
 
 # ----------------------------------------------------------------------------
@@ -282,6 +285,122 @@ class TestMultiturnRoundTrip:
         rebuilt_root = rebuilt.root_nodes[0]
         assert isinstance(rebuilt_root, ConversationalTaskNode)
         assert rebuilt_root.turn_window == (0, 1)
+
+
+# ----------------------------------------------------------------------------
+# GEval leaves keep their rubric
+# ----------------------------------------------------------------------------
+
+
+RUBRIC = [
+    Rubric(score_range=(1, 2), expected_outcome="Poor."),
+    Rubric(score_range=(3, 5), expected_outcome="Good."),
+]
+
+
+class FixedScoreJudge(DeepEvalBaseLLM):
+    """Says yes to every judgement and gives every GEval a raw score of 4."""
+
+    def __init__(self):
+        super().__init__(model="fixed-score-judge")
+
+    def load_model(self):
+        return self
+
+    def generate(self, prompt, schema=None, **kwargs):
+        if schema.__name__ == "BinaryJudgementVerdict":
+            return schema(verdict=True, reason="mocked")
+        if schema.__name__ == "ReasonScore":
+            return schema(score=4, reason="mocked")
+        raise AssertionError(f"Unexpected schema: {schema.__name__}")
+
+    async def a_generate(self, prompt, schema=None, **kwargs):
+        return self.generate(prompt, schema=schema, **kwargs)
+
+    def get_model_name(self):
+        return self.name
+
+
+def _geval_leaf(rebuilt: DeepAcyclicGraph):
+    return next(
+        child.child
+        for child in rebuilt.root_nodes[0].children
+        if child.verdict is True
+    )
+
+
+class TestGEvalRubricRoundTrip:
+    @pytest.fixture(autouse=True)
+    def _default_model_key(self, monkeypatch):
+        # A rebuilt GEval has no model of its own, so it builds the default
+        # one. It is never called; the DAGMetric's judge replaces it.
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+
+    @staticmethod
+    def _build_dag() -> DeepAcyclicGraph:
+        judge = BinaryJudgementNode(
+            criteria="Is there an answer?",
+            evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+        )
+        judge.add_verdict(
+            True,
+            then=GEval(
+                name="Quality",
+                evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+                evaluation_steps=["Score the answer against the rubric."],
+                rubric=RUBRIC,
+                model=FixedScoreJudge(),
+            ),
+        )
+        judge.add_verdict(False, score=0)
+        return DeepAcyclicGraph(root_nodes=[judge])
+
+    def test_rubric_survives_json_round_trip(self):
+        rebuilt = dag_from_json(dag_to_json(self._build_dag()))
+
+        leaf = _geval_leaf(rebuilt)
+        assert leaf.rubric == RUBRIC
+        assert leaf.score_range == (1, 5)
+
+    def test_reloaded_dag_scores_like_the_original(self):
+        dag = self._build_dag()
+        rebuilt = dag_from_json(dag_to_json(dag))
+        test_case = LLMTestCase(input="Question", actual_output="Answer")
+
+        scores = [
+            DAGMetric(
+                name="Quality",
+                dag=graph,
+                model=FixedScoreJudge(),
+                async_mode=False,
+                include_reason=False,
+            ).measure(test_case, _show_indicator=False)
+            for graph in (dag, rebuilt)
+        ]
+
+        # A raw 4 on the 1-5 rubric is (4 - 1) / (5 - 1).
+        assert scores == [0.75, 0.75]
+
+    def test_conversational_rubric_survives_json_round_trip(self):
+        judge = ConversationalBinaryJudgementNode(
+            criteria="Did the assistant answer?",
+            evaluation_params=[MultiTurnParams.CONTENT],
+        )
+        judge.add_verdict(
+            True,
+            then=ConversationalGEval(
+                name="Quality",
+                criteria="Judge the assistant's answers.",
+                rubric=RUBRIC,
+                model=FixedScoreJudge(),
+            ),
+        )
+        judge.add_verdict(False, score=0)
+        dag = DeepAcyclicGraph(root_nodes=[judge])
+
+        rebuilt = DeepAcyclicGraph.from_json(dag.to_json(), multiturn=True)
+
+        assert _geval_leaf(rebuilt).rubric == RUBRIC
 
 
 # ----------------------------------------------------------------------------
