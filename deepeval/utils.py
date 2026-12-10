@@ -514,7 +514,8 @@ def chunk_text(text, chunk_size=20):
 def normalize_text(text: str) -> str:
     """Lower text and remove punctuation, articles and extra whitespace.
     Copied from the [QuAC](http://quac.ai/) evaluation script found at
-    https://s3.amazonaws.com/my89public/quac/scorer.py"""
+    https://s3.amazonaws.com/my89public/quac/scorer.py, except that decimal
+    points are kept so that "3.5" and "35" stay different."""
 
     def remove_articles(text: str) -> str:
         return re.sub(r"\b(a|an|the)\b", " ", text)
@@ -524,7 +525,16 @@ def normalize_text(text: str) -> str:
 
     def remove_punc(text: str) -> str:
         exclude = set(string.punctuation)
-        return "".join(ch for ch in text if ch not in exclude)
+        # A "." right before a digit is a decimal point ("3.5", ".5"), unless
+        # it follows a letter or another "." ("v.2", "...5").
+        decimal_points = {
+            m.start() for m in re.finditer(r"(?<![^\W\d])(?<!\.)\.(?=\d)", text)
+        }
+        return "".join(
+            ch
+            for i, ch in enumerate(text)
+            if ch not in exclude or i in decimal_points
+        )
 
     def lower(text: str) -> str:
         return text.lower()
