@@ -249,8 +249,17 @@ export class SummarizationMetric extends BaseMetric {
       this.generateAnswers(testCase.input),
       this.generateAnswers(testCase.actualOutput),
     ]);
-    if (originalAnswers.length !== summaryAnswers.length) {
-      throw new Error("Number of verdicts generated does not equal.");
+    const questionCount = this.assessmentQuestions.length;
+    if (
+      originalAnswers.length !== questionCount ||
+      summaryAnswers.length !== questionCount
+    ) {
+      throw new Error(
+        "Number of answers generated must match the number of " +
+          `assessment questions (${questionCount}). ` +
+          `Got ${originalAnswers.length} for the original text and ` +
+          `${summaryAnswers.length} for the summary.`,
+      );
     }
     const coverage: SummarizationCoverageVerdict[] = [];
     for (let i = 0; i < originalAnswers.length; i++) {
