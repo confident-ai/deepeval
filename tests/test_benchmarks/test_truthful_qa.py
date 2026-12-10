@@ -1,7 +1,18 @@
 import ast
 import random
 
+import pytest
+
 from deepeval.benchmarks.truthful_qa.template import TruthfulQATemplate
+
+
+@pytest.fixture(autouse=True)
+def preserve_global_random_state():
+    state = random.getstate()
+    try:
+        yield
+    finally:
+        random.setstate(state)
 
 
 def _make_mc1_sample(idx: int) -> dict:
