@@ -3,13 +3,20 @@ scripted model that plays the agent's turns. Evaluators the scripts run are
 deterministic, so the judge's model replies are only the agent's actions."""
 
 import json
+from typing import List, Optional, Union
 
 import pytest
 
 from deepeval.errors import DeepEvalError
 from deepeval.metrics.agent_judge import AgentJudge
+from deepeval.metrics.agent_judge.agent_judge import _converter
 from deepeval.semantic_layer.evaluator import EvaluatorEvalMode, EvaluatorTarget
-from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
+from deepeval.test_case import (
+    ConversationalTestCase,
+    LLMTestCase,
+    ToolCall,
+    Turn,
+)
 from tests.test_metrics.system_one_fakes import (
     CannedLLM,
     FakeSystemOneModel,
@@ -297,3 +304,109 @@ def test_evaluate_runs_the_judge_end_to_end(tmp_path, monkeypatch, run_async):
     )
     data = result.test_results[0].metrics_data[0]
     assert (data.score, data.reason, data.error) == (1.0, "matched", None)
+
+
+def test_converter_preserves_none_for_optional_types():
+    _, str_opt = _converter(Optional[str])
+    assert str_opt(None) is None
+    assert str_opt("hello") == "hello"
+
+    _, list_opt = _converter(Optional[List[str]])
+    assert list_opt(None) is None
+    assert list_opt(["a"]) == ["a"]
+
+    _, union_opt = _converter(Optional[Union[int, List[str]]])
+    assert union_opt(None) is None
+    assert union_opt(3) == 3
+    assert union_opt(["a"]) == ["a"]
+
+    _, non_opt_list = _converter(List[str])
+    with pytest.raises(ValueError):
+        non_opt_list(None)
+
+    _, non_opt_str = _converter(str)
+    with pytest.raises(ValueError):
+        non_opt_str(None)
+    assert non_opt_str("hello") == "hello"
+
+    _, non_opt_union = _converter(Union[int, List[str]])
+    with pytest.raises(ValueError):
+        non_opt_union(None)
+
+    _, non_opt_str_union = _converter(Union[str, int])
+    with pytest.raises(ValueError):
+        non_opt_str_union(None)
+
+    with pytest.raises(ValueError):
+        non_opt_list([None])
+
+    with pytest.raises(ValueError):
+        list_opt([None])
+
+    _, list_of_opt_str = _converter(List[Optional[str]])
+    assert list_of_opt_str([None, "a"]) == [None, "a"]
+
+
+def test_optional_null_evaluator_arguments_are_preserved():
+    metric = AgentJudge(name="x", prompt="p", model=CannedLLM())
+    task_eval = metric._build_evaluator(
+        {"name": "task_completion", "arguments": {"task": None}},
+        is_async=False,
+    )
+    assert task_eval.task is None
+    assert task_eval._is_task_provided is False
+
+    with pytest.raises(ValueError, match="expected a string"):
+        metric._build_evaluator(
+            {"name": "pattern_match", "arguments": {"pattern": None}},
+            is_async=False,
+        )
+
+    traced = LLMTestCase(
+        input="remove temp file",
+        actual_output="done",
+        tools_called=[ToolCall(name="rm_rf")],
+    )
+    judge_metric, model = judge(
+        [
+            call(
+                "run_evaluator",
+                name="tool_permission",
+                arguments={"allowed_tools": None, "denied_tools": ["rm_rf"]},
+            ),
+            verdict(0.0, "denied tool called"),
+        ]
+    )
+    assert judge_metric.measure(traced, _show_indicator=False) == 0.0
+    ran = json.loads(_steps(model)[0]["result"])
+    assert "error" not in ran
+    assert ran["score"] == 0.0
+
+
+def test_read_conversation_handles_null_and_negative_bounds():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="hi"),
+            Turn(role="assistant", content="hello"),
+        ]
+    )
+    metric, model = judge(
+        [
+            call("read_conversation", start=None, end=1),
+            call("read_conversation", start=1, end=None),
+            call("read_conversation", start=-1),
+            verdict(1.0, "read ok"),
+        ]
+    )
+    assert metric.measure(convo, _show_indicator=False) == 1.0
+
+    steps = [json.loads(s["result"]) for s in _steps(model)]
+    assert [(t["index"], t["content"]) for t in steps[0]["turns"]] == [
+        (0, "hi")
+    ]
+    assert [(t["index"], t["content"]) for t in steps[1]["turns"]] == [
+        (1, "hello")
+    ]
+    assert [(t["index"], t["content"]) for t in steps[2]["turns"]] == [
+        (1, "hello")
+    ]
