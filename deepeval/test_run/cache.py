@@ -137,6 +137,23 @@ class CachedTestRun(BaseModel):
         return self.test_cases_lookup_map.get(key, None)
 
 
+def _add_tool_calls_to_cache_dict(
+    cache_dict: Dict[str, Any], test_case: LLMTestCase
+) -> None:
+    # Tool metrics score `tools_called` and `expected_tools`, so a change to
+    # either must not reuse a cached result. Keys are only added when set,
+    # which keeps existing cache entries valid for test cases without tools.
+    from deepeval.tracing.utils import make_json_serializable
+
+    for param in (
+        SingleTurnParams.TOOLS_CALLED,
+        SingleTurnParams.EXPECTED_TOOLS,
+    ):
+        tools = getattr(test_case, param.value)
+        if tools is not None:
+            cache_dict[param.value] = make_json_serializable(tools)
+
+
 class TestRunCacheManager:
     def __init__(self):
         self.disable_write_cache: Optional[bool] = None
@@ -172,6 +189,7 @@ class TestRunCacheManager:
                 mode="json"
             )
             cache_dict["expectation_evidence"] = expectation_evidence(test_case)
+        _add_tool_calls_to_cache_dict(cache_dict, test_case)
         test_case_cache_key = serialize(cache_dict)
         cached_test_case = cached_test_run.get_cached_api_test_case(
             test_case_cache_key
@@ -207,6 +225,7 @@ class TestRunCacheManager:
                 mode="json"
             )
             cache_dict["expectation_evidence"] = expectation_evidence(test_case)
+        _add_tool_calls_to_cache_dict(cache_dict, test_case)
         test_case_cache_key = serialize(cache_dict)
         cached_test_run = self.get_cached_test_run(from_temp=to_temp)
         cached_test_run.test_cases_lookup_map[test_case_cache_key] = (
