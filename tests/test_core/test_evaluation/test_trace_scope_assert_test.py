@@ -8,6 +8,7 @@ from deepeval.evaluate.execute.trace_scope import (
     _assert_test_from_current_trace,
 )
 from deepeval.metrics import BaseMetric
+import deepeval.test_run.test_run as run_mod
 from deepeval.tracing.context import current_trace_context
 from deepeval.tracing.types import BaseSpan, Trace, TraceSpanStatus
 from tests.test_core.stubs import make_span_api_like
@@ -67,6 +68,52 @@ def _make_pytest_wrapped_trace(app_span: BaseSpan) -> Trace:
         start_time=now,
         end_time=None,
     )
+
+
+def test_trace_assertion_preserves_another_workers_result(
+    tmp_path, monkeypatch
+):
+    run_file = str(tmp_path / "run.json")
+    monkeypatch.setattr(run_mod, "TEMP_FILE_PATH", run_file)
+    monkeypatch.setattr(
+        trace_scope_mod, "TEMP_FILE_PATH", run_file, raising=False
+    )
+    worker = run_mod.TestRunManager()
+    peer = run_mod.TestRunManager()
+    for manager in (worker, peer):
+        manager.save_to_disk = True
+        manager.create_test_run()
+    monkeypatch.setattr(trace_scope_mod, "global_test_run_manager", worker)
+    update = worker.update_test_run
+
+    def interleaved_update(api_case, test_case):
+        update(api_case, test_case)
+        # The peer finishes after the first worker releases the run-file lock.
+        peer.update_test_run(
+            api_case.model_copy(update={"name": "peer"}), test_case
+        )
+
+    monkeypatch.setattr(worker, "update_test_run", interleaved_update)
+    trace = Trace(
+        uuid="trace",
+        status=TraceSpanStatus.SUCCESS,
+        root_spans=[],
+        output="answer",
+        start_time=perf_counter(),
+    )
+    token = current_trace_context.set(trace)
+    try:
+        _assert_test_from_current_trace(
+            golden=Golden(input="question", name="first"),
+            metrics=[CapturingMetric("question", "answer")],
+        )
+    finally:
+        current_trace_context.reset(token)
+
+    assert [case.name for case in peer.get_test_run().test_cases] == [
+        "first",
+        "peer",
+    ]
 
 
 def test_assert_test_metrics_run_at_trace_level_with_golden_input(

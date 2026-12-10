@@ -47,7 +47,6 @@ from deepeval.evaluate.utils import (
 )
 from deepeval.tracing.types import TraceSpanStatus
 from deepeval.tracing.api import TraceSpanApiStatus
-from deepeval.test_run import TEMP_FILE_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -330,6 +329,5 @@ def _assert_test_from_current_trace(
                 )
 
     test_run_manager.update_test_run(api_test_case, test_case)
-    test_run_manager.save_test_run(TEMP_FILE_PATH)
 
     return create_test_result(api_test_case)
