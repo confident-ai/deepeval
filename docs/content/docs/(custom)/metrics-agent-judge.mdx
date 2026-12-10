@@ -1,0 +1,335 @@
+---
+id: metrics-agent-judge
+title: Agent Judge
+sidebar_label: Agent Judge
+languages: [python]
+---
+
+<MetricTagsDisplayer singleTurn={true} multiTurn={true} agent={true} trajectory={true} custom={true} multimodal={false} />
+
+The agent judge is a custom metric where you say **in plain words what you want evaluated**, and an AI agent works out how to evaluate it. The agent reads the test case, looks through `deepeval`'s evaluators, runs the ones that check what you asked, checks the rest of the evidence itself, and gives a score between 0 and 1 with a reason.
+
+The prompt can be as short as "evaluate whether retrieval is good enough". One `AgentJudge` judges every kind of test case: a single turn, an AI agent's trace, or a whole conversation.
+
+:::tip
+If you already know which evaluator checks what you want, such as [`FaithfulnessMetric`](/docs/metrics-faithfulness), use it directly: it is cheaper and gives the same result every run. If you have exact criteria and one LLM judgment is enough, use [`GEval`](/docs/metrics-llm-evals). The agent judge is for checks that need investigation a single read can't do, such as following a long trace step by step or combining several evaluators' results.
+:::
+
+## Required Arguments
+
+To use the `AgentJudge`, you'll have to provide one of:
+
+- an [`LLMTestCase`](/docs/evaluation-test-cases) with `input` and `actual_output`, which is judged as a single turn,
+- an `LLMTestCase` with a trace attached, which is judged as an AI agent's run (see [Evaluating the trajectory](#evaluating-the-trajectory)), or
+- a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with `role` and `content` on each turn, which is judged as a conversation.
+
+Any other field the test case has, such as `retrieval_context` or `expected_output`, is shown to the agent too.
+
+## Usage
+
+To create a custom metric where an AI agent decides how to evaluate, simply instantiate an `AgentJudge` and **describe what you want evaluated in everyday language**:
+
+<Tabs items={["Single-Turn", "Multi-Turn"]}>
+<Tab value="Single-Turn">
+
+```python
+from deepeval import evaluate
+from deepeval.metrics import AgentJudge
+from deepeval.test_case import LLMTestCase
+
+retrieval_quality = AgentJudge(
+    name="Retrieval Quality",
+    prompt="Evaluate whether retrieval is good enough to answer the question, and whether the answer only uses what was retrieved.",
+)
+
+test_case = LLMTestCase(
+    input="What is the refund window for annual plans?",
+    actual_output="Annual plans can be refunded within 30 days of purchase.",
+    retrieval_context=[
+        "Monthly plans can be cancelled at any time.",
+        "Annual plans are refundable within 14 days of purchase.",
+    ],
+)
+
+evaluate(test_cases=[test_case], metrics=[retrieval_quality])
+```
+
+</Tab>
+<Tab value="Multi-Turn">
+
+```python
+from deepeval import evaluate
+from deepeval.metrics import AgentJudge
+from deepeval.test_case import ConversationalTestCase, Turn
+
+refund_handling = AgentJudge(
+    name="Refund Handling",
+    prompt="Fail the conversation if the assistant promises a refund before it has confirmed the order number.",
+)
+
+convo_test_case = ConversationalTestCase(
+    turns=[
+        Turn(role="user", content="I want my money back for my last order."),
+        Turn(role="assistant", content="Sure, I've issued a full refund."),
+        Turn(role="user", content="Don't you need my order number?"),
+    ]
+)
+
+evaluate(test_cases=[convo_test_case], metrics=[refund_handling])
+```
+
+</Tab>
+</Tabs>
+
+There are **TWO** mandatory and **FOURTEEN** optional parameters when creating an `AgentJudge`:
+
+- `name`: name of custom metric.
+- `prompt`: a string that says, in plain words, what you want evaluated. It can name exact rules, such as "fail any reply that took over 5 seconds", or be as open as "evaluate whether the agent used its tools well".
+- [Optional] `rubric`: a list of `Rubric`s that [confine the score](#rubric) to the band whose description matches the evidence.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. It runs the agent, and any evaluator the agent runs that needs an LLM. Defaulted to <DefaultLLMModel />.
+- [Optional] `decision_model`: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used by the evaluators the agent runs that need one. Defaulted to <DefaultSystemOneModel /> when a `TYPESAFE_API_KEY` is set, and to none otherwise.
+- [Optional] `audio_decision_model`: the model the agent's voice evaluators use for their second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()` when its key is set, and to none otherwise.
+- [Optional] `threshold`: a number representing the minimum passing threshold. Defaulted to `0.5`.
+- [Optional] `max_steps`: the most model turns the agent gets. The last one must give the verdict. Defaulted to `20`.
+- [Optional] `include_reason`: a boolean which when set to `True`, will include a reason for its evaluation score. Defaulted to `True`.
+- [Optional] `strict_mode`: a boolean which when set to `True`, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to `False`.
+- [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
+- [Optional] `verbose_mode`: a boolean which when set to `True`, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to `False`.
+- [Optional] `flaky`: a boolean which when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
+- [Optional] `on_step`: a function called with every step so far whenever one starts or ends, to [follow a run](#following-a-run) while it happens. Defaulted to `None`.
+- [Optional] `use_default_decision_models`: a boolean which when set to `False`, leaves `decision_model` and `audio_decision_model` unset when they aren't passed, instead of taking them from the environment. Defaulted to `True`.
+- [Optional] `evaluation_template`: a class of type `AgentJudgeTemplate`, which allows you to override the default prompts the agent works from. Defaulted to `deepeval`'s `AgentJudgeTemplate`.
+
+The `AgentJudge` itself always runs as `llm`, whatever the [eval mode](/docs/evaluation-eval-modes). The evaluators it runs follow the eval mode where the configured models can run it, and one that needs a model you haven't set up is [never offered](#what-the-agent-can-run).
+
+### Rubric
+
+You can provide a list of `Rubric`s through the `rubric` argument. The agent then picks the band whose description matches the evidence, and scores inside it:
+
+```python
+from deepeval.metrics import AgentJudge
+from deepeval.metrics.g_eval import Rubric
+
+retrieval_quality = AgentJudge(
+    name="Retrieval Quality",
+    prompt="Evaluate whether retrieval is good enough to answer the question.",
+    rubric=[
+        Rubric(score_range=(0, 2), expected_outcome="Nothing relevant was retrieved."),
+        Rubric(score_range=(3, 6), expected_outcome="Some of what's needed was retrieved."),
+        Rubric(score_range=(7, 9), expected_outcome="Everything needed was retrieved, with some noise."),
+        Rubric(score_range=(10, 10), expected_outcome="Exactly what's needed was retrieved."),
+    ],
+)
+```
+
+`score_range`s run from 0 to 10, as in [G-Eval](/docs/metrics-llm-evals#rubric), and are divided by 10 for the final score.
+
+### Evaluating the trajectory
+
+When the test case has a trace, the agent judges the AI agent's whole run: it can list the spans, read any one of them, and query long lists inside them. Use it for checks about _how_ your app reached its answer, such as whether it booked what the user asked for.
+
+```python
+from deepeval.dataset import EvaluationDataset, Golden
+from deepeval.metrics import AgentJudge
+from deepeval.tracing import observe
+
+booking_check = AgentJudge(
+    name="Booking Check",
+    prompt="Fail the booking if any flight leg isn't the seat type the user asked for, or the total is over their budget.",
+)
+
+@observe(type="tool")
+def book_flight(leg: str, seat_type: str):
+    return {"leg": leg, "seat": "14A", "price": 412.50}
+
+@observe(type="agent")
+def travel_agent(input: str):
+    booking = book_flight("JFK-LIS", "window")
+    return f"Booked {booking['leg']}, seat {booking['seat']}."
+
+dataset = EvaluationDataset(
+    goldens=[Golden(input="Book JFK to Lisbon, window seat, under $1,200.")]
+)
+for golden in dataset.evals_iterator(metrics=[booking_check]):
+    travel_agent(golden.input)
+```
+
+Passed to `evals_iterator`, the metric judges the full trace. Run on a plain `LLMTestCase` without a trace, it judges the test case's fields as a single turn instead. See [setting up tracing](/docs/evaluation-llm-tracing) for how traces are recorded.
+
+### Following a run
+
+A run can take many steps. Pass `on_step` to see each one as it starts and ends:
+
+```python
+def print_step(steps):
+    last = steps[-1]
+    print(last.get("tool") or "verdict", last["status"])
+
+booking_check = AgentJudge(
+    name="Booking Check",
+    prompt="Fail the booking if any flight leg isn't the seat type the user asked for.",
+    on_step=print_step,
+)
+```
+
+Each step has the agent's `thought`, the `tool` it called, its `arguments`, the `result` and a `status` of `"running"`, `"done"` or `"failed"`. The last step holds the `verdict` instead. `on_step` must not block, and an error inside it is logged without stopping the run.
+
+After a run, the same list is on `metric.steps`, including when the run failed partway.
+
+### As a standalone
+
+You can also run the `AgentJudge` on a single test case as a standalone, one-off execution:
+
+```python
+retrieval_quality.measure(test_case)
+print(retrieval_quality.score, retrieval_quality.reason)
+print(retrieval_quality.steps)
+```
+
+## How Is It Calculated?
+
+The `AgentJudge` score is calculated according to the following equation:
+
+<Equation formula="\text{Agent Judge} = \min\left(\frac{h}{10},\ \max\left(\frac{l}{10},\ s\right)\right)" />
+
+where `s` is the verdict's score clipped to between 0 and 1, and `(l, h)` is the picked band's `score_range`, or `(0, 10)` without a rubric. In other words, the score is the one the agent gives in its verdict, kept inside the band it picked. In `strict_mode`, a score below 1 becomes 0.
+
+How the agent gets to that verdict is below.
+
+### What the agent can run
+
+When the metric is created, it builds the list of evaluators the agent may run, once, so every test case is offered the same ones:
+
+- Every `deepeval` metric and classifier that describes itself to the agent is a candidate, except the agent judge itself.
+- For each one, it picks an [eval mode](/docs/evaluation-eval-modes) the configured models can run: the one you set globally if it can, otherwise the first of `deterministic`, `llm`, `hybrid`, `system_one` and `decision_model` that can.
+- One with no mode the models can run is left out, and so is one whose constructor needs arguments that can't be written as JSON. The agent never sees them, rather than failing whenever it picks one.
+
+The judge's own `model` is always available, so evaluators that only need an LLM can always run. Set `verbose_mode=True` to see which evaluators were left out and why.
+
+When the agent runs an evaluator, the judge builds it with the judge's models and the picked eval mode, and the evaluator's cost and tokens count towards the judge's own.
+
+### Tools
+
+The agent works through a small, fixed set of tools, rather than one tool per evaluator:
+
+| Tool | What it does | Offered on |
+| --- | --- | --- |
+| `read_test_case` | Reads every field the test case has. A long field is cut short, and can be read in pieces | Single turns and traces |
+| `read_conversation` | Reads the turns, from `start` to `end`, and the conversation-level fields such as `scenario`. A long turn can be read in pieces | Conversations |
+| `list_spans` | Lists the trace's spans as an outline: each one's id, depth, name and type, with its start time and status when known | Traces |
+| `read_span` | Reads one span: its input, output, tool calls and other recorded fields | Traces |
+| `query_span` | Picks items out of a list inside a span exactly: filters them by conditions, sorts them and keeps only the keys asked for. Used to find the cheapest, latest or every failed item | Traces |
+| `find_evaluators` | Searches the evaluators that can run on this test case, by `concern` (such as `retrieval`, `grounding` or `tool_use`) and `system` (such as `rag`, `ai_agent` or `voice`). One that needs a field the test case lacks is listed apart, with the field it needs | All |
+| `describe_evaluator` | Reads one evaluator's full description: when to use it, what its score or labels mean, the fields it needs and the arguments it takes | All |
+| `run_evaluator` | Runs one evaluator and returns its score or label, its reason, and up to 20 problems it flagged | All |
+| `calculate` | Works out arithmetic and date counts exactly, such as `days_between("2027-04-02", "2027-05-12")` | All |
+| `cross_check` | Records one thing the prompt asked for against the evidence: what was stated, what was found, and whether they match | All |
+
+`run_evaluator` leaves out whether the evaluator passed: that comes from the evaluator's own threshold, not yours, so the agent would read it as the verdict. The agent is told to use an evaluator's findings as evidence and judge them against your prompt. If your prompt fails any reply over 5 seconds, one slow reply out of 22 fails, even when the latency evaluator scored the call 0.95.
+
+### The agent loop
+
+Each step is one model turn, and the agent gets at most `max_steps` of them:
+
+1. The agent calls a tool, or gives its verdict with a score and a reason.
+2. The tool's result goes back to the agent, and the next step starts.
+3. On the last step, the agent is only offered the verdict. If it still gives none, the metric fails with an error that suggests raising `max_steps` or making the prompt more specific.
+
+```mermaid
+flowchart LR
+    tc[Prompt and test case] --> step{Agent's step}
+    step -->|calls a tool| tool[Run the tool]
+    tool -->|result| step
+    step -->|gives a verdict| criteria{Meets the verdict criteria?}
+    criteria -->|no, steps left| step
+    criteria -->|yes| out[score and reason]
+    criteria -->|no, last step| last[Score lowered, or an error]
+```
+
+A mistake doesn't end the run: an unknown tool, invalid arguments or a tool that throws sends the error back to the agent, so it can try again. A call it already made successfully isn't run twice; the agent is pointed back to that step's result.
+
+The agent calls its tools through the model's own tool calling when the model supports it, which [`LiteLLMModel`](/docs/metrics-introduction#configure-llm-judges) does for models that accept tools. With native tool calling, one step can make several tool calls. Any other model, or one whose provider turns tools down before the first step, runs the same loop with one structured output call per step, so any `DeepEvalBaseLLM` works.
+
+### Verdict criteria
+
+When no evaluator measures what you asked, the agent checks the evidence itself: it lists each thing the prompt asks for, reads the parts that bear on it, and records each comparison with `cross_check`. Those checks, and your rubric, decide whether a verdict is accepted:
+
+| Check | Rule |
+| --- | --- |
+| Score | A number, clipped to between 0 and 1 |
+| Band | With a rubric, one of its bands, and the score is kept inside it. A verdict with no band, or a band that isn't in the rubric, is sent back. On the last step, such a verdict is accepted and keeps its score |
+| Cross-checks | A passing score can't follow a check recorded as not matching. Before the last step, such a verdict is sent back, and the agent must give a failing one or record the check again if it was wrong |
+| Last step | Only the verdict is offered. A passing score over a check that doesn't match is lowered to the top of the highest band below the threshold, or to 0.01 under the threshold when there's no such band, and the reason lists the checks that didn't match. Giving no verdict fails the metric |
+
+A verdict that is sent back costs a step, like any other.
+
+### Example run
+
+The [booking check](#evaluating-the-trajectory) above, on a fuller version of that agent that booked two legs: a window seat for the first and an aisle seat for the second. Each row is one step:
+
+| Step | Tool | What the agent learned |
+| --- | --- | --- |
+| 1 | `read_test_case` | The user asked for two legs, window seats, under $1,200 |
+| 2 | `list_spans` | The agent span, a `search_flights` tool span and two `book_flight` tool spans |
+| 3 | `find_evaluators` with `concern="tool_use"` | No evaluator checks seat types against a request |
+| 4 | `read_span` on the first `book_flight` | Seat `14A`, $412.50 |
+| 5 | `read_span` on the second `book_flight` | Seat `22C`, $389.00 |
+| 6 | `cross_check` | "Leg 1 is a window seat": stated window, found `14A`, **matches** |
+| 7 | `cross_check` | "Leg 2 is a window seat": stated window, found `22C` (aisle), **does not match** |
+| 8 | `calculate` with `412.50 + 389.00` | `801.5` |
+| 9 | `cross_check` | "Total is under $1,200": stated $1,200, found $801.50, **matches** |
+| 10 | Verdict | Score `0.1`: "Leg 2 was booked in seat 22C, an aisle seat, but the user asked for window seats." |
+| **10 steps** | | **1 of 3 checks doesn't match → 0.1, below the 0.5 threshold** |
+
+Had the agent given a passing score at step 10, it would have been sent back, since step 7 doesn't match.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "How is this different from G-Eval?",
+      answer: (
+        <>
+          <a href="/docs/metrics-llm-evals">GEval</a> makes one LLM judgment
+          over the fields or trace you give it. The agent judge decides what to
+          look at, can run other evaluators, and checks values one at a time
+          over many steps. It suits checks that need investigation; for exact
+          criteria one read can settle, G-Eval is cheaper and more repeatable.
+        </>
+      ),
+    },
+    {
+      question: "How much does a run cost?",
+      answer: (
+        <>
+          One model call per step, up to <code>max_steps</code>, plus the cost
+          of every evaluator the agent runs. Both count towards the metric's{" "}
+          <code>evaluation_cost</code>. A model with unknown pricing makes the
+          total unknown.
+        </>
+      ),
+    },
+    {
+      question: "Why does the agent never run an evaluator I expected?",
+      answer: (
+        <>
+          It may need a model you haven't configured, such as a Jev{" "}
+          <code>decision_model</code>, or a field your test case doesn't have.
+          Set <code>verbose_mode=True</code> to see every evaluator left out and
+          why.
+        </>
+      ),
+    },
+    {
+      question: "Does it give the same score every run?",
+      answer: (
+        <>
+          Not always. The agent can take different steps on different runs,
+          like any LLM judge. A specific prompt, a rubric and the cross-checks
+          make its verdicts steadier.
+        </>
+      ),
+    },
+  ]}
+/>
