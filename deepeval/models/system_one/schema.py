@@ -1,6 +1,8 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Annotated, Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field
+
+Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
 
 class NoulQuestion(BaseModel):
@@ -23,7 +25,7 @@ SystemOneQuestion = Union[NoulQuestion, ChoiceQuestion, ScoreQuestion]
 
 
 class NoulAnswer(BaseModel):
-    probability: float
+    probability: Probability
 
     @property
     def confidence(self) -> float:
@@ -40,14 +42,14 @@ class NoulAnswer(BaseModel):
 
 class ChoiceAnswer(BaseModel):
     choice: str
-    probabilities: Dict[str, float]
-    confidence: float
+    probabilities: Dict[str, Probability]
+    confidence: Probability
 
 
 class ScoreAnswer(BaseModel):
-    score: float
-    probabilities: Dict[int, float]
-    confidence: float
+    score: float = Field(allow_inf_nan=False)
+    probabilities: Dict[int, Probability]
+    confidence: Probability
 
     @property
     def normalized(self) -> float:
