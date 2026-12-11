@@ -140,6 +140,27 @@ def test_geval_trace_templates_render(multimodal: bool):
     assert "step-text" in body and "trace-span" in body
 
 
+def test_topic_adherence_reason_prompt_covers_passing_runs():
+    from deepeval.templates.resolver import resolve_template
+
+    body = resolve_template(
+        "metrics",
+        "TopicAdherenceMetric",
+        "generate_reason",
+        success=True,
+        score=1.0,
+        threshold=0.5,
+        true_positives_reason_line="(none)",
+        true_negatives_reason_line="(none)",
+        false_positives_reason_line="(none)",
+        false_negatives_reason_line="(none)",
+        multimodal=False,
+    )
+    assert "Pass: True" in body
+    assert "why this metric failed." not in body
+    assert "why this metric passed or failed." in body
+
+
 def test_simulator_interrupt_templates_present():
     methods = _bundle_data("simulator")["SimulatorInterruptTemplate"]
     assert "write_interruption" in methods
