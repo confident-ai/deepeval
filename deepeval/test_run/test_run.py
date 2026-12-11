@@ -1,4 +1,6 @@
+from datetime import datetime
 from enum import Enum
+import logging
 import os
 import json
 from pathlib import Path
@@ -23,6 +25,7 @@ from deepeval.tracing.utils import make_json_serializable
 from deepeval.tracing.api import SpanApiType, span_api_type_literals
 from deepeval.test_case import LLMTestCase, ConversationalTestCase
 from deepeval.utils import (
+    custom_console,
     delete_file_if_exists,
     get_is_running_deepeval,
     get_test_run_official,
@@ -33,11 +36,13 @@ from deepeval.utils import (
     len_short,
 )
 from deepeval.test_run.cache import global_test_run_cache_manager
+from deepeval.test_run.stream import TestRunStream
 from deepeval.telemetry import (
     LoginPromptSurface,
     capture_login_prompt_shown,
 )
 from deepeval.constants import CONFIDENT_TEST_CASE_BATCH_SIZE, HIDDEN_DIR
+from deepeval.config.settings import get_settings
 from deepeval.prompt import (
     PromptMessage,
     ModelSettings,
@@ -69,6 +74,52 @@ LATEST_FULL_TEST_RUN_FILE_PATH = f"{HIDDEN_DIR}/.latest_run_full.json"
 LATEST_TEST_RUN_DATA_KEY = "testRunData"
 LATEST_TEST_RUN_LINK_KEY = "testRunLink"
 console = Console()
+logger = logging.getLogger(__name__)
+
+# The stream's identifier for a test case is never part of a test case upload.
+UPLOAD_EXCLUDED_TEST_CASE_FIELDS = {
+    "test_cases": {"__all__": {"stream_uuid"}},
+    "conversational_test_cases": {"__all__": {"stream_uuid"}},
+}
+
+
+MONTH_ABBREVIATIONS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def default_test_run_identifier(started_at: datetime) -> str:
+    """The name a run gets on Confident AI when none was given, e.g.
+    ``Deepeval Run Dec 11 2:05 pm``. Spelled out rather than through
+    strftime so the user's locale can't change it."""
+    hour = started_at.hour % 12 or 12
+    meridiem = "am" if started_at.hour < 12 else "pm"
+    month = MONTH_ABBREVIATIONS[started_at.month - 1]
+    return (
+        f"Deepeval Run {month} {started_at.day} "
+        f"{hour}:{started_at.minute:02d} {meridiem}"
+    )
+
+
+def _announce_streamed_test_run(link: str):
+    # Printed from the stream's background thread. It goes through the
+    # console the progress bars use, so it lands above them instead of
+    # tearing through their redraw.
+    custom_console.print(
+        "[rgb(5,245,141)]✓[/rgb(5,245,141)] Watch this test run live on "
+        f"Confident AI: [link={link}]{link}[/link]"
+    )
 
 
 class TestRunResultDisplay(Enum):
@@ -494,8 +545,17 @@ class TestRunManager:
         # the `.db` path and `last_saved_run_id` identifies the row.
         self.last_saved_path: Optional[Path] = None
         self.last_saved_run_id: Optional[int] = None
+        self.stream: Optional[TestRunStream] = None
+        # Set when the run was stopped before it finished, e.g. by Ctrl+C.
+        self.interrupted = False
+        # When this run started, in local time; names a run sent to
+        # Confident AI without an identifier.
+        self.started_at: Optional[datetime] = None
 
-    def reset(self):
+    def reset(self, keep_stream: bool = False):
+        """Start over for a new run. ``keep_stream`` keeps the open stream for
+        an evaluation of the conversations simulated into it (see
+        ``continues_stream``); that evaluation now owns ending the run."""
         self.test_run = None
         self.temp_file_path = TEMP_FILE_PATH
         self.save_to_disk = False
@@ -504,6 +564,185 @@ class TestRunManager:
         self.results_subfolder = None
         self.last_saved_path = None
         self.last_saved_run_id = None
+        self.interrupted = False
+        if keep_stream and self.stream is not None:
+            self.stream.cancel_on_exit = False
+            return
+        self.started_at = None
+        # A stream still open here belongs to a run that never wrapped up.
+        if self.stream is not None:
+            self.stream.cancel_in_background()
+            self.stream = None
+
+    def start_stream(
+        self,
+        identifier: Optional[str] = None,
+        test_file: Optional[str] = None,
+        conversational: Optional[bool] = None,
+    ) -> bool:
+        """Stream this run to Confident AI while it runs. Returns whether a
+        new stream was started, so the caller knows it owns ending it."""
+        if (
+            self.stream is not None
+            or self.disable_request
+            or not is_confident()
+            or get_settings().CONFIDENT_TEST_RUN_STREAMING is False
+        ):
+            return False
+        try:
+            self.stream = TestRunStream.start(
+                identifier=self._confident_identifier(identifier),
+                test_file=test_file,
+                official=get_test_run_official(),
+                conversational=conversational,
+                on_started=_announce_streamed_test_run,
+            )
+        except Exception:
+            return False
+        return True
+
+    def _confident_identifier(self, identifier: Optional[str]) -> str:
+        """The identifier a run is sent to Confident AI with: the one given,
+        or a name from when the run started. Only uploads use it; local
+        results keep the identifier as given."""
+        if identifier:
+            return identifier
+        if self.started_at is None:
+            self.started_at = datetime.now()
+        return default_test_run_identifier(self.started_at)
+
+    def start_simulation_stream(self) -> bool:
+        """Stream a conversation simulation into a run, so its turns show up
+        live. Joins the run already open (e.g. under ``deepeval test run``),
+        or starts one. Returns whether this call started it; a run started
+        here is cancelled at exit unless an evaluation takes it over."""
+        if not self.start_stream(conversational=True):
+            return False
+        self.stream.cancel_on_exit = True
+        return True
+
+    def stream_simulated_conversation(
+        self, test_case_uuid: str, golden: Any, index: int
+    ):
+        if self.stream is None:
+            return
+        try:
+            self.stream.conversation_simulating(test_case_uuid, golden, index)
+        except Exception as e:
+            logger.debug("Could not stream a simulated conversation: %s", e)
+
+    def stream_simulated_turns(self, test_case_uuid: str, turns: List[Any]):
+        if self.stream is None:
+            return
+        try:
+            self.stream.conversation_turns(test_case_uuid, turns)
+        except Exception as e:
+            logger.debug("Could not stream simulated turns: %s", e)
+
+    def continues_stream(self, test_cases: List[Any]) -> bool:
+        """Whether these test cases were simulated into the open stream, so
+        evaluating them continues that run instead of starting another."""
+        if self.stream is None:
+            return False
+        return any(
+            getattr(test_case, "_stream_uuid", None) in self.stream.simulated
+            for test_case in test_cases
+        )
+
+    def wait_for_stream(self) -> Optional[str]:
+        """The streamed run's id once Confident AI has created it, or None
+        when this run is not being streamed."""
+        if self.stream is None:
+            return None
+        return self.stream.wait_until_started()
+
+    def attach_stream(self, test_run_id: str):
+        """Join a stream another process started, as xdist workers do."""
+        if self.stream is not None or not is_confident():
+            return
+        try:
+            self.stream = TestRunStream.attach(test_run_id)
+        except Exception:
+            self.stream = None
+
+    def close_stream(self):
+        """Send what this process queued, without ending the run."""
+        if self.stream is not None:
+            self.stream.close()
+            self.stream = None
+
+    def cancel_stream(self):
+        """End a run this process owns that stopped before wrapping up."""
+        if self.stream is not None:
+            self.stream.cancel()
+            self.stream = None
+
+    def end_interrupted_stream(self, error: BaseException):
+        """End a run this process owns that ``error`` stopped before it
+        finished, and say where its results so far are. An exception ends it
+        as errored. Ctrl+C, SIGTERM and leaving an ``evals_iterator`` loop
+        early raise base exceptions that are not ``Exception``, and cancel
+        it."""
+        stream, self.stream = self.stream, None
+        if stream is not None:
+            self._stop_with_progress(
+                stream, errored=isinstance(error, Exception)
+            )
+
+    def _stop_with_progress(
+        self, stream: TestRunStream, errored: bool = False
+    ) -> Optional[Tuple[str, str]]:
+        # Stopping sends what is still queued first, which can take a few
+        # seconds; saying so keeps a Ctrl+C from cutting it short.
+        if stream.test_run_id is not None:
+            if errored:
+                console.print(
+                    "[yellow]Marking this test run as errored on Confident "
+                    "AI...[/yellow] (press Ctrl+C to stop waiting)"
+                )
+            else:
+                console.print(
+                    "[yellow]Cancelling this test run on Confident AI..."
+                    "[/yellow] (press Ctrl+C again to stop waiting)"
+                )
+        stopped = stream.fail() if errored else stream.cancel()
+        if stopped is None:
+            return None
+        link, test_run_id = stopped
+        if link:
+            outcome = "marked as errored" if errored else "cancelled"
+            console.print(
+                f"[yellow]Test run {outcome}.[/yellow] Results so far on "
+                f"[link={link}]{link}[/link]"
+            )
+        return link, test_run_id
+
+    def start_streamed_test_case(
+        self,
+        api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
+        metrics: Optional[List[Any]] = None,
+    ):
+        if self.stream is None:
+            return
+        try:
+            self.stream.test_case_started(api_test_case, metrics or [])
+        except Exception as e:
+            logger.debug("Could not stream a started test case: %s", e)
+
+    def stream_metric(
+        self,
+        api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
+        metric: Any,
+        metric_data: Optional[MetricData] = None,
+    ):
+        """Report one finished metric. Pass ``metric_data`` when the result
+        came from the cache rather than from ``metric`` itself."""
+        if self.stream is None:
+            return
+        try:
+            self.stream.metric_completed(api_test_case, metric, metric_data)
+        except Exception as e:
+            logger.debug("Could not stream a metric result: %s", e)
 
     def configure_local_store(
         self,
@@ -534,6 +773,8 @@ class TestRunManager:
         disable_request: Optional[bool] = False,
     ):
         self.disable_request = disable_request
+        if self.started_at is None:
+            self.started_at = datetime.now()
         test_run = TestRun(
             identifier=identifier,
             testFile=file_name,
@@ -668,6 +909,12 @@ class TestRunManager:
 
             self.test_run.add_test_case(api_test_case)
             self.test_run.set_dataset_properties(test_case)
+
+        if self.stream is not None:
+            try:
+                self.stream.test_case_completed(api_test_case)
+            except Exception as e:
+                logger.debug("Could not stream a completed test case: %s", e)
 
     def clear_test_run(self):
         self.test_run = None
@@ -1034,13 +1281,22 @@ class TestRunManager:
 
         try:
             test_run.prompts = None
-            body = test_run.model_dump(by_alias=True, exclude_none=True)
+            body = test_run.model_dump(
+                by_alias=True,
+                exclude_none=True,
+                exclude=UPLOAD_EXCLUDED_TEST_CASE_FIELDS,
+            )
         except AttributeError:
             # Pydantic version below 2.0
-            body = test_run.dict(by_alias=True, exclude_none=True)
+            body = test_run.dict(
+                by_alias=True,
+                exclude_none=True,
+                exclude=UPLOAD_EXCLUDED_TEST_CASE_FIELDS,
+            )
 
         json_str = json.dumps(body, cls=TestRunEncoder)
         body = json.loads(json_str)
+        body["identifier"] = self._confident_identifier(body.get("identifier"))
 
         data, link = api.send_request(
             method=HttpMethods.POST,
@@ -1103,11 +1359,17 @@ class TestRunManager:
             body = None
             try:
                 body = remaining_test_run.model_dump(
-                    by_alias=True, exclude_none=True
+                    by_alias=True,
+                    exclude_none=True,
+                    exclude=UPLOAD_EXCLUDED_TEST_CASE_FIELDS,
                 )
             except AttributeError:
                 # Pydantic version below 2.0
-                body = remaining_test_run.dict(by_alias=True, exclude_none=True)
+                body = remaining_test_run.dict(
+                    by_alias=True,
+                    exclude_none=True,
+                    exclude=UPLOAD_EXCLUDED_TEST_CASE_FIELDS,
+                )
 
             try:
                 _, _ = api.send_request(
@@ -1119,13 +1381,50 @@ class TestRunManager:
                 message = f"Unexpected error when sending some test cases. Incomplete test run available at {link}"
                 raise Exception(message) from e
 
+        self._announce_uploaded_test_run(link)
+        return link, res.id
+
+    def _announce_uploaded_test_run(self, link: str):
         console.print(
             "[rgb(5,245,141)]✓[/rgb(5,245,141)] Done 🎉! View results on "
             f"[link={link}]{link}[/link]"
         )
         self.save_final_test_run_link(link)
         open_browser(link)
-        return link, res.id
+
+    def _finish_stream(self, test_run: TestRun) -> Optional[Tuple[str, str]]:
+        """End the streamed run: cancelled if the run was interrupted,
+        completed otherwise. Returns None when the run must be uploaded the
+        old way instead."""
+        stream, self.stream = self.stream, None
+        if stream is None:
+            return None
+
+        if self.interrupted:
+            cancelled = self._stop_with_progress(stream)
+            if cancelled is None:
+                return None
+            link, test_run_id = cancelled
+            if link:
+                self.save_final_test_run_link(link)
+            return link, test_run_id
+
+        summary = test_run.model_dump(
+            by_alias=True,
+            exclude_none=True,
+            exclude={"test_cases", "conversational_test_cases", "prompts"},
+        )
+        summary["identifier"] = self._confident_identifier(test_run.identifier)
+        completed = stream.complete(
+            summary,
+            [*test_run.test_cases, *test_run.conversational_test_cases],
+        )
+        if completed is None:
+            stream.cancel()
+            return None
+        link, test_run_id = completed
+        self._announce_uploaded_test_run(link)
+        return link, test_run_id
 
     def save_test_run_locally(self):
         """Persist the current TestRun to disk.
@@ -1248,6 +1547,7 @@ class TestRunManager:
         if test_run is None:
             print("Test Run is empty, please try again.")
             delete_file_if_exists(self.temp_file_path)
+            self.cancel_stream()
             return
         elif (
             len(test_run.test_cases) == 0
@@ -1255,6 +1555,7 @@ class TestRunManager:
         ):
             print("No test cases found, please try again.")
             delete_file_if_exists(self.temp_file_path)
+            self.cancel_stream()
             return
 
         # Mark the run as the official if requested via the `--official` CLI flag or `evaluate(official=True)`.
@@ -1309,10 +1610,15 @@ class TestRunManager:
         delete_file_if_exists(self.temp_file_path)
         confident_enabled = is_confident()
         if confident_enabled and self.disable_request is False:
-            link, confident_test_run_id = self.post_test_run(test_run)
+            streamed = self._finish_stream(test_run)
+            if streamed is not None:
+                link, confident_test_run_id = streamed
+            else:
+                link, confident_test_run_id = self.post_test_run(test_run)
             self._record_confident_test_run_id(confident_test_run_id)
             return link, confident_test_run_id
         else:
+            self.cancel_stream()
             self.save_test_run(
                 LATEST_TEST_RUN_FILE_PATH,
                 save_under_key=LATEST_TEST_RUN_DATA_KEY,

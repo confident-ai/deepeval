@@ -70,6 +70,7 @@ def create_api_test_case(
             comments=test_case.comments,
             imagesMapping=test_case._get_images_mapping(),
             metadata=test_case.metadata,
+            streamUuid=test_case._stream_uuid,
         )
 
         api_test_case.turns = [

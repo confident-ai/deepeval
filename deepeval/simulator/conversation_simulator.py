@@ -4,6 +4,7 @@ from typing import (
     Awaitable,
     Optional,
     List,
+    Set,
     Tuple,
     Type,
     Union,
@@ -57,6 +58,7 @@ from deepeval.simulator.simulation_graph.runner import (
 from deepeval.progress_context import conversation_simulator_progress_context
 from deepeval.voice.recording import CallRecorder, RecordingConnector
 from deepeval.dataset import ConversationalGolden
+from deepeval.test_run import global_test_run_manager
 
 if TYPE_CHECKING:
     from deepeval.dataset import Persona
@@ -279,6 +281,42 @@ def _populate_audio_duration(audio) -> None:
 OnTurnCallback = Callable[[List[Turn], int], Union[None, Awaitable[None]]]
 
 
+def _stream_simulation_hooks(
+    goldens: List[ConversationalGolden],
+    on_turn: Optional[OnTurnCallback],
+    on_simulation_complete: Optional[
+        Callable[[ConversationalTestCase, int], None]
+    ],
+) -> Tuple[OnTurnCallback, Callable[[ConversationalTestCase, int], None]]:
+    """Wrap the caller's hooks so each conversation also streams to the open
+    test run: its row on the first turn, the conversation so far after every
+    turn, and its stream id on the finished test case, so evaluating it
+    continues the same row."""
+    test_case_uuids = [str(uuid.uuid4()) for _ in goldens]
+    started: Set[int] = set()
+
+    def streamed_on_turn(turns: List[Turn], index: int):
+        test_case_uuid = test_case_uuids[index]
+        if index not in started:
+            started.add(index)
+            global_test_run_manager.stream_simulated_conversation(
+                test_case_uuid, goldens[index], index
+            )
+        global_test_run_manager.stream_simulated_turns(test_case_uuid, turns)
+        if on_turn is not None:
+            return on_turn(turns, index)
+        return None
+
+    def streamed_on_simulation_complete(
+        test_case: ConversationalTestCase, index: int
+    ) -> None:
+        test_case._stream_uuid = test_case_uuids[index]
+        if on_simulation_complete is not None:
+            on_simulation_complete(test_case, index)
+
+    return streamed_on_turn, streamed_on_simulation_complete
+
+
 async def _dispatch_on_turn(
     on_turn: Optional[OnTurnCallback], turns: List[Turn], index: Optional[int]
 ) -> None:
@@ -452,6 +490,35 @@ class ConversationSimulator:
         if self._voice is not None:
             self._voice.begin_run(len(conversational_goldens))
 
+        owns_stream = global_test_run_manager.start_simulation_stream()
+        if global_test_run_manager.stream is not None:
+            on_turn, on_simulation_complete = _stream_simulation_hooks(
+                conversational_goldens, on_turn, on_simulation_complete
+            )
+        try:
+            self._simulate_with_progress(
+                conversational_goldens,
+                max_user_simulations,
+                on_simulation_complete,
+                on_turn,
+            )
+        except BaseException as error:
+            # Ctrl+C or an error stopped the simulation: end the run it
+            # started on Confident AI instead of leaving it in progress.
+            if owns_stream:
+                global_test_run_manager.end_interrupted_stream(error)
+            raise
+        return self.simulated_conversations
+
+    def _simulate_with_progress(
+        self,
+        conversational_goldens: List[ConversationalGolden],
+        max_user_simulations: int,
+        on_simulation_complete: Optional[
+            Callable[[ConversationalTestCase, int], None]
+        ],
+        on_turn: Optional[OnTurnCallback],
+    ) -> None:
         with conversation_simulator_progress_context(
             simulator_model=self.simulator_model.get_model_name(),
             num_conversations=len(conversational_goldens),
@@ -509,8 +576,6 @@ class ConversationSimulator:
                     conversational_test_cases.append(conversational_test_case)
 
                 self.simulated_conversations = conversational_test_cases
-
-        return self.simulated_conversations
 
     async def _a_simulate(
         self,

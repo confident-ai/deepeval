@@ -14,6 +14,7 @@ from deepeval.telemetry import (
     capture_evaluation_run,
 )
 from deepeval.test_run import global_test_run_manager
+from deepeval.test_run.stream import TEST_RUN_STREAM_ID_ENV_VAR
 from deepeval.utils import get_is_running_deepeval
 
 
@@ -33,14 +34,17 @@ def pytest_configure(config: pytest.Config) -> None:
     os.environ.setdefault(TELEMETRY_RUN_ID_ENV_VAR, str(uuid.uuid4()))
 
 
+def _is_xdist_worker(config: pytest.Config) -> bool:
+    return hasattr(config, "workerinput")
+
+
 def _telemetry_belongs_here(config: pytest.Config) -> bool:
     """Whether this process should account for the session.
 
     Under `-n` the controller runs no tests, so counting it would add an empty
     run alongside the workers that did the work.
     """
-    is_xdist_worker = hasattr(config, "workerinput")
-    if is_xdist_worker:
+    if _is_xdist_worker(config):
         return True
     return getattr(config.option, "dist", "no") in (None, "no")
 
@@ -58,6 +62,11 @@ def pytest_sessionstart(session: pytest.Session):
             identifier=identifier,
             file_name=session.config.getoption("file_or_dir")[0],
         )
+        # `deepeval test run` streams the run from its own process; workers
+        # send their test cases to that same run.
+        streamed_test_run_id = os.environ.get(TEST_RUN_STREAM_ID_ENV_VAR)
+        if streamed_test_run_id and _is_xdist_worker(session.config):
+            global_test_run_manager.attach_stream(streamed_test_run_id)
 
     # The scope lives here rather than in `deepeval test run` because this is
     # the process the tests actually run in. `skip_if_empty` keeps unrelated
@@ -113,11 +122,18 @@ def pytest_runtest_call(item: pytest.Item):
             trace_manager.eval_session = prev_session
 
 
+def pytest_keyboard_interrupt(excinfo):
+    global_test_run_manager.interrupted = True
+
+
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_sessionfinish(session: pytest.Session, exitstatus):
     print("Running teardown with pytest sessionfinish...")
 
     yield
+
+    if _is_xdist_worker(session.config):
+        global_test_run_manager.close_stream()
 
     global _run_scope
     if _run_scope is not None:

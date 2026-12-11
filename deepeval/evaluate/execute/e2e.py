@@ -250,6 +250,9 @@ def execute_test_cases(
                     else (conversational_test_case_count + 1)
                 ),
             )
+            test_run_manager.start_streamed_test_case(
+                api_test_case, metrics_for_case
+            )
             emitted = [False] * len(metrics_for_case)
             index_of = {id(m): i for i, m in enumerate(metrics_for_case)}
             current_index = -1
@@ -319,6 +322,9 @@ def execute_test_cases(
 
                             # here, we will check for an additional property on the flattened test cases to see if updating is necessary
                             api_test_case.update_metric_data(metric_data)
+                            test_run_manager.stream_metric(
+                                api_test_case, metric, metric_data
+                            )
                             emitted[current_index] = True
                             if metric.error is None:
                                 cache_metric_data = deepcopy(metric_data)
@@ -388,6 +394,9 @@ def execute_test_cases(
 
                             metric_data = create_metric_data(metric)
                             api_test_case.update_metric_data(metric_data)
+                            test_run_manager.stream_metric(
+                                api_test_case, metric, metric_data
+                            )
                             emitted[current_index] = True
                             update_pbar(progress, pbar_test_case_id)
 
@@ -765,6 +774,7 @@ async def _a_execute_llm_test_cases(
     api_test_case = create_api_test_case(
         test_case=test_case, index=count if not _is_assert_test else None
     )
+    test_run_manager.start_streamed_test_case(api_test_case, metrics)
     try:
         new_cached_test_case: CachedTestCase = CachedTestCase()
         test_start_time = time.perf_counter()
@@ -780,6 +790,8 @@ async def _a_execute_llm_test_cases(
         )
         if batched:
             update_pbar(progress, pbar_test_case_id, advance=len(batched))
+        for metric in batched:
+            test_run_manager.stream_metric(api_test_case, metric)
         batched_ids = {id(metric) for metric in batched}
         await measure_metrics_with_indicator(
             metrics=[m for m in metrics if id(m) not in batched_ids],
@@ -790,6 +802,9 @@ async def _a_execute_llm_test_cases(
             show_indicator=show_metrics_indicator,
             pbar_eval_id=pbar_test_case_id,
             progress=progress,
+            on_metric_measured=lambda metric: test_run_manager.stream_metric(
+                api_test_case, metric
+            ),
         )
         if classifiers:
             await classify_with_indicator(
@@ -913,6 +928,7 @@ async def _a_execute_conversational_test_cases(
     api_test_case: ConversationalApiTestCase = create_api_test_case(
         test_case=test_case, index=count if not _is_assert_test else None
     )
+    test_run_manager.start_streamed_test_case(api_test_case, metrics)
 
     test_start_time = time.perf_counter()
 
@@ -927,6 +943,8 @@ async def _a_execute_conversational_test_cases(
         )
         if batched:
             update_pbar(progress, pbar_test_case_id, advance=len(batched))
+        for metric in batched:
+            test_run_manager.stream_metric(api_test_case, metric)
         batched_ids = {id(metric) for metric in batched}
         await measure_metrics_with_indicator(
             metrics=[m for m in metrics if id(m) not in batched_ids],
@@ -937,6 +955,9 @@ async def _a_execute_conversational_test_cases(
             show_indicator=show_metrics_indicator,
             pbar_eval_id=pbar_test_case_id,
             progress=progress,
+            on_metric_measured=lambda metric: test_run_manager.stream_metric(
+                api_test_case, metric
+            ),
         )
         if classifiers:
             await classify_with_indicator(
