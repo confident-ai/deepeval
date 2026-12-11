@@ -57,6 +57,7 @@ describe.each(METRICS)("%s strictMode", (_name, MetricClass) => {
   const build = (strictMode: boolean) =>
     new MetricClass({
       model: new ScriptedLLM(judge),
+      evalMode: "llm",
       strictMode,
       includeReason: false,
       windowSize: 1,
