@@ -29,37 +29,31 @@ The dataset pulled contains goldens, which can be used to create test cases duri
 
 ```python
 from deepeval.simulator import ConversationSimulator
-from typing import List, Dict
+from deepeval.test_case import Turn
+from typing import List
 from medical_chatbot import MedicalChatbot # Import your chatbot here
 import asyncio
 
 medical_chatbot = MedicalChatbot()
 
-async def model_callback(input: str, conversation_history: List[Dict[str, str]]) -> str:
+async def model_callback(input: str, turns: List[Turn]) -> Turn:
+    # `turns` ends with the simulated user's latest message (`input`)
+    chat_history = [{"role": turn.role, "content": turn.content} for turn in turns[:-1]]
     loop = asyncio.get_event_loop()
     res = await loop.run_in_executor(None, medical_chatbot.agent_executer.invoke, {
         "input": input,
-        "chat_history": conversation_history
+        "chat_history": chat_history
     })
-    return res["output"]
+    return Turn(role="assistant", content=res["output"])
 
-for golden in dataset.goldens:
-    simulator = ConversationSimulator(
-        user_intentions=golden.additional_metadata["user_intentions"],
-        user_profiles=golden.additional_metadata["user_profiles"]
-    )
+simulator = ConversationSimulator(model_callback=model_callback)
+# Each test case copies its golden's scenario and expected outcome
+convo_test_cases = simulator.simulate(conversational_goldens=dataset.goldens)
 
-    convo_test_cases = simulator.simulate(
-        model_callback=model_callback,
-        stopping_criteria="Stop when the user's medical concern is addressed with actionable advice.",
-    )
+for test_case in convo_test_cases:
+    test_case.chatbot_role = "a professional, empathetic medical assistant"
 
-    for test_case in convo_test_cases:
-        test_case.scenario = golden.scenario
-        test_case.expected_outcome = golden.expected_outcome
-        test_case.chatbot_role = "a professional, empathetic medical assistant"
-
-    print(f"\nGenerated {len(convo_test_cases)} conversational test cases.")
+print(f"\nGenerated {len(convo_test_cases)} conversational test cases.")
 ```
 
 We can use these test cases and evaluate our chatbot.
@@ -104,7 +98,8 @@ from deepeval.metrics import (
 )
 from deepeval.dataset import EvaluationDataset, ConversationalGolden
 from deepeval.simulator import ConversationSimulator
-from typing import List, Dict
+from deepeval.test_case import Turn
+from typing import List
 from deepeval import evaluate
 from medical_chatbot import MedicalChatbot # Import your chatbot here
 
@@ -117,31 +112,21 @@ models = ["gpt-4", "gpt-4o-mini", "gpt-3.5-turbo"]
 system_prompt = "..." # Use your new system prompt here
 
 def create_model_callback(chatbot_instance):
-    async def model_callback(input: str, conversation_history: List[Dict[str, str]]) -> str:
+    async def model_callback(input: str, turns: List[Turn]) -> Turn:
         ...
     return model_callback
 
 for model in models:
-    for golden in dataset.goldens:
-        simulator = ConversationSimulator(
-            user_intentions=golden.additional_metadata["user_intentions"],
-            user_profiles=golden.additional_metadata["user_profiles"]
-        )
+    chatbot = MedicalChatbot("gale_encyclopedia.txt", model)
+    chatbot.setup_agent(system_prompt)
 
-        chatbot = MedicalChatbot("gale_encyclopedia.txt", model)
-        chatbot.setup_agent(system_prompt)
+    simulator = ConversationSimulator(model_callback=create_model_callback(chatbot))
+    convo_test_cases = simulator.simulate(conversational_goldens=dataset.goldens)
 
-        convo_test_cases = simulator.simulate(
-            model_callback=create_model_callback(chatbot),
-            stopping_criteria="Stop when the user's medical concern is addressed with actionable advice.",
-        )
+    for test_case in convo_test_cases:
+        test_case.chatbot_role = "a professional, empathetic medical assistant"
 
-        for test_case in convo_test_cases:
-            test_case.scenario = golden.scenario
-            test_case.expected_outcome = golden.expected_outcome
-            test_case.chatbot_role = "a professional, empathetic medical assistant"
-
-        evaluate(convo_test_cases, metrics)
+    evaluate(convo_test_cases, metrics)
 ```
 
 After running these iterations I've observed that `gpt-4` is performing the best for all 3 metrics, here are the average results it got:
