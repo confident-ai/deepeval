@@ -104,6 +104,7 @@ class GEval(BaseMetric):
         self.score_range = get_score_range(self.rubric)
         self.score_range_span = self.score_range[1] - self.score_range[0]
         self.model, self.using_native_model = initialize_model(model)
+        self._user_provided_model = model is not None
         self.evaluation_model = self.model.get_model_name()
         self.evaluation_steps = (
             evaluation_steps
