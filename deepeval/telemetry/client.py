@@ -152,6 +152,12 @@ def installed_integrations() -> List[str]:
     return sorted(_installed_integrations)
 
 
+def reset_integrations_for_testing() -> None:
+    """Forget the integrations seen so far, so a test sees the first report
+    of one however many ran before it in the same process."""
+    _installed_integrations.clear()
+
+
 def base_properties() -> EventProperties:
     """Stamped on every event."""
     identity = get_identity()
