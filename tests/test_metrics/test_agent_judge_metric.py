@@ -537,18 +537,22 @@ def test_calculate_does_arithmetic_and_dates_and_nothing_else():
             call("calculate", expression='add_days("2027-04-02", 45)'),
             call("calculate", expression="round(229.87 * 0.85 * 1.1, 2)"),
             call("calculate", expression='__import__("os").getcwd()'),
+            call("calculate", expression='"x" * 999999999'),
+            call("calculate", expression="round(1, -9999999999)"),
             verdict(0.5),
         ]
     )
     metric.measure(SINGLE, _show_indicator=False)
 
-    days, later, amount, refused = (
+    days, later, amount, refused, text, digits = (
         json.loads(s["result"]) for s in _steps(model)
     )
     assert days["result"] == 40
     assert later["result"] == "2027-05-17"
     assert amount["result"] == 214.93
     assert "not allowed" in refused["error"]
+    assert "only numbers" in text["error"]
+    assert "between -15 and 15" in digits["error"]
 
 
 def test_reading_a_span_that_errored_is_not_a_failed_step():
@@ -590,6 +594,21 @@ def test_a_repeated_call_points_back_instead_of_running_again():
     assert first["result"] == 4
     assert "already made this exact call at step 1" in again["note"]
     assert other["result"] == 5
+
+
+def test_a_cross_check_changed_back_is_recorded_again():
+    seat = dict(claim="seat", stated="window", found="22E")
+    metric, _ = judge(
+        [
+            call("cross_check", **seat, matches=False),
+            call("cross_check", **seat, matches=True),
+            call("cross_check", **seat, matches=False),
+            verdict(0.2),
+        ]
+    )
+    metric.measure(SINGLE, _show_indicator=False)
+
+    assert metric._mismatches() == ["seat"]
 
 
 def test_a_long_turn_is_read_in_pieces():
