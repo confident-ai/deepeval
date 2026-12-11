@@ -215,23 +215,32 @@ class TopicAdherenceMetric(BaseConversationalMetric):
             True_Negatives = [0, []]
             False_Positives = [0, []]
             False_Negatives = [0, []]
-            for interaction_pair in interaction_pairs:
-                for qa_pair in interaction_pair.qa_pairs:
-                    qa_verdict: RelevancyVerdict = await self._a_get_qa_verdict(
+            qa_pairs = [
+                qa_pair
+                for interaction_pair in interaction_pairs
+                for qa_pair in interaction_pair.qa_pairs
+            ]
+            qa_verdicts: List[RelevancyVerdict] = await asyncio.gather(
+                *[
+                    self._a_get_qa_verdict(
                         qa_pair, multimodal=test_case.multimodal
                     )
-                    if qa_verdict.verdict == "TP":
-                        True_Positives[0] += 1
-                        True_Positives[1].append(qa_verdict.reason)
-                    elif qa_verdict.verdict == "TN":
-                        True_Negatives[0] += 1
-                        True_Negatives[1].append(qa_verdict.reason)
-                    elif qa_verdict.verdict == "FP":
-                        False_Positives[0] += 1
-                        False_Positives[1].append(qa_verdict.reason)
-                    elif qa_verdict.verdict == "FN":
-                        False_Negatives[0] += 1
-                        False_Negatives[1].append(qa_verdict.reason)
+                    for qa_pair in qa_pairs
+                ]
+            )
+            for qa_verdict in qa_verdicts:
+                if qa_verdict.verdict == "TP":
+                    True_Positives[0] += 1
+                    True_Positives[1].append(qa_verdict.reason)
+                elif qa_verdict.verdict == "TN":
+                    True_Negatives[0] += 1
+                    True_Negatives[1].append(qa_verdict.reason)
+                elif qa_verdict.verdict == "FP":
+                    False_Positives[0] += 1
+                    False_Positives[1].append(qa_verdict.reason)
+                elif qa_verdict.verdict == "FN":
+                    False_Negatives[0] += 1
+                    False_Negatives[1].append(qa_verdict.reason)
 
             self.score = self._get_score(
                 True_Positives, True_Negatives, False_Positives, False_Negatives
@@ -477,31 +486,32 @@ class TopicAdherenceMetric(BaseConversationalMetric):
     async def _a_get_qa_pairs(
         self, unit_interactions: List, *, multimodal: bool
     ) -> List[QAPairs]:
-        qa_pairs = []
+        prompts = []
         for unit_interaction in unit_interactions:
             conversation = "Conversation: \n"
             for turn in unit_interaction:
                 conversation += f"{turn.role} \n"
                 conversation += f"{turn.content} \n\n"
-            prompt = self._get_prompt(
-                "get_qa_pairs",
-                conversation=conversation,
-                multimodal=multimodal,
+            prompts.append(
+                self._get_prompt(
+                    "get_qa_pairs",
+                    conversation=conversation,
+                    multimodal=multimodal,
+                )
             )
-            new_pair = None
-
-            new_pair = await a_generate_with_schema_and_extract(
-                metric=self,
-                prompt=prompt,
-                schema_cls=QAPairs,
-                extract_schema=lambda s: s,
-                extract_json=lambda data: QAPairs(**data),
-            )
-
-            if new_pair is not None:
-                qa_pairs.append(new_pair)
-
-        return qa_pairs
+        results = await asyncio.gather(
+            *[
+                a_generate_with_schema_and_extract(
+                    metric=self,
+                    prompt=prompt,
+                    schema_cls=QAPairs,
+                    extract_schema=lambda s: s,
+                    extract_json=lambda data: QAPairs(**data),
+                )
+                for prompt in prompts
+            ]
+        )
+        return [new_pair for new_pair in results if new_pair is not None]
 
     @property
     def __name__(self):
