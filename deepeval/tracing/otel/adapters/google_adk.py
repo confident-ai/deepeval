@@ -148,7 +148,9 @@ def _genai_parts(parts: Any) -> List[Dict[str, Any]]:
         call = _part(part, "function_call", "functionCall")
         reply = _part(part, "function_response", "functionResponse")
         if isinstance(part.get("text"), str):
-            converted.append({"type": "text", "content": part["text"]})
+            # A thinking model's thoughts are its reasoning, not its answer.
+            kind = "reasoning" if part.get("thought") is True else "text"
+            converted.append({"type": kind, "content": part["text"]})
         elif isinstance(call, dict):
             converted.append(
                 {
