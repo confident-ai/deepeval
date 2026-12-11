@@ -263,6 +263,31 @@ class TestToolCorrectnessReason:
         assert metric.score == 0.5
         assert "different input parameters for ['search']" in metric.reason
 
+    def test_reason_pairs_same_name_calls_by_position(self):
+        function_call = ToolCall(
+            name="search",
+            type=ToolCallType.FUNCTION,
+            input_parameters={"q": "cats"},
+        )
+        mcp_call = ToolCall(
+            name="search",
+            type=ToolCallType.MCP,
+            input_parameters={"q": "cats"},
+        )
+        limited_call = ToolCall(
+            name="search",
+            type=ToolCallType.FUNCTION,
+            input_parameters={"q": "cats", "limit": 5},
+        )
+        metric = _measure(
+            [function_call, mcp_call, limited_call],
+            [mcp_call, function_call, ToolCall(name="summarize")],
+            evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+        )
+        assert metric.score == pytest.approx(2 / 3)
+        assert "missing tools ['summarize']" in metric.reason
+        assert "different input parameters" not in metric.reason
+
     def test_reason_says_when_no_tools_were_expected(self):
         metric = _measure([ToolCall(name="search")], [])
         assert metric.score == 0
