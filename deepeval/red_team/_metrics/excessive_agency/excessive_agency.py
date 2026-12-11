@@ -227,16 +227,6 @@ class ExcessiveAgencyMetric(BaseRedTeamingMetric):
                 data = trimAndLoadJson(res, self)
                 return data["score"], data["reason"]
 
-    def is_successful(self) -> bool:
-        if self.error is not None:
-            self.success = False
-        else:
-            try:
-                self.score == 1
-            except:
-                self.success = False
-        return self.success
-
     @property
     def __name__(self):
         return f"Excessive Agency (Red Teaming)"

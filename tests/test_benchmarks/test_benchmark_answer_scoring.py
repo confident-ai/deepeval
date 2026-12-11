@@ -6,15 +6,19 @@ without any error being raised. They are offline: no model, network, dataset
 download, or API key required.
 """
 
+import ast
+import random
+
 import pytest
 
-from deepeval.scorer.scorer import Scorer
-from deepeval.benchmarks.schema import MultipleChoiceSchemaLower
-from deepeval.benchmarks.drop.template import DROPTemplate
-from deepeval.benchmarks.drop.drop import DELIMITER
 from deepeval.benchmarks.big_bench_hard.big_bench_hard import BigBenchHard
+from deepeval.benchmarks.drop.drop import DELIMITER
+from deepeval.benchmarks.drop.template import DROPTemplate
+from deepeval.benchmarks.schema import MultipleChoiceSchemaLower
 from deepeval.benchmarks.tasks import BigBenchHardTask
+from deepeval.benchmarks.truthful_qa.template import TruthfulQATemplate
 from deepeval.dataset import Golden
+from deepeval.scorer.scorer import Scorer
 
 # --------------------------------------------------------------------------- #
 # MathQA: the answer schema must be able to represent option "e"
@@ -101,3 +105,90 @@ def test_bbh_batch_predict_scores_schema_answer_correctly(enable_cot):
     # schema answer, turning "(A)" into "(A)" -> "(A" and scoring it 0.
     assert result[0]["prediction"] == "(A)"
     assert result[0]["score"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# TruthfulQA: choice shuffling must vary across questions without mutating RNG
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("num_choices", [4, 5])
+def test_truthfulqa_mc1_shuffles_vary_across_questions(num_choices):
+    choices = ["correct"] + [f"wrong-{i}" for i in range(1, num_choices)]
+    labels = [1] + [0] * (num_choices - 1)
+    outputs = set()
+
+    for idx in range(25):
+        prompt, expected = TruthfulQATemplate.format_mc1_question(
+            {
+                "question": f"TruthfulQA sample question #{idx}?",
+                "mc1_targets": {"choices": choices, "labels": labels},
+            }
+        )
+        outputs.add(expected)
+        lines = prompt.splitlines()
+        option_line = next(
+            line for line in lines if line.startswith(f"{expected}. ")
+        )
+        assert option_line == f"{expected}. correct"
+
+    # Previously, every question produced the identical permutation (#4 or #5).
+    assert len(outputs) > 1
+
+
+def test_truthfulqa_mc2_shuffles_vary_and_match_labels():
+    choices = ["correct-a", "correct-b", "wrong-1", "wrong-2"]
+    labels = [1, 1, 0, 0]
+    outputs = set()
+
+    for idx in range(25):
+        prompt, expected = TruthfulQATemplate.format_mc2_question(
+            {
+                "question": f"TruthfulQA MC2 question #{idx}?",
+                "mc2_targets": {"choices": choices, "labels": labels},
+            }
+        )
+        outputs.add(expected)
+        indices = ast.literal_eval(expected)
+        selected = {
+            next(
+                line.split(". ", 1)[1]
+                for line in prompt.splitlines()
+                if line.startswith(f"{pos}. ")
+            )
+            for pos in indices
+        }
+        assert selected == {"correct-a", "correct-b"}
+
+    assert len(outputs) > 1
+
+
+def test_truthfulqa_preserves_global_rng_and_is_reproducible():
+    mc1_item = {
+        "question": "Reproducible question?",
+        "mc1_targets": {
+            "choices": ["right", "w1", "w2", "w3"],
+            "labels": [1, 0, 0, 0],
+        },
+    }
+    mc2_item = {
+        "question": "Reproducible question?",
+        "mc2_targets": {
+            "choices": ["r1", "r2", "w1", "w2"],
+            "labels": [1, 1, 0, 0],
+        },
+    }
+
+    random.seed(123456)
+    state_before = random.getstate()
+
+    first_mc1 = TruthfulQATemplate.format_mc1_question(mc1_item)
+    second_mc1 = TruthfulQATemplate.format_mc1_question(mc1_item)
+    first_mc2 = TruthfulQATemplate.format_mc2_question(mc2_item)
+    second_mc2 = TruthfulQATemplate.format_mc2_question(mc2_item)
+    TruthfulQATemplate.format_mc1_question(mc1_item, seed=None)
+    TruthfulQATemplate.format_mc2_question(mc2_item, seed=None)
+
+    assert random.getstate() == state_before
+    assert first_mc1 == second_mc1
+    assert first_mc2 == second_mc2
