@@ -19,7 +19,8 @@ class BufferedTranscribeMixin:
     realtime WebSocket API, but the models talk to the batch endpoint, so this
     buffers the incoming PCM and re-transcribes the accumulated audio whenever
     roughly `partial_every_seconds` of new audio has arrived, yielding the
-    transcript each time it changes.
+    transcript each time it changes. Normal stream exhaustion also flushes
+    any pending audio, even when no chunk was marked `final`.
 
     Re-transcribing from the top is wasteful, and deliberately so: it keeps a
     provider's streaming protocol out of the models, and the audio involved is a
@@ -44,6 +45,15 @@ class BufferedTranscribeMixin:
         bytes_since_partial = 0
         last_text = ""
 
+        async def transcribe_buffer():
+            audio = Audio.from_bytes(
+                audio_utils.pcm16_to_wav_bytes(bytes(pcm), sample_rate, 1),
+                "audio/wav",
+                sampleRate=sample_rate,
+                encoding="wav",
+            )
+            return await self.a_transcribe(audio, language=language, **kwargs)
+
         async for chunk in audio_stream:
             if chunk.sampleRate:
                 sample_rate = chunk.sampleRate
@@ -55,21 +65,18 @@ class BufferedTranscribeMixin:
             if bytes_since_partial < threshold and not chunk.final:
                 continue
 
-            audio = Audio.from_bytes(
-                audio_utils.pcm16_to_wav_bytes(bytes(pcm), sample_rate, 1),
-                "audio/wav",
-                sampleRate=sample_rate,
-                encoding="wav",
-            )
-            text, _ = await self.a_transcribe(
-                audio, language=language, **kwargs
-            )
+            text, _ = await transcribe_buffer()
             if text and text != last_text:
                 last_text = text
                 yield text
             bytes_since_partial = 0
             if chunk.final:
                 break
+
+        if bytes_since_partial:
+            text, _ = await transcribe_buffer()
+            if text and text != last_text:
+                yield text
 
     def supports_streaming(self) -> bool:
         return True
