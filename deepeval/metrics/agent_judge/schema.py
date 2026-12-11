@@ -13,5 +13,6 @@ class JudgeAction(BaseModel):
     thought: str
     tool: Optional[str] = None
     arguments: Optional[str] = None
+    band: Optional[str] = None
     score: Optional[float] = None
     reason: Optional[str] = None

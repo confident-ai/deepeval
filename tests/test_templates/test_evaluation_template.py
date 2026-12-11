@@ -35,7 +35,7 @@ BUNDLE_KEYS = sorted(k for k in BUNDLE if not k.startswith("_"))
 METRIC_KEYS = [k for k in BUNDLE_KEYS if k not in DAG_NODE_TEMPLATE_CLASSES]
 # Metrics whose prompts are bundled but which are not exported from
 # `deepeval.metrics` yet, so the public-API checks below skip them.
-UNEXPORTED_METRICS = {"AgentJudge"}
+UNEXPORTED_METRICS: set = set()
 PUBLIC_METRIC_KEYS = [k for k in METRIC_KEYS if k not in UNEXPORTED_METRICS]
 
 

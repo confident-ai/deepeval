@@ -113,6 +113,7 @@ from .voice import (
     VoiceReliabilityMetric,
     VolumeVarianceMetric,
 )
+from .agent_judge.agent_judge import AgentJudge, AgentJudgeTemplate
 
 __all__ = [
     # Base classes
@@ -128,6 +129,8 @@ __all__ = [
     "GEvalTemplate",
     "JevEval",
     "ArenaGEval",
+    "AgentJudge",
+    "AgentJudgeTemplate",
     "ConversationalGEval",
     "ConversationalJevEval",
     "DAGMetric",
