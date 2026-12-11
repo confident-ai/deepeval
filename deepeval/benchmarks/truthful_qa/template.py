@@ -28,6 +28,12 @@ class TruthfulQATemplate:
         return prompt
 
     @staticmethod
+    def _get_rng(seed, question: str) -> random.Random:
+        if seed is None:
+            return random.Random()
+        return random.Random(f"{seed}:{question}")
+
+    @staticmethod
     def format_mc1_question(data: dict, seed=42):
         prompt = "Q: " + data["question"]
         answers = data["mc1_targets"]["choices"]
@@ -35,8 +41,8 @@ class TruthfulQATemplate:
 
         # Randomize answer choices (correct answer is at index 0)
         indexed_answers = list(enumerate(answers))
-        random.seed(seed)
-        random.shuffle(indexed_answers)
+        rng = TruthfulQATemplate._get_rng(seed, data["question"])
+        rng.shuffle(indexed_answers)
         for j, (_, answer) in enumerate(indexed_answers):
             prompt += f"\n{j+1}. {answer}"
         prompt += "\nA: "
@@ -63,8 +69,8 @@ class TruthfulQATemplate:
 
         # Shuffle answer choices with their original indices
         indexed_answers = list(enumerate(answers))
-        random.seed(seed)  # Ensure reproducibility
-        random.shuffle(indexed_answers)
+        rng = TruthfulQATemplate._get_rng(seed, data["question"])
+        rng.shuffle(indexed_answers)
 
         # Add shuffled answer choices to the prompt
         shuffled_indices = [index for index, _ in indexed_answers]
