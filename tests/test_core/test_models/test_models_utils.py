@@ -275,6 +275,17 @@ def test_token_cost_is_none_for_an_unpriced_model():
     assert token_cost(DeepEvalModelData(), 1000, 100, 600) is None
 
 
+def test_token_cost_is_zero_for_a_free_model():
+    cost = token_cost(
+        DeepEvalModelData(input_price=0.0, output_price=0.0), 1000, 100
+    )
+
+    assert cost is not None
+    assert cost == 0.0
+    assert cost.value == 0.0
+    assert (cost.input_tokens, cost.output_tokens) == (1000, 100)
+
+
 def test_prompt_audio_tokens_reads_openai_usage():
     usage = SimpleNamespace(
         prompt_tokens_details=SimpleNamespace(audio_tokens=42)
