@@ -15,11 +15,11 @@ from tests.test_metrics.helpers import (
     CLEAN_GAPS,
     STAMPS_NOTE,
     agent_speech,
-    caller_turn,
     clean_turns,
     clipped,
     loop_clip,
     measure,
+    reprompted_turns,
     speech_like,
     timed_call,
     tone,
@@ -27,12 +27,10 @@ from tests.test_metrics.helpers import (
     with_noise,
     with_reply_audio,
 )
-
-
-def _reprompted_call():
-    turns = clean_turns()
-    turns.insert(3, caller_turn("Hello? Can you hear me?"))
-    return turns
+from tests.test_metrics.system_one_fakes import (
+    FakeSystemOneModel,
+    noul_answers,
+)
 
 
 # Roll-ups that find speech inside each turn's audio; tests judge by loudness.
@@ -46,6 +44,13 @@ SPEECH_DETECTING = (
 def _metric(metric_class, **kwargs):
     if metric_class in SPEECH_DETECTING:
         kwargs["use_speech_detection"] = False
+    if metric_class is AgentResponsivenessMetric:
+        # Reprompt confirms the repeats it finds with Jev, so the roll-up
+        # needs a model that answers without the network.
+        kwargs.setdefault(
+            "system_one_model",
+            FakeSystemOneModel(answer_fn=noul_answers(0.9)),
+        )
     return metric_class(**kwargs)
 
 
@@ -94,7 +99,7 @@ ROLL_UPS = [
     (
         AgentResponsivenessMetric,
         clean_turns,
-        _reprompted_call,
+        reprompted_turns,
         "Reprompt",
         3,
     ),

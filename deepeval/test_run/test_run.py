@@ -1,4 +1,5 @@
 from enum import Enum
+import builtins
 import os
 import json
 from pathlib import Path
@@ -1178,7 +1179,10 @@ class TestRunManager:
             self.last_saved_path = path
             print(f"Test run saved at {path}")
         except Exception as e:
-            print(
+            # `builtins.print` (not rich's) so the warning stays on one line:
+            # rich hard-wraps at the console width and can split the error
+            # text, which makes the warning hard to grep for.
+            builtins.print(
                 f"Warning: failed to save test run to {target_dir}: {e}",
                 file=sys.stderr,
             )
@@ -1203,7 +1207,10 @@ class TestRunManager:
         try:
             run_id = sqlite_store.write_test_run(self.test_run, db_path)
         except Exception as e:
-            print(
+            # `builtins.print` (not rich's) so the warning stays on one line:
+            # rich hard-wraps at the console width and can split the error
+            # text, which makes the warning hard to grep for.
+            builtins.print(
                 f"Warning: failed to save test run to {db_path}: {e}",
                 file=sys.stderr,
             )
