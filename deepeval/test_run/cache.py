@@ -15,6 +15,7 @@ from deepeval.test_run.api import MetricData, Classification
 from deepeval.utils import (
     delete_file_if_exists,
     is_read_only_env,
+    get_read_lock_flags,
     serialize,
 )
 from deepeval.metrics import BaseMetric
@@ -278,7 +279,7 @@ class TestRunCacheManager:
                 with portalocker.Lock(
                     self.temp_cache_file_name,
                     mode="r",
-                    flags=portalocker.LOCK_SH | portalocker.LOCK_NB,
+                    flags=get_read_lock_flags(),
                 ) as file:
                     content = file.read().strip()
                     try:
@@ -307,7 +308,7 @@ class TestRunCacheManager:
                 with portalocker.Lock(
                     self.cache_file_name,
                     mode="r",
-                    flags=portalocker.LOCK_SH | portalocker.LOCK_NB,
+                    flags=get_read_lock_flags(),
                 ) as file:
                     content = file.read().strip()
                     try:
