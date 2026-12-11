@@ -85,3 +85,49 @@ class TestCollectChangedFiles:
             )
         }
         assert changed == {"b.py", "c.py"}
+
+    @staticmethod
+    def _repo_with_nested_change(tmp_path: Path) -> Path:
+        def git(*args):
+            subprocess.run(
+                ["git", "-C", str(tmp_path), *args],
+                check=True,
+                capture_output=True,
+            )
+
+        git("init")
+        git("config", "user.email", "t@t.co")
+        git("config", "user.name", "t")
+        (tmp_path / "app").mkdir()
+        (tmp_path / "app" / "a.py").write_text("a = 1\n")
+        (tmp_path / "docs.py").write_text("d = 1\n")
+        git("add", "-A")
+        git("commit", "-m", "base")
+        (tmp_path / "app" / "a.py").write_text("a = eval(x)\n")
+        (tmp_path / "app" / "b.py").write_text("b = 1\n")
+        (tmp_path / "docs.py").write_text("d = 2\n")
+        git("add", "-A")
+        git("commit", "-m", "change")
+        return tmp_path
+
+    def test_diff_mode_scans_a_subdirectory(self, tmp_path):
+        repo = self._repo_with_nested_change(tmp_path)
+        changed = {
+            c.file_path
+            for c in collect_changed_files(
+                str(repo / "app"), base="HEAD~1", head="HEAD"
+            )
+        }
+        # Paths are relative to the scanned directory, and changes outside it
+        # are left out.
+        assert changed == {"a.py", "b.py"}
+
+    def test_diff_mode_scans_a_single_file(self, tmp_path):
+        repo = self._repo_with_nested_change(tmp_path)
+        changed = {
+            c.file_path
+            for c in collect_changed_files(
+                str(repo / "app" / "a.py"), base="HEAD~1", head="HEAD"
+            )
+        }
+        assert changed == {"a.py"}
