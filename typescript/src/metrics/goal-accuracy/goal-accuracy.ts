@@ -134,14 +134,13 @@ export class GoalAccuracyMetric extends BaseConversationalMetric {
         if (turn.role === "user") userMessages += turn.content + "\n";
       }
       const goalSteps: GoalSteps = { user_goal: userMessages, steps_taken: [] };
-      let assistantMessages = "Assistant messages: \n";
       for (const turn of interaction.slice(1)) {
         if (turn.role === "assistant") {
-          assistantMessages += `${turn.content} \n`;
+          let step = `${turn.content} \n`;
           if (turn.toolsCalled && turn.toolsCalled.length > 0) {
-            assistantMessages += `Tools called: \n${printToolsCalled(turn.toolsCalled)} \n`;
+            step += `Tools called: \n${printToolsCalled(turn.toolsCalled)} \n`;
           }
-          goalSteps.steps_taken.push(assistantMessages);
+          goalSteps.steps_taken.push(step);
         }
       }
       result.push(goalSteps);
@@ -171,7 +170,10 @@ export class GoalAccuracyMetric extends BaseConversationalMetric {
     }
     const prompt = this.getPrompt(method, {
       task: task.user_goal,
-      steps_taken: task.steps_taken.join("\n"),
+      steps_taken:
+        task.steps_taken.length > 0
+          ? `Assistant messages: \n${task.steps_taken.join("\n")}`
+          : "",
     });
     return generateWithSchema(this, prompt, schema) as Promise<T>;
   }
