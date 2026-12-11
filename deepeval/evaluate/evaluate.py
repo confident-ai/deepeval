@@ -104,6 +104,10 @@ def assert_test(
             [test_case] if test_case is not None else None, classifiers
         )
 
+    # Process MCP servers on the test case so MCP tool calls are classified correctly
+    if test_case is not None and test_case.mcp_servers:
+        process_mcp_servers([test_case], test_case.mcp_servers)
+
     async_config = AsyncConfig(throttle_value=0, max_concurrent=100)
     display_config = DisplayConfig(
         verbose_mode=should_verbose_print(), show_indicator=True
