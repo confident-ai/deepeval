@@ -21,19 +21,16 @@ class APIAnnotation(BaseModel):
 
     @model_validator(mode="before")
     def validate_input(cls, data):
-        if (
-            data.get("traceUuid")
-            and data.get("spanUuid")
-            and data.get("threadId")
-        ):
+        targets = [
+            key
+            for key in ("traceUuid", "spanUuid", "threadId")
+            if data.get(key)
+        ]
+        if len(targets) > 1:
             raise ValueError(
                 "Only one of 'traceUuid', 'spanUuid', or 'threadId' should be provided."
             )
-        if (
-            not data.get("traceUuid")
-            and not data.get("spanUuid")
-            and not data.get("threadId")
-        ):
+        if not targets:
             raise ValueError(
                 "One of 'traceUuid', 'spanUuid', or 'threadId' must be provided."
             )
