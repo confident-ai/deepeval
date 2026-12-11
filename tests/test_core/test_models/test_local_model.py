@@ -1,5 +1,7 @@
 import deepeval.models.llms.local_model as local_mod
 
+from unittest.mock import AsyncMock, Mock
+
 from pydantic import SecretStr
 
 from deepeval.config.settings import get_settings, reset_settings
@@ -169,3 +171,66 @@ def test_local_generate_returns_zero_cost(monkeypatch):
     output, cost = model.generate("test prompt")
     assert cost == 0.0
     assert output == "hello"
+
+
+########################
+# Temperature handling #
+########################
+
+
+def _local_model_with_fake_client(monkeypatch, create, **kwargs):
+    monkeypatch.setenv("LOCAL_MODEL_API_KEY", "test-key")
+    monkeypatch.setenv("LOCAL_MODEL_NAME", "test-model")
+    monkeypatch.setenv("LOCAL_MODEL_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.delenv("TEMPERATURE", raising=False)
+    reset_settings(reload_dotenv=False)
+
+    _stub_openai_clients(monkeypatch)
+
+    model = LocalModel(**kwargs)
+
+    fake_client = Mock()
+    fake_response = Mock()
+    fake_response.choices = [Mock(message=Mock(content="hello"))]
+    create.return_value = fake_response
+    fake_client.chat.completions.create = create
+    model.load_model = lambda **kw: fake_client
+    return model
+
+
+def test_local_generate_omits_temperature_when_unset(monkeypatch):
+    create = Mock()
+    model = _local_model_with_fake_client(monkeypatch, create)
+
+    assert model.temperature is None
+    model.generate("p")
+
+    assert "temperature" not in create.call_args.kwargs
+
+
+async def test_local_a_generate_omits_temperature_when_unset(monkeypatch):
+    create = AsyncMock()
+    model = _local_model_with_fake_client(monkeypatch, create)
+
+    assert model.temperature is None
+    await model.a_generate("p")
+
+    assert "temperature" not in create.call_args.kwargs
+
+
+def test_local_generate_sends_explicit_temperature(monkeypatch):
+    create = Mock()
+    model = _local_model_with_fake_client(monkeypatch, create, temperature=0.5)
+
+    model.generate("p")
+
+    assert create.call_args.kwargs["temperature"] == 0.5
+
+
+async def test_local_a_generate_sends_explicit_temperature(monkeypatch):
+    create = AsyncMock()
+    model = _local_model_with_fake_client(monkeypatch, create, temperature=0.5)
+
+    await model.a_generate("p")
+
+    assert create.call_args.kwargs["temperature"] == 0.5
