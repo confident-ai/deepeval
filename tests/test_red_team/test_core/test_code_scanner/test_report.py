@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from deepeval.red_team.code_scanner import (
     CodeFinding,
     filter_by_severity,
@@ -50,3 +52,12 @@ class TestReport:
         assert results[1]["level"] == "note"  # low -> note
         region = results[1]["locations"][0]["physicalLocation"]["region"]
         assert region["startLine"] == 9
+
+    def test_filter_by_severity_ignores_case(self):
+        fs = [_f("low"), _f("high"), _f("critical")]
+        assert len(filter_by_severity(fs, "HIGH")) == 2
+        assert len(filter_by_severity(fs, " Critical ")) == 1
+
+    def test_filter_by_severity_rejects_unknown_values(self):
+        with pytest.raises(ValueError, match="hgih"):
+            filter_by_severity([_f("low")], "hgih")

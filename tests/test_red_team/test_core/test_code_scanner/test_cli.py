@@ -72,6 +72,58 @@ class TestScanCli:
         assert r.exit_code == 0
         assert json.loads(r.stdout) == []
 
+    def test_min_severity_ignores_case(self, runner, scan_dir):
+        r = runner.invoke(
+            app,
+            [
+                "red-team",
+                "--scan",
+                scan_dir,
+                "--min-severity",
+                "CRITICAL",
+                "--format",
+                "json",
+            ],
+        )
+        # The only finding is "high", so it is filtered out.
+        assert r.exit_code == 0
+        assert json.loads(r.stdout) == []
+
+    def test_unknown_min_severity_is_rejected_before_scanning(
+        self, runner, scan_dir, monkeypatch
+    ):
+        calls = []
+        monkeypatch.setattr(
+            cs_module, "generate", lambda *a, **k: calls.append(a)
+        )
+        r = runner.invoke(
+            app,
+            ["red-team", "--scan", scan_dir, "--min-severity", "hgih"],
+        )
+        assert r.exit_code == 2
+        assert "hgih" in r.output
+        assert calls == []
+
+    def test_min_severity_from_config_ignores_case(
+        self, runner, scan_dir, tmp_path
+    ):
+        cfg = tmp_path / "scan.yaml"
+        cfg.write_text("min_severity: Critical\n")
+        r = runner.invoke(
+            app,
+            [
+                "red-team",
+                "--scan",
+                scan_dir,
+                "--scan-config",
+                str(cfg),
+                "--format",
+                "json",
+            ],
+        )
+        assert r.exit_code == 0
+        assert json.loads(r.stdout) == []
+
     def test_no_fail_flag(self, runner, scan_dir):
         r = runner.invoke(
             app, ["red-team", "--scan", scan_dir, "--no-fail-on-findings"]

@@ -34,6 +34,7 @@ def scan(
         to_markdown,
         to_sarif,
     )
+    from deepeval.red_team.code_scanner.report import normalize_severity
 
     formatters = {
         "markdown": to_markdown,
@@ -47,6 +48,15 @@ def scan(
 
     scan_root = path if os.path.isdir(path) else os.path.dirname(path) or "."
     cfg = load_config(path=config_file, directory=scan_root)
+    # Checked before scanning: an unknown value used to filter nothing out.
+    try:
+        min_severity = normalize_severity(
+            min_severity or cfg.min_severity or "low"
+        )
+    except ValueError as e:
+        raise typer.BadParameter(
+            f"--min-severity (or min_severity in the scan config) {e}"
+        )
 
     resolved_provider = resolve_provider(provider or cfg.provider)
     model_name = model or cfg.model
