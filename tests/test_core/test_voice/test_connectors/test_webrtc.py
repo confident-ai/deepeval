@@ -62,11 +62,14 @@ def fake_av():
 class FakeTrack:
     kind = "audio"
 
-    def __init__(self, frames):
+    def __init__(self, frames, end_gate=None):
         self._frames = list(frames)
+        self._end_gate = end_gate
 
     async def recv(self):
         if not self._frames:
+            if self._end_gate is not None:
+                await self._end_gate.wait()
             raise RuntimeError("track ended")
         await asyncio.sleep(0)
         return self._frames.pop(0)
@@ -94,6 +97,7 @@ class FakeChannel:
 class FakePeerConnection:
     instances = []
     agent_frames = []
+    agent_track_end_gate = None
     connects = True
 
     def __init__(self, configuration=None):
@@ -134,7 +138,12 @@ class FakePeerConnection:
     def _establish(self):
         self.connectionState = "connected"
         self.handlers["connectionstatechange"]()
-        self.handlers["track"](FakeTrack(type(self).agent_frames))
+        self.handlers["track"](
+            FakeTrack(
+                type(self).agent_frames,
+                end_gate=type(self).agent_track_end_gate,
+            )
+        )
         for channel in self.channels:
             channel.open()
 
@@ -183,6 +192,7 @@ def agent_frame(pcm: bytes) -> FakeAudioFrame:
 @pytest.fixture
 def fake_stack(monkeypatch):
     FakePeerConnection.instances = []
+    FakePeerConnection.agent_track_end_gate = None
     aiortc = types.SimpleNamespace(
         RTCPeerConnection=FakePeerConnection,
         RTCSessionDescription=lambda sdp, type: types.SimpleNamespace(
@@ -319,10 +329,12 @@ async def test_connect_posts_the_offer_and_waits_for_the_agent(fake_stack):
 
 async def test_agent_audio_and_text_arrive_as_events(fake_stack):
     FakePeerConnection.agent_frames = [agent_frame(b"\x02\x00" * 480)]
+    FakePeerConnection.agent_track_end_gate = asyncio.Event()
     connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
     await connector.connect()
     pc = FakePeerConnection.instances[-1]
     pc.channels[0].handlers["message"](json.dumps({"transcript": "Hello"}))
+    FakePeerConnection.agent_track_end_gate.set()
 
     events = []
     async for event in connector.iter_agent_events():
