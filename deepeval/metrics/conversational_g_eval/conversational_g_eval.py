@@ -90,11 +90,13 @@ class ConversationalGEval(BaseConversationalMetric):
             raise ValueError("evaluation_params cannot be an empty list.")
 
         self.name = name
-        if evaluation_params is not None:
-            if MultiTurnParams.CONTENT not in evaluation_params:
-                evaluation_params.append(MultiTurnParams.CONTENT)
-            if MultiTurnParams.ROLE not in evaluation_params:
-                evaluation_params.append(MultiTurnParams.ROLE)
+        if evaluation_params is None:
+            evaluation_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+
+        if MultiTurnParams.CONTENT not in evaluation_params:
+            evaluation_params.append(MultiTurnParams.CONTENT)
+        if MultiTurnParams.ROLE not in evaluation_params:
+            evaluation_params.append(MultiTurnParams.ROLE)
 
         self.evaluation_params = evaluation_params
 
@@ -421,14 +423,12 @@ class ConversationalGEval(BaseConversationalMetric):
 
         data = MetricPullResponse.model_validate(data)
 
-        self.criteria = data.criteria
-        self.evaluation_steps = data.evaluationSteps
-
-        self.evaluation_params = construct_geval_pull_evaluation_params(
+        # Check the whole response before changing the metric, so a failed
+        # pull leaves the existing configuration untouched.
+        evaluation_params = construct_geval_pull_evaluation_params(
             data.requiredParameters, multi_turn=True
         )
-
-        self.rubric = validate_and_sort_rubrics(
+        rubric = validate_and_sort_rubrics(
             [
                 Rubric(
                     score_range=r.scoreRange,
@@ -439,10 +439,14 @@ class ConversationalGEval(BaseConversationalMetric):
             if data.rubric
             else None
         )
-
         ensure_required_params(
-            self.evaluation_params, self.criteria, self.evaluation_steps
+            evaluation_params, data.criteria, data.evaluationSteps
         )
+
+        self.criteria = data.criteria
+        self.evaluation_steps = data.evaluationSteps
+        self.evaluation_params = evaluation_params
+        self.rubric = rubric
 
         metric_id = data.id
         self.metric_id = metric_id
