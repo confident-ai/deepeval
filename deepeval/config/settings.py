@@ -331,6 +331,10 @@ class Settings(BaseSettings):
         True,
         description="Open a browser automatically for Confident AI links/flows when available.",
     )
+    CONFIDENT_TEST_RUN_STREAMING: Optional[bool] = Field(
+        True,
+        description="Stream test runs to Confident AI while they run, so results appear live. Set 0 to upload only when the run finishes.",
+    )
 
     #
     # CLI
@@ -1215,6 +1219,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "CONFIDENT_OPEN_BROWSER",
+        "CONFIDENT_TEST_RUN_STREAMING",
         "CONFIDENT_DISABLE_SSL",
         "CONFIDENT_TRACE_FLUSH",
         "CONFIDENT_TRACE_INTERNAL",

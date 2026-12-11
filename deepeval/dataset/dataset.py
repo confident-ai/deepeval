@@ -1752,35 +1752,45 @@ class EvaluationDataset:
         goldens = self.goldens
         with capture_evaluation_run(Entrypoint.EVALS_ITERATOR):
             global_test_run_manager.reset()
+            owns_stream = global_test_run_manager.start_stream(
+                identifier=identifier
+            )
             start_time = time.perf_counter()
             test_results: List[TestResult] = []
 
-            if async_config.run_async:
-                loop = get_or_create_event_loop()
-                for golden in a_execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    identifier=identifier,
-                    loop=loop,
-                    trace_metrics=metrics,
-                    test_results=test_results,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    async_config=async_config,
-                ):
-                    yield golden
+            try:
+                if async_config.run_async:
+                    loop = get_or_create_event_loop()
+                    for golden in a_execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        identifier=identifier,
+                        loop=loop,
+                        trace_metrics=metrics,
+                        test_results=test_results,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        async_config=async_config,
+                    ):
+                        yield golden
 
-            else:
-                for golden in execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    trace_metrics=metrics,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    test_results=test_results,
-                    identifier=identifier,
-                ):
-                    yield golden
+                else:
+                    for golden in execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        trace_metrics=metrics,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        test_results=test_results,
+                        identifier=identifier,
+                    ):
+                        yield golden
+            except BaseException:
+                # Ctrl+C, an error, or the caller leaving the loop early
+                # stopped the run: end it on Confident AI with what it has.
+                if owns_stream:
+                    global_test_run_manager.cancel_interrupted_stream()
+                raise
 
             end_time = time.perf_counter()
             run_duration = end_time - start_time

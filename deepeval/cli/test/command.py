@@ -1,6 +1,8 @@
 import os
+import signal
 import sys
 import time
+from contextlib import contextmanager
 from typing import Optional
 
 import pytest
@@ -14,6 +16,7 @@ from deepeval.test_run import (
     invoke_test_run_end_hook,
 )
 from deepeval.test_run.cache import TEMP_CACHE_FILE_NAME
+from deepeval.test_run.stream import TEST_RUN_STREAM_ID_ENV_VAR
 from deepeval.test_run.test_run import TestRunResultDisplay
 from deepeval.utils import (
     delete_file_if_exists,
@@ -28,6 +31,25 @@ from deepeval.utils import (
 
 SETTINGS = get_settings()
 app = typer.Typer(name="test")
+
+
+def _raise_keyboard_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+@contextmanager
+def _sigterm_interrupts(enabled: bool):
+    """CI cancels a job with SIGTERM, which ends Python without running
+    cleanup. While a run is streamed, treat it like Ctrl+C so the run is
+    cancelled on Confident AI instead of left in progress."""
+    if not enabled:
+        yield
+        return
+    previous = signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def check_if_valid_file(test_file_or_directory: str):
@@ -178,10 +200,19 @@ def run(
     if ctx.args:
         pytest_args.extend(ctx.args)
 
+    # Started before pytest so xdist workers inherit the run's id.
+    global_test_run_manager.start_stream(
+        identifier=identifier, test_file=test_file_or_directory
+    )
+    streamed_test_run_id = global_test_run_manager.wait_for_stream()
+    if streamed_test_run_id:
+        os.environ[TEST_RUN_STREAM_ID_ENV_VAR] = streamed_test_run_id
+
     start_time = time.perf_counter()
     # Telemetry for the run is opened by the pytest plugin, in whichever
     # process actually executes the tests. Under `-n` that is not this one.
-    pytest_retcode = pytest.main(pytest_args)
+    with _sigterm_interrupts(enabled=streamed_test_run_id is not None):
+        pytest_retcode = pytest.main(pytest_args)
     end_time = time.perf_counter()
     run_duration = end_time - start_time
     global_test_run_manager.wrap_up_test_run(run_duration, True, display)
