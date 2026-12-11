@@ -91,10 +91,10 @@ from deepeval.test_case import ConversationalTestCase, Turn
 
 test_case = ConversationalTestCase(
     turns=[
-        Turn(role="user", content="Hello, how are you?"),
-        Turn(role="assistant", content="I'm doing well, thank you!"),
-        Turn(role="user", content="How can I help you today?"),
-        Turn(role="assistant", content="I'd like to buy a ticket to a Coldplay concert."),
+        Turn(role="assistant", content="Hello, how are you?"),
+        Turn(role="user", content="I'm doing well, thank you!"),
+        Turn(role="assistant", content="How can I help you today?"),
+        Turn(role="user", content="I'd like to buy a ticket to a Coldplay concert."),
     ]
 )
 ```
@@ -108,11 +108,11 @@ import { ConversationalTestCase, Turn } from "deepeval/test-case";
 
 const testCase = new ConversationalTestCase({
   turns: [
-    new Turn({ role: "user", content: "Hello, how are you?" }),
-    new Turn({ role: "assistant", content: "I'm doing well, thank you!" }),
-    new Turn({ role: "user", content: "How can I help you today?" }),
+    new Turn({ role: "assistant", content: "Hello, how are you?" }),
+    new Turn({ role: "user", content: "I'm doing well, thank you!" }),
+    new Turn({ role: "assistant", content: "How can I help you today?" }),
     new Turn({
-      role: "assistant",
+      role: "user",
       content: "I'd like to buy a ticket to a Coldplay concert.",
     }),
   ],
@@ -440,10 +440,10 @@ ConversationalTestCase(
     scenario="Andy Byron wants to purchase a VIP ticket to a Coldplay concert.",
     expected_outcome="Successful purchase of a ticket.",
     turns=[
-        Turn(role="user", content="Hello, how are you?"),
-        Turn(role="assistant", content="I'm doing well, thank you!"),
-        Turn(role="user", content="How can I help you today?"),
-        Turn(role="assistant", content="I'd like to buy a ticket to a Coldplay concert."),
+        Turn(role="assistant", content="Hello, how are you?"),
+        Turn(role="user", content="I'm doing well, thank you!"),
+        Turn(role="assistant", content="How can I help you today?"),
+        Turn(role="user", content="I'd like to buy a ticket to a Coldplay concert."),
     ]
 )
 ```
@@ -457,11 +457,11 @@ new ConversationalTestCase({
   scenario: "Andy Byron wants to purchase a VIP ticket to a Coldplay concert.",
   expectedOutcome: "Successful purchase of a ticket.",
   turns: [
-    new Turn({ role: "user", content: "Hello, how are you?" }),
-    new Turn({ role: "assistant", content: "I'm doing well, thank you!" }),
-    new Turn({ role: "user", content: "How can I help you today?" }),
+    new Turn({ role: "assistant", content: "Hello, how are you?" }),
+    new Turn({ role: "user", content: "I'm doing well, thank you!" }),
+    new Turn({ role: "assistant", content: "How can I help you today?" }),
     new Turn({
-      role: "assistant",
+      role: "user",
       content: "I'd like to buy a ticket to a Coldplay concert.",
     }),
   ],
