@@ -261,13 +261,15 @@ def evaluate(
         if metrics and not has_expectations:
             check_at_least_one_metric_has_threshold(metrics)
 
+        # Conversations a simulator streamed in a moment ago keep their run.
+        continues_stream = global_test_run_manager.continues_stream(test_cases)
         if not _skip_reset and not get_is_running_deepeval():
-            global_test_run_manager.reset()
+            global_test_run_manager.reset(keep_stream=continues_stream)
         set_test_run_official(official)
         # Under `deepeval test run` the CLI owns the run's stream.
-        owns_stream = (
-            not get_is_running_deepeval()
-            and global_test_run_manager.start_stream(
+        owns_stream = not get_is_running_deepeval() and (
+            continues_stream
+            or global_test_run_manager.start_stream(
                 identifier=identifier,
                 conversational=all(
                     isinstance(test_case, ConversationalTestCase)

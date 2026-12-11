@@ -549,3 +549,135 @@ def test_each_metric_is_reported_as_soon_as_it_is_measured():
     )
 
     assert sorted(reported) == sorted(id(metric) for metric in metrics)
+
+
+def simulation_manager(monkeypatch) -> TestRunManager:
+    import deepeval.simulator.conversation_simulator as sim_mod
+
+    monkeypatch.setattr(tr_mod, "is_confident", lambda: True)
+    manager = TestRunManager()
+    monkeypatch.setattr(sim_mod, "global_test_run_manager", manager)
+    return manager
+
+
+def test_a_simulated_conversation_streams_its_row_then_every_turn(
+    monkeypatch, fake_api
+):
+    from deepeval.dataset import ConversationalGolden
+    from deepeval.simulator.conversation_simulator import (
+        _stream_simulation_hooks,
+    )
+    from deepeval.test_case import Turn
+
+    manager = simulation_manager(monkeypatch)
+    assert manager.start_simulation_stream() is True
+    assert manager.wait_for_stream() == RUN_ID
+    seen_turns: List[int] = []
+    on_turn, _ = _stream_simulation_hooks(
+        [ConversationalGolden(scenario="Wants a refund", name="refund")],
+        lambda turns, index: seen_turns.append(len(turns)),
+        None,
+    )
+    first = [Turn(role="user", content="I want a refund")]
+    on_turn(first, 0)
+    on_turn([*first, Turn(role="assistant", content="Sure.")], 0)
+    assert manager.stream.flush()
+
+    started, first_turns, second_turns = fake_api.streamed_events()
+    assert started["type"] == "CONVERSATIONAL_TEST_CASE_STARTED"
+    assert started["simulating"] is True
+    assert started["metrics"] == []
+    assert started["conversationalTestCase"]["scenario"] == "Wants a refund"
+    assert [first_turns["type"], second_turns["type"]] == [
+        "CONVERSATIONAL_TEST_CASE_TURNS",
+        "CONVERSATIONAL_TEST_CASE_TURNS",
+    ]
+    assert [len(first_turns["turns"]), len(second_turns["turns"])] == [1, 2]
+    assert seen_turns == [1, 2]
+    manager.cancel_stream()
+
+
+def test_a_finished_simulation_carries_its_stream_id_into_evaluation(
+    monkeypatch,
+):
+    from deepeval.dataset import ConversationalGolden
+    from deepeval.simulator.conversation_simulator import (
+        _stream_simulation_hooks,
+    )
+    from deepeval.test_case import ConversationalTestCase, Turn
+
+    simulation_manager(monkeypatch)
+    finished: List[int] = []
+    _, on_complete = _stream_simulation_hooks(
+        [ConversationalGolden(scenario="Wants a refund")],
+        None,
+        lambda test_case, index: finished.append(index),
+    )
+    test_case = ConversationalTestCase(
+        turns=[Turn(role="user", content="I want a refund")]
+    )
+
+    on_complete(test_case, 0)
+
+    assert finished == [0]
+    assert test_case._stream_uuid is not None
+    assert (
+        create_api_test_case(test_case, index=0).stream_uuid
+        == test_case._stream_uuid
+    )
+
+
+def test_evaluating_simulated_conversations_continues_their_run(
+    monkeypatch, fake_api
+):
+    from deepeval.test_case import ConversationalTestCase, Turn
+
+    manager = simulation_manager(monkeypatch)
+    manager.start_simulation_stream()
+    manager.wait_for_stream()
+    stream, started_at = manager.stream, manager.started_at
+    stream.simulated.add("simulated-case")
+    simulated = ConversationalTestCase(
+        turns=[Turn(role="user", content="I want a refund")]
+    )
+    simulated._stream_uuid = "simulated-case"
+
+    assert manager.continues_stream([simulated]) is True
+    manager.reset(keep_stream=True)
+
+    assert manager.stream is stream
+    assert manager.started_at == started_at
+    assert stream.cancel_on_exit is False
+    manager.cancel_stream()
+
+
+def test_unrelated_test_cases_do_not_continue_a_simulated_run(
+    monkeypatch, fake_api
+):
+    manager = simulation_manager(monkeypatch)
+    manager.start_simulation_stream()
+    manager.wait_for_stream()
+    manager.stream.simulated.add("simulated-case")
+
+    assert manager.continues_stream([LLMTestCase(input="q")]) is False
+    manager.cancel_stream()
+
+
+def test_a_simulated_run_that_is_never_evaluated_is_cancelled_at_exit(
+    monkeypatch, fake_api
+):
+    manager = simulation_manager(monkeypatch)
+    manager.start_simulation_stream()
+    manager.wait_for_stream()
+
+    manager.stream._at_exit()
+
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == [{}]
+
+
+def test_other_runs_are_only_closed_at_exit_not_cancelled(fake_api):
+    stream = started_stream()
+
+    stream._at_exit()
+
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == []

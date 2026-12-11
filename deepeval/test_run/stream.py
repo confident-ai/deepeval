@@ -18,7 +18,7 @@ import threading
 import time
 import uuid
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
 import requests
 
@@ -54,6 +54,7 @@ ApiTestCase = Union[LLMApiTestCase, ConversationalApiTestCase]
 class TestRunStreamEventType(str, Enum):
     TEST_CASE_STARTED = "TEST_CASE_STARTED"
     CONVERSATIONAL_TEST_CASE_STARTED = "CONVERSATIONAL_TEST_CASE_STARTED"
+    CONVERSATIONAL_TEST_CASE_TURNS = "CONVERSATIONAL_TEST_CASE_TURNS"
     METRIC_COMPLETED = "METRIC_COMPLETED"
     TEST_CASE_COMPLETED = "TEST_CASE_COMPLETED"
     CONVERSATIONAL_TEST_CASE_COMPLETED = "CONVERSATIONAL_TEST_CASE_COMPLETED"
@@ -155,6 +156,11 @@ class TestRunStream:
         self._lock = threading.Lock()
         self._thread: Optional[threading.Thread] = None
         self._on_started: Optional[Callable[[str], None]] = None
+        # Test cases a simulator streamed into this run before evaluation.
+        self.simulated: Set[str] = set()
+        # A run a simulator started is cancelled at exit unless an
+        # evaluation took it over, so it doesn't stay in progress.
+        self.cancel_on_exit = False
 
     @classmethod
     def start(
@@ -286,6 +292,67 @@ class TestRunStream:
             }
         )
 
+    def conversation_simulating(
+        self, test_case_uuid: str, golden: Any, index: int
+    ) -> None:
+        """A simulator started a conversation: show its row, marked as
+        generating, before any metric exists for it."""
+        if self._ready.is_set() and not self.active:
+            return
+        with self._lock:
+            self.simulated.add(test_case_uuid)
+
+        from deepeval.test_case.api import create_api_turn
+
+        conversation = {
+            "name": golden.name or f"conversational_test_case_{index}",
+            "scenario": golden.scenario,
+            "expectedOutcome": golden.expected_outcome,
+            "userDescription": golden.user_description,
+            "context": golden.context,
+            "expectedTools": golden.expected_tools,
+            "metadata": golden.additional_metadata,
+            "turns": [
+                create_api_turn(turn, i).model_dump(
+                    by_alias=True, exclude_none=True
+                )
+                for i, turn in enumerate(golden.turns or [])
+            ],
+        }
+        self._queue.put(
+            {
+                "type": TestRunStreamEventType.CONVERSATIONAL_TEST_CASE_STARTED.value,
+                "testCaseUuid": test_case_uuid,
+                "conversationalTestCase": _to_json(
+                    {k: v for k, v in conversation.items() if v is not None}
+                ),
+                "metrics": [],
+                "simulating": True,
+            }
+        )
+
+    def conversation_turns(self, test_case_uuid: str, turns: List[Any]) -> None:
+        """The conversation so far, sent after every simulated turn."""
+        if self._ready.is_set() and not self.active:
+            return
+
+        from deepeval.test_case.api import create_api_turn
+
+        self._queue.put(
+            {
+                "type": TestRunStreamEventType.CONVERSATIONAL_TEST_CASE_TURNS.value,
+                "testCaseUuid": test_case_uuid,
+                "turns": _to_json(
+                    [
+                        create_api_turn(turn, i).model_dump(
+                            by_alias=True, exclude_none=True
+                        )
+                        for i, turn in enumerate(turns)
+                    ]
+                ),
+            }
+        )
+
     def test_case_completed(self, api_test_case: ApiTestCase) -> None:
         if self._ready.is_set() and not self.active:
             return
@@ -319,6 +386,7 @@ class TestRunStream:
         Saving a cancelled run's test cases can outlast the timeout. A read
         timeout means the request arrived, and Confident AI finishes it
         whether or not this process waits, so it counts as cancelled."""
+        self.cancel_on_exit = False
         self.close(CANCEL_FLUSH_TIMEOUT_SECONDS)
         if self.test_run_id is None:
             return None
@@ -351,6 +419,7 @@ class TestRunStream:
         without its test cases. Test cases Confident AI is missing are sent
         again before completing. Returns the run's link and id, or None when
         the run must be uploaded the old way."""
+        self.cancel_on_exit = False
         self.close()
         if not self.active:
             return None
@@ -394,7 +463,13 @@ class TestRunStream:
             name="deepeval-test-run-stream",
         )
         self._thread.start()
-        atexit.register(self.close, CANCEL_FLUSH_TIMEOUT_SECONDS)
+        atexit.register(self._at_exit)
+
+    def _at_exit(self) -> None:
+        if self.cancel_on_exit:
+            self.cancel()
+        else:
+            self.close(CANCEL_FLUSH_TIMEOUT_SECONDS)
 
     def _run(self, start_body: Optional[Dict[str, Any]]) -> None:
         if start_body is not None:

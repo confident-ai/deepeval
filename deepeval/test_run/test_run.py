@@ -552,7 +552,10 @@ class TestRunManager:
         # Confident AI without an identifier.
         self.started_at: Optional[datetime] = None
 
-    def reset(self):
+    def reset(self, keep_stream: bool = False):
+        """Start over for a new run. ``keep_stream`` keeps the open stream for
+        an evaluation of the conversations simulated into it (see
+        ``continues_stream``); that evaluation now owns ending the run."""
         self.test_run = None
         self.temp_file_path = TEMP_FILE_PATH
         self.save_to_disk = False
@@ -562,6 +565,9 @@ class TestRunManager:
         self.last_saved_path = None
         self.last_saved_run_id = None
         self.interrupted = False
+        if keep_stream and self.stream is not None:
+            self.stream.cancel_on_exit = False
+            return
         self.started_at = None
         # A stream still open here belongs to a run that never wrapped up.
         if self.stream is not None:
@@ -604,6 +610,44 @@ class TestRunManager:
         if self.started_at is None:
             self.started_at = datetime.now()
         return default_test_run_identifier(self.started_at)
+
+    def start_simulation_stream(self) -> bool:
+        """Stream a conversation simulation into a run, so its turns show up
+        live. Joins the run already open (e.g. under ``deepeval test run``),
+        or starts one. Returns whether this call started it; a run started
+        here is cancelled at exit unless an evaluation takes it over."""
+        if not self.start_stream(conversational=True):
+            return False
+        self.stream.cancel_on_exit = True
+        return True
+
+    def stream_simulated_conversation(
+        self, test_case_uuid: str, golden: Any, index: int
+    ):
+        if self.stream is None:
+            return
+        try:
+            self.stream.conversation_simulating(test_case_uuid, golden, index)
+        except Exception as e:
+            logger.debug("Could not stream a simulated conversation: %s", e)
+
+    def stream_simulated_turns(self, test_case_uuid: str, turns: List[Any]):
+        if self.stream is None:
+            return
+        try:
+            self.stream.conversation_turns(test_case_uuid, turns)
+        except Exception as e:
+            logger.debug("Could not stream simulated turns: %s", e)
+
+    def continues_stream(self, test_cases: List[Any]) -> bool:
+        """Whether these test cases were simulated into the open stream, so
+        evaluating them continues that run instead of starting another."""
+        if self.stream is None:
+            return False
+        return any(
+            getattr(test_case, "_stream_uuid", None) in self.stream.simulated
+            for test_case in test_cases
+        )
 
     def wait_for_stream(self) -> Optional[str]:
         """The streamed run's id once Confident AI has created it, or None
