@@ -80,6 +80,11 @@ def test_is_successful_returns_false_for_metric_error(metric_class):
     assert metric.is_successful() is False
 
 
+class TypeErrorComparisonScore:
+    def __eq__(self, other):
+        raise TypeError("incompatible score comparison")
+
+
 class UnexpectedComparisonError:
     def __ge__(self, other):
         raise ValueError("unexpected comparison failure")
@@ -144,6 +149,11 @@ def test_red_teaming_is_successful_error_and_unexpected_error(metric_class):
     assert metric.success is False
 
     metric.error = None
+    metric.score = TypeErrorComparisonScore()
+    metric.success = True
+    assert metric.is_successful() is False
+    assert metric.success is False
+
     metric.score = UnexpectedComparisonError()
     with pytest.raises(ValueError, match="unexpected comparison failure"):
         metric.is_successful()

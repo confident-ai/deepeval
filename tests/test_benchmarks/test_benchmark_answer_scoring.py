@@ -179,16 +179,20 @@ def test_truthfulqa_preserves_global_rng_and_is_reproducible():
         },
     }
 
-    random.seed(123456)
-    state_before = random.getstate()
+    original_state = random.getstate()
+    try:
+        random.seed(123456)
+        state_before = random.getstate()
 
-    first_mc1 = TruthfulQATemplate.format_mc1_question(mc1_item)
-    second_mc1 = TruthfulQATemplate.format_mc1_question(mc1_item)
-    first_mc2 = TruthfulQATemplate.format_mc2_question(mc2_item)
-    second_mc2 = TruthfulQATemplate.format_mc2_question(mc2_item)
-    TruthfulQATemplate.format_mc1_question(mc1_item, seed=None)
-    TruthfulQATemplate.format_mc2_question(mc2_item, seed=None)
+        first_mc1 = TruthfulQATemplate.format_mc1_question(mc1_item)
+        second_mc1 = TruthfulQATemplate.format_mc1_question(mc1_item)
+        first_mc2 = TruthfulQATemplate.format_mc2_question(mc2_item)
+        second_mc2 = TruthfulQATemplate.format_mc2_question(mc2_item)
+        TruthfulQATemplate.format_mc1_question(mc1_item, seed=None)
+        TruthfulQATemplate.format_mc2_question(mc2_item, seed=None)
 
-    assert random.getstate() == state_before
-    assert first_mc1 == second_mc1
-    assert first_mc2 == second_mc2
+        assert random.getstate() == state_before
+        assert first_mc1 == second_mc1
+        assert first_mc2 == second_mc2
+    finally:
+        random.setstate(original_state)
