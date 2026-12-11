@@ -116,7 +116,7 @@ class ArenaGEval(BaseArenaMetric):
                 )
                 if _progress:
                     update_pbar(_progress, _pbar_id)
-                self.success = True
+                self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
                     steps=[
@@ -171,7 +171,7 @@ class ArenaGEval(BaseArenaMetric):
             )
             if _progress:
                 update_pbar(_progress, _pbar_id)
-            self.success = True
+            self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,
                 steps=[
