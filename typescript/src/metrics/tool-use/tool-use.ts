@@ -122,10 +122,11 @@ export class ToolUseMetric extends BaseConversationalMetric {
         argumentCorrectnessScores,
       );
       this.success = this.isSuccessful();
-      this.reason = [
-        await this.generateFinalReason(toolSelectionScores),
-        await this.generateFinalReason(argumentCorrectnessScores),
-      ].join("\n");
+      const reasons = [await this.generateFinalReason(toolSelectionScores)];
+      if (argumentCorrectnessScores.length > 0) {
+        reasons.push(await this.generateFinalReason(argumentCorrectnessScores));
+      }
+      this.reason = reasons.join("\n");
 
       this.verboseLogs = constructVerboseLogs(this, [
         `Tool Selection Scores: ${toolSelectionScores.map((s) => s.score).join(", ")}`,
@@ -260,7 +261,12 @@ export class ToolUseMetric extends BaseConversationalMetric {
   ): number {
     const mean = (xs: { score: number }[]) =>
       xs.reduce((s, x) => s + x.score, 0) / Math.max(xs.length, 1);
-    const score = Math.min(mean(toolScores), mean(argScores));
+    // Arguments are only scored on interactions that called a tool, so with
+    // no tool calls there is nothing to take the minimum with.
+    const score =
+      argScores.length > 0
+        ? Math.min(mean(toolScores), mean(argScores))
+        : mean(toolScores);
     return this.applyStrictMode(score);
   }
 
