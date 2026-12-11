@@ -29,12 +29,13 @@ STRICT = [
 ]
 
 
-def _geval(rubric=None):
+def _geval(rubric=None, threshold=0.5):
     return GEval(
         name="Refund handling",
         criteria="Does the reply handle the refund request well?",
         evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
         rubric=rubric,
+        threshold=threshold,
         model=_StaticJudge(),
     )
 
@@ -52,6 +53,16 @@ def test_changed_geval_rubric_does_not_reuse_cached_score():
 
     assert not Cache.same_metric_configs(_geval(STRICT), cached)
     assert not Cache.same_metric_configs(_geval(), cached)
+
+
+def test_changed_threshold_does_not_reuse_cached_score():
+    # The cached result carries a pass/fail decided at the old threshold, so
+    # reusing it after the threshold moves would report a stale verdict.
+    cached = _as_read_from_cache_file(
+        Cache.create_metric_configuration(_geval(threshold=0.5))
+    )
+
+    assert not Cache.same_metric_configs(_geval(threshold=0.8), cached)
 
 
 def test_same_geval_rubric_reuses_cached_score():
