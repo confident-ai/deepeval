@@ -27,6 +27,7 @@ function metric(model: ScriptedLLM, strictMode = false) {
   return new ToolUseMetric({
     availableTools: [WEATHER],
     model,
+    evalMode: "llm",
     strictMode,
     showIndicator: false,
   });
