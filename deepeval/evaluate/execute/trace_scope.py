@@ -264,6 +264,7 @@ def _assert_test_from_current_trace(
             api_test_case.update_status(
                 metric_data.success, flaky=metric_data.flaky
             )
+            api_test_case.update_evaluation_cost(metric_data.evaluation_cost)
 
     if root_for_dfs is not None:
         dfs(root_for_dfs, is_promoted_root=is_promoted_root)

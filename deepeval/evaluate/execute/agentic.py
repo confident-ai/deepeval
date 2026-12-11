@@ -444,6 +444,7 @@ async def _a_execute_span_test_case(
         api_test_case.update_status(
             metric_data.success, flaky=metric_data.flaky
         )
+        api_test_case.update_evaluation_cost(metric_data.evaluation_cost)
 
 
 async def _a_execute_trace_test_case(
