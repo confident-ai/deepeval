@@ -11,15 +11,19 @@ from deepeval.metrics import (
     VoiceReliabilityMetric,
 )
 from deepeval.test_case import ConversationalTestCase
+from tests.test_metrics.system_one_fakes import (
+    FakeSystemOneModel,
+    answer_everything,
+)
 from tests.test_metrics.helpers import (
     CLEAN_GAPS,
     STAMPS_NOTE,
     agent_speech,
-    caller_turn,
     clean_turns,
     clipped,
     loop_clip,
     measure,
+    reprompted_turns,
     speech_like,
     timed_call,
     tone,
@@ -29,12 +33,6 @@ from tests.test_metrics.helpers import (
 )
 
 
-def _reprompted_call():
-    turns = clean_turns()
-    turns.insert(3, caller_turn("Hello? Can you hear me?"))
-    return turns
-
-
 # Roll-ups that find speech inside each turn's audio; tests judge by loudness.
 SPEECH_DETECTING = (
     AgentResponsivenessMetric,
@@ -42,10 +40,22 @@ SPEECH_DETECTING = (
     VoiceReliabilityMetric,
 )
 
+# Roll-ups with a part that confirms an event in System One. Reprompt
+# only counts a candidate once the model agrees it is a repeat and not a
+# new request, so these need a decision model to be answerable without a key.
+MODEL_CONFIRMED = (
+    AgentResponsivenessMetric,
+    VoiceReliabilityMetric,
+)
+
 
 def _metric(metric_class, **kwargs):
     if metric_class in SPEECH_DETECTING:
         kwargs["use_speech_detection"] = False
+    if metric_class in MODEL_CONFIRMED:
+        kwargs["system_one_model"] = FakeSystemOneModel(
+            answer_fn=answer_everything()
+        )
     return metric_class(**kwargs)
 
 
@@ -94,7 +104,7 @@ ROLL_UPS = [
     (
         AgentResponsivenessMetric,
         clean_turns,
-        _reprompted_call,
+        reprompted_turns,
         "Reprompt",
         3,
     ),
