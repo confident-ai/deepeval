@@ -502,11 +502,11 @@ class ConversationSimulator:
                 on_simulation_complete,
                 on_turn,
             )
-        except BaseException:
+        except BaseException as error:
             # Ctrl+C or an error stopped the simulation: end the run it
             # started on Confident AI instead of leaving it in progress.
             if owns_stream:
-                global_test_run_manager.cancel_interrupted_stream()
+                global_test_run_manager.end_interrupted_stream(error)
             raise
         return self.simulated_conversations
 

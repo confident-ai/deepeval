@@ -174,6 +174,7 @@ class Endpoints(Enum):
         "/v1/test-run/stream/:testRunId/complete"
     )
     TEST_RUN_STREAM_CANCEL_ENDPOINT = "/v1/test-run/stream/:testRunId/cancel"
+    TEST_RUN_STREAM_FAIL_ENDPOINT = "/v1/test-run/stream/:testRunId/fail"
     EXPERIMENT_ENDPOINT = "/v1/experiment"
     TRACES_ENDPOINT = "/v1/traces"
     ANNOTATIONS_ENDPOINT = "/v1/annotations"

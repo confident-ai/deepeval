@@ -677,30 +677,42 @@ class TestRunManager:
             self.stream.cancel()
             self.stream = None
 
-    def cancel_interrupted_stream(self):
-        """End a run this process owns that was stopped before it finished,
-        e.g. by Ctrl+C, and say where its results so far are."""
+    def end_interrupted_stream(self, error: BaseException):
+        """End a run this process owns that ``error`` stopped before it
+        finished, and say where its results so far are. An exception ends it
+        as errored. Ctrl+C, SIGTERM and leaving an ``evals_iterator`` loop
+        early raise base exceptions that are not ``Exception``, and cancel
+        it."""
         stream, self.stream = self.stream, None
         if stream is not None:
-            self._cancel_with_progress(stream)
-
-    def _cancel_with_progress(
-        self, stream: TestRunStream
-    ) -> Optional[Tuple[str, str]]:
-        # Cancelling sends what is still queued first, which can take a few
-        # seconds; saying so keeps a second Ctrl+C from cutting it short.
-        if stream.test_run_id is not None:
-            console.print(
-                "[yellow]Cancelling this test run on Confident AI...[/yellow] "
-                "(press Ctrl+C again to stop waiting)"
+            self._stop_with_progress(
+                stream, errored=isinstance(error, Exception)
             )
-        cancelled = stream.cancel()
-        if cancelled is None:
+
+    def _stop_with_progress(
+        self, stream: TestRunStream, errored: bool = False
+    ) -> Optional[Tuple[str, str]]:
+        # Stopping sends what is still queued first, which can take a few
+        # seconds; saying so keeps a Ctrl+C from cutting it short.
+        if stream.test_run_id is not None:
+            if errored:
+                console.print(
+                    "[yellow]Marking this test run as errored on Confident "
+                    "AI...[/yellow] (press Ctrl+C to stop waiting)"
+                )
+            else:
+                console.print(
+                    "[yellow]Cancelling this test run on Confident AI..."
+                    "[/yellow] (press Ctrl+C again to stop waiting)"
+                )
+        stopped = stream.fail() if errored else stream.cancel()
+        if stopped is None:
             return None
-        link, test_run_id = cancelled
+        link, test_run_id = stopped
         if link:
+            outcome = "marked as errored" if errored else "cancelled"
             console.print(
-                "[yellow]Test run cancelled.[/yellow] Results so far on "
+                f"[yellow]Test run {outcome}.[/yellow] Results so far on "
                 f"[link={link}]{link}[/link]"
             )
         return link, test_run_id
@@ -1389,7 +1401,7 @@ class TestRunManager:
             return None
 
         if self.interrupted:
-            cancelled = self._cancel_with_progress(stream)
+            cancelled = self._stop_with_progress(stream)
             if cancelled is None:
                 return None
             link, test_run_id = cancelled

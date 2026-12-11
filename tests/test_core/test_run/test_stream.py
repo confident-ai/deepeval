@@ -256,6 +256,19 @@ def test_cancelling_sends_what_is_queued_then_cancels_the_run(fake_api):
     assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == [{}]
 
 
+def test_failing_sends_what_is_queued_then_ends_the_run_as_errored(fake_api):
+    stream = started_stream()
+    case = api_test_case()
+    stream.test_case_completed(case)
+
+    assert stream.fail() == (RUN_LINK, RUN_ID)
+    assert [event["testCaseUuid"] for event in fake_api.streamed_events()] == [
+        case.stream_uuid
+    ]
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_FAIL_ENDPOINT) == [{}]
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == []
+
+
 def test_a_cancel_that_outlasts_the_timeout_still_counts_as_cancelled(
     fake_api,
 ):
@@ -432,8 +445,33 @@ def test_no_link_is_shown_when_the_run_could_not_be_created(monkeypatch):
     manager.cancel_stream()
 
 
-def test_an_interrupted_run_says_it_is_cancelling_and_where_its_results_are(
-    monkeypatch, fake_api
+@pytest.mark.parametrize(
+    "error, endpoint, announcement",
+    [
+        (
+            KeyboardInterrupt(),
+            Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT,
+            "Cancelling",
+        ),
+        (
+            GeneratorExit(),
+            Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT,
+            "Cancelling",
+        ),
+        (
+            TimeoutError("metric timed out"),
+            Endpoints.TEST_RUN_STREAM_FAIL_ENDPOINT,
+            "errored",
+        ),
+        (
+            ValueError("bad test case"),
+            Endpoints.TEST_RUN_STREAM_FAIL_ENDPOINT,
+            "errored",
+        ),
+    ],
+)
+def test_a_stopped_run_is_cancelled_for_ctrl_c_and_errored_for_an_exception(
+    monkeypatch, fake_api, error, endpoint, announcement
 ):
     lines: List[str] = []
     monkeypatch.setattr(
@@ -446,12 +484,18 @@ def test_an_interrupted_run_says_it_is_cancelling_and_where_its_results_are(
     manager = TestRunManager()
     manager.stream = started_stream()
 
-    manager.cancel_interrupted_stream()
+    manager.end_interrupted_stream(error)
 
+    other_endpoint = (
+        Endpoints.TEST_RUN_STREAM_FAIL_ENDPOINT
+        if endpoint == Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT
+        else Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT
+    )
     assert manager.stream is None
-    assert "Cancelling" in lines[0]
+    assert announcement in lines[0]
     assert RUN_LINK in lines[1]
-    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == [{}]
+    assert fake_api.bodies(endpoint) == [{}]
+    assert fake_api.bodies(other_endpoint) == []
 
 
 @pytest.mark.parametrize(

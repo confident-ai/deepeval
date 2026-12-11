@@ -381,11 +381,20 @@ class TestRunStream:
     def cancel(self) -> Optional[Tuple[Optional[str], str]]:
         """End the run as cancelled, keeping what was streamed. Returns the
         run's link and id once Confident AI has the request, or None when it
-        never got it.
+        never got it."""
+        return self._stop_early(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT)
 
-        Saving a cancelled run's test cases can outlast the timeout. A read
+    def fail(self) -> Optional[Tuple[Optional[str], str]]:
+        """End the run as errored, keeping what was streamed. Returns what
+        ``cancel`` does."""
+        return self._stop_early(Endpoints.TEST_RUN_STREAM_FAIL_ENDPOINT)
+
+    def _stop_early(
+        self, endpoint: Endpoints
+    ) -> Optional[Tuple[Optional[str], str]]:
+        """Saving a stopped run's test cases can outlast the timeout. A read
         timeout means the request arrived, and Confident AI finishes it
-        whether or not this process waits, so it counts as cancelled."""
+        whether or not this process waits, so it counts as stopped."""
         self.cancel_on_exit = False
         self.close(CANCEL_FLUSH_TIMEOUT_SECONDS)
         if self.test_run_id is None:
@@ -393,7 +402,7 @@ class TestRunStream:
         try:
             _, link = self._api.send_request(
                 method=HttpMethods.POST,
-                endpoint=Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT,
+                endpoint=endpoint,
                 body={},
                 url_params={"testRunId": self.test_run_id},
                 timeout=CANCEL_TIMEOUT_SECONDS,
@@ -401,7 +410,7 @@ class TestRunStream:
         except requests.exceptions.ReadTimeout:
             return self.link, self.test_run_id
         except Exception as e:
-            logger.debug("Could not cancel streamed test run: %s", e)
+            logger.debug("Could not stop streamed test run: %s", e)
             return None
         return link or self.link, self.test_run_id
 

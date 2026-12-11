@@ -1785,11 +1785,13 @@ class EvaluationDataset:
                         identifier=identifier,
                     ):
                         yield golden
-            except BaseException:
+            except BaseException as error:
                 # Ctrl+C, an error, or the caller leaving the loop early
                 # stopped the run: end it on Confident AI with what it has.
+                # Anything the caller's loop body raises reaches this
+                # generator as GeneratorExit, so it ends the run as cancelled.
                 if owns_stream:
-                    global_test_run_manager.cancel_interrupted_stream()
+                    global_test_run_manager.end_interrupted_stream(error)
                 raise
 
             end_time = time.perf_counter()
