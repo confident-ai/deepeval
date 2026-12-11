@@ -11,6 +11,7 @@ import nest_asyncio
 import uuid
 import math
 import logging
+import importlib.util
 
 from contextvars import ContextVar
 from enum import Enum
@@ -898,6 +899,20 @@ def format_error_text(
 
 def is_read_only_env():
     return get_settings().DEEPEVAL_FILE_SYSTEM == "READ_ONLY"
+
+
+def _shared_locks_supported() -> bool:
+    # portalocker 4 only supports shared locks on Windows when pywin32 is
+    # installed, and it no longer installs pywin32 by default.
+    return os.name != "nt" or importlib.util.find_spec("win32file") is not None
+
+
+def get_read_lock_flags():
+    import portalocker
+
+    if _shared_locks_supported():
+        return portalocker.LOCK_SH | portalocker.LOCK_NB
+    return portalocker.LOCK_EX | portalocker.LOCK_NB
 
 
 ##############

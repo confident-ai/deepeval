@@ -27,6 +27,7 @@ from deepeval.utils import (
     get_is_running_deepeval,
     get_test_run_official,
     is_read_only_env,
+    get_read_lock_flags,
     open_browser,
     shorten,
     format_turn,
@@ -557,7 +558,7 @@ class TestRunManager:
                 with portalocker.Lock(
                     self.temp_file_path,
                     mode="r",
-                    flags=portalocker.LOCK_SH | portalocker.LOCK_NB,
+                    flags=get_read_lock_flags(),
                 ) as file:
                     loaded = self.test_run.load(file)
                     # only overwrite if loading actually worked
