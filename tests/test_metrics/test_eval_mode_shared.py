@@ -53,6 +53,15 @@ NO_WHOLE_METRIC_FORM = {
 }
 
 
+# Voice metrics use System One for individual decisions, not a whole-metric
+# form. The roll-ups pass the model through to RepromptMetric.
+VOICE_DECISION_METRICS = {
+    "AgentResponsivenessMetric",
+    "RepromptMetric",
+    "VoiceReliabilityMetric",
+}
+
+
 def _metric_classes():
     for name in dir(metrics_module):
         obj = getattr(metrics_module, name)
@@ -74,6 +83,7 @@ def test_every_system_one_metric_uses_its_system_one_model():
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
         and cls.__name__ not in NO_WHOLE_METRIC_FORM
+        and cls.__name__ not in VOICE_DECISION_METRICS
         and not has_whole_metric_form(object.__new__(cls))
     ]
     assert missing == []
@@ -86,8 +96,42 @@ def test_every_system_one_metric_takes_eval_mode():
         if _takes(cls, "system_one_model")
         and not _takes(cls, "eval_mode")
         and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
+        and cls.__name__ not in VOICE_DECISION_METRICS
     ]
     assert missing == []
+
+
+def _reprompt_decides_with_the_model(metric, model):
+    from deepeval.metrics import RepromptMetric
+
+    reprompts = [
+        part for part in metric._parts() if isinstance(part, RepromptMetric)
+    ]
+    return len(reprompts) == 1 and reprompts[0]._decision_model() is model
+
+
+def _a_part_holds_the_model(metric, model):
+    # Variant from #4007: any part the roll-up builds receives the same model.
+    return any(
+        getattr(part, "system_one_model", None) is model
+        for part in metric._parts()
+    )
+
+
+@pytest.mark.parametrize(
+    "check",
+    [_reprompt_decides_with_the_model, _a_part_holds_the_model],
+    ids=["reprompt-decision-model", "part-holds-model"],
+)
+@pytest.mark.parametrize(
+    "metric_name", ["AgentResponsivenessMetric", "VoiceReliabilityMetric"]
+)
+def test_voice_rollups_forward_the_system_one_model(metric_name, check):
+    model = FakeSystemOneModel(answer_fn=answer_everything())
+    metric = getattr(metrics_module, metric_name)(
+        system_one_model=model, use_speech_detection=False
+    )
+    assert check(metric, model), metric_name
 
 
 def test_json_correctness_has_no_system_one_model():
