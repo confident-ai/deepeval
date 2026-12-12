@@ -4,6 +4,17 @@ from typing import Optional, List
 from deepeval.dataset.golden import Golden, ConversationalGolden
 
 
+def _prepare_goldens_copy(goldens):
+    if goldens is None:
+        return None
+    prepared = []
+    for golden in goldens:
+        copy = golden.model_copy(deep=True)
+        copy._prepare_for_api()
+        prepared.append(copy)
+    return prepared
+
+
 class APIDataset(BaseModel):
     finalized: bool
     version: Optional[str] = None
@@ -14,10 +25,10 @@ class APIDataset(BaseModel):
 
     @model_validator(mode="after")
     def prepare_goldens_for_api(self):
-        for golden in self.goldens or []:
-            golden._prepare_for_api()
-        for golden in self.conversational_goldens or []:
-            golden._prepare_for_api()
+        self.goldens = _prepare_goldens_copy(self.goldens)
+        self.conversational_goldens = _prepare_goldens_copy(
+            self.conversational_goldens
+        )
         return self
 
 
@@ -30,10 +41,10 @@ class APIQueueDataset(BaseModel):
 
     @model_validator(mode="after")
     def prepare_goldens_for_api(self):
-        for golden in self.goldens or []:
-            golden._prepare_for_api()
-        for golden in self.conversational_goldens or []:
-            golden._prepare_for_api()
+        self.goldens = _prepare_goldens_copy(self.goldens)
+        self.conversational_goldens = _prepare_goldens_copy(
+            self.conversational_goldens
+        )
         return self
 
 
