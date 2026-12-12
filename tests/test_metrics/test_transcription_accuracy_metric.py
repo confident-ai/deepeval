@@ -730,16 +730,25 @@ def test_chinese_and_japanese_count_each_character_as_a_word():
     ) == (1, 24)
 
 
-def test_characters_are_not_joined_like_spelled_letters():
+def test_a_repeated_syllable_inside_a_word_is_not_a_repeated_phrase():
+    # どきどき is one word; dropping half of it must count as two errors.
+    assert word_errors("どきどきする", "どきする") == (2, 6)
+
+
+def test_mixed_text_splits_only_cjk_characters():
+    assert word_errors(
+        "I live in 東京tower now", "I live in 東京tower now"
+    ) == (
+        0,
+        7,
+    )
     assert words_for_error_rate("I live in 東京 now") == [
         "i",
         "live",
         "in",
-        "東",
-        "京",
+        "東京",
         "now",
     ]
-    assert words_for_error_rate("h m a 7 2 please") == ["hma72", "please"]
 
 
 def test_without_an_llm_the_score_is_the_share_of_lines_within_the_limit():

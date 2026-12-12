@@ -22,8 +22,8 @@ NUMBER_TENS = {
     )
 }
 NUMBER_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
-# Chinese and Japanese are written without spaces between words, so each
-# character counts as one word (the character error rate).
+# Chinese and Japanese are written without spaces between words, so error
+# rates count each of their characters as one word (the character error rate).
 CJK_CHARACTER = re.compile(
     "([\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff"
     "\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003134f])"
@@ -106,23 +106,15 @@ def _with_spellings_joined(words: List[str]) -> List[str]:
     joined: List[str] = []
     run: List[str] = []
 
-    def spelled_letter(word: str) -> bool:
-        # A Chinese or Japanese character is a word of its own, not a letter.
-        return (
-            len(word) == 1
-            and word.isalpha()
-            and not CJK_CHARACTER.fullmatch(word)
-        )
-
     def flush():
-        if sum(spelled_letter(word) for word in run) >= 3:
+        if sum(len(word) == 1 and word.isalpha() for word in run) >= 3:
             joined.append("".join(run))
         else:
             joined.extend(run)
         run.clear()
 
     for word in words:
-        if spelled_letter(word) or word.isdigit():
+        if (len(word) == 1 and word.isalpha()) or word.isdigit():
             run.append(word)
         else:
             flush()
@@ -142,7 +134,6 @@ def words_for_error_rate(text: str) -> List[str]:
     text = text.replace("@", " at ")
     text = re.sub(r"(?<=[a-z0-9])\.(?=[a-z])", " dot ", text)
     text = re.sub(r"[^\w']+", " ", text)
-    text = CJK_CHARACTER.sub(r" \1 ", text)
     words = [
         word.strip("'")
         for word in text.split()
@@ -153,11 +144,22 @@ def words_for_error_rate(text: str) -> List[str]:
     )
 
 
+def _with_cjk_characters_split(words: List[str]) -> List[str]:
+    """Each Chinese or Japanese character of the words as a word of its own.
+
+    Done after the clean-up in `words_for_error_rate`, so a repeated syllable
+    inside a word (どきどき) is not taken for a phrase said twice."""
+    split: List[str] = []
+    for word in words:
+        split.extend(part for part in CJK_CHARACTER.split(word) if part)
+    return split
+
+
 def word_errors(spoken: str, transcribed: str) -> Tuple[int, int]:
     """Words swapped, missing or added in the transcript, and the number of
     words spoken."""
-    reference = words_for_error_rate(spoken)
-    hypothesis = words_for_error_rate(transcribed)
+    reference = _with_cjk_characters_split(words_for_error_rate(spoken))
+    hypothesis = _with_cjk_characters_split(words_for_error_rate(transcribed))
     # "home page" and "homepage" are the same words written two ways.
     if "".join(reference) == "".join(hypothesis):
         return 0, len(reference)
@@ -179,8 +181,8 @@ def word_errors(spoken: str, transcribed: str) -> Tuple[int, int]:
 def word_errors_within(transcribed: str, nearby: str) -> Tuple[int, int]:
     """The fewest word errors of the transcript against any stretch of the
     speech heard nearby, and the number of words in the transcript."""
-    hypothesis = words_for_error_rate(transcribed)
-    reference = words_for_error_rate(nearby)
+    hypothesis = _with_cjk_characters_split(words_for_error_rate(transcribed))
+    reference = _with_cjk_characters_split(words_for_error_rate(nearby))
     # The transcript may start anywhere in the speech and stop anywhere.
     previous = [0] * (len(reference) + 1)
     for row, written_word in enumerate(hypothesis, start=1):
