@@ -35,7 +35,11 @@ class LAMBADATemplate:
     def _split_target(text: str) -> tuple[str, str]:
         # Locate the word before splitting sentences: terminal punctuation
         # belongs to the target, not to the preceding context.
-        match = re.search(r"\b\w+\b(?=\W*$)", text)
+        # Limit apostrophe suffixes to English contractions/possessives:
+        # the corpus also has missing spaces after plural possessives.
+        match = re.search(
+            r"\b\w+(?:-\w+|['’](?:[dmst]|ll|re|ve))*(?=\W*$)", text, re.I
+        )
         if not match:
             raise ValueError("LAMBADA passage has no target word")
         return text[: match.start()].strip(), match.group()
@@ -43,7 +47,15 @@ class LAMBADATemplate:
     @staticmethod
     def format_question(data: dict, include_answer: bool = True):
         prefix, last_word = LAMBADATemplate._split_target(data["text"])
-        boundary = re.match(r'(?s).*[.!?]["\']?', prefix)
+        sentence = re.compile(r'(?s).*[.!?]["\']?')
+        boundary = sentence.match(prefix)
+        if boundary and boundary.end() == len(prefix):
+            # Skip titles before a name (including "Mr. and Mrs. Smith"),
+            # but keep the boundary before a genuine one-word sentence.
+            while boundary and re.search(
+                r"\b(?:Mr|Mrs|Ms|Dr|Prof|Det)\.$", boundary.group(), re.I
+            ):
+                boundary = sentence.match(prefix, 0, boundary.end() - 1)
         context = boundary.group() if boundary else ""
         target = prefix[len(context) :].strip()
 
