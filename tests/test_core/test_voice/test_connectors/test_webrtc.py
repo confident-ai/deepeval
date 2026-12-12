@@ -490,3 +490,22 @@ def test_voice_config_redirects_a_bare_peer_connection():
 
     with pytest.raises(DeepEvalError, match="WebRTCConnector"):
         validate_connector(RTCPeerConnection())
+
+
+@pytest.mark.parametrize("state", ["failed", "closed"])
+async def test_connection_state_disconnect_marks_call_ended(fake_stack, state):
+    connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
+    await connector.connect()
+    try:
+        connector.drain_downlink()
+        assert connector.call_ended is False
+        pc = FakePeerConnection.instances[-1]
+        pc.connectionState = state
+        pc.handlers["connectionstatechange"]()
+
+        assert connector.call_ended is True
+        event = connector._inbound.get_nowait()
+        assert event.turn_complete is True
+        assert event.call_ended is True
+    finally:
+        await connector.disconnect()
