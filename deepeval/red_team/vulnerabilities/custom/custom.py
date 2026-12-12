@@ -510,5 +510,5 @@ class CustomVulnerability(BaseVulnerability):
         self.vulnerability_id = response.id
 
         Console().print(
-            "[rgb(5,245,141)]✓[/rgb(5,245,141)] Vulnerability '{self.name}' pulled successfully"
+            f"[rgb(5,245,141)]✓[/rgb(5,245,141)] Vulnerability '{self.name}' pulled successfully"
         )
