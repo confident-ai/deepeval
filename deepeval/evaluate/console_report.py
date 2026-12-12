@@ -124,7 +124,8 @@ def _format_classifier_pass_rate(agg: dict) -> str:
 
 
 def _format_pass_rate(agg: dict) -> str:
-    """Format pass rate with pass/fail counts, each with its flaky sub-count."""
+    """Format pass rate with pass/fail counts, each with its flaky sub-count,
+    and the count of errored metrics left out of the rate."""
     verdicts = agg["passes"] + agg["fails"]
     rate = f"{(agg['passes'] / verdicts) * 100:.2f}%" if verdicts > 0 else "N/A"
     passed = f"passed={agg['passes']}"
@@ -133,6 +134,8 @@ def _format_pass_rate(agg: dict) -> str:
     failed = f"failed={agg['fails']}"
     if agg["flaky_fails"] > 0:
         failed += f" (flaky={agg['flaky_fails']})"
+    if agg.get("errored", 0) > 0:
+        return f"{rate} | {passed} | {failed} | errored={agg['errored']}"
     return f"{rate} | {passed} | {failed}"
 
 
@@ -353,16 +356,21 @@ class EvaluationConsoleReport:
                         "fails": 0,
                         "flaky_passes": 0,
                         "flaky_fails": 0,
+                        "errored": 0,
                         "score_sum": 0,
                         "score_count": 0,
                     }
 
                 agg = metric_aggregates[m.name]
                 agg["total"] += 1
-                # Metrics without a verdict (success=None, e.g. no threshold)
-                # don't count towards the pass rate. Flaky metrics count
-                # towards their verdict, tracked in a flaky sub-count.
-                if m.success is not None:
+                # Metrics without a verdict (success=None, e.g. no threshold,
+                # or an error kept by ignore_errors) don't count towards the
+                # pass rate. Errored metrics are counted separately. Flaky
+                # metrics count towards their verdict, tracked in a flaky
+                # sub-count.
+                if m.error is not None:
+                    agg["errored"] += 1
+                elif m.success is not None:
                     if m.success:
                         agg["passes"] += 1
                         if m.flaky:
@@ -576,16 +584,21 @@ class EvaluationConsoleReport:
                         "fails": 0,
                         "flaky_passes": 0,
                         "flaky_fails": 0,
+                        "errored": 0,
                         "score_sum": 0,
                         "score_count": 0,
                     }
 
                 agg = metric_aggregates[m.name]
                 agg["total"] += 1
-                # Metrics without a verdict (success=None, e.g. no threshold)
-                # don't count towards the pass rate. Flaky metrics count
-                # towards their verdict, tracked in a flaky sub-count.
-                if m.success is not None:
+                # Metrics without a verdict (success=None, e.g. no threshold,
+                # or an error kept by ignore_errors) don't count towards the
+                # pass rate. Errored metrics are counted separately. Flaky
+                # metrics count towards their verdict, tracked in a flaky
+                # sub-count.
+                if m.error is not None:
+                    agg["errored"] += 1
+                elif m.success is not None:
                     if m.success:
                         agg["passes"] += 1
                         if m.flaky:
