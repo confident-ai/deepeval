@@ -379,6 +379,13 @@ describe("Dataset file loading", () => {
               }),
             ],
             expectedOutcome: "The user learns the price.",
+            expectedTools: [
+              new ToolCall({
+                name: "lookup_price",
+                inputParameters: { plan: "free" },
+                turn: 1,
+              }),
+            ],
             userDescription: "A prospective customer.",
             context: ["Pricing page"],
             name: "pricing",
@@ -410,6 +417,42 @@ describe("Dataset file loading", () => {
       expect(golden.turns?.length).toBe(2);
       expect(golden.turns?.[1].content).toBe("It is free.");
       expect(golden.turns?.[1].toolsCalled?.[0]).toBeInstanceOf(ToolCall);
+      expect(golden.expectedTools?.length).toBe(1);
+      expect(golden.expectedTools?.[0]).toBeInstanceOf(ToolCall);
+      expect(golden.expectedTools?.[0].name).toBe("lookup_price");
+      expect(golden.expectedTools?.[0].inputParameters).toEqual({
+        plan: "free",
+      });
+      expect(golden.expectedTools?.[0].turn).toBe(1);
+    },
+  );
+
+  test.each([
+    ["empty", [] as ToolCall[], []],
+    ["unset", undefined, undefined],
+  ])(
+    "keeps %s expected tools of a multi-turn golden through csv",
+    async (label, expectedTools, reloadedTools) => {
+      const dataset = new EvaluationDataset({
+        goldens: [
+          new ConversationalGolden({
+            scenario: "A user says hello.",
+            turns: [new Turn({ role: "user", content: "Hello" })],
+            expectedTools,
+          }),
+        ],
+      });
+
+      const filePath = await dataset.saveAs({
+        fileType: "csv",
+        directory: path.join(tempDir, "saved"),
+        fileName: `multi-turn-${label}-expected-tools`,
+      });
+
+      const reloaded = new EvaluationDataset();
+      await reloaded.addGoldensFromCSV({ filePath });
+      const golden = reloaded.goldens[0] as ConversationalGolden;
+      expect(golden.expectedTools).toEqual(reloadedTools);
     },
   );
 
