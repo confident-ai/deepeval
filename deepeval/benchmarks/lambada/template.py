@@ -32,33 +32,30 @@ class LAMBADATemplate:
         return prompt
 
     @staticmethod
+    def _split_target(text: str) -> tuple[str, str]:
+        # Locate the word before splitting sentences: terminal punctuation
+        # belongs to the target, not to the preceding context.
+        match = re.search(r"\b\w+\b(?=\W*$)", text)
+        if not match:
+            raise ValueError("LAMBADA passage has no target word")
+        return text[: match.start()].strip(), match.group()
+
+    @staticmethod
     def format_question(data: dict, include_answer: bool = True):
-        text: str = data["text"]
-
-        # Find last sentence
-        match = re.search(r'(?s)(.*[.!?]["\']?)\s*([\n\s\S]*)', text.strip())
-        everything_before_last = match.group(1).strip()
-        last_sentence = match.group(2).strip()
-
-        # Find last word
-        last_word_match = re.search(r"\b\w+\b(?=[^\w]*$)", last_sentence)
-        last_sentence_without_last_word = last_sentence[
-            : last_word_match.start()
-        ].rstrip()
-        last_word = last_word_match.group(0)
+        prefix, last_word = LAMBADATemplate._split_target(data["text"])
+        boundary = re.match(r'(?s).*[.!?]["\']?', prefix)
+        context = boundary.group() if boundary else ""
+        target = prefix[len(context) :].strip()
 
         # Construct Input Prompt
-        prompt = f"Context: {everything_before_last}\nTarget Sentence: {last_sentence_without_last_word} ____ \nTarget Word:"
+        prompt = (
+            f"Context: {context}\nTarget Sentence: {target} ____ \nTarget Word:"
+        )
         if include_answer == True:
             prompt += f" {last_word}\n\n"
         return prompt
 
     @staticmethod
     def format_answer(data: dict):
-        text: str = data["text"]
-        match = re.search(r'(?s)(.*[.!?]["\']?)\s*([\n\s\S]*)', text.strip())
-        last_sentence = match.group(2).strip()
-        text: str = data["text"]
-        last_word_match = re.search(r"\b\w+\b(?=[^\w]*$)", last_sentence)
-        last_word = last_word_match.group(0)
+        _, last_word = LAMBADATemplate._split_target(data["text"])
         return last_word
