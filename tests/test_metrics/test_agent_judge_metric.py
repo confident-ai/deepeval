@@ -1014,3 +1014,33 @@ def test_default_decision_models_can_be_turned_off(monkeypatch):
     assert without.decision_model is None
     assert without.audio_decision_model is None
     assert "jev_eval" not in without.available_evaluators
+
+
+@pytest.mark.parametrize("large_first", [True, False])
+def test_query_span_cuts_an_oversized_item_and_moves_past_it(large_first):
+    large = {"id": "large", "body": 'quoted "text"\n' * 1000}
+    small = {"id": "small", "body": "ok"}
+    rows = [large, small] if large_first else [small, large]
+    test_case = LLMTestCase(input="q", actual_output="a")
+    test_case._trace_dict = {
+        "name": "agent",
+        "type": "agent",
+        "output": {"results": rows},
+    }
+
+    offset, seen = 0, []
+    for _ in rows:
+        result = AgentJudge._query_span(
+            None,
+            test_case,
+            {"id": "0", "field": "output", "path": "results", "offset": offset},
+        )
+        assert result["items"], "a page must never be empty"
+        assert len(json.dumps(result)) < 6000
+        seen.extend(result["items"])
+        offset += len(result["items"])
+
+    assert offset == len(rows)
+    assert small in seen
+    cut = next(item for item in seen if item != small)
+    assert cut.startswith('{"id": "large"')

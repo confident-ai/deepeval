@@ -1315,12 +1315,22 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         page = rows[offset : offset + limit]
         while page and len(json.dumps(page, default=str)) > _MAX_PAGE_CHARS:
             page = page[:-1]
+        notes = []
+        # An item too large for a page on its own is cut short rather than
+        # left out, so `offset` always moves past it.
+        if not page and offset < len(rows):
+            page = [_page(_as_text(rows[offset]), {}, "query_span")["text"]]
+            notes.append(
+                f"Item {offset} is too large to show whole and is cut short: name fewer `keys`, or read the field with read_span."
+            )
         result: Dict[str, Any] = {}
         end = offset + len(page)
         if end < len(rows):
-            result["note"] = (
+            notes.append(
                 f"{len(rows) - end} more matching items: call query_span again with offset {end}, or name fewer `keys`."
             )
+        if notes:
+            result["note"] = " ".join(notes)
         result.update(
             matched=len(rows), of=len(value), offset=offset, items=page
         )
