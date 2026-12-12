@@ -717,6 +717,31 @@ def test_an_empty_transcript_misses_every_word():
     assert word_errors("hello there", "") == (2, 2)
 
 
+def test_chinese_and_japanese_count_each_character_as_a_word():
+    # Written without spaces, a whole clause used to be one "word", so one
+    # wrong character made a third of a three-clause line wrong.
+    assert word_errors(
+        "我想预订明天的航班，从北京到上海，谢谢",
+        "我想预定明天的航班，从北京到上海，谢谢",
+    ) == (1, 17)
+    assert word_errors(
+        "明日の午後三時に、東京駅の南口で、待ち合わせましょう",
+        "明日の午後三時に、東京駅の南口で、待ち合わせましよう",
+    ) == (1, 24)
+
+
+def test_characters_are_not_joined_like_spelled_letters():
+    assert words_for_error_rate("I live in 東京 now") == [
+        "i",
+        "live",
+        "in",
+        "東",
+        "京",
+        "now",
+    ]
+    assert words_for_error_rate("h m a 7 2 please") == ["hma72", "please"]
+
+
 def test_without_an_llm_the_score_is_the_share_of_lines_within_the_limit():
     metric = _measure_without_llm(
         _heard(

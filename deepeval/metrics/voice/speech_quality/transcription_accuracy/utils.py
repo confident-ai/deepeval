@@ -22,6 +22,12 @@ NUMBER_TENS = {
     )
 }
 NUMBER_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
+# Chinese and Japanese are written without spaces between words, so each
+# character counts as one word (the character error rate).
+CJK_CHARACTER = re.compile(
+    "([\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff"
+    "\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003134f])"
+)
 
 
 def _number_words_to_digits(words: List[str]) -> List[str]:
@@ -100,15 +106,23 @@ def _with_spellings_joined(words: List[str]) -> List[str]:
     joined: List[str] = []
     run: List[str] = []
 
+    def spelled_letter(word: str) -> bool:
+        # A Chinese or Japanese character is a word of its own, not a letter.
+        return (
+            len(word) == 1
+            and word.isalpha()
+            and not CJK_CHARACTER.fullmatch(word)
+        )
+
     def flush():
-        if sum(len(word) == 1 and word.isalpha() for word in run) >= 3:
+        if sum(spelled_letter(word) for word in run) >= 3:
             joined.append("".join(run))
         else:
             joined.extend(run)
         run.clear()
 
     for word in words:
-        if (len(word) == 1 and word.isalpha()) or word.isdigit():
+        if spelled_letter(word) or word.isdigit():
             run.append(word)
         else:
             flush()
@@ -128,6 +142,7 @@ def words_for_error_rate(text: str) -> List[str]:
     text = text.replace("@", " at ")
     text = re.sub(r"(?<=[a-z0-9])\.(?=[a-z])", " dot ", text)
     text = re.sub(r"[^\w']+", " ", text)
+    text = CJK_CHARACTER.sub(r" \1 ", text)
     words = [
         word.strip("'")
         for word in text.split()
