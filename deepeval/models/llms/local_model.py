@@ -53,9 +53,7 @@ class LocalModel(DeepEvalBaseLLM):
         if temperature is not None:
             temperature = float(temperature)
         elif settings.TEMPERATURE is not None:
-            temperature = settings.TEMPERATURE
-        else:
-            temperature = 0.0
+            temperature = float(settings.TEMPERATURE)
 
         # validation
         model = require_param(
@@ -65,7 +63,7 @@ class LocalModel(DeepEvalBaseLLM):
             param_hint="model",
         )
 
-        if temperature < 0:
+        if temperature is not None and temperature < 0:
             raise DeepEvalError("Temperature must be >= 0.")
         self.temperature = temperature
 
@@ -80,6 +78,16 @@ class LocalModel(DeepEvalBaseLLM):
     ###############################################
     # Generate functions
     ###############################################
+
+    def _build_request_kwargs(self, content) -> dict:
+        request_kwargs = {
+            "model": self.name,
+            "messages": [{"role": "user", "content": content}],
+            **self.generation_kwargs,
+        }
+        if self.temperature is not None:
+            request_kwargs["temperature"] = self.temperature
+        return request_kwargs
 
     @retry_local
     def generate(
@@ -98,10 +106,7 @@ class LocalModel(DeepEvalBaseLLM):
 
         client = self.load_model(async_mode=False)
         response: ChatCompletion = client.chat.completions.create(
-            model=self.name,
-            messages=[{"role": "user", "content": content}],
-            temperature=self.temperature,
-            **self.generation_kwargs,
+            **self._build_request_kwargs(content),
         )
         res_content = response.choices[0].message.content
 
@@ -128,10 +133,7 @@ class LocalModel(DeepEvalBaseLLM):
 
         client = self.load_model(async_mode=True)
         response: ChatCompletion = await client.chat.completions.create(
-            model=self.name,
-            messages=[{"role": "user", "content": content}],
-            temperature=self.temperature,
-            **self.generation_kwargs,
+            **self._build_request_kwargs(content),
         )
         res_content = response.choices[0].message.content
 
