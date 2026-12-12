@@ -39,8 +39,9 @@ def _from_keystore(field: str) -> Optional[str]:
 
 
 def _flag_enabled(field: str) -> bool:
-    if getattr(get_settings(), field, None):
-        return True
+    configured = getattr(get_settings(), field, None)
+    if configured is not None:
+        return bool(configured)
     value = _from_keystore(field)
     return value.lower() == "yes" if value is not None else False
 
