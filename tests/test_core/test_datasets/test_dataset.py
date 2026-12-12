@@ -833,3 +833,29 @@ class TestDatasetVersion:
 
         assert test_cases[0]._dataset_id == "dataset-id"
         assert test_cases[0]._dataset_version == "00.00.03"
+
+
+
+def test_push_queue_and_update_golden_preserve_local_fields():
+    from unittest import mock
+    from deepeval.dataset import EvaluationDataset, Golden
+    from deepeval.test_case import RetrievedContextData
+
+    golden = Golden(
+        id="g-1",
+        input="q",
+        name="case-1",
+        retrieval_context=[RetrievedContextData(source="doc.pdf", context="ctx")],
+    )
+    dataset = EvaluationDataset(goldens=[golden])
+    dataset._alias = "my-dataset"
+
+    with mock.patch("deepeval.dataset.dataset.Api") as api:
+        api.return_value.send_request.return_value = (None, None)
+        dataset.push("my-dataset")
+        dataset.queue("my-dataset", [golden])
+        dataset.update_golden(golden, alias="my-dataset")
+
+    assert golden.name == "case-1"
+    assert isinstance(golden.retrieval_context[0], RetrievedContextData)
+    assert golden.retrieval_context[0].source == "doc.pdf"
