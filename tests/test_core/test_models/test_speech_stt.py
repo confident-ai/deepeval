@@ -13,6 +13,7 @@ from deepeval.models import (
     OpenAISTTModel,
 )
 from deepeval.models.speech import SpeechHTTPError
+from deepeval.models.stt._audio import audio_duration_seconds
 from deepeval.models.stt.assemblyai.assemblyai import SYNC_URL
 from deepeval.test_case import AudioChunk
 from tests.test_core.test_models.speech_stubs import FakeTransport, wav_audio
@@ -345,7 +346,9 @@ def test_assemblyai_does_not_default_to_the_deprecated_slam_model():
 #
 
 
-async def _chunks(count: int, sample_rate: int = 24000):
+async def _chunks(
+    count: int, sample_rate: int = 24000, *, mark_final: bool = True
+):
     # Half a second each, so two chunks cross the one-second partial threshold.
     payload = b"\x00\x00" * (sample_rate // 2)
     for index in range(count):
@@ -354,7 +357,7 @@ async def _chunks(count: int, sample_rate: int = 24000):
             "audio/pcm",
             sampleRate=sample_rate,
             encoding="pcm",
-            final=index == count - 1,
+            final=mark_final and index == count - 1,
         )
 
 
@@ -385,14 +388,20 @@ async def test_every_stt_model_can_produce_partial_transcripts(factory):
 
 
 @pytest.mark.asyncio
-async def test_a_partial_that_has_not_changed_is_not_re_emitted():
+@pytest.mark.parametrize("mark_final", [True, False])
+async def test_a_partial_that_has_not_changed_is_not_re_emitted(mark_final):
     model = _deepgram()
 
     async def fake_transcribe(audio, **kwargs):
         return "same text", None
 
     model.a_transcribe = fake_transcribe
-    seen = [text async for text in model.a_transcribe_stream(_chunks(6))]
+    seen = [
+        text
+        async for text in model.a_transcribe_stream(
+            _chunks(5, mark_final=mark_final)
+        )
+    ]
 
     assert seen == ["same text"]
 
@@ -411,6 +420,90 @@ async def test_openai_still_streams_partials_through_the_shared_mixin():
 
     assert seen == ["openai partial"]
     assert model.supports_streaming() is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "factory",
+    [
+        _deepgram,
+        _elevenlabs,
+        _cartesia,
+        _assemblyai,
+        lambda: OpenAISTTModel(api_key="test-key"),
+    ],
+    ids=["deepgram", "11labs", "cartesia", "assemblyai", "openai"],
+)
+async def test_short_stt_stream_is_transcribed_when_the_source_ends(factory):
+    model = factory()
+    durations = []
+
+    async def fake_transcribe(audio, **kwargs):
+        durations.append(audio_duration_seconds(audio))
+        return "short utterance", None
+
+    model.a_transcribe = fake_transcribe
+    seen = [
+        text
+        async for text in model.a_transcribe_stream(
+            _chunks(1, mark_final=False)
+        )
+    ]
+
+    assert seen == ["short utterance"]
+    assert durations == [0.5]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "count,mark_final,expected_durations",
+    [
+        (3, False, [1.0, 1.5]),
+        (2, False, [1.0]),
+        (3, True, [1.0, 1.5]),
+        (0, False, []),
+    ],
+    ids=["pending-tail", "already-transcribed", "explicit-final", "empty"],
+)
+async def test_stt_stream_transcribes_pending_audio_once(
+    count, mark_final, expected_durations
+):
+    model = _deepgram()
+    durations = []
+
+    async def fake_transcribe(audio, **kwargs):
+        duration = audio_duration_seconds(audio)
+        durations.append(duration)
+        return f"heard {duration}s", None
+
+    model.a_transcribe = fake_transcribe
+    seen = [
+        text
+        async for text in model.a_transcribe_stream(
+            _chunks(count, mark_final=mark_final)
+        )
+    ]
+
+    assert durations == expected_durations
+    assert seen == [f"heard {duration}s" for duration in expected_durations]
+
+
+@pytest.mark.asyncio
+async def test_stt_stream_does_not_flush_when_the_source_fails():
+    model = _deepgram()
+
+    async def fake_transcribe(audio, **kwargs):
+        pytest.fail("An incomplete, failed stream should not be transcribed")
+
+    async def failing_chunks():
+        async for chunk in _chunks(1, mark_final=False):
+            yield chunk
+        raise RuntimeError("source failed")
+
+    model.a_transcribe = fake_transcribe
+    with pytest.raises(RuntimeError, match="source failed"):
+        async for _ in model.a_transcribe_stream(failing_chunks()):
+            pass
 
 
 #
