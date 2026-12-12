@@ -23,6 +23,13 @@ def tool(
         tool_instance = original_tool(*args, **kwargs)(func)
         return tool_instance
 
+    # A bare @tool passes the function itself, so there is no decorator
+    # left for the caller to apply.
+    if len(args) == 1 and callable(args[0]):
+        func = args[0]
+        args = ()
+        return decorator(func)
+
     return decorator
 
 
