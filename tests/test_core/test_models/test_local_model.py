@@ -171,8 +171,9 @@ def test_local_generate_returns_zero_cost(monkeypatch):
     assert output == "hello"
 
 
-
-def test_local_model_omits_temperature_when_unset_and_forwards_when_set(monkeypatch):
+def test_local_model_omits_temperature_when_unset_and_forwards_when_set(
+    monkeypatch,
+):
     from unittest.mock import Mock
 
     monkeypatch.setenv("LOCAL_MODEL_API_KEY", "test-key")
@@ -199,3 +200,32 @@ def test_local_model_omits_temperature_when_unset_and_forwards_when_set(monkeypa
     model_explicit.generate("hi")
     _, call_kwargs_explicit = fake_client.chat.completions.create.call_args
     assert call_kwargs_explicit.get("temperature") == 0.4
+
+
+async def test_local_model_a_generate_temperature_handling(monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    monkeypatch.setenv("LOCAL_MODEL_API_KEY", "test-key")
+    monkeypatch.setenv("LOCAL_MODEL_NAME", "reasoning-model")
+    monkeypatch.setenv("LOCAL_MODEL_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.delenv("TEMPERATURE", raising=False)
+    reset_settings(reload_dotenv=False)
+    _stub_openai_clients(monkeypatch)
+
+    fake_client = Mock()
+    fake_response = Mock()
+    fake_response.choices = [Mock(message=Mock(content="ok"))]
+    fake_client.chat.completions.create = AsyncMock(return_value=fake_response)
+
+    model_default = LocalModel()
+    model_default.load_model = lambda **kwargs: fake_client
+    await model_default.a_generate("hi")
+    _, call_kwargs_default = fake_client.chat.completions.create.call_args
+    assert "temperature" not in call_kwargs_default
+
+    fake_client.chat.completions.create.reset_mock()
+    model_zero = LocalModel(temperature=0.0)
+    model_zero.load_model = lambda **kwargs: fake_client
+    await model_zero.a_generate("hi")
+    _, call_kwargs_zero = fake_client.chat.completions.create.call_args
+    assert call_kwargs_zero.get("temperature") == 0.0
