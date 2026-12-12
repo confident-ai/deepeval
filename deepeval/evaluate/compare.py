@@ -333,6 +333,7 @@ def _handle_metric_measurement(
         return winner
     except MissingTestCaseParamsError as e:
         if skip_on_missing_params:
+            metric.error = None
             return None
         else:
             if ignore_errors:
@@ -347,6 +348,7 @@ def _handle_metric_measurement(
             return winner
         except MissingTestCaseParamsError as e:
             if skip_on_missing_params:
+                metric.error = None
                 return None
             else:
                 if ignore_errors:
@@ -382,6 +384,7 @@ async def _a_handle_metric_measurement(
         return winner
     except MissingTestCaseParamsError as e:
         if skip_on_missing_params:
+            metric.error = None
             return None
         else:
             if ignore_errors:
@@ -396,6 +399,7 @@ async def _a_handle_metric_measurement(
             return winner
         except MissingTestCaseParamsError as e:
             if skip_on_missing_params:
+                metric.error = None
                 return None
             else:
                 if ignore_errors:
@@ -418,9 +422,12 @@ def update_test_run_map(
     index: int,
     test_run_map: Dict[str, TestRun],
     metric_copy: ArenaGEval,
-    winner: str,
+    winner: Optional[str],
     run_duration: float,
 ):
+    if winner is None and metric_copy.error is None:
+        return
+
     for contestant in test_case.contestants:
         test_run = test_run_map.get(contestant.name)
 
@@ -446,23 +453,20 @@ def update_test_run_map(
         if test_run.test_failed is None:
             test_run.test_failed = 0
 
-        if winner == contestant.name:
+        scores = test_run.metrics_scores[0]
+        scores.metric = metric_copy.name
+        if metric_copy.error is not None:
+            scores.errors += 1
+            continue
+
+        won = winner == contestant.name
+        scores.scores.append(int(won))
+        if won:
             test_run.test_passed += 1
+            scores.passes += 1
         else:
             test_run.test_failed += 1
-
-        # update metric scores
-        test_run.metrics_scores[0].metric = metric_copy.name
-        test_run.metrics_scores[0].scores.append(
-            1 if winner == contestant.name else 0
-        )
-        test_run.metrics_scores[0].passes += (
-            1 if winner == contestant.name else 0
-        )
-        test_run.metrics_scores[0].fails += (
-            1 if winner != contestant.name else 0
-        )
-        test_run.metrics_scores[0].errors += 0
+            scores.fails += 1
 
 
 def process_test_runs(
