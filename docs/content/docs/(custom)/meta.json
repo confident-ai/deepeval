@@ -3,6 +3,7 @@
   "pages": [
     "metrics-llm-evals",
     "metrics-jev-eval",
+    "metrics-agent-judge",
     "metrics-dag",
     "metrics-conversational-dag",
     "metrics-arena-g-eval",
