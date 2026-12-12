@@ -108,11 +108,11 @@ def resolve_model_callback(
                 model_callback = model_class(model)
             else:
                 raise ValueError(
-                    f"Invalid provider for model_callback {model_callback}, please pass a string with provider prefix separated by a '/'. Ex: 'openai/gpt-4.1'. Avaliable provider prefixes: {[key for key in MODEL_PROVIDER_MAPPING.keys()]}"
+                    f"Invalid provider for model_callback {model_callback}, please pass a string with provider prefix separated by a '/'. Ex: 'openai/gpt-4.1'. Available provider prefixes: {[key for key in MODEL_PROVIDER_MAPPING.keys()]}"
                 )
         else:
             raise ValueError(
-                f"Invalid string for model_callback {model_callback}, please pass a string with provider prefix separated by a '/'. Ex: 'openai/gpt-4.1'. Avaliable provider prefixes: {[key for key in MODEL_PROVIDER_MAPPING.keys()]}"
+                f"Invalid string for model_callback {model_callback}, please pass a string with provider prefix separated by a '/'. Ex: 'openai/gpt-4.1'. Available provider prefixes: {[key for key in MODEL_PROVIDER_MAPPING.keys()]}"
             )
 
     model_callback, _ = initialize_model(model_callback)
