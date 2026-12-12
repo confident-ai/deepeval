@@ -103,6 +103,7 @@ class HumanEval(DeepEvalBaseBenchmark):
         self.n = n
         self.c = {}
         self.functions = {}
+        self._sample_model: Optional[DeepEvalBaseLLM] = None
         self.predictions: Optional[pd.DataFrame] = None
         self.task_scores: Optional[pd.DataFrame] = None
         self.overall_score: Optional[float] = None
@@ -186,6 +187,11 @@ class HumanEval(DeepEvalBaseBenchmark):
         golden: Golden,
         k: int,
     ) -> Dict:
+
+        if model is not self._sample_model:
+            self.c.clear()
+            self.functions.clear()
+            self._sample_model = model
 
         # functional correctness
         c = self.c.get(task.value, None)
