@@ -1,9 +1,11 @@
 import os
 import portalocker
+import pytest
 
 import deepeval.test_run.test_run as tr_mod
 
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from deepeval.test_case import LLMTestCase
 from deepeval.test_run.test_run import TestRunManager, LLMApiTestCase
@@ -150,3 +152,21 @@ def test_save_test_run_with_save_under_key_flushes_and_syncs(
         fsync_calls
     ), "save_test_run(..., save_under_key=...) should call os.fsync(file.fileno())"
     assert fsync_calls[-1] == f.fileno()
+
+
+@pytest.mark.parametrize(
+    "cost, expected", [(0.0, "0.0 USD"), (None, "None"), (0.25, "0.25 USD")]
+)
+def test_local_summary_token_cost(monkeypatch, cost, expected):
+    manager = TestRunManager()
+    manager.create_test_run(disable_request=True)
+    manager.get_test_run().add_test_case(
+        LLMApiTestCase(name="case", input="input", order=0, evaluationCost=cost)
+    )
+    monkeypatch.setattr(tr_mod, "global_test_run_cache_manager", Mock())
+    monkeypatch.setattr(manager, "save_test_run_locally", Mock())
+
+    with tr_mod.console.capture() as output:
+        manager.wrap_up_test_run(1.0, display_table=False)
+
+    assert f"token cost: {expected})" in " ".join(output.get().split())

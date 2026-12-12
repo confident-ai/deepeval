@@ -1319,7 +1319,7 @@ class TestRunManager:
             )
             token_cost = (
                 f"{test_run.evaluation_cost} USD"
-                if test_run.evaluation_cost
+                if test_run.evaluation_cost is not None
                 else "None"
             )
             judged_tests = test_run.test_passed + test_run.test_failed
