@@ -30,7 +30,6 @@ from deepeval.dataset import Golden
 from deepeval.errors import DeepEvalError
 from deepeval.utils import (
     format_error_text,
-    get_gather_timeout,
 )
 from deepeval.metrics import (
     BaseMetric,
@@ -66,6 +65,7 @@ logger = logging.getLogger(__name__)
 
 from deepeval.evaluate.execute._common import (
     _attach_span_tree,
+    _await_test_case_tasks,
     _skip_metrics_for_error,
     _trace_error,
     filter_duplicate_results,
@@ -179,17 +179,7 @@ async def _a_execute_agentic_test_case(
                 for child in span.children
             ]
             if child_tasks:
-                try:
-                    await asyncio.wait_for(
-                        asyncio.gather(*child_tasks),
-                        timeout=get_gather_timeout(),
-                    )
-                except (asyncio.TimeoutError, TimeoutError):
-                    for t in child_tasks:
-                        if not t.done():
-                            t.cancel()
-                    await asyncio.gather(*child_tasks, return_exceptions=True)
-                    raise
+                await _await_test_case_tasks(child_tasks)
 
         # Always walk spans, even on errored traces — the walker hydrates
         # ``trace_api.*_spans`` and the user needs that data on the
@@ -204,17 +194,7 @@ async def _a_execute_agentic_test_case(
                 for root in current_trace.root_spans
             ]
             if root_tasks:
-                try:
-                    await asyncio.wait_for(
-                        asyncio.gather(*root_tasks),
-                        timeout=get_gather_timeout(),
-                    )
-                except (asyncio.TimeoutError, TimeoutError):
-                    for t in root_tasks:
-                        if not t.done():
-                            t.cancel()
-                    await asyncio.gather(*root_tasks, return_exceptions=True)
-                    raise
+                await _await_test_case_tasks(root_tasks)
         else:
             if (
                 logger.isEnabledFor(logging.DEBUG)

@@ -35,7 +35,6 @@ from deepeval.metrics.utils.system_one_batch import (
 )
 from deepeval.utils import (
     get_per_task_timeout_seconds,
-    get_gather_timeout,
 )
 from deepeval.telemetry import record_test_case
 from deepeval.metrics import (
@@ -88,6 +87,7 @@ logger = logging.getLogger(__name__)
 
 
 from deepeval.evaluate.execute._common import (
+    _await_test_case_tasks,
     _await_with_outer_deadline,
     _execute_metric,
     _execute_classifier,
@@ -489,20 +489,6 @@ def execute_test_cases(
         evaluate_test_cases()
 
     return test_results
-
-
-async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
-    try:
-        await asyncio.wait_for(
-            asyncio.gather(*tasks), timeout=get_gather_timeout()
-        )
-    finally:
-        pending_tasks = [task for task in tasks if not task.done()]
-        if pending_tasks:
-            # A failed case leaves its siblings running after gather raises.
-            for task in pending_tasks:
-                task.cancel()
-            await asyncio.gather(*pending_tasks, return_exceptions=True)
 
 
 async def a_execute_test_cases(
