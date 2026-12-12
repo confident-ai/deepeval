@@ -119,6 +119,7 @@ _MULTI_TURN_PARAMS = [MultiTurnParams.ROLE, MultiTurnParams.CONTENT]
 _CONVERSATION_FIELDS = [
     "scenario",
     "expected_outcome",
+    "expected_tools",
     "chatbot_role",
     "user_description",
     "context",
@@ -1185,7 +1186,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         result.update(total_turns=len(turns), turns=shown)
         for name in _CONVERSATION_FIELDS:
             value = getattr(test_case, name, None)
-            if value not in (None, "", []):
+            if _field_present(name, value):
                 result[name] = _preview(_jsonable(value))
         return result
 
@@ -1373,7 +1374,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             missing = [
                 p
                 for p in entry.description.required_params
-                if getattr(test_case, p, None) in (None, "", [])
+                if not _field_present(p, getattr(test_case, p, None))
             ]
         return fits, missing
 
@@ -1862,11 +1863,18 @@ def _quiet(method: Callable) -> Dict[str, Any]:
     return {"_show_indicator": False} if "_show_indicator" in params else {}
 
 
+def _field_present(name: str, value: Any) -> bool:
+    # An empty tool list means no calls were made or expected.
+    if name in ("tools_called", "expected_tools"):
+        return value is not None
+    return value not in (None, "", [])
+
+
 def _present_fields(test_case: LLMTestCase) -> List[str]:
     return [
         param.value
         for param in SingleTurnParams
-        if getattr(test_case, param.value, None) not in (None, "", [])
+        if _field_present(param.value, getattr(test_case, param.value, None))
     ]
 
 
