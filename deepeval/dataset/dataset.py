@@ -336,7 +336,7 @@ class EvaluationDataset:
                 else [default] * len(df)
             )
 
-        df = pd.read_csv(file_path)
+        df = pd.read_csv(file_path, dtype=str)
         # Convert np.nan (default for missing values in pandas) to None for compatibility with Python and Pydantic
         df = df.astype(object).where(pd.notna(df), None)
 
@@ -553,11 +553,9 @@ class EvaluationDataset:
                 else [default] * len(df)
             )
 
-        df = (
-            pd.read_csv(file_path)
-            .astype(object)
-            .where(pd.notna(pd.read_csv(file_path)), None)
-        )
+        # dtype=str: don't let pandas turn text such as "3.10" or "007" into numbers
+        raw_df = pd.read_csv(file_path, dtype=str)
+        df = raw_df.astype(object).where(pd.notna(raw_df), None)
 
         inputs = get_column_data(df, input_col_name)
         actual_outputs = get_column_data(
