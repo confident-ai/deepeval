@@ -64,11 +64,16 @@ def load_model(spec: Union[str, Dict[str, Any], None]) -> DeepEvalBaseLLM:
 
     if provider == "azure":
         return AzureOpenAIModel(
-            model_name=model_name,
+            model=model_name,
             deployment_name=spec.get("deployment_name"),
-            azure_openai_api_key=spec.get("api_key"),
-            openai_api_version=spec.get("openai_api_version"),
-            azure_endpoint=spec.get("endpoint") or spec.get("azure_endpoint"),
+            api_key=spec.get("api_key") or spec.get("azure_openai_api_key"),
+            api_version=spec.get("api_version")
+            or spec.get("openai_api_version"),
+            base_url=(
+                spec.get("base_url")
+                or spec.get("endpoint")
+                or spec.get("azure_endpoint")
+            ),
             temperature=temperature,
         )
 
@@ -81,7 +86,7 @@ def load_model(spec: Union[str, Dict[str, Any], None]) -> DeepEvalBaseLLM:
 
     if provider == "local":
         return LocalModel(
-            model_name=model_name,
+            model=model_name,
             base_url=spec.get("base_url"),
             api_key=spec.get("api_key"),
             temperature=temperature,
@@ -90,13 +95,13 @@ def load_model(spec: Union[str, Dict[str, Any], None]) -> DeepEvalBaseLLM:
     if provider == "gemini":
         if spec.get("project") and spec.get("location"):
             return GeminiModel(
-                model_name=model_name,
+                model=model_name,
                 project=spec.get("project"),
                 location=spec.get("location"),
                 temperature=temperature,
             )
         return GeminiModel(
-            model_name=model_name,
+            model=model_name,
             api_key=spec.get("api_key"),
             temperature=temperature,
         )
@@ -113,12 +118,18 @@ def load_model(spec: Union[str, Dict[str, Any], None]) -> DeepEvalBaseLLM:
     #     )
 
     if provider == "bedrock":
+        generation_kwargs = dict(spec.get("generation_kwargs") or {})
+        if "temperature" in spec:
+            if spec["temperature"] is not None:
+                generation_kwargs["temperature"] = spec["temperature"]
+        elif "temperature" not in generation_kwargs:
+            generation_kwargs["temperature"] = temperature
         return AmazonBedrockModel(
-            model_id=model_name,
-            region_name=spec.get("region_name"),
+            model=model_name or spec.get("model_id"),
+            region=spec.get("region") or spec.get("region_name"),
             aws_access_key_id=spec.get("aws_access_key_id"),
             aws_secret_access_key=spec.get("aws_secret_access_key"),
-            temperature=temperature,
+            generation_kwargs=generation_kwargs or None,
         )
 
     if provider == "custom":
