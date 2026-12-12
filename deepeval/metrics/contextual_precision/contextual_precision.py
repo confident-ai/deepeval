@@ -2,6 +2,7 @@ import warnings
 from typing import Optional, List, Tuple, Type, Union
 
 from deepeval.utils import (
+    convert_to_multi_modal_array,
     get_or_create_event_loop,
     prettify_list,
 )
@@ -36,7 +37,6 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
-from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.test_case import MLLMImage
 import deepeval.metrics.contextual_precision.schema as cpschema
@@ -52,11 +52,18 @@ def _contextual_precision_verdict_fields(
         f"{'s' if len(retrieval_context) > 1 else ''})"
     )
     context_to_display = (
-        id_retrieval_context(retrieval_context)
+        convert_to_multi_modal_array(
+            [
+                f"Node {number}: {context}"
+                for number, context in enumerate(retrieval_context, start=1)
+            ]
+        )
         if multimodal
         else retrieval_context
     )
-    multimodal_note = " (which can be text or an image)" if multimodal else ""
+    multimodal_note = (
+        " (which can contain both text and images)" if multimodal else ""
+    )
     return document_count_str, context_to_display, multimodal_note
 
 
@@ -165,7 +172,9 @@ class ContextualPrecisionMetric(BaseMetric):
                         multimodal,
                     )
                 )
-                self.score = self._calculate_score()
+                self.score = self._calculate_score(
+                    len(grouped_retrieval_context)
+                )
                 self.reason = self._generate_reason(input, multimodal)
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
@@ -210,7 +219,7 @@ class ContextualPrecisionMetric(BaseMetric):
                     multimodal,
                 )
             )
-            self.score = self._calculate_score()
+            self.score = self._calculate_score(len(grouped_retrieval_context))
             self.reason = await self._a_generate_reason(input, multimodal)
             self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
@@ -390,8 +399,13 @@ class ContextualPrecisionMetric(BaseMetric):
 
         return processed_contexts
 
-    def _calculate_score(self):
+    def _calculate_score(self, expected_verdicts: int) -> float:
         number_of_verdicts = len(self.verdicts)
+        if number_of_verdicts != expected_verdicts:
+            raise ValueError(
+                f"Expected {expected_verdicts} verdicts, got {number_of_verdicts}. "
+                "Contextual Precision needs one verdict per grouped retrieval context."
+            )
         if number_of_verdicts == 0:
             return 0
 
