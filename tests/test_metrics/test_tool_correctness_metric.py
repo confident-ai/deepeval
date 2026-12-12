@@ -175,6 +175,25 @@ class TestToolCorrectnessMatching:
         )
         assert metric.score == 1
 
+    def test_unordered_score_does_not_depend_on_expected_order(self):
+        called = [
+            ToolCall(name="search", input_parameters={"to": "NYC", "on": 2}),
+            ToolCall(name="search", input_parameters={"to": "SFO", "on": 9}),
+        ]
+        first = ToolCall(name="search", input_parameters={"to": "NYC", "on": 1})
+        second = ToolCall(
+            name="search", input_parameters={"to": "NYC", "on": 2}
+        )
+        # The second expected call matches the first call exactly, so the best
+        # pairing scores (0 + 1) / 2 whichever expected call is listed first.
+        for expected in ([first, second], [second, first]):
+            metric = _measure(
+                called,
+                expected,
+                evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+            )
+            assert metric.score == 0.5
+
     def test_input_parameters_left_blank_are_not_compared(self):
         metric = _measure(
             [ToolCall(name="search", input_parameters={"to": "NYC"})],
