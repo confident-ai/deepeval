@@ -62,11 +62,15 @@ def fake_av():
 class FakeTrack:
     kind = "audio"
 
-    def __init__(self, frames):
+    def __init__(self, frames, ended=None):
         self._frames = list(frames)
+        self._ended = ended
 
     async def recv(self):
         if not self._frames:
+            # A test can hold the track open until it has sent its text.
+            if self._ended is not None:
+                await self._ended.wait()
             raise RuntimeError("track ended")
         await asyncio.sleep(0)
         return self._frames.pop(0)
@@ -94,6 +98,7 @@ class FakeChannel:
 class FakePeerConnection:
     instances = []
     agent_frames = []
+    track_ended = None
     connects = True
 
     def __init__(self, configuration=None):
@@ -134,7 +139,9 @@ class FakePeerConnection:
     def _establish(self):
         self.connectionState = "connected"
         self.handlers["connectionstatechange"]()
-        self.handlers["track"](FakeTrack(type(self).agent_frames))
+        self.handlers["track"](
+            FakeTrack(type(self).agent_frames, type(self).track_ended)
+        )
         for channel in self.channels:
             channel.open()
 
@@ -319,10 +326,17 @@ async def test_connect_posts_the_offer_and_waits_for_the_agent(fake_stack):
 
 async def test_agent_audio_and_text_arrive_as_events(fake_stack):
     FakePeerConnection.agent_frames = [agent_frame(b"\x02\x00" * 480)]
-    connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
-    await connector.connect()
-    pc = FakePeerConnection.instances[-1]
-    pc.channels[0].handlers["message"](json.dumps({"transcript": "Hello"}))
+    # The track ending completes the turn, so end it only after the
+    # transcript is sent; otherwise the order depends on scheduling.
+    FakePeerConnection.track_ended = asyncio.Event()
+    try:
+        connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
+        await connector.connect()
+        pc = FakePeerConnection.instances[-1]
+        pc.channels[0].handlers["message"](json.dumps({"transcript": "Hello"}))
+        FakePeerConnection.track_ended.set()
+    finally:
+        FakePeerConnection.track_ended = None
 
     events = []
     async for event in connector.iter_agent_events():
