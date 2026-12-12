@@ -538,3 +538,49 @@ def test_flushing_traces_flushes_exported_spans(tracer, exporter):
 
     assert flush_traces(timeout=5)
     assert [span.name for span in exporter.get_finished_spans()] == ["chat"]
+
+
+
+def test_same_end_time_prefers_later_model_output():
+    """When two spans end in the same clock tick, the later span's output wins."""
+    from deepeval.tracing.otel.bridge import _content_of, _derive_content, _TraceState
+    from deepeval.tracing.types import LlmSpan, Trace, TraceSpanStatus
+
+    span1 = LlmSpan(
+        uuid="s1",
+        trace_uuid="t1",
+        name="llm1",
+        status=TraceSpanStatus.SUCCESS,
+        children=[],
+        start_time=10.0,
+        end_time=20.0,
+        model="gpt-4o",
+        input="hi",
+        output="first",
+    )
+    span2 = LlmSpan(
+        uuid="s2",
+        trace_uuid="t1",
+        name="llm2",
+        status=TraceSpanStatus.SUCCESS,
+        children=[],
+        start_time=10.0,
+        end_time=20.0,
+        model="gpt-4o",
+        input="hi",
+        output="second",
+    )
+
+    _, out = _content_of([span1, span2])
+    assert out == "second"
+
+    trace = Trace(
+        uuid="t1",
+        root_spans=[],
+        start_time=10.0,
+        status=TraceSpanStatus.SUCCESS,
+    )
+    state = _TraceState(owned=True)
+    _derive_content(trace, state, span1)
+    _derive_content(trace, state, span2)
+    assert trace.output == "second"
