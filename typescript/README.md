@@ -249,7 +249,7 @@ Still Python-only:
 - **Synthesizer** — synthetic dataset generation. Write goldens by hand or pull them from Confident AI instead.
 - **Benchmarks** — MMLU, HellaSwag, DROP, BIG-Bench Hard, TruthfulQA, HumanEval, GSM8K.
 - **Red teaming** and **prompt optimization**.
-- **RAGAS metrics**, plus `AgentLoopDetectionMetric` and `ToolPermissionMetric`.
+- **RAGAS metrics**, plus `AgentLoopDetectionMetric`.
 - **Integrations** for CrewAI, LlamaIndex, Pydantic AI, Google ADK, AWS AgentCore, Strands, and the Anthropic client.
 
 <br />

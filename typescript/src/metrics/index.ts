@@ -239,6 +239,10 @@ export {
   type PatternMatchMetricOptions,
 } from "@/metrics/pattern-match";
 export {
+  ToolPermissionMetric,
+  type ToolPermissionMetricOptions,
+} from "@/metrics/tool-permission";
+export {
   ToolCorrectnessMetric,
   type ToolCorrectnessMetricOptions,
   type ToolCorrectnessTemplateOverride,

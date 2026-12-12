@@ -2,7 +2,7 @@
 id: metrics-tool-permission
 title: Tool Permission
 sidebar_label: Tool Permission
-languages: [python]
+languages: [python, typescript]
 ---
 
 <MetricTagsDisplayer community={true} singleTurn={true} usesLLMs={false} referenceless={true} />
@@ -17,11 +17,15 @@ The `ToolPermissionMetric` does **not** rely on an LLM for evaluation. It checks
 
 To use the `ToolPermissionMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
 
-- `tools_called`
+- <Term py="tools_called" ts="toolsCalled"/>
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how the tools called are used for metric calculation.
 
 ## Usage
+
+<Switch>
+
+<Case id="python">
 
 ```python
 from deepeval import evaluate
@@ -48,21 +52,58 @@ test_case = LLMTestCase(
 evaluate(test_cases=[test_case], metrics=[metric])
 ```
 
+</Case>
+
+<Case id="typescript">
+
+```typescript
+import { evaluate } from "deepeval";
+import { ToolPermissionMetric } from "deepeval/metrics";
+import { LLMTestCase, ToolCall } from "deepeval/test-case";
+
+const metric = new ToolPermissionMetric({
+  allowedTools: ["search_kb", "reply_to_customer"], // allowlist (least privilege)
+  deniedTools: ["issue_refund"], // optional denylist
+  threshold: 1.0,
+  verboseMode: true,
+});
+
+const testCase = new LLMTestCase({
+  input: "What is my refund status?",
+  actualOutput: "Your refund is being processed.",
+  toolsCalled: [new ToolCall({ name: "search_kb" })],
+});
+
+// To run metric as a standalone
+// await metric.measure(testCase);
+// console.log(metric.score, metric.reason);
+
+await evaluate([testCase], [metric]);
+```
+
+</Case>
+
+</Switch>
+
 There is at least **ONE** required and **FIVE** optional parameters when creating a `ToolPermissionMetric`:
 
-- `allowed_tools`: a list of permitted tool names (an allowlist). If provided, any called tool not in this list is unauthorized.
-- `denied_tools`: a list of forbidden tool names (a denylist). Any called tool in this list is unauthorized, and a denial always takes precedence over an allow.
-- [Optional] `threshold`: a float representing the minimum passing threshold. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `1.0` (any unauthorized call fails).
-- [Optional] `include_reason`: a boolean which when set to `True`, includes a reason listing the unauthorized tools. Defaulted to `True`.
-- [Optional] `strict_mode`: a boolean which enforces a binary metric score, defaulted to `False`.
-- [Optional] `verbose_mode`: a boolean which when set to `True`, prints the intermediate steps used to calculate the metric to the console. Defaulted to `False`.
-- [Optional] `flaky`: a boolean which when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
+- <Term py="allowed_tools" ts="allowedTools"/>: a list of permitted tool names (an allowlist). If provided, any called tool not in this list is unauthorized.
+- <Term py="denied_tools" ts="deniedTools"/>: a list of forbidden tool names (a denylist). Any called tool in this list is unauthorized, and a denial always takes precedence over an allow.
+- [Optional] `threshold`: a float representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `1.0` (any unauthorized call fails).
+- [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, includes a reason listing the unauthorized tools. Defaulted to <Term py="True" ts="true"/>.
+- [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which enforces a binary metric score, defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate the metric to the console. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
 
-At least one of `allowed_tools` or `denied_tools` must be provided.
+At least one of <Term py="allowed_tools" ts="allowedTools"/> or <Term py="denied_tools" ts="deniedTools"/> must be provided.
 
 ### As a Standalone
 
 You can also run the `ToolPermissionMetric` on a single test case as a standalone, one-off execution.
+
+<Switch>
+
+<Case id="python">
 
 ```python
 ...
@@ -71,13 +112,28 @@ metric.measure(test_case)
 print(metric.score, metric.reason)
 ```
 
+</Case>
+
+<Case id="typescript">
+
+```typescript
+// ...
+
+await metric.measure(testCase);
+console.log(metric.score, metric.reason);
+```
+
+</Case>
+
+</Switch>
+
 ## How Is It Calculated?
 
 The `ToolPermissionMetric` score is calculated according to the following equation:
 
 <Equation formula="\text{Tool Permission Score} = \frac{\text{Number of Authorized Tool Calls}}{\text{Total Number of Tool Calls}}" />
 
-A tool call is **unauthorized** if the tool is in `denied_tools`, or if `allowed_tools` is provided and the tool is not in it. When no tools were called, the score is `1`. The metric is successful when the score is greater than or equal to the `threshold`.
+A tool call is **unauthorized** if the tool is in <Term py="denied_tools" ts="deniedTools"/>, or if <Term py="allowed_tools" ts="allowedTools"/> is provided and the tool is not in it. When no tools were called, the score is `1`. The metric is successful when the score is greater than or equal to the `threshold`.
 
 ## FAQs
 
