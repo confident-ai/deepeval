@@ -606,7 +606,10 @@ def _content_of(spans: Sequence[BaseSpan]) -> Tuple[Any, Any]:
             else None
         ),
         (
-            max(with_output, key=lambda span: span.end_time).output
+            max(
+                enumerate(with_output),
+                key=lambda pair: (pair[1].end_time, pair[0]),
+            )[1].output
             if with_output
             else None
         ),
@@ -645,7 +648,7 @@ def _derive_content(trace: Trace, state: _TraceState, span: BaseSpan) -> None:
             trace, state, "input", span.start_time, latest_user_text(span.input)
         )
     if span.output is not None and _replaceable(
-        trace, state, "output", lambda chosen: span.end_time > chosen
+        trace, state, "output", lambda chosen: span.end_time >= chosen
     ):
         _derive(trace, state, "output", span.end_time, span.output)
 
