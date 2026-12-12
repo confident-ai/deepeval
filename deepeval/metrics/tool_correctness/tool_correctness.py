@@ -103,15 +103,23 @@ class ToolCorrectnessMetric(BaseMetric):
         self.available_tools = available_tools
         self.threshold = 1 if strict_mode else threshold
         self.eval_mode = resolve_eval_mode(eval_mode)
-        self.model, self.using_native_model = initialize_model(
-            model, self.eval_mode
+        if available_tools or model is not None:
+            self.model, self.using_native_model = initialize_model(
+                model, self.eval_mode
+            )
+        else:
+            self.model, self.using_native_model = None, False
+        self.system_one_model = (
+            initialize_system_one_model(system_one_model, self.eval_mode)
+            if available_tools or system_one_model is not None
+            else None
         )
-        self.system_one_model = initialize_system_one_model(
-            system_one_model, self.eval_mode
-        )
+        active_model = self.model or self.system_one_model
         self.evaluation_model = (
-            self.model or self.system_one_model
-        ).get_model_name()
+            active_model.get_model_name()
+            if active_model is not None
+            else "deterministic"
+        )
         self.async_mode = async_mode
         self.include_reason = include_reason
         self.strict_mode = strict_mode
