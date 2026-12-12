@@ -341,3 +341,41 @@ def test_markdown_export_keeps_pipes_and_line_breaks_inside_their_cells(
     assert classifier_aggregate[2].strip() == "0.00% \\| passed=0 \\| failed=1"
     assert classifier_aggregate[3].strip() == "0"
     assert classifier_aggregate[4].strip() == "1"
+
+
+
+def test_console_report_escapes_rich_markup_tags():
+    """Text with closing/opening bracket tags like [/INST] or [red]x[/red] must not crash or strip."""
+    import io
+    from rich.console import Console
+
+    case = EvalTestResult(
+        name="case [/INST]",
+        success=False,
+        metrics_data=[
+            MetricData(
+                name="ExactMatch",
+                score=0.0,
+                threshold=1.0,
+                success=False,
+                reason="Mismatch near [/INST] and [red]this[/red]",
+                strictMode=False,
+                evaluationModel=None,
+                error=None,
+                evaluationCost=None,
+                verboseLogs=None,
+            )
+        ],
+        conversational=False,
+        turns=None,
+        input="Prompt [/INST] end",
+        actual_output="keep [red]this[/red] literal",
+        expected_output="expected [/INST]",
+    )
+    buf = io.StringIO()
+    report = EvaluationConsoleReport([case])
+    report.console = Console(file=buf, force_terminal=False, width=200)
+    report.console.print(report._build_display_elements(truncate=False))
+    output = buf.getvalue()
+    assert "[/INST]" in output
+    assert "[red]this[/red]" in output
