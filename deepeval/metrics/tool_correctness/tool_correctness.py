@@ -137,7 +137,11 @@ class ToolCorrectnessMetric(BaseMetric):
         _in_component: bool = False,
     ) -> float:
 
-        prepare_measure(self, test_case)
+        prepare_measure(
+            self,
+            test_case,
+            multimodal=False if self.model is None else None,
+        )
         self.test_case = test_case
 
         with metric_progress_indicator(
@@ -235,7 +239,11 @@ class ToolCorrectnessMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        prepare_measure(self, test_case)
+        prepare_measure(
+            self,
+            test_case,
+            multimodal=False if self.model is None else None,
+        )
         with metric_progress_indicator(
             self,
             async_mode=True,
