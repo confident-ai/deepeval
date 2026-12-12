@@ -270,7 +270,7 @@ export class TurnFaithfulnessMetric extends BaseConversationalMetric {
   private calculateScore(): number {
     if (this.scores.length === 0) return 1;
     const total = this.scores.reduce((sum, s) => sum + s.score, 0);
-    return total / this.scores.length;
+    return this.applyStrictMode(total / this.scores.length);
   }
 
   private async generateFinalReason(): Promise<string | undefined> {
