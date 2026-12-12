@@ -119,7 +119,7 @@ class GSM8K(DeepEvalBaseBenchmark):
         # For native models, shouldn't happen but just in case
         if isinstance(prediction, tuple):
             prediction = prediction[0]
-        prediction = str(prediction)
+        prediction = str(prediction).replace(",", "")
 
         score = self.scorer.exact_match_score(
             golden.expected_output, prediction
