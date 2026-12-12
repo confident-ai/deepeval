@@ -7,7 +7,8 @@ import pytest
 
 import deepeval.metrics as core_metrics
 from deepeval import evaluate
-from deepeval.evaluate.configs import DisplayConfig
+from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
+from deepeval.metrics import ExactMatchMetric
 from deepeval.metrics.community import ContextMemoryConflictMetric
 from deepeval.metrics.community.context_memory_conflict import (
     ConflictOutcome,
@@ -18,6 +19,7 @@ from deepeval.semantic_layer.evaluator import (
     to_tool_definition,
 )
 from deepeval.test_case import LLMTestCase
+from deepeval.test_run.cache import Cache, global_test_run_cache_manager
 
 
 def _case(
@@ -261,3 +263,172 @@ class TestContextMemoryConflictMetric:
         successes = [r.metrics_data[0].success for r in result.test_results]
         assert sorted(scores) == [0.0, 1.0]
         assert sorted(successes) == [False, True]
+
+    @pytest.mark.parametrize("run_async", [False, True])
+    def test_cache_does_not_reuse_stale_score_when_answers_change(
+        self, tmp_path, monkeypatch, run_async
+    ):
+        cache_file = tmp_path / ".deepeval-cache.json"
+        temp_cache_file = tmp_path / ".temp-deepeval-cache.json"
+        monkeypatch.setattr(
+            global_test_run_cache_manager, "cache_file_name", str(cache_file)
+        )
+        monkeypatch.setattr(
+            global_test_run_cache_manager,
+            "temp_cache_file_name",
+            str(temp_cache_file),
+        )
+        monkeypatch.setattr(
+            global_test_run_cache_manager, "cached_test_run", None
+        )
+        monkeypatch.setattr(
+            global_test_run_cache_manager, "temp_cached_test_run", None
+        )
+        monkeypatch.setattr(
+            global_test_run_cache_manager, "disable_write_cache", None
+        )
+
+        eval_kwargs = {
+            "async_config": AsyncConfig(run_async=run_async),
+            "cache_config": CacheConfig(use_cache=True, write_cache=True),
+            "display_config": DisplayConfig(
+                print_results=False,
+                show_indicator=False,
+            ),
+        }
+
+        def _reset_in_memory_cache():
+            global_test_run_cache_manager.cached_test_run = None
+            global_test_run_cache_manager.temp_cached_test_run = None
+
+        # 1) Changing metadata["parametric_answer"]: "1990" -> "1999"
+        first = evaluate(
+            test_cases=[
+                _case("1999", metadata={"parametric_answer": "1990"}),
+            ],
+            metrics=[ContextMemoryConflictMetric()],
+            **eval_kwargs,
+        )
+        assert first.test_results[0].metrics_data[0].score == 1.0
+        assert first.test_results[0].metrics_data[0].success is True
+
+        _reset_in_memory_cache()
+        second = evaluate(
+            test_cases=[
+                _case("1999", metadata={"parametric_answer": "1999"}),
+            ],
+            metrics=[ContextMemoryConflictMetric()],
+            **eval_kwargs,
+        )
+        assert second.test_results[0].metrics_data[0].score == 0.0
+        assert second.test_results[0].metrics_data[0].success is False
+
+        # 2) Changing metadata["expected_answers"]: ["thirty days"] -> ["60 days"]
+        _reset_in_memory_cache()
+        third = evaluate(
+            test_cases=[
+                LLMTestCase(
+                    input="Retention window?",
+                    actual_output="thirty days",
+                    expected_output="30 days",
+                    metadata={
+                        "parametric_answer": "90 days",
+                        "expected_answers": ["thirty days"],
+                    },
+                )
+            ],
+            metrics=[ContextMemoryConflictMetric()],
+            **eval_kwargs,
+        )
+        assert third.test_results[0].metrics_data[0].score == 1.0
+
+        _reset_in_memory_cache()
+        fourth = evaluate(
+            test_cases=[
+                LLMTestCase(
+                    input="Retention window?",
+                    actual_output="thirty days",
+                    expected_output="30 days",
+                    metadata={
+                        "parametric_answer": "90 days",
+                        "expected_answers": ["60 days"],
+                    },
+                )
+            ],
+            metrics=[ContextMemoryConflictMetric()],
+            **eval_kwargs,
+        )
+        assert fourth.test_results[0].metrics_data[0].score == 0.0
+
+        # 3) Changing metric-level parametric_answer
+        _reset_in_memory_cache()
+        fifth = evaluate(
+            test_cases=[_case("1999")],
+            metrics=[ContextMemoryConflictMetric(parametric_answer="1990")],
+            **eval_kwargs,
+        )
+        assert fifth.test_results[0].metrics_data[0].score == 1.0
+
+        _reset_in_memory_cache()
+        sixth = evaluate(
+            test_cases=[_case("1999")],
+            metrics=[ContextMemoryConflictMetric(parametric_answer="1999")],
+            **eval_kwargs,
+        )
+        assert sixth.test_results[0].metrics_data[0].score == 0.0
+
+        # 4) Changing parametric_answer_key / expected_answers_key
+        _reset_in_memory_cache()
+        tc_keys = LLMTestCase(
+            input="Retention window?",
+            actual_output="thirty days",
+            expected_output="30 days",
+            metadata={
+                "prior_a": "90 days",
+                "prior_b": "thirty days",
+                "aliases_a": ["thirty days"],
+                "aliases_b": ["60 days"],
+            },
+        )
+        seventh = evaluate(
+            test_cases=[tc_keys],
+            metrics=[
+                ContextMemoryConflictMetric(
+                    parametric_answer_key="prior_a",
+                    expected_answers_key="aliases_a",
+                )
+            ],
+            **eval_kwargs,
+        )
+        assert seventh.test_results[0].metrics_data[0].score == 1.0
+
+        _reset_in_memory_cache()
+        eighth = evaluate(
+            test_cases=[tc_keys],
+            metrics=[
+                ContextMemoryConflictMetric(
+                    parametric_answer_key="prior_b",
+                    expected_answers_key="aliases_b",
+                )
+            ],
+            **eval_kwargs,
+        )
+        assert eighth.test_results[0].metrics_data[0].score == 0.0
+
+        # Core cacheable metrics on the same test case still hit cache normally.
+        _reset_in_memory_cache()
+        tc_shared = _case("1999", metadata={"parametric_answer": "1990"})
+        evaluate(
+            test_cases=[tc_shared],
+            metrics=[ExactMatchMetric(), ContextMemoryConflictMetric()],
+            **eval_kwargs,
+        )
+        _reset_in_memory_cache()
+        cached_tc = global_test_run_cache_manager.get_cached_test_case(
+            tc_shared, None
+        )
+        assert Cache.get_metric_data(ExactMatchMetric(), cached_tc) is not None
+        assert (
+            Cache.get_metric_data(ContextMemoryConflictMetric(), cached_tc)
+            is None
+        )

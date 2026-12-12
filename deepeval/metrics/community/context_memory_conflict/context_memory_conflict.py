@@ -102,6 +102,9 @@ class ContextMemoryConflictMetric(BaseMetric):
         SingleTurnParams.ACTUAL_OUTPUT,
         SingleTurnParams.EXPECTED_OUTPUT,
     ]
+    # Deterministic and reads scoring inputs from test_case.metadata and
+    # metric-specific fields outside the test-case and metric cache keys.
+    _disable_cache: ClassVar[bool] = True
     evaluator_info = EvaluatorInfo(
         summary=(
             "Measures whether a RAG answer follows the expected context-grounded "
