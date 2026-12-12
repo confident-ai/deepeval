@@ -1,3 +1,4 @@
+import os
 from typing import (
     Optional,
     Dict,
@@ -17,7 +18,9 @@ from deepeval.config.settings import get_settings
 
 retry_openai = create_retry_decorator(PS.OPENAI)
 
-DEFAULT_STT_MODEL = "gpt-4o-transcribe"
+DEFAULT_STT_MODEL = "gpt-transcribe"
+_LEGACY_STT_MODEL = "gpt-4o-transcribe"
+_NATIVE_OPENAI_URL = "https://api.openai.com/v1"
 
 _STT_TOKEN_PRICE = {
     "gpt-4o-transcribe": (6.0, 10.0),
@@ -26,6 +29,7 @@ _STT_TOKEN_PRICE = {
 
 _STT_PRICE_PER_MINUTE = {
     "whisper-1": 0.006,
+    "gpt-transcribe": 0.0045,
 }
 
 
@@ -47,7 +51,19 @@ class OpenAISTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
         **kwargs,
     ):
         settings = get_settings()
-        self.name = parse_model_name(model or DEFAULT_STT_MODEL)
+        # Match the SDK's base URL precedence without changing its routing.
+        effective_base_url = (
+            base_url
+            if base_url is not None
+            else os.environ.get("OPENAI_BASE_URL")
+        )
+        native_openai = (
+            effective_base_url is None
+            or str(effective_base_url).rstrip("/") == _NATIVE_OPENAI_URL
+        )
+        self.name = parse_model_name(
+            model or (DEFAULT_STT_MODEL if native_openai else _LEGACY_STT_MODEL)
+        )
         _in, _out = _STT_TOKEN_PRICE.get(self.name, (None, None))
         self.cost_per_1m_input_tokens = (
             cost_per_1m_input_tokens
@@ -59,10 +75,11 @@ class OpenAISTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
             if cost_per_1m_output_tokens is not None
             else _out
         )
+        duration_price = _STT_PRICE_PER_MINUTE.get(self.name)
+        if self.name == DEFAULT_STT_MODEL and not native_openai:
+            duration_price = None
         self.cost_per_minute = (
-            cost_per_minute
-            if cost_per_minute is not None
-            else _STT_PRICE_PER_MINUTE.get(self.name)
+            cost_per_minute if cost_per_minute is not None else duration_price
         )
         self.api_key = (
             SecretStr(api_key)
@@ -119,15 +136,15 @@ class OpenAISTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
         if usage_type == "tokens":
             in_p = self.cost_per_1m_input_tokens
             out_p = self.cost_per_1m_output_tokens
-            if in_p is None and out_p is None:
-                return None
-            cost = 0.0
-            if in_p is not None:
-                cost += getattr(usage, "input_tokens", 0) / 1e6 * in_p
-            if out_p is not None:
-                cost += getattr(usage, "output_tokens", 0) / 1e6 * out_p
-            return cost
+            if in_p is not None or out_p is not None:
+                cost = 0.0
+                if in_p is not None:
+                    cost += getattr(usage, "input_tokens", 0) / 1e6 * in_p
+                if out_p is not None:
+                    cost += getattr(usage, "output_tokens", 0) / 1e6 * out_p
+                return cost
 
+        # GPT-Transcribe is billed by audio duration even if it reports tokens.
         if self.cost_per_minute is not None:
             seconds = (
                 getattr(usage, "seconds", None)

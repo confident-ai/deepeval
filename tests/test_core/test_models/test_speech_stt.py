@@ -4,6 +4,13 @@ import json as jsonlib
 from typing import List
 
 import pytest
+from openai import AsyncOpenAI, OpenAI, __version__ as openai_version
+
+# Match the client type checked by the installed OpenAI SDK.
+if int(openai_version.split(".", 1)[0]) >= 3:
+    import httpx2 as httpx
+else:
+    import httpx
 
 from deepeval.models import (
     AssemblyAISTTModel,
@@ -411,6 +418,118 @@ async def test_openai_still_streams_partials_through_the_shared_mixin():
 
     assert seen == ["openai partial"]
     assert model.supports_streaming() is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "base_url, env_url, selected_model, expected_url, expected_model, expected_cost",
+    [
+        (
+            None,
+            None,
+            None,
+            "https://api.openai.com/v1",
+            "gpt-transcribe",
+            0.00225,
+        ),
+        (
+            "https://api.openai.com/v1/",
+            "https://gateway.example/v1/",
+            None,
+            "https://api.openai.com/v1",
+            "gpt-transcribe",
+            0.00225,
+        ),
+        (
+            "https://gateway.example/v1",
+            None,
+            None,
+            "https://gateway.example/v1",
+            "gpt-4o-transcribe",
+            0.001,
+        ),
+        (
+            None,
+            "https://gateway.example/v1/",
+            None,
+            "https://gateway.example/v1",
+            "gpt-4o-transcribe",
+            0.001,
+        ),
+        (
+            None,
+            None,
+            "gpt-4o-mini-transcribe",
+            "https://api.openai.com/v1",
+            "gpt-4o-mini-transcribe",
+            0.0005,
+        ),
+    ],
+    ids=[
+        "native",
+        "native-explicit-url",
+        "custom-url",
+        "custom-env-url",
+        "explicit-model",
+    ],
+)
+async def test_openai_batch_model_and_usage(
+    monkeypatch,
+    base_url,
+    env_url,
+    selected_model,
+    expected_url,
+    expected_model,
+    expected_cost,
+):
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    if env_url is not None:
+        monkeypatch.setenv("OPENAI_BASE_URL", env_url)
+    requests = []
+
+    def reply(request):
+        requests.append((str(request.url), request.read()))
+        return httpx.Response(
+            200,
+            json={
+                "text": "hello",
+                "usage": {
+                    "type": "tokens",
+                    "input_tokens": 100,
+                    "output_tokens": 40,
+                    "total_tokens": 140,
+                },
+            },
+        )
+
+    transport = httpx.MockTransport(reply)
+    with httpx.Client(transport=transport) as sync_http:
+        async with httpx.AsyncClient(transport=transport) as async_http:
+            monkeypatch.setattr(
+                "deepeval.models.stt.openai.openai.OpenAI",
+                lambda **kwargs: OpenAI(http_client=sync_http, **kwargs),
+            )
+            monkeypatch.setattr(
+                "deepeval.models.stt.openai.openai.AsyncOpenAI",
+                lambda **kwargs: AsyncOpenAI(http_client=async_http, **kwargs),
+            )
+            model = OpenAISTTModel(
+                api_key="test-key", base_url=base_url, model=selected_model
+            )
+            assert model.get_model_name() == expected_model
+
+            audio = wav_audio(seconds=30)
+            for text, cost in [
+                model.transcribe(audio),
+                await model.a_transcribe(audio),
+            ]:
+                assert text == "hello"
+                assert cost == pytest.approx(expected_cost)
+
+    assert len(requests) == 2
+    for url, body in requests:
+        assert url == f"{expected_url}/audio/transcriptions"
+        assert b'name="model"\r\n\r\n' + expected_model.encode() in body
 
 
 #
