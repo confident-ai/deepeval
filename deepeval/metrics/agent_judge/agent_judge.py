@@ -393,7 +393,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             tools.append(
                 JudgeTool(
                     name="read_conversation",
-                    description="Read the conversation: the turns from `start` to `end` (0-based, end exclusive; all turns by default) and the conversation-level fields. Long turns are cut short: pass `turn` to read one turn's `field` (content by default) in pieces, starting at `offset` (0 by default).",
+                    description="Read the conversation: the turns from `start` to `end` (0-based, end exclusive; all turns by default) and the conversation-level fields. Pass `field` and `offset` (0 by default) to read a long field in pieces. Omit `turn` for conversation fields like `expected_tools`, or pass `turn` for a turn's field (content by default).",
                     parameters={
                         "type": "object",
                         "properties": {
@@ -1167,6 +1167,26 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         turns = test_case.turns or []
         if args.get("turn") is not None:
             return self._read_turn(turns, args)
+        fields = [
+            name
+            for name in _CONVERSATION_FIELDS
+            if _field_present(name, getattr(test_case, name, None))
+        ]
+        field = args.get("field")
+        if field is not None:
+            if field not in fields:
+                return {
+                    "error": f"The conversation has no {field!r} field. Fields: {', '.join(fields)}."
+                }
+            return {
+                "field": field,
+                **_page(
+                    _field_text(test_case, field),
+                    args,
+                    f"read_conversation with field {field!r}",
+                ),
+            }
+
         start = int(args.get("start") or 0)
         end = int(args["end"]) if args.get("end") is not None else len(turns)
         shown = []
@@ -1177,17 +1197,24 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             if clipped != full:
                 cut.append(i)
             shown.append({"index": i, **clipped})
-        result: Dict[str, Any] = {}
+        notes = []
         if cut:
-            result["note"] = (
+            notes.append(
                 f"Turns {cut} are cut short. Read one in full with "
                 "read_conversation, `turn`, `field` and `offset`."
             )
-        result.update(total_turns=len(turns), turns=shown)
-        for name in _CONVERSATION_FIELDS:
-            value = getattr(test_case, name, None)
-            if _field_present(name, value):
-                result[name] = _preview(_jsonable(value))
+        values = {name: _jsonable(getattr(test_case, name)) for name in fields}
+        previews = {k: _preview(v) for k, v in values.items()}
+        shortened = [k for k in values if previews[k] != values[k]]
+        if shortened:
+            notes.append(
+                f"Fields {shortened} are cut short. Read one in full with "
+                "read_conversation, `field` and `offset` without `turn`."
+            )
+        result: Dict[str, Any] = {}
+        if notes:
+            result["note"] = " ".join(notes)
+        result.update(total_turns=len(turns), turns=shown, **previews)
         return result
 
     def _list_spans(self, test_case: LLMTestCase) -> List[Dict[str, Any]]:
@@ -1878,7 +1905,7 @@ def _present_fields(test_case: LLMTestCase) -> List[str]:
     ]
 
 
-def _field_text(test_case: LLMTestCase, field: str) -> str:
+def _field_text(test_case: AnyTestCase, field: str) -> str:
     return _as_text(_jsonable(getattr(test_case, field)))
 
 
