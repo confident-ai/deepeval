@@ -26,6 +26,7 @@ from deepeval.metrics import (
     VoiceNaturalnessMetric,
     VoiceReliabilityMetric,
 )
+from deepeval.metrics.community import BargeInYieldMetric
 from deepeval.models import HumeDecisionModel
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 
@@ -34,6 +35,7 @@ AUDIO_CHECK_METRICS = [
     AgentInterruptionMetric,
     AudioDropoutMetric,
     BackgroundNoiseMetric,
+    BargeInYieldMetric,
     DeadStreamMetric,
     EchoMetric,
     FailedResponseMetric,

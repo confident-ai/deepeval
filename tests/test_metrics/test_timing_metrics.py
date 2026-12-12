@@ -7,20 +7,20 @@ from deepeval.metrics import (
     TimeToFirstResponseMetric,
     UserInterruptionMetric,
 )
+from deepeval.metrics.community import BargeInYieldMetric
 from deepeval.test_case import Turn
 from tests.test_metrics.helpers import (
-    other_voice,
     CLEAN_GAPS,
     STAMPS_NOTE,
     agent_backs_off_call,
     measure,
     measure_recording,
+    other_voice,
     speech_like,
     timed_call,
     to_audio,
     undecodable,
 )
-
 
 TIMING_ISSUES = [
     (
@@ -47,6 +47,7 @@ TIMING_ISSUES = [
 METRICS = [metric_class for metric_class, _, _, _ in TIMING_ISSUES] + [
     TimeToFirstResponseMetric,
     UserInterruptionMetric,
+    BargeInYieldMetric,
 ]
 
 

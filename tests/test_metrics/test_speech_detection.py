@@ -20,6 +20,7 @@ from deepeval.metrics import (
     UserInterruptionMetric,
     VoiceReliabilityMetric,
 )
+from deepeval.metrics.community import BargeInYieldMetric
 from deepeval.metrics.voice.utils import call_activity as activity_module
 from deepeval.metrics.voice.utils import speech_detection
 from deepeval.metrics.voice.utils.call_activity import (
@@ -48,6 +49,7 @@ RECORDING_METRICS = [
     TurnTakingNaturalnessMetric,
     AbruptCutoffMetric,
     UserInterruptionMetric,
+    BargeInYieldMetric,
 ]
 TURN_AUDIO_METRICS = [
     AgentInterruptionMetric,
@@ -56,6 +58,7 @@ TURN_AUDIO_METRICS = [
     TimeToFirstResponseMetric,
     TurnTakingNaturalnessMetric,
     UserInterruptionMetric,
+    BargeInYieldMetric,
     FailedResponseMetric,
     RepromptMetric,
     AgentResponsivenessMetric,
