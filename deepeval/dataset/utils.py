@@ -66,7 +66,9 @@ def serialize_golden_for_api(
     golden: Union[Golden, ConversationalGolden], finalized: bool
 ) -> Dict[str, Any]:
     golden._prepare_for_api()
-    golden_body = golden.model_dump(by_alias=True, exclude_none=True)
+    golden_body = golden.model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
     strip_local_golden_fields([golden_body])
     golden_body["finalized"] = finalized
     return golden_body
