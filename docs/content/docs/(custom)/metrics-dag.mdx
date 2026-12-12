@@ -383,6 +383,10 @@ judgement.add_verdict(verdict=False, score=0)          # ends the path with a sc
 judgement.add_verdict(verdict=True, then=another_node) # continues to another node or metric
 ```
 
+A `GEval` leaf uses its own `model` when you set one. Omit the leaf's `model` to use the judge configured on the `DAGMetric`.
+
+DeepEval recomputes a DAG's score when a `GEval` leaf explicitly uses a custom judge, including in nested DAGs. Two instances with the same model name can connect to different backends.
+
 </Case>
 
 <Case id="typescript">
