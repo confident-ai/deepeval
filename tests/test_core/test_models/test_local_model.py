@@ -169,3 +169,33 @@ def test_local_generate_returns_zero_cost(monkeypatch):
     output, cost = model.generate("test prompt")
     assert cost == 0.0
     assert output == "hello"
+
+
+
+def test_local_model_omits_temperature_when_unset_and_forwards_when_set(monkeypatch):
+    from unittest.mock import Mock
+
+    monkeypatch.setenv("LOCAL_MODEL_API_KEY", "test-key")
+    monkeypatch.setenv("LOCAL_MODEL_NAME", "reasoning-model")
+    monkeypatch.setenv("LOCAL_MODEL_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.delenv("TEMPERATURE", raising=False)
+    reset_settings(reload_dotenv=False)
+    _stub_openai_clients(monkeypatch)
+
+    fake_client = Mock()
+    fake_response = Mock()
+    fake_response.choices = [Mock(message=Mock(content="ok"))]
+    fake_client.chat.completions.create.return_value = fake_response
+
+    model_default = LocalModel()
+    model_default.load_model = lambda **kwargs: fake_client
+    model_default.generate("hi")
+    _, call_kwargs_default = fake_client.chat.completions.create.call_args
+    assert "temperature" not in call_kwargs_default
+
+    fake_client.chat.completions.create.reset_mock()
+    model_explicit = LocalModel(temperature=0.4)
+    model_explicit.load_model = lambda **kwargs: fake_client
+    model_explicit.generate("hi")
+    _, call_kwargs_explicit = fake_client.chat.completions.create.call_args
+    assert call_kwargs_explicit.get("temperature") == 0.4
