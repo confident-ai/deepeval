@@ -1,0 +1,157 @@
+---
+id: inference
+title: Inference.net
+sidebar_label: Inference.net
+languages: [python, typescript]
+---
+
+`deepeval` supports running evaluations with any provider that exposes an OpenAI-compatible Chat Completions API. You can connect [Inference.net](https://inference.net/) through `LocalModel` to run `deepeval` metrics against hosted open-weight models such as `deepseek-v4.1-flash`, `deepseek-v4.1-flash-1017-cyber` (available via Privileged Model Access), `moonshotai/kimi-k3.1-pro`, and `glm-5.3`.
+
+Follow the [Inference.net getting started guide](https://inference.net/docs/getting-started/) to create an `INFERENCE_API_KEY` and check the [Inference.net model catalog](https://inference.net/models/) for current model IDs.
+
+### Command Line
+
+To configure an Inference.net model as the default evaluator through the CLI and persist the prompted API key to `.env.local`, run:
+
+```bash
+deepeval set-local-model \
+    --model="deepseek-v4.1-flash" \
+    --base-url="https://api.inference.net/v1" \
+    --prompt-api-key \
+    --save=dotenv
+```
+
+Enter your `INFERENCE_API_KEY` when prompted. For US data residency on Inference.net-hosted models carrying the `US` badge in the model catalog, use `--base-url="https://us.api.inference.net/v1"`.
+
+:::tip[Persisting settings]
+`--save=dotenv` writes the prompted API key and settings to `.env.local` so subsequent evaluations can load `LOCAL_MODEL_API_KEY`.
+See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save) for other `--save` targets.
+:::
+
+### In Code
+
+Alternatively, you can configure `LocalModel` directly in code:
+
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+import os
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import LocalModel
+
+model = LocalModel(
+    model="deepseek-v4.1-flash",
+    base_url="https://api.inference.net/v1",
+    api_key=os.environ["INFERENCE_API_KEY"],
+    temperature=0,
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+There are **ZERO** mandatory and **SIX** optional parameters when creating a `LocalModel`:
+
+- [Optional] `model`: A string specifying the Inference.net model ID to use (for example, `"deepseek-v4.1-flash"`, `"moonshotai/kimi-k3.1-pro"`, or `"glm-5.3"`). Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error at runtime if unset.
+- [Optional] `api_key`: A string specifying your Inference.net API key (`INFERENCE_API_KEY`). Defaults to `LOCAL_MODEL_API_KEY` if not passed; raises an error at runtime if unset.
+- [Optional] `base_url`: A string specifying the Inference.net OpenAI-compatible endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US-hosted models). Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
+- [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
+- [Optional] `format`: A string stored by `LocalModel` but not used in requests. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset. To request a response format, pass `response_format` through `generation_kwargs` instead.
+- [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the `chat.completions.create(...)` call.
+
+:::tip
+Any `**kwargs` you would like to use for your model can be passed directly to `LocalModel(...)`; these are forwarded to the underlying OpenAI client constructor.
+:::
+
+</Tab>
+<Tab value="ENV">
+
+To use an Inference.net model via environment variables in `deepeval`, set `USE_LOCAL_MODEL=1`, `LOCAL_MODEL_BASE_URL=https://api.inference.net/v1`, `LOCAL_MODEL_API_KEY=$INFERENCE_API_KEY`, and `LOCAL_MODEL_NAME=deepseek-v4.1-flash` in your environment, then pass the model name to your metric:
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+
+answer_relevancy = AnswerRelevancyMetric(
+    model="deepseek-v4.1-flash",
+)
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["TypeScript", "ENV"]}>
+<Tab value="TypeScript">
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { LocalModel } from "deepeval/models";
+
+const model = new LocalModel({
+  model: "deepseek-v4.1-flash",
+  baseURL: "https://api.inference.net/v1",
+  apiKey: process.env.INFERENCE_API_KEY,
+  temperature: 0,
+});
+
+const answerRelevancy = new AnswerRelevancyMetric({ model });
+```
+
+There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `LocalModel`:
+
+- [Optional] `model`: A string specifying the Inference.net model ID to use. Defaults to `LOCAL_MODEL_NAME` if not passed; raises an error if unset.
+- [Optional] `apiKey`: A string specifying your Inference.net API key. Defaults to `LOCAL_MODEL_API_KEY` if not passed.
+- [Optional] `baseURL`: A string specifying the Inference.net endpoint (`"https://api.inference.net/v1"`, or `"https://us.api.inference.net/v1"` for US-hosted models). Defaults to `LOCAL_MODEL_BASE_URL` if not passed; raises an error if unset.
+- [Optional] `temperature`: A number specifying the model temperature. Defaults to `0`. Pass `null` to omit it from the request entirely.
+- [Optional] `defaultHeaders`: An object of extra HTTP headers sent with every request.
+- [Optional] `costPerInputToken`: A number specifying the cost for each input token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+- [Optional] `costPerOutputToken`: A number specifying the cost for each output token for the provided model. Defaults to the price in `deepeval`'s model cost registry, else `null`.
+
+</Tab>
+<Tab value="ENV">
+
+`deepeval` loads `.env` first, then `.env.<APP_ENV>` when configured, and `.env.local` last at import time. Later files take precedence, while existing `process.env` values win over all files. You can configure Inference.net without hardcoding credentials:
+
+```bash
+# .env.local
+LOCAL_MODEL_NAME=deepseek-v4.1-flash
+LOCAL_MODEL_BASE_URL=https://api.inference.net/v1
+LOCAL_MODEL_API_KEY=<your-inference-api-key>
+```
+
+Then instantiate `LocalModel` with no arguments and pass it to any metric:
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { LocalModel } from "deepeval/models";
+
+const answerRelevancy = new AnswerRelevancyMetric({
+  model: new LocalModel(),
+});
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>
+
+### Reverting to OpenAI
+
+To disable the custom OpenAI-compatible endpoint and clear the saved `.env.local` settings:
+
+```bash
+deepeval unset-local-model --save=dotenv
+```
+
+:::info
+See the [Inference.net documentation](https://inference.net/docs/getting-started/) for authentication and US data-residency options (`https://us.api.inference.net/v1`), and the [Inference.net model catalog](https://inference.net/models/) for available models (including `deepseek-v4.1-flash-1017-cyber` for accounts with Privileged Model Access).
+:::
