@@ -1,3 +1,4 @@
+import multiprocessing
 from typing import List, Optional, Dict
 
 from deepeval.dataset import Golden
@@ -11,12 +12,28 @@ from deepeval.benchmarks.human_eval.template import HumanEvalTemplate
 from deepeval.telemetry import capture_benchmark_run
 
 
+ALLOWED_IMPORTS = {
+    "collections",
+    "copy",
+    "hashlib",
+    "math",
+    "random",
+    "re",
+    "string",
+    "typing",
+}
+
+
+def restricted_import(name, *args, **kwargs):
+    if name.split(".")[0] not in ALLOWED_IMPORTS:
+        raise ImportError(f"Import of '{name}' is not allowed")
+    return __import__(name, *args, **kwargs)
+
+
 def secure_exec(code_str, global_vars=None, local_vars=None):
     """Securely execute code with restricted globals and locals."""
     if global_vars is None:
         global_vars = {}
-    if local_vars is None:
-        local_vars = {}
 
     # Create a restricted globals dictionary with only safe built-ins
     safe_globals = {
@@ -69,9 +86,12 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
             "False": False,
             "None": None,
             "math": __import__("math"),
+            "__import__": restricted_import,
         }
     }
     safe_globals.update(global_vars)
+    if local_vars is None:
+        local_vars = safe_globals
 
     try:
         # Compile the code first to validate syntax
@@ -81,6 +101,32 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
         return local_vars
     except Exception as e:
         raise e
+
+
+def _run_sample(code_str, started, passed):
+    started.set()
+    try:
+        secure_exec(code_str)
+        passed.value = 1
+    except BaseException:
+        pass
+
+
+def passes_check(code_str: str, timeout: float = 3.0) -> bool:
+    """Run a completion and its tests in a subprocess with a time limit."""
+    started = multiprocessing.Event()
+    passed = multiprocessing.Value("b", 0)
+    process = multiprocessing.Process(
+        target=_run_sample, args=(code_str, started, passed)
+    )
+    process.start()
+    while not started.wait(0.1) and process.is_alive():
+        pass
+    process.join(timeout)
+    if process.is_alive():
+        process.kill()
+        process.join()
+    return bool(passed.value)
 
 
 class HumanEval(DeepEvalBaseBenchmark):
@@ -201,14 +247,12 @@ class HumanEval(DeepEvalBaseBenchmark):
             )
             c = 0
             for function in functions:
-                try:
-                    full_code = function + "\n" + golden.expected_output
-                    secure_exec(full_code)
+                full_code = (
+                    f"{function}\n{golden.expected_output}\n"
+                    f"check({task.value})"
+                )
+                if passes_check(full_code):
                     c += 1
-                except AssertionError:
-                    pass
-                except Exception:
-                    pass
             self.c[task.value] = c
             self.functions[task.value] = functions
 
