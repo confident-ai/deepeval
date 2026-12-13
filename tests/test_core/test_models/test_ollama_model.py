@@ -108,3 +108,107 @@ def test_ollama_generate_returns_zero_cost(mock_require_dep, settings):
     output, cost = model.generate("test prompt")
     assert cost == 0
     assert output == "test output"
+
+
+########################################
+# Per-call clients are closed
+########################################
+
+
+class _FakeChatClient:
+    """Ollama client stub that records whether it was closed."""
+
+    def __init__(self, *args, raises=None, **kwargs):
+        self.kwargs = kwargs
+        self.raises = raises
+        self.closed = False
+
+    def chat(self, **kwargs):
+        from types import SimpleNamespace
+
+        if self.raises:
+            raise self.raises
+        return SimpleNamespace(message=SimpleNamespace(content="ok"))
+
+    def close(self):
+        self.closed = True
+
+
+class _FakeAsyncChatClient(_FakeChatClient):
+    async def chat(self, **kwargs):
+        return _FakeChatClient.chat(self, **kwargs)
+
+    async def close(self):
+        self.closed = True
+
+
+def _model_with_clients(mock_require_dep, client_kwargs=None, **client_opts):
+    """An OllamaModel whose load_model() hands out fresh fake clients and records them."""
+    mock_require_dep.return_value = make_fake_ollama_module(_RecordingClient)
+    model = OllamaModel(
+        model="llama3",
+        base_url="http://localhost:11434",
+        **(client_kwargs or {}),
+    )
+    built = []
+
+    def load_model(async_mode=False):
+        cls = _FakeAsyncChatClient if async_mode else _FakeChatClient
+        client = cls(**client_opts)
+        built.append(client)
+        return client
+
+    model.load_model = load_model
+    return model, built
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_generate_closes_each_per_call_client(mock_require_dep):
+    model, built = _model_with_clients(mock_require_dep)
+
+    for _ in range(3):
+        output, _ = model.generate("prompt")
+        assert output == "ok"
+
+    assert len(built) == 3
+    assert all(c.closed for c in built)
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+async def test_ollama_a_generate_closes_each_per_call_client(mock_require_dep):
+    model, built = _model_with_clients(mock_require_dep)
+
+    for _ in range(3):
+        output, _ = await model.a_generate("prompt")
+        assert output == "ok"
+
+    assert len(built) == 3
+    assert all(c.closed for c in built)
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_generate_closes_client_when_chat_raises(mock_require_dep):
+    import pytest
+
+    model, built = _model_with_clients(
+        mock_require_dep, raises=ValueError("bad response")
+    )
+
+    with pytest.raises(ValueError):
+        # call the undecorated function so the retry policy does not re-run it
+        OllamaModel.generate.__wrapped__(model, "prompt")
+
+    assert len(built) == 1 and built[0].closed
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_keeps_client_open_with_user_supplied_transport(
+    mock_require_dep,
+):
+    model, built = _model_with_clients(
+        mock_require_dep, client_kwargs={"transport": object()}
+    )
+
+    model.generate("prompt")
+
+    assert len(built) == 1 and not built[0].closed
