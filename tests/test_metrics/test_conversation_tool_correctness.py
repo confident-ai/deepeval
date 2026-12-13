@@ -318,3 +318,49 @@ def test_pinned_call_removal_is_by_position_not_by_equality():
     )
     assert score == 1
     assert [c["score"] for c in metric.check_scores] == [1, 1]
+
+
+@pytest.mark.parametrize(
+    "calls",
+    [[_search("LAX"), _search("NYC")], [_search("NYC"), _search("LAX")]],
+)
+def test_pinned_tool_leaves_the_call_unpinned_tools_need(calls):
+    # Either call meets the pinned tool, but only search(LAX) meets the
+    # unpinned one, so the score must not depend on the call order.
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    score = metric.measure(
+        _conversation(
+            calls,
+            expected_tools=[
+                _pinned(ToolCall(name="search_flights"), 1),
+                _search("LAX"),
+            ],
+        ),
+        _show_indicator=False,
+    )
+    assert score == 1
+    assert [c["score"] for c in metric.check_scores] == [1, 1]
+
+
+def test_ordered_pinned_check_keeps_the_call_its_order_needs():
+    # In order, the pinned search must come before the pinned book, so it
+    # can only be search(LAX), which leaves nothing for the unpinned tool.
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+        should_consider_ordering=True,
+    )
+    score = metric.measure(
+        _conversation(
+            [_search("LAX"), _book(), _search("NYC")],
+            expected_tools=[
+                _pinned(ToolCall(name="search_flights"), 1),
+                _pinned(_book(), 1),
+                _search("LAX"),
+            ],
+        ),
+        _show_indicator=False,
+    )
+    assert score == 0.5
+    assert [c["score"] for c in metric.check_scores] == [1, 0]

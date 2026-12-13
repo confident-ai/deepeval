@@ -117,7 +117,9 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
             )
             if unpinned or not pinned:
                 label = "Any turn" if pinned else "Conversation"
-                called = self._tools_left_for_any_turn(turns, pinned, scorer)
+                called = self._tools_left_for_any_turn(
+                    turns, pinned, unpinned, scorer
+                )
                 checks.append((label, called, unpinned))
 
             self.check_scores = []
@@ -171,8 +173,14 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
     def _tools_left_for_any_turn(
         turns: List[Turn],
         pinned: Dict[int, List[ToolCall]],
+        unpinned: List[ToolCall],
         scorer: _ToolCallScorer,
     ) -> List[ToolCall]:
+        # Unordered scoring can credit a pinned tool to any of its equally
+        # good matches, so hold back the one unpinned tools need least.
+        # Ordered scoring credits calls by position, so the order decides.
+        if scorer.should_consider_ordering:
+            unpinned = []
         left = []
         for index, turn in enumerate(turns):
             if turn.role != "assistant":
@@ -189,11 +197,21 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
                 # that the FUNCTION call met.
                 best_index: Optional[int] = None
                 best_score = 0.0
+                best_need = 0.0
                 for position, call in enumerate(calls):
                     score = scorer._match_score(expected, call)
-                    if score > best_score:
+                    need = max(
+                        (scorer._match_score(tool, call) for tool in unpinned),
+                        default=0.0,
+                    )
+                    if score > best_score or (
+                        best_index is not None
+                        and score == best_score
+                        and need < best_need
+                    ):
                         best_score = score
                         best_index = position
+                        best_need = need
                 if best_index is not None:
                     del calls[best_index]
             left.extend(calls)
