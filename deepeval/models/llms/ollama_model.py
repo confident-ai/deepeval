@@ -244,15 +244,27 @@ class OllamaModel(DeepEvalBaseLLM):
         # the client would close it too, so leave those clients open.
         return "transport" not in self._client_kwargs()
 
+    @staticmethod
+    def _closer(client):
+        # Newer ollama clients have close(); older ones (e.g. 0.6.1) don't, so
+        # fall back to the httpx client they wrap.
+        close = getattr(client, "close", None)
+        if close is not None:
+            return close
+        http_client = getattr(client, "_client", None)
+        if http_client is None:
+            return None
+        return getattr(http_client, "aclose", None) or http_client.close
+
     def _close_client(self, client) -> None:
         """Close a client built for a single generate() call."""
-        close = getattr(client, "close", None)
+        close = self._closer(client)
         if close is not None and self._owns_transport():
             close()
 
     async def _a_close_client(self, client) -> None:
         """Close a client built for a single a_generate() call, in its own loop."""
-        close = getattr(client, "close", None)
+        close = self._closer(client)
         if close is not None and self._owns_transport():
             result = close()
             if inspect.isawaitable(result):
