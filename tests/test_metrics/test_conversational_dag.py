@@ -562,6 +562,8 @@ class ConversationalSharedNodeModel(DeepEvalBaseLLM):
         assert schema is not None
         self.schema_calls.append(schema.__name__)
 
+        if schema.__name__ == "TaskNodeOutput":
+            return schema(output="Sunny and 24°C.")
         if schema.__name__ == "BinaryJudgementVerdict":
             return schema(verdict=self.binary_verdict, reason="mocked")
         if schema.__name__ == "NonBinaryJudgementVerdict":
@@ -598,6 +600,34 @@ class TestConversationalExclusiveVerdictSharedNode:
         return DeepAcyclicGraph(root_nodes=[judge])
 
     @staticmethod
+    def _build_task_branches_dag() -> DeepAcyclicGraph:
+        """Each verdict reaches `shared` through its own TaskNode."""
+        params = [MultiTurnParams.ROLE, MultiTurnParams.CONTENT]
+        judge = ConversationalBinaryJudgementNode(
+            criteria="Did the assistant answer the question?",
+            evaluation_params=params,
+        )
+        answered = ConversationalTaskNode(
+            instructions="Extract the answer",
+            output_label="Answer",
+        )
+        refused = ConversationalTaskNode(
+            instructions="Extract the reason for not answering",
+            output_label="Answer",
+        )
+        shared = ConversationalNonBinaryJudgementNode(
+            criteria="Was the tone appropriate?",
+            evaluation_params=params,
+        )
+        answered.add_node(shared)
+        refused.add_node(shared)
+        shared.add_verdict("Yes", score=10)
+        shared.add_verdict("No", score=0)
+        judge.add_verdict(True, then=answered)
+        judge.add_verdict(False, then=refused)
+        return DeepAcyclicGraph(root_nodes=[judge])
+
+    @staticmethod
     def _conversation() -> ConversationalTestCase:
         return ConversationalTestCase(
             turns=[
@@ -621,6 +651,24 @@ class TestConversationalExclusiveVerdictSharedNode:
         )
         metric.measure(self._conversation(), _show_indicator=False)
         assert metric.score == 1.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+
+    @pytest.mark.parametrize("async_mode", [False, True])
+    @pytest.mark.parametrize("binary_verdict", [True, False])
+    def test_shared_node_behind_exclusive_task_branches_runs(
+        self, async_mode, binary_verdict
+    ):
+        model = ConversationalSharedNodeModel(binary_verdict=binary_verdict)
+        metric = ConversationalDAGMetric(
+            name="Shared Node",
+            dag=self._build_task_branches_dag(),
+            model=model,
+            include_reason=False,
+            async_mode=async_mode,
+        )
+        metric.measure(self._conversation(), _show_indicator=False)
+        assert metric.score == 1.0
+        assert model.schema_calls.count("TaskNodeOutput") == 1
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
 
 
