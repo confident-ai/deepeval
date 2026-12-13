@@ -1041,6 +1041,39 @@ class TestExclusiveVerdictSharedNode:
         assert metric.score == 0.0
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 0
 
+    @pytest.mark.parametrize("async_mode", [False, True])
+    def test_live_task_parent_with_losing_task_branch_stays_skipped(
+        self, async_mode
+    ):
+        """As above, with a TaskNode between the losing verdict and `order`.
+
+        `extract` is not under any verdict of `headings`, so its edge and the
+        one from the `True` branch are not alternatives and `order` still
+        waits for both.
+        """
+        extract = TaskNode(
+            instructions="Extract the headings",
+            output_label="Headings",
+            evaluation_params=SHARED_NODE_PARAMS,
+        )
+        headings = BinaryJudgementNode(criteria="All three headings present?")
+        restate = TaskNode(
+            instructions="Restate the headings", output_label="Restated"
+        )
+        order = _order_node()
+        extract.add_node(headings)
+        extract.add_node(order)
+        restate.add_node(order)
+        headings.add_verdict(True, then=restate)
+        headings.add_verdict(False, score=0)
+
+        model = SharedNodeModel(binary_verdict=False)
+        metric = measure_shared_node(
+            DeepAcyclicGraph(root_nodes=[extract]), model, async_mode
+        )
+        assert metric.score == 0.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 0
+
     def test_repeated_measure_is_stable(self):
         """Reusing one metric instance keeps scores and verbose logs correct."""
         model = SharedNodeModel(binary_verdict=True)
