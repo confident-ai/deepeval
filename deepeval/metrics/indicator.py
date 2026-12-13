@@ -208,6 +208,27 @@ async def measure_metric_task(
         break
 
 
+async def _run_evaluators(coroutines) -> None:
+    tasks = [asyncio.create_task(coro) for coro in coroutines]
+    batch = asyncio.gather(*tasks)
+    try:
+        # Handle caller cancellation here so each evaluator is cancelled once.
+        await asyncio.shield(batch)
+    except BaseException:
+        # A failed evaluator leaves siblings running. Finish their cleanup
+        # before the caller snapshots this case or closes its progress bar.
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        cleanup = asyncio.gather(batch, *tasks, return_exceptions=True)
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            await cleanup
+            raise
+        raise
+
+
 async def measure_metrics_with_indicator(
     metrics: List[Union[BaseMetric, BaseConversationalMetric]],
     test_case: Union[LLMTestCase, LLMTestCase, ConversationalTestCase],
@@ -246,7 +267,7 @@ async def measure_metrics_with_indicator(
                         _in_component=_in_component,
                     )
                 )
-            await asyncio.gather(*tasks)
+            await _run_evaluators(tasks)
     else:
         tasks = []
         for metric in metrics:
@@ -289,7 +310,7 @@ async def measure_metrics_with_indicator(
                     )
                 )
 
-        await asyncio.gather(*tasks)
+        await _run_evaluators(tasks)
 
 
 def _timeout_error_message() -> str:
@@ -366,9 +387,9 @@ async def classify_with_indicator(
                     description=format_classifier_description(classifier),
                     total=100,
                 )
-            await asyncio.gather(*tasks)
+            await _run_evaluators(tasks)
     else:
-        await asyncio.gather(*tasks)
+        await _run_evaluators(tasks)
 
 
 async def safe_a_classify(
