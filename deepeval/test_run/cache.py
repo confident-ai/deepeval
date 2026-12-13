@@ -143,6 +143,8 @@ def _add_tool_calls_to_cache_dict(
     # Tool metrics score `tools_called` and `expected_tools`, so a change to
     # either must not reuse a cached result. Keys are only added when set,
     # which keeps existing cache entries valid for test cases without tools.
+    # Stored as a JSON string so `serialize()` cannot sort the tool list and
+    # collapse [A, B] with [B, A] (ordering matters for ToolCorrectnessMetric).
     from deepeval.tracing.utils import make_json_serializable
 
     for param in (
@@ -151,7 +153,7 @@ def _add_tool_calls_to_cache_dict(
     ):
         tools = getattr(test_case, param.value)
         if tools is not None:
-            cache_dict[param.value] = make_json_serializable(tools)
+            cache_dict[param.value] = json.dumps(make_json_serializable(tools))
 
 
 class TestRunCacheManager:
