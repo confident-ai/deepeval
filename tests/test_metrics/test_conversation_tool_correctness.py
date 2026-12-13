@@ -364,3 +364,29 @@ def test_ordered_pinned_check_keeps_the_call_its_order_needs():
     )
     assert score == 0.5
     assert [c["score"] for c in metric.check_scores] == [1, 0]
+
+
+def test_pinned_tool_leaves_the_pool_that_scores_best_across_turns():
+    # search(NYC) is the only call that partly meets the unpinned
+    # search(NYC, passengers=1); another turn already has a search(LAX), so
+    # the pinned tool must take the first search(LAX), not search(NYC).
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    score = metric.measure(
+        _conversation(
+            [_search("LAX"), _search("NYC")],
+            [_search("LAX")],
+            expected_tools=[
+                _pinned(ToolCall(name="search_flights"), 1),
+                _search("LAX"),
+                ToolCall(
+                    name="search_flights",
+                    input_parameters={"destination": "NYC", "passengers": 1},
+                ),
+            ],
+        ),
+        _show_indicator=False,
+    )
+    assert score == 0.875
+    assert [c["score"] for c in metric.check_scores] == [1, 0.75]

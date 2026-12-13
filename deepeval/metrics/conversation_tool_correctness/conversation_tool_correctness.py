@@ -176,16 +176,22 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
         unpinned: List[ToolCall],
         scorer: _ToolCallScorer,
     ) -> List[ToolCall]:
-        # Unordered scoring can credit a pinned tool to any of its equally
-        # good matches, so hold back the one unpinned tools need least.
-        # Ordered scoring credits calls by position, so the order decides.
-        if scorer.should_consider_ordering:
-            unpinned = []
-        left = []
-        for index, turn in enumerate(turns):
-            if turn.role != "assistant":
-                continue
-            calls = list(turn.tools_called or [])
+        calls_by_turn = {
+            index: list(turn.tools_called or [])
+            for index, turn in enumerate(turns)
+            if turn.role == "assistant"
+        }
+
+        def pool_score_without(index: int, position: int) -> float:
+            pool = [
+                call
+                for i, calls in calls_by_turn.items()
+                for p, call in enumerate(calls)
+                if (i, p) != (index, position)
+            ]
+            return scorer.score(pool, unpinned)[0]
+
+        for index, calls in calls_by_turn.items():
             for expected in pinned.get(index, []):
                 # Detach the call this pinned tool consumed *by position*.
                 # `ToolCall.__eq__` compares name, input parameters and output
@@ -195,27 +201,24 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
                 # call of the same name and payload, that left the pinned MCP
                 # call in the pool and failed an unpinned FUNCTION expectation
                 # that the FUNCTION call met.
-                best_index: Optional[int] = None
-                best_score = 0.0
-                best_need = 0.0
-                for position, call in enumerate(calls):
-                    score = scorer._match_score(expected, call)
-                    need = max(
-                        (scorer._match_score(tool, call) for tool in unpinned),
-                        default=0.0,
+                scores = [scorer._match_score(expected, c) for c in calls]
+                best_score = max(scores, default=0.0)
+                if best_score == 0:
+                    continue
+                tied = [
+                    p for p, score in enumerate(scores) if score == best_score
+                ]
+                # Unordered scoring credits a pinned tool to any of its tied
+                # calls alike, so hold back the one whose removal leaves the
+                # best "Any turn" score (the first on a tie). Ordered scoring
+                # credits calls by position, so there the first call stays.
+                best_index = tied[0]
+                if unpinned and not scorer.should_consider_ordering:
+                    best_index = max(
+                        tied, key=lambda p: pool_score_without(index, p)
                     )
-                    if score > best_score or (
-                        best_index is not None
-                        and score == best_score
-                        and need < best_need
-                    ):
-                        best_score = score
-                        best_index = position
-                        best_need = need
-                if best_index is not None:
-                    del calls[best_index]
-            left.extend(calls)
-        return left
+                del calls[best_index]
+        return [call for calls in calls_by_turn.values() for call in calls]
 
     def _pinned_tools(
         self, turns: List[Turn], expected_tools: List[ToolCall]
