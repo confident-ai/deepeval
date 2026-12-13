@@ -23,7 +23,9 @@ class TestSaveAndLoad:
         path = tmp_path / "goldens.jsonl"
         path.write_text(f'{{"input": "hello"}}\n\n{record}\n', encoding="utf-8")
 
-        with pytest.raises(ValueError, match=r"goldens\.jsonl.*JSON object.*line 3"):
+        with pytest.raises(
+            ValueError, match=r"goldens\.jsonl.*JSON object.*line 3"
+        ):
             EvaluationDataset().add_goldens_from_jsonl_file(str(path))
 
     def test_dataset_save_load_goldens(self):
