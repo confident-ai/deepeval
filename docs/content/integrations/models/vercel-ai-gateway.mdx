@@ -1,0 +1,33 @@
+---
+id: vercel-ai-gateway
+title: Vercel AI Gateway
+sidebar_label: Vercel AI Gateway
+languages: [python, typescript]
+---
+
+`deepeval`'s integration with [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) lets you evaluate across 100+ models from OpenAI, Anthropic, Google, DeepSeek, Z.ai, and more using a single API key, zero markup, automatic fallbacks, and built-in spend tracking.
+
+### Python
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import VercelAIGatewayModel
+
+model = VercelAIGatewayModel(
+    model="anthropic/claude-sonnet-4.5",
+    api_key="your-ai-gateway-api-key",  # or set AI_GATEWAY_API_KEY
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+### TypeScript
+
+```ts
+import { VercelAIGatewayModel } from "deepeval/models";
+
+const model = new VercelAIGatewayModel({
+  model: "anthropic/claude-sonnet-4.5",
+  apiKey: process.env.AI_GATEWAY_API_KEY,
+});
+```
