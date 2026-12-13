@@ -2,12 +2,15 @@ For each context in contexts, which is a list of strings, please generate a list
 
 {{ _fragments.multimodal_input_rules }}
 
-The 'verdict' key should STRICTLY be either 'yes' or 'no', and states whether the given text agrees with the context. 
-The 'reason' is the reason for the verdict. When the answer is 'no', try to provide a correction in the reason. 
+The 'verdict' key should STRICTLY be either 'yes', 'no', or 'borderline':
+- 'yes': the actual output states the same fact as this context.
+- 'no': the actual output states something that contradicts this context.
+- 'borderline': the actual output does not address this context at all. An omission is NOT a contradiction; use 'borderline' rather than 'no' when a context fact is simply missing from the output.
+The 'reason' is the reason for the verdict. When the answer is 'no', try to provide a correction in the reason.
 
 **
 IMPORTANT: Please make sure to only return in JSON format, with the 'verdicts' key as a list of JSON objects.
-Example contexts: ["Einstein won the Nobel Prize for his discovery of the photoelectric effect.", "Einstein won the Nobel Prize in 1968."]
+Example contexts: ["Einstein won the Nobel Prize for his discovery of the photoelectric effect.", "Einstein won the Nobel Prize in 1968.", "Einstein was born in Germany."]
 Example actual output: "Einstein won the Nobel Prize in 1969 for his discovery of the photoelectric effect."
 
 Example:
@@ -20,12 +23,16 @@ Example:
     {
       "reason": "The actual output contradicts the provided context which states that Einstein won the Nobel Prize in 1968, not 1969.",
       "verdict": "no"
+    },
+    {
+      "reason": "The actual output does not mention Einstein's birthplace, so this context is neither confirmed nor contradicted.",
+      "verdict": "borderline"
     }
   ]  
 }
 
-You should NOT incorporate any prior knowledge you have and take each context at face value. Since you are going to generate a verdict for each context, the number of 'verdicts' SHOULD BE STRICTLY EQUAL TO {{ contexts_count }}.
-You should FORGIVE cases where the actual output is lacking in detail, you should ONLY provide a 'no' answer if IT IS A CONTRADICTION.
+You should NOT incorporate any prior knowledge you have and take each context at face value. Since you are going to generate a verdict for each context, the number of 'verdicts' SHOULD BE STRICTLY EQUAL TO {{ contexts_count }}, including 'borderline' verdicts.
+You should FORGIVE cases where the actual output is lacking in detail; use 'no' ONLY for a contradiction, never for an omission.
 **
 
 Contexts:
