@@ -151,6 +151,8 @@ async def measure_metric_task(
             metric.success = metric_data.success
             metric.reason = metric_data.reason
             metric.evaluation_cost = metric_data.evaluation_cost
+            metric.input_tokens = metric_data.input_tokens
+            metric.output_tokens = metric_data.output_tokens
             metric.verbose_logs = metric_data.verbose_logs
             finish_text = "Read from Cache"
         else:
@@ -274,6 +276,8 @@ async def measure_metrics_with_indicator(
                 metric.strict_mode = metric_data.strict_mode
                 metric.evaluation_model = metric_data.evaluation_model
                 metric.evaluation_cost = metric_data.evaluation_cost
+                metric.input_tokens = metric_data.input_tokens
+                metric.output_tokens = metric_data.output_tokens
                 metric.verbose_logs = metric_data.verbose_logs
                 update_pbar(progress, pbar_eval_id)
             else:
