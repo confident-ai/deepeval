@@ -212,3 +212,54 @@ def test_ollama_keeps_client_open_with_user_supplied_transport(
     model.generate("prompt")
 
     assert len(built) == 1 and not built[0].closed
+
+
+def _real_ollama_model(monkeypatch):
+    """An OllamaModel that builds real ollama clients; only chat() is stubbed (no network)."""
+    import ollama
+    from types import SimpleNamespace
+
+    response = SimpleNamespace(message=SimpleNamespace(content="ok"))
+
+    def chat(self, **kwargs):
+        return response
+
+    async def a_chat(self, **kwargs):
+        return response
+
+    monkeypatch.setattr(ollama.Client, "chat", chat)
+    monkeypatch.setattr(ollama.AsyncClient, "chat", a_chat)
+
+    model = OllamaModel(model="llama3", base_url="http://localhost:11434")
+    built = []
+    build = model._build_client
+
+    def recording_build(cls):
+        client = build(cls)
+        built.append(client)
+        return client
+
+    model._build_client = recording_build
+    return model, built
+
+
+def test_ollama_generate_closes_real_http_client(monkeypatch):
+    import ollama
+
+    model, built = _real_ollama_model(monkeypatch)
+
+    model.generate("prompt")
+
+    assert len(built) == 1 and isinstance(built[0], ollama.Client)
+    assert built[0]._client.is_closed
+
+
+async def test_ollama_a_generate_closes_real_http_client(monkeypatch):
+    import ollama
+
+    model, built = _real_ollama_model(monkeypatch)
+
+    await model.a_generate("prompt")
+
+    assert len(built) == 1 and isinstance(built[0], ollama.AsyncClient)
+    assert built[0]._client.is_closed
