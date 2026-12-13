@@ -365,8 +365,18 @@ class ToolCorrectnessMetric(BaseMetric):
             if self._match_score(expected_tool, call) == 1:
                 matched.append(expected_tool.name)
 
+        expected_types = Counter((t.name, t.type) for t in self.expected_tools)
+        called_types = Counter((t.name, t.type) for t in self.tools_called)
         out_of_order = []
         if self.should_consider_ordering:
+            # ToolCall equality ignores type. When only names and types
+            # matter, count those pairs directly before checking order.
+            if not self.evaluation_params or all(
+                t.input_parameters is None and t.output is None
+                for t in self.expected_tools
+            ):
+                common = expected_types & called_types
+                matched = [name for name, _ in common.elements()]
             in_order = [tool.name for tool in self._compute_weighted_lcs()[0]]
             for name in matched:
                 if name in in_order:
@@ -380,7 +390,10 @@ class ToolCorrectnessMetric(BaseMetric):
             ("out-of-order tools", out_of_order),
             ("different input parameters for", wrong_inputs),
             ("different output for", wrong_outputs),
-            ("tool type mismatches", self._unmatched_tool_types()),
+            (
+                "tool type mismatches",
+                self._unmatched_tool_types(expected_types, called_types),
+            ),
         ]:
             if names:
                 issues.append(f"{label} {names}")
@@ -423,10 +436,9 @@ class ToolCorrectnessMetric(BaseMetric):
             or expected_tool.output == called_tool.output
         )
 
-    def _unmatched_tool_types(self) -> List[str]:
+    @staticmethod
+    def _unmatched_tool_types(expected: Counter, called: Counter) -> List[str]:
         # Reserve matching types first, even when a different tool is missing.
-        expected = Counter((t.name, t.type) for t in self.expected_tools)
-        called = Counter((t.name, t.type) for t in self.tools_called)
         extra_types = defaultdict(list)
         for name, tool_type in (called - expected).elements():
             extra_types[name].append(tool_type)

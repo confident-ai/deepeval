@@ -4,7 +4,12 @@ import pytest
 
 from deepeval.metrics import ToolCorrectnessMetric
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase, ToolCall, ToolCallType
+from deepeval.test_case import (
+    LLMTestCase,
+    ToolCall,
+    ToolCallParams,
+    ToolCallType,
+)
 
 
 def _measure(expected, called, **kwargs):
@@ -60,3 +65,21 @@ def test_each_wrong_type_call_explains_only_one_mismatch():
     assert metric.score == 0
     assert "missing tools ['search']" in metric.reason
     assert metric.reason.count("search (expected FUNCTION, called MCP)") == 1
+
+
+@pytest.mark.parametrize(
+    "params", [[], [ToolCallParams.INPUT_PARAMETERS, ToolCallParams.OUTPUT]]
+)
+def test_swapped_types_are_an_ordering_issue(params):
+    search = ToolCall(name="search")
+    mcp_search = ToolCall(name="search", type=ToolCallType.MCP)
+    metric = _measure(
+        [search, mcp_search],
+        [mcp_search, search],
+        should_consider_ordering=True,
+        evaluation_params=params,
+    )
+
+    assert metric.score == 0.5
+    assert "out-of-order tools ['search']" in metric.reason
+    assert "tool type mismatches" not in metric.reason
