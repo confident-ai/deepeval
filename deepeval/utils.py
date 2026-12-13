@@ -152,7 +152,7 @@ def prettify_list(lst: List[Any]):
                 jsonObj = item.dict()
 
             formatted_elements.append(
-                json.dumps(jsonObj, indent=4, ensure_ascii=True).replace(
+                json.dumps(jsonObj, indent=4, ensure_ascii=False).replace(
                     "\n", "\n    "
                 )
             )
