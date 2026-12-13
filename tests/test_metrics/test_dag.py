@@ -1,6 +1,7 @@
 import asyncio
 import os
 import warnings
+from typing import Dict, Optional
 
 import pytest
 from deepeval import evaluate
@@ -607,16 +608,22 @@ class SharedNodeModel(DeepEvalBaseLLM):
 
     ``a_generate`` yields to the event loop so async runs really interleave;
     without that, async parametrizations silently execute serially.
+
+    ``task_outputs`` maps text in a TaskNode's instructions to its output, so
+    tests can tell which branch's output reached a later prompt.
     """
 
     def __init__(
         self,
         binary_verdict: bool = True,
         non_binary_verdict: str = "Yes",
+        task_outputs: Optional[Dict[str, str]] = None,
     ):
         self.binary_verdict = binary_verdict
         self.non_binary_verdict = non_binary_verdict
+        self.task_outputs = task_outputs or {}
         self.schema_calls = []
+        self.prompts = []
         super().__init__(model="shared-node-model")
 
     def load_model(self):
@@ -625,8 +632,12 @@ class SharedNodeModel(DeepEvalBaseLLM):
     def generate(self, prompt, schema=None, **kwargs):
         assert schema is not None
         self.schema_calls.append(schema.__name__)
+        self.prompts.append((schema.__name__, prompt))
 
         if schema.__name__ == "TaskNodeOutput":
+            for marker, output in self.task_outputs.items():
+                if marker in prompt:
+                    return schema(output=output)
             return schema(output=["Intro", "Body", "Conclusion"])
         if schema.__name__ == "BinaryJudgementVerdict":
             return schema(verdict=self.binary_verdict, reason="mocked")
@@ -892,14 +903,29 @@ class TestExclusiveVerdictSharedNode:
         self, async_mode, binary_verdict
     ):
         """Each verdict leads to the node through its own TaskNode. Only one
-        branch ever runs, so the node must not wait for the other."""
-        model = SharedNodeModel(binary_verdict=binary_verdict)
+        branch ever runs, so the node must not wait for the other, and its
+        prompt carries the output of the branch that ran."""
+        model = SharedNodeModel(
+            binary_verdict=binary_verdict,
+            task_outputs={
+                "from the list": "LIST-HEADINGS",
+                "from the prose": "PROSE-HEADINGS",
+            },
+        )
         metric = measure_shared_node(
             build_exclusive_task_branches_dag(), model, async_mode
         )
         assert metric.score == 1.0
         assert model.schema_calls.count("TaskNodeOutput") == 1
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+        (shared_prompt,) = [
+            prompt
+            for schema, prompt in model.prompts
+            if schema == "NonBinaryJudgementVerdict"
+        ]
+        won, lost = ("LIST", "PROSE") if binary_verdict else ("PROSE", "LIST")
+        assert f"Headings:\n{won}-HEADINGS" in shared_prompt
+        assert f"{lost}-HEADINGS" not in shared_prompt
 
     @pytest.mark.parametrize("async_mode", [False, True])
     @pytest.mark.parametrize("binary_verdict", [True, False])

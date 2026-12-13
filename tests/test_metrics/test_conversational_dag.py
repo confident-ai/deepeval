@@ -1,6 +1,7 @@
 import asyncio
 import os
 import warnings
+from typing import Dict, Optional
 
 import pytest
 from deepeval import evaluate
@@ -543,16 +544,23 @@ class TestConversationalDAGMetric:
 
 
 class ConversationalSharedNodeModel(DeepEvalBaseLLM):
-    """Deterministic judge for conversational shared-node DAGs."""
+    """Deterministic judge for conversational shared-node DAGs.
+
+    ``task_outputs`` maps text in a TaskNode's instructions to its output, so
+    tests can tell which branch's output reached a later prompt.
+    """
 
     def __init__(
         self,
         binary_verdict: bool = True,
         non_binary_verdict: str = "Yes",
+        task_outputs: Optional[Dict[str, str]] = None,
     ):
         self.binary_verdict = binary_verdict
         self.non_binary_verdict = non_binary_verdict
+        self.task_outputs = task_outputs or {}
         self.schema_calls = []
+        self.prompts = []
         super().__init__(model="conversational-shared-node-model")
 
     def load_model(self):
@@ -561,8 +569,12 @@ class ConversationalSharedNodeModel(DeepEvalBaseLLM):
     def generate(self, prompt, schema=None, **kwargs):
         assert schema is not None
         self.schema_calls.append(schema.__name__)
+        self.prompts.append((schema.__name__, prompt))
 
         if schema.__name__ == "TaskNodeOutput":
+            for marker, output in self.task_outputs.items():
+                if marker in prompt:
+                    return schema(output=output)
             return schema(output="Sunny and 24°C.")
         if schema.__name__ == "BinaryJudgementVerdict":
             return schema(verdict=self.binary_verdict, reason="mocked")
@@ -658,7 +670,13 @@ class TestConversationalExclusiveVerdictSharedNode:
     def test_shared_node_behind_exclusive_task_branches_runs(
         self, async_mode, binary_verdict
     ):
-        model = ConversationalSharedNodeModel(binary_verdict=binary_verdict)
+        model = ConversationalSharedNodeModel(
+            binary_verdict=binary_verdict,
+            task_outputs={
+                "Extract the answer": "ANSWERED-OUTPUT",
+                "Extract the reason": "REFUSED-OUTPUT",
+            },
+        )
         metric = ConversationalDAGMetric(
             name="Shared Node",
             dag=self._build_task_branches_dag(),
@@ -670,6 +688,18 @@ class TestConversationalExclusiveVerdictSharedNode:
         assert metric.score == 1.0
         assert model.schema_calls.count("TaskNodeOutput") == 1
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+        (shared_prompt,) = [
+            prompt
+            for schema, prompt in model.prompts
+            if schema == "NonBinaryJudgementVerdict"
+        ]
+        won, lost = (
+            ("ANSWERED", "REFUSED")
+            if binary_verdict
+            else ("REFUSED", "ANSWERED")
+        )
+        assert f"Answer:\n{won}-OUTPUT" in shared_prompt
+        assert f"{lost}-OUTPUT" not in shared_prompt
 
 
 CONVERSATIONAL_LEAF_RUBRIC = [
