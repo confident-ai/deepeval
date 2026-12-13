@@ -924,6 +924,37 @@ class TestExclusiveVerdictSharedNode:
         assert metric.score == 1.0
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
 
+    @pytest.mark.parametrize("async_mode", [False, True])
+    def test_task_node_with_two_parents_is_not_an_alternative(self, async_mode):
+        """`restate` hangs under both verdicts, so it says nothing about which
+        branch fired. Its edge into `shared` must keep its own count, or
+        `shared` is judged once per arrival when `False` wins."""
+        shared = _order_node()
+        extract = TaskNode(
+            instructions="Extract the headings",
+            output_label="Headings",
+            evaluation_params=SHARED_NODE_PARAMS,
+        )
+        restate = TaskNode(
+            instructions="Restate the headings", output_label="Restated"
+        )
+        judge = BinaryJudgementNode(
+            criteria="Is the summary written as a list?",
+            evaluation_params=SHARED_NODE_PARAMS,
+        )
+        judge.add_verdict(True, then=restate)
+        judge.add_verdict(False, then=extract)
+        extract.add_node(restate)
+        extract.add_node(shared)
+        restate.add_node(shared)
+
+        model = SharedNodeModel(binary_verdict=False)
+        metric = measure_shared_node(
+            DeepAcyclicGraph(root_nodes=[judge]), model, async_mode
+        )
+        assert metric.score == 1.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+
     def test_indegree_counts_exclusive_verdicts_once(self):
         """The shared node has one incoming edge, not one per verdict."""
         dag = build_sibling_shared_dag()
