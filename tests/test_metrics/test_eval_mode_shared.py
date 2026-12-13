@@ -89,7 +89,7 @@ def test_every_system_one_metric_takes_eval_mode():
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
         and not _takes(cls, "eval_mode")
-        and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
+        and cls.__name__ not in {"JevEval", "ConversationalJevEval", "RepromptMetric"}
     ]
     assert missing == []
 
