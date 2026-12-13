@@ -5,6 +5,10 @@ from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall, ToolCallType
 from deepeval.test_case import MCPServer
 from deepeval import evaluate
+from tests.test_metrics.system_one_fakes import (
+    FakeSystemOneModel,
+    answer_everything,
+)
 
 requires_openai = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None
@@ -198,3 +202,37 @@ def test_function_tool_calls_are_not_judged_as_mcp_tool_calls(async_mode):
         assert "search_issues" in primitives_used
         assert "list_issues" in primitives_used
         assert "my_local_tool" not in primitives_used
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_system_one_eval_does_not_send_function_tool_calls(async_mode):
+    test_case = LLMTestCase(
+        input="Find issue 42",
+        actual_output="Found it.",
+        tools_called=[
+            ToolCall(name="search_issues", type=ToolCallType.MCP),
+            ToolCall(name="list_issues"),
+            ToolCall(name="my_local_tool"),
+        ],
+        mcp_servers=[
+            MCPServer(
+                server_name="GitHub",
+                available_tools=[
+                    {"name": "search_issues"},
+                    {"name": "list_issues"},
+                ],
+            )
+        ],
+    )
+    jev = FakeSystemOneModel(answer_fn=answer_everything())
+    MCPUseMetric(
+        system_one_model=jev, eval_mode="system_one", async_mode=async_mode
+    ).measure(test_case, _show_indicator=False)
+
+    assert len(jev.calls) == 1
+    state = jev.calls[0][0]
+    assert "my_local_tool" not in str(state)
+    assert [c["name"] for c in state["mcp_tools_called"]] == [
+        "search_issues",
+        "list_issues",
+    ]

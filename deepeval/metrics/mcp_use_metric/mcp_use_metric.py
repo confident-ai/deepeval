@@ -409,16 +409,17 @@ class MCPUseMetric(BaseMetric):
             evaluation_params=[
                 SingleTurnParams.INPUT,
                 SingleTurnParams.ACTUAL_OUTPUT,
-                SingleTurnParams.MCP_TOOLS_CALLED,
-                SingleTurnParams.MCP_RESOURCES_CALLED,
-                SingleTurnParams.MCP_PROMPTS_CALLED,
-                SingleTurnParams.TOOLS_CALLED,
             ],
             questions=parse_questions(
                 self._get_prompt("_experimental_system_one_questions")
             ),
             extra_state={
-                "mcp_servers": mcp_servers_state(test_case.mcp_servers)
+                "mcp_servers": mcp_servers_state(test_case.mcp_servers),
+                **mcp_calls_state(
+                    self._mcp_tools_called(test_case),
+                    test_case.mcp_resources_called or [],
+                    test_case.mcp_prompts_called or [],
+                ),
             },
         )
 
