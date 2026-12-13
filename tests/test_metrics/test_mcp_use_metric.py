@@ -1,11 +1,12 @@
 import os
 import pytest
 from deepeval.metrics import MCPUseMetric
-from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall
+from deepeval.models import DeepEvalBaseLLM
+from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall, ToolCallType
 from deepeval.test_case import MCPServer
 from deepeval import evaluate
 
-pytestmark = pytest.mark.skipif(
+requires_openai = pytest.mark.skipif(
     os.getenv("OPENAI_API_KEY") is None
     or not os.getenv("OPENAI_API_KEY").strip(),
     reason="OPENAI_API_KEY is not set",
@@ -15,6 +16,7 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 CAR = os.path.join(current_dir, "images/car.png")
 
 
+@requires_openai
 class TestMCPUseMetric:
     """Tests for answer relevancy metric"""
 
@@ -142,3 +144,57 @@ class TestMCPUseMetric:
         results = evaluate([test_case], [metric])
 
         assert results is not None
+
+
+class _RecordingJudge(DeepEvalBaseLLM):
+    def __init__(self):
+        self.prompts = []
+        super().__init__("recording-judge")
+
+    def load_model(self):
+        return None
+
+    def get_model_name(self):
+        return "recording-judge"
+
+    def generate(self, prompt, schema=None):
+        self.prompts.append(prompt)
+        return schema(
+            **{k: (1.0 if k == "score" else "ok") for k in schema.model_fields}
+        )
+
+    async def a_generate(self, prompt, schema=None):
+        return self.generate(prompt, schema)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_function_tool_calls_are_not_judged_as_mcp_tool_calls(async_mode):
+    test_case = LLMTestCase(
+        input="Find issue 42",
+        actual_output="Found it.",
+        tools_called=[
+            ToolCall(name="search_issues", type=ToolCallType.MCP),
+            ToolCall(name="list_issues"),
+            ToolCall(name="my_local_tool"),
+        ],
+        mcp_servers=[
+            MCPServer(
+                server_name="GitHub",
+                available_tools=[
+                    {"name": "search_issues"},
+                    {"name": "list_issues"},
+                ],
+            )
+        ],
+    )
+    judge = _RecordingJudge()
+    MCPUseMetric(model=judge, async_mode=async_mode).measure(
+        test_case, _show_indicator=False
+    )
+
+    assert judge.prompts
+    for prompt in judge.prompts:
+        primitives_used = prompt[prompt.index("MCP Primitives Used") :]
+        assert "search_issues" in primitives_used
+        assert "list_issues" in primitives_used
+        assert "my_local_tool" not in primitives_used
