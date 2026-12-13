@@ -1,3 +1,4 @@
+from collections import Counter, defaultdict
 from typing import List, Dict, Optional, Union, Tuple, Type
 
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -379,7 +380,7 @@ class ToolCorrectnessMetric(BaseMetric):
             ("out-of-order tools", out_of_order),
             ("different input parameters for", wrong_inputs),
             ("different output for", wrong_outputs),
-            ("tool type mismatches", self._get_type_mismatches()),
+            ("tool type mismatches", self._unmatched_tool_types()),
         ]:
             if names:
                 issues.append(f"{label} {names}")
@@ -421,6 +422,23 @@ class ToolCorrectnessMetric(BaseMetric):
             or expected_tool.output is None
             or expected_tool.output == called_tool.output
         )
+
+    def _unmatched_tool_types(self) -> List[str]:
+        # Reserve matching types first, even when a different tool is missing.
+        expected = Counter((t.name, t.type) for t in self.expected_tools)
+        called = Counter((t.name, t.type) for t in self.tools_called)
+        extra_types = defaultdict(list)
+        for name, tool_type in (called - expected).elements():
+            extra_types[name].append(tool_type)
+
+        mismatches = []
+        for name, expected_type in (expected - called).elements():
+            if extra_types.get(name):
+                called_type = extra_types[name].pop()
+                mismatches.append(
+                    f"{name} (expected {expected_type.value}, called {called_type.value})"
+                )
+        return mismatches
 
     def _get_type_mismatches(self) -> List[str]:
         mismatches = []
