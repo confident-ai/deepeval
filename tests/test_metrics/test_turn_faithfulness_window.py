@@ -70,6 +70,7 @@ def _conversation(answers, documents):
 def _measure(test_case, async_mode, window_size=10):
     metric = TurnFaithfulnessMetric(
         model=_FactJudge(),
+        eval_mode="llm",
         async_mode=async_mode,
         include_reason=False,
         window_size=window_size,
