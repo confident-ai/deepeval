@@ -893,6 +893,10 @@ class EvaluationDataset:
                 raise ValueError(
                     f"The file {file_path} contains invalid JSON on line {line_number}."
                 )
+            if not isinstance(json_obj, dict):
+                raise ValueError(
+                    f"The file {file_path} requires a JSON object on line {line_number}."
+                )
 
             if scenario_key_name in json_obj and json_obj[scenario_key_name]:
                 scenario = json_obj.get(scenario_key_name)
