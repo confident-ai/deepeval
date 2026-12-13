@@ -44,12 +44,16 @@ def _clean_env(monkeypatch):
 ###############################################
 
 # Metrics that take a System One model but have no whole-metric form: the
-# DAGs (task nodes need the LLM) and JevEval (Jev by design).
+# DAGs (task nodes need the LLM), JevEval (Jev by design), and voice
+# metrics (scored via VoiceEvalMode, not the System One eval path).
 NO_WHOLE_METRIC_FORM = {
     "DAGMetric",
     "ConversationalDAGMetric",
     "JevEval",
     "ConversationalJevEval",
+    "AgentResponsivenessMetric",
+    "RepromptMetric",
+    "VoiceReliabilityMetric",
 }
 
 
