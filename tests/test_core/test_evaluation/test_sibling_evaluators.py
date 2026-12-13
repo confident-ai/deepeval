@@ -13,7 +13,9 @@ from deepeval.test_case import LLMTestCase
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["metric", "classifier"])
 @pytest.mark.parametrize("show_indicator", [False, True])
-@pytest.mark.parametrize("mode", ["failure", "cancel", "disconnect", "ignore"])
+@pytest.mark.parametrize(
+    "mode", ["failure", "cancel", "disconnect", "ignore", "queued", "caller"]
+)
 async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
     started = asyncio.Event()
     release = asyncio.Event()
@@ -34,6 +36,8 @@ async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
 
     async def fail(*args, **kwargs):
         await started.wait()
+        if mode == "caller":
+            await release.wait()
         if mode == "cancel":
             raise asyncio.CancelledError
         if mode == "ignore":
@@ -66,6 +70,18 @@ async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
 
     batch = asyncio.create_task(run)
     try:
+        if mode == "queued":
+            # The batch has scheduled the workers but neither has run yet.
+            await asyncio.sleep(0)
+            assert not started.is_set()
+            batch.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await batch
+            assert not started.is_set()
+            return
+        if mode == "caller":
+            await started.wait()
+            batch.cancel()
         if mode == "ignore":
             await asyncio.wait_for(batch, timeout=5)
             assert workers[1].error == str(error)

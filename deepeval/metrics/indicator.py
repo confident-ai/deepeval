@@ -210,17 +210,19 @@ async def measure_metric_task(
 
 async def _run_evaluators(coroutines) -> None:
     tasks = [asyncio.create_task(coro) for coro in coroutines]
-    batch = asyncio.gather(*tasks)
+    cleanup = asyncio.gather(*tasks, return_exceptions=True)
+    completion = asyncio.shield(cleanup)
     try:
-        # Handle caller cancellation here so each evaluator is cancelled once.
-        await asyncio.shield(batch)
+        # Let caller cancellation reach even tasks that haven't started.
+        await asyncio.gather(*tasks, completion)
     except BaseException:
-        # A failed evaluator leaves siblings running. Finish their cleanup
-        # before the caller snapshots this case or closes its progress bar.
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        cleanup = asyncio.gather(batch, *tasks, return_exceptions=True)
+        # Only caller cancellation cancels the completion waiter. In that
+        # case gather already cancelled the tasks, so don't interrupt their
+        # finalizers with another cancel().
+        if not completion.cancelled():
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
         try:
             await asyncio.shield(cleanup)
         except asyncio.CancelledError:
