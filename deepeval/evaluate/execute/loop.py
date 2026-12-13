@@ -43,6 +43,7 @@ from deepeval.dataset import Golden
 from deepeval.contextvars import set_current_golden, reset_current_golden
 from deepeval.constants import PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
 from deepeval.errors import DeepEvalError
+from deepeval.metrics.g_eval.utils import share_geval_steps
 from deepeval.metrics.utils import copy_metrics
 from deepeval.utils import (
     shorten,
@@ -954,6 +955,7 @@ def a_execute_agentic_test_cases_from_loop(
         local_trace_manager.eval_session = EvalSession()
 
 
+@share_geval_steps()
 async def _a_evaluate_traces(
     traces_to_evaluate: List[Trace],
     goldens: List[Golden],
