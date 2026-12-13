@@ -1,10 +1,20 @@
+import asyncio
+from contextlib import closing
+
 import pytest
 
 from deepeval import evaluate
 from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
-from deepeval.metrics import BaseMetric
+from deepeval.metrics import BaseMetric, ExactMatchMetric
+from deepeval.metrics.indicator import measure_metrics_with_indicator
 from deepeval.test_case import LLMTestCase
-from deepeval.test_run.cache import global_test_run_cache_manager
+from deepeval.test_run import MetricData
+from deepeval.test_run.cache import (
+    Cache,
+    CachedMetricData,
+    CachedTestCase,
+    global_test_run_cache_manager,
+)
 
 
 @pytest.mark.parametrize("counts", [(123, 5), (0, 5), (7, 0), (None, None)])
@@ -53,3 +63,37 @@ def test_async_cache_hit_preserves_token_counts(counts, monkeypatch, tmp_path):
     reread = run(run_async=False)
     assert calls == ["question"]
     assert cached == reread == counts
+
+
+@pytest.mark.parametrize("show_indicator", [False, True])
+@pytest.mark.parametrize("counts", [(0, 5), (None, None)])
+def test_cache_hit_replaces_stale_token_counts(show_indicator, counts):
+    metric = ExactMatchMetric()
+    metric.input_tokens, metric.output_tokens = 91, 92
+    data = MetricData(
+        name=metric.__name__,
+        score=0.0,
+        inputTokenCount=counts[0],
+        outputTokenCount=counts[1],
+    )
+    assert (data.input_tokens, data.output_tokens) == counts
+    cached = CachedMetricData(
+        metric_data=data,
+        metric_configuration=Cache.create_metric_configuration(metric),
+    )
+
+    # The per-metric indicator uses a separate cache-hit path.
+    with closing(asyncio.new_event_loop()) as loop:
+        loop.run_until_complete(
+            measure_metrics_with_indicator(
+                metrics=[metric],
+                test_case=LLMTestCase(input="question", actual_output="answer"),
+                cached_test_case=CachedTestCase(cached_metrics_data=[cached]),
+                ignore_errors=False,
+                skip_on_missing_params=False,
+                show_indicator=show_indicator,
+            )
+        )
+
+    assert metric.score == 0.0
+    assert (metric.input_tokens, metric.output_tokens) == counts
