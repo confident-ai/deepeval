@@ -371,8 +371,13 @@ class ToolCorrectnessMetric(BaseMetric):
         if self.should_consider_ordering:
             # ToolCall equality ignores type. When only names and types
             # matter, count those pairs directly before checking order.
-            if not self.evaluation_params or all(
-                t.input_parameters is None and t.output is None
+            check_inputs = (
+                ToolCallParams.INPUT_PARAMETERS in self.evaluation_params
+            )
+            check_outputs = ToolCallParams.OUTPUT in self.evaluation_params
+            if not any(
+                (check_inputs and t.input_parameters is not None)
+                or (check_outputs and t.output is not None)
                 for t in self.expected_tools
             ):
                 common = expected_types & called_types

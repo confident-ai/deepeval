@@ -68,11 +68,17 @@ def test_each_wrong_type_call_explains_only_one_mismatch():
 
 
 @pytest.mark.parametrize(
-    "params", [[], [ToolCallParams.INPUT_PARAMETERS, ToolCallParams.OUTPUT]]
+    "params, fields",
+    [
+        ([], {}),
+        ([ToolCallParams.INPUT_PARAMETERS, ToolCallParams.OUTPUT], {}),
+        ([ToolCallParams.INPUT_PARAMETERS], {"output": "x"}),
+        ([ToolCallParams.OUTPUT], {"input_parameters": {"q": 1}}),
+    ],
 )
-def test_swapped_types_are_an_ordering_issue(params):
-    search = ToolCall(name="search")
-    mcp_search = ToolCall(name="search", type=ToolCallType.MCP)
+def test_swapped_types_are_an_ordering_issue(params, fields):
+    search = ToolCall(name="search", **fields)
+    mcp_search = ToolCall(name="search", type=ToolCallType.MCP, **fields)
     metric = _measure(
         [search, mcp_search],
         [mcp_search, search],
