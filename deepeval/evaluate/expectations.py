@@ -81,6 +81,7 @@ class _ExpectationEvaluator:
     strict_mode = True
     include_reason = True
     verbose_mode = False
+    verdicts = None
 
     def __init__(self, expectations=None):
         self.expectations = expectations
