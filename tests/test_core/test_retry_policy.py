@@ -674,5 +674,6 @@ def test_google_error_policy_is_built_from_google_genai_errors():
 def test_google_error_policy_classifies_sdk_errors(
     cls_name, code, status, expected
 ):
+    exc = _google_error(cls_name, code, status)
     pred = make_is_transient(rp.GOOGLE_ERROR_POLICY)
-    assert pred(_google_error(cls_name, code, status)) is expected
+    assert pred(exc) is expected
