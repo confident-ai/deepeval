@@ -584,3 +584,47 @@ def test_same_end_time_prefers_later_model_output():
     _derive_content(trace, state, span1)
     _derive_content(trace, state, span2)
     assert trace.output == "second"
+
+
+def test_owned_trace_same_end_time_prefers_completion_order_over_uuid():
+    from deepeval.tracing.otel.bridge import _TraceState, _depth_first, _trace_content
+    from deepeval.tracing.types import Trace
+
+    earlier = LlmSpan(
+        uuid="z_earlier",
+        trace_uuid="t2",
+        name="llm1",
+        status=TraceSpanStatus.SUCCESS,
+        children=[],
+        start_time=10.0,
+        end_time=20.0,
+        model="gpt-4o",
+        input="hi",
+        output="first",
+    )
+    later = LlmSpan(
+        uuid="a_later",
+        trace_uuid="t2",
+        name="llm2",
+        status=TraceSpanStatus.SUCCESS,
+        children=[],
+        start_time=10.0,
+        end_time=20.0,
+        model="gpt-4o",
+        input="hi",
+        output="second",
+    )
+    trace = Trace(
+        uuid="t2",
+        root_spans=[earlier, later],
+        start_time=10.0,
+        status=TraceSpanStatus.SUCCESS,
+    )
+    state = _TraceState(owned=True)
+    # Completion order: earlier first, later second (opposite of uuid sort).
+    state.spans[earlier.uuid] = earlier
+    state.spans[later.uuid] = later
+
+    spans = list(_depth_first(trace.root_spans))
+    derived = _trace_content(trace, state, spans)
+    assert derived["output"] == "second"
