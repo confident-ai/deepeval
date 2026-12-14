@@ -1394,7 +1394,7 @@ class Synthesizer:
                     include_expected_output=include_expected_output,
                 )
             )
-            self.synthetic_goldens.extend(result)
+            self.synthetic_goldens = list(result)
             return result
         else:
             # Extract contexts and source files from goldens
@@ -3192,7 +3192,7 @@ class Synthesizer:
                     include_expected_outcome=include_expected_outcome,
                 )
             )
-            self.synthetic_conversational_goldens.extend(result)
+            self.synthetic_conversational_goldens = list(result)
             return result
         else:
             # Extract contexts and source files from conversational goldens

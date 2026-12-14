@@ -272,6 +272,58 @@ class TestFromScratchStoresEachGoldenOnce:
             "evolved_scenario_B",
         ]
 
+    @pytest.mark.parametrize("async_mode", [True, False])
+    def test_goldens_from_goldens_without_context_are_not_duplicated(
+        self, async_mode
+    ):
+        from deepeval.dataset.golden import Golden
+
+        synth = _make_synthesizer(
+            async_mode=async_mode,
+            styling_config=StylingConfig(
+                scenario="test scenario",
+                task="test task",
+                input_format="question",
+            ),
+        )
+        synth._generate_inputs = MagicMock(
+            return_value=[
+                SyntheticData(input="input_A"),
+                SyntheticData(input="input_B"),
+            ]
+        )
+        synth._a_generate_inputs = AsyncMock(
+            return_value=[
+                SyntheticData(input="input_A"),
+                SyntheticData(input="input_B"),
+            ]
+        )
+        synth._evolve_input = MagicMock(
+            side_effect=lambda **kwargs: (
+                f"evolved_{kwargs['input']}",
+                ["Reasoning"],
+            )
+        )
+        synth._a_evolve_input = AsyncMock(
+            side_effect=lambda **kwargs: (
+                f"evolved_{kwargs['input']}",
+                ["Reasoning"],
+            )
+        )
+
+        goldens = synth.generate_goldens_from_goldens(
+            goldens=[Golden(input="seed")], max_goldens_per_golden=2
+        )
+
+        assert [g.input for g in goldens] == [
+            "evolved_input_A",
+            "evolved_input_B",
+        ]
+        assert [g.input for g in synth.synthetic_goldens] == [
+            "evolved_input_A",
+            "evolved_input_B",
+        ]
+
 
 # ===================================================================
 # Bug 3: _rewrite_inputs / _a_rewrite_inputs – UnboundLocalError
