@@ -70,6 +70,29 @@ export class ToolCall {
     this.inputParameters = params.inputParameters;
     this.turn = params.turn;
   }
+
+  /** Mirrors Python's `ToolCall.__repr__`, which GEval puts in the judge prompt. */
+  toString(): string {
+    const nested = (name: string, value: unknown) =>
+      `${name}=` + JSON.stringify(value, null, 4).split("\n").join("\n    ");
+    const fields: string[] = [];
+    if (this.name) fields.push(`name="${this.name}"`);
+    if (this.type) fields.push(`type="${this.type}"`);
+    if (this.description) fields.push(`description="${this.description}"`);
+    if (this.reasoning) fields.push(`reasoning="${this.reasoning}"`);
+    if (this.turn != null) fields.push(`turn=${this.turn}`);
+    if (this.inputParameters && Object.keys(this.inputParameters).length) {
+      fields.push(nested("input_parameters", this.inputParameters));
+    }
+    if (this.output != null) {
+      fields.push(
+        typeof this.output === "object" && !Array.isArray(this.output)
+          ? nested("output", this.output)
+          : `output=${JSON.stringify(this.output)}`,
+      );
+    }
+    return `ToolCall(\n    ${fields.join(",\n    ")}\n)`;
+  }
 }
 
 export class RetrievedContextData {
