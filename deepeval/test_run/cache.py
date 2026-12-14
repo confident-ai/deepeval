@@ -62,6 +62,7 @@ class MetricConfiguration(BaseModel):
     evaluation_params: Optional[
         Union[List[SingleTurnParams], List[ToolCallParams]]
     ] = None
+    no_claims_score: Optional[float] = None
 
 
 class CachedMetricData(BaseModel):
@@ -391,11 +392,20 @@ class Cache:
             "evaluation_steps",
             "rubric",
             "expected_schema",
+            "no_claims_score",
         ]
 
         for field in config_fields:
             metric_value = getattr(metric, field, None)
             cached_value = getattr(metric_configuration, field, None)
+            # Entries cached before no_claims_score existed were scored with
+            # the default of 1.0.
+            if (
+                field == "no_claims_score"
+                and cached_value is None
+                and metric_value == 1.0
+            ):
+                continue
             if field == "rubric":
                 metric_value = Cache._serialize_rubric(metric_value)
             if field == "expected_schema":
@@ -539,6 +549,7 @@ class Cache:
             "assessment_questions",  # checked
             "rubric",  # checked
             "expected_schema",  # checked
+            "no_claims_score",  # checked
         ]
         for field in config_fields:
             value = getattr(metric, field, None)
