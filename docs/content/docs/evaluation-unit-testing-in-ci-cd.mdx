@@ -495,6 +495,32 @@ A green CI run only covers the goldens you wrote. On [Confident AI](https://www.
 />
 :::
 
+<Only id="python">
+
+## Test Reports in CI
+
+Add `--junit-report` to write a JUnit XML report. Most CI systems can show this format: GitHub Actions (with a test reporter action), GitLab merge requests, Jenkins, Azure Pipelines and CircleCI. The report has one entry for each metric of each test case. A failed metric shows its score, threshold and reason, and the input and output of the test case.
+
+```bash
+deepeval test run test_llm_app.py --junit-report reports/deepeval.xml
+```
+
+For example, on GitLab CI:
+
+```yaml
+deepeval:
+  script:
+    - deepeval test run test_llm_app.py --junit-report reports/deepeval.xml
+  artifacts:
+    when: always
+    reports:
+      junit: reports/deepeval.xml
+```
+
+When you use `evaluate()` or `evals_iterator()` instead, set [`junit_xml_path`](/docs/evaluation-flags-and-configs#display-configs) in `DisplayConfig`.
+
+</Only>
+
 ## Marking an Official Run
 
 You can designate a test run as the **official** test run on Confident AI — the marked good run that future runs are compared against for regressions. Add the `--official` flag (or `-o`) to mark the run once it completes:
