@@ -504,6 +504,7 @@ async def test_connection_state_disconnect_marks_call_ended(fake_stack, state):
         pc.handlers["connectionstatechange"]()
 
         assert connector.call_ended is True
+        assert connector._uplink.cancelled is True
         event = connector._inbound.get_nowait()
         assert event.turn_complete is True
         assert event.call_ended is True

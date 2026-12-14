@@ -555,6 +555,8 @@ class WebRTCConnector(BaseVoiceConnector):
             self._connected.set()
         if state in ("failed", "closed"):
             self._call_ended = True
+            if self._uplink is not None:
+                self._uplink.cancel.set()
             if self._inbound is not None:
                 self._inbound.put_nowait(
                     AgentEvent(turn_complete=True, call_ended=True)
