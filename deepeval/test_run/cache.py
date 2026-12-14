@@ -54,6 +54,7 @@ class MetricConfiguration(BaseModel):
     n: Optional[int] = None
 
     ##### Optional fields #####
+    agent_judge_prompt: Optional[str] = None
     evaluation_steps: Optional[List[str]] = None
     assessment_questions: Optional[List[str]] = None
     rubric: Optional[List[Dict[str, Any]]] = None
@@ -357,6 +358,13 @@ global_test_run_cache_manager = TestRunCacheManager()
 
 class Cache:
     @staticmethod
+    def _agent_judge_prompt(metric: BaseMetric) -> Optional[str]:
+        # AgentJudge imports this module through metrics.indicator.
+        from deepeval.metrics import AgentJudge
+
+        return metric.prompt if isinstance(metric, AgentJudge) else None
+
+    @staticmethod
     def get_metric_data(
         metric: BaseMetric, cached_test_case: Optional[CachedTestCase]
     ) -> Optional[CachedMetricData]:
@@ -378,6 +386,12 @@ class Cache:
         metric: BaseMetric,
         metric_configuration: MetricConfiguration,
     ) -> bool:
+        if (
+            Cache._agent_judge_prompt(metric)
+            != metric_configuration.agent_judge_prompt
+        ):
+            return False
+
         config_fields = [
             "threshold",
             "evaluation_model",
@@ -523,7 +537,9 @@ class Cache:
 
     @staticmethod
     def create_metric_configuration(metric: BaseMetric) -> MetricConfiguration:
-        config_kwargs = {}
+        config_kwargs = {
+            "agent_judge_prompt": Cache._agent_judge_prompt(metric)
+        }
         config_fields = [
             "threshold",
             "evaluation_model",
