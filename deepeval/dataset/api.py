@@ -4,15 +4,23 @@ from typing import Optional, List
 from deepeval.dataset.golden import Golden, ConversationalGolden
 
 
+def _clone_golden_for_api(golden):
+    turns = getattr(golden, "turns", None)
+    if turns is not None:
+        cloned = golden.model_copy(
+            deep=False,
+            update={"turns": [turn.model_copy(deep=False) for turn in turns]},
+        )
+    else:
+        cloned = golden.model_copy(deep=False)
+    cloned._prepare_for_api()
+    return cloned
+
+
 def _prepare_goldens_copy(goldens):
     if goldens is None:
         return None
-    prepared = []
-    for golden in goldens:
-        copy = golden.model_copy(deep=True)
-        copy._prepare_for_api()
-        prepared.append(copy)
-    return prepared
+    return [_clone_golden_for_api(golden) for golden in goldens]
 
 
 class APIDataset(BaseModel):

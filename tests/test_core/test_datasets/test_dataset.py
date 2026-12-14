@@ -837,25 +837,88 @@ class TestDatasetVersion:
 
 
 def test_push_queue_and_update_golden_preserve_local_fields():
+    import threading
     from unittest import mock
-    from deepeval.dataset import EvaluationDataset, Golden
-    from deepeval.test_case import RetrievedContextData
+    from deepeval.dataset import ConversationalGolden, EvaluationDataset, Golden
+    from deepeval.dataset.golden import Expectations
+    from deepeval.models import DeepEvalBaseLLM
+    from deepeval.test_case import RetrievedContextData, Turn
+
+    class _UnpicklableJudge(DeepEvalBaseLLM):
+        def __init__(self):
+            self.lock = threading.Lock()
+
+        def load_model(self):
+            return self.lock
+
+        def generate(self, prompt: str) -> str:
+            return ""
+
+        async def a_generate(self, prompt: str) -> str:
+            return ""
+
+        def get_model_name(self) -> str:
+            return "unpicklable"
+
+        def __deepcopy__(self, memo):
+            raise TypeError("cannot pickle '_thread.lock' object")
 
     golden = Golden(
         id="g-1",
         input="q",
         name="case-1",
         retrieval_context=[RetrievedContextData(source="doc.pdf", context="ctx")],
+        expectations=Expectations(model=_UnpicklableJudge()),
+    )
+    convo_golden = ConversationalGolden(
+        id="cg-1",
+        scenario="support",
+        name="convo-1",
+        turns=[
+            Turn(
+                role="user",
+                content="hi",
+                retrieval_context=[
+                    RetrievedContextData(source="faq.md", context="faq-ctx")
+                ],
+            )
+        ],
     )
     dataset = EvaluationDataset(goldens=[golden])
     dataset._alias = "my-dataset"
+    convo_dataset = EvaluationDataset(goldens=[convo_golden])
+    convo_dataset._alias = "my-convo-dataset"
 
     with mock.patch("deepeval.dataset.dataset.Api") as api:
         api.return_value.send_request.return_value = (None, None)
         dataset.push("my-dataset")
         dataset.queue("my-dataset", [golden])
         dataset.update_golden(golden, alias="my-dataset")
+        convo_dataset.push("my-convo-dataset")
+
+        calls = api.return_value.send_request.call_args_list
+        assert len(calls) == 4
+        push_body = calls[0].kwargs["body"]
+        queue_body = calls[1].kwargs["body"]
+        update_body = calls[2].kwargs["body"]
+        convo_push_body = calls[3].kwargs["body"]
+
+        for body in (push_body, queue_body):
+            assert "name" not in body["goldens"][0]
+            assert body["goldens"][0]["retrievalContext"] == ["ctx"]
+
+        assert "name" not in update_body
+        assert update_body["retrievalContext"] == ["ctx"]
+        assert "name" not in convo_push_body["conversationalGoldens"][0]
+        assert convo_push_body["conversationalGoldens"][0]["turns"][0][
+            "retrieval_context"
+        ] == ["faq-ctx"]
 
     assert golden.name == "case-1"
     assert isinstance(golden.retrieval_context[0], RetrievedContextData)
     assert golden.retrieval_context[0].source == "doc.pdf"
+    assert convo_golden.name == "convo-1"
+    assert isinstance(
+        convo_golden.turns[0].retrieval_context[0], RetrievedContextData
+    )
+    assert convo_golden.turns[0].retrieval_context[0].source == "faq.md"

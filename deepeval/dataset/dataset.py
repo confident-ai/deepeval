@@ -1204,8 +1204,9 @@ class EvaluationDataset:
             )
         api = Api(api_key=self.confident_api_key)
 
-        prepared_golden = golden.model_copy(deep=True)
-        prepared_golden._prepare_for_api()
+        from deepeval.dataset.api import _clone_golden_for_api
+
+        prepared_golden = _clone_golden_for_api(golden)
         try:
             golden_body = prepared_golden.model_dump(
                 by_alias=True, exclude_none=True
