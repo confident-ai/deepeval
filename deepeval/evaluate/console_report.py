@@ -308,7 +308,7 @@ class EvaluationConsoleReport:
                     classifiers_table.add_row(
                         _classification_status(c),
                         escape(str(c.name)),
-                        _classification_label(c),
+                        escape(_classification_label(c)),
                         (
                             escape(str(c.expected_label))
                             if c.expected_label is not None
@@ -432,7 +432,7 @@ class EvaluationConsoleReport:
             for name, agg in classifier_aggregates.items():
                 cls_table.add_row(
                     escape(str(name)),
-                    _format_label_distribution(agg["labels"]),
+                    escape(_format_label_distribution(agg["labels"])),
                     _format_classifier_pass_rate(agg),
                     str(agg["errors"]),
                     str(agg["total"]),

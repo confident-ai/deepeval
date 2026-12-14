@@ -371,6 +371,15 @@ def test_console_report_escapes_rich_markup_tags():
         input="Prompt [/INST] end",
         actual_output="keep [red]this[/red] literal",
         expected_output="expected [/INST]",
+        classifications=[
+            Classification(
+                name="Safety",
+                actual_label="[/INST]",
+                expected_label="[red]this[/red]",
+                success=False,
+                reason="matched [/INST]",
+            )
+        ],
     )
     buf = io.StringIO()
     report = EvaluationConsoleReport([case])
