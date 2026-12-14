@@ -174,7 +174,9 @@ class FaithfulnessMetric(BaseMetric):
                     retrieval_context, multimodal
                 )
                 self.claims = self._generate_claims(actual_output, multimodal)
-                self.verdicts = self._generate_verdicts(multimodal)
+                self.verdicts = self._generate_verdicts(
+                    multimodal, retrieval_context=retrieval_context
+                )
                 self.score = self._calculate_score()
                 self.reason = self._generate_reason(multimodal)
                 self.success = self.is_successful()
@@ -217,7 +219,9 @@ class FaithfulnessMetric(BaseMetric):
                 self._a_generate_truths(retrieval_context, multimodal),
                 self._a_generate_claims(actual_output, multimodal),
             )
-            self.verdicts = await self._a_generate_verdicts(multimodal)
+            self.verdicts = await self._a_generate_verdicts(
+                multimodal, retrieval_context=retrieval_context
+            )
             self.score = self._calculate_score()
             self.reason = await self._a_generate_reason(multimodal)
             self.success = self.is_successful()
@@ -290,17 +294,32 @@ class FaithfulnessMetric(BaseMetric):
             extract_json=lambda data: data["reason"],
         )
 
+    def _verdict_context(
+        self, retrieval_context: Optional[List[str]]
+    ) -> List[str]:
+        # Judge against the un-summarized retrieval_context unless the caller
+        # explicitly set truths_extraction_limit to cap context to top truths.
+        if (
+            self.truths_extraction_limit is None
+            and retrieval_context is not None
+        ):
+            return retrieval_context
+        return self.truths
+
     async def _a_generate_verdicts(
-        self, multimodal: bool
+        self,
+        multimodal: bool,
+        retrieval_context: Optional[List[str]] = None,
     ) -> List[FaithfulnessVerdict]:
         if len(self.claims) == 0:
             return []
 
+        verdict_context = self._verdict_context(retrieval_context)
         prompt = self._get_prompt(
             "generate_verdicts",
             multimodal=multimodal,
             claims=self.claims,
-            retrieval_context="\n\n".join(self.truths),
+            retrieval_context="\n\n".join(verdict_context),
         )
 
         return await a_generate_qag_verdicts(
@@ -309,18 +328,23 @@ class FaithfulnessMetric(BaseMetric):
             verdict_cls=FaithfulnessVerdict,
             verdicts_cls=Verdicts,
             allowed=YES_NO_BORDERLINE,
-            system_one=self._experimental_system_one_spec(),
+            system_one=self._experimental_system_one_spec(retrieval_context),
         )
 
-    def _generate_verdicts(self, multimodal: bool) -> List[FaithfulnessVerdict]:
+    def _generate_verdicts(
+        self,
+        multimodal: bool,
+        retrieval_context: Optional[List[str]] = None,
+    ) -> List[FaithfulnessVerdict]:
         if len(self.claims) == 0:
             return []
 
+        verdict_context = self._verdict_context(retrieval_context)
         prompt = self._get_prompt(
             "generate_verdicts",
             multimodal=multimodal,
             claims=self.claims,
-            retrieval_context="\n\n".join(self.truths),
+            retrieval_context="\n\n".join(verdict_context),
         )
 
         return generate_qag_verdicts(
@@ -329,15 +353,19 @@ class FaithfulnessMetric(BaseMetric):
             verdict_cls=FaithfulnessVerdict,
             verdicts_cls=Verdicts,
             allowed=YES_NO_BORDERLINE,
-            system_one=self._experimental_system_one_spec(),
+            system_one=self._experimental_system_one_spec(retrieval_context),
         )
 
-    def _experimental_system_one_spec(self) -> SystemOneVerdictSpec:
+    def _experimental_system_one_spec(
+        self, retrieval_context: Optional[List[str]] = None
+    ) -> SystemOneVerdictSpec:
         return SystemOneVerdictSpec(
             instructions=self._get_prompt("_experimental_system_one_verdict"),
             items=self.claims,
             item_key="claim",
-            state={"retrieval_context": self.truths},
+            state={
+                "retrieval_context": self._verdict_context(retrieval_context)
+            },
         )
 
     def _system_one_eval_spec(
