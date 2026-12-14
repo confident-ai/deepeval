@@ -58,7 +58,7 @@ See [CLI -> Persistence & Secrets](/docs/command-line-interface#persistence--sec
 
 ### In Code
 
-To use an OpenAI audio model for the check, define an `OpenAIAudioDecisionModel` and pass it as the voice metric's `audio_decision_model`. By default, the `model` is set to `gpt-audio`.
+To use an OpenAI audio model for the check, define an `OpenAIAudioDecisionModel` and pass it as the voice metric's `audio_decision_model`. By default, the `model` is set to `gpt-audio-1.5`.
 
 <Tabs items={["Python", "ENV"]}>
 <Tab value="Python">
@@ -67,7 +67,7 @@ To use an OpenAI audio model for the check, define an `OpenAIAudioDecisionModel`
 from deepeval.metrics import EchoMetric
 from deepeval.models import OpenAIAudioDecisionModel
 
-model = OpenAIAudioDecisionModel(model="gpt-audio")
+model = OpenAIAudioDecisionModel(model="gpt-audio-1.5")
 echo = EchoMetric(
     audio_decision_model=model,
     eval_mode="hybrid",
@@ -76,7 +76,7 @@ echo = EchoMetric(
 
 There are **ZERO** mandatory and **THREE** optional parameters when creating an `OpenAIAudioDecisionModel`:
 
-- [Optional] `model`: A string specifying the name of the OpenAI audio model to use. Defaulted to `gpt-audio`.
+- [Optional] `model`: A string specifying the name of the OpenAI audio model to use. Defaulted to `gpt-audio-1.5`.
 - [Optional] `api_key`: A string specifying your OpenAI API key. Defaults to `OPENAI_API_KEY` if not passed; raises an error when the model is created if neither is set.
 - [Optional] `base_url`: A string specifying a custom endpoint to reach the OpenAI API through.
 
@@ -135,8 +135,8 @@ Composite metrics that include any of these, such as [Voice Naturalness](/docs/m
 
 ### Available OpenAI Audio Models
 
-- `gpt-audio` (default)
-- `gpt-audio-1.5`
+- `gpt-audio-1.5` (default)
+- `gpt-audio`
 - `gpt-audio-2025-08-28`
 - `gpt-audio-mini`
 - `gpt-audio-mini-2025-10-06`

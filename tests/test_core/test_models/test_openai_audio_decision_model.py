@@ -142,3 +142,9 @@ def test_rejects_pick_one_questions(monkeypatch):
 def test_a_confidence_outside_zero_to_one_is_rejected():
     with pytest.raises(ValueError):
         AudioVerdict(answer="yes", confidence=85)
+
+
+def test_the_default_model_is_one_openai_still_serves():
+    # OpenAI retires `gpt-audio` on 2027-01-20; `gpt-audio-1.5` replaces it.
+    model = OpenAIAudioDecisionModel(api_key="k")
+    assert model.get_model_name() == "OpenAI gpt-audio-1.5"
