@@ -101,3 +101,32 @@ def test_bbh_batch_predict_scores_schema_answer_correctly(enable_cot):
     # schema answer, turning "(A)" into "(A)" -> "(A" and scoring it 0.
     assert result[0]["prediction"] == "(A)"
     assert result[0]["score"] == 1
+
+
+@pytest.mark.parametrize("instruction", [None, "\nReply True or False only."])
+def test_bbh_free_text_batch_uses_task_instructions(instruction):
+    from deepeval.benchmarks.big_bench_hard.big_bench_hard import (
+        bbh_confinement_statements_dict,
+    )
+
+    class TextModel:
+        def batch_generate(self, prompts):
+            self.prompts = prompts
+            return ["True", "False"]
+
+    task = BigBenchHardTask.BOOLEAN_EXPRESSIONS
+    bench = _bbh(enable_cot=False)
+    bench.confinement_instructions_dict = (
+        {task: instruction} if instruction else bbh_confinement_statements_dict
+    )
+    model = TextModel()
+    goldens = [
+        Golden(input="not False", expected_output="True"),
+        Golden(input="not True", expected_output="False"),
+    ]
+
+    results = bench.batch_predict(model, task, goldens)
+
+    for prompt in model.prompts:
+        assert prompt.endswith(bench.confinement_instructions_dict[task])
+    assert [result["score"] for result in results] == [1, 1]
