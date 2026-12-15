@@ -489,3 +489,58 @@ def test_malformed_rubric_is_reported_clearly():
     benchmark = ResearchRubrics(model=ScriptedJudge({}), dataset=bad)
     with pytest.raises(ValueError, match="Malformed rubric"):
         benchmark.load_benchmark_dataset()
+
+
+##############################################################
+# Review follow-ups
+##############################################################
+
+
+def test_no_scorable_criterion_raises_a_clear_error_and_keeps_details():
+    verdicts = {k: RuntimeError("judge down") for k in VERDICTS}
+    benchmark, _ = make_benchmark(verdicts, unscored_as_zero=False)
+    with pytest.raises(RuntimeError, match="No criterion could be scored"):
+        benchmark.evaluate(FakeAgent())
+    assert benchmark.unscored_criteria == 7
+    assert len(benchmark.criterion_scores) == 7
+    assert benchmark.criterion_scores["Error"].notna().all()
+
+
+def test_all_unscored_still_scores_zero_under_the_reference_policy():
+    verdicts = {k: RuntimeError("judge down") for k in VERDICTS}
+    benchmark, _ = make_benchmark(verdicts)  # unscored_as_zero=True
+    result = benchmark.evaluate(FakeAgent())
+    assert result.overall_accuracy == pytest.approx(0.0)
+
+
+class BrokenJsonJudge(ScriptedJudge):
+    def generate(self, prompt, schema=None, **kwargs):
+        return '{"verdict": "Partially Satisfied", "reason": "3.0 3.0 3.0'
+
+
+def test_malformed_judge_reply_is_kept_for_inspection():
+    benchmark = ResearchRubrics(
+        model=BrokenJsonJudge({}), dataset=DATASET, n_problems=1
+    )
+    benchmark.evaluate(FakeAgent())
+    assert benchmark.unscored_criteria == 4
+    row = benchmark.criterion_scores.iloc[0]
+    assert row["Raw Output"].startswith('{"verdict": "Partially Satisfied"')
+    assert row["Error"]
+    assert row["Raw Verdict"] is None
+
+
+def test_successful_criteria_have_no_raw_output_noise():
+    benchmark, _ = make_benchmark()
+    benchmark.evaluate(FakeAgent())
+    assert benchmark.criterion_scores["Raw Output"].isna().all()
+
+
+@pytest.mark.parametrize("method", ["evaluate", "load"])
+def test_empty_domain_selection_is_rejected_clearly(method):
+    benchmark, _ = make_benchmark(domains=[])
+    with pytest.raises(ValueError, match="No prompts selected"):
+        if method == "evaluate":
+            benchmark.evaluate(FakeAgent())
+        else:
+            benchmark.load_benchmark_dataset()

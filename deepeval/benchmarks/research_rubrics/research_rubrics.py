@@ -127,7 +127,9 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
                     continue
                 reports[sample_id] = report
             if not reports:
-                first_id, first_error = next(iter(self.failed_reports.items()))
+                first_id, first_error = next(
+                    iter(self.failed_reports.items()), ("-", "no prompts ran")
+                )
                 raise RuntimeError(
                     "The model failed on every prompt; see `failed_reports`. "
                     f"First failure ({first_id}): {first_error}"
@@ -189,6 +191,12 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
                 self._judge(*job) for job in tqdm(jobs, desc="Judging criteria")
             ]
         self._summarise(goldens)
+        if self.overall_score is None:
+            raise RuntimeError(
+                "No criterion could be scored, so there is no overall score. "
+                f"{self.unscored_criteria} of {len(self.criterion_results)} "
+                "criteria failed or were unreadable; see `criterion_scores`."
+            )
         return DeepEvalBaseBenchmarkResult(overall_accuracy=self.overall_score)
 
     async def _a_judge_all(self, jobs) -> List[CriterionResult]:
@@ -228,7 +236,14 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
         try:
             answer = self._parse(response)
         except Exception as e:
+            # Keep the reply, so a failed call can be inspected without re-running it.
             result.error = f"{type(e).__name__}: {e}"
+            raw = unwrap_model_response(response)
+            result.raw_output = (
+                raw.model_dump_json()
+                if hasattr(raw, "model_dump_json")
+                else str(raw)
+            )
             return result
         result.raw_verdict = answer.verdict
         result.reason = answer.reason
@@ -333,6 +348,7 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
                     "Credit": r.score(self.grading),
                     "Reason": r.reason,
                     "Error": r.error,
+                    "Raw Output": r.raw_output,
                 }
                 for r in results
             ]
@@ -374,6 +390,10 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
             rows = [r for r in rows if r.get("domain") in set(self.domains)]
         if self.n_problems is not None:
             rows = rows[: self.n_problems]
+        if not rows:
+            raise ValueError(
+                "No prompts selected: check `domains` and the dataset."
+            )
 
         goldens = []
         for row in rows:

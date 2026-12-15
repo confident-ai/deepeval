@@ -67,7 +67,10 @@ class CriterionResult:
     )
     raw_verdict: Optional[str] = None  # exactly what the judge said
     reason: Optional[str] = None
-    error: Optional[str] = None  # set when the judge call itself failed
+    error: Optional[str] = None  # set when the judge call or parsing failed
+    raw_output: Optional[str] = (
+        None  # the judge's full reply, kept when parsing fails
+    )
 
     @property
     def is_mandatory(self) -> bool:
