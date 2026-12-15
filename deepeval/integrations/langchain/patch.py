@@ -17,7 +17,11 @@ def tool(
     Patched version of langchain_core.tools.tool that prints inputs and outputs
     """
 
-    # original_tool returns a decorator function, so we need to return a decorator
+    # Support both `@tool` (bare) and `@tool(...)` (parameterized) forms.
+    if len(args) == 1 and callable(args[0]) and not kwargs:
+        func = _patch_tool_decorator(args[0], metrics)
+        return original_tool(**kwargs)(func)
+
     def decorator(func: Callable) -> BaseTool:
         func = _patch_tool_decorator(func, metrics)
         tool_instance = original_tool(*args, **kwargs)(func)
