@@ -153,7 +153,7 @@ VERDICTS = {
 def make_benchmark(verdicts=VERDICTS, grading="ternary", **kwargs):
     judge = ScriptedJudge(dict(verdicts), kwargs.pop("supports_schema", True))
     benchmark = ResearchRubrics(
-        grading=grading, model=judge, dataset=DATASET, **kwargs
+        grading=grading, judge=judge, dataset=DATASET, **kwargs
     )
     return benchmark, judge
 
@@ -544,3 +544,18 @@ def test_empty_domain_selection_is_rejected_clearly(method):
             benchmark.evaluate(FakeAgent())
         else:
             benchmark.load_benchmark_dataset()
+
+
+def test_model_is_accepted_as_an_alias_for_judge():
+    judge = ScriptedJudge(dict(VERDICTS))
+    benchmark = ResearchRubrics(model=judge, dataset=DATASET)
+    assert benchmark.evaluation_model is judge
+    benchmark.evaluate(FakeAgent())
+    assert benchmark.overall_score == pytest.approx(0.5)
+
+
+def test_judge_and_model_together_are_rejected():
+    with pytest.raises(ValueError, match="not both"):
+        ResearchRubrics(
+            judge=ScriptedJudge({}), model=ScriptedJudge({}), dataset=DATASET
+        )

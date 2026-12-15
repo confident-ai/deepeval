@@ -15,7 +15,7 @@ languages: [python]
 
 All arguments of the `ResearchRubrics` benchmark are optional:
 
-- [Optional] `model`: the judge that checks each criterion against a report. Accepts a model name or any custom LLM of type `DeepEvalBaseLLM`. Defaulted to `deepeval`'s default evaluation model.
+- [Optional] `judge`: the model that checks each criterion against a report. Accepts a model name or any custom LLM of type `DeepEvalBaseLLM`. Defaulted to `deepeval`'s default evaluation model. `model` is accepted as an alias.
 - [Optional] `grading`: `"ternary"` (Satisfied 1, Partially Satisfied 0.5, Not Satisfied 0), the setting behind the paper's headline numbers, or `"binary"` (1 or 0), which is what the reference code implements. Defaulted to `"ternary"`.
 - [Optional] `n_problems`: only use the first N prompts, to limit cost. Defaulted to `None`.
 - [Optional] `domains`: only use prompts from these domains. Defaulted to `None`.
@@ -36,7 +36,7 @@ The code below generates a report for the first 5 prompts with your research age
 from deepeval.benchmarks import ResearchRubrics
 
 benchmark = ResearchRubrics(
-    model="gpt-4.1",
+    judge="gpt-4.1",
     grading="ternary",
     n_problems=5,
     max_concurrent=8,
@@ -50,7 +50,7 @@ print(benchmark.overall_score)
 If your agent already produced its reports (most deep research agents are more than a single `generate()` call), score them directly. Keys are the dataset's `sample_id` values:
 
 ```python
-benchmark = ResearchRubrics(model="gpt-4.1")
+benchmark = ResearchRubrics(judge="gpt-4.1")
 benchmark.score_reports({"<sample_id>": "<report text>", ...})
 ```
 

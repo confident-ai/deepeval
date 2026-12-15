@@ -47,7 +47,9 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
     Args:
         grading: "ternary" (0 / 0.5 / 1, the paper's headline setting) or
             "binary" (0 / 1, what the reference code implements).
-        model: the judge. Any DeepEvalBaseLLM or model name.
+        judge: the model that grades each criterion. Any DeepEvalBaseLLM or
+            model name. ``model`` is accepted as an alias, matching other
+            judge-graded benchmarks such as EquityMedQA.
         n_problems: only use the first N prompts, to control cost.
         domains: only use prompts from these domains.
         unscored_as_zero: how to treat criteria the judge failed on or answered
@@ -62,13 +64,16 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
     def __init__(
         self,
         grading: Grading = "ternary",
-        model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        judge: Optional[Union[str, DeepEvalBaseLLM]] = None,
         n_problems: Optional[int] = None,
         domains: Optional[List[str]] = None,
         unscored_as_zero: bool = True,
         max_concurrent: int = 1,
+        model: Optional[Union[str, DeepEvalBaseLLM]] = None,
         **kwargs,
     ):
+        if judge is not None and model is not None:
+            raise ValueError("Pass the judge as `judge` or `model`, not both.")
         if grading not in VERDICT_SCORES:
             raise ValueError(
                 f"grading must be 'binary' or 'ternary', got {grading!r}"
@@ -86,7 +91,7 @@ class ResearchRubrics(DeepEvalBaseBenchmark):
         self.unscored_as_zero = unscored_as_zero
         self.max_concurrent = max_concurrent
         self.evaluation_model, self.using_native_evaluation_model = (
-            initialize_model(model)
+            initialize_model(judge if judge is not None else model)
         )
 
         self.criterion_results: List[CriterionResult] = []
