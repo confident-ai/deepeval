@@ -540,6 +540,9 @@ class GeminiModel(DeepEvalBaseLLM):
                 param_hint="`api_key` to GeminiModel(...)",
             )
 
+            # Pass vertexai=False explicitly: without it, google-genai falls back
+            # to GOOGLE_GENAI_USE_VERTEXAI and may send the API key to Vertex AI.
+            client_kwargs["vertexai"] = False
             client = self._module.Client(api_key=api_key, **client_kwargs)
 
         return client
