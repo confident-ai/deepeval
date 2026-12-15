@@ -2,6 +2,7 @@ from typing import Optional
 
 from deepeval.metrics.voice.utils.call_activity import (
     EVENT_KEYS,
+    exceeds_time_limit,
     reply_delays,
     wait_span,
 )
@@ -88,7 +89,7 @@ class ResponseDelayConsistencyMetric(BaseDefectMetric):
                 f"{'slower' if shift > 0 else 'faster'} than usual",
             )
             for key, shift in shifts_from_typical(delays).items()
-            if abs(shift) > self.max_shift_seconds
+            if exceeds_time_limit(abs(shift), self.max_shift_seconds)
         ]
         return DefectShare(
             list(delays),
