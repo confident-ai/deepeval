@@ -21,6 +21,7 @@ async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
     release = asyncio.Event()
     cleaned = asyncio.Event()
     peers = []
+    reported = []
     error = RuntimeError("judge failed")
 
     async def slow(*args, **kwargs):
@@ -63,7 +64,10 @@ async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
     )
     if kind == "metric":
         run = measure_metrics_with_indicator(
-            metrics=workers, skip_on_missing_params=False, **options
+            metrics=workers,
+            skip_on_missing_params=False,
+            on_metric_measured=reported.append,
+            **options,
         )
     else:
         run = classify_with_indicator(classifiers=workers, **options)
@@ -78,6 +82,7 @@ async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
             with pytest.raises(asyncio.CancelledError):
                 await batch
             assert not started.is_set()
+            assert not reported
             return
         if mode == "caller":
             await started.wait()
@@ -92,6 +97,10 @@ async def test_sibling_evaluator_cleanup(kind, show_indicator, mode):
         else:
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(batch, timeout=5)
+        if kind == "metric" and mode == "ignore":
+            assert sorted(m.__name__ for m in reported) == ["fail", "slow"]
+        else:
+            assert not reported
         assert cleaned.is_set()
         assert peers[0].done()
     finally:
