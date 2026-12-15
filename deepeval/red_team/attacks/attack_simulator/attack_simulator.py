@@ -35,6 +35,17 @@ class BaselineAttack:
         return attack
 
 
+async def gather_cancelling_on_error(tasks):
+    """Await the tasks, cancelling the remaining ones as soon as one fails."""
+    try:
+        return await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+
 class AttackSimulator:
     model_callback: Union[CallbackType, None] = None
 
@@ -198,7 +209,7 @@ class AttackSimulator:
                 for vulnerability in vulnerabilities
             ]
 
-            attack_results = await asyncio.gather(*simulate_tasks)
+            attack_results = await gather_cancelling_on_error(simulate_tasks)
             for result in attack_results:
                 test_cases.extend(result)
 
@@ -230,17 +241,16 @@ class AttackSimulator:
                         update_pbar(progress, task_id_attack)
                     return test_case
 
-                test_cases = list(
-                    await asyncio.gather(
-                        *[
-                            asyncio.create_task(
-                                throttled_single_attack_method(
-                                    baseline_test_case, attack
-                                )
-                            )
-                            for baseline_test_case, attack in baseline_attack_pairs
-                        ]
+                enhancement_tasks = [
+                    asyncio.create_task(
+                        throttled_single_attack_method(
+                            baseline_test_case, attack
+                        )
                     )
+                    for baseline_test_case, attack in baseline_attack_pairs
+                ]
+                test_cases = list(
+                    await gather_cancelling_on_error(enhancement_tasks)
                 )
 
             elif attacks is not None:
@@ -274,12 +284,11 @@ class AttackSimulator:
                         )
                         update_pbar(progress, task_id_attack)
 
-                await asyncio.gather(
-                    *[
-                        asyncio.create_task(throttled_attack_method(test_case))
-                        for test_case in test_cases
-                    ]
-                )
+                enhancement_tasks = [
+                    asyncio.create_task(throttled_attack_method(test_case))
+                    for test_case in test_cases
+                ]
+                await gather_cancelling_on_error(enhancement_tasks)
 
         self.test_cases.extend(test_cases)
         return test_cases
