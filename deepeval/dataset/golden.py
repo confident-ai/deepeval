@@ -17,7 +17,7 @@ from deepeval.test_case import (
     MLLMImage,
     RetrievedContextData,
 )
-from deepeval.test_case.llm_test_case import _MLLM_IMAGE_REGISTRY
+from deepeval.test_case.llm_test_case import collect_images_mapping
 from .expectations import Expectations
 
 OverlapBehavior = Literal["yield", "adaptive", "insist"]
@@ -285,39 +285,18 @@ class Golden(BaseModel):
         return self
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.input)
-        extract_ids_from_string(self.actual_output)
-        extract_ids_from_string(self.expected_output)
-        extract_ids_from_list(self.context)
-        if self.retrieval_context:
-            extract_ids_from_list(
-                [
+        return collect_images_mapping(
+            [
+                self.input,
+                self.actual_output,
+                self.expected_output,
+                *(self.context or []),
+                *(
                     c.context if isinstance(c, RetrievedContextData) else c
-                    for c in self.retrieval_context
-                ]
-            )
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+                    for c in self.retrieval_context or []
+                ),
+            ]
+        )
 
     def _prepare_for_api(self) -> None:
         self.name = None
@@ -427,46 +406,19 @@ class ConversationalGolden(BaseModel):
         return self
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.scenario)
-        extract_ids_from_string(self.expected_outcome)
-        extract_ids_from_list(self.context)
-        extract_ids_from_string(self.user_description)
-        if self.turns:
-            for turn in self.turns:
-                extract_ids_from_string(turn.content)
-                if turn.retrieval_context:
-                    extract_ids_from_list(
-                        [
-                            (
-                                c.context
-                                if isinstance(c, RetrievedContextData)
-                                else c
-                            )
-                            for c in turn.retrieval_context
-                        ]
-                    )
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+        texts = [
+            self.scenario,
+            self.expected_outcome,
+            *(self.context or []),
+            self.user_description,
+        ]
+        for turn in self.turns or []:
+            texts.append(turn.content)
+            texts.extend(
+                c.context if isinstance(c, RetrievedContextData) else c
+                for c in turn.retrieval_context or []
+            )
+        return collect_images_mapping(texts)
 
     def _prepare_for_api(self) -> None:
         self.name = None
