@@ -10,7 +10,7 @@ from deepeval.models.llms.gateway_model import DeepEvalOpenAICompatibleModel
 
 
 class AtlasCloudModel(DeepEvalOpenAICompatibleModel):
-    """Atlas Cloud gateway (https://www.atlascloud.ai), reached through the OpenAI SDK.
+    """Atlas Cloud gateway (https://www.atlascloud.ai?utm_source=github&utm_medium=link&utm_campaign=deepeval), reached through the OpenAI SDK.
 
     Atlas Cloud is OpenAI-Chat-Completions compatible, so all of the generation,
     structured-output, retry and cost logic comes from
