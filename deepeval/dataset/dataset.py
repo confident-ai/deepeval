@@ -1148,6 +1148,13 @@ class EvaluationDataset:
         self, alias: str, _verbose: Optional[bool] = True
     ) -> str:
         api = Api(api_key=self.confident_api_key)
+        dataset_id = (
+            self._id
+            if alias == self._alias and self._id is not None
+            else resolve_id_by_alias(
+                api, Endpoints.DATASETS_ENDPOINT, "datasets", alias, "dataset"
+            )
+        )
         data, _ = api.send_request(
             method=HttpMethods.POST,
             endpoint=Endpoints.DATASET_ALIAS_VERSIONS_ENDPOINT,
@@ -1156,7 +1163,7 @@ class EvaluationDataset:
         )
         response = CreateDatasetVersionHttpResponse(**data)
         self._alias = alias
-        self._id = response.id
+        self._id = dataset_id
         self._version = response.version
         if _verbose:
             console = Console()

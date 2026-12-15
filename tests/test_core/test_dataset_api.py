@@ -427,6 +427,78 @@ def test_run_evaluation_sends_only_the_given_options(server):
     }
 
 
+class TestCreateVersion:
+    def test_keeps_the_dataset_id_rather_than_the_new_version_id(self, server):
+        server.route(
+            "GET",
+            "/v1/datasets",
+            {
+                "datasets": [
+                    {"id": "d1", "alias": "capitals", "multiTurn": False}
+                ]
+            },
+        )
+        server.route(
+            "POST",
+            "/v1/datasets/capitals/versions",
+            {"id": "version-row-id", "version": "00.00.02"},
+        )
+        dataset = _dataset()
+
+        version = dataset.create_version("capitals")
+
+        assert version == "00.00.02"
+        assert (dataset._alias, dataset._id, dataset._version) == (
+            "capitals",
+            "d1",
+            "00.00.02",
+        )
+
+    def test_goldens_added_afterwards_link_test_runs_to_the_dataset(
+        self, server
+    ):
+        server.route(
+            "GET",
+            "/v1/datasets",
+            {
+                "datasets": [
+                    {"id": "d1", "alias": "capitals", "multiTurn": False}
+                ]
+            },
+        )
+        server.route(
+            "POST",
+            "/v1/datasets/capitals/versions",
+            {"id": "version-row-id", "version": "00.00.02"},
+        )
+        dataset = _dataset()
+        dataset.create_version("capitals")
+
+        dataset.goldens = [Golden(input="q")]
+
+        golden = dataset.goldens[0]
+        assert golden._dataset_id == "d1"
+        assert golden._dataset_version == "00.00.02"
+
+    def test_reuses_the_id_of_a_dataset_pulled_under_the_same_alias(
+        self, server
+    ):
+        server.route(
+            "POST",
+            "/v1/datasets/capitals/versions",
+            {"id": "version-row-id", "version": "00.00.02"},
+        )
+        dataset = _dataset()
+        dataset._alias, dataset._id = "capitals", "d1"
+
+        dataset.create_version("capitals")
+
+        assert [call["path"] for call in server.calls] == [
+            "/v1/datasets/capitals/versions"
+        ]
+        assert dataset._id == "d1"
+
+
 class TestExpectedLabelsStayLocal:
     def test_push_golden_leaves_out_expected_labels(self, server):
         server.route("POST", "/v2/datasets/d1/goldens", {"id": "g-new"})
