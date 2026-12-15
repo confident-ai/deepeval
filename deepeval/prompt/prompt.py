@@ -32,6 +32,7 @@ from deepeval.prompt.api import (
     PromptBranchesHttpResponse,
     PromptCreateBranchRequest,
     PromptUpdateBranchRequest,
+    PromptSummary,
 )
 from deepeval.prompt.utils import (
     interpolate_text,
@@ -130,6 +131,15 @@ class CachedPrompt(BaseModel):
     output_type: Optional[OutputType]
     output_schema: Optional[OutputSchema]
     tools: Optional[List[Tool]] = None
+
+
+def list_prompts() -> List[PromptSummary]:
+    api = Api()
+    data, _ = api.send_request(
+        method=HttpMethods.GET,
+        endpoint=Endpoints.V2_PROMPTS_ENDPOINT,
+    )
+    return [PromptSummary(**prompt) for prompt in data["prompts"]]
 
 
 class Prompt:

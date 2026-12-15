@@ -11,6 +11,7 @@ import uuid
 from typing import List, Optional, Dict, Any, Union, Type
 from pydantic import TypeAdapter
 
+from deepeval.confident.types import ApiModel
 from deepeval.utils import make_model_config
 
 ###################################
@@ -181,6 +182,12 @@ PromptMessageList = TypeAdapter(List[PromptMessage])
 class PromptType(Enum):
     TEXT = "TEXT"
     LIST = "LIST"
+
+
+class PromptSummary(ApiModel):
+    id: str
+    alias: str
+    type: PromptType
 
 
 class PromptVersion(BaseModel):

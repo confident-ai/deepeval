@@ -1,7 +1,6 @@
 import pytest
 
-from deepeval.config.settings import reset_settings
-from deepeval.confident.api import Api, ConfidentApiError
+from deepeval.confident.api import ConfidentApiError
 from deepeval.dataset import (
     ConversationalGolden,
     DatasetIngestionTaskInput,
@@ -14,52 +13,15 @@ from deepeval.dataset import (
     IngestionDataModel,
     list_datasets,
 )
+from tests.test_core.helpers import install_fake_api
 
-BASE_URL = "https://api.test"
 DATASETS = "/v2/datasets"
 LINK = "https://app.test/datasets/d1"
 
 
-class _FakeResponse:
-    def __init__(self, payload: dict):
-        self.status_code = 200
-        self._payload = payload
-        self.text = str(payload)
-
-    def json(self):
-        return self._payload
-
-
-class FakeServer:
-    def __init__(self):
-        self.routes = {}
-        self.calls = []
-
-    def route(self, method, path, data, link=None):
-        self.routes[(method, path)] = (data, link)
-
-    def handle(
-        self, method, url, headers=None, json=None, params=None, timeout=None
-    ):
-        path = url[len(BASE_URL) :]
-        self.calls.append(
-            {"method": method, "path": path, "json": json, "params": params}
-        )
-        data, link = self.routes[(method, path)]
-        return _FakeResponse({"success": True, "data": data, "link": link})
-
-
 @pytest.fixture
 def server(monkeypatch):
-    monkeypatch.setenv("CONFIDENT_API_KEY", "test-key")
-    monkeypatch.setenv("CONFIDENT_BASE_URL", BASE_URL)
-    reset_settings(reload_dotenv=False)
-    fake = FakeServer()
-    monkeypatch.setattr(
-        Api,
-        "_http_request",
-        lambda self, *args, **kwargs: fake.handle(*args, **kwargs),
-    )
+    fake = install_fake_api(monkeypatch)
     fake.route(
         "GET",
         DATASETS,

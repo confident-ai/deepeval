@@ -4,7 +4,7 @@ import time
 from typing import List
 from pydantic import BaseModel
 from unittest.mock import patch
-from deepeval.prompt import Prompt, Tool
+from deepeval.prompt import Prompt, Tool, list_prompts
 from deepeval.prompt.api import (
     PromptType,
     PromptInterpolationType,
@@ -143,6 +143,17 @@ class TestPromptText:
         assert prompt._prompt_id is not None
         assert prompt.type == PromptType.TEXT
         assert prompt.interpolation_type == PromptInterpolationType.FSTRING
+
+    def test_list_prompts_includes_a_pushed_prompt(self):
+        prompt = Prompt(alias=self.ALIAS)
+        prompt.push(text=f"Hello, world! {uuid.uuid4()}")
+
+        summaries = list_prompts()
+
+        assert any(
+            summary.alias == self.ALIAS and summary.type == PromptType.TEXT
+            for summary in summaries
+        )
 
     def test_push_with_interpolation_type(self):
         prompt = Prompt(alias=self.ALIAS_WITH_INTERPOLATION_TYPE)

@@ -211,6 +211,8 @@ class Endpoints(Enum):
     V2_DATASET_INGESTION_TASK_ENDPOINT = "/v2/datasets/:datasetId/dataset-ingestion-tasks/:datasetIngestionTaskId"
     V2_DATASET_RUN_ENDPOINT = "/v2/datasets/:datasetId/run"
 
+    V2_PROMPTS_ENDPOINT = "/v2/prompts"
+
 
 def _sanitize_body(obj):
     """Recursively replace non-finite floats (NaN, Inf, -Inf) with None.
