@@ -75,7 +75,10 @@ class LocalEmbeddingModel(DeepEvalBaseEmbeddingModel):
         response = embedding_model.embeddings.create(
             model=self.name, input=texts, **self.generation_kwargs
         )
-        return [data.embedding for data in response.data]
+        return [
+            item.embedding
+            for item in sorted(response.data, key=lambda item: item.index)
+        ]
 
     @retry_local
     async def a_embed_text(self, text: str) -> List[float]:
@@ -91,7 +94,10 @@ class LocalEmbeddingModel(DeepEvalBaseEmbeddingModel):
         response = await embedding_model.embeddings.create(
             model=self.name, input=texts, **self.generation_kwargs
         )
-        return [data.embedding for data in response.data]
+        return [
+            item.embedding
+            for item in sorted(response.data, key=lambda item: item.index)
+        ]
 
     ###############################################
     # Model
