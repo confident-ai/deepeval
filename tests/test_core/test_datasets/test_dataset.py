@@ -18,6 +18,16 @@ from deepeval.test_case import (
 
 
 class TestSaveAndLoad:
+    @pytest.mark.parametrize("record", ["null", "42", '"text"', "[]"])
+    def test_jsonl_non_object(self, tmp_path, record):
+        path = tmp_path / "goldens.jsonl"
+        path.write_text(f'{{"input": "hello"}}\n\n{record}\n', encoding="utf-8")
+
+        with pytest.raises(
+            ValueError, match=r"goldens\.jsonl.*JSON object.*line 3"
+        ):
+            EvaluationDataset().add_goldens_from_jsonl_file(str(path))
+
     def test_dataset_save_load_goldens(self):
         """Load Goldens from both CSV and JSON and check their count and a sample field."""
         current_dir = os.path.dirname(os.path.abspath(__file__))
