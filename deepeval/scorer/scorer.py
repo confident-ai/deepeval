@@ -25,6 +25,31 @@ def _is_cjk_char(ch: str) -> bool:
 _JOINERS = "\u200c\u200d"  # zero width non-joiner, zero width joiner
 
 
+def _split_cjk_characters(tokens: List[str]) -> List[str]:
+    """Split every Han or kana character out of the tokens into a token of its own.
+
+    Chinese and Japanese are written without spaces, so a word tokenizer returns a
+    whole clause as one token. BLEU on such text is usually computed over characters.
+    """
+    split: List[str] = []
+    for token in tokens:
+        if not any(_is_cjk_char(ch) for ch in token):
+            split.append(token)
+            continue
+        rest = ""
+        for ch in token:
+            if _is_cjk_char(ch):
+                if rest:
+                    split.append(rest)
+                    rest = ""
+                split.append(ch)
+            else:
+                rest += ch
+        if rest:
+            split.append(rest)
+    return split
+
+
 class _UnicodeRougeTokenizer:
     """Tokenizer for `rouge_score` that keeps words in every script.
 
@@ -151,8 +176,10 @@ class Scorer:
                 "Invalid bleu_type. Options: 'bleu1', 'bleu2', 'bleu3', 'bleu4'"
             )
         targets = [references] if isinstance(references, str) else references
-        tokenized_targets = [word_tokenize(target) for target in targets]
-        tokenized_prediction = word_tokenize(prediction)
+        tokenized_targets = [
+            _split_cjk_characters(word_tokenize(target)) for target in targets
+        ]
+        tokenized_prediction = _split_cjk_characters(word_tokenize(prediction))
         bleu_weight_map = {
             "bleu1": (1, 0, 0, 0),
             "bleu2": (0, 1, 0, 0),
