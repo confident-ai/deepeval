@@ -210,6 +210,16 @@ class BaseVoiceConnector(ABC):
         return []
 
     @property
+    def send_sample_rate(self) -> int:
+        """The rate the agent is sent audio at."""
+        return self.audio_format[0]
+
+    def take_interruption(self) -> bool:
+        """Whether the platform has reported the caller cutting the agent off
+        since this was last asked."""
+        return False
+
+    @property
     def signals_turn_complete(self) -> bool:
         """Whether the transport says outright when the agent's turn is over.
 
