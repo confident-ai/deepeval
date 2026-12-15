@@ -1050,6 +1050,50 @@ def test_update_golden_sends_json_values(monkeypatch, conversational):
 
 
 @pytest.mark.parametrize("conversational", [False, True])
+def test_push_sends_json_values(monkeypatch, conversational):
+    from datetime import date
+
+    import deepeval.dataset.dataset as dataset_module
+
+    api = _CapturingApi()
+    monkeypatch.setattr(dataset_module, "Api", api)
+    tools = [ToolCall(name="book", input_parameters={"day": date(2025, 1, 2)})]
+    golden = (
+        ConversationalGolden(scenario="hello", expected_tools=tools)
+        if conversational
+        else Golden(input="hello", expected_tools=tools)
+    )
+    EvaluationDataset(goldens=[golden]).push("alias")
+
+    key = "conversationalGoldens" if conversational else "goldens"
+    body = json.loads(json.dumps(api.bodies[0]))
+    tool = body[key][0]["expectedTools"][0]
+    assert tool["inputParameters"] == {"day": "2025-01-02"}
+
+
+@pytest.mark.parametrize("conversational", [False, True])
+def test_queue_sends_json_values(monkeypatch, conversational):
+    from datetime import date
+
+    import deepeval.dataset.dataset as dataset_module
+
+    api = _CapturingApi()
+    monkeypatch.setattr(dataset_module, "Api", api)
+    tools = [ToolCall(name="book", input_parameters={"day": date(2025, 1, 2)})]
+    golden = (
+        ConversationalGolden(scenario="hello", expected_tools=tools)
+        if conversational
+        else Golden(input="hello", expected_tools=tools)
+    )
+    EvaluationDataset().queue("alias", [golden], print_response=False)
+
+    key = "conversationalGoldens" if conversational else "goldens"
+    body = json.loads(json.dumps(api.bodies[0]))
+    tool = body[key][0]["expectedTools"][0]
+    assert tool["inputParameters"] == {"day": "2025-01-02"}
+
+
+@pytest.mark.parametrize("conversational", [False, True])
 def test_pull_reads_expectations(monkeypatch, conversational):
     import deepeval.dataset.dataset as dataset_module
 
