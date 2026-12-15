@@ -59,7 +59,7 @@ jobs:
       #----------------------------------------------
 
       - name: Install project
-        run: poetry install --no-interaction --only main
+        run: poetry install --no-interaction --with dev
 
       #----------------------------------------------
       #    Install Pillow for PIL, mcp[cli], numpy and onnxruntime

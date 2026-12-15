@@ -1,6 +1,7 @@
 """Unit + integration tests for deepeval/sqlite_store."""
 
 import json
+import re
 import sqlite3
 import threading
 from contextlib import closing
@@ -848,7 +849,7 @@ class TestTestRunManagerIntegration:
 
         mgr.save_test_run_locally()  # must not raise
 
-        assert "disk I/O error" in capsys.readouterr().err
+        assert re.search(r"disk\s+I/O error", capsys.readouterr().err)
         assert mgr.last_saved_path is None
 
 
