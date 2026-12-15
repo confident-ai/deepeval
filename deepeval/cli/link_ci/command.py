@@ -673,7 +673,10 @@ def _find_repository_id(gh: str, repository: GitHubRepository) -> int:
 
 
 def _register_repository(
-    context: RepositoryContext, repository_id: int, options: EvalGateOptions
+    context: RepositoryContext,
+    repository_id: int,
+    options: EvalGateOptions,
+    pull_request_number: Optional[int] = None,
 ) -> Optional[str]:
     repository = context.repository
     body = {
@@ -688,6 +691,8 @@ def _register_repository(
         body["datasetVersion"] = options.dataset_version
     if options.metric_collection:
         body["metricCollection"] = options.metric_collection
+    if pull_request_number is not None:
+        body["linkPullRequestNumber"] = pull_request_number
     try:
         _, link = Api().send_request(
             method=HttpMethods.POST,
@@ -970,9 +975,14 @@ def _open_pull_request(gh: str, plan: LinkCiPlan, branch: str) -> Optional[str]:
     return lines[-1] if lines else None
 
 
-def _pull_request_label(url: str) -> str:
+def _pull_request_number(url: str) -> Optional[int]:
     number = url.rstrip("/").rsplit("/", 1)[-1]
-    return f"pull request #{number}" if number.isdigit() else "pull request"
+    return int(number) if number.isdigit() else None
+
+
+def _pull_request_label(url: str) -> str:
+    number = _pull_request_number(url)
+    return "pull request" if number is None else f"pull request #{number}"
 
 
 def _set_secrets(
@@ -1209,6 +1219,26 @@ def _connect_repository(
     return link
 
 
+def _record_pull_request(
+    context: RepositoryContext,
+    repository_id: int,
+    options: EvalGateOptions,
+    pull_request_url: Optional[str],
+) -> None:
+    """Tells Confident AI which pull request adds the gate, so its CI/CD page
+    can link it until the first run on the default branch sets a baseline.
+    The gate works without it, so a failure here doesn't fail the command."""
+    number = (
+        _pull_request_number(pull_request_url) if pull_request_url else None
+    )
+    if number is None:
+        return
+    try:
+        _register_repository(context, repository_id, options, number)
+    except LinkCiError:
+        pass
+
+
 def _link_eval_gate(
     cwd: Path, options: EvalGateOptions, yes: bool, branch: str
 ) -> None:
@@ -1245,6 +1275,7 @@ def _link_eval_gate(
     pull_request_url = _push_and_open_pull_request(
         plan, gh, branch, secrets, local_files
     )
+    _record_pull_request(context, repository_id, options, pull_request_url)
     closing = _print_pull_request(
         plan, branch, pull_request_url, missing_secrets
     )

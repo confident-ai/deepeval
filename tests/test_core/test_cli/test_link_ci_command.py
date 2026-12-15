@@ -641,7 +641,7 @@ def test_eval_gate_registers_the_repository_then_pushes_the_workflow_and_the_run
     result = runner.invoke(app, EVAL_GATE_ARGS)
 
     assert result.exit_code == 0, result.output
-    [registration] = eval_gate.registration.calls
+    registration = eval_gate.registration.calls[0]
     assert registration.method is HttpMethods.POST
     assert registration.endpoint is Endpoints.EVAL_GATE_REPOSITORIES_ENDPOINT
     assert registration.body == {
@@ -683,6 +683,39 @@ def test_eval_gate_registers_the_repository_then_pushes_the_workflow_and_the_run
     assert "Opened pull request #1" in result.output
     assert CI_CD_PAGE in result.output
     assert "run(input)" in result.output
+
+
+def test_eval_gate_tells_confident_ai_which_pull_request_adds_the_gate(
+    repo, eval_gate
+):
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    connected, recorded = eval_gate.registration.calls
+    assert recorded.endpoint is Endpoints.EVAL_GATE_REPOSITORIES_ENDPOINT
+    assert recorded.body == {**connected.body, "linkPullRequestNumber": 1}
+    assert connected.branch_pushed is False
+    assert recorded.branch_pushed is True
+
+
+def test_eval_gate_still_succeeds_when_confident_ai_cant_record_the_pull_request(
+    repo, eval_gate, monkeypatch
+):
+    bodies = []
+
+    def register(self, method, endpoint, body=None, **kwargs):
+        bodies.append(body)
+        if "linkPullRequestNumber" in body:
+            raise ConfidentApiError("Confident AI is unavailable.")
+        return {"id": "repository-1"}, CI_CD_PAGE
+
+    monkeypatch.setattr(Api, "send_request", register)
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert "Opened pull request #1" in result.output
+    assert ["linkPullRequestNumber" in body for body in bodies] == [False, True]
 
 
 def test_eval_gate_workflow_is_valid_yaml_that_runs_the_action_last(
@@ -888,7 +921,10 @@ def test_eval_gate_logs_in_to_gh_when_asked_and_carries_on(
 
     assert result.exit_code == 0, result.output
     assert gh_logged_out == ["github.com"]
-    assert len(eval_gate.registration.calls) == 1
+    assert [
+        call.body.get("linkPullRequestNumber")
+        for call in eval_gate.registration.calls
+    ] == [None, 1]
 
 
 @pytest.mark.parametrize(
