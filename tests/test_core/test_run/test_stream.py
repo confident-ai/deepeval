@@ -569,6 +569,43 @@ def test_the_old_upload_names_an_unnamed_run_too(monkeypatch):
     assert body["identifier"] == "Deepeval Run Dec 11 2:05 pm"
 
 
+def test_the_live_link_opens_in_the_browser_when_the_run_starts(monkeypatch):
+    opened: List[str] = []
+    monkeypatch.setattr(tr_mod, "open_browser", opened.append)
+    monkeypatch.setattr(
+        tr_mod, "custom_console", SimpleNamespace(print=lambda *a, **k: None)
+    )
+
+    tr_mod._announce_streamed_test_run(RUN_LINK)
+
+    assert opened == [RUN_LINK]
+
+
+def test_a_completed_streamed_run_does_not_open_the_browser_again(
+    monkeypatch,
+):
+    opened: List[str] = []
+    monkeypatch.setattr(tr_mod, "open_browser", opened.append)
+    manager = TestRunManager()
+    manager.stream = RecordingStream(completed=(RUN_LINK, RUN_ID))
+
+    assert manager._finish_stream(streamed_test_run()) == (RUN_LINK, RUN_ID)
+    assert opened == []
+
+
+def test_the_old_upload_still_opens_the_browser_at_the_end(monkeypatch):
+    api = FakeApi(
+        {Endpoints.TEST_RUN_ENDPOINT: lambda b: ({"id": "x"}, "link")}
+    )
+    monkeypatch.setattr(tr_mod, "Api", lambda: api)
+    opened: List[str] = []
+    monkeypatch.setattr(tr_mod, "open_browser", opened.append)
+
+    TestRunManager().post_test_run(streamed_test_run())
+
+    assert opened == ["link"]
+
+
 def test_a_run_is_not_streamed_without_confident_ai(monkeypatch):
     monkeypatch.setattr(tr_mod, "is_confident", lambda: False)
     manager = TestRunManager()

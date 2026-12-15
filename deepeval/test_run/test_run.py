@@ -120,6 +120,7 @@ def _announce_streamed_test_run(link: str):
         "[rgb(5,245,141)]✓[/rgb(5,245,141)] Watch this test run live on "
         f"Confident AI: [link={link}]{link}[/link]"
     )
+    open_browser(link)
 
 
 class TestRunResultDisplay(Enum):
@@ -1382,15 +1383,17 @@ class TestRunManager:
                 raise Exception(message) from e
 
         self._announce_uploaded_test_run(link)
+        open_browser(link)
         return link, res.id
 
     def _announce_uploaded_test_run(self, link: str):
+        """A streamed run's page was already opened when it started, so only
+        the old upload opens the browser here."""
         console.print(
             "[rgb(5,245,141)]✓[/rgb(5,245,141)] Done 🎉! View results on "
             f"[link={link}]{link}[/link]"
         )
         self.save_final_test_run_link(link)
-        open_browser(link)
 
     def _finish_stream(self, test_run: TestRun) -> Optional[Tuple[str, str]]:
         """End the streamed run: cancelled if the run was interrupted,
