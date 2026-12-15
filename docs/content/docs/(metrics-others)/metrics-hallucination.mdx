@@ -224,17 +224,17 @@ You can change how the `HallucinationMetric` is calculated by setting the [eval 
 
 The `HallucinationMetric` score is calculated according to the following equation:
 
-<Equation formula="\text{Hallucination} = \frac{\text{Number of Aligned Contexts}}{\text{Total Number of Contexts}}" />
+<Equation formula="\text{Hallucination} = \frac{\text{Number of Contexts Not Contradicted}}{\text{Total Number of Contexts}}" />
 
 The `HallucinationMetric` uses an LLM to determine, for each context in `contexts`, whether there are any contradictions to the <Term py="actual_output" ts="actualOutput"/>.
 
 :::info
-Although extremely similar to the `FaithfulnessMetric`, the `HallucinationMetric` is calculated differently since it uses `contexts` as the source of truth instead. Since `contexts` is the ideal segment of your knowledge base relevant to a specific input, the degree of hallucination can be measured by the degree of which the `contexts` is disagreed upon.
+Although extremely similar to the `FaithfulnessMetric`, the `HallucinationMetric` is calculated differently since it uses `contexts` as the source of truth instead. Since `contexts` is the ideal segment of your knowledge base relevant to a specific input, the degree of hallucination can be measured by the degree to which the `contexts` is contradicted. Contexts that the `actual_output` does not mention are not counted as contradictions.
 :::
 
 ### Hybrid
 
-Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the judgement is answered by Jev, a System One model, instead: one yes/no question per context, with `P(yes) >= 0.5` counted as aligned. The equation and the reason are unchanged. If a Jev call fails, the LLM makes that decision instead.
+Under the `hybrid` [eval mode](/docs/evaluation-eval-modes), the judgement is answered by Jev, a System One model, instead: one question per context, with `P(yes) > 0.65` counted as aligned, `0.35 <= P(yes) <= 0.65` as borderline (also not a contradiction), and `P(yes) < 0.35` as a contradiction. The equation and the reason are unchanged. If a Jev call fails, the LLM makes that decision instead.
 
 ### Jev-as-a-judge
 

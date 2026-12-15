@@ -1,10 +1,10 @@
 from typing import List
 from pydantic import BaseModel
-from deepeval.metrics.base_metric import YesNo
+from deepeval.metrics.base_metric import YesNoBorderline
 
 
 class HallucinationVerdict(BaseModel):
-    verdict: YesNo
+    verdict: YesNoBorderline
     reason: str
 
 

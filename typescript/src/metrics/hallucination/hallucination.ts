@@ -47,8 +47,8 @@ export interface HallucinationMetricOptions {
 
 /**
  * Hallucination — does the `actualOutput` stay faithful to the provided
- * `context`? Judge the output against each context, then score = aligned /
- * total. **Higher is better** (`success = score >= threshold`).
+ * `context`? Judge the output against each context, then score = contexts not
+ * contradicted / total. **Higher is better** (`success = score >= threshold`).
  */
 export class HallucinationMetric extends BaseMetric {
   verdicts: HallucinationVerdict[] = [];
@@ -120,6 +120,7 @@ export class HallucinationMetric extends BaseMetric {
       items: contexts,
       itemKey: "context",
       state: { actual_output: actualOutput },
+      borderline: "idk",
     };
   }
 
@@ -150,9 +151,9 @@ export class HallucinationMetric extends BaseMetric {
     const factualAlignments: (string | null | undefined)[] = [];
     const contradictions: (string | null | undefined)[] = [];
     for (const v of this.verdicts) {
-      if (v.verdict.trim().toLowerCase() === "yes")
-        factualAlignments.push(v.reason);
-      else contradictions.push(v.reason);
+      const vd = v.verdict.trim().toLowerCase();
+      if (vd === "yes") factualAlignments.push(v.reason);
+      else if (vd === "no") contradictions.push(v.reason);
     }
     const prompt = this.getPrompt("generate_reason", {
       factual_alignments: factualAlignments,
