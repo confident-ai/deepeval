@@ -1,0 +1,113 @@
+---
+id: benchmarks-research-rubrics
+title: ResearchRubrics Benchmark
+sidebar_label: ResearchRubrics
+languages: [python]
+---
+
+**ResearchRubrics** evaluates the long, cited reports that deep research agents produce. It contains 101 open-ended research prompts across a wide range of domains, each paired with expert-written rubric criteria (2,593 in total). Every criterion has a weight from -5 to +5: positive weights reward something the report should do, negative weights penalise a flaw, and criteria with an absolute weight of 4 or more are treated as mandatory.
+
+:::tip
+`deepeval`'s `ResearchRubrics` implementation is based on the [original research paper](https://arxiv.org/abs/2511.07685) (Sharma et al., ICLR 2026) and uses the [ScaleAI/researchrubrics](https://huggingface.co/datasets/ScaleAI/researchrubrics) dataset (MIT License). The judge prompt is adapted from the [reference implementation](https://github.com/scaleapi/researchrubrics).
+:::
+
+## Arguments
+
+All arguments of the `ResearchRubrics` benchmark are optional:
+
+- [Optional] `model`: the judge that checks each criterion against a report. Accepts a model name or any custom LLM of type `DeepEvalBaseLLM`. Defaulted to `deepeval`'s default evaluation model.
+- [Optional] `grading`: `"ternary"` (Satisfied 1, Partially Satisfied 0.5, Not Satisfied 0), the setting behind the paper's headline numbers, or `"binary"` (1 or 0), which is what the reference code implements. Defaulted to `"ternary"`.
+- [Optional] `n_problems`: only use the first N prompts, to limit cost. Defaulted to `None`.
+- [Optional] `domains`: only use prompts from these domains. Defaulted to `None`.
+- [Optional] `max_concurrent`: how many judge calls to run at once. Defaulted to `1`.
+- [Optional] `unscored_as_zero`: how to treat criteria where the judge call failed or its verdict could not be read. `True` follows the reference code (scored 0, weight kept); `False` leaves them out of the score. Defaulted to `True`.
+
+:::caution
+The judge is called once per criterion with the full report, so a full run is about 2,600 judge calls. Start with a small `n_problems`, use `max_concurrent` with API judges, and choose a judge whose context window fits your reports.
+
+Writing a long research report can take longer than `deepeval`'s default per-call timeout, especially with local models. Raise it with the `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE` environment variable, or generate reports separately and use `score_reports`. Prompts the agent fails on are listed in `failed_reports`.
+:::
+
+## Usage
+
+The code below generates a report for the first 5 prompts with your research agent and grades them with `gpt-4.1` as the judge. Your agent can be any custom LLM ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) whose `generate()` returns the final report.
+
+```python
+from deepeval.benchmarks import ResearchRubrics
+
+benchmark = ResearchRubrics(
+    model="gpt-4.1",
+    grading="ternary",
+    n_problems=5,
+    max_concurrent=8,
+)
+
+# Replace 'research_agent' with your own agent
+benchmark.evaluate(model=research_agent)
+print(benchmark.overall_score)
+```
+
+If your agent already produced its reports (most deep research agents are more than a single `generate()` call), score them directly. Keys are the dataset's `sample_id` values:
+
+```python
+benchmark = ResearchRubrics(model="gpt-4.1")
+benchmark.score_reports({"<sample_id>": "<report text>", ...})
+```
+
+## Scoring
+
+Each prompt is scored as weighted compliance:
+
+```
+score = sum(credit x weight) / sum(positive weights)
+```
+
+Satisfying a negative-weight criterion means the report has that flaw, so its weight is subtracted; a prompt's score can therefore fall below 0. The `overall_score` is the average of the prompt scores.
+
+After a run, the benchmark also exposes:
+
+- `predictions`: one row per prompt with its report and score.
+- `task_scores`: the average score per domain.
+- `criterion_scores`: one row per criterion with the judge's raw verdict, the credit given, its reason and any error.
+- `axis_scores` and `mandatory_scores`: averages by rubric axis, and for mandatory versus optional criteria.
+- `unscored_criteria` and `failed_reports`: judge calls that failed or returned a verdict that could not be read, and prompts the agent failed on. These are counted and reported instead of silently scored.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "What does the `ResearchRubrics` benchmark measure?",
+      answer: (
+        <>
+          How well a deep research agent's long-form report meets
+          expert-written criteria covering factual grounding, reasoning,
+          instruction following and communication. See the{" "}
+          <a href="/docs/benchmarks-introduction">benchmarks introduction</a>{" "}
+          for how benchmarks work in <code>deepeval</code>.
+        </>
+      ),
+    },
+    {
+      question: "Will my scores match the numbers in the paper?",
+      answer: (
+        <>
+          Not exactly. The scoring formula matches the reference code, but the
+          paper's results depend on its judges and the agents' reports, which
+          were not released. Scores are comparable across agents graded with
+          the same judge and grading mode.
+        </>
+      ),
+    },
+    {
+      question: "Should I use binary or ternary grading?",
+      answer: (
+        <>
+          Ternary grading matches the paper's headline results and gives
+          partial credit. Binary grading matches the public reference code.
+          Report which one you used, since the two are not directly comparable.
+        </>
+      ),
+    },
+  ]}
+/>
