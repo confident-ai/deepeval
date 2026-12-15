@@ -425,3 +425,32 @@ def test_run_evaluation_sends_only_the_given_options(server):
         "generationMode": "PROMPT",
         "variablesMapping": {"question": "Input"},
     }
+
+
+class TestExpectedLabelsStayLocal:
+    def test_push_golden_leaves_out_expected_labels(self, server):
+        server.route("POST", "/v2/datasets/d1/goldens", {"id": "g-new"})
+
+        _dataset().push_golden(
+            Golden(input="q", expected_labels={"tone": "polite"}),
+            dataset_id="d1",
+        )
+
+        assert "expectedLabels" not in server.calls[-1]["json"]["golden"]
+
+    def test_push_leaves_out_expected_labels(self, server):
+        server.route("POST", "/v1/datasets/capitals", None)
+        dataset = EvaluationDataset(
+            goldens=[
+                ConversationalGolden(
+                    scenario="s", expected_labels={"intent": "refund"}
+                )
+            ],
+            confident_api_key="test-key",
+        )
+
+        dataset.push("capitals")
+
+        pushed = server.calls[-1]["json"]["conversationalGoldens"][0]
+        assert pushed["scenario"] == "s"
+        assert "expectedLabels" not in pushed

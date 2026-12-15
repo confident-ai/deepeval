@@ -44,7 +44,7 @@ from deepeval.dataset.utils import (
     serialize_persona,
     serialize_golden_for_api,
     serialize_retrieval_context,
-    strip_local_expectation_fields,
+    strip_local_golden_fields,
     join_context,
     join_retrieval_context,
     reconstruct_retrieval_context,
@@ -1040,7 +1040,7 @@ class EvaluationDataset:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
 
-        strip_local_expectation_fields(
+        strip_local_golden_fields(
             body.get("goldens") or body.get("conversationalGoldens") or []
         )
 
@@ -1199,7 +1199,7 @@ class EvaluationDataset:
         except AttributeError:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
-        strip_local_expectation_fields(
+        strip_local_golden_fields(
             body.get("goldens") or body.get("conversationalGoldens") or []
         )
 

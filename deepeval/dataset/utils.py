@@ -25,6 +25,9 @@ TOOLS_DELIMITER = ";"
 
 
 _LOCAL_ONLY_EXPECTATION_FIELDS = ("model", "eval_mode")
+# Expected labels feed local classifier evaluation; goldens on the platform
+# have nowhere to store them, and the API rejects the whole golden if sent.
+_LOCAL_ONLY_GOLDEN_FIELDS = ("expectedLabels",)
 
 
 @contextmanager
@@ -48,8 +51,10 @@ def _open_export_file(
             shutil.copyfileobj(buffer, destination)
 
 
-def strip_local_expectation_fields(golden_bodies: List[Dict[str, Any]]):
+def strip_local_golden_fields(golden_bodies: List[Dict[str, Any]]):
     for golden_body in golden_bodies:
+        for field in _LOCAL_ONLY_GOLDEN_FIELDS:
+            golden_body.pop(field, None)
         expectations = golden_body.get("expectations")
         if not expectations:
             continue
@@ -62,7 +67,7 @@ def serialize_golden_for_api(
 ) -> Dict[str, Any]:
     golden._prepare_for_api()
     golden_body = golden.model_dump(by_alias=True, exclude_none=True)
-    strip_local_expectation_fields([golden_body])
+    strip_local_golden_fields([golden_body])
     golden_body["finalized"] = finalized
     return golden_body
 
