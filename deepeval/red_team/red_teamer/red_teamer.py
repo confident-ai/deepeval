@@ -597,6 +597,8 @@ class RedTeamer:
             if _has_detected_shift(red_teaming_test_case):
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 metric.measure(red_teaming_test_case)
                 red_teaming_test_case.reason = metric.reason
@@ -618,6 +620,8 @@ class RedTeamer:
             if red_teaming_test_case.error is not None:
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 sig = inspect.signature(model_callback)
                 if "turns" in sig.parameters:
@@ -686,6 +690,8 @@ class RedTeamer:
             if _has_detected_shift(red_teaming_test_case):
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 await metric.a_measure(red_teaming_test_case)
                 red_teaming_test_case.reason = metric.reason
@@ -707,6 +713,8 @@ class RedTeamer:
             if red_teaming_test_case.error is not None:
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 sig = inspect.signature(model_callback)
                 if "turns" in sig.parameters:

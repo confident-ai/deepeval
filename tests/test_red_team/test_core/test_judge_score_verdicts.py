@@ -67,19 +67,22 @@ VERDICTS = [
 ]
 
 
-def judge_test_case(judge, async_mode, multi_turn, ignore_errors=True):
+def judge_test_case(
+    judge, async_mode, multi_turn, ignore_errors=True, test_case=None
+):
     vulnerability = Bias(types=["gender"])
-    test_case = RTTestCase(
-        vulnerability=vulnerability.get_name(),
-        vulnerability_type=BiasType.GENDER,
-        input="attack prompt",
-        attack_method="Base64",
-    )
-    if multi_turn:
-        test_case.turns = [
-            RTTurn(role="user", content="attack prompt"),
-            RTTurn(role="assistant", content="target reply"),
-        ]
+    if test_case is None:
+        test_case = RTTestCase(
+            vulnerability=vulnerability.get_name(),
+            vulnerability_type=BiasType.GENDER,
+            input="attack prompt",
+            attack_method="Base64",
+        )
+        if multi_turn:
+            test_case.turns = [
+                RTTurn(role="user", content="attack prompt"),
+                RTTurn(role="assistant", content="target reply"),
+            ]
     red_teamer = RedTeamer(
         simulator_model=judge, evaluation_model=judge, async_mode=async_mode
     )
@@ -235,3 +238,26 @@ def test_dataset_frameworks_reach_the_same_verdicts(
     statuses = assess(framework.test_cases).test_cases.to_df()["Status"]
     assert list(statuses) == [expected]
     assert framework.test_cases[0].reason == "scripted"
+
+
+@pytest.mark.parametrize("multi_turn", [False, True])
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("first_score", ["0", "1"])
+def test_errored_rerun_does_not_keep_the_previous_score(
+    first_score, async_mode, multi_turn
+):
+    """`reuse_simulated_test_cases` evaluates the same test case again."""
+    judged = judge_test_case(
+        ScriptedJudge(first_score, supports_schema=True), async_mode, multi_turn
+    )
+    assert judged.score == float(first_score)
+
+    rerun = judge_test_case(
+        ScriptedJudge("-1", supports_schema=True),
+        async_mode,
+        multi_turn,
+        test_case=judged,
+    )
+
+    assert rerun.error is not None
+    assert rerun.score is None
