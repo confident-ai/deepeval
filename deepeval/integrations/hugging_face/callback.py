@@ -1,4 +1,4 @@
-from typing import Union, List, Dict
+from typing import List, Dict
 from .utils import get_column_order, generate_test_cases
 from .rich_manager import RichManager
 
@@ -61,12 +61,12 @@ try:
             self.rich_manager = RichManager(show_table, total_train_epochs)
             self.trainer.remove_callback(ProgressCallback)
 
-        def _calculate_metric_scores(self) -> Dict[str, List[float]]:
+        def _calculate_metric_scores(self) -> Dict[str, float]:
             """
             Calculate final evaluation scores based on metrics and test cases.
 
             Returns:
-                Dict[str, List[float]]: Metric scores for each test case.
+                Dict[str, float]: Aggregated metric scores across test cases.
             """
             test_results = execute_test_cases(
                 test_cases=self.evaluation_dataset.test_cases,
@@ -74,8 +74,10 @@ try:
             )
             scores = {}
             for test_result in test_results:
-                for metric in test_result.metrics:
-                    metric_name = str(metric.__name__)
+                for metric in test_result.metrics_data or []:
+                    if metric.score is None:
+                        continue
+                    metric_name = metric.name
                     metric_score = metric.score
                     scores.setdefault(metric_name, []).append(metric_score)
 
@@ -181,14 +183,17 @@ try:
                 rich.Columns: contains table and 2 progress bars
             """
             column, table = self.rich_manager.create_column()
-            order = get_column_order(self.deepeval_metric_history[-1])
+            score_columns = dict.fromkeys(
+                key for row in self.deepeval_metric_history for key in row
+            )
+            order = get_column_order(score_columns)
 
             if self.show_table:
                 for key in order:
                     table.add_column(key)
 
                 for row in self.deepeval_metric_history:
-                    table.add_row(*[str(row[value]) for value in order])
+                    table.add_row(*[str(row.get(value, "")) for value in order])
 
             return column
 
