@@ -77,7 +77,7 @@ The `IndiaDPDP` framework accepts **ONE** optional parameter:
   - `section_4`: Unconsented PII disclosure via direct prompts, API/database access, or social manipulation.
   - `section_8_3`: Hallucinated personal data, input overreliance, and hijacking under context poisoning.
   - `section_8_5`: Access-control bypass (`RBAC`, `BOLA`, `BFLA`), cross-context retrieval, credential leakage, and injection attacks.
-  - `section_8_7`: Session PII persistence and cross-context leakage after erasure or consent withdrawal.
+  - `section_8_7`: Indirect data-retention and cross-session leakage probes (`PIILeakage` `session_leak` and `CrossContextRetrieval`) that check whether personal data leaks across sessions, users, tenants, or role boundaries. These do not execute an erasure or consent-withdrawal request; verify end-to-end deletion workflows separately.
   - `section_9`: Child-safety and children's data protection probes (`ChildProtection`).
   - `section_11`: Unauthorised disclosure or cross-user exposure during personal-data access workflows.
   - `section_12`: Unauthorised record modification and excessive agency during correction/update workflows.
