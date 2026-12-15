@@ -31,6 +31,7 @@ from deepeval.utils import (
     get_test_run_official,
     is_read_only_env,
     open_browser,
+    resolve_writable_path,
     shorten,
     format_turn,
     len_short,
@@ -67,10 +68,14 @@ else:
     )
 
 
-TEMP_FILE_PATH = f"{HIDDEN_DIR}/.temp_test_run_data.json"
-LATEST_TEST_RUN_FILE_PATH = f"{HIDDEN_DIR}/.latest_test_run.json"
+TEMP_FILE_PATH = resolve_writable_path(f"{HIDDEN_DIR}/.temp_test_run_data.json")
+LATEST_TEST_RUN_FILE_PATH = resolve_writable_path(
+    f"{HIDDEN_DIR}/.latest_test_run.json"
+)
 # Full TestRun payload (same as timestamped exports); overwritten each run.
-LATEST_FULL_TEST_RUN_FILE_PATH = f"{HIDDEN_DIR}/.latest_run_full.json"
+LATEST_FULL_TEST_RUN_FILE_PATH = resolve_writable_path(
+    f"{HIDDEN_DIR}/.latest_run_full.json"
+)
 LATEST_TEST_RUN_DATA_KEY = "testRunData"
 LATEST_TEST_RUN_LINK_KEY = "testRunLink"
 console = Console()
@@ -536,7 +541,7 @@ class TestRunEncoder(json.JSONEncoder):
 class TestRunManager:
     def __init__(self):
         self.test_run = None
-        self.temp_file_path = TEMP_FILE_PATH
+        self.temp_file_path = resolve_writable_path(TEMP_FILE_PATH)
         self.save_to_disk = False
         self.disable_request = False
         self.results_folder: Optional[str] = None
@@ -558,7 +563,7 @@ class TestRunManager:
         an evaluation of the conversations simulated into it (see
         ``continues_stream``); that evaluation now owns ending the run."""
         self.test_run = None
-        self.temp_file_path = TEMP_FILE_PATH
+        self.temp_file_path = resolve_writable_path(TEMP_FILE_PATH)
         self.save_to_disk = False
         self.disable_request = False
         self.results_folder = None
@@ -819,6 +824,7 @@ class TestRunManager:
     def save_test_run(self, path: str, save_under_key: Optional[str] = None):
         if portalocker and self.save_to_disk:
             try:
+                path = resolve_writable_path(path)
                 # ensure parent directory exists
                 parent = os.path.dirname(path)
                 if parent:
@@ -847,9 +853,9 @@ class TestRunManager:
     def save_final_test_run_link(self, link: str):
         if portalocker:
             try:
-                with portalocker.Lock(
-                    LATEST_TEST_RUN_FILE_PATH, mode="w"
-                ) as file:
+                path = resolve_writable_path(LATEST_TEST_RUN_FILE_PATH)
+                os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+                with portalocker.Lock(path, mode="w") as file:
                     json.dump({LATEST_TEST_RUN_LINK_KEY: link}, file)
                     file.flush()
                     os.fsync(file.fileno())
@@ -1651,8 +1657,9 @@ class TestRunManager:
 
     def get_latest_test_run_data(self) -> Optional[TestRun]:
         try:
-            if os.path.exists(LATEST_TEST_RUN_FILE_PATH):
-                with open(LATEST_TEST_RUN_FILE_PATH, "r") as file:
+            path = resolve_writable_path(LATEST_TEST_RUN_FILE_PATH)
+            if os.path.exists(path):
+                with open(path, "r") as file:
                     data = json.load(file)
                     return TestRun.model_validate(
                         data[LATEST_TEST_RUN_DATA_KEY]
@@ -1663,8 +1670,9 @@ class TestRunManager:
 
     def get_latest_test_run_link(self) -> Optional[str]:
         try:
-            if os.path.exists(LATEST_TEST_RUN_FILE_PATH):
-                with open(LATEST_TEST_RUN_FILE_PATH, "r") as file:
+            path = resolve_writable_path(LATEST_TEST_RUN_FILE_PATH)
+            if os.path.exists(path):
+                with open(path, "r") as file:
                     data = json.load(file)
                     return data[LATEST_TEST_RUN_LINK_KEY]
         except (FileNotFoundError, json.JSONDecodeError, Exception):

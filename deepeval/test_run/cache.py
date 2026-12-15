@@ -15,6 +15,7 @@ from deepeval.test_run.api import MetricData, Classification
 from deepeval.utils import (
     delete_file_if_exists,
     is_read_only_env,
+    resolve_writable_path,
     serialize,
 )
 from deepeval.metrics import BaseMetric
@@ -38,8 +39,10 @@ else:
     logger.warning("READ_ONLY filesystem: skipping disk cache for test runs.")
 
 
-CACHE_FILE_NAME = f"{HIDDEN_DIR}/.deepeval-cache.json"
-TEMP_CACHE_FILE_NAME = f"{HIDDEN_DIR}/.temp-deepeval-cache.json"
+CACHE_FILE_NAME = resolve_writable_path(f"{HIDDEN_DIR}/.deepeval-cache.json")
+TEMP_CACHE_FILE_NAME = resolve_writable_path(
+    f"{HIDDEN_DIR}/.temp-deepeval-cache.json"
+)
 
 
 class MetricConfiguration(BaseModel):
@@ -141,9 +144,14 @@ class TestRunCacheManager:
     def __init__(self):
         self.disable_write_cache: Optional[bool] = None
         self.cached_test_run: Optional[CachedTestRun] = None
-        self.cache_file_name: str = CACHE_FILE_NAME
         self.temp_cached_test_run: Optional[CachedTestRun] = None
-        self.temp_cache_file_name: str = TEMP_CACHE_FILE_NAME
+        self._resolve_paths()
+
+    def _resolve_paths(self):
+        self.cache_file_name: str = resolve_writable_path(CACHE_FILE_NAME)
+        self.temp_cache_file_name: str = resolve_writable_path(
+            TEMP_CACHE_FILE_NAME
+        )
 
     def get_cached_test_case(
         self, test_case: LLMTestCase, hyperparameters: Union[Dict, None]
@@ -229,11 +237,13 @@ class TestRunCacheManager:
         if self.disable_write_cache or portalocker is None:
             return
 
+        self._resolve_paths()
+        path = self.temp_cache_file_name if to_temp else self.cache_file_name
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+
         if to_temp:
             try:
-                with portalocker.Lock(
-                    self.temp_cache_file_name, mode="w"
-                ) as file:
+                with portalocker.Lock(path, mode="w") as file:
                     self.temp_cached_test_run = self.temp_cached_test_run.save(
                         file
                     )
@@ -244,7 +254,7 @@ class TestRunCacheManager:
                 )
         else:
             try:
-                with portalocker.Lock(self.cache_file_name, mode="w") as file:
+                with portalocker.Lock(path, mode="w") as file:
                     self.cached_test_run = self.cached_test_run.save(file)
             except Exception as e:
                 print(
@@ -266,6 +276,7 @@ class TestRunCacheManager:
         if self.disable_write_cache or portalocker is None:
             return
 
+        self._resolve_paths()
         should_create_cached_test_run = False
         if from_temp:
             if self.temp_cached_test_run:
@@ -331,6 +342,7 @@ class TestRunCacheManager:
         if portalocker is None:
             return
 
+        self._resolve_paths()
         if self.disable_write_cache:
             # Clear cache if write cache is disabled
             delete_file_if_exists(self.cache_file_name)

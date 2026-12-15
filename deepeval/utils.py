@@ -11,6 +11,8 @@ import nest_asyncio
 import uuid
 import math
 import logging
+import hashlib
+import tempfile
 
 from contextvars import ContextVar
 from enum import Enum
@@ -898,6 +900,28 @@ def format_error_text(
 
 def is_read_only_env():
     return get_settings().DEEPEVAL_FILE_SYSTEM == "READ_ONLY"
+
+
+def resolve_writable_path(path: str) -> str:
+    """Return `path`, or a temp-dir copy when its directory is not writable.
+
+    Read-only deployments (e.g. AWS Lambda) cannot create files in the code
+    directory, but disk locks still need a stable, writable path. The fallback
+    is namespaced by the original path so unrelated projects do not collide.
+    """
+    probe = os.path.dirname(path) or "."
+    while not os.path.isdir(probe):
+        ancestor = os.path.dirname(probe) or "."
+        if ancestor == probe:
+            break
+        probe = ancestor
+    if os.access(probe, os.W_OK):
+        return path
+
+    namespace = hashlib.sha1(os.path.abspath(path).encode()).hexdigest()[:8]
+    return os.path.join(
+        tempfile.gettempdir(), "deepeval", namespace, os.path.basename(path)
+    )
 
 
 ##############
