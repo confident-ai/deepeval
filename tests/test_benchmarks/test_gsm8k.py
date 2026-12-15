@@ -3,8 +3,11 @@
 import pytest
 
 from deepeval.benchmarks import GSM8K
+from deepeval.benchmarks.gsm8k.template import GSM8KTemplate
 from deepeval.benchmarks.schema import NumberSchema
+from deepeval.dataset import Golden
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.scorer import Scorer
 
 _TRAIN = [
     {"question": f"Train question {i}?", "answer": f"Work {i}.\n#### {i}"}
@@ -61,12 +64,28 @@ class _TextModel(_SchemaModel):
         return "text-model"
 
 
+def _gsm8k() -> GSM8K:
+    # Bypass __init__ (which imports the optional HF `datasets` package); predict()
+    # only needs these attributes.
+    benchmark = GSM8K.__new__(GSM8K)
+    benchmark.scorer = Scorer()
+    benchmark.shots_dataset = _TRAIN
+    benchmark.n_shots = 3
+    benchmark.enable_cot = True
+    benchmark.confinement_instructions = (
+        "Make sure to output only the numerical answer."
+    )
+    return benchmark
+
+
 @pytest.mark.parametrize("model_cls", [_SchemaModel, _TextModel])
 def test_correct_answers_with_thousands_separators_score_1(model_cls):
-    benchmark = GSM8K(n_shots=3, n_problems=len(_TEST))
-    benchmark.dataset = {"train": _TRAIN, "test": _TEST}
+    benchmark = _gsm8k()
+    model = model_cls()
 
-    result = benchmark.evaluate(model=model_cls())
-
-    assert list(benchmark.predictions["Correct"]) == [1, 1, 1]
-    assert result.overall_accuracy == 1.0
+    for record in _TEST:
+        golden = Golden(
+            input=record["question"],
+            expected_output=GSM8KTemplate.format_answer(record),
+        )
+        assert benchmark.predict(model, golden)["score"] == 1
