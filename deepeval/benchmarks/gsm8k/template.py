@@ -50,7 +50,9 @@ class GSM8KTemplate:
     def format_answer(data: dict):
         raw_answer = data["answer"]
         answer = re.findall(r"#### (.*)", raw_answer)[0]
-        return answer
+        # Some reference answers use thousands separators ("1,600"), while
+        # predictions are plain numbers, so drop them before exact matching.
+        return answer.replace(",", "").strip()
 
     def format_subject(subject: str):
         return
