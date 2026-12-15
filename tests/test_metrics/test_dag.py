@@ -1,6 +1,7 @@
 import asyncio
 import os
 import warnings
+from typing import Dict, Optional
 
 import pytest
 from deepeval import evaluate
@@ -607,16 +608,22 @@ class SharedNodeModel(DeepEvalBaseLLM):
 
     ``a_generate`` yields to the event loop so async runs really interleave;
     without that, async parametrizations silently execute serially.
+
+    ``task_outputs`` maps text in a TaskNode's instructions to its output, so
+    tests can tell which branch's output reached a later prompt.
     """
 
     def __init__(
         self,
         binary_verdict: bool = True,
         non_binary_verdict: str = "Yes",
+        task_outputs: Optional[Dict[str, str]] = None,
     ):
         self.binary_verdict = binary_verdict
         self.non_binary_verdict = non_binary_verdict
+        self.task_outputs = task_outputs or {}
         self.schema_calls = []
+        self.prompts = []
         super().__init__(model="shared-node-model")
 
     def load_model(self):
@@ -625,8 +632,12 @@ class SharedNodeModel(DeepEvalBaseLLM):
     def generate(self, prompt, schema=None, **kwargs):
         assert schema is not None
         self.schema_calls.append(schema.__name__)
+        self.prompts.append((schema.__name__, prompt))
 
         if schema.__name__ == "TaskNodeOutput":
+            for marker, output in self.task_outputs.items():
+                if marker in prompt:
+                    return schema(output=output)
             return schema(output=["Intro", "Body", "Conclusion"])
         if schema.__name__ == "BinaryJudgementVerdict":
             return schema(verdict=self.binary_verdict, reason="mocked")
@@ -780,6 +791,55 @@ def build_direct_and_tasknode_shared_dag() -> DeepAcyclicGraph:
     return DeepAcyclicGraph(root_nodes=[judge])
 
 
+def build_exclusive_task_branches_dag() -> DeepAcyclicGraph:
+    """Each verdict of one judgement reaches `shared` through its own TaskNode."""
+    shared = _order_node()
+    from_list = TaskNode(
+        instructions="Extract the headings from the list",
+        output_label="Headings",
+        evaluation_params=SHARED_NODE_PARAMS,
+    )
+    from_prose = TaskNode(
+        instructions="Extract the headings from the prose",
+        output_label="Headings",
+        evaluation_params=SHARED_NODE_PARAMS,
+    )
+    from_list.add_node(shared)
+    from_prose.add_node(shared)
+    judge = BinaryJudgementNode(
+        criteria="Is the summary written as a list?",
+        evaluation_params=SHARED_NODE_PARAMS,
+    )
+    judge.add_verdict(True, then=from_list)
+    judge.add_verdict(False, then=from_prose)
+    return DeepAcyclicGraph(root_nodes=[judge])
+
+
+def build_same_branch_task_edges_dag() -> DeepAcyclicGraph:
+    """Two TaskNodes under the same verdict both feed `shared`."""
+    shared = _order_node()
+    extract = TaskNode(
+        instructions="Extract the headings",
+        output_label="Headings",
+        evaluation_params=SHARED_NODE_PARAMS,
+    )
+    first = TaskNode(
+        instructions="Take the first heading", output_label="First"
+    )
+    last = TaskNode(instructions="Take the last heading", output_label="Last")
+    extract.add_node(first)
+    extract.add_node(last)
+    first.add_node(shared)
+    last.add_node(shared)
+    judge = BinaryJudgementNode(
+        criteria="Does the summary contain all three headings?",
+        evaluation_params=SHARED_NODE_PARAMS,
+    )
+    judge.add_verdict(True, then=extract)
+    judge.add_verdict(False, score=0)
+    return DeepAcyclicGraph(root_nodes=[judge])
+
+
 class TwoJudgementModel(SharedNodeModel):
     """Answers each `BinaryJudgementNode` by its own criteria text.
 
@@ -833,6 +893,90 @@ class TestExclusiveVerdictSharedNode:
         model = SharedNodeModel(binary_verdict=binary_verdict)
         metric = measure_shared_node(
             build_sibling_shared_with_task_dag(), model, async_mode
+        )
+        assert metric.score == 1.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+
+    @pytest.mark.parametrize("async_mode", [False, True])
+    @pytest.mark.parametrize("binary_verdict", [True, False])
+    def test_shared_node_behind_exclusive_task_branches_runs(
+        self, async_mode, binary_verdict
+    ):
+        """Each verdict leads to the node through its own TaskNode. Only one
+        branch ever runs, so the node must not wait for the other, and its
+        prompt carries the output of the branch that ran."""
+        model = SharedNodeModel(
+            binary_verdict=binary_verdict,
+            task_outputs={
+                "from the list": "LIST-HEADINGS",
+                "from the prose": "PROSE-HEADINGS",
+            },
+        )
+        metric = measure_shared_node(
+            build_exclusive_task_branches_dag(), model, async_mode
+        )
+        assert metric.score == 1.0
+        assert model.schema_calls.count("TaskNodeOutput") == 1
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+        (shared_prompt,) = [
+            prompt
+            for schema, prompt in model.prompts
+            if schema == "NonBinaryJudgementVerdict"
+        ]
+        won, lost = ("LIST", "PROSE") if binary_verdict else ("PROSE", "LIST")
+        assert f"Headings:\n{won}-HEADINGS" in shared_prompt
+        assert f"{lost}-HEADINGS" not in shared_prompt
+
+    @pytest.mark.parametrize("async_mode", [False, True])
+    @pytest.mark.parametrize("binary_verdict", [True, False])
+    def test_shared_node_reached_directly_and_through_task_node_runs(
+        self, async_mode, binary_verdict
+    ):
+        model = SharedNodeModel(binary_verdict=binary_verdict)
+        metric = measure_shared_node(
+            build_direct_and_tasknode_shared_dag(), model, async_mode
+        )
+        assert metric.score == 1.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+
+    @pytest.mark.parametrize("async_mode", [False, True])
+    def test_task_edges_under_the_same_verdict_stay_separate(self, async_mode):
+        """Both TaskNodes under the winning verdict arrive, so the node waits
+        for the two of them and is judged once."""
+        model = SharedNodeModel(binary_verdict=True)
+        metric = measure_shared_node(
+            build_same_branch_task_edges_dag(), model, async_mode
+        )
+        assert metric.score == 1.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
+
+    @pytest.mark.parametrize("async_mode", [False, True])
+    def test_task_node_with_two_parents_is_not_an_alternative(self, async_mode):
+        """`restate` hangs under both verdicts, so it says nothing about which
+        branch fired. Its edge into `shared` must keep its own count, or
+        `shared` is judged once per arrival when `False` wins."""
+        shared = _order_node()
+        extract = TaskNode(
+            instructions="Extract the headings",
+            output_label="Headings",
+            evaluation_params=SHARED_NODE_PARAMS,
+        )
+        restate = TaskNode(
+            instructions="Restate the headings", output_label="Restated"
+        )
+        judge = BinaryJudgementNode(
+            criteria="Is the summary written as a list?",
+            evaluation_params=SHARED_NODE_PARAMS,
+        )
+        judge.add_verdict(True, then=restate)
+        judge.add_verdict(False, then=extract)
+        extract.add_node(restate)
+        extract.add_node(shared)
+        restate.add_node(shared)
+
+        model = SharedNodeModel(binary_verdict=False)
+        metric = measure_shared_node(
+            DeepAcyclicGraph(root_nodes=[judge]), model, async_mode
         )
         assert metric.score == 1.0
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
@@ -954,6 +1098,39 @@ class TestExclusiveVerdictSharedNode:
         assert metric.score == 0.0
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 0
 
+    @pytest.mark.parametrize("async_mode", [False, True])
+    def test_live_task_parent_with_losing_task_branch_stays_skipped(
+        self, async_mode
+    ):
+        """As above, with a TaskNode between the losing verdict and `order`.
+
+        `extract` is not under any verdict of `headings`, so its edge and the
+        one from the `True` branch are not alternatives and `order` still
+        waits for both.
+        """
+        extract = TaskNode(
+            instructions="Extract the headings",
+            output_label="Headings",
+            evaluation_params=SHARED_NODE_PARAMS,
+        )
+        headings = BinaryJudgementNode(criteria="All three headings present?")
+        restate = TaskNode(
+            instructions="Restate the headings", output_label="Restated"
+        )
+        order = _order_node()
+        extract.add_node(headings)
+        extract.add_node(order)
+        restate.add_node(order)
+        headings.add_verdict(True, then=restate)
+        headings.add_verdict(False, score=0)
+
+        model = SharedNodeModel(binary_verdict=False)
+        metric = measure_shared_node(
+            DeepAcyclicGraph(root_nodes=[extract]), model, async_mode
+        )
+        assert metric.score == 0.0
+        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 0
+
     def test_repeated_measure_is_stable(self):
         """Reusing one metric instance keeps scores and verbose logs correct."""
         model = SharedNodeModel(binary_verdict=True)
@@ -1055,22 +1232,6 @@ class TestCrossJudgementSharedNode:
         assert metric.score == 1.0
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
 
-    @pytest.mark.parametrize("async_mode", [False, True])
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "the same judgement reaches the node directly and through a "
-            "TaskNode, so one edge never arrives"
-        ),
-    )
-    def test_shared_via_direct_and_tasknode_edges_is_skipped(self, async_mode):
-        model = SharedNodeModel(binary_verdict=True)
-        metric = measure_shared_node(
-            build_direct_and_tasknode_shared_dag(), model, async_mode
-        )
-        assert metric.score == 1.0
-        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 1
-
     def test_shared_across_two_judgements_currently_skipped(self):
         """Records present behavior for
         `test_shared_across_two_judgements_is_skipped`; expected to change
@@ -1088,16 +1249,6 @@ class TestCrossJudgementSharedNode:
         model = SharedNodeModel(binary_verdict=True)
         measure_shared_node(
             build_bounced_live_parent_dag(), model, async_mode=False
-        )
-        assert model.schema_calls.count("NonBinaryJudgementVerdict") == 0
-
-    def test_shared_via_direct_and_tasknode_edges_currently_skipped(self):
-        """Records present behavior for
-        `test_shared_via_direct_and_tasknode_edges_is_skipped`; expected to
-        change if that xfail is ever addressed."""
-        model = SharedNodeModel(binary_verdict=True)
-        measure_shared_node(
-            build_direct_and_tasknode_shared_dag(), model, async_mode=False
         )
         assert model.schema_calls.count("NonBinaryJudgementVerdict") == 0
 

@@ -1,15 +1,17 @@
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from deepeval.metrics.dag import (
     BaseNode,
     NonBinaryJudgementNode,
     BinaryJudgementNode,
+    TaskNode,
     VerdictNode,
 )
 from deepeval.metrics.conversational_dag import (
     ConversationalBaseNode,
     ConversationalBinaryJudgementNode,
     ConversationalNonBinaryJudgementNode,
+    ConversationalTaskNode,
     ConversationalVerdictNode,
 )
 from deepeval.test_case import LLMTestCase, ConversationalTestCase
@@ -18,6 +20,7 @@ from deepeval.metrics import BaseMetric, BaseConversationalMetric
 Node = Union[BaseNode, ConversationalBaseNode]
 
 _VERDICT_TYPES = (VerdictNode, ConversationalVerdictNode)
+_TASK_TYPES = (TaskNode, ConversationalTaskNode)
 _JUDGEMENT_TYPES = (
     BinaryJudgementNode,
     NonBinaryJudgementNode,
@@ -45,6 +48,33 @@ def _edges_of(node: Node) -> List[Node]:
     return edges
 
 
+def _exclusive_verdict_of(
+    parent: Node,
+    parents: Dict[Node, List[Node]],
+    root_nodes: List[Node],
+) -> Optional[Node]:
+    """Return the verdict that alone decides whether ``parent`` runs.
+
+    A TaskNode with a single parent runs exactly when that parent does, so
+    chains of them are walked up to the verdict they hang under.
+    """
+    while isinstance(parent, _TASK_TYPES):
+        task_parents = parents.get(parent) or ()
+        if len(task_parents) != 1:
+            return None
+        parent = task_parents[0]
+    if not isinstance(parent, _VERDICT_TYPES):
+        return None
+    if any(parent is root for root in root_nodes):
+        # A declared root is visited unconditionally, so its edge
+        # always arrives and must keep its own count.
+        return None
+    owners = parents.get(parent) or ()
+    if len(owners) != 1 or not isinstance(owners[0], _JUDGEMENT_TYPES):
+        return None
+    return parent
+
+
 def _collapse_exclusive_verdict_edges(
     indegree: Dict[Node, int],
     parents: Dict[Node, List[Node]],
@@ -53,10 +83,11 @@ def _collapse_exclusive_verdict_edges(
     """Count mutually exclusive verdict edges as a single incoming edge.
 
     Exactly one verdict child of a judgement node ever fires. When several of
-    them are direct parents of the same node, counting one edge each leaves
-    that node permanently short of indegree zero, because the verdicts that
-    lost can never arrive. Collectively they deliver at most one arrival, so
-    they contribute one edge.
+    them lead to the same node, directly or through TaskNodes, counting one
+    edge each leaves that node permanently short of indegree zero, because
+    the branches that lost can never arrive. Only the winning branch
+    delivers, so the judgement contributes as many edges as its largest
+    branch rather than the sum of all of them.
 
     Only a verdict owned by exactly one judgement and not itself a declared
     root qualifies. A verdict shared between two judgements can fire through
@@ -65,21 +96,15 @@ def _collapse_exclusive_verdict_edges(
     count below the number of arrivals and let the node run more than once.
     """
     for node, node_parents in parents.items():
-        exclusive: Dict[Node, int] = {}
+        exclusive: Dict[Node, Dict[Node, int]] = {}
         for parent in node_parents:
-            if not isinstance(parent, _VERDICT_TYPES):
+            verdict = _exclusive_verdict_of(parent, parents, root_nodes)
+            if verdict is None:
                 continue
-            if any(parent is root for root in root_nodes):
-                # A declared root is visited unconditionally, so its edge
-                # always arrives and must keep its own count.
-                continue
-            owners = parents.get(parent) or ()
-            if len(owners) != 1 or not isinstance(owners[0], _JUDGEMENT_TYPES):
-                continue
-            exclusive[owners[0]] = exclusive.get(owners[0], 0) + 1
-        for count in exclusive.values():
-            if count > 1:
-                indegree[node] -= count - 1
+            branches = exclusive.setdefault(parents[verdict][0], {})
+            branches[verdict] = branches.get(verdict, 0) + 1
+        for branches in exclusive.values():
+            indegree[node] -= sum(branches.values()) - max(branches.values())
 
 
 class DeepAcyclicGraph:
