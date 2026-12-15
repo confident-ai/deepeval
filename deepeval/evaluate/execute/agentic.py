@@ -141,6 +141,7 @@ async def _a_execute_agentic_test_case(
             trace=trace_api,
             index=count if not _is_assert_test else None,
         )
+        test_run_manager.start_streamed_test_case(api_test_case)
 
         await _a_execute_trace_test_case(
             trace=current_trace,
