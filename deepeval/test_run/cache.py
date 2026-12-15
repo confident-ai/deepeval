@@ -58,6 +58,7 @@ class MetricConfiguration(BaseModel):
     assessment_questions: Optional[List[str]] = None
     rubric: Optional[List[Dict[str, Any]]] = None
     expected_schema: Optional[Dict[str, Any]] = None
+    questions: Optional[List[Dict[str, Any]]] = None
     embeddings: Optional[str] = None
     evaluation_params: Optional[
         Union[List[SingleTurnParams], List[ToolCallParams]]
@@ -391,6 +392,7 @@ class Cache:
             "evaluation_steps",
             "rubric",
             "expected_schema",
+            "questions",
         ]
 
         for field in config_fields:
@@ -400,6 +402,8 @@ class Cache:
                 metric_value = Cache._serialize_rubric(metric_value)
             if field == "expected_schema":
                 metric_value = Cache._serialize_expected_schema(metric_value)
+            if field == "questions":
+                metric_value = Cache._serialize_questions(metric_value)
 
             # TODO: Refactor. This won't work well with custom metrics
             if field == "evaluation_steps":
@@ -522,6 +526,21 @@ class Cache:
             return {"title": getattr(schema, "__qualname__", repr(schema))}
 
     @staticmethod
+    def _serialize_questions(questions: Any) -> Optional[List[Dict[str, Any]]]:
+        if questions is None:
+            return None
+        serialized = [
+            question.model_dump(mode="json") for question in questions
+        ]
+        for question in serialized:
+            if isinstance(question.get("options"), dict):
+                question["options"] = [
+                    [name, credit]
+                    for name, credit in question["options"].items()
+                ]
+        return serialized
+
+    @staticmethod
     def create_metric_configuration(metric: BaseMetric) -> MetricConfiguration:
         config_kwargs = {}
         config_fields = [
@@ -539,6 +558,7 @@ class Cache:
             "assessment_questions",  # checked
             "rubric",  # checked
             "expected_schema",  # checked
+            "questions",  # checked
         ]
         for field in config_fields:
             value = getattr(metric, field, None)
@@ -548,6 +568,8 @@ class Cache:
                 value = Cache._serialize_rubric(value)
             if field == "expected_schema":
                 value = Cache._serialize_expected_schema(value)
+            if field == "questions":
+                value = Cache._serialize_questions(value)
             config_kwargs[field] = value
 
         return MetricConfiguration(**config_kwargs)
