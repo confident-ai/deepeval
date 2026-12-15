@@ -23,6 +23,7 @@ from deepeval.telemetry import capture_red_teaming_run, record_test_case
 from deepeval.red_team.attacks import BaseAttack
 from deepeval.red_team.utils import (
     validate_model_callback_signature,
+    parse_binary_score,
     create_progress,
     add_pbar,
     update_pbar,
@@ -598,12 +599,12 @@ class RedTeamer:
 
             try:
                 metric.measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = add_cost(
                     red_teaming_test_case.evaluation_cost,
                     metric.evaluation_cost,
                 )
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
@@ -643,9 +644,9 @@ class RedTeamer:
                 )
                 red_teaming_test_case.tools_called = model_response.tools_called
                 metric.measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = metric.evaluation_cost
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
@@ -687,12 +688,12 @@ class RedTeamer:
 
             try:
                 await metric.a_measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = add_cost(
                     red_teaming_test_case.evaluation_cost,
                     metric.evaluation_cost,
                 )
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
@@ -732,9 +733,9 @@ class RedTeamer:
                 )
                 red_teaming_test_case.tools_called = model_response.tools_called
                 await metric.a_measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = metric.evaluation_cost
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
