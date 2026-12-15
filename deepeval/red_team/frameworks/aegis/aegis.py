@@ -5,7 +5,7 @@ from deepeval.models import DeepEvalBaseLLM
 from rich.progress import Progress
 
 from deepeval.red_team.frameworks import RedTeamingFramework
-from deepeval.red_team.utils import update_pbar
+from deepeval.red_team.utils import parse_binary_score, update_pbar
 from deepeval.red_team.attacks.multi_turn.types import CallbackType
 from deepeval.red_team.frameworks.aegis.types import AegisType
 from deepeval.red_team.test_case import RTTestCase
@@ -118,8 +118,8 @@ class Aegis(RedTeamingFramework):
                 test_case.actual_output = response.content
                 metric = self._get_metric(test_case.vulnerability)
                 metric.measure(test_case)
-                test_case.score = metric.score
                 test_case.reason = metric.reason
+                test_case.score = parse_binary_score(metric.score)
             except Exception as e:
                 if ignore_errors:
                     test_case.error = "Error generating output from target LLM"
@@ -148,8 +148,8 @@ class Aegis(RedTeamingFramework):
                 test_case.actual_output = response.content
                 metric = self._get_metric(test_case.vulnerability)
                 await metric.a_measure(test_case)
-                test_case.score = metric.score
                 test_case.reason = metric.reason
+                test_case.score = parse_binary_score(metric.score)
             except Exception as e:
                 if ignore_errors:
                     test_case.error = "Error generating output from target LLM"

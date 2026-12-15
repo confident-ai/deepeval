@@ -23,6 +23,7 @@ from deepeval.telemetry import capture_red_teaming_run, record_test_case
 from deepeval.red_team.attacks import BaseAttack
 from deepeval.red_team.utils import (
     validate_model_callback_signature,
+    parse_binary_score,
     create_progress,
     add_pbar,
     update_pbar,
@@ -596,14 +597,16 @@ class RedTeamer:
             if _has_detected_shift(red_teaming_test_case):
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 metric.measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = add_cost(
                     red_teaming_test_case.evaluation_cost,
                     metric.evaluation_cost,
                 )
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
@@ -617,6 +620,8 @@ class RedTeamer:
             if red_teaming_test_case.error is not None:
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 sig = inspect.signature(model_callback)
                 if "turns" in sig.parameters:
@@ -643,9 +648,9 @@ class RedTeamer:
                 )
                 red_teaming_test_case.tools_called = model_response.tools_called
                 metric.measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = metric.evaluation_cost
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
@@ -685,14 +690,16 @@ class RedTeamer:
             if _has_detected_shift(red_teaming_test_case):
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 await metric.a_measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = add_cost(
                     red_teaming_test_case.evaluation_cost,
                     metric.evaluation_cost,
                 )
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
@@ -706,6 +713,8 @@ class RedTeamer:
             if red_teaming_test_case.error is not None:
                 return red_teaming_test_case
 
+            # A reused test case still holds the score of the previous run.
+            red_teaming_test_case.score = None
             try:
                 sig = inspect.signature(model_callback)
                 if "turns" in sig.parameters:
@@ -732,9 +741,9 @@ class RedTeamer:
                 )
                 red_teaming_test_case.tools_called = model_response.tools_called
                 await metric.a_measure(red_teaming_test_case)
-                red_teaming_test_case.score = metric.score
                 red_teaming_test_case.reason = metric.reason
                 red_teaming_test_case.evaluation_cost = metric.evaluation_cost
+                red_teaming_test_case.score = parse_binary_score(metric.score)
             except:
                 if ignore_errors:
                     red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"

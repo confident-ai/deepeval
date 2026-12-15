@@ -45,6 +45,18 @@ def validate_model_callback_signature(
         )
 
 
+def parse_binary_score(score) -> float:
+    """Return a red teaming metric's score, which can only be 0 or 1.
+
+    Anything else means the judge's reply could not be read as a verdict, so it
+    raises instead of being reported as a pass or a fail.
+    """
+    parsed = None if score is None else float(score)
+    if parsed not in (0.0, 1.0):
+        raise ValueError(f"Expected a metric score of 0 or 1, got {score!r}.")
+    return parsed
+
+
 def format_turns(turns: List[RTTurn]):
     if not turns:
         raise ValueError("There are no 'turns' to format.")
