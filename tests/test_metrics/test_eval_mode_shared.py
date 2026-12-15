@@ -44,12 +44,16 @@ def _clean_env(monkeypatch):
 ###############################################
 
 # Metrics that take a System One model but have no whole-metric form: the
-# DAGs (task nodes need the LLM) and JevEval (Jev by design).
+# DAGs (task nodes need the LLM), JevEval (Jev by design), and voice
+# metrics (scored via VoiceEvalMode, not the System One eval path).
 NO_WHOLE_METRIC_FORM = {
     "DAGMetric",
     "ConversationalDAGMetric",
     "JevEval",
     "ConversationalJevEval",
+    "AgentResponsivenessMetric",
+    "RepromptMetric",
+    "VoiceReliabilityMetric",
 }
 
 
@@ -85,7 +89,8 @@ def test_every_system_one_metric_takes_eval_mode():
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
         and not _takes(cls, "eval_mode")
-        and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
+        and cls.__name__
+        not in {"JevEval", "ConversationalJevEval", "RepromptMetric"}
     ]
     assert missing == []
 
