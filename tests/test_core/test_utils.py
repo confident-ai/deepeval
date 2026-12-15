@@ -1,9 +1,16 @@
 import pytest
+from pydantic import BaseModel
 from types import SimpleNamespace
 from tenacity import Retrying, wait_fixed, retry_if_exception_type
 from tenacity.wait import wait_base
 from tenacity.stop import stop_after_attempt, stop_base
-from deepeval.utils import read_env_int, read_env_float, shorten, update_pbar
+from deepeval.utils import (
+    prettify_list,
+    read_env_int,
+    read_env_float,
+    shorten,
+    update_pbar,
+)
 from deepeval.evaluate.utils import _is_metric_successful
 from deepeval.models.retry_policy import dynamic_wait, dynamic_stop
 from tests.test_core.stubs import DummyProgress
@@ -220,3 +227,17 @@ def test_update_pbar_noops_when_task_removed_between_callbacks():
     n = len(progress.records)
     update_pbar(progress, pbar_id=123, remove=True)  # should no-op after fix
     assert len(progress.records) == n
+
+
+class _Verdict(BaseModel):
+    verdict: str
+    reason: str
+
+
+def test_prettify_list_keeps_non_ascii_text_in_models_readable():
+    # Judge prompts built from Arabic claims showed "\u0627\u0644..." escapes
+    # for model items while plain string items stayed readable.
+    reason = "الادعاء يناقض السياق"
+    out = prettify_list([_Verdict(verdict="no", reason=reason)])
+    assert reason in out
+    assert "\\u0627" not in out
