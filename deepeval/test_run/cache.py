@@ -471,6 +471,7 @@ class Cache:
     def _classifier_options(
         classifier: "BaseClassifier",
     ) -> Optional[Dict[str, Any]]:
+        from deepeval.classifiers.agent_judge import AgentJudgeClassifier
         from deepeval.classifiers.classifier.steps.truncate import (
             MAX_CONTENT_CHARS,
         )
@@ -494,6 +495,11 @@ class Cache:
                 None if template_name == "ClassifierTemplate" else template_name
             ),
             "agent_profile": _config_dict(classifier.agent_profile),
+            "max_steps": (
+                classifier.max_steps
+                if isinstance(classifier, AgentJudgeClassifier)
+                else None
+            ),
         }
         options = {
             key: value for key, value in options.items() if value is not None
