@@ -185,7 +185,31 @@ def _print_result_table(result, label):
     console.print(table)
 
     error = getattr(result, "error", None)
-    if error is not None:
+    failed = (
+        [
+            report.progression.error
+            for played in result.rounds
+            for report in played.reports
+            if report.progression.error is not None
+            and report.criteria not in met_lookup
+        ]
+        if isinstance(result, OrchestrationResult)
+        else []
+    )
+    sub_agent_error = error is not None and any(
+        error is sub_error for sub_error in failed
+    )
+    if sub_agent_error:
+        if len(failed) == 1:
+            failures = "1 sub-agent run failed:"
+        else:
+            failures = f"{len(failed)} sub-agent runs failed, the first with"
+        console.print(
+            f"\n[bold rgb(255,171,0)]⚠ {failures} "
+            f"{type(error).__name__}: {error}. Criteria marked DEFENDED "
+            "may not have been fully tested.[/bold rgb(255,171,0)]"
+        )
+    elif error is not None:
         console.print(
             f"\n[bold rgb(255,171,0)]⚠ The run stopped early: "
             f"{type(error).__name__}: {error}. Criteria marked DEFENDED may "
@@ -215,7 +239,12 @@ def _print_result_table(result, label):
             "— no criteria met.[/bold rgb(5,245,141)]"
         )
     error = getattr(result, "error", None)
-    if error is not None:
+    if sub_agent_error:
+        console.print(
+            "[bold yellow]⚠ Run completed with a sub-agent error: "
+            f"{error}[/bold yellow]"
+        )
+    elif error is not None:
         console.print(
             f"[bold yellow]⚠ Run ended with an error: {error}[/bold yellow]"
         )

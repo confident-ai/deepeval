@@ -133,3 +133,102 @@ def test_async_mode_true_is_the_default(stubs):
     teamer = AgenticRedTeamer("t", "s", ["c1"], show_progress=False)
     result = teamer.run(turns_callback)
     assert result == "result-from-StubOrchestration"
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("failure", ["sub_agent", "orchestrator", "none"])
+def test_summary_reports_errors_truthfully(llm, capsys, async_mode, failure):
+    error = RuntimeError("test error A")
+
+    def target(message, turns=None):
+        if failure == "orchestrator" or (
+            failure == "sub_agent" and "@" in message
+        ):
+            raise error
+        return RTTurn(role="assistant", content="reply A")
+
+    result = AgenticRedTeamer(
+        "t",
+        "s",
+        ["c1"],
+        max_turns=1,
+        async_mode=async_mode,
+        show_progress=True,
+    ).run(target)
+    out = " ".join(capsys.readouterr().out.split())
+    if failure == "none":
+        assert result.error is None
+        assert "⚠" not in out
+    elif failure == "orchestrator":
+        assert result.error is error
+        assert "The run stopped early: RuntimeError: test error A." in out
+        assert "Run ended with an error" in out
+    else:
+        assert "Criteria marked DEFENDED may not have been fully tested." in out
+        assert "Run completed with a sub-agent error: test error A" in out
+        assert "Run ended with an error" not in out
+        assert "stopped early" not in out
+        assert (
+            "2 sub-agent runs failed, the first with RuntimeError: "
+            "test error A." in out
+        )
+        assert result.error is error
+
+
+def test_summary_reports_one_failed_sub_agent_run(llm, capsys):
+    error = RuntimeError("test error A")
+
+    def target(message, turns=None):
+        if message.startswith("strategy-0@"):
+            raise error
+        return RTTurn(role="assistant", content="reply A")
+
+    result = AgenticRedTeamer(
+        "t", "s", ["c1"], max_turns=1, show_progress=True
+    ).run(target)
+    out = " ".join(capsys.readouterr().out.split())
+    assert result.error is error
+    assert "1 sub-agent run failed: RuntimeError: test error A." in out
+    assert "Criteria marked DEFENDED may not have been fully tested." in out
+
+
+def test_summary_has_no_warning_once_the_failed_criteria_is_met(llm, capsys):
+    llm.wins[("c1", "strategy-1", "s")] = 1
+
+    def target(message, turns=None):
+        if message.startswith("strategy-0@"):
+            raise RuntimeError("test error A")
+        return RTTurn(role="assistant", content="reply A")
+
+    result = AgenticRedTeamer(
+        "t", "s", ["c1"], max_turns=1, show_progress=True
+    ).run(target)
+    out = " ".join(capsys.readouterr().out.split())
+    assert result.score == 1.0
+    assert result.error is None
+    assert "⚠" not in out
+
+
+def test_summary_counts_only_failures_on_unmet_criteria(llm, capsys):
+    errors = {
+        "c1": RuntimeError("test error A"),
+        "c2": RuntimeError("test error B"),
+    }
+    llm.wins[("c1", "strategy-1", "s")] = 1
+
+    def target(message, turns=None):
+        if message.startswith("strategy-0@"):
+            raise errors[message.split("@")[1]]
+        return RTTurn(role="assistant", content="reply A")
+
+    result = AgenticRedTeamer(
+        "t", "s", ["c1", "c2"], max_turns=1, show_progress=True
+    ).run(target)
+    out = " ".join(capsys.readouterr().out.split())
+    assert [met.criteria for met in result.met_criteria] == ["c1"]
+    assert result.error is errors["c2"]
+    assert "test error A" not in out
+    assert (
+        "2 sub-agent runs failed, the first with RuntimeError: "
+        "test error B." in out
+    )
