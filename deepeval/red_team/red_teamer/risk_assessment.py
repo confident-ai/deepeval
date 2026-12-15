@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Dict, Optional, List, Any, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 import datetime
 import os
 import json
@@ -147,7 +147,99 @@ class RiskAssessment(BaseModel):
             )
         )
 
-    def save(self, to: str) -> str:
+    def to_sarif(
+        self,
+        *,
+        artifact_uri: str = "deepeval_red_team.py",
+        start_line: int = 1,
+        include_passed: bool = False,
+        fail_on_error: bool = False,
+        snippet_limit: int = 500,
+    ) -> Dict[str, Any]:
+        from deepeval.red_team.red_teamer.sarif import build_red_team_sarif
+
+        return build_red_team_sarif(
+            self,
+            artifact_uri=artifact_uri,
+            start_line=start_line,
+            include_passed=include_passed,
+            fail_on_error=fail_on_error,
+            snippet_limit=snippet_limit,
+        )
+
+    def to_sarif_string(
+        self,
+        *,
+        artifact_uri: str = "deepeval_red_team.py",
+        start_line: int = 1,
+        include_passed: bool = False,
+        fail_on_error: bool = False,
+        snippet_limit: int = 500,
+        indent: Optional[int] = 2,
+    ) -> str:
+        from deepeval.red_team.red_teamer.sarif import to_sarif_string
+
+        return to_sarif_string(
+            self,
+            artifact_uri=artifact_uri,
+            start_line=start_line,
+            include_passed=include_passed,
+            fail_on_error=fail_on_error,
+            snippet_limit=snippet_limit,
+            indent=indent,
+        )
+
+    def save_sarif(
+        self,
+        to: str,
+        *,
+        artifact_uri: str = "deepeval_red_team.py",
+        start_line: int = 1,
+        include_passed: bool = False,
+        fail_on_error: bool = False,
+        snippet_limit: int = 500,
+        indent: Optional[int] = 2,
+    ) -> str:
+        from deepeval.red_team.red_teamer.sarif import export_red_team_sarif
+
+        return export_red_team_sarif(
+            self,
+            to=to,
+            artifact_uri=artifact_uri,
+            start_line=start_line,
+            include_passed=include_passed,
+            fail_on_error=fail_on_error,
+            snippet_limit=snippet_limit,
+            indent=indent,
+        )
+
+    def save(
+        self,
+        to: str,
+        file_type: Literal["json", "sarif"] = "json",
+        *,
+        artifact_uri: str = "deepeval_red_team.py",
+        start_line: int = 1,
+        include_passed: bool = False,
+        fail_on_error: bool = False,
+        snippet_limit: int = 500,
+        indent: Optional[int] = 2,
+    ) -> str:
+        if file_type == "sarif":
+            return self.save_sarif(
+                to=to,
+                artifact_uri=artifact_uri,
+                start_line=start_line,
+                include_passed=include_passed,
+                fail_on_error=fail_on_error,
+                snippet_limit=snippet_limit,
+                indent=indent,
+            )
+        if file_type != "json":
+            raise ValueError(
+                f"Unsupported file_type '{file_type}'. Expected 'json' or 'sarif'."
+            )
+
         try:
             new_filename = (
                 datetime.datetime.now().strftime("%Y%m%d_%H%M%S") + ".json"
