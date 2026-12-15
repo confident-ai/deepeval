@@ -1,7 +1,14 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 from typing import Any, Optional
 
 from deepeval.utils import make_model_config
+
+
+class ApiModel(BaseModel):
+    """A V2 API payload: snake_case in Python, camelCase on the wire."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
 class ApiResponse(BaseModel):

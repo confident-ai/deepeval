@@ -223,6 +223,10 @@ class Golden(BaseModel):
     source_file: Optional[str] = Field(
         default=None, serialization_alias="sourceFile"
     )
+    source_files: Optional[List[str]] = Field(
+        default=None, serialization_alias="sourceFiles"
+    )
+    tags: Optional[List[str]] = Field(default=None)
     name: Optional[str] = Field(default=None)
     custom_column_key_values: Optional[Dict[str, str]] = Field(
         default=None, serialization_alias="customColumnKeyValues"
@@ -341,6 +345,10 @@ class ConversationalGolden(BaseModel):
         default=None, serialization_alias="additionalMetadata"
     )
     comments: Optional[str] = Field(default=None)
+    source_files: Optional[List[str]] = Field(
+        default=None, serialization_alias="sourceFiles"
+    )
+    tags: Optional[List[str]] = Field(default=None)
     name: Optional[str] = Field(default=None)
     custom_column_key_values: Optional[Dict[str, str]] = Field(
         default=None, serialization_alias="customColumnKeyValues"

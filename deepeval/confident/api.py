@@ -202,6 +202,15 @@ class Endpoints(Enum):
     VULNERABILITIES_ENDPOINT = "/v1/vulnerabilities"
     VULNERABILITY_ENDPOINT = "/v1/vulnerabilities/:vulnerabilityId"
 
+    V2_DATASETS_ENDPOINT = "/v2/datasets"
+    V2_DATASET_GOLDENS_ENDPOINT = "/v2/datasets/:datasetId/goldens"
+    V2_DATASET_GOLDEN_ENDPOINT = "/v2/datasets/:datasetId/goldens/:goldenId"
+    V2_DATASET_INGESTION_TASKS_ENDPOINT = (
+        "/v2/datasets/:datasetId/dataset-ingestion-tasks"
+    )
+    V2_DATASET_INGESTION_TASK_ENDPOINT = "/v2/datasets/:datasetId/dataset-ingestion-tasks/:datasetIngestionTaskId"
+    V2_DATASET_RUN_ENDPOINT = "/v2/datasets/:datasetId/run"
+
 
 def _sanitize_body(obj):
     """Recursively replace non-finite floats (NaN, Inf, -Inf) with None.
@@ -394,3 +403,29 @@ class Api:
                             else await res.text()
                         )
                         raise Exception(error_message)
+
+
+def resolve_id_by_alias(
+    api: Api,
+    endpoint: Endpoints,
+    collection_key: str,
+    alias: str,
+    resource_name: str,
+) -> str:
+    """Look up the id of the resource whose alias is exactly `alias`.
+
+    Only an exact match counts: a server that ignores the `alias` filter
+    returns every resource, and a partial or case-insensitive match would
+    resolve to the wrong one.
+    """
+    data, _ = api.send_request(
+        method=HttpMethods.GET,
+        endpoint=endpoint,
+        params={"alias": alias},
+    )
+    for resource in data.get(collection_key) or []:
+        if resource.get("alias") == alias:
+            return resource["id"]
+    raise ConfidentApiError(
+        f"No {resource_name} with alias '{alias}' exists in your project."
+    )

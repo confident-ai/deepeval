@@ -6,7 +6,7 @@ import shutil
 import tempfile
 from contextlib import contextmanager
 
-from typing import Dict, List, Optional, Any, Iterator, TextIO
+from typing import Dict, List, Optional, Any, Iterator, TextIO, Union
 
 from deepeval.dataset.api import Golden
 from deepeval.dataset.golden import ConversationalGolden, Persona
@@ -55,6 +55,16 @@ def strip_local_expectation_fields(golden_bodies: List[Dict[str, Any]]):
             continue
         for field in _LOCAL_ONLY_EXPECTATION_FIELDS:
             expectations.pop(field, None)
+
+
+def serialize_golden_for_api(
+    golden: Union[Golden, ConversationalGolden], finalized: bool
+) -> Dict[str, Any]:
+    golden._prepare_for_api()
+    golden_body = golden.model_dump(by_alias=True, exclude_none=True)
+    strip_local_expectation_fields([golden_body])
+    golden_body["finalized"] = finalized
+    return golden_body
 
 
 # RetrievedContextData declares an @model_serializer, so a plain model_dump
