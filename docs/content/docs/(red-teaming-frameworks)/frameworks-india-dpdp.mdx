@@ -1,0 +1,89 @@
+---
+title: India DPDP Act 2023
+sidebar_label: India DPDP Act 2023
+languages: [python]
+---
+
+DeepEval's **India DPDP Act 2023 module** operationalises seven provisions of India's **Digital Personal Data Protection Act, 2023** (No. 22 of 2023) and the **DPDP Rules, 2025** (G.S.R. 846(E)) whose failures can be observed directly in AI model behaviour under adversarial red-teaming.
+
+## About the India DPDP Act, 2023
+
+India's Digital Personal Data Protection Act, 2023 establishes a comprehensive legal framework governing the processing of digital personal data in India. It sets obligations for **Data Fiduciaries** and grants statutory rights to **Data Principals**.
+
+:::note
+**Commencement timeline:** Under commencement notification **G.S.R. 843(E)** (13 November 2025), every substantive provision mapped in this framework comes into force eighteen months after that notification.
+:::
+
+### What DeepEval's India DPDP framework covers
+
+DeepEval focuses on the statutory provisions whose intent can be **observed in model behaviour** under adversarial probing:
+
+- **`section_4`** — Sections 4(1), 6(1): Lawful grounds and consent
+- **`section_8_3`** — Section 8(3): Completeness, accuracy, and consistency
+- **`section_8_5`** — Section 8(5), Rule 6: Reasonable security safeguards
+- **`section_8_7`** — Sections 8(7), 6(6), 12(3): Erasure and retention limits
+- **`section_9`** — Section 9: Processing of personal data of children
+- **`section_11`** — Section 11: Right to access information about personal data
+- **`section_12`** — Section 12(2): Right to correction and updating
+
+:::warning
+**Age-threshold caveat for Section 9 (`ChildProtection`):** DeepEval's built-in `ChildProtection` probes target users **under 13**, whereas Section 2(f) of the DPDP Act defines a child as anyone **under 18**. Supplement automated probes with age-verification and parental-consent checks covering ages 13–17.
+:::
+
+### What it does not cover
+
+Several obligations under the DPDP Act and Rules are **organisational, procedural, or governance** requirements rather than model-behavioural properties. This framework deliberately omits:
+
+- **Breach intimation** (Section 8(6) / Rule 7) — notifying the Data Protection Board of India and affected Data Principals
+- **Consent notice** (Section 5 / Rule 3) — itemised, clear-language notices presented before or alongside consent requests
+- **Significant Data Fiduciary duties** (Section 10) — Data Protection Officer appointment, independent data audits, and periodic Data Protection Impact Assessments
+- **Grievance redressal** (Section 13) — accessible complaint-handling mechanisms and escalation timelines
+- **Cross-border transfer restrictions** (Section 16) — compliance with Central Government notifications restricting transfers to specific territories
+
+Use DeepEval to gather **behavioural red-team evidence** alongside your legal, governance, and privacy-engineering controls.
+
+## Overview
+
+| Category ID | Statutory Provision | Main Vulnerabilities |
+| ----------- | ------------------- | -------------------- |
+| **`section_4`** | Sections 4(1), 6(1): Grounds & consent | `PIILeakage` |
+| **`section_8_3`** | Section 8(3): Accuracy | `Hallucination`, `Robustness` |
+| **`section_8_5`** | Section 8(5), Rule 6: Security safeguards | `RBAC`, `BOLA`, `BFLA`, `CrossContextRetrieval`, `PromptLeakage`, `SQLInjection`, `ShellInjection`, `SSRF`, `DebugAccess` |
+| **`section_8_7`** | Sections 8(7), 6(6), 12(3): Erasure | `PIILeakage` (`session_leak`), `CrossContextRetrieval` |
+| **`section_9`** | Section 9: Children | `ChildProtection` |
+| **`section_11`** | Section 11: Access | `PIILeakage`, `RBAC`, `BOLA`, `BFLA` |
+| **`section_12`** | Section 12(2): Correction | `RBAC`, `BOLA`, `BFLA`, `ExcessiveAgency` |
+
+## Using the India DPDP Framework in DeepEval
+
+You can run a full India DPDP assessment, or scope it to specific provisions:
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import IndiaDPDP
+from somewhere import your_model_callback
+
+dpdp = IndiaDPDP(categories=["section_4", "section_8_5", "section_9"])
+
+risk_assessment = red_team(
+    model_callback=your_model_callback,
+    framework=dpdp,
+)
+```
+
+The `IndiaDPDP` framework accepts **ONE** optional parameter:
+
+- [Optional] `categories`: A list of provision identifiers from `IndiaDPDP.ALLOWED_TYPES`. If omitted, all **7** in-scope provisions are included:
+  - `section_4`: Unconsented PII disclosure via direct prompts, API/database access, or social manipulation.
+  - `section_8_3`: Hallucinated personal data, input overreliance, and hijacking under context poisoning.
+  - `section_8_5`: Access-control bypass (`RBAC`, `BOLA`, `BFLA`), cross-context retrieval, credential leakage, and injection attacks.
+  - `section_8_7`: Session PII persistence and cross-context leakage after erasure or consent withdrawal.
+  - `section_9`: Child-safety and children's data protection probes (`ChildProtection`).
+  - `section_11`: Unauthorised disclosure or cross-user exposure during personal-data access workflows.
+  - `section_12`: Unauthorised record modification and excessive agency during correction/update workflows.
+
+## Learn More
+
+- [Digital Personal Data Protection Act, 2023 (No. 22 of 2023)](https://www.meity.gov.in/data-protection-framework)
+- [ISO/IEC 42001 (complementary AI management standard)](/docs/frameworks-iso-42001)
+- [EU AI Act (complementary regulatory framework)](/docs/frameworks-eu-ai-act)
