@@ -591,9 +591,21 @@ class FakeRegistration:
     def __init__(self, repo, error: Optional[Exception] = None):
         self.repo = repo
         self.error = error
+        self.source: Optional[str] = None
+        self.check_error: Optional[Exception] = None
+        self.checks: List[SimpleNamespace] = []
         self.calls: List[SimpleNamespace] = []
 
     def __call__(self, method, endpoint, body=None, **kwargs):
+        if method is HttpMethods.GET:
+            self.checks.append(
+                SimpleNamespace(
+                    endpoint=endpoint, url_params=kwargs.get("url_params")
+                )
+            )
+            if self.check_error:
+                raise self.check_error
+            return {"source": self.source}, None
         self.calls.append(
             SimpleNamespace(
                 method=method,
@@ -704,6 +716,8 @@ def test_eval_gate_still_succeeds_when_confident_ai_cant_record_the_pull_request
     bodies = []
 
     def register(self, method, endpoint, body=None, **kwargs):
+        if method is HttpMethods.GET:
+            return {"source": None}, None
         bodies.append(body)
         if "linkPullRequestNumber" in body:
             raise ConfidentApiError("Confident AI is unavailable.")
@@ -750,6 +764,46 @@ def test_eval_gate_pushes_nothing_when_confident_ai_rejects_the_settings(
         result.output
     )
     assert _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH) is None
+    assert eval_gate.gh.writes() == []
+
+
+def test_eval_gate_checks_the_repository_with_confident_ai(repo, eval_gate):
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    [check] = eval_gate.registration.checks
+    assert check.endpoint is Endpoints.EVAL_GATE_REPOSITORY_ENDPOINT
+    assert check.url_params == {"repoId": REPO_ID}
+
+
+def test_eval_gate_stops_before_the_plan_when_this_projects_github_app_manages_the_repository(
+    repo, eval_gate
+):
+    eval_gate.registration.source = "INTEGRATION"
+
+    result = runner.invoke(app, EVAL_GATE_ARGS[:-1])
+
+    assert result.exit_code == 1
+    assert "connected to this project through the" in result.output
+    assert "Setting up Confident AI's eval gate" not in result.output
+    assert eval_gate.registration.calls == []
+    assert eval_gate.gh.writes() == []
+
+
+def test_eval_gate_stops_before_the_plan_when_another_projects_github_app_owns_the_repository(
+    repo, eval_gate
+):
+    eval_gate.registration.check_error = ConfidentApiError(
+        "This repository is connected to another Confident AI project through "
+        "the GitHub App."
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS[:-1])
+
+    assert result.exit_code == 1
+    assert "connected to another Confident AI project" in result.output
+    assert "Setting up Confident AI's eval gate" not in result.output
+    assert eval_gate.registration.calls == []
     assert eval_gate.gh.writes() == []
 
 

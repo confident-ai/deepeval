@@ -98,6 +98,7 @@ DEFAULT_BRANCH_NAME = "deepeval/link-ci-cd"
 COMMIT_MESSAGE = "Run deepeval tests on every pull request"
 EVAL_GATE_COMMIT_MESSAGE = "Gate pull requests on Confident AI evals"
 CONFIDENT_API_KEY_SECRET = "CONFIDENT_API_KEY"
+GITHUB_APP_SOURCE = "INTEGRATION"
 DEFAULT_JUDGE_SECRET = "OPENAI_API_KEY"
 CONFIDENT_BASE_URL_SETTING = "CONFIDENT_BASE_URL"
 FORWARDED_SETTINGS = (CONFIDENT_BASE_URL_SETTING, "CONFIDENT_REGION")
@@ -706,6 +707,28 @@ def _register_repository(
     return link
 
 
+def _assert_repository_linkable(
+    context: RepositoryContext, repository_id: int
+) -> None:
+    repository = context.repository
+    try:
+        data, _ = Api().send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.EVAL_GATE_REPOSITORY_ENDPOINT,
+            url_params={"repoId": repository_id},
+        )
+    except Exception as e:
+        raise LinkCiError(
+            f"Confident AI couldn't connect {repository.full_name}: {e}"
+        ) from e
+    if (data or {}).get("source") == GITHUB_APP_SOURCE:
+        raise LinkCiError(
+            f"{repository.full_name} is connected to this project through the "
+            "GitHub App. Change its dataset and metric collection on "
+            "Confident AI's CI/CD page."
+        )
+
+
 def _assert_gh_token_accepted(repository: GitHubRepository) -> None:
     variable = find_gh_token_variable(repository.host)
     if variable is None:
@@ -1265,6 +1288,10 @@ def _link_eval_gate(
         _print_ci_cd_page(link)
         return
 
+    with _status(
+        f"Checking {escape(repository.full_name)} with Confident AI..."
+    ):
+        _assert_repository_linkable(context, repository_id)
     plan = _plan_eval_gate(cwd, context, options)
     _print_plan(plan)
     local_files = _confirm_local_files(plan, yes)
