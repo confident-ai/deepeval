@@ -707,6 +707,63 @@ def test_unrelated_test_cases_do_not_continue_a_simulated_run(
     manager.cancel_stream()
 
 
+def simulate_offline(**simulate_kwargs):
+    from deepeval.dataset import ConversationalGolden
+    from deepeval.simulator import ConversationSimulator
+    from tests.test_core.test_simulator.helpers import (
+        StaticSimulatorModel,
+        static_callback,
+    )
+
+    simulator = ConversationSimulator(
+        model_callback=static_callback,
+        simulator_model=StaticSimulatorModel(),
+        async_mode=False,
+    )
+    golden = ConversationalGolden(scenario="Wants a refund")
+    return simulator.simulate(
+        [golden], max_user_simulations=1, **simulate_kwargs
+    )
+
+
+def test_simulate_streams_its_conversations_by_default(monkeypatch, fake_api):
+    manager = simulation_manager(monkeypatch)
+
+    [test_case] = simulate_offline()
+
+    assert manager.stream.flush()
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_ENDPOINT) != []
+    assert fake_api.streamed_events()[0]["type"] == (
+        "CONVERSATIONAL_TEST_CASE_STARTED"
+    )
+    assert test_case._stream_uuid is not None
+    manager.cancel_stream()
+
+
+def test_simulate_with_stream_off_sends_nothing(monkeypatch, fake_api):
+    manager = simulation_manager(monkeypatch)
+
+    [test_case] = simulate_offline(stream=False)
+
+    assert manager.stream is None
+    assert fake_api.requests == []
+    assert test_case._stream_uuid is None
+
+
+def test_simulate_with_stream_off_stays_out_of_an_open_run(
+    monkeypatch, fake_api
+):
+    manager = simulation_manager(monkeypatch)
+    manager.stream = started_stream()
+
+    [test_case] = simulate_offline(stream=False)
+
+    assert manager.stream.flush()
+    assert fake_api.streamed_events() == []
+    assert test_case._stream_uuid is None
+    manager.cancel_stream()
+
+
 def test_a_simulated_run_that_is_never_evaluated_is_cancelled_at_exit(
     monkeypatch, fake_api
 ):

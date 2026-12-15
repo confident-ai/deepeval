@@ -485,13 +485,16 @@ class ConversationSimulator:
             Callable[[ConversationalTestCase, int], None]
         ] = None,
         on_turn: Optional[OnTurnCallback] = None,
+        stream: bool = True,
     ) -> List[ConversationalTestCase]:
         self.simulation_cost = 0 if self.using_native_model else None
         if self._voice is not None:
             self._voice.begin_run(len(conversational_goldens))
 
-        owns_stream = global_test_run_manager.start_simulation_stream()
-        if global_test_run_manager.stream is not None:
+        owns_stream = (
+            stream and global_test_run_manager.start_simulation_stream()
+        )
+        if stream and global_test_run_manager.stream is not None:
             on_turn, on_simulation_complete = _stream_simulation_hooks(
                 conversational_goldens, on_turn, on_simulation_complete
             )
