@@ -386,7 +386,9 @@ def test_display_config_writes_junit_report(tmp_path: Path, run):
 
 def test_cli_test_run_writes_junit_report(tmp_path: Path):
     test_file = tmp_path / "test_capitals.py"
-    test_file.write_text(textwrap.dedent("""
+    test_file.write_text(
+        textwrap.dedent(
+            """
             import pytest
             from deepeval import assert_test
             from deepeval.metrics import ExactMatchMetric
@@ -405,7 +407,9 @@ def test_cli_test_run_writes_junit_report(tmp_path: Path):
                     ),
                     [ExactMatchMetric()],
                 )
-            """))
+            """
+        )
+    )
     report = tmp_path / "reports" / "deepeval.xml"
     env = {
         **os.environ,
