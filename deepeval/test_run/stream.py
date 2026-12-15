@@ -394,8 +394,12 @@ class TestRunStream:
     ) -> Optional[Tuple[Optional[str], str]]:
         """Saving a stopped run's test cases can outlast the timeout. A read
         timeout means the request arrived, and Confident AI finishes it
-        whether or not this process waits, so it counts as stopped."""
+        whether or not this process waits, so it counts as stopped.
+
+        A run still being created is waited for first; otherwise it would
+        have no id to stop and would be created after this returned."""
         self.cancel_on_exit = False
+        self._ready.wait(START_TIMEOUT_SECONDS)
         self.close(CANCEL_FLUSH_TIMEOUT_SECONDS)
         if self.test_run_id is None:
             return None

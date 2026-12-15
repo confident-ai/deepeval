@@ -59,6 +59,7 @@ from deepeval.test_run.hyperparameters import (
 from deepeval.test_run.test_run import TEMP_FILE_PATH
 from deepeval.utils import (
     convert_keys_to_snake_case,
+    get_is_running_deepeval,
     get_or_create_event_loop,
     open_browser,
 )
@@ -1751,9 +1752,15 @@ class EvaluationDataset:
             raise ValueError("Unable to evaluate dataset with no goldens.")
         goldens = self.goldens
         with capture_evaluation_run(Entrypoint.EVALS_ITERATOR):
-            global_test_run_manager.reset()
-            owns_stream = global_test_run_manager.start_stream(
-                identifier=identifier
+            # Under `deepeval test run` the CLI owns the run, as it does for
+            # `evaluate()`: resetting here would cancel its live stream, so
+            # these goldens join its run and the CLI wraps it up.
+            running_deepeval = get_is_running_deepeval()
+            if not running_deepeval:
+                global_test_run_manager.reset()
+            owns_stream = (
+                not running_deepeval
+                and global_test_run_manager.start_stream(identifier=identifier)
             )
             start_time = time.perf_counter()
             test_results: List[TestResult] = []
@@ -1811,6 +1818,13 @@ class EvaluationDataset:
             )
             # save test run
             global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+
+            if running_deepeval:
+                return EvaluationResult(
+                    test_results=test_results,
+                    confident_link=None,
+                    test_run_id=None,
+                )
 
             res = global_test_run_manager.wrap_up_test_run(
                 run_duration, display_table=False

@@ -269,6 +269,25 @@ def test_failing_sends_what_is_queued_then_ends_the_run_as_errored(fake_api):
     assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == []
 
 
+def test_stopping_a_run_still_being_created_waits_for_it_then_stops_it(
+    monkeypatch, fake_api
+):
+    created = threading.Event()
+
+    def slow_start(body):
+        created.wait(5)
+        return {"id": RUN_ID}, RUN_LINK
+
+    fake_api.handlers[Endpoints.TEST_RUN_STREAM_ENDPOINT] = slow_start
+    monkeypatch.setattr(stream_mod, "CANCEL_FLUSH_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(stream_mod, "STOP_TIMEOUT_SECONDS", 0.05)
+    stream = TestRunStream.start(identifier="nightly")
+    threading.Timer(0.3, created.set).start()
+
+    assert stream.cancel() == (RUN_LINK, RUN_ID)
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == [{}]
+
+
 def test_a_cancel_that_outlasts_the_timeout_still_counts_as_cancelled(
     fake_api,
 ):
@@ -604,6 +623,32 @@ def test_the_old_upload_still_opens_the_browser_at_the_end(monkeypatch):
     TestRunManager().post_test_run(streamed_test_run())
 
     assert opened == ["link"]
+
+
+def test_evals_iterator_under_deepeval_test_run_keeps_the_cli_run_open(
+    monkeypatch, fake_api
+):
+    import deepeval.dataset.dataset as dataset_mod
+    from deepeval.dataset import EvaluationDataset, Golden
+    from deepeval.evaluate.configs import AsyncConfig
+
+    monkeypatch.setattr(dataset_mod, "get_is_running_deepeval", lambda: True)
+    monkeypatch.setattr(tr_mod, "is_confident", lambda: True)
+    manager = TestRunManager()
+    monkeypatch.setattr(dataset_mod, "global_test_run_manager", manager)
+    cli_stream = started_stream()
+    manager.stream = cli_stream
+
+    goldens = EvaluationDataset(goldens=[Golden(input="q")]).evals_iterator(
+        metrics=[Relevancy()], async_config=AsyncConfig(run_async=False)
+    )
+    next(goldens)
+    goldens.close()
+
+    assert manager.stream is cli_stream
+    assert len(fake_api.bodies(Endpoints.TEST_RUN_STREAM_ENDPOINT)) == 1
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_CANCEL_ENDPOINT) == []
+    manager.cancel_stream()
 
 
 def test_a_run_is_not_streamed_without_confident_ai(monkeypatch):
