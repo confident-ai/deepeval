@@ -47,14 +47,21 @@ def calculate(a: int, b: int) -> int:
 
 
 def answers(*parts):
-    """A Gemini endpoint that answers each request with the next part."""
+    """A Gemini endpoint that answers each request with the next part, or
+    list of parts."""
     replies = iter(parts)
 
     def handler(request):
+        answer = next(replies)
         reply = {
             "candidates": [
                 {
-                    "content": {"role": "model", "parts": [next(replies)]},
+                    "content": {
+                        "role": "model",
+                        "parts": (
+                            answer if isinstance(answer, list) else [answer]
+                        ),
+                    },
                     "finishReason": "STOP",
                 }
             ],
@@ -136,6 +143,24 @@ def test_a_run_converts_for_evaluation(exporter, async_evaluation):
     (tool,) = spans_of(collected, ToolSpan)
     assert (tool.input, tool.output) == ({"a": 7, "b": 8}, 56)
     assert [call.name for call in agent.tools_called] == ["calculate"]
+
+
+def test_model_thoughts_stay_out_of_the_answer(exporter, async_evaluation):
+    instrument_google_adk()
+
+    # A thinking model's reply with ``include_thoughts=True``.
+    run_agent(
+        answers(
+            [{"text": "7 times 8, so 56.", "thought": True}, {"text": "56"}]
+        )
+    )
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    assert collected.output == "56"
+    (agent,) = spans_of(collected, AgentSpan)
+    assert agent.output == "56"
+    (llm,) = spans_of(collected, LlmSpan)
+    assert llm.output == "56"
 
 
 def test_staged_fields_reach_their_spans(exporter, async_evaluation):
