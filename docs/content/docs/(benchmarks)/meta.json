@@ -8,6 +8,7 @@
     "benchmarks-truthful-qa",
     "benchmarks-human-eval",
     "benchmarks-ifeval",
+    "benchmarks-research-rubrics",
     "benchmarks-squad",
     "benchmarks-gsm8k",
     "benchmarks-math-qa",
