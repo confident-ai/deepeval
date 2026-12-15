@@ -216,7 +216,7 @@ class TestPromptText:
         assert prompt.version == self.LABEL_VERSION
         assert prompt.text_template is not None
         assert prompt.type == PromptType.TEXT
-        assert prompt._prompt_id is not None
+        assert prompt._commit_id is not None
         assert prompt.interpolation_type is not None
 
     def test_get_versions(self):
@@ -945,7 +945,7 @@ class TestPromptList:
         assert prompt.version == self.LABEL_VERSION
         assert prompt.messages_template is not None
         assert prompt.type == PromptType.LIST
-        assert prompt._prompt_id is not None
+        assert prompt._commit_id is not None
         assert prompt.interpolation_type is not None
 
     def test_get_versions(self):

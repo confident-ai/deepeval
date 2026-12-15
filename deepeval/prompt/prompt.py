@@ -176,7 +176,10 @@ class Prompt:
 
         self._version = None
         self._hash = None
+        # A push returns the prompt's id; a pull, the cache and polling only
+        # return the id of the commit pulled, so the two are kept apart.
         self._prompt_id: Optional[str] = None
+        self._commit_id: Optional[str] = None
         self._polling_tasks: Dict[str, Dict[str, asyncio.Task]] = {}
         self._refresh_map: Dict[str, Dict[str, int]] = {}
         self._lock = (
@@ -221,6 +224,10 @@ class Prompt:
     @version.setter
     def version(self, value):
         self._version = value
+
+    @property
+    def _is_synced(self) -> bool:
+        return self._prompt_id is not None or self._commit_id is not None
 
     def load(self, file_path: str, messages_key: Optional[str] = None):
         _, ext = os.path.splitext(file_path)
@@ -507,7 +514,7 @@ class Prompt:
             self.branch = cached_prompt.branch
             self.text_template = cached_prompt.template
             self.messages_template = cached_prompt.messages_template
-            self._prompt_id = cached_prompt.prompt_id
+            self._commit_id = cached_prompt.prompt_id
             self.type = (
                 PromptType(cached_prompt.type) if cached_prompt.type else None
             )
@@ -593,7 +600,7 @@ class Prompt:
                         self.label = cached_prompt.label
                         self.text_template = cached_prompt.template
                         self.messages_template = cached_prompt.messages_template
-                        self._prompt_id = cached_prompt.prompt_id
+                        self._commit_id = cached_prompt.prompt_id
                         self.type = (
                             PromptType(cached_prompt.type)
                             if cached_prompt.type
@@ -707,7 +714,7 @@ class Prompt:
                 self.label = response.label
                 self.text_template = response.text
                 self.messages_template = response.messages
-                self._prompt_id = response.id
+                self._commit_id = response.id
                 self.type = response.type
                 self.interpolation_type = response.interpolation_type
                 self.model_settings = response.model_settings
@@ -1153,7 +1160,7 @@ class Prompt:
                     self.branch = response.branch
                     self.text_template = response.text
                     self.messages_template = response.messages
-                    self._prompt_id = response.id
+                    self._commit_id = response.id
                     self.type = response.type
                     self.interpolation_type = response.interpolation_type
                     self.model_settings = response.model_settings
