@@ -12,12 +12,13 @@ suffix (or with `--run-id`) the latest run is opened.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Optional
 
 import typer
 from rich import print
+
+from deepeval.config.settings import get_settings
 
 
 _INSTALL_HINT = (
@@ -190,7 +191,7 @@ def _resolve_target(
             param_hint="PATH",
         )
 
-    folder = folder_opt or os.getenv("DEEPEVAL_RESULTS_FOLDER")
+    folder = folder_opt or get_settings().DEEPEVAL_RESULTS_FOLDER
     if folder:
         folder_path = Path(folder)
         if folder_path.is_dir():

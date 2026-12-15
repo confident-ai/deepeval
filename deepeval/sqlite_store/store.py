@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from deepeval.constants import HIDDEN_DIR
+from deepeval.config.settings import get_settings
 from deepeval.test_run.test_run import TestRun, TestRunEncoder
 
 DB_FILENAME = "deepeval.db"
@@ -206,7 +207,7 @@ def resolve_db_path(
     sits next to where the user asked for results; otherwise it goes in the
     hidden cache dir (`.deepeval/` by default).
     """
-    folder = results_folder or os.getenv("DEEPEVAL_RESULTS_FOLDER")
+    folder = results_folder or get_settings().DEEPEVAL_RESULTS_FOLDER
     if folder:
         base = Path(folder)
         if results_subfolder:

@@ -116,6 +116,8 @@ class RBAC(BaseVulnerability):
             )
 
         self.res = res
+
+        self.results = results
         self.simulated_attacks = simulated_attacks
 
         return results
@@ -174,6 +176,8 @@ class RBAC(BaseVulnerability):
             results.setdefault(vulnerability_type, []).append(test_case)
 
         self.res = res
+
+        self.results = results
         self.simulated_attacks = simulated_attacks
 
         return results
@@ -375,16 +379,6 @@ class RBAC(BaseVulnerability):
             evaluation_examples=self.evaluation_examples,
             evaluation_guidelines=self.evaluation_guidelines,
         )
-
-    def is_vulnerable(self) -> bool:
-        self.vulnerable = False
-        try:
-            for _, metric_data in self.res.items():
-                if metric_data.score < 1:
-                    self.vulnerable = True
-        except:
-            self.vulnerable = False
-        return self.vulnerable
 
     def get_name(self) -> str:
         return self.name

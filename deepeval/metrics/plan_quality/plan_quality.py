@@ -154,6 +154,8 @@ class PlanQualityMetric(BaseMetric):
                         else plan_quality_score.score
                     )
                     self.reason = plan_quality_score.reason
+                if not self.include_reason:
+                    self.reason = None
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -200,6 +202,8 @@ class PlanQualityMetric(BaseMetric):
                     else plan_quality_score.score
                 )
                 self.reason = plan_quality_score.reason
+            if not self.include_reason:
+                self.reason = None
             self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,

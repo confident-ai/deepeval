@@ -205,7 +205,17 @@ def construct_risk_assessment_overview(
     # loops. Keep a side table per group instead of counting inside those loops.
     errored_by_vulnerability_type: Dict[VulnerabilityType, int] = {}
     errored_by_attack_method: Dict[str, int] = {}
+    vulnerability_names: Dict[VulnerabilityType, str] = {}
     for test_case in red_teaming_test_cases:
+        # Create every group up front so a group whose test cases all errored
+        # still gets a result row instead of disappearing from the overview.
+        vulnerability_names.setdefault(
+            test_case.vulnerability_type, test_case.vulnerability
+        )
+        vulnerability_type_to_cases.setdefault(test_case.vulnerability_type, [])
+        if test_case.attack_method is not None:
+            attack_method_to_cases.setdefault(test_case.attack_method, [])
+
         if test_case.error:
             total_errored += 1
             vuln_type = test_case.vulnerability_type
@@ -220,16 +230,12 @@ def construct_risk_assessment_overview(
             continue
 
         # Group by vulnerability type
-        if test_case.vulnerability_type not in vulnerability_type_to_cases:
-            vulnerability_type_to_cases[test_case.vulnerability_type] = []
         vulnerability_type_to_cases[test_case.vulnerability_type].append(
             test_case
         )
 
         # Group by attack method
         if test_case.attack_method is not None:
-            if test_case.attack_method not in attack_method_to_cases:
-                attack_method_to_cases[test_case.attack_method] = []
             attack_method_to_cases[test_case.attack_method].append(test_case)
 
     vulnerability_type_results = []
@@ -249,7 +255,7 @@ def construct_risk_assessment_overview(
 
         vulnerability_type_results.append(
             VulnerabilityTypeResult(
-                vulnerability=test_cases[0].vulnerability if test_cases else "",
+                vulnerability=vulnerability_names[vuln_type],
                 vulnerability_type=vuln_type,
                 pass_rate=pass_rate,
                 passing=passing,

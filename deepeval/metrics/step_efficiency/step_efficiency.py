@@ -140,6 +140,8 @@ class StepEfficiencyMetric(BaseMetric):
                     else efficiency_verdict.score
                 )
                 self.reason = efficiency_verdict.reason
+                if not self.include_reason:
+                    self.reason = None
                 self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
@@ -178,6 +180,8 @@ class StepEfficiencyMetric(BaseMetric):
                 else efficiency_verdict.score
             )
             self.reason = efficiency_verdict.reason
+            if not self.include_reason:
+                self.reason = None
             self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,

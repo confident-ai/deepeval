@@ -18,6 +18,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 
+from deepeval.config.settings import get_settings
 from deepeval.test_run.test_run import TestRun, TestRunEncoder
 from deepeval.utils import is_read_only_env
 
@@ -80,11 +81,11 @@ def resolve_target_dir(
 
     - `results_folder` set → `Path(results_folder) / results_subfolder` (when
       subfolder is non-empty) else `Path(results_folder)`.
-    - `results_folder` unset but `DEEPEVAL_RESULTS_FOLDER` env var set → use
-      the env var (backwards compat with existing `save_test_run_locally`).
+    - `results_folder` unset → use the effective `DEEPEVAL_RESULTS_FOLDER`
+      setting, including environment-variable and home-directory expansion.
     - Neither set → `None` (local-store is a no-op).
     """
-    folder = results_folder or os.getenv("DEEPEVAL_RESULTS_FOLDER")
+    folder = results_folder or get_settings().DEEPEVAL_RESULTS_FOLDER
     if not folder:
         return None
 
