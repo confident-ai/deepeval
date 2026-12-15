@@ -159,5 +159,5 @@ def test_an_openai_audio_model_that_says_no_dismisses_the_echo(
     )
     assert metric.score == 1.0
     assert metric.score_breakdown["dismissed_events"] == 1
-    assert metric.evaluation_model == "OpenAI gpt-audio"
+    assert metric.evaluation_model == "OpenAI gpt-audio-1.5"
     assert metric.evaluation_cost == 0.001
