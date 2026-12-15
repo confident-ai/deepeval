@@ -193,7 +193,7 @@ def create_arena_metric_data(metric: ArenaGEval, contestant: str) -> MetricData:
             score=1 if contestant == metric.winner else 0,
             threshold=1,
             reason=metric.reason,
-            success=metric.is_successful(),
+            success=contestant == metric.winner,
             strictMode=True,
             evaluationModel=metric.evaluation_model,
             error=None,
