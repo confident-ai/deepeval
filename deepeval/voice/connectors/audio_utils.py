@@ -62,6 +62,8 @@ def iter_pcm16_frames(
     sample_rate: int,
     frame_ms: int = DEFAULT_FRAME_MS,
     num_channels: int = 1,
+    *,
+    pad_final: bool = True,
 ) -> Iterator[bytes]:
     samples_per_channel = int(sample_rate * frame_ms / 1000)
     bytes_per_frame = samples_per_channel * 2 * num_channels
@@ -72,7 +74,7 @@ def iter_pcm16_frames(
 
     for offset in range(0, len(pcm), bytes_per_frame):
         frame = pcm[offset : offset + bytes_per_frame]
-        if len(frame) < bytes_per_frame:
+        if pad_final and len(frame) < bytes_per_frame:
             frame += b"\x00" * (bytes_per_frame - len(frame))
         yield frame
 
