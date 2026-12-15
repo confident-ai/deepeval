@@ -67,6 +67,71 @@ function toolCallType(tool: ToolCall): ToolCallType {
   return tool.type ?? ToolCallType.FUNCTION;
 }
 
+/**
+ * Largest sum of match scores over one-to-one pairings of expected and called
+ * tools: the Hungarian algorithm on the rectangular score matrix, with the
+ * shorter list as rows, so the work is O(rows^2 * columns). Picking each
+ * expected tool's best remaining call in turn depends on the order of the
+ * expected tools.
+ */
+function bestTotalMatchScore(matrix: number[][]): number {
+  if (matrix.length === 0 || matrix[0].length === 0) return 0;
+  const scores =
+    matrix.length > matrix[0].length
+      ? matrix[0].map((_, j) => matrix.map((row) => row[j]))
+      : matrix;
+  const rows = scores.length;
+  const cols = scores[0].length;
+  // Minimize the negated scores. Every row gets a column; spare columns stay unpaired.
+  const u = new Array<number>(rows + 1).fill(0);
+  const v = new Array<number>(cols + 1).fill(0);
+  const rowOfCol = new Array<number>(cols + 1).fill(0);
+  const way = new Array<number>(cols + 1).fill(0);
+  for (let i = 1; i <= rows; i++) {
+    rowOfCol[0] = i;
+    let j0 = 0;
+    const minSlack = new Array<number>(cols + 1).fill(Infinity);
+    const used = new Array<boolean>(cols + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = rowOfCol[j0];
+      let delta = Infinity;
+      let j1 = 0;
+      for (let j = 1; j <= cols; j++) {
+        if (used[j]) continue;
+        const slack = -scores[i0 - 1][j - 1] - u[i0] - v[j];
+        if (slack < minSlack[j]) {
+          minSlack[j] = slack;
+          way[j] = j0;
+        }
+        if (minSlack[j] < delta) {
+          delta = minSlack[j];
+          j1 = j;
+        }
+      }
+      for (let j = 0; j <= cols; j++) {
+        if (used[j]) {
+          u[rowOfCol[j]] += delta;
+          v[j] -= delta;
+        } else {
+          minSlack[j] -= delta;
+        }
+      }
+      j0 = j1;
+    } while (rowOfCol[j0] !== 0);
+    while (j0) {
+      const j1 = way[j0];
+      rowOfCol[j0] = rowOfCol[j1];
+      j0 = j1;
+    }
+  }
+  let total = 0;
+  for (let j = 1; j <= cols; j++) {
+    if (rowOfCol[j]) total += scores[rowOfCol[j] - 1][j - 1];
+  }
+  return total;
+}
+
 export interface ToolCorrectnessMetricOptions {
   /** If provided (and non-empty), an LLM also judges tool *selection*. */
   availableTools?: ToolCall[];
@@ -335,28 +400,12 @@ export class ToolCorrectnessMetric extends BaseMetric {
   }
 
   private calculateNonExactMatchScore(): number {
-    let totalScore = 0;
-    const matchedCalled = new Set<number>();
-    for (const expected of this.expectedTools) {
-      let bestScore = 0;
-      let bestIdx = -1;
-      for (let j = 0; j < this.toolsCalled.length; j++) {
-        if (matchedCalled.has(j)) continue;
-        const score = this.matchScore(expected, this.toolsCalled[j]);
-        if (score > bestScore) {
-          bestScore = score;
-          bestIdx = j;
-        }
-      }
-      if (bestScore > 0) {
-        totalScore += bestScore;
-        matchedCalled.add(bestIdx);
-      }
-    }
-    if (this.expectedTools.length === 0 && this.toolsCalled.length === 0)
-      return 1;
-    if (this.expectedTools.length === 0) return 0;
-    return totalScore / this.expectedTools.length;
+    if (this.expectedTools.length === 0)
+      return this.toolsCalled.length === 0 ? 1 : 0;
+    const scores = this.expectedTools.map((expected) =>
+      this.toolsCalled.map((called) => this.matchScore(expected, called)),
+    );
+    return bestTotalMatchScore(scores) / this.expectedTools.length;
   }
 
   private computeWeightedLcs(): { lcs: ToolCall[]; weightedLength: number } {
