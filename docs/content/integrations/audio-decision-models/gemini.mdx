@@ -1,0 +1,149 @@
+---
+id: gemini-audio-decisions
+title: Gemini Audio Decisions
+sidebar_label: Gemini
+languages: [python]
+---
+
+`deepeval` supports using Google's Gemini models as the audio decision model for its voice metrics under the `hybrid` voice eval mode. An audio decision model is a decision model that listens instead of reads: it hears a recording and answers a yes/no question about it, along with how sure it is. To get started, you'll need a Google API key, or a Google Cloud project for Vertex AI.
+
+Voice metrics such as Echo or Abrupt Cut-off detect events in a call recording with signal processing, which is fast but can flag things a person wouldn't call a problem. In `hybrid` mode, the audio decision model hears a short clip around each flagged event and dismisses the ones it judges not real before the metric is scored.
+
+### Setting Up Your API Key
+
+DeepEval autoloads `.env.local` then `.env` at import time (process env -> `.env.local` -> `.env`).
+
+**Recommended (local dev):**
+
+```bash
+# .env.local
+GOOGLE_API_KEY=<your-google-api-key>
+```
+
+**Alternative (Shell/CI):**
+
+```bash
+export GOOGLE_API_KEY=<your-google-api-key>
+```
+
+**Alternative (notebook):**
+
+If you're working in a notebook environment (Jupyter or Colab), set your `GOOGLE_API_KEY` in a cell:
+
+```bash
+%env GOOGLE_API_KEY=<your-google-api-key>
+```
+
+To go through Vertex AI instead, set `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` (and optionally `GOOGLE_SERVICE_ACCOUNT_KEY`), as for [Vertex AI](/integrations/models/vertex-ai).
+
+### Command Line
+
+Voice metrics run in the `deterministic` voice eval mode by default, which calls no model. To double-check flagged events in every voice metric, run:
+
+```bash
+deepeval set-voice-eval-mode hybrid
+```
+
+:::info
+The command above sets `hybrid` as the voice eval mode for all voice metrics, unless overridden in Python code. To drop back to the default, run:
+
+```bash
+deepeval set-voice-eval-mode deterministic
+```
+
+:::
+
+:::tip[Persisting settings]
+You can persist CLI settings with the optional `--save` flag.
+See [CLI -> Persistence & Secrets](/docs/command-line-interface#persistence--secrets).
+:::
+
+### In Code
+
+To use Gemini for the check, define a `GeminiAudioDecisionModel` and pass it as the voice metric's `audio_decision_model`. By default, the `model` is set to `gemini-3.8-flash`.
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+from deepeval.metrics import EchoMetric
+from deepeval.models import GeminiAudioDecisionModel
+
+model = GeminiAudioDecisionModel(model="gemini-3.8-flash")
+echo = EchoMetric(
+    audio_decision_model=model,
+    eval_mode="hybrid",
+)
+```
+
+There are **ZERO** mandatory and **SIX** optional parameters when creating a `GeminiAudioDecisionModel`:
+
+- [Optional] `model`: A string specifying the name of the Gemini model to use. Defaulted to `gemini-3.8-flash`.
+- [Optional] `api_key`: A string specifying your Google API key. Defaults to `GOOGLE_API_KEY` if not passed; raises an error at runtime if neither is set and you're not using Vertex AI.
+- [Optional] `project`: A string specifying the Google Cloud project ID for Vertex AI. Defaults to `GOOGLE_CLOUD_PROJECT` if not passed.
+- [Optional] `location`: A string specifying the Google Cloud location for Vertex AI. Defaults to `GOOGLE_CLOUD_LOCATION` if not passed.
+- [Optional] `service_account_key`: A service account key (JSON string or dict) for Vertex AI. Defaults to `GOOGLE_SERVICE_ACCOUNT_KEY` if not passed; without one, Google's default credentials are used.
+- [Optional] `use_vertexai`: A boolean routing requests through Vertex AI instead of the Gemini API. Defaults to `GOOGLE_GENAI_USE_VERTEXAI`, else Vertex AI is used when both `project` and `location` are set.
+
+:::note
+`GeminiAudioDecisionModel` answers yes/no questions only. Every voice metric that runs this check asks a yes/no question, so it works with all of them.
+:::
+
+</Tab>
+<Tab value="ENV">
+
+First set your API key and the voice eval mode:
+
+```bash
+# .env.local
+GOOGLE_API_KEY=<your-google-api-key>
+DEEPEVAL_VOICE_EVAL_MODE=hybrid
+```
+
+`deepeval set-voice-eval-mode hybrid` writes `DEEPEVAL_VOICE_EVAL_MODE` for you. Voice metrics then run the check without `eval_mode`, but still need the `GeminiAudioDecisionModel` passed in code, since a `hybrid` metric with no `audio_decision_model` uses [Hume's audio decision model](/integrations/audio-decision-models/hume) and needs `HUME_API_KEY`:
+
+```python
+from deepeval.metrics import EchoMetric
+from deepeval.models import GeminiAudioDecisionModel
+
+echo = EchoMetric(audio_decision_model=GeminiAudioDecisionModel())
+```
+
+An `eval_mode` passed to the metric wins over `DEEPEVAL_VOICE_EVAL_MODE`. In `deterministic` mode, an `audio_decision_model` you pass is not used.
+
+</Tab>
+</Tabs>
+
+### Supported Metrics
+
+These voice metrics accept an `audio_decision_model` and an `eval_mode`:
+
+| Metric | Class | Question asked about each flagged clip |
+| --- | --- | --- |
+| [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) | `AbruptCutoffMetric` | Does the speaker's voice cut off abruptly, mid-word or mid-sentence? |
+| [Audio Dropout](/docs/metrics-audio-dropout) | `AudioDropoutMetric` | Does the speaker's audio suddenly drop out or go silent mid-word, then come back? |
+| [Dead Stream](/docs/metrics-dead-stream) | `DeadStreamMetric` | Does the speaker's audio go completely dead partway through, as if the line dropped? |
+| [Echo](/docs/metrics-echo) | `EchoMetric` | Can the AI agent's own voice be heard echoed back on this caller's line? |
+| [Background Noise](/docs/metrics-background-noise) | `BackgroundNoiseMetric` | Is there distracting background noise behind the speaker? |
+| [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) | `AbruptPitchJumpMetric` | Does the speaker's voice suddenly jump to a different pitch, as if it glitched or cracked? |
+| [Pauses](/docs/metrics-pauses) | `PausesMetric` | Does the speaker stop for an unnaturally long time in the middle of what they are saying?<br />Is most of this clip silence where the speaker should be talking? |
+| [Pitch Variation](/docs/metrics-pitch-variation) | `PitchVariationMetric` | Does the speaker sound flat and monotone, like a robot reading?<br />Does the speaker's pitch swing up and down erratically, in a way that sounds unnatural? |
+| [Speaking Rate](/docs/metrics-speaking-rate) | `SpeakingRateMetric` | Is the speaker talking unnaturally slowly?<br />Is the speaker talking unnaturally fast? |
+| [Failed Response](/docs/metrics-failed-response) | `FailedResponseMetric` | Does the AI agent stay silent here instead of answering? |
+| [Silent Reply](/docs/metrics-silent-reply) | `SilentReplyMetric` | Is the AI agent silent here, saying no words? |
+| [Agent Interruption](/docs/metrics-agent-interruption) | `AgentInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
+| [User Interruption](/docs/metrics-user-interruption) | `UserInterruptionMetric` | Is a person speaking in this clip, rather than only background noise, breathing or silence? |
+
+For each flagged event, `deepeval` cuts a clip of at least 5 seconds around it, or the whole reply for an event judged on a whole reply, and asks the question above. Events the model gives less than a 50% yes are dropped before scoring. A clip that can't be cut, or a check that fails, keeps the event, so an API error never makes a metric more lenient. The exception is an event only flagged for the model to confirm, which doesn't count when it can't be heard. [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) also send borderline replies to the model, so in `hybrid` they can flag a reply the deterministic check would pass.
+
+Composite metrics that include any of these, such as [Voice Naturalness](/docs/metrics-voice-naturalness), take `audio_decision_model` and `eval_mode` too, and pass them to those parts.
+
+You can also measure how well a Gemini model judges voice events before you rely on it, with the [VoiceJudges benchmark](/docs/benchmarks-voice-judges).
+
+### Available Gemini Models
+
+Any Gemini model that accepts audio works. These have prices in `deepeval`'s cost registry:
+
+- `gemini-3.8-flash` (default)
+- `gemini-3.6-flash`
+- `gemini-3.1-pro-preview`
