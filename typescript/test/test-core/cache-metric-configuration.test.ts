@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { GEval } from "@/metrics/g-eval/g-eval";
+import { ToolPermissionMetric } from "@/metrics/tool-permission";
 import { LLMTestCase } from "@/test-case";
 import { DeepEvalBaseLLM } from "@/models";
 import {
@@ -126,4 +127,71 @@ test("cache files written before these fields were recorded do not reuse", () =>
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const freshCache = require("@/evaluate/test-run/cache");
   expect(freshCache.getCachedMetricData(testCase, geval({}))).toBeNull();
+});
+
+// Tool Permission's score is decided by its policies alone, so a policy
+// change must split cache entries exactly like a criteria change does.
+describe("ToolPermissionMetric cache configuration", () => {
+  const toolPermissionData = (metric: ToolPermissionMetric): MetricData => ({
+    name: metric.name,
+    threshold: metric.threshold,
+    success: true,
+    score: 1,
+    reason: "cached score",
+    strictMode: false,
+    flaky: false,
+    evaluationModel: metric.evaluationModel,
+    skipped: false,
+  });
+
+  const cacheToolPermission = (metric: ToolPermissionMetric) => {
+    cacheMetricData(testCase, metric, toolPermissionData(metric));
+    flushCache();
+  };
+
+  test("changed allowedTools does not reuse cached score", () => {
+    cacheToolPermission(new ToolPermissionMetric({ allowedTools: ["a"] }));
+
+    expect(
+      getCachedMetricData(
+        testCase,
+        new ToolPermissionMetric({ allowedTools: ["a", "b"] }),
+      ),
+    ).toBeNull();
+  });
+
+  test("changed deniedTools does not reuse cached score", () => {
+    cacheToolPermission(new ToolPermissionMetric({ deniedTools: ["a"] }));
+
+    expect(
+      getCachedMetricData(
+        testCase,
+        new ToolPermissionMetric({ deniedTools: ["b"] }),
+      ),
+    ).toBeNull();
+  });
+
+  test("same policies reuse cached score, regardless of order", () => {
+    cacheToolPermission(
+      new ToolPermissionMetric({ allowedTools: ["b", "a"], deniedTools: [] }),
+    );
+
+    const hit = getCachedMetricData(
+      testCase,
+      new ToolPermissionMetric({ allowedTools: ["a", "b"] }),
+    );
+    expect(hit).not.toBeNull();
+    expect(hit?.score).toBe(1);
+  });
+
+  test("absent allowlist does not match an empty allowlist", () => {
+    cacheToolPermission(new ToolPermissionMetric({ deniedTools: ["a"] }));
+
+    expect(
+      getCachedMetricData(
+        testCase,
+        new ToolPermissionMetric({ allowedTools: [], deniedTools: ["a"] }),
+      ),
+    ).toBeNull();
+  });
 });
