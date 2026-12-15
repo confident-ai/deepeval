@@ -833,3 +833,43 @@ class TestDatasetVersion:
 
         assert test_cases[0]._dataset_id == "dataset-id"
         assert test_cases[0]._dataset_version == "00.00.03"
+
+
+class _CapturingApi:
+    def __init__(self, response=None):
+        self.bodies = []
+        self.response = response
+
+    def __call__(self, *args, **kwargs):
+        return self
+
+    def send_request(self, method, endpoint, body=None, **kwargs):
+        self.bodies.append(body)
+        return self.response, None
+
+
+@pytest.mark.parametrize("conversational", [False, True])
+def test_update_golden_sends_json_encodable_body(monkeypatch, conversational):
+    import datetime
+
+    import deepeval.dataset.dataset as dataset_module
+
+    api = _CapturingApi()
+    monkeypatch.setattr(dataset_module, "Api", api)
+    tool = ToolCall(
+        name="book", input_parameters={"day": datetime.date(2025, 1, 2)}
+    )
+    if conversational:
+        golden = ConversationalGolden(
+            scenario="book a table", expected_tools=[tool]
+        )
+    else:
+        golden = Golden(input="book a table", expected_tools=[tool])
+    golden.id = "golden-id"
+
+    EvaluationDataset().update_golden(golden, alias="alias")
+
+    [body] = api.bodies
+    # The request body is handed to the HTTP layer, which JSON-encodes it.
+    json.dumps(body, allow_nan=False)
+    assert body["expectedTools"][0]["inputParameters"] == {"day": "2025-01-02"}
