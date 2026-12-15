@@ -118,15 +118,27 @@ def camel_to_snake(name: str) -> str:
     return re.sub("([a-z0-9])([A-Z])", r"\1_\2", s1).lower()
 
 
+# Their values are keyed by the user (metadata, custom columns, tool
+# arguments and outputs), so only the key itself is converted, never the
+# keys inside the value.
+_KEYS_WITH_USER_DEFINED_VALUES = frozenset(
+    {
+        "additionalMetadata",
+        "metadata",
+        "customColumnKeyValues",
+        "inputParameters",
+        "output",
+    }
+)
+
+
 def convert_keys_to_snake_case(data: Any) -> Any:
     if isinstance(data, dict):
         new_dict = {}
         for k, v in data.items():
             new_key = camel_to_snake(k)
-            if k == "additionalMetadata" or k == "metadata":
-                new_dict[new_key] = (
-                    v  # Convert key but do not recurse into value
-                )
+            if k in _KEYS_WITH_USER_DEFINED_VALUES:
+                new_dict[new_key] = v
             else:
                 new_dict[new_key] = convert_keys_to_snake_case(v)
         return new_dict

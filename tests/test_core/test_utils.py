@@ -3,7 +3,13 @@ from types import SimpleNamespace
 from tenacity import Retrying, wait_fixed, retry_if_exception_type
 from tenacity.wait import wait_base
 from tenacity.stop import stop_after_attempt, stop_base
-from deepeval.utils import read_env_int, read_env_float, shorten, update_pbar
+from deepeval.utils import (
+    convert_keys_to_snake_case,
+    read_env_int,
+    read_env_float,
+    shorten,
+    update_pbar,
+)
 from deepeval.evaluate.utils import _is_metric_successful
 from deepeval.models.retry_policy import dynamic_wait, dynamic_stop
 from tests.test_core.stubs import DummyProgress
@@ -220,3 +226,35 @@ def test_update_pbar_noops_when_task_removed_between_callbacks():
     n = len(progress.records)
     update_pbar(progress, pbar_id=123, remove=True)  # should no-op after fix
     assert len(progress.records) == n
+
+
+def test_convert_keys_to_snake_case_keeps_keys_the_user_chose():
+    golden = {
+        "expectedOutput": "Paris",
+        "customColumnKeyValues": {"myRegion": "EU"},
+        "additionalMetadata": {"sourceDoc": "a.pdf"},
+        "toolsCalled": [
+            {
+                "name": "search",
+                "inputParameters": {"queryText": "capital"},
+                "output": {"topResult": "Paris"},
+            }
+        ],
+        "turns": [{"role": "user", "metadata": {"clientId": "c1"}}],
+        "expectations": {"mustNot": ["guess"]},
+    }
+
+    assert convert_keys_to_snake_case(golden) == {
+        "expected_output": "Paris",
+        "custom_column_key_values": {"myRegion": "EU"},
+        "additional_metadata": {"sourceDoc": "a.pdf"},
+        "tools_called": [
+            {
+                "name": "search",
+                "input_parameters": {"queryText": "capital"},
+                "output": {"topResult": "Paris"},
+            }
+        ],
+        "turns": [{"role": "user", "metadata": {"clientId": "c1"}}],
+        "expectations": {"must_not": ["guess"]},
+    }
