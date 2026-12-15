@@ -213,6 +213,24 @@ class Endpoints(Enum):
 
     V2_PROMPTS_ENDPOINT = "/v2/prompts"
 
+    V2_ANNOTATIONS_ENDPOINT = "/v2/annotations"
+    V2_ANNOTATION_ENDPOINT = "/v2/annotations/:annotationId"
+    V2_ANNOTATION_QUEUES_ENDPOINT = "/v2/annotation-queues"
+    V2_ANNOTATION_QUEUE_ENDPOINT = "/v2/annotation-queues/:annotationQueueId"
+    V2_ANNOTATION_QUEUE_ITEMS_ENDPOINT = (
+        "/v2/annotation-queues/:annotationQueueId/items"
+    )
+    V2_ANNOTATION_QUEUE_ITEM_ANNOTATE_ENDPOINT = (
+        "/v2/annotation-queues/:annotationQueueId/items/:queueItemId/annotate"
+    )
+    V2_ANNOTATION_QUEUE_BATCH_ANNOTATE_ENDPOINT = (
+        "/v2/annotation-queues/:annotationQueueId/batch-annotate"
+    )
+    V2_QUEUE_INGESTION_TASKS_ENDPOINT = (
+        "/v2/annotation-queues/:annotationQueueId/queue-ingestion-tasks"
+    )
+    V2_QUEUE_INGESTION_TASK_ENDPOINT = "/v2/annotation-queues/:annotationQueueId/queue-ingestion-tasks/:queueIngestionTaskId"
+
 
 def _sanitize_body(obj):
     """Recursively replace non-finite floats (NaN, Inf, -Inf) with None.

@@ -124,4 +124,9 @@ def install_fake_api(monkeypatch) -> FakeApiServer:
         "_http_request",
         lambda self, *args, **kwargs: server.handle(*args, **kwargs),
     )
+
+    async def a_send_request(self, *args, **kwargs):
+        return self.send_request(*args, **kwargs)
+
+    monkeypatch.setattr(Api, "a_send_request", a_send_request)
     return server
