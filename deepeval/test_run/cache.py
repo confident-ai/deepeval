@@ -10,7 +10,12 @@ from pydantic import BaseModel, Field
 
 from deepeval.utils import make_model_config
 
-from deepeval.test_case import SingleTurnParams, LLMTestCase, ToolCallParams
+from deepeval.test_case import (
+    SingleTurnParams,
+    LLMTestCase,
+    ToolCallParams,
+    RetrievedContextData,
+)
 from deepeval.test_run.api import MetricData, Classification
 from deepeval.utils import (
     delete_file_if_exists,
@@ -159,7 +164,11 @@ class TestRunCacheManager:
             SingleTurnParams.CONTEXT.value: test_case.context,
             SingleTurnParams.RETRIEVAL_CONTEXT.value: (
                 [
-                    rc.context if hasattr(rc, "context") else rc
+                    (
+                        {"source": rc.source, "context": rc.context}
+                        if isinstance(rc, RetrievedContextData)
+                        else rc
+                    )
                     for rc in test_case.retrieval_context
                 ]
                 if test_case.retrieval_context
@@ -194,7 +203,11 @@ class TestRunCacheManager:
             SingleTurnParams.CONTEXT.value: test_case.context,
             SingleTurnParams.RETRIEVAL_CONTEXT.value: (
                 [
-                    rc.context if hasattr(rc, "context") else rc
+                    (
+                        {"source": rc.source, "context": rc.context}
+                        if isinstance(rc, RetrievedContextData)
+                        else rc
+                    )
                     for rc in test_case.retrieval_context
                 ]
                 if test_case.retrieval_context
