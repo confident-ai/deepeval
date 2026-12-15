@@ -24,13 +24,13 @@ export NACE_API_KEY=<your-nace-api-key>
 
 ### In Code
 
-Define a `NaceModel` and pass it as the metric's `system_one_model`. By default, the `model` is set to `drex-max-v1.2`.
+Define a `NaceModel` and pass it as the metric's `system_one_model`. By default, the `model` is set to `drex-latest`.
 
 ```python
 from deepeval.metrics import AnswerRelevancyMetric
 from deepeval.models import NaceModel
 
-model = NaceModel(model="drex-max-v1.2")
+model = NaceModel(model="drex-latest")
 answer_relevancy = AnswerRelevancyMetric(
     system_one_model=model,
     eval_mode="system_one",
@@ -39,14 +39,15 @@ answer_relevancy = AnswerRelevancyMetric(
 
 There are **ZERO** mandatory and **FOUR** optional parameters when creating a `NaceModel`:
 
-- [Optional] `model`: A string specifying which Drex model to use. Defaulted to `drex-max-v1.2`.
+- [Optional] `model`: A string specifying which Drex model to use. Defaulted to `drex-latest`.
 - [Optional] `api_key`: A string specifying your Nace API key. Defaults to `NACE_API_KEY` if not passed; raises an error if neither is set.
 - [Optional] `base_url`: A string specifying the base URL for the Nace API. Defaults to `https://console.nace.ai/v1`.
-- [Optional] `cost_per_input_token`: A float specifying the cost for each input token. Defaults to Nace's price for the model: $0.04 per 1M input tokens for `drex-max-v1.2` and $0.03 for `drex-max-finance`. Drex does not charge for output tokens.
+- [Optional] `cost_per_input_token`: A float specifying the cost for each input token. Defaults to Nace's price for Drex input tokens. Drex does not charge for output tokens.
 
 A question the model refuses to answer raises an error, so under `hybrid` that decision falls back to the LLM.
 
 ### Available Nace Decision Models
 
-- `drex-max-v1.2` (default)
-- `drex-max-finance`
+- `drex-latest` (default): Nace's current default Drex model
+- `drex-max-v2`: pins Drex Max v2
+- `drex-max-v1.2`: pins Drex Max v1.2

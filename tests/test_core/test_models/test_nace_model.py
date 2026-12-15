@@ -38,31 +38,25 @@ def test_decides_through_nace_with_attribution():
     assert request.headers["authorization"] == "Bearer nace-key"
     assert request.headers["x-nace-client"] == f"deepeval/{__version__}"
     assert request.headers["user-agent"] == f"deepeval/{__version__}"
-    assert json.loads(request.content)["model"] == "drex-max-v1.2"
+    assert json.loads(request.content)["model"] == "drex-latest"
     assert result.nouls["q"].probability == 0.9
     assert cost == pytest.approx(1000 * 0.04 / 1e6)
-    assert model.get_model_name() == "drex-max-v1.2 (Nace)"
+    assert model.get_model_name() == "drex-latest (Nace)"
 
 
 @pytest.mark.parametrize(
-    "name, price",
-    [
-        ("drex-max-v1.2", 0.04),
-        ("drex-max-finance", 0.03),
-        # Retired ids and aliases are billed as drex-max-v1.2.
-        ("drex-v2.0", 0.04),
-    ],
+    "name", ["drex-latest", "drex-max-v2", "drex-max-v1.2"]
 )
-def test_cost_follows_the_drex_model(name, price):
+def test_every_drex_model_costs_the_same(name):
     model = NaceModel(model=name, api_key="nace-key")
-    assert model.calculate_cost(1000, 10) == pytest.approx(1000 * price / 1e6)
+    assert model.calculate_cost(1000, 10) == pytest.approx(1000 * 0.04 / 1e6)
 
 
 def test_errors_name_the_drex_model():
     refused = [{"type": "refusal", "name": "q"}]
     model = NaceModel(api_key="nace-key", http_client=_drex([], refused))
 
-    with pytest.raises(DeepEvalError, match=r"drex-max-v1.2 \(Nace\) refused"):
+    with pytest.raises(DeepEvalError, match=r"drex-latest \(Nace\) refused"):
         model.decide("x", QUESTIONS)
 
 

@@ -4,7 +4,7 @@ from deepeval._version import __version__
 from deepeval.config.settings import get_settings
 from deepeval.models.system_one.constants import (
     DEFAULT_NACE_MODEL,
-    DREX_INPUT_PRICES,
+    DREX_INPUT_PRICE,
     NACE_BASE_URL,
 )
 from deepeval.models.system_one.openai_model import OpenAIDecisionModel
@@ -43,9 +43,7 @@ class NaceModel(OpenAIDecisionModel):
             api_key=api_key,
             base_url=base_url or NACE_BASE_URL,
             cost_per_input_token=(
-                DREX_INPUT_PRICES.get(
-                    model, DREX_INPUT_PRICES[DEFAULT_NACE_MODEL]
-                )
+                DREX_INPUT_PRICE
                 if cost_per_input_token is None
                 else cost_per_input_token
             ),
