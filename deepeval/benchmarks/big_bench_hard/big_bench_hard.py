@@ -266,12 +266,17 @@ class BigBenchHard(DeepEvalBaseBenchmark):
         res = []
         for i in range(len(predictions)):
             prediction = predictions[i]
-            # Schema-constrained answers are already the final answer (e.g.
-            # "(A)"); only free-text generations need last-token extraction and
-            # trailing-punctuation trimming. Applying these to a schema answer
-            # would turn "(A)" into "(A" and silently score it 0 — and diverged
-            # from the non-batch `predict`, which never post-processes.
-            if not used_schema:
+            # Schema answers are already final. Two free-text tasks expect
+            # a whole sequence, even after the conclusion in the CoT examples.
+            if not used_schema and task in (
+                BigBenchHardTask.WORD_SORTING,
+                BigBenchHardTask.DYCK_LANGUAGES,
+            ):
+                if self.enable_cot:
+                    prediction = prediction.rpartition("So the answer is ")[2]
+                    prediction = prediction.rstrip().removesuffix(".")
+                prediction = prediction.strip()
+            elif not used_schema:
                 prediction = prediction.split()[-1]
                 prediction = prediction[:-1] if self.enable_cot else prediction
             golden = goldens[i]
