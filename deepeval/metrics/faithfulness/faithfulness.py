@@ -328,7 +328,9 @@ class FaithfulnessMetric(BaseMetric):
             verdict_cls=FaithfulnessVerdict,
             verdicts_cls=Verdicts,
             allowed=YES_NO_BORDERLINE,
-            system_one=self._experimental_system_one_spec(retrieval_context),
+            system_one=self._experimental_system_one_spec(
+                retrieval_context, multimodal=multimodal
+            ),
         )
 
     def _generate_verdicts(
@@ -353,12 +355,20 @@ class FaithfulnessMetric(BaseMetric):
             verdict_cls=FaithfulnessVerdict,
             verdicts_cls=Verdicts,
             allowed=YES_NO_BORDERLINE,
-            system_one=self._experimental_system_one_spec(retrieval_context),
+            system_one=self._experimental_system_one_spec(
+                retrieval_context, multimodal=multimodal
+            ),
         )
 
     def _experimental_system_one_spec(
-        self, retrieval_context: Optional[List[str]] = None
-    ) -> SystemOneVerdictSpec:
+        self,
+        retrieval_context: Optional[List[str]] = None,
+        multimodal: bool = False,
+    ) -> Optional[SystemOneVerdictSpec]:
+        # System One is text-only and cannot resolve [DEEPEVAL:IMAGE:...]
+        # markers in retrieval_context; route multimodal verdicts to self.model.
+        if multimodal:
+            return None
         return SystemOneVerdictSpec(
             instructions=self._get_prompt("_experimental_system_one_verdict"),
             items=self.claims,

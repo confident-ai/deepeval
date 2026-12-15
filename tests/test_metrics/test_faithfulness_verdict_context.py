@@ -238,3 +238,43 @@ def test_faithfulness_multimodal_passes_retrieval_context_to_verdicts(
     verdict_context = _extract_verdict_retrieval_context(llm.prompts[2])
     assert MISSING_DETAIL in verdict_context
     assert score == 1.0
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_faithfulness_hybrid_multimodal_routes_verdicts_to_llm(
+    async_mode: bool,
+):
+    image = MLLMImage(url="https://example.com/mug.png")
+    canned_reply = json.dumps(
+        {
+            "truths": ["The image shows a red coffee mug."],
+            "claims": ["The mug in the image is red."],
+            "verdicts": [{"verdict": "yes"}],
+            "reason": "Supported by the image.",
+        }
+    )
+    llm = MultimodalCannedLLM(canned_reply)
+    # System One returns P(yes)=0.0 if called; hybrid multimodal verdicts must
+    # route to the image-capable LLM instead of sending unresolved markers.
+    jev = FakeSystemOneModel(answer_fn=noul_answers(0.0))
+    metric = FaithfulnessMetric(
+        model=llm,
+        system_one_model=jev,
+        eval_mode="hybrid",
+        async_mode=async_mode,
+    )
+
+    score = metric.measure(
+        LLMTestCase(
+            input="What color is the mug?",
+            actual_output="The mug in the image is red.",
+            retrieval_context=[f"{image}"],
+        )
+    )
+
+    assert jev.calls == []
+    assert len(llm.prompts) == 4
+    verdict_context = _extract_verdict_retrieval_context(llm.prompts[2])
+    assert "DEEPEVAL:IMAGE" in verdict_context
+    assert metric.verdicts[0].verdict == Verdict.YES
+    assert score == 1.0
