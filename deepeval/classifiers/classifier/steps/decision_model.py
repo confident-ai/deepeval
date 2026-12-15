@@ -233,17 +233,16 @@ def _discovery_ask(
 
 def _accept(asks: List[Ask], answers: SystemOneAnswers) -> None:
     for index, ask in enumerate(asks):
-        if ask.per_label:
-            answered = {
-                key: answers.nouls[key]
-                for key in _noul_keys(index, ask)
-                if key in answers.nouls
-            }
-        else:
-            key = str(index)
-            answered = (
-                {key: answers.choices[key]} if key in answers.choices else {}
+        keys = _noul_keys(index, ask) if ask.per_label else [str(index)]
+        available = answers.nouls if ask.per_label else answers.choices
+        missing = [key for key in keys if key not in available]
+        if missing:
+            ask.classifier.error = (
+                f"Classifier '{ask.classifier.name}' received missing decision "
+                f"answers for: {', '.join(missing)}."
             )
+            raise DeepEvalError(ask.classifier.error)
+        answered = {key: available[key] for key in keys}
         _record_confidence(ask.classifier, answered)
         ask.classifier.classifications = (
             _noul_classifications(index, ask, answered)
