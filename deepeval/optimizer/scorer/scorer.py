@@ -314,8 +314,8 @@ class Scorer(BaseScorer):
             return await coro
         async with self._semaphore:
             res = await coro
-        if self._throttle:
-            await asyncio.sleep(self._throttle)
+            if self._throttle:
+                await asyncio.sleep(self._throttle)
         return res
 
     async def _a_score_one(

@@ -166,6 +166,7 @@ async def test_simba_a_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
     scorer = MagicMock()
     scorer.a_score_minibatch = AsyncMock(return_value=0.99)
     scorer.a_score_pareto = AsyncMock(return_value=[1.0])
+    scorer._bounded.side_effect = lambda coro: coro
     runner.scorer = scorer
 
     trace_calls: list[int] = []
