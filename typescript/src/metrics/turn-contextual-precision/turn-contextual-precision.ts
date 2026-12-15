@@ -257,7 +257,9 @@ export class TurnContextualPrecisionMetric extends BaseConversationalMetric {
 
   private calculateScore(): number {
     if (this.scores.length === 0) return 1;
-    return this.scores.reduce((s, x) => s + x.score, 0) / this.scores.length;
+    return this.applyStrictMode(
+      this.scores.reduce((s, x) => s + x.score, 0) / this.scores.length,
+    );
   }
 
   private async generateFinalReason(): Promise<string | undefined> {
