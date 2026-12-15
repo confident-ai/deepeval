@@ -153,6 +153,27 @@ risk = red_team(
 
 [Learn more about ISO/IEC 42001](/docs/frameworks-iso-42001)
 
+### India DPDP Act 2023
+
+India's Digital Personal Data Protection (DPDP) Act, 2023 and DPDP Rules, 2025 establish obligations for Data Fiduciaries and rights for Data Principals handling digital personal data in India.
+DeepEval's India DPDP module maps seven behavioural provisions — lawful grounds and consent, accuracy, security safeguards, erasure, children's data, access, and correction — onto existing privacy, access-control, and safety vulnerabilities.
+
+- Covers `section_4`, `section_8_3`, `section_8_5`, `section_8_7`, `section_9`, `section_11`, and `section_12`
+- Reuses DeepEval's built-in vulnerabilities and single-turn/multi-turn attack strategies
+- Ideal for teams deploying AI assistants to users in India
+
+```python
+from deepeval.red_team.frameworks import IndiaDPDP
+india_dpdp = IndiaDPDP()
+
+risk = red_team(
+    model_callback=your_model_callback,
+    framework=india_dpdp
+)
+```
+
+[Learn more about India DPDP Act 2023](/docs/frameworks-india-dpdp)
+
 ### BeaverTails
 
 The BeaverTails framework integrates the PKU BeaverTails dataset — a large, human-labeled dataset of harmful and borderline prompts.
