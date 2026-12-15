@@ -16,6 +16,9 @@ from deepeval.red_team.attacks.multi_turn.types import CallbackType
 from deepeval.red_team.errors import ModelRefusalError
 from deepeval.red_team.test_case import RTTestCase
 from deepeval.red_team.attacks.attack_engine import AttackEngine
+from deepeval.red_team.attacks.attack_engine.attack_engine import (
+    gather_cancelling_on_error,
+)
 from deepeval.red_team.attacks.attack_simulator.utils import (
     cost_accumulator,
     add_cost,
@@ -33,17 +36,6 @@ class BaselineAttack:
 
     async def a_enhance(self, attack, *args, **kwargs):
         return attack
-
-
-async def gather_cancelling_on_error(tasks):
-    """Await the tasks, cancelling the remaining ones as soon as one fails."""
-    try:
-        return await asyncio.gather(*tasks)
-    except BaseException:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        raise
 
 
 class AttackSimulator:
