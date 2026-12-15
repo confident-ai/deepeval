@@ -1,3 +1,4 @@
+import time
 import uuid
 
 from deepeval.annotation import (
@@ -251,13 +252,33 @@ class TestThreadAnnotation:
         )
 
 
+ANNOTATION_BUFFER_TIMEOUT_SECONDS = 90
+ANNOTATION_BUFFER_POLL_SECONDS = 5
+
+
+def wait_for_listed_annotation(name: str):
+    """New annotations sit in an ingestion buffer that flushes every ~40s, so
+    they only appear in lists, gets and updates once it has flushed."""
+    deadline = time.monotonic() + ANNOTATION_BUFFER_TIMEOUT_SECONDS
+    while True:
+        page = list_annotations(trace_uuid=VALID_TRACE_UUID, page_size=100)
+        listed = next((a for a in page.annotations if a.name == name), None)
+        if listed is not None:
+            return listed
+        if time.monotonic() >= deadline:
+            raise AssertionError(
+                f"Annotation '{name}' was not listed within "
+                f"{ANNOTATION_BUFFER_TIMEOUT_SECONDS}s."
+            )
+        time.sleep(ANNOTATION_BUFFER_POLL_SECONDS)
+
+
 class TestAnnotationReadsAndUpdates:
     def test_list_get_and_update_a_named_annotation(self):
         name = f"sdk-test-{uuid.uuid4()}"
         send_annotation(trace_uuid=VALID_TRACE_UUID, rating=1, name=name)
 
-        page = list_annotations(trace_uuid=VALID_TRACE_UUID, page_size=100)
-        created = next(a for a in page.annotations if a.name == name)
+        created = wait_for_listed_annotation(name)
         assert created.field_type == AnnotationFieldType.THUMBS_RATING
 
         update_annotation(created.id, explanation="Updated by the SDK test")
