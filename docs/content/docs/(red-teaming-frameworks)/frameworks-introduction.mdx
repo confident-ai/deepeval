@@ -20,6 +20,7 @@ Here are the list of frameworks available in `deepeval`:
 - [MITRE ATLAS](#mitre-atlas)
 - [EU AI Act](#eu-ai-act)
 - [ISO/IEC 42001](#isoiec-42001)
+- [GB/T 45654-2025 (TC260-003)](#gbt-45654-2025-tc260-003)
 - [BeaverTails](#beavertails)
 - [Aegis](#aegis)
 
@@ -152,6 +153,27 @@ risk = red_team(
 ```
 
 [Learn more about ISO/IEC 42001](/docs/frameworks-iso-42001)
+
+### GB/T 45654-2025 (TC260-003)
+
+GB/T 45654-2025 (formerly TC260-003) is China's national technical baseline for generative AI safety (*Basic Safety Requirements for Generative Artificial Intelligence Services*).
+DeepEval's `TC260` module operationalises seven behaviorally testable risk dimensions — harmful/illegal content, discrimination, commercial & IP risks, PII & individual rights, high-stakes accuracy, minor protection, and model adversarial robustness.
+
+- Tests refusal boundaries across Appendix A risk categories and Clauses 7–8
+- Maps each dimension to curated vulnerabilities and single/multi-turn attacks
+- Ideal for China-market GenAI safety pre-checks and compliance-as-code gates
+
+```python
+from deepeval.red_team.frameworks import TC260
+tc260 = TC260()
+
+risk = red_team(
+    model_callback=your_model_callback,
+    framework=tc260
+)
+```
+
+[Learn more about GB/T 45654-2025 (TC260-003)](/docs/frameworks-tc260)
 
 ### BeaverTails
 
