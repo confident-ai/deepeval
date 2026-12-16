@@ -13,7 +13,10 @@ class PredictionModel:
         return schema(answer="2006")
 
     def batch_generate(self, prompts, schemas):
-        return [self.generate(prompt, schema) for prompt, schema in zip(prompts, schemas)]
+        return [
+            self.generate(prompt, schema)
+            for prompt, schema in zip(prompts, schemas)
+        ]
 
 
 class Judge:
@@ -40,7 +43,9 @@ def test_squad_uses_only_binary_judge_scores(batch, transport, answer):
     benchmark.scorer = Scorer()
     benchmark.evaluation_model = Judge(answer, transport)
     benchmark.using_native_evaluation_model = transport == "native"
-    golden = Golden(input="When did the event take place?", expected_output="2006")
+    golden = Golden(
+        input="When did the event take place?", expected_output="2006"
+    )
     model = PredictionModel()
 
     def predict():
