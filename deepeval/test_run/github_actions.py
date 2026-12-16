@@ -56,13 +56,16 @@ def get_github_actions_git_context(
     )
 
     pr_number: Optional[int] = None
+    head_branch: Optional[str] = None
     if event_name in PULL_REQUEST_EVENTS:
         pull_request = payload.get("pull_request") or {}
         ref_type = "PULL_REQUEST"
         pr_number = _as_positive_int(pull_request.get("number"))
         # GITHUB_SHA is GitHub's temporary merge commit on pull request
         # events; the pull request's own head commit is in the payload.
-        head_sha = (pull_request.get("head") or {}).get("sha")
+        head = pull_request.get("head") or {}
+        head_sha = head.get("sha")
+        head_branch = head.get("ref") or env.get("GITHUB_HEAD_REF")
         base_branch = (pull_request.get("base") or {}).get("ref") or env.get(
             "GITHUB_BASE_REF"
         )
@@ -97,6 +100,8 @@ def get_github_actions_git_context(
     }
     if pr_number is not None:
         context["prNumber"] = pr_number
+    if head_branch:
+        context["headBranch"] = head_branch
     workflow_run_id = _as_positive_int(env.get("GITHUB_RUN_ID"))
     workflow_run_attempt = _as_positive_int(env.get("GITHUB_RUN_ATTEMPT"))
     if workflow_run_id is not None:

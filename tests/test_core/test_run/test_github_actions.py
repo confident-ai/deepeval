@@ -34,7 +34,7 @@ def _env(tmp_path: Path, event_name: str, payload: Dict[str, Any], **extra):
 PULL_REQUEST_PAYLOAD = {
     "pull_request": {
         "number": 17,
-        "head": {"sha": HEAD_SHA},
+        "head": {"sha": HEAD_SHA, "ref": "feature/refunds"},
         "base": {"ref": "main"},
     },
     "repository": {"id": 4242, "default_branch": "main"},
@@ -51,6 +51,7 @@ def test_pull_request_uses_the_head_commit_not_the_merge_commit(tmp_path):
         "refType": "PULL_REQUEST",
         "prNumber": 17,
         "headSha": HEAD_SHA,
+        "headBranch": "feature/refunds",
         "baseBranch": "main",
         "defaultBranch": "main",
         "workflowRunId": 9001,
@@ -74,6 +75,27 @@ def test_push_to_a_branch_reports_the_branch_and_its_commit(tmp_path):
     assert context["headSha"] == MERGE_SHA
     assert context["defaultBranch"] == "main"
     assert "prNumber" not in context
+    assert "headBranch" not in context
+
+
+def test_pull_request_falls_back_to_the_head_ref_variable_for_its_branch(
+    tmp_path,
+):
+    payload = {
+        **PULL_REQUEST_PAYLOAD,
+        "pull_request": {
+            "number": 17,
+            "head": {"sha": HEAD_SHA},
+            "base": {"ref": "main"},
+        },
+    }
+    env = _env(
+        tmp_path, "pull_request", payload, GITHUB_HEAD_REF="feature/refunds"
+    )
+
+    assert get_github_actions_git_context(env)["headBranch"] == (
+        "feature/refunds"
+    )
 
 
 def test_schedule_without_a_repository_payload_runs_on_the_default_branch(
