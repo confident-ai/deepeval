@@ -1,17 +1,19 @@
 import logging
 import math
-from typing import Optional, Any, NamedTuple, Union, Tuple
+from typing import Dict, Optional, Any, NamedTuple, Union, Tuple
 import aiohttp
 import requests
 from enum import Enum
 import os
+from datetime import datetime
 from tenacity import (
     retry,
     wait_exponential_jitter,
     retry_if_exception_type,
     RetryCallState,
 )
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
+from pydantic.alias_generators import to_camel
 
 import deepeval
 from deepeval.key_handler import KEY_FILE_HANDLER, KeyValues
@@ -178,10 +180,8 @@ class Endpoints(Enum):
     TEST_RUN_STREAM_FAIL_ENDPOINT = "/v1/test-run/stream/:testRunId/fail"
     EXPERIMENT_ENDPOINT = "/v1/experiment"
     TRACES_ENDPOINT = "/v1/traces"
-    ANNOTATIONS_ENDPOINT = "/v1/annotations"
     PROMPTS_VERSION_ID_ENDPOINT = "/v1/prompts/:alias/versions/:version"
     PROMPTS_LABEL_ENDPOINT = "/v1/prompts/:alias/labels/:label"
-    PROMPTS_ENDPOINT = "/v1/prompts"
     PROMPTS_VERSIONS_ENDPOINT = "/v1/prompts/:alias/versions"
     PROMPTS_COMMITS_ENDPOINT = "/v1/prompts/:alias/commits"
     PROMPTS_COMMIT_HASH_ENDPOINT = "/v1/prompts/:alias/commits/:hash"
@@ -213,6 +213,32 @@ class Endpoints(Enum):
     V2_DATASET_RUN_ENDPOINT = "/v2/datasets/:datasetId/run"
 
     V2_PROMPTS_ENDPOINT = "/v2/prompts"
+    V2_PROMPT_ENDPOINT = "/v2/prompts/:promptId"
+    V2_PROMPT_LABELS_ENDPOINT = "/v2/prompts/:promptId/labels"
+    V2_PROMPT_LABEL_ENDPOINT = "/v2/prompts/:promptId/labels/:label"
+    V2_PROMPT_BRANCHES_ENDPOINT = "/v2/prompts/:promptId/branches"
+    V2_PROMPT_BRANCH_MERGE_ENDPOINT = (
+        "/v2/prompts/:promptId/branches/:branchId/merge"
+    )
+    V2_PROMPT_COMMIT_TEST_RUNS_ENDPOINT = (
+        "/v2/prompts/:promptId/commits/:hash/test-runs"
+    )
+    V2_PROMPT_PULL_REQUESTS_ENDPOINT = "/v2/prompts/:promptId/pull-requests"
+    V2_PROMPT_PULL_REQUEST_ENDPOINT = (
+        "/v2/prompts/:promptId/pull-requests/:pullRequestId"
+    )
+    V2_PROMPT_PULL_REQUEST_CLOSE_ENDPOINT = (
+        "/v2/prompts/:promptId/pull-requests/:pullRequestId/close"
+    )
+    V2_PROMPT_PULL_REQUEST_MERGE_ENDPOINT = (
+        "/v2/prompts/:promptId/pull-requests/:pullRequestId/merge"
+    )
+    V2_PROMPT_ACTIONS_ENDPOINT = "/v2/prompts/:promptId/prompt-actions"
+    V2_PROMPT_ACTION_ENDPOINT = (
+        "/v2/prompts/:promptId/prompt-actions/:promptActionId"
+    )
+
+    V2_EVALUATOR_COLLECTIONS_ENDPOINT = "/v2/evaluator-collections"
 
     V2_ANNOTATIONS_ENDPOINT = "/v2/annotations"
     V2_ANNOTATION_ENDPOINT = "/v2/annotations/:annotationId"
@@ -426,6 +452,27 @@ class Api:
                         raise Exception(error_message)
 
 
+def query_params(**params: Any) -> Optional[Dict[str, str]]:
+    """Encode query params as the strings the API expects, dropping unset ones.
+
+    aiohttp rejects None and non-string values, so every value is encoded here
+    rather than left to the HTTP client.
+    """
+    encoded = {}
+    for name, value in params.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            encoded[name] = "true" if value else "false"
+        elif isinstance(value, datetime):
+            encoded[name] = value.isoformat()
+        elif isinstance(value, Enum):
+            encoded[name] = str(value.value)
+        else:
+            encoded[name] = str(value)
+    return encoded or None
+
+
 def resolve_id_by_alias(
     api: Api,
     endpoint: Endpoints,
@@ -444,9 +491,56 @@ def resolve_id_by_alias(
         endpoint=endpoint,
         params={"alias": alias},
     )
-    for resource in data.get(collection_key) or []:
-        if resource.get("alias") == alias:
+    return _find_id(data.get(collection_key), "alias", alias, resource_name)
+
+
+def resolve_id_by_name(
+    api: Api,
+    endpoint: Endpoints,
+    collection_key: str,
+    name: str,
+    resource_name: str,
+) -> str:
+    """Look up the id of the resource whose name is exactly `name`."""
+    data, _ = api.send_request(method=HttpMethods.GET, endpoint=endpoint)
+    return _find_id(data.get(collection_key), "name", name, resource_name)
+
+
+def _find_id(
+    resources: Optional[list], field: str, value: str, resource_name: str
+) -> str:
+    for resource in resources or []:
+        if resource.get(field) == value:
             return resource["id"]
     raise ConfidentApiError(
-        f"No {resource_name} with alias '{alias}' exists in your project."
+        f"No {resource_name} with {field} '{value}' exists in your project."
     )
+
+
+def request_body(**fields: Any) -> Dict[str, Any]:
+    """A request body from keyword arguments, for methods that take each field
+    as its own argument: arguments left as None are not sent, and names are
+    sent in camelCase."""
+    return {
+        to_camel(name): _to_json(value)
+        for name, value in fields.items()
+        if value is not None
+    }
+
+
+def config_fields(config: Optional[Any]) -> Dict[str, Any]:
+    """The request fields a settings object such as `AssignmentConfig` stands
+    for, ready to spread into `request_body`; nothing when it isn't given."""
+    return {} if config is None else config.to_api_fields()
+
+
+def _to_json(value: Any) -> Any:
+    if isinstance(value, BaseModel):
+        return value.model_dump(by_alias=True, exclude_none=True, mode="json")
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, (list, tuple)):
+        return [_to_json(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _to_json(item) for key, item in value.items()}
+    return value

@@ -3,12 +3,11 @@ import json
 import os
 from deepeval.confident.api import ConfidentApiError
 from deepeval.dataset import (
-    DatasetIngestionTaskInput,
     EvaluationDataset,
     Golden,
     ConversationalGolden,
+    GoldenField,
     IngestionDataModel,
-    list_datasets,
 )
 from deepeval.test_case import ToolCall
 from collections import Counter
@@ -213,8 +212,8 @@ class TestDatasetV2Methods:
         dataset.push(alias=self.ALIAS)
         return dataset
 
-    def test_list_datasets_includes_the_pushed_dataset(self, dataset):
-        assert any(d.alias == self.ALIAS for d in list_datasets())
+    def test_list_includes_the_pushed_dataset(self, dataset):
+        assert any(d.alias == self.ALIAS for d in EvaluationDataset.list())
 
     def test_push_and_get_golden_round_trips_tags_and_source_files(
         self, dataset
@@ -242,11 +241,10 @@ class TestDatasetV2Methods:
 
     def test_ingestion_task_lifecycle(self, dataset):
         task_id = dataset.create_ingestion_task(
-            DatasetIngestionTaskInput(
-                name="Disabled test task",
-                data_model=IngestionDataModel.TRACE,
-                enabled=False,
-            ),
+            "Disabled test task",
+            IngestionDataModel.TRACE,
+            enabled=False,
+            include=[GoldenField.INPUT, GoldenField.ACTUAL_OUTPUT],
             alias=self.ALIAS,
         )
         listed = dataset.list_ingestion_tasks(alias=self.ALIAS)
@@ -254,11 +252,12 @@ class TestDatasetV2Methods:
 
         updated = dataset.update_ingestion_task(
             task_id,
-            DatasetIngestionTaskInput(name="Renamed test task"),
+            name="Renamed test task",
             alias=self.ALIAS,
         )
         assert updated.name == "Renamed test task"
         assert updated.enabled is False
+        assert updated.include == [GoldenField.INPUT, GoldenField.ACTUAL_OUTPUT]
         assert (
             dataset.get_ingestion_task(task_id, alias=self.ALIAS).name
             == "Renamed test task"

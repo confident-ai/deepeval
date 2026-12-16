@@ -1,6 +1,7 @@
-from .prompt import Prompt, list_prompts
+from .prompt import Prompt
 from .api import (
     PromptMessage,
+    PromptToolCall,
     ModelSettings,
     ModelProvider,
     Verbosity,
@@ -10,12 +11,24 @@ from .api import (
     PromptSummary,
     PromptType,
     Tool,
+    PromptCommit,
+    PromptDetail,
+    PromptLabel,
+    PromptCommitTestRun,
+    PromptCommitTestRunList,
+    PromptTestRunSource,
+    PromptPullRequest,
+    PromptPullRequestList,
+    PromptPullRequestSummary,
+    PullRequestStatus,
+    PromptAction,
+    PromptActionTrigger,
 )
 
 __all__ = [
     "Prompt",
-    "list_prompts",
     "PromptMessage",
+    "PromptToolCall",
     "ModelSettings",
     "ModelProvider",
     "Verbosity",
@@ -25,4 +38,16 @@ __all__ = [
     "PromptSummary",
     "PromptType",
     "Tool",
+    "PromptCommit",
+    "PromptDetail",
+    "PromptLabel",
+    "PromptCommitTestRun",
+    "PromptCommitTestRunList",
+    "PromptTestRunSource",
+    "PromptPullRequest",
+    "PromptPullRequestList",
+    "PromptPullRequestSummary",
+    "PullRequestStatus",
+    "PromptAction",
+    "PromptActionTrigger",
 ]

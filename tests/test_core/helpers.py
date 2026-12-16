@@ -96,6 +96,7 @@ class FakeApiServer:
     def __init__(self):
         self.routes = {}
         self.calls = []
+        self.api_keys = []
 
     def route(self, method, path, data, link=None):
         self.routes[(method, path)] = (data, link)
@@ -107,6 +108,7 @@ class FakeApiServer:
         self.calls.append(
             {"method": method, "path": path, "json": json, "params": params}
         )
+        self.api_keys.append((headers or {}).get("CONFIDENT-API-KEY"))
         data, link = self.routes[(method, path)]
         return _FakeApiResponse({"success": True, "data": data, "link": link})
 

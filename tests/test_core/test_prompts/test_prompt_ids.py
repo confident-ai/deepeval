@@ -37,14 +37,9 @@ def test_push_records_the_prompt_id(monkeypatch):
     server = install_fake_api(monkeypatch)
     server.route(
         "POST",
-        "/v1/prompts",
+        "/v2/prompts",
         {"promptId": "prompt-id", "hash": "bab04ce"},
         link="https://app.test/prompts/prompt-id",
-    )
-    server.route(
-        "GET",
-        "/v1/prompts/greeting/commits",
-        {"commits": [{"id": "c1", "hash": "bab04ce", "message": "First"}]},
     )
     prompt = Prompt(alias="greeting")
 

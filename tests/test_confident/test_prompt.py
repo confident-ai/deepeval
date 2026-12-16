@@ -4,7 +4,13 @@ import time
 from typing import List
 from pydantic import BaseModel
 from unittest.mock import patch
-from deepeval.prompt import Prompt, Tool, list_prompts
+from deepeval.prompt import (
+    Prompt,
+    PromptActionTrigger,
+    PromptToolCall,
+    PullRequestStatus,
+    Tool,
+)
 from deepeval.prompt.api import (
     PromptType,
     PromptInterpolationType,
@@ -144,11 +150,11 @@ class TestPromptText:
         assert prompt.type == PromptType.TEXT
         assert prompt.interpolation_type == PromptInterpolationType.FSTRING
 
-    def test_list_prompts_includes_a_pushed_prompt(self):
+    def test_list_includes_a_pushed_prompt(self):
         prompt = Prompt(alias=self.ALIAS)
         prompt.push(text=f"Hello, world! {uuid.uuid4()}")
 
-        summaries = list_prompts()
+        summaries = Prompt.list()
 
         assert any(
             summary.alias == self.ALIAS and summary.type == PromptType.TEXT
@@ -1494,3 +1500,130 @@ class TestPromptList:
 
         assert new_branch_name in old_branch_names
         assert new_branch_name not in new_branch_names
+
+
+class SearchArgs(BaseModel):
+    query: str
+    limit: int
+
+
+class TestPromptV2Management:
+    def temporary_prompt(self, **push_kwargs) -> Prompt:
+        prompt = Prompt(alias=f"sdk-test-{uuid.uuid4()}")
+        prompt.push(_verbose=False, **push_kwargs)
+        return prompt
+
+    def test_labels_commits_actions_and_rename(self):
+        prompt = self.temporary_prompt(
+            text="Hello, {name}!", commit_message="First commit"
+        )
+        try:
+            version = prompt.create_version(_verbose=False)
+            prompt.set_label("sdk-test", version, _verbose=False)
+            assert any(
+                label.label == "sdk-test" and label.version == version
+                for label in prompt.list_labels()
+            )
+            prompt.delete_label("sdk-test", _verbose=False)
+            assert all(
+                label.label != "sdk-test" for label in prompt.list_labels()
+            )
+
+            assert (
+                prompt.list_commit_test_runs(prompt.hash).total_test_runs == 0
+            )
+
+            action_id = prompt.create_action(
+                f"{prompt.alias}-eval",
+                [PromptActionTrigger.COMMIT],
+                enabled=False,
+                _verbose=False,
+            )
+            assert any(a.id == action_id for a in prompt.list_actions())
+            prompt.delete_action(action_id, _verbose=False)
+
+            renamed_alias = f"{prompt.alias}-renamed"
+            assert prompt.rename(renamed_alias, _verbose=False).alias == (
+                renamed_alias
+            )
+            assert any(p.alias == renamed_alias for p in Prompt.list())
+        finally:
+            prompt.delete(_verbose=False)
+
+    def test_pull_request_and_branch_merge(self):
+        prompt = self.temporary_prompt(text="Hello!")
+        try:
+            prompt.create_branch("feature", _verbose=False)
+            prompt.push(text="Hi!", branch="feature", _verbose=False)
+
+            pull_request_id = prompt.create_pull_request(
+                "Shorter greeting", source_branch="feature", _verbose=False
+            )
+            prompt.update_pull_request(
+                pull_request_id, "Shorter greeting, take two", _verbose=False
+            )
+            assert any(
+                pr.id == pull_request_id
+                for pr in prompt.list_pull_requests(
+                    status=PullRequestStatus.OPEN
+                ).pull_requests
+            )
+            prompt.merge_pull_request(pull_request_id, _verbose=False)
+            assert (
+                prompt.get_pull_request(pull_request_id).status
+                == PullRequestStatus.MERGED
+            )
+
+            prompt.push(text="Hey!", branch="feature", _verbose=False)
+            merge_commit = prompt.merge_branch(
+                "feature", message="Merge the shortest greeting", _verbose=False
+            )
+            assert merge_commit.message == "Merge the shortest greeting"
+        finally:
+            prompt.delete(_verbose=False)
+
+    def test_tool_calls_output_schema_and_tools_survive_a_pull(self):
+        prompt = self.temporary_prompt(
+            messages=[
+                PromptMessage(role="user", content="Who is {name}?"),
+                PromptMessage(
+                    role="assistant",
+                    content="",
+                    tool_calls=[
+                        PromptToolCall(
+                            id="call_1",
+                            name="search",
+                            arguments={"query": "name"},
+                        )
+                    ],
+                ),
+                PromptMessage(
+                    role="tool", content="Ana", tool_call_id="call_1"
+                ),
+            ],
+            output_schema=SearchArgs,
+            tools=[
+                Tool(
+                    name=f"search-{uuid.uuid4()}",
+                    description="Searches the docs",
+                    mode=ToolMode.STRICT,
+                    structured_schema=SearchArgs,
+                )
+            ],
+            commit_message="With tool calls",
+        )
+        try:
+            pulled = Prompt(alias=prompt.alias)
+            pulled.pull(refresh=0, default_to_cache=False)
+
+            assert pulled.messages_template[1].tool_calls[0].id == "call_1"
+            assert pulled.messages_template[2].tool_call_id == "call_1"
+            assert (
+                pulled.output_schema.model_json_schema()["properties"].keys()
+                == SearchArgs.model_json_schema()["properties"].keys()
+            )
+            assert [tool.name for tool in pulled.tools] == [
+                tool.name for tool in prompt.tools
+            ]
+        finally:
+            prompt.delete(_verbose=False)

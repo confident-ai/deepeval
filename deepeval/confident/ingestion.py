@@ -1,7 +1,10 @@
+from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
-from deepeval.confident.types import ApiModel
+from pydantic import Field, model_validator
+
+from deepeval.confident.types import ApiConfig, ApiModel, UserReference
 
 
 class IngestionDataModel(str, Enum):
@@ -14,6 +17,29 @@ class AssignmentStrategy(str, Enum):
     SINGLE_USER = "SINGLE_USER"
     ROUND_ROBIN = "ROUND_ROBIN"
     RANDOM = "RANDOM"
+
+
+@dataclass
+class AssignmentConfig(ApiConfig):
+    """Who reviews what an ingestion task collects, and how it's shared out."""
+
+    _api_names = {
+        "strategy": "assignment_strategy",
+        "reviewer_emails": "reviewer_emails",
+    }
+
+    strategy: Optional[AssignmentStrategy] = None
+    reviewer_emails: Optional[List[str]] = None
+
+    @classmethod
+    def from_api_fields(cls, data: Dict[str, Any]) -> "AssignmentConfig":
+        strategy = data.get("assignmentStrategy")
+        return cls(
+            strategy=AssignmentStrategy(strategy) if strategy else None,
+            reviewer_emails=[
+                reviewer["email"] for reviewer in data.get("reviewers") or []
+            ],
+        )
 
 
 class FilterOperator(str, Enum):
@@ -38,13 +64,6 @@ class FilterSet(ApiModel):
     groups: List[FilterGroup]
 
 
-class UserReference(ApiModel):
-    id: str
-    email: str
-    name: Optional[str] = None
-    image: Optional[str] = None
-
-
 class IngestionTaskSummary(ApiModel):
     id: str
     name: str
@@ -52,26 +71,37 @@ class IngestionTaskSummary(ApiModel):
     data_model: IngestionDataModel
 
 
-class IngestionTaskFields(ApiModel):
-    name: Optional[str] = None
+class IngestionTask(ApiModel):
+    id: str
+    name: str
     description: Optional[str] = None
-    enabled: Optional[bool] = None
+    enabled: bool
     sample_rate: Optional[float] = None
-    data_model: Optional[IngestionDataModel] = None
+    data_model: IngestionDataModel
     filters: Optional[FilterSet] = None
     span_type: Optional[str] = None
-    assignment_strategy: Optional[AssignmentStrategy] = None
-
-
-class IngestionTaskInput(IngestionTaskFields):
-    reviewer_emails: Optional[List[str]] = None
-
-    def to_api_body(self) -> dict:
-        return self.model_dump(by_alias=True, exclude_unset=True, mode="json")
-
-
-class IngestionTask(IngestionTaskFields):
-    id: str
+    assignment_config: AssignmentConfig = Field(
+        default_factory=AssignmentConfig
+    )
     reviewers: List[UserReference] = []
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def collect_assignment_config(cls, data: Any) -> Any:
+        return with_configs(data, assignment_config=AssignmentConfig)
+
+
+def with_configs(data: Any, **configs: type) -> Any:
+    """A response with each named config rebuilt from its flat fields, unless
+    the caller passed the config itself."""
+    if not isinstance(data, dict):
+        return data
+    return {
+        **{
+            name: config.from_api_fields(data)
+            for name, config in configs.items()
+        },
+        **data,
+    }

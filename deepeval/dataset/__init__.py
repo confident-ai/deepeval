@@ -5,7 +5,7 @@ from deepeval.contextvars import get_current_golden
 from .expectations import Expectations
 
 if TYPE_CHECKING:
-    from .dataset import EvaluationDataset, list_datasets
+    from .dataset import EvaluationDataset
     from .golden import (
         Golden,
         ConversationalGolden,
@@ -16,11 +16,14 @@ if TYPE_CHECKING:
     from .api import (
         DatasetEvaluationRun,
         DatasetIngestionTask,
-        DatasetIngestionTaskInput,
         DatasetSummary,
-        GenerationMode,
+        GenerationConfig,
+        GoldenConfig,
+        GoldenField,
+        TransformerConfig,
     )
     from deepeval.confident.ingestion import (
+        AssignmentConfig,
         AssignmentStrategy,
         Filter,
         FilterGroup,
@@ -33,7 +36,6 @@ if TYPE_CHECKING:
 __all__ = [
     "Expectations",
     "EvaluationDataset",
-    "list_datasets",
     "Golden",
     "ConversationalGolden",
     "Persona",
@@ -41,9 +43,12 @@ __all__ = [
     "InterruptionBehavior",
     "DatasetEvaluationRun",
     "DatasetIngestionTask",
-    "DatasetIngestionTaskInput",
     "DatasetSummary",
-    "GenerationMode",
+    "GenerationConfig",
+    "GoldenConfig",
+    "GoldenField",
+    "TransformerConfig",
+    "AssignmentConfig",
     "AssignmentStrategy",
     "Filter",
     "FilterGroup",
@@ -59,7 +64,7 @@ def __getattr__(name: str):
     # Test cases import dataset.expectations while they are initializing.
     # Loading goldens or EvaluationDataset here eagerly would import those
     # partially initialized test cases again.
-    if name in {"EvaluationDataset", "list_datasets"}:
+    if name == "EvaluationDataset":
         module = import_module(".dataset", __name__)
     elif name in {
         "Golden",
@@ -72,12 +77,15 @@ def __getattr__(name: str):
     elif name in {
         "DatasetEvaluationRun",
         "DatasetIngestionTask",
-        "DatasetIngestionTaskInput",
         "DatasetSummary",
-        "GenerationMode",
+        "GenerationConfig",
+        "GoldenConfig",
+        "GoldenField",
+        "TransformerConfig",
     }:
         module = import_module(".api", __name__)
     elif name in {
+        "AssignmentConfig",
         "AssignmentStrategy",
         "Filter",
         "FilterGroup",

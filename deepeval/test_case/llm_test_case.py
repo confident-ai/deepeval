@@ -7,6 +7,7 @@ from pydantic import (
     AliasChoices,
     model_serializer,
     field_serializer,
+    TypeAdapter,
 )
 from typing import Iterable, List, Optional, Dict, Any, Union
 from enum import Enum
@@ -52,6 +53,17 @@ def collect_images_mapping(
         if image_id in _MLLM_IMAGE_REGISTRY
     }
     return images_mapping if images_mapping else None
+
+
+def serialize_images_mapping(texts: Iterable[Any]) -> Optional[Dict[str, Any]]:
+    """`collect_images_mapping`, dumped the way a model's `imagesMapping`
+    field is, for request bodies built outside a model."""
+    images_mapping = collect_images_mapping(texts)
+    if images_mapping is None:
+        return None
+    return TypeAdapter(Dict[str, MLLMImage]).dump_python(
+        images_mapping, exclude_none=True
+    )
 
 
 class ToolCallType(Enum):

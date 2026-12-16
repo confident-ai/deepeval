@@ -1,13 +1,16 @@
+from dataclasses import dataclass
 from enum import Enum
 from pydantic import BaseModel, Field, model_validator
+from pydantic.alias_generators import to_camel
 from typing import Any, Dict, Optional, List
 
-from deepeval.confident.ingestion import (
-    IngestionTask,
-    IngestionTaskInput,
+from deepeval.confident.ingestion import IngestionTask, with_configs
+from deepeval.confident.types import ApiConfig, ApiModel
+from deepeval.dataset.golden import (
+    ConversationalGolden,
+    Golden,
+    InterruptionBehavior,
 )
-from deepeval.confident.types import ApiModel
-from deepeval.dataset.golden import Golden, ConversationalGolden
 
 
 class APIDataset(BaseModel):
@@ -73,60 +76,132 @@ class DatasetSummary(ApiModel):
     multi_turn: bool
 
 
-class DatasetIngestionFields(ApiModel):
-    max_goldens: Optional[int] = None
-    input_transformer_id: Optional[str] = None
-    output_transformer_id: Optional[str] = None
-    turns_transformer_id: Optional[str] = None
-    include_input: Optional[bool] = None
-    include_actual_output: Optional[bool] = None
-    include_expected_output: Optional[bool] = None
-    include_retrieval_context: Optional[bool] = None
-    include_context: Optional[bool] = None
-    include_tools_called: Optional[bool] = None
-    include_expected_tools: Optional[bool] = None
-    include_turns: Optional[bool] = None
-    include_user_description: Optional[bool] = None
+class GoldenField(str, Enum):
+    INPUT = "input"
+    ACTUAL_OUTPUT = "actual_output"
+    EXPECTED_OUTPUT = "expected_output"
+    RETRIEVAL_CONTEXT = "retrieval_context"
+    CONTEXT = "context"
+    TOOLS_CALLED = "tools_called"
+    EXPECTED_TOOLS = "expected_tools"
+    TURNS = "turns"
+    USER_DESCRIPTION = "user_description"
+
+
+def _include_flag(field: GoldenField) -> str:
+    return f"include_{field.value}"
+
+
+def golden_field_flags(
+    include: Optional[List[GoldenField]],
+) -> Dict[str, bool]:
+    """The API's per-field include flags for an `include` list: every listed
+    field on and every other field off, so the list is exactly what's kept.
+    No list sends no flags, leaving the server's defaults or current values."""
+    if include is None:
+        return {}
+    included = {GoldenField(field) for field in include}
+    return {_include_flag(field): field in included for field in GoldenField}
+
+
+@dataclass
+class GoldenConfig(ApiConfig):
+    """What every golden an ingestion task creates starts with."""
+
+    _api_names = {
+        "tags": "tags",
+        "metadata": "metadata",
+        "user_description": "user_description",
+        "persona_id": "persona_id",
+        "journey_id": "journey_id",
+    }
+
+    tags: Optional[List[str]] = None
+    metadata: Optional[Dict[str, Any]] = None
     user_description: Optional[str] = None
     persona_id: Optional[str] = None
     journey_id: Optional[str] = None
-    interruption_min_turns: Optional[int] = None
-    interruption_max_turns: Optional[int] = None
-    interruption_overlap: Optional[str] = None
-    tags: Optional[List[str]] = None
-    metadata: Optional[Dict[str, Any]] = None
+    interruption: Optional[InterruptionBehavior] = None
+
+    def to_api_fields(self) -> Dict[str, Any]:
+        fields = super().to_api_fields()
+        if self.interruption is not None:
+            fewest, most = self.interruption.every
+            fields["interruption_min_turns"] = fewest
+            fields["interruption_max_turns"] = most
+            fields["interruption_overlap"] = self.interruption.overlap.upper()
+        return fields
+
+    @classmethod
+    def from_api_fields(cls, data: Dict[str, Any]) -> "GoldenConfig":
+        config = super().from_api_fields(data)
+        fewest = data.get("interruptionMinTurns")
+        most = data.get("interruptionMaxTurns")
+        if fewest is not None or most is not None:
+            overlap = data.get("interruptionOverlap") or "ADAPTIVE"
+            config.interruption = InterruptionBehavior(
+                every=(fewest or most, most or fewest),
+                overlap=overlap.lower(),
+            )
+        return config
 
 
-class DatasetIngestionTaskInput(DatasetIngestionFields, IngestionTaskInput):
-    pass
+@dataclass
+class TransformerConfig(ApiConfig):
+    """Transformers that reshape traced data before it becomes a golden."""
+
+    _api_names = {
+        "input_id": "input_transformer_id",
+        "output_id": "output_transformer_id",
+        "turns_id": "turns_transformer_id",
+    }
+
+    input_id: Optional[str] = None
+    output_id: Optional[str] = None
+    turns_id: Optional[str] = None
 
 
-class DatasetIngestionTask(DatasetIngestionFields, IngestionTask):
-    pass
+@dataclass
+class GenerationConfig(ApiConfig):
+    """How a dataset run generates outputs before evaluating them."""
 
+    _api_names = {
+        "max_concurrent": "max_concurrent_generation",
+        "timeout": "generation_timeout",
+        "num_generations": "num_generations",
+    }
 
-class GenerationMode(str, Enum):
-    AI_CONNECTION = "AI_CONNECTION"
-    PROMPT = "PROMPT"
-    VOICE_CONNECTION = "VOICE_CONNECTION"
-
-
-class RunDatasetEvaluationInput(ApiModel):
-    evaluator_collection: Optional[str] = None
-    trace_evaluator_collection: Optional[str] = None
-    identifier: Optional[str] = None
-    version: Optional[str] = None
-    ai_connection_id: Optional[str] = None
-    voice_connection_id: Optional[str] = None
-    prompt_alias: Optional[str] = None
-    prompt_commit: Optional[str] = None
-    generation_mode: Optional[GenerationMode] = None
-    variables_mapping: Optional[Dict[str, str]] = None
-    include_simulation: Optional[bool] = None
-    max_concurrent_generation: Optional[int] = None
-    generation_timeout: Optional[int] = None
+    max_concurrent: Optional[int] = None
+    timeout: Optional[int] = None
     num_generations: Optional[int] = None
-    mcp_server_ids: Optional[List[str]] = None
+
+
+class DatasetIngestionTask(IngestionTask):
+    max_goldens: Optional[int] = None
+    include: List[GoldenField] = []
+    golden_config: GoldenConfig = Field(default_factory=GoldenConfig)
+    transformer_config: TransformerConfig = Field(
+        default_factory=TransformerConfig
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def collect_settings(cls, data: Any) -> Any:
+        data = with_configs(
+            data,
+            golden_config=GoldenConfig,
+            transformer_config=TransformerConfig,
+        )
+        if not isinstance(data, dict) or "include" in data:
+            return data
+        return {
+            **data,
+            "include": [
+                field
+                for field in GoldenField
+                if data.get(to_camel(_include_flag(field)))
+            ],
+        }
 
 
 class DatasetEvaluationRun(ApiModel):

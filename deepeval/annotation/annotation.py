@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Literal, Optional, Union
 
-from deepeval.confident.api import Endpoints, HttpMethods
+from pydantic.alias_generators import to_camel
+
+from deepeval.confident.api import Endpoints, HttpMethods, query_params
 from deepeval.annotation.api import (
     APIAnnotation,
     Annotation,
@@ -10,14 +12,9 @@ from deepeval.annotation.api import (
     AnnotationType,
     AnnotationValue,
 )
-from deepeval.annotation.utils import (
-    ApiRequest,
-    a_send,
-    query_params,
-    send,
-    serialize_images_mapping,
-)
+from deepeval.annotation.utils import ApiRequest, a_send, send
 from deepeval.confident.types import ApiModel
+from deepeval.test_case.llm_test_case import serialize_images_mapping
 
 
 class _AnnotationUpdate(ApiModel):
@@ -30,7 +27,7 @@ class _AnnotationUpdate(ApiModel):
 
 
 def _send_annotation_request(
-    rating: int,
+    rating: Optional[int],
     trace_uuid: Optional[str],
     span_uuid: Optional[str],
     thread_id: Optional[str],
@@ -40,31 +37,42 @@ def _send_annotation_request(
     user_id: Optional[str],
     type: Optional[AnnotationType],
     name: Optional[str],
+    field_type: Optional[AnnotationFieldType],
+    value: Optional[AnnotationValue],
 ) -> ApiRequest:
     api_annotation = APIAnnotation(
         rating=rating,
+        type=type,
+        fieldType=field_type,
+        value=value,
         traceUuid=trace_uuid,
         spanUuid=span_uuid,
         threadId=thread_id,
         expectedOutput=expected_output,
         expectedOutcome=expected_outcome,
         explanation=explanation,
-        type=type,
         userId=user_id,
         name=name,
         imagesMapping=serialize_images_mapping(
-            [expected_output, expected_outcome, explanation]
+            [
+                expected_output,
+                expected_outcome,
+                explanation,
+                value if isinstance(value, str) else None,
+            ]
         ),
     )
     return ApiRequest(
         method=HttpMethods.POST,
-        endpoint=Endpoints.ANNOTATIONS_ENDPOINT,
-        body=api_annotation.model_dump(by_alias=True, exclude_none=True),
+        endpoint=Endpoints.V2_ANNOTATIONS_ENDPOINT,
+        body=api_annotation.model_dump(
+            by_alias=True, exclude_none=True, mode="json"
+        ),
     )
 
 
 def send_annotation(
-    rating: int,
+    rating: Optional[int] = None,
     trace_uuid: Optional[str] = None,
     span_uuid: Optional[str] = None,
     thread_id: Optional[str] = None,
@@ -74,8 +82,10 @@ def send_annotation(
     user_id: Optional[str] = None,
     type: Optional[AnnotationType] = AnnotationType.THUMBS_RATING,
     name: Optional[str] = None,
-) -> None:
-    send(
+    field_type: Optional[AnnotationFieldType] = None,
+    value: Optional[AnnotationValue] = None,
+) -> str:
+    data, _ = send(
         _send_annotation_request(
             rating,
             trace_uuid,
@@ -87,12 +97,15 @@ def send_annotation(
             user_id,
             type,
             name,
+            field_type,
+            value,
         )
     )
+    return data["id"]
 
 
 async def a_send_annotation(
-    rating: int,
+    rating: Optional[int] = None,
     trace_uuid: Optional[str] = None,
     span_uuid: Optional[str] = None,
     thread_id: Optional[str] = None,
@@ -102,8 +115,10 @@ async def a_send_annotation(
     type: Optional[AnnotationType] = AnnotationType.THUMBS_RATING,
     user_id: Optional[str] = None,
     name: Optional[str] = None,
-) -> None:
-    await a_send(
+    field_type: Optional[AnnotationFieldType] = None,
+    value: Optional[AnnotationValue] = None,
+) -> str:
+    data, _ = await a_send(
         _send_annotation_request(
             rating,
             trace_uuid,
@@ -115,8 +130,11 @@ async def a_send_annotation(
             user_id,
             type,
             name,
+            field_type,
+            value,
         )
     )
+    return data["id"]
 
 
 def _list_annotations_request(
@@ -124,7 +142,7 @@ def _list_annotations_request(
     page_size: Optional[int],
     start: Optional[Union[datetime, str]],
     end: Optional[Union[datetime, str]],
-    sort_by: Optional[Literal["createdAt", "rating"]],
+    sort_by: Optional[Literal["created_at", "rating"]],
     ascending: Optional[bool],
     trace_uuid: Optional[str],
     span_uuid: Optional[str],
@@ -139,7 +157,7 @@ def _list_annotations_request(
             pageSize=page_size,
             start=start,
             end=end,
-            sortBy=sort_by,
+            sortBy=to_camel(sort_by) if sort_by else None,
             ascending=ascending,
             traceUuid=trace_uuid,
             spanUuid=span_uuid,
@@ -154,7 +172,7 @@ def list_annotations(
     page_size: Optional[int] = None,
     start: Optional[Union[datetime, str]] = None,
     end: Optional[Union[datetime, str]] = None,
-    sort_by: Optional[Literal["createdAt", "rating"]] = None,
+    sort_by: Optional[Literal["created_at", "rating"]] = None,
     ascending: Optional[bool] = None,
     trace_uuid: Optional[str] = None,
     span_uuid: Optional[str] = None,
@@ -183,7 +201,7 @@ async def a_list_annotations(
     page_size: Optional[int] = None,
     start: Optional[Union[datetime, str]] = None,
     end: Optional[Union[datetime, str]] = None,
-    sort_by: Optional[Literal["createdAt", "rating"]] = None,
+    sort_by: Optional[Literal["created_at", "rating"]] = None,
     ascending: Optional[bool] = None,
     trace_uuid: Optional[str] = None,
     span_uuid: Optional[str] = None,

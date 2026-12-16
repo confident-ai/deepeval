@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
-from typing import Any, Optional
+from typing import Any, ClassVar, Dict, Optional
 
 from deepeval.utils import make_model_config
 
@@ -9,6 +9,36 @@ class ApiModel(BaseModel):
     """A V2 API payload: snake_case in Python, camelCase on the wire."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class ApiConfig:
+    """A settings dataclass that stands for a group of flat API fields, named
+    in `_api_names` as {config field: API field}, so it can be sent in a
+    request body and rebuilt from a response."""
+
+    _api_names: ClassVar[Dict[str, str]] = {}
+
+    def to_api_fields(self) -> Dict[str, Any]:
+        return {
+            api_name: getattr(self, field)
+            for field, api_name in self._api_names.items()
+        }
+
+    @classmethod
+    def from_api_fields(cls, data: Dict[str, Any]) -> "ApiConfig":
+        return cls(
+            **{
+                field: data.get(to_camel(api_name))
+                for field, api_name in cls._api_names.items()
+            }
+        )
+
+
+class UserReference(ApiModel):
+    id: str
+    email: str
+    name: Optional[str] = None
+    image: Optional[str] = None
 
 
 class ApiResponse(BaseModel):

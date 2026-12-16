@@ -4,14 +4,14 @@ import json
 import os
 
 from enum import Enum
-from typing import Optional, List, Dict, Tuple, Type, Literal
+from typing import Any, Callable, Optional, List, Dict, Tuple, Type, Literal
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 from rich.console import Console
 from pydantic import BaseModel, ValidationError
 import asyncio
 import threading
 
-from deepeval.utils import make_model_config, is_read_only_env
+from deepeval.utils import make_model_config, is_read_only_env, print_success
 
 from deepeval.prompt.api import (
     PromptHttpResponse,
@@ -33,13 +33,34 @@ from deepeval.prompt.api import (
     PromptCreateBranchRequest,
     PromptUpdateBranchRequest,
     PromptSummary,
+    PromptAction,
+    PromptActionTrigger,
+    PromptCommitTestRunList,
+    PromptDetail,
+    PromptLabel,
+    PromptPullRequest,
+    PromptPullRequestList,
+    PromptTestRunSource,
+    PullRequestStatus,
 )
 from deepeval.prompt.utils import (
     interpolate_text,
     construct_base_model,
     construct_output_schema,
+    output_schema_to_push_schema,
+    tool_to_push_input,
 )
-from deepeval.confident.api import Api, Endpoints, HttpMethods
+from deepeval.confident.api import (
+    Api,
+    ConfidentApiError,
+    Endpoints,
+    HttpMethods,
+    query_params,
+    request_body,
+    resolve_id_by_alias,
+    resolve_id_by_name,
+)
+from deepeval.test_case.llm_test_case import serialize_images_mapping
 from deepeval.constants import HIDDEN_DIR
 
 logger = logging.getLogger(__name__)
@@ -133,13 +154,43 @@ class CachedPrompt(BaseModel):
     tools: Optional[List[Tool]] = None
 
 
-def list_prompts() -> List[PromptSummary]:
-    api = Api()
-    data, _ = api.send_request(
-        method=HttpMethods.GET,
-        endpoint=Endpoints.V2_PROMPTS_ENDPOINT,
-    )
-    return [PromptSummary(**prompt) for prompt in data["prompts"]]
+def _update_cache_file(mutate: Callable[[Dict], None]) -> None:
+    try:
+        # Ensure directory exists
+        os.makedirs(HIDDEN_DIR, exist_ok=True)
+        # Use r+ mode if file exists, w mode if it doesn't
+        mode = "r+" if os.path.exists(CACHE_FILE_NAME) else "w"
+
+        with portalocker.Lock(
+            CACHE_FILE_NAME,
+            mode=mode,
+            flags=portalocker.LOCK_EX,
+        ) as f:
+            # Read existing cache data if file exists and has content
+            cache_data = {}
+            if mode == "r+":
+                try:
+                    f.seek(0)
+                    content = f.read()
+                    if content:
+                        cache_data = json.loads(content)
+                except (json.JSONDecodeError, Exception):
+                    cache_data = {}
+
+            mutate(cache_data)
+
+            # Write back to cache file
+            f.seek(0)
+            f.truncate()
+            json.dump(cache_data, f, cls=CustomEncoder)
+            f.flush()
+            os.fsync(f.fileno())
+    except portalocker.exceptions.LockException:
+        # If we can't acquire the lock, silently skip caching
+        pass
+    except Exception:
+        # If any other error occurs during caching, silently skip
+        pass
 
 
 class Prompt:
@@ -295,12 +346,20 @@ class Prompt:
 
             interpolated_messages = []
             for message in messages_template:
-                interpolated_content = interpolate_text(
-                    interpolation_type, message.content, **kwargs
-                )
-                interpolated_messages.append(
-                    {"role": message.role, "content": interpolated_content}
-                )
+                interpolated_message = {
+                    "role": message.role,
+                    "content": interpolate_text(
+                        interpolation_type, message.content, **kwargs
+                    ),
+                }
+                if message.tool_calls:
+                    interpolated_message["tool_calls"] = [
+                        tool_call.model_dump()
+                        for tool_call in message.tool_calls
+                    ]
+                if message.tool_call_id:
+                    interpolated_message["tool_call_id"] = message.tool_call_id
+                interpolated_messages.append(interpolated_message)
             return interpolated_messages
         else:
             raise ValueError(f"Unsupported prompt type: {self.type}")
@@ -418,74 +477,49 @@ class Prompt:
         if portalocker is None or not self.alias:
             return
 
-        try:
-            # Ensure directory exists
-            os.makedirs(HIDDEN_DIR, exist_ok=True)
-            # Use r+ mode if file exists, w mode if it doesn't
-            mode = "r+" if os.path.exists(CACHE_FILE_NAME) else "w"
+        alias = self.alias
 
-            with portalocker.Lock(
-                CACHE_FILE_NAME,
-                mode=mode,
-                flags=portalocker.LOCK_EX,
-            ) as f:
-                # Read existing cache data if file exists and has content
-                cache_data = {}
-                if mode == "r+":
-                    try:
-                        f.seek(0)
-                        content = f.read()
-                        if content:
-                            cache_data = json.loads(content)
-                    except (json.JSONDecodeError, Exception):
-                        cache_data = {}
+        def add_entry(cache_data: Dict) -> None:
+            # Ensure the cache structure is initialized properly
+            if alias not in cache_data:
+                cache_data[alias] = {}
 
-                # Ensure the cache structure is initialized properly
-                if self.alias not in cache_data:
-                    cache_data[self.alias] = {}
+            if cache_key not in cache_data[alias]:
+                cache_data[alias][cache_key] = {}
 
-                if cache_key not in cache_data[self.alias]:
-                    cache_data[self.alias][cache_key] = {}
+            # Cache the prompt
+            cached_entry = {
+                "alias": alias,
+                "hash": hash,
+                "version": version,
+                "label": label,
+                "branch": branch,
+                "template": text_template,
+                "messages_template": messages_template,
+                "prompt_id": prompt_id,
+                "type": type,
+                "interpolation_type": interpolation_type,
+                "model_settings": model_settings,
+                "output_type": output_type,
+                "output_schema": output_schema,
+                "tools": tools,
+            }
 
-                # Cache the prompt
-                cached_entry = {
-                    "alias": self.alias,
-                    "hash": hash,
-                    "version": version,
-                    "label": label,
-                    "branch": branch,
-                    "template": text_template,
-                    "messages_template": messages_template,
-                    "prompt_id": prompt_id,
-                    "type": type,
-                    "interpolation_type": interpolation_type,
-                    "model_settings": model_settings,
-                    "output_type": output_type,
-                    "output_schema": output_schema,
-                    "tools": tools,
-                }
+            if cache_key == HASH_CACHE_KEY:
+                cache_data[alias][cache_key][hash] = cached_entry
+            elif cache_key == VERSION_CACHE_KEY:
+                cache_data[alias][cache_key][version] = cached_entry
+            elif cache_key == BRANCH_CACHE_KEY:
+                cache_data[alias][cache_key][branch] = cached_entry
+            else:
+                cache_data[alias][cache_key][label] = cached_entry
 
-                if cache_key == HASH_CACHE_KEY:
-                    cache_data[self.alias][cache_key][hash] = cached_entry
-                elif cache_key == VERSION_CACHE_KEY:
-                    cache_data[self.alias][cache_key][version] = cached_entry
-                elif cache_key == BRANCH_CACHE_KEY:
-                    cache_data[self.alias][cache_key][branch] = cached_entry
-                else:
-                    cache_data[self.alias][cache_key][label] = cached_entry
+        _update_cache_file(add_entry)
 
-                # Write back to cache file
-                f.seek(0)
-                f.truncate()
-                json.dump(cache_data, f, cls=CustomEncoder)
-                f.flush()
-                os.fsync(f.fileno())
-        except portalocker.exceptions.LockException:
-            # If we can't acquire the lock, silently skip caching
-            pass
-        except Exception:
-            # If any other error occurs during caching, silently skip
-            pass
+    def _remove_from_cache(self, alias: str) -> None:
+        if portalocker is None or not os.path.exists(CACHE_FILE_NAME):
+            return
+        _update_cache_file(lambda cache_data: cache_data.pop(alias, None))
 
     def _load_from_cache_with_progress(
         self,
@@ -806,6 +840,7 @@ class Prompt:
         tools: Optional[List[Tool]] = None,
         _verbose: Optional[bool] = True,
         branch: Optional[str] = None,
+        commit_message: Optional[str] = None,
     ):
         if not self.alias or not self.alias.strip():
             raise ValueError(
@@ -818,54 +853,56 @@ class Prompt:
         if text_template is not None and messages_template is not None:
             raise ValueError("Only one of text or messages can be provided")
 
-        body = PromptPushRequest(
+        push_output_schema = construct_output_schema(
+            output_schema
+        ) or construct_output_schema(self.output_schema)
+        push_tools = tools if tools is not None else self.tools
+        request = PromptPushRequest(
             alias=self.alias,
             text=text_template,
             messages=messages_template,
             interpolation_type=interpolation_type or self.interpolation_type,
             model_settings=model_settings or self.model_settings,
             output_type=output_type or self.output_type,
-            output_schema=construct_output_schema(output_schema)
-            or construct_output_schema(self.output_schema),
-            tools=tools if tools is not None else self.tools,
+            output_schema=(
+                output_schema_to_push_schema(push_output_schema)
+                if push_output_schema
+                else None
+            ),
+            tools=(
+                [tool_to_push_input(tool) for tool in push_tools]
+                if push_tools is not None
+                else None
+            ),
             branch=branch or self.branch,
+            commit_message=commit_message,
         )
-        try:
-            body = body.model_dump(
-                by_alias=True, exclude_none=True, mode="json"
-            )
-        except AttributeError:
-            # Pydantic version below 2.0
-            body = body.dict(by_alias=True, exclude_none=True)
+        request.images_mapping = serialize_images_mapping(
+            [request.text, *(m.content for m in request.messages or [])]
+        )
 
         api = Api(api_key=self.confident_api_key)
         data, link = api.send_request(
             method=HttpMethods.POST,
-            endpoint=Endpoints.PROMPTS_ENDPOINT,
-            body=body,
+            endpoint=Endpoints.V2_PROMPTS_ENDPOINT,
+            body=request.model_dump(
+                by_alias=True, exclude_none=True, mode="json"
+            ),
         )
-        prompt_id = data.get("promptId")
-        commits = self._get_commits()
 
-        if link and commits:
-            self._prompt_id = prompt_id
-            self._hash = commits[0].hash
-            self.text_template = text_template
-            self.messages_template = messages_template
-            self.interpolation_type = (
-                interpolation_type or self.interpolation_type
-            )
-            self.model_settings = model_settings or self.model_settings
-            self.output_type = output_type or self.output_type
-            self.output_schema = output_schema or self.output_schema
-            self.tools = tools if tools is not None else self.tools
-            self.type = PromptType.TEXT if text_template else PromptType.LIST
-            if _verbose:
-                console = Console()
-                console.print(
-                    "✅ Prompt successfully pushed to Confident AI! View at "
-                    f"[link={link}]{link}[/link]"
-                )
+        self._prompt_id = data["promptId"]
+        self._commit_id = None
+        self._hash = data["hash"]
+        self.text_template = text_template
+        self.messages_template = messages_template
+        self.interpolation_type = interpolation_type or self.interpolation_type
+        self.model_settings = model_settings or self.model_settings
+        self.output_type = output_type or self.output_type
+        self.output_schema = output_schema or self.output_schema
+        self.tools = push_tools
+        self.type = PromptType.TEXT if text_template else PromptType.LIST
+        if _verbose:
+            print_success("Prompt successfully pushed!", link)
 
     def update(
         self,
@@ -1029,6 +1066,438 @@ class Prompt:
             console.print(
                 f"✅ Successfully deleted branch '{branch_to_delete}'."
             )
+
+    def merge_branch(
+        self,
+        branch: str,
+        message: Optional[str] = None,
+        _verbose: Optional[bool] = True,
+    ) -> PromptCommit:
+        api = Api(api_key=self.confident_api_key)
+        prompt_id = self._resolve_prompt_id(api)
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_PROMPT_BRANCH_MERGE_ENDPOINT,
+            url_params={
+                "promptId": prompt_id,
+                "branchId": self._resolve_branch_id(api, prompt_id, branch),
+            },
+            body={"message": message} if message is not None else {},
+        )
+        if _verbose:
+            print_success(
+                f"Branch '{branch}' successfully merged into main!", link
+            )
+        return PromptCommit(**data)
+
+    ############################################
+    ### Prompt, labels and commits
+    ############################################
+
+    @classmethod
+    def list(
+        cls, confident_api_key: Optional[str] = None
+    ) -> List[PromptSummary]:
+        api = Api(api_key=confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPTS_ENDPOINT,
+        )
+        return [PromptSummary(**prompt) for prompt in data["prompts"]]
+
+    def rename(
+        self, new_alias: str, _verbose: Optional[bool] = True
+    ) -> PromptDetail:
+        api = Api(api_key=self.confident_api_key)
+        data, link = api.send_request(
+            method=HttpMethods.PUT,
+            endpoint=Endpoints.V2_PROMPT_ENDPOINT,
+            url_params={"promptId": self._resolve_prompt_id(api)},
+            body={"alias": new_alias},
+        )
+        previous_alias = self.alias
+        self._remove_from_cache(previous_alias)
+        self.alias = new_alias
+        if _verbose:
+            print_success(
+                f"Prompt successfully renamed from '{previous_alias}' to '{new_alias}'!",
+                link,
+            )
+        return PromptDetail(**data)
+
+    def delete(self, _verbose: Optional[bool] = True) -> None:
+        api = Api(api_key=self.confident_api_key)
+        api.send_request(
+            method=HttpMethods.DELETE,
+            endpoint=Endpoints.V2_PROMPT_ENDPOINT,
+            url_params={"promptId": self._resolve_prompt_id(api)},
+        )
+        self._remove_from_cache(self.alias)
+        self._prompt_id = None
+        self._commit_id = None
+        if _verbose:
+            print_success(f"Prompt '{self.alias}' successfully deleted!")
+
+    def list_labels(self) -> List[PromptLabel]:
+        api = Api(api_key=self.confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_LABELS_ENDPOINT,
+            url_params={"promptId": self._resolve_prompt_id(api)},
+        )
+        return [PromptLabel(**label) for label in data["labels"]]
+
+    def set_label(
+        self, label: str, version: str, _verbose: Optional[bool] = True
+    ) -> PromptLabel:
+        api = Api(api_key=self.confident_api_key)
+        data, link = api.send_request(
+            method=HttpMethods.PUT,
+            endpoint=Endpoints.V2_PROMPT_LABEL_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "label": label,
+            },
+            body={"version": version},
+        )
+        if _verbose:
+            print_success(
+                f"Label '{label}' now points at version {version}!", link
+            )
+        return PromptLabel(**data)
+
+    def delete_label(
+        self, label: str, _verbose: Optional[bool] = True
+    ) -> PromptLabel:
+        api = Api(api_key=self.confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.DELETE,
+            endpoint=Endpoints.V2_PROMPT_LABEL_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "label": label,
+            },
+        )
+        if _verbose:
+            print_success(f"Label '{label}' successfully deleted!")
+        return PromptLabel(**data)
+
+    def list_commit_test_runs(
+        self,
+        hash: str,
+        page: Optional[int] = None,
+        page_size: Optional[int] = None,
+        source: Optional[PromptTestRunSource] = None,
+    ) -> PromptCommitTestRunList:
+        api = Api(api_key=self.confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_COMMIT_TEST_RUNS_ENDPOINT,
+            url_params={"promptId": self._resolve_prompt_id(api), "hash": hash},
+            params=query_params(
+                page=page,
+                pageSize=page_size,
+                source=PromptTestRunSource(source) if source else None,
+            ),
+        )
+        return PromptCommitTestRunList(**data)
+
+    ############################################
+    ### Pull requests
+    ############################################
+
+    def list_pull_requests(
+        self,
+        status: Optional[PullRequestStatus] = None,
+        source_branch: Optional[str] = None,
+        search_term: Optional[str] = None,
+        page: Optional[int] = None,
+        page_size: Optional[int] = None,
+    ) -> PromptPullRequestList:
+        api = Api(api_key=self.confident_api_key)
+        prompt_id = self._resolve_prompt_id(api)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_PULL_REQUESTS_ENDPOINT,
+            url_params={"promptId": prompt_id},
+            params=query_params(
+                status=PullRequestStatus(status) if status else None,
+                sourceBranchId=(
+                    self._resolve_branch_id(api, prompt_id, source_branch)
+                    if source_branch is not None
+                    else None
+                ),
+                searchTerm=search_term,
+                page=page,
+                pageSize=page_size,
+            ),
+        )
+        return PromptPullRequestList(**data)
+
+    def create_pull_request(
+        self,
+        title: str,
+        source_branch: str,
+        target_branch: str = "main",
+        description: Optional[str] = None,
+        _verbose: Optional[bool] = True,
+    ) -> str:
+        api = Api(api_key=self.confident_api_key)
+        prompt_id = self._resolve_prompt_id(api)
+        body = {
+            "title": title,
+            "sourceBranchId": self._resolve_branch_id(
+                api, prompt_id, source_branch
+            ),
+            "targetBranchId": self._resolve_branch_id(
+                api, prompt_id, target_branch
+            ),
+        }
+        if description is not None:
+            body["description"] = description
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_PROMPT_PULL_REQUESTS_ENDPOINT,
+            url_params={"promptId": prompt_id},
+            body=body,
+        )
+        if _verbose:
+            print_success("Pull request successfully opened!", link)
+        return data["id"]
+
+    def get_pull_request(self, pull_request_id: str) -> PromptPullRequest:
+        api = Api(api_key=self.confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_PULL_REQUEST_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "pullRequestId": pull_request_id,
+            },
+        )
+        return PromptPullRequest(**data)
+
+    def update_pull_request(
+        self,
+        pull_request_id: str,
+        title: str,
+        description: Optional[str] = None,
+        _verbose: Optional[bool] = True,
+    ) -> PromptPullRequest:
+        api = Api(api_key=self.confident_api_key)
+        body = {"title": title}
+        if description is not None:
+            body["description"] = description
+        data, link = api.send_request(
+            method=HttpMethods.PUT,
+            endpoint=Endpoints.V2_PROMPT_PULL_REQUEST_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "pullRequestId": pull_request_id,
+            },
+            body=body,
+        )
+        if _verbose:
+            print_success("Pull request successfully updated!", link)
+        return PromptPullRequest(**data)
+
+    def close_pull_request(
+        self, pull_request_id: str, _verbose: Optional[bool] = True
+    ) -> None:
+        api = Api(api_key=self.confident_api_key)
+        api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_PROMPT_PULL_REQUEST_CLOSE_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "pullRequestId": pull_request_id,
+            },
+        )
+        if _verbose:
+            print_success("Pull request successfully closed!")
+
+    def merge_pull_request(
+        self, pull_request_id: str, _verbose: Optional[bool] = True
+    ) -> PromptCommit:
+        api = Api(api_key=self.confident_api_key)
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_PROMPT_PULL_REQUEST_MERGE_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "pullRequestId": pull_request_id,
+            },
+        )
+        if _verbose:
+            print_success("Pull request successfully merged!", link)
+        return PromptCommit(**data)
+
+    ############################################
+    ### Prompt actions
+    ############################################
+
+    def list_actions(self) -> List[PromptAction]:
+        api = Api(api_key=self.confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_ACTIONS_ENDPOINT,
+            url_params={"promptId": self._resolve_prompt_id(api)},
+        )
+        return [PromptAction(**action) for action in data["promptActions"]]
+
+    def create_action(
+        self,
+        name: str,
+        triggers: List[PromptActionTrigger],
+        dataset: Optional[str] = None,
+        metric_collection: Optional[str] = None,
+        variable_mapping: Optional[Dict[str, str]] = None,
+        enabled: Optional[bool] = None,
+        _verbose: Optional[bool] = True,
+    ) -> str:
+        api = Api(api_key=self.confident_api_key)
+        prompt_id = self._resolve_prompt_id(api)
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_PROMPT_ACTIONS_ENDPOINT,
+            url_params={"promptId": prompt_id},
+            body=request_body(
+                trigger=triggers,
+                eval_task=self._eval_task_body(
+                    api, name, dataset, metric_collection, variable_mapping
+                ),
+                enabled=enabled,
+            ),
+        )
+        if _verbose:
+            print_success("Prompt action successfully created!", link)
+        return data["id"]
+
+    def update_action(
+        self,
+        action_id: str,
+        triggers: Optional[List[PromptActionTrigger]] = None,
+        enabled: Optional[bool] = None,
+        name: Optional[str] = None,
+        dataset: Optional[str] = None,
+        metric_collection: Optional[str] = None,
+        variable_mapping: Optional[Dict[str, str]] = None,
+        _verbose: Optional[bool] = True,
+    ) -> PromptAction:
+        api = Api(api_key=self.confident_api_key)
+        prompt_id = self._resolve_prompt_id(api)
+        changes_eval_task = any(
+            field is not None
+            for field in (name, dataset, metric_collection, variable_mapping)
+        )
+        if changes_eval_task and name is None:
+            name = self._find_action(api, prompt_id, action_id).name
+        data, link = api.send_request(
+            method=HttpMethods.PUT,
+            endpoint=Endpoints.V2_PROMPT_ACTION_ENDPOINT,
+            url_params={"promptId": prompt_id, "promptActionId": action_id},
+            body=request_body(
+                trigger=triggers,
+                eval_task=(
+                    self._eval_task_body(
+                        api, name, dataset, metric_collection, variable_mapping
+                    )
+                    if changes_eval_task
+                    else None
+                ),
+                enabled=enabled,
+            ),
+        )
+        if _verbose:
+            print_success("Prompt action successfully updated!", link)
+        return PromptAction(**data)
+
+    def _eval_task_body(
+        self,
+        api: Api,
+        name: str,
+        dataset: Optional[str],
+        metric_collection: Optional[str],
+        variable_mapping: Optional[Dict[str, str]],
+    ) -> Dict[str, Any]:
+        return request_body(
+            name=name,
+            dataset_id=(
+                resolve_id_by_alias(
+                    api,
+                    Endpoints.V2_DATASETS_ENDPOINT,
+                    "datasets",
+                    dataset,
+                    "dataset",
+                )
+                if dataset is not None
+                else None
+            ),
+            evaluator_collection_id=(
+                resolve_id_by_name(
+                    api,
+                    Endpoints.V2_EVALUATOR_COLLECTIONS_ENDPOINT,
+                    "evaluatorCollections",
+                    metric_collection,
+                    "metric collection",
+                )
+                if metric_collection is not None
+                else None
+            ),
+            variable_mapping=variable_mapping,
+        )
+
+    def _find_action(
+        self, api: Api, prompt_id: str, action_id: str
+    ) -> PromptAction:
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_ACTIONS_ENDPOINT,
+            url_params={"promptId": prompt_id},
+        )
+        for action in data["promptActions"]:
+            if action["id"] == action_id:
+                return PromptAction(**action)
+        raise ConfidentApiError(
+            f"No prompt action '{action_id}' exists on prompt '{self.alias}'."
+        )
+
+    def delete_action(
+        self, action_id: str, _verbose: Optional[bool] = True
+    ) -> None:
+        api = Api(api_key=self.confident_api_key)
+        api.send_request(
+            method=HttpMethods.DELETE,
+            endpoint=Endpoints.V2_PROMPT_ACTION_ENDPOINT,
+            url_params={
+                "promptId": self._resolve_prompt_id(api),
+                "promptActionId": action_id,
+            },
+        )
+        if _verbose:
+            print_success("Prompt action successfully deleted!")
+
+    def _resolve_prompt_id(self, api: Api) -> str:
+        if not self.alias:
+            raise ValueError(
+                "Prompt alias is not set. Please set an alias to continue."
+            )
+        return resolve_id_by_alias(
+            api, Endpoints.V2_PROMPTS_ENDPOINT, "prompts", self.alias, "prompt"
+        )
+
+    def _resolve_branch_id(self, api: Api, prompt_id: str, branch: str) -> str:
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_PROMPT_BRANCHES_ENDPOINT,
+            url_params={"promptId": prompt_id},
+        )
+        for prompt_branch in data.get("branches") or []:
+            if prompt_branch.get("name") == branch:
+                return prompt_branch["id"]
+        raise ConfidentApiError(
+            f"No branch '{branch}' exists on prompt '{self.alias}'."
+        )
 
     ############################################
     ### Polling

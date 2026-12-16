@@ -388,6 +388,11 @@ def open_browser(url: str):
             webbrowser.open(url)
 
 
+def print_success(message: str, link: Optional[str] = None) -> None:
+    suffix = f" View at [link={link}]{link}[/link]" if link else ""
+    Console().print(f"✅ {message}{suffix}")
+
+
 def capture_contextvars(single_obj):
     contextvars_dict = {}
     for attr in dir(single_obj):

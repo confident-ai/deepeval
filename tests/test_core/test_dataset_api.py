@@ -3,15 +3,19 @@ import pytest
 from deepeval.confident.api import ConfidentApiError
 from deepeval.dataset import (
     ConversationalGolden,
-    DatasetIngestionTaskInput,
     EvaluationDataset,
     Filter,
     FilterGroup,
     FilterSet,
-    GenerationMode,
+    AssignmentConfig,
+    AssignmentStrategy,
+    GenerationConfig,
     Golden,
+    GoldenConfig,
+    GoldenField,
+    InterruptionBehavior,
+    TransformerConfig,
     IngestionDataModel,
-    list_datasets,
 )
 from tests.test_core.helpers import install_fake_api
 
@@ -128,14 +132,25 @@ class TestAliasResolution:
         assert server.calls == []
 
 
-def test_list_datasets_returns_each_dataset_summary(server):
-    datasets = list_datasets()
+class TestList:
+    def test_returns_each_dataset_summary(self, server):
+        datasets = EvaluationDataset.list()
 
-    assert server.calls[0]["method"] == "GET"
-    assert server.calls[0]["params"] is None
-    assert [(d.id, d.alias, d.multi_turn) for d in datasets] == [
-        ("d1", "capitals", False)
-    ]
+        assert server.calls[0]["method"] == "GET"
+        assert server.calls[0]["params"] is None
+        assert [(d.id, d.alias, d.multi_turn) for d in datasets] == [
+            ("d1", "capitals", False)
+        ]
+
+    def test_uses_the_api_key_passed_in(self, server):
+        EvaluationDataset.list(confident_api_key="other-project-key")
+
+        assert server.api_keys == ["other-project-key"]
+
+    def test_uses_the_configured_api_key_by_default(self, server):
+        EvaluationDataset.list()
+
+        assert server.api_keys == ["test-key"]
 
 
 class TestGetGolden:
@@ -317,9 +332,9 @@ class TestIngestionTasks:
 
     def test_creates_a_task_from_only_the_fields_that_were_set(self, server):
         server.route("POST", self.TASKS, {"id": "t1"}, link=LINK)
-        task = DatasetIngestionTaskInput(
-            name="Production chats",
-            data_model=IngestionDataModel.TRACE,
+        task_id = _dataset().create_ingestion_task(
+            "Production chats",
+            IngestionDataModel.TRACE,
             sample_rate=0.25,
             filters=FilterSet(
                 operator="AND",
@@ -336,11 +351,12 @@ class TestIngestionTasks:
                     )
                 ],
             ),
-            include_input=True,
-            reviewer_emails=["ana@example.com"],
+            include=[GoldenField.INPUT, GoldenField.RETRIEVAL_CONTEXT],
+            assignment_config=AssignmentConfig(
+                reviewer_emails=["ana@example.com"]
+            ),
+            alias="capitals",
         )
-
-        task_id = _dataset().create_ingestion_task(task, alias="capitals")
 
         assert task_id == "t1"
         assert server.calls[-1]["json"] == {
@@ -363,6 +379,14 @@ class TestIngestionTasks:
                 ],
             },
             "includeInput": True,
+            "includeActualOutput": False,
+            "includeExpectedOutput": False,
+            "includeRetrievalContext": True,
+            "includeContext": False,
+            "includeToolsCalled": False,
+            "includeExpectedTools": False,
+            "includeTurns": False,
+            "includeUserDescription": False,
             "reviewerEmails": ["ana@example.com"],
         }
 
@@ -374,22 +398,184 @@ class TestIngestionTasks:
         assert task.name == "Production chats"
         assert task.sample_rate == 0.25
         assert task.max_goldens == 100
+        assert task.include == [GoldenField.INPUT, GoldenField.ACTUAL_OUTPUT]
         assert task.reviewers[0].email == "ana@example.com"
+        assert task.assignment_config == AssignmentConfig(
+            strategy=AssignmentStrategy.ROUND_ROBIN,
+            reviewer_emails=["ana@example.com"],
+        )
+        assert task.golden_config == GoldenConfig(tags=[])
+        assert task.transformer_config == TransformerConfig()
 
-    def test_update_sends_a_field_set_to_none_so_the_server_clears_it(
-        self, server
-    ):
+    def test_reads_settings_back_as_the_configs_that_set_them(self, server):
+        server.route(
+            "GET",
+            self.TASK,
+            {
+                **self.TASK_DATA,
+                "personaId": "p1",
+                "turnsTransformerId": "tr1",
+                "interruptionMinTurns": 2,
+                "interruptionMaxTurns": 4,
+                "interruptionOverlap": "INSIST",
+            },
+        )
+
+        task = _dataset().get_ingestion_task("t1", dataset_id="d1")
+
+        assert task.golden_config == GoldenConfig(
+            tags=[],
+            persona_id="p1",
+            interruption=InterruptionBehavior(every=(2, 4), overlap="insist"),
+        )
+        assert task.transformer_config == TransformerConfig(turns_id="tr1")
+
+    def test_a_read_task_can_be_sent_back_unchanged(self, server):
+        server.route(
+            "GET",
+            self.TASK,
+            {
+                **self.TASK_DATA,
+                "personaId": "p1",
+                "interruptionMinTurns": 3,
+                "interruptionMaxTurns": 3,
+                "interruptionOverlap": "YIELD",
+            },
+        )
         server.route("PUT", self.TASK, self.TASK_DATA)
+        task = _dataset().get_ingestion_task("t1", dataset_id="d1")
 
         _dataset().update_ingestion_task(
-            "t1",
-            DatasetIngestionTaskInput(enabled=False, max_goldens=None),
+            task.id,
+            golden_config=task.golden_config,
+            transformer_config=task.transformer_config,
+            assignment_config=task.assignment_config,
             dataset_id="d1",
         )
 
         assert server.calls[-1]["json"] == {
+            "tags": [],
+            "personaId": "p1",
+            "interruptionMinTurns": 3,
+            "interruptionMaxTurns": 3,
+            "interruptionOverlap": "YIELD",
+            "assignmentStrategy": "ROUND_ROBIN",
+            "reviewerEmails": ["ana@example.com"],
+        }
+
+    def test_create_accepts_filters_as_a_plain_dict(self, server):
+        server.route("POST", self.TASKS, {"id": "t1"})
+        filters = {
+            "operator": "AND",
+            "groups": [
+                {
+                    "operator": "AND",
+                    "filters": [
+                        {
+                            "category": "Trace Name",
+                            "condition": "Is",
+                            "value": "chat",
+                        }
+                    ],
+                }
+            ],
+        }
+
+        _dataset().create_ingestion_task(
+            "Production chats", "TRACE", filters=filters, dataset_id="d1"
+        )
+
+        assert server.calls[-1]["json"] == {
+            "name": "Production chats",
+            "dataModel": "TRACE",
+            "filters": filters,
+        }
+
+    def test_update_sends_only_the_fields_given(self, server):
+        server.route("PUT", self.TASK, self.TASK_DATA)
+
+        _dataset().update_ingestion_task(
+            "t1", enabled=False, max_goldens=50, dataset_id="d1"
+        )
+
+        assert server.calls[-1]["json"] == {
             "enabled": False,
-            "maxGoldens": None,
+            "maxGoldens": 50,
+        }
+
+    def test_update_with_include_replaces_the_whole_set(self, server):
+        server.route("GET", self.TASK, self.TASK_DATA)
+        server.route("PUT", self.TASK, self.TASK_DATA)
+        task = _dataset().get_ingestion_task("t1", dataset_id="d1")
+
+        _dataset().update_ingestion_task(
+            "t1", include=[*task.include, GoldenField.CONTEXT], dataset_id="d1"
+        )
+
+        body = server.calls[-1]["json"]
+        assert [name for name, on in body.items() if on] == [
+            "includeInput",
+            "includeActualOutput",
+            "includeContext",
+        ]
+        assert len(body) == len(GoldenField)
+
+    def test_include_rejects_unknown_fields(self, server):
+        with pytest.raises(ValueError):
+            _dataset().create_ingestion_task(
+                "Production chats",
+                IngestionDataModel.TRACE,
+                include=["scenario"],
+                dataset_id="d1",
+            )
+
+        assert not any(call["method"] == "POST" for call in server.calls)
+
+    def test_configs_send_their_settings_as_task_fields(self, server):
+        server.route("POST", self.TASKS, {"id": "t1"})
+
+        _dataset().create_ingestion_task(
+            "Production threads",
+            IngestionDataModel.THREAD,
+            golden_config=GoldenConfig(
+                tags=["prod"],
+                persona_id="p1",
+                interruption=InterruptionBehavior(
+                    every=(2, 4), overlap="insist"
+                ),
+            ),
+            transformer_config=TransformerConfig(turns_id="tr1"),
+            assignment_config=AssignmentConfig(strategy="ROUND_ROBIN"),
+            dataset_id="d1",
+        )
+
+        assert server.calls[-1]["json"] == {
+            "name": "Production threads",
+            "dataModel": "THREAD",
+            "tags": ["prod"],
+            "personaId": "p1",
+            "interruptionMinTurns": 2,
+            "interruptionMaxTurns": 4,
+            "interruptionOverlap": "INSIST",
+            "turnsTransformerId": "tr1",
+            "assignmentStrategy": "ROUND_ROBIN",
+        }
+
+    def test_update_sends_only_the_config_fields_given(self, server):
+        server.route("PUT", self.TASK, self.TASK_DATA)
+
+        _dataset().update_ingestion_task(
+            "t1",
+            golden_config=GoldenConfig(
+                interruption=InterruptionBehavior(every=3)
+            ),
+            dataset_id="d1",
+        )
+
+        assert server.calls[-1]["json"] == {
+            "interruptionMinTurns": 3,
+            "interruptionMaxTurns": 3,
+            "interruptionOverlap": "ADAPTIVE",
         }
 
     def test_deletes_a_task(self, server):
@@ -401,7 +587,7 @@ class TestIngestionTasks:
         assert server.calls[-1]["path"] == self.TASK
 
 
-def test_run_evaluation_sends_only_the_given_options(server):
+def test_run_evaluation_sends_the_metric_collection_and_given_options(server):
     server.route(
         "POST",
         "/v2/datasets/d1/run",
@@ -410,10 +596,10 @@ def test_run_evaluation_sends_only_the_given_options(server):
     )
 
     run = _dataset().run_evaluation(
-        evaluator_collection="RAG metrics",
-        generation_mode=GenerationMode.PROMPT,
+        metric_collection="RAG metrics",
         prompt_alias="greeting",
         variables_mapping={"question": "Input"},
+        generation_config=GenerationConfig(max_concurrent=4, timeout=60),
         alias="capitals",
     )
 
@@ -422,8 +608,9 @@ def test_run_evaluation_sends_only_the_given_options(server):
     assert server.calls[-1]["json"] == {
         "evaluatorCollection": "RAG metrics",
         "promptAlias": "greeting",
-        "generationMode": "PROMPT",
         "variablesMapping": {"question": "Input"},
+        "maxConcurrentGeneration": 4,
+        "generationTimeout": 60,
     }
 
 

@@ -2,13 +2,10 @@ from pydantic import BaseModel, Field, model_validator
 from typing import Any, Dict, List, Optional, Union
 from enum import Enum
 
-from deepeval.annotation.utils import serialize_images_mapping
-from deepeval.confident.ingestion import (
-    IngestionTask,
-    IngestionTaskInput,
-    UserReference,
-)
-from deepeval.confident.types import ApiModel
+from deepeval.test_case.llm_test_case import serialize_images_mapping
+from deepeval.confident.api import request_body
+from deepeval.confident.ingestion import IngestionTask
+from deepeval.confident.types import ApiModel, UserReference
 
 
 class AnnotationType(str, Enum):
@@ -31,14 +28,23 @@ AnnotationValue = Union[bool, int, float, str, List[str]]
 
 
 class APIAnnotation(BaseModel):
-    rating: int
+    """The body of `POST /v2/annotations`.
+
+    `rating` and `type` are the original way to annotate and only describe
+    thumbs and five-star ratings; they are turned into `fieldType` and `value`
+    and never sent themselves.
+    """
+
+    rating: Optional[int] = Field(None, exclude=True)
+    type: Optional[AnnotationType] = Field(None, exclude=True)
+    field_type: Optional[AnnotationFieldType] = Field(None, alias="fieldType")
+    value: Optional[AnnotationValue] = None
     trace_uuid: Optional[str] = Field(None, alias="traceUuid")
     span_uuid: Optional[str] = Field(None, alias="spanUuid")
     thread_id: Optional[str] = Field(None, alias="threadId")
     expected_output: Optional[str] = Field(None, alias="expectedOutput")
     expected_outcome: Optional[str] = Field(None, alias="expectedOutcome")
     explanation: Optional[str] = Field(None)
-    type: Optional[AnnotationType] = Field(None, alias="type")
     user_id: Optional[str] = Field(None, alias="userId")
     name: Optional[str] = Field(None)
     images_mapping: Optional[Dict[str, Any]] = Field(
@@ -47,30 +53,46 @@ class APIAnnotation(BaseModel):
 
     @model_validator(mode="before")
     def validate_input(cls, data):
-        if (
-            data.get("traceUuid")
-            and data.get("spanUuid")
-            and data.get("threadId")
-        ):
+        targets = [
+            data.get(key) for key in ("traceUuid", "spanUuid", "threadId")
+        ]
+        if sum(1 for target in targets if target) > 1:
             raise ValueError(
                 "Only one of 'traceUuid', 'spanUuid', or 'threadId' should be provided."
             )
-        if (
-            not data.get("traceUuid")
-            and not data.get("spanUuid")
-            and not data.get("threadId")
-        ):
+        if not any(targets):
             raise ValueError(
                 "One of 'traceUuid', 'spanUuid', or 'threadId' must be provided."
             )
-        if data.get("type") == AnnotationType.FIVE_STAR_RATING and (
-            data.get("rating") < 1 or data.get("rating") > 5
-        ):
-            raise ValueError("Five star rating must be between 1 and 5.")
-        if data.get("type") == AnnotationType.THUMBS_RATING and (
-            data.get("rating") < 0 or data.get("rating") > 1
-        ):
-            raise ValueError("Thumbs rating must be either 0 or 1.")
+        rating, value = data.get("rating"), data.get("value")
+        if rating is None and value is None:
+            raise ValueError("Either 'rating' or 'value' must be provided.")
+        if rating is not None and value is not None:
+            raise ValueError(
+                "Only one of 'rating' or 'value' should be provided."
+            )
+        if rating is not None:
+            rating_type = AnnotationType(
+                data.get("type") or AnnotationType.THUMBS_RATING
+            )
+            if rating_type == AnnotationType.FIVE_STAR_RATING and not (
+                1 <= rating <= 5
+            ):
+                raise ValueError("Five star rating must be between 1 and 5.")
+            if rating_type == AnnotationType.THUMBS_RATING and rating not in (
+                0,
+                1,
+            ):
+                raise ValueError("Thumbs rating must be either 0 or 1.")
+            data = {
+                **data,
+                "fieldType": AnnotationFieldType(rating_type.value),
+                "value": (
+                    bool(rating)
+                    if rating_type == AnnotationType.THUMBS_RATING
+                    else rating
+                ),
+            }
         if data.get("threadId") and data.get("expectedOutput"):
             raise ValueError("Expected output cannot be provided for threads.")
         if not data.get("threadId") and data.get("expectedOutcome"):
@@ -118,16 +140,6 @@ class QueueItemStatus(str, Enum):
     COMPLETED = "COMPLETED"
 
 
-class AnnotationQueueInput(ApiModel):
-    name: Optional[str] = None
-    type: Optional[AnnotationQueueType] = None
-    form_id: Optional[str] = None
-    tags: Optional[List[str]] = None
-
-    def to_api_body(self) -> dict:
-        return self.model_dump(by_alias=True, exclude_unset=True, mode="json")
-
-
 class AnnotationQueueSummary(ApiModel):
     id: str
     name: str
@@ -173,7 +185,9 @@ class AnnotationQueueItemList(ApiModel):
     page_size: int
 
 
-class QueueItemAnnotationInput(ApiModel):
+class QueueAnnotation(ApiModel):
+    """One rating left on a queue item."""
+
     value: Union[bool, int]
     field_type: Optional[AnnotationType] = None
     name: Optional[str] = None
@@ -191,34 +205,36 @@ class QueueItemAnnotationInput(ApiModel):
         return body
 
 
-class QueueItemFormResponseInput(ApiModel):
+class FormResponse(ApiModel):
+    """An answer to one question of a queue's annotation form."""
+
     label: str
     value: Optional[Any] = None
 
 
-class AnnotateQueueItemInput(ApiModel):
-    annotations: Optional[List[QueueItemAnnotationInput]] = None
-    form_responses: Optional[List[QueueItemFormResponseInput]] = None
+class QueueItemAnnotation(ApiModel):
+    """Everything recorded for one queue item in a batch annotate call."""
+
+    queue_item_id: str
+    annotations: Optional[List[QueueAnnotation]] = None
+    form_responses: Optional[List[FormResponse]] = None
     annotator_email: Optional[str] = None
     flagged: Optional[bool] = None
     mark_as_completed: Optional[bool] = None
 
     def to_api_body(self) -> dict:
-        body = self.model_dump(
-            by_alias=True,
-            exclude_none=True,
-            mode="json",
-            exclude={"annotations"},
+        return request_body(
+            queue_item_id=self.queue_item_id,
+            annotations=(
+                [annotation.to_api_body() for annotation in self.annotations]
+                if self.annotations is not None
+                else None
+            ),
+            form_responses=self.form_responses,
+            annotator_email=self.annotator_email,
+            flagged=self.flagged,
+            mark_as_completed=self.mark_as_completed,
         )
-        if self.annotations is not None:
-            body["annotations"] = [
-                annotation.to_api_body() for annotation in self.annotations
-            ]
-        return body
-
-
-class BatchAnnotateItemInput(AnnotateQueueItemInput):
-    queue_item_id: str
 
 
 class AnnotateQueueItemResult(ApiModel):
@@ -232,11 +248,6 @@ class BatchAnnotateItemResult(ApiModel):
     annotation_ids: List[str] = []
     form_response_ids: List[str] = []
     error: Optional[str] = None
-
-
-class QueueIngestionTaskInput(IngestionTaskInput):
-    max_items: Optional[int] = None
-    new_annotation_queue_id: Optional[str] = None
 
 
 class QueueIngestionTask(IngestionTask):

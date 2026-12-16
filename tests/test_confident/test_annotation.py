@@ -3,11 +3,9 @@ import uuid
 
 from deepeval.annotation import (
     AnnotationFieldType,
-    AnnotationQueueInput,
     AnnotationQueueType,
     IngestionDataModel,
-    QueueIngestionTaskInput,
-    QueueItemAnnotationInput,
+    QueueAnnotation,
     add_queue_items,
     annotate_queue_item,
     create_annotation_queue,
@@ -287,19 +285,30 @@ class TestAnnotationReadsAndUpdates:
             get_annotation(created.id).explanation == "Updated by the SDK test"
         )
 
+    def test_send_a_text_annotation(self):
+        name = f"sdk-test-{uuid.uuid4()}"
+        annotation_id = send_annotation(
+            trace_uuid=VALID_TRACE_UUID,
+            field_type=AnnotationFieldType.TEXT,
+            value="Clear and correct",
+            name=name,
+        )
+
+        listed = wait_for_listed_annotation(name)
+        assert listed.id == annotation_id
+        assert (listed.field_type, listed.value) == (
+            AnnotationFieldType.TEXT,
+            "Clear and correct",
+        )
+
 
 class TestAnnotationQueueLifecycle:
     def test_create_fill_annotate_and_delete_a_queue(self):
         queue_id = create_annotation_queue(
-            AnnotationQueueInput(
-                name=f"sdk-test-{uuid.uuid4()}",
-                type=AnnotationQueueType.TRACE,
-            )
+            f"sdk-test-{uuid.uuid4()}", type=AnnotationQueueType.TRACE
         )
         try:
-            renamed = update_annotation_queue(
-                queue_id, AnnotationQueueInput(tags=["sdk-test"])
-            )
+            renamed = update_annotation_queue(queue_id, tags=["sdk-test"])
             assert renamed.tags == ["sdk-test"]
 
             item_ids = add_queue_items(queue_id, trace_uuids=[VALID_TRACE_UUID])
@@ -310,7 +319,7 @@ class TestAnnotationQueueLifecycle:
                 queue_id,
                 item_ids[0],
                 annotations=[
-                    QueueItemAnnotationInput(
+                    QueueAnnotation(
                         value=True, field_type=AnnotationType.THUMBS_RATING
                     )
                 ],
@@ -321,11 +330,9 @@ class TestAnnotationQueueLifecycle:
 
             task_id = create_queue_ingestion_task(
                 queue_id,
-                QueueIngestionTaskInput(
-                    name="Disabled test task",
-                    data_model=IngestionDataModel.TRACE,
-                    enabled=False,
-                ),
+                "Disabled test task",
+                IngestionDataModel.TRACE,
+                enabled=False,
             )
             assert any(
                 task.id == task_id

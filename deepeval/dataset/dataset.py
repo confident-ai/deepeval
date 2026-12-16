@@ -1,6 +1,7 @@
 from asyncio import Task
 from typing import (
     TYPE_CHECKING,
+    Any,
     Dict,
     Iterator,
     List,
@@ -23,9 +24,13 @@ from deepeval.confident.api import (
     Api,
     Endpoints,
     HttpMethods,
+    config_fields,
+    request_body,
     resolve_id_by_alias,
 )
 from deepeval.confident.ingestion import (
+    AssignmentConfig,
+    FilterSet,
     IngestionDataModel,
     IngestionTaskSummary,
 )
@@ -59,10 +64,12 @@ from deepeval.dataset.api import (
     CreateDatasetVersionHttpResponse,
     DatasetEvaluationRun,
     DatasetIngestionTask,
-    DatasetIngestionTaskInput,
     DatasetSummary,
-    GenerationMode,
-    RunDatasetEvaluationInput,
+    GenerationConfig,
+    GoldenConfig,
+    GoldenField,
+    TransformerConfig,
+    golden_field_flags,
 )
 from deepeval.dataset.golden import Golden, ConversationalGolden
 from deepeval.prompt import Prompt
@@ -87,6 +94,7 @@ from deepeval.utils import (
     get_is_running_deepeval,
     get_or_create_event_loop,
     open_browser,
+    print_success,
 )
 from deepeval.test_run import (
     global_test_run_manager,
@@ -122,20 +130,6 @@ def _dump_expected_tools(golden: ConversationalGolden) -> Optional[List[Dict]]:
         tool.model_dump(mode="json", by_alias=True, exclude_none=True)
         for tool in golden.expected_tools
     ]
-
-
-def _print_success(message: str, link: Optional[str]) -> None:
-    suffix = f" View at [link={link}]{link}[/link]" if link else ""
-    Console().print(f"✅ {message}{suffix}")
-
-
-def list_datasets() -> List[DatasetSummary]:
-    api = Api()
-    data, _ = api.send_request(
-        method=HttpMethods.GET,
-        endpoint=Endpoints.V2_DATASETS_ENDPOINT,
-    )
-    return [DatasetSummary(**dataset) for dataset in data["datasets"]]
 
 
 @dataclass
@@ -1281,6 +1275,17 @@ class EvaluationDataset:
         console = Console()
         console.print("✅ Golden successfully deleted from Confident AI!")
 
+    @classmethod
+    def list(
+        cls, confident_api_key: Optional[str] = None
+    ) -> List[DatasetSummary]:
+        api = Api(api_key=confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_DATASETS_ENDPOINT,
+        )
+        return [DatasetSummary(**dataset) for dataset in data["datasets"]]
+
     def get_golden(
         self,
         golden_id: str,
@@ -1329,7 +1334,7 @@ class EvaluationDataset:
             body=body,
         )
         golden.id = data["id"]
-        _print_success("Golden successfully pushed!", link)
+        print_success("Golden successfully pushed!", link)
         return golden.id
 
     def list_ingestion_tasks(
@@ -1358,19 +1363,45 @@ class EvaluationDataset:
 
     def create_ingestion_task(
         self,
-        task: DatasetIngestionTaskInput,
+        name: str,
+        data_model: IngestionDataModel,
+        *,
+        description: Optional[str] = None,
+        enabled: Optional[bool] = None,
+        sample_rate: Optional[float] = None,
+        filters: Optional[Union[FilterSet, Dict[str, Any]]] = None,
+        span_type: Optional[str] = None,
+        max_goldens: Optional[int] = None,
+        include: Optional[List[GoldenField]] = None,
+        golden_config: Optional[GoldenConfig] = None,
+        transformer_config: Optional[TransformerConfig] = None,
+        assignment_config: Optional[AssignmentConfig] = None,
         alias: Optional[str] = None,
         dataset_id: Optional[str] = None,
     ) -> str:
         api = Api(api_key=self.confident_api_key)
         _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        body = request_body(
+            name=name,
+            data_model=data_model,
+            description=description,
+            enabled=enabled,
+            sample_rate=sample_rate,
+            filters=filters,
+            span_type=span_type,
+            max_goldens=max_goldens,
+            **golden_field_flags(include),
+            **config_fields(golden_config),
+            **config_fields(transformer_config),
+            **config_fields(assignment_config),
+        )
         data, link = api.send_request(
             method=HttpMethods.POST,
             endpoint=Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
             url_params={"datasetId": resolved_dataset_id},
-            body=task.to_api_body(),
+            body=body,
         )
-        _print_success("Ingestion task successfully created!", link)
+        print_success("Ingestion task successfully created!", link)
         return data["id"]
 
     def get_ingestion_task(
@@ -1394,12 +1425,38 @@ class EvaluationDataset:
     def update_ingestion_task(
         self,
         task_id: str,
-        task: DatasetIngestionTaskInput,
+        *,
+        name: Optional[str] = None,
+        data_model: Optional[IngestionDataModel] = None,
+        description: Optional[str] = None,
+        enabled: Optional[bool] = None,
+        sample_rate: Optional[float] = None,
+        filters: Optional[Union[FilterSet, Dict[str, Any]]] = None,
+        span_type: Optional[str] = None,
+        max_goldens: Optional[int] = None,
+        include: Optional[List[GoldenField]] = None,
+        golden_config: Optional[GoldenConfig] = None,
+        transformer_config: Optional[TransformerConfig] = None,
+        assignment_config: Optional[AssignmentConfig] = None,
         alias: Optional[str] = None,
         dataset_id: Optional[str] = None,
     ) -> DatasetIngestionTask:
         api = Api(api_key=self.confident_api_key)
         _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        body = request_body(
+            name=name,
+            data_model=data_model,
+            description=description,
+            enabled=enabled,
+            sample_rate=sample_rate,
+            filters=filters,
+            span_type=span_type,
+            max_goldens=max_goldens,
+            **golden_field_flags(include),
+            **config_fields(golden_config),
+            **config_fields(transformer_config),
+            **config_fields(assignment_config),
+        )
         data, link = api.send_request(
             method=HttpMethods.PUT,
             endpoint=Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
@@ -1407,9 +1464,9 @@ class EvaluationDataset:
                 "datasetId": resolved_dataset_id,
                 "datasetIngestionTaskId": task_id,
             },
-            body=task.to_api_body(),
+            body=body,
         )
-        _print_success("Ingestion task successfully updated!", link)
+        print_success("Ingestion task successfully updated!", link)
         return DatasetIngestionTask(**data)
 
     def delete_ingestion_task(
@@ -1428,57 +1485,50 @@ class EvaluationDataset:
                 "datasetIngestionTaskId": task_id,
             },
         )
-        _print_success("Ingestion task successfully deleted!", None)
+        print_success("Ingestion task successfully deleted!")
 
     def run_evaluation(
         self,
-        evaluator_collection: Optional[str] = None,
-        trace_evaluator_collection: Optional[str] = None,
+        metric_collection: Optional[str] = None,
+        *,
+        trace_metric_collection: Optional[str] = None,
         identifier: Optional[str] = None,
         version: Optional[str] = None,
         ai_connection_id: Optional[str] = None,
         voice_connection_id: Optional[str] = None,
         prompt_alias: Optional[str] = None,
         prompt_commit: Optional[str] = None,
-        generation_mode: Optional[GenerationMode] = None,
         variables_mapping: Optional[Dict[str, str]] = None,
         include_simulation: Optional[bool] = None,
-        max_concurrent_generation: Optional[int] = None,
-        generation_timeout: Optional[int] = None,
-        num_generations: Optional[int] = None,
+        generation_config: Optional[GenerationConfig] = None,
         mcp_server_ids: Optional[List[str]] = None,
         alias: Optional[str] = None,
         dataset_id: Optional[str] = None,
     ) -> DatasetEvaluationRun:
         api = Api(api_key=self.confident_api_key)
         _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
-        run_input = RunDatasetEvaluationInput(
-            evaluator_collection=evaluator_collection,
-            trace_evaluator_collection=trace_evaluator_collection,
+        body = request_body(
+            evaluator_collection=metric_collection,
+            trace_evaluator_collection=trace_metric_collection,
             identifier=identifier,
             version=version,
             ai_connection_id=ai_connection_id,
             voice_connection_id=voice_connection_id,
             prompt_alias=prompt_alias,
             prompt_commit=prompt_commit,
-            generation_mode=generation_mode,
             variables_mapping=variables_mapping,
             include_simulation=include_simulation,
-            max_concurrent_generation=max_concurrent_generation,
-            generation_timeout=generation_timeout,
-            num_generations=num_generations,
+            **config_fields(generation_config),
             mcp_server_ids=mcp_server_ids,
         )
         data, link = api.send_request(
             method=HttpMethods.POST,
             endpoint=Endpoints.V2_DATASET_RUN_ENDPOINT,
             url_params={"datasetId": resolved_dataset_id},
-            body=run_input.model_dump(
-                by_alias=True, exclude_none=True, mode="json"
-            ),
+            body=body,
         )
         run = DatasetEvaluationRun(**data)
-        _print_success(
+        print_success(
             f"Evaluation of {run.test_case_count} test cases successfully started!",
             link,
         )
