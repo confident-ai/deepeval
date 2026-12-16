@@ -73,14 +73,60 @@ def secure_exec(code_str, global_vars=None, local_vars=None):
     }
     safe_globals.update(global_vars)
 
+    # One namespace for globals and locals: with two dicts a function defined
+    # here cannot see its own name, so a correct recursive candidate raises
+    # NameError when it calls itself.
+    namespace = dict(safe_globals)
+    namespace.update(local_vars)
+
     try:
         # Compile the code first to validate syntax
         compiled_code = compile(code_str, "<string>", "exec")
         # Execute with restricted environment
-        exec(compiled_code, safe_globals, local_vars)
-        return local_vars
+        exec(compiled_code, namespace)
+        return namespace
     except Exception as e:
         raise e
+
+
+SAMPLE_TIMEOUT_SECONDS = 10.0
+
+
+def _exec_worker(code_str: str, result_queue) -> None:
+    """Run one sample in a separate process and report what happened."""
+    try:
+        secure_exec(code_str)
+        result_queue.put(None)
+    except BaseException as exc:  # a failing assertion is an incorrect sample
+        result_queue.put(exc)
+
+
+def secure_exec_with_timeout(code_str: str, timeout: float) -> None:
+    """Run code in a worker process that can be stopped when it runs too long.
+
+    Calling the dataset's check() executes generated code, so a candidate with
+    an endless loop would otherwise block the whole run.
+    """
+    import multiprocessing
+
+    # spawn, not fork: eval() runs metrics on worker threads and forking a
+    # multi-threaded process can deadlock in the child.
+    context = multiprocessing.get_context("spawn")
+    result_queue = context.Queue()
+    process = context.Process(
+        target=_exec_worker, args=(code_str, result_queue)
+    )
+    process.daemon = True
+    process.start()
+    process.join(timeout)
+    if process.is_alive():
+        process.terminate()
+        process.join()
+        raise TimeoutError(f"sample exceeded {timeout} seconds")
+    if not result_queue.empty():
+        error = result_queue.get()
+        if error is not None:
+            raise error
 
 
 class HumanEval(DeepEvalBaseBenchmark):
@@ -89,6 +135,7 @@ class HumanEval(DeepEvalBaseBenchmark):
         tasks: List[HumanEvalTask] = None,
         n: int = 200,
         verbose_mode: bool = False,
+        sample_timeout: float = SAMPLE_TIMEOUT_SECONDS,
         **kwargs,
     ):
         from deepeval.scorer import Scorer
@@ -101,6 +148,7 @@ class HumanEval(DeepEvalBaseBenchmark):
         self.scorer = Scorer()
         self.temperature = 0.8
         self.n = n
+        self.sample_timeout = sample_timeout
         self.c = {}
         self.functions = {}
         self.predictions: Optional[pd.DataFrame] = None
@@ -202,8 +250,16 @@ class HumanEval(DeepEvalBaseBenchmark):
             c = 0
             for function in functions:
                 try:
-                    full_code = function + "\n" + golden.expected_output
-                    secure_exec(full_code)
+                    # HumanEval's test field only defines check(candidate);
+                    # without this call the sample is counted whenever the
+                    # code merely defines without raising, whatever it returns.
+                    full_code = (
+                        function
+                        + "\n"
+                        + golden.expected_output
+                        + f"\ncheck({task.value})"
+                    )
+                    secure_exec_with_timeout(full_code, self.sample_timeout)
                     c += 1
                 except AssertionError:
                     pass
