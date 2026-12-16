@@ -118,10 +118,16 @@ There are **ONE** mandatory and **THREE** optional parameters when calling `crea
 
 `create_annotation_queue()` returns the queue's id, which the other queue functions take:
 
-- `list_annotation_queues()`: lists queues, optionally filtered by `type` or a `search_term` in the name. Takes `page` and `page_size` too.
 - `get_annotation_queue(queue_id)`: returns one `AnnotationQueue`, including how many of its items are completed.
 - `update_annotation_queue(queue_id, ...)`: takes `name`, `form_id` and `tags`, and only changes the ones you pass. `tags` replaces the queue's tags.
 - `delete_annotation_queue(queue_id)`: deletes the queue.
+
+To find queues, call `list_annotation_queues()`. There are **FOUR** optional parameters when calling `list_annotation_queues`:
+
+- [Optional] `type`: an `AnnotationQueueType` enum that returns only queues created with this type.
+- [Optional] `search_term`: a string that returns only queues whose name contains it.
+- [Optional] `page`: an integer specifying the page to return.
+- [Optional] `page_size`: an integer specifying how many queues to return per page.
 
 ### Add Items
 
@@ -138,7 +144,12 @@ items = list_queue_items(queue_id).items
 
 `add_queue_items()` takes `trace_uuids`, `span_uuids` or `thread_ids`, and returns the id of each new queue item. `assigned_to_email` is optional: it assigns every added item to that project member, who is notified. Items already in the queue are skipped.
 
-`list_queue_items(queue_id)` lists the queue's items, optionally only those with a given `status`: a `QueueItemStatus` of `IN_PROGRESS`, `DRAFT`, `DEFERRED` or `COMPLETED`. It takes `page` and `page_size` too.
+There are **ONE** mandatory and **THREE** optional parameters when calling `list_queue_items`:
+
+- `queue_id`: a string specifying the queue.
+- [Optional] `status`: a `QueueItemStatus` enum of `IN_PROGRESS`, `DRAFT`, `DEFERRED` or `COMPLETED` that returns only items in this state.
+- [Optional] `page`: an integer specifying the page to return.
+- [Optional] `page_size`: an integer specifying how many items to return per page.
 
 ### Annotate Items
 

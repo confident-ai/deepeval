@@ -518,11 +518,18 @@ There are **TWO** mandatory and **TWO** optional parameters when calling `create
 
 `create_pull_request()` returns the pull request's id, which the other pull request methods take:
 
-- `list_pull_requests()`: lists pull requests, optionally filtered by `status` (a `PullRequestStatus` of `OPEN`, `MERGED` or `CLOSED`), `source_branch`, or a `search_term` in the title. Takes `page` and `page_size` too.
 - `get_pull_request(pull_request_id)`: returns one `PromptPullRequest`.
 - `update_pull_request(pull_request_id, title, description=None)`: changes the title and description.
 - `close_pull_request(pull_request_id)`: closes it without merging.
 - `merge_pull_request(pull_request_id)`: merges it and returns the merge commit as a `PromptCommit`.
+
+To find pull requests, call `list_pull_requests()`. There are **FIVE** optional parameters when calling `list_pull_requests`:
+
+- [Optional] `status`: a `PullRequestStatus` enum of `OPEN`, `MERGED` or `CLOSED` that returns only pull requests in this status.
+- [Optional] `source_branch`: a string that returns only pull requests opened from this branch.
+- [Optional] `search_term`: a string that returns only pull requests whose title contains it, ignoring case.
+- [Optional] `page`: an integer specifying the page to return.
+- [Optional] `page_size`: an integer specifying how many pull requests to return per page.
 
 ### Prompt Actions
 
