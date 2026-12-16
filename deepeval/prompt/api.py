@@ -7,10 +7,12 @@ from pydantic import (
     model_serializer,
 )
 from enum import Enum
+import json
 import uuid
 from typing import List, Optional, Dict, Any, Union, Type
 from pydantic import TypeAdapter
 
+from deepeval.confident.types import ApiModel, UserReference
 from deepeval.utils import make_model_config
 
 ###################################
@@ -135,6 +137,7 @@ class Tool(BaseModel):
     name: str
     description: str
     mode: ToolMode
+    version: Optional[str] = None
     structured_schema: Optional[Union[Type[BaseModel], OutputSchema]] = Field(
         serialization_alias="structuredSchema",
         validation_alias=AliasChoices("structured_schema", "structuredSchema"),
@@ -170,9 +173,42 @@ class PromptInterpolationType(Enum):
     JINJA = "JINJA"
 
 
+class PromptToolCall(BaseModel):
+    """A tool call an assistant message makes. It is stored and sent in the
+    OpenAI chat format, with `name` and `arguments` under `function`."""
+
+    id: str
+    name: str
+    arguments: str = "{}"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_openai_format(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "function" in data:
+            function = data["function"] or {}
+            data = {
+                "id": data.get("id"),
+                "name": function.get("name"),
+                "arguments": function.get("arguments", "{}"),
+            }
+        if isinstance(data, dict) and isinstance(data.get("arguments"), dict):
+            data = {**data, "arguments": json.dumps(data["arguments"])}
+        return data
+
+    @model_serializer
+    def _to_openai_format(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "type": "function",
+            "function": {"name": self.name, "arguments": self.arguments},
+        }
+
+
 class PromptMessage(BaseModel):
     role: str
     content: str
+    tool_calls: Optional[List[PromptToolCall]] = None
+    tool_call_id: Optional[str] = None
 
 
 PromptMessageList = TypeAdapter(List[PromptMessage])
@@ -181,6 +217,12 @@ PromptMessageList = TypeAdapter(List[PromptMessage])
 class PromptType(Enum):
     TEXT = "TEXT"
     LIST = "LIST"
+
+
+class PromptSummary(ApiModel):
+    id: str
+    alias: str
+    type: PromptType
 
 
 class PromptVersion(BaseModel):
@@ -246,27 +288,34 @@ class PromptHttpResponse(BaseModel):
 
 
 class PromptPushRequest(BaseModel):
-    model_config = make_model_config(use_enum_values=True)
+    """The body of `POST /v2/prompts`. Tools and the output schema travel as
+    JSON Schema, which `Prompt.push()` builds from the SDK's own models."""
 
     model_config = ConfigDict(use_enum_values=True)
 
     alias: str
     text: Optional[str] = None
     messages: Optional[List[PromptMessage]] = None
-    tools: Optional[List[Tool]] = None
+    tools: Optional[List[Dict[str, Any]]] = None
     interpolation_type: PromptInterpolationType = Field(
         serialization_alias="interpolationType"
     )
     model_settings: Optional[ModelSettings] = Field(
         default=None, serialization_alias="modelSettings"
     )
-    output_schema: Optional[OutputSchema] = Field(
+    output_schema: Optional[Dict[str, Any]] = Field(
         default=None, serialization_alias="outputSchema"
     )
     output_type: Optional[OutputType] = Field(
         default=None, serialization_alias="outputType"
     )
     branch: Optional[str] = None
+    commit_message: Optional[str] = Field(
+        default=None, serialization_alias="commitMessage"
+    )
+    images_mapping: Optional[Dict[str, Any]] = Field(
+        default=None, serialization_alias="imagesMapping"
+    )
 
 
 class PromptApi(BaseModel):
@@ -289,3 +338,112 @@ class PromptCreateBranchRequest(BaseModel):
 
 class PromptUpdateBranchRequest(BaseModel):
     name: str
+
+
+class PromptDetail(ApiModel):
+    id: str
+    alias: str
+    type: PromptType
+    labels: List[str] = []
+
+
+class PromptLabel(ApiModel):
+    label: str
+    version: str
+
+
+class PromptTestRunSource(str, Enum):
+    AUTOMATED = "automated"
+    EXPERIMENT = "experiment"
+    API = "api"
+
+
+class PromptCommitTestRun(ApiModel):
+    id: str
+    created_at: Optional[str] = None
+    identifier: Optional[str] = None
+    status: Optional[str] = None
+    source: Optional[PromptTestRunSource] = None
+    tests_passed: int = 0
+    tests_failed: int = 0
+    total_tests: int = 0
+    run_duration: Optional[float] = None
+    evaluation_cost: Optional[float] = None
+    dataset_alias: Optional[str] = None
+    evaluator_collection_name: Optional[str] = None
+    action_name: Optional[str] = None
+
+
+class PromptCommitTestRunList(ApiModel):
+    test_runs: List[PromptCommitTestRun]
+    total_test_runs: int
+    page: int
+    page_size: int
+
+
+class PullRequestStatus(str, Enum):
+    OPEN = "OPEN"
+    MERGED = "MERGED"
+    CLOSED = "CLOSED"
+
+
+class PromptPullRequestSummary(ApiModel):
+    id: str
+    title: str
+    status: PullRequestStatus
+    source_branch_id: str
+    target_branch_id: str
+    created_by: Optional[UserReference] = None
+    created_at: Optional[str] = None
+    merged_at: Optional[str] = None
+
+
+class PromptPullRequest(PromptPullRequestSummary):
+    description: Optional[str] = None
+    merged_by: Optional[UserReference] = None
+    merge_commit: Optional[PromptCommit] = None
+    updated_at: Optional[str] = None
+
+
+class PromptPullRequestList(ApiModel):
+    pull_requests: List[PromptPullRequestSummary]
+    total_pull_requests: int
+    page: int
+    page_size: int
+
+
+class PromptActionTrigger(str, Enum):
+    COMMIT = "COMMIT"
+    VERSION = "VERSION"
+    MERGE = "MERGE"
+    PULL_REQUEST = "PULL_REQUEST"
+
+
+class PromptAction(ApiModel):
+    """An evaluation that runs whenever one of `triggers` happens to the
+    prompt."""
+
+    id: str
+    name: str
+    triggers: List[PromptActionTrigger]
+    enabled: bool
+    dataset_id: Optional[str] = None
+    metric_collection_id: Optional[str] = None
+    variable_mapping: Optional[Dict[str, str]] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _flatten_eval_task(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "evalTask" in data:
+            eval_task = data["evalTask"] or {}
+            data = {
+                **data,
+                "triggers": data.get("trigger"),
+                "name": eval_task.get("name"),
+                "datasetId": eval_task.get("datasetId"),
+                "metricCollectionId": eval_task.get("evaluatorCollectionId"),
+                "variableMapping": eval_task.get("variableMapping"),
+            }
+        return data

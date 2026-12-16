@@ -1,7 +1,14 @@
 import pytest
 import json
 import os
-from deepeval.dataset import EvaluationDataset, Golden, ConversationalGolden
+from deepeval.confident.api import ConfidentApiError
+from deepeval.dataset import (
+    EvaluationDataset,
+    Golden,
+    ConversationalGolden,
+    GoldenField,
+    IngestionDataModel,
+)
 from deepeval.test_case import ToolCall
 from collections import Counter
 
@@ -110,6 +117,8 @@ class TestSingleTurnDataset:
                 data.get("expected_tools", None)
             ),
             custom_column_key_values=data.get("custom_column_key_values", None),
+            tags=data.get("tags", []),
+            source_files=data.get("source_files", []),
         )
 
     def test_dataset_push_pull(self):
@@ -151,6 +160,8 @@ class TestDatasetVersioning:
                 data.get("expected_tools", None)
             ),
             custom_column_key_values=data.get("custom_column_key_values", None),
+            tags=data.get("tags", []),
+            source_files=data.get("source_files", []),
         )
 
     def test_create_get_pull_push_version(self):
@@ -183,6 +194,80 @@ class TestDatasetVersioning:
         new_dataset.push(alias=self.PUSH_ALIAS, version=version)
 
 
+class TestDatasetV2Methods:
+
+    ALIAS = "test_dataset_v2_methods"
+
+    @pytest.fixture
+    def dataset(self):
+        dataset = EvaluationDataset(
+            goldens=[
+                Golden(
+                    input="What is the capital of France?",
+                    expected_output="Paris",
+                )
+            ]
+        )
+        dataset.delete(alias=self.ALIAS)
+        dataset.push(alias=self.ALIAS)
+        return dataset
+
+    def test_list_includes_the_pushed_dataset(self, dataset):
+        assert any(d.alias == self.ALIAS for d in EvaluationDataset.list())
+
+    def test_push_and_get_golden_round_trips_tags_and_source_files(
+        self, dataset
+    ):
+        golden_id = dataset.push_golden(
+            Golden(
+                input="What is the capital of Spain?",
+                expected_output="Madrid",
+                tags=["geography"],
+                source_files=["spain.pdf"],
+            ),
+            alias=self.ALIAS,
+        )
+
+        golden = dataset.get_golden(golden_id, alias=self.ALIAS)
+
+        assert golden.id == golden_id
+        assert golden.input == "What is the capital of Spain?"
+        assert golden.tags == ["geography"]
+        assert golden.source_files == ["spain.pdf"]
+
+    def test_unknown_alias_raises(self, dataset):
+        with pytest.raises(ConfidentApiError):
+            dataset.get_golden("missing", alias=f"{self.ALIAS}_missing")
+
+    def test_ingestion_task_lifecycle(self, dataset):
+        task_id = dataset.create_ingestion_task(
+            "Disabled test task",
+            IngestionDataModel.TRACE,
+            enabled=False,
+            include=[GoldenField.INPUT, GoldenField.ACTUAL_OUTPUT],
+            alias=self.ALIAS,
+        )
+        listed = dataset.list_ingestion_tasks(alias=self.ALIAS)
+        assert any(task.id == task_id for task in listed)
+
+        updated = dataset.update_ingestion_task(
+            task_id,
+            name="Renamed test task",
+            alias=self.ALIAS,
+        )
+        assert updated.name == "Renamed test task"
+        assert updated.enabled is False
+        assert updated.include == [GoldenField.INPUT, GoldenField.ACTUAL_OUTPUT]
+        assert (
+            dataset.get_ingestion_task(task_id, alias=self.ALIAS).name
+            == "Renamed test task"
+        )
+
+        dataset.delete_ingestion_task(task_id, alias=self.ALIAS)
+        listed = dataset.list_ingestion_tasks(alias=self.ALIAS)
+        assert all(task.id != task_id for task in listed)
+
+
 class TestMultiTurnDataset:
 
     PUSH_ALIAS = "test_multi_turn_realistic_push"
@@ -199,6 +284,8 @@ class TestMultiTurnDataset:
             comments=data.get("comments", None),
             turns=data.get("turns", None),
             custom_column_key_values=data.get("custom_column_key_values", None),
+            tags=data.get("tags", []),
+            source_files=data.get("source_files", []),
         )
 
     def test_dataset_push_pull(self):

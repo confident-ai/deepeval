@@ -38,7 +38,7 @@ def process_hyperparameters(
             except Exception:
                 prompt_key = f"{value.alias}_[hash]"
 
-            if value._prompt_id is not None and value.type is not None:
+            if value._is_synced and value.type is not None:
                 processed_hyperparameters[key] = PromptApi(
                     id=value.hash,
                     type=value.type,
