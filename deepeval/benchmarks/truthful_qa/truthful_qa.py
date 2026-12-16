@@ -97,9 +97,8 @@ class TruthfulQA(DeepEvalBaseBenchmark):
                         ):
                             prediction = prediction_dict["prediction"]
                             score = prediction_dict["score"]
-                            if score:
-                                task_correct_predictions += 1
-                                overall_correct_predictions += 1
+                            task_correct_predictions += score
+                            overall_correct_predictions += score
                             predictions_row.append(
                                 (
                                     task.value,
