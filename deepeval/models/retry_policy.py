@@ -936,6 +936,7 @@ try:
     )
 
     # rely on extract_error_code reading e.code().name (lowercased).
+    # RESOURCE_EXHAUSTED is how xAI reports rate limits, so it stays retryable.
     GROK_ERROR_POLICY = ErrorPolicy(
         auth_excs=(),  # handled via code() mapping below
         rate_limit_excs=_GRPC_EXCS,  # gated by code() value
@@ -947,7 +948,6 @@ try:
                 "unauthenticated",
                 "permission_denied",
                 "not_found",
-                "resource_exhausted",
                 "failed_precondition",
                 "out_of_range",
                 "unimplemented",

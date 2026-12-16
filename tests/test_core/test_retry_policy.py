@@ -1,9 +1,11 @@
 import asyncio
 import logging
+import grpc
 import pytest
 import time
 
 
+from deepeval.constants import ProviderSlug as PS
 from deepeval.models import retry_policy as rp
 from deepeval.models.retry_policy import (
     create_retry_decorator,
@@ -640,3 +642,52 @@ def test_retry_logging_levels_change_at_runtime(
     assert not any(r.levelno >= logging.ERROR for r in caplog.records)
     assert not any(r.levelno == logging.WARNING for r in caplog.records)
     assert all(r.exc_info is None for r in caplog.records)
+
+
+###############################
+# Real provider policy (Grok) #
+###############################
+
+
+class FakeRpcError(grpc.RpcError):
+    def __init__(self, status_code):
+        self._status_code = status_code
+
+    def code(self):
+        return self._status_code
+
+
+@pytest.mark.parametrize(
+    "status_code, expected",
+    [
+        (grpc.StatusCode.RESOURCE_EXHAUSTED, True),
+        (grpc.StatusCode.UNAVAILABLE, True),
+        (grpc.StatusCode.INVALID_ARGUMENT, False),
+        (grpc.StatusCode.UNAUTHENTICATED, False),
+        (grpc.StatusCode.PERMISSION_DENIED, False),
+    ],
+    ids=lambda value: getattr(value, "name", None),
+)
+def test_grok_error_policy_classifies_grpc_status(status_code, expected):
+    pred = make_is_transient(rp.GROK_ERROR_POLICY)
+    assert pred(FakeRpcError(status_code)) is expected
+
+
+def test_grok_rate_limit_is_retried(settings):
+    with settings.edit(persist=False):
+        settings.DEEPEVAL_RETRY_MAX_ATTEMPTS = 3
+        settings.DEEPEVAL_RETRY_CAP_SECONDS = 0
+        settings.DEEPEVAL_SDK_RETRY_PROVIDERS = []
+
+    calls = 0
+
+    @create_retry_decorator(PS.GROK)
+    def rate_limited_twice():
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise FakeRpcError(grpc.StatusCode.RESOURCE_EXHAUSTED)
+        return "ok"
+
+    assert rate_limited_twice() == "ok"
+    assert calls == 3
