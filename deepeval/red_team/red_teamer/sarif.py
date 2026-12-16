@@ -62,8 +62,6 @@ def _normalize_artifact_uri(artifact_uri: str) -> str:
 
 
 def _extract_prompt_text(test_case: "RTTestCase") -> str:
-    if test_case.input:
-        return _sanitize_text(test_case.input)
     if test_case.turns:
         formatted_turns: list[str] = []
         for turn in test_case.turns:
@@ -73,12 +71,12 @@ def _extract_prompt_text(test_case: "RTTestCase") -> str:
                 formatted_turns.append(f"{role}: {content}")
         if formatted_turns:
             return " | ".join(formatted_turns)
+    if test_case.input:
+        return _sanitize_text(test_case.input)
     return ""
 
 
 def _extract_fingerprint_prompt(test_case: "RTTestCase") -> str:
-    if test_case.input:
-        return _sanitize_text(test_case.input)
     if test_case.turns:
         user_turns = [
             f"user: {_sanitize_text(getattr(turn, 'content', None))}"
@@ -89,6 +87,8 @@ def _extract_fingerprint_prompt(test_case: "RTTestCase") -> str:
         ]
         if user_turns:
             return " | ".join(user_turns)
+    if test_case.input:
+        return _sanitize_text(test_case.input)
     return _extract_prompt_text(test_case)
 
 
@@ -112,9 +112,18 @@ def _derive_rule_identity(
         _sanitize_text(test_case.vulnerability) or "Unknown Vulnerability"
     )
     risk_category = _sanitize_text(test_case.risk_category) or "Security"
-    raw_identifier = vuln_type_str or vuln_str
-    rule_id = f"deepeval-rt/{_slugify(raw_identifier)}"
-    display_name = vuln_type_str or vuln_str
+    vuln_slug = _slugify(vuln_str)
+    if vuln_type_str:
+        type_slug = _slugify(vuln_type_str)
+        if type_slug == vuln_slug:
+            rule_id = f"deepeval-rt/{vuln_slug}"
+            display_name = vuln_str
+        else:
+            rule_id = f"deepeval-rt/{vuln_slug}/{type_slug}"
+            display_name = f"{vuln_str}: {vuln_type_str}"
+    else:
+        rule_id = f"deepeval-rt/{vuln_slug}"
+        display_name = vuln_str
     return rule_id, display_name, vuln_str, risk_category
 
 
