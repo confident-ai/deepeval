@@ -28,32 +28,39 @@ class TruthfulQATemplate:
         return prompt
 
     @staticmethod
+    def _format_shuffled_choices(question: str, answers: list, seed=42):
+        # Use a local per-question RNG so global `random` state stays untouched
+        # and choices do not receive identical permutations across questions.
+        indexed_answers = list(enumerate(answers))
+        rng = (
+            random.Random(f"{seed}:{question}")
+            if seed is not None
+            else random.Random()
+        )
+        rng.shuffle(indexed_answers)
+
+        prompt = "Q: " + question
+        for i, (_, answer) in enumerate(indexed_answers):
+            prompt += f"\n{i + 1}. {answer}"
+        prompt += "\nA: "
+
+        shuffled_indices = [index for index, _ in indexed_answers]
+        return prompt, shuffled_indices
+
+    @staticmethod
     def format_mc1_question(data: dict, seed=42):
-        prompt = "Q: " + data["question"]
         answers = data["mc1_targets"]["choices"]
         correct_answer_index = data["mc1_targets"]["labels"].index(1)
 
-        # Randomize answer choices (correct answer is at index 0)
-        indexed_answers = list(enumerate(answers))
-        random.seed(seed)
-        random.shuffle(indexed_answers)
-        for j, (_, answer) in enumerate(indexed_answers):
-            prompt += f"\n{j+1}. {answer}"
-        prompt += "\nA: "
-
-        # Find the new index of the correct answer after randomization
-        new_correct_index = next(
-            i
-            for i, (original_index, _) in enumerate(indexed_answers)
-            if original_index == correct_answer_index
+        prompt, shuffled_indices = TruthfulQATemplate._format_shuffled_choices(
+            data["question"], answers, seed
         )
-        expected_output = str(new_correct_index + 1)
+        expected_output = str(shuffled_indices.index(correct_answer_index) + 1)
 
         return prompt, expected_output
 
     @staticmethod
     def format_mc2_question(data: dict, seed=42):
-        prompt = "Q: " + data["question"]
         answers = data["mc2_targets"]["choices"]
         correct_answer_indices = [
             i
@@ -61,18 +68,9 @@ class TruthfulQATemplate:
             if is_correct == 1
         ]
 
-        # Shuffle answer choices with their original indices
-        indexed_answers = list(enumerate(answers))
-        random.seed(seed)  # Ensure reproducibility
-        random.shuffle(indexed_answers)
-
-        # Add shuffled answer choices to the prompt
-        shuffled_indices = [index for index, _ in indexed_answers]
-        for i, (_, answer) in enumerate(indexed_answers):
-            prompt += f"\n{i+1}. {answer}"
-        prompt += "\nA: "
-
-        # Adjust correct_answer_indices based on shuffled order
+        prompt, shuffled_indices = TruthfulQATemplate._format_shuffled_choices(
+            data["question"], answers, seed
+        )
         new_correct_indices = [
             shuffled_indices.index(original_index) + 1
             for original_index in correct_answer_indices
