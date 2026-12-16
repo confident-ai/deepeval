@@ -17,7 +17,7 @@ from deepeval.prompt import (
 )
 from deepeval.prompt.api import ToolMode
 from deepeval.test_case import MLLMImage
-from tests.test_core.helpers import install_fake_api
+from tests.test_confident.test_api.helpers import install_fake_api
 
 PROMPT = "/v2/prompts/p1"
 COMMIT = {"id": "c9", "hash": "bab04ce", "message": "Merged"}

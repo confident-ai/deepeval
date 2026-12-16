@@ -18,7 +18,7 @@ from deepeval.annotation import (
     QueueItemStatus,
 )
 from deepeval.test_case import MLLMImage
-from tests.test_core.helpers import install_fake_api
+from tests.test_confident.test_api.helpers import install_fake_api
 
 TRACE_UUID = "3f9c2a1e-5b7d-4c8e-9f01-2a3b4c5d6e7f"
 QUEUE = "/v2/annotation-queues/q1"

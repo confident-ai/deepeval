@@ -1,6 +1,6 @@
 from deepeval.prompt import Prompt
 from deepeval.test_run.hyperparameters import process_hyperparameters
-from tests.test_core.helpers import install_fake_api
+from tests.test_confident.test_api.helpers import install_fake_api
 
 PULLED_COMMIT = {
     "id": "commit-row-id",

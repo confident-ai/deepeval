@@ -17,7 +17,7 @@ from deepeval.dataset import (
     TransformerConfig,
     IngestionDataModel,
 )
-from tests.test_core.helpers import install_fake_api
+from tests.test_confident.test_api.helpers import install_fake_api
 
 DATASETS = "/v2/datasets"
 LINK = "https://app.test/datasets/d1"

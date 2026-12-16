@@ -1,5 +1,5 @@
 from deepeval.prompt import Prompt, PromptType
-from tests.test_core.helpers import install_fake_api
+from tests.test_confident.test_api.helpers import install_fake_api
 
 PROMPTS = {
     "prompts": [
