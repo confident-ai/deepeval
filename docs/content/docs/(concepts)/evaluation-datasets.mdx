@@ -577,6 +577,67 @@ You can learn more about `evaluate` in [this section.](/docs/evaluation-end-to-e
 </Tab>
 </Tabs>
 
+### Run Evals Remotely
+
+<Switch>
+
+<Case id="python">
+
+If your dataset is on Confident AI, you can also run evals there instead of on your machine. Confident AI generates each golden's actual output from a prompt, an AI connection or a voice connection, then evaluates it with a metric collection:
+
+```python
+from deepeval.dataset import EvaluationDataset, GenerationConfig
+
+dataset = EvaluationDataset()
+run = dataset.run_evaluation(
+    "RAG metrics",
+    prompt_alias="Support Agent",
+    variables_mapping={"question": "Input"},
+    generation_config=GenerationConfig(max_concurrent=4),
+    alias="My Evals Dataset",
+)
+print(run.id, run.test_case_count)
+```
+
+`run_evaluation()` returns as soon as the run starts, with a `DatasetEvaluationRun` holding its `id` and `test_case_count`. The results appear as a test run on Confident AI.
+
+There are **FOURTEEN** optional parameters when calling `run_evaluation`:
+
+- [Optional] `metric_collection`: a string naming the metric collection to evaluate each test case with. Required unless `trace_metric_collection` is set.
+- [Optional] `trace_metric_collection`: a string naming a single-turn metric collection to score each test case's trace with, for runs that call a traced voice connection.
+- [Optional] `prompt_alias`: a string naming the prompt to generate actual outputs with.
+- [Optional] `prompt_commit`: a string specifying the prompt commit hash to generate with. Defaulted to the latest commit on the prompt's `main` branch.
+- [Optional] `variables_mapping`: a dictionary mapping each prompt variable to the golden field that fills it, such as `"Input"` or `"Expected Output"`, or to a custom column key. Only used with `prompt_alias`.
+- [Optional] `ai_connection_id`: a string specifying the AI connection to generate actual outputs with. Can't be combined with `prompt_alias`.
+- [Optional] `voice_connection_id`: a string specifying the voice connection to call while simulating each golden's conversation. Needs a multi-turn dataset and `include_simulation=True`.
+- [Optional] `include_simulation`: a boolean which when set to `True`, simulates a conversation for each multi-turn golden before evaluating it. Every golden then needs a `scenario`; without simulation, every golden needs `turns`.
+- [Optional] `generation_config`: a `GenerationConfig` that controls how actual outputs are generated, described below.
+- [Optional] `mcp_server_ids`: a list of MCP server ids to attach to the run, so tool calls to their tools are labelled as MCP tool calls.
+- [Optional] `identifier`: a string that labels the resulting test run.
+- [Optional] `version`: a string specifying the dataset version to evaluate. Defaulted to the latest version.
+- [Optional] `alias`: a string naming the dataset. Defaulted to the alias the dataset was pulled with.
+- [Optional] `dataset_id`: a string specifying the dataset by id instead of `alias`.
+
+There are **THREE** optional parameters when creating a `GenerationConfig`:
+
+- [Optional] `max_concurrent`: an integer that determines the maximum number of generation calls run in parallel. An AI connection's own concurrency limit takes precedence.
+- [Optional] `timeout`: an integer number of seconds to wait for a single generation before it's marked as errored.
+- [Optional] `num_generations`: an integer that determines how many times each golden is run, so a single outlier response doesn't skew the results. Defaulted to the AI connection's default, which is `1` unless the connection sets one.
+
+</Case>
+
+<Case id="typescript">
+
+<NotImplemented id="typescript" feature="Remote evaluation runs">
+
+It runs a dataset's evals on Confident AI instead of on your machine. Until it lands, run evals locally as shown above.
+
+</NotImplemented>
+
+</Case>
+
+</Switch>
+
 ## Manage Your Dataset
 
 Dataset management is an essential part of your evaluation lifecycle. Datasets can be saved locally as JSON, CSV, or JSONL, or pushed to Confident AI, where goldens built from failing production traces live alongside the ones you write.
@@ -1157,6 +1218,196 @@ An `EvaluationDataset` can contain either single-turn or multi-turn goldens, but
 </Tab>
 </Tabs>
 
+### List Datasets
+
+<Switch>
+
+<Case id="python">
+
+To see every dataset in your project on Confident AI, call `EvaluationDataset.list()`:
+
+```python
+from deepeval.dataset import EvaluationDataset
+
+for dataset in EvaluationDataset.list():
+    print(dataset.alias, dataset.multi_turn)
+```
+
+Each item is a `DatasetSummary` with the dataset's `id`, `alias` and whether it's `multi_turn`. Pass `confident_api_key` to list the datasets of a project other than the one you're logged in to.
+
+</Case>
+
+<Case id="typescript">
+
+<NotImplemented id="typescript" feature="Listing datasets">
+
+It lists every dataset in your project. Until it lands, pull a dataset by its alias as shown above.
+
+</NotImplemented>
+
+</Case>
+
+</Switch>
+
+### Add Or Get One Golden
+
+<Switch>
+
+<Case id="python">
+
+`push()` and `pull()` work on a whole dataset. To add a single golden to a dataset on Confident AI, or read one back, use `push_golden()` and `get_golden()`:
+
+```python
+from deepeval.dataset import EvaluationDataset, Golden
+
+dataset = EvaluationDataset()
+golden_id = dataset.push_golden(
+    Golden(input="What is the capital of Spain?", expected_output="Madrid"),
+    alias="My Evals Dataset",
+)
+golden = dataset.get_golden(golden_id, alias="My Evals Dataset")
+```
+
+There are **ONE** mandatory and **FOUR** optional parameters when calling `push_golden`:
+
+- `golden`: the `Golden` or `ConversationalGolden` to add.
+- [Optional] `finalized`: a boolean which when set to `False`, keeps the golden from being pulled until it's marked as finalized on the platform. Defaulted to `True`.
+- [Optional] `version`: a string specifying the dataset version to add the golden to.
+- [Optional] `alias`: a string naming the dataset. Defaulted to the alias the dataset was pulled with.
+- [Optional] `dataset_id`: a string specifying the dataset by id instead of `alias`.
+
+`push_golden()` returns the new golden's id, and also sets it on the golden you passed. `get_golden(golden_id)` returns a `Golden` or a `ConversationalGolden`, depending on the dataset, and takes the same `alias` or `dataset_id`.
+
+</Case>
+
+<Case id="typescript">
+
+<NotImplemented id="typescript" feature="Single-golden push and get">
+
+It adds or reads one golden without pushing or pulling the whole dataset. Until it lands, push and pull the dataset as shown above.
+
+</NotImplemented>
+
+</Case>
+
+</Switch>
+
+### Ingest Goldens From Production
+
+<Switch>
+
+<Case id="python">
+
+An ingestion task turns production traces, spans or threads into goldens as they arrive, so the dataset keeps growing with real usage. Create one on a dataset on Confident AI:
+
+```python
+from deepeval.dataset import (
+    AssignmentConfig,
+    AssignmentStrategy,
+    EvaluationDataset,
+    Filter,
+    FilterGroup,
+    FilterSet,
+    GoldenConfig,
+    GoldenField,
+    IngestionDataModel,
+)
+
+dataset = EvaluationDataset()
+task_id = dataset.create_ingestion_task(
+    "Production chats",
+    IngestionDataModel.TRACE,
+    enabled=True,
+    sample_rate=0.1,
+    filters=FilterSet(
+        operator="AND",
+        groups=[
+            FilterGroup(
+                operator="AND",
+                filters=[Filter(category="Trace Name", condition="Is", value="chat")],
+            )
+        ],
+    ),
+    include=[GoldenField.INPUT, GoldenField.ACTUAL_OUTPUT],
+    golden_config=GoldenConfig(tags=["production"]),
+    assignment_config=AssignmentConfig(
+        strategy=AssignmentStrategy.ROUND_ROBIN,
+        reviewer_emails=["ana@example.com", "sam@example.com"],
+    ),
+    alias="My Evals Dataset",
+)
+```
+
+There are **TWO** mandatory and **THIRTEEN** optional parameters when calling `create_ingestion_task`:
+
+- `name`: a string naming the task, unique within the dataset.
+- `data_model`: an `IngestionDataModel` enum specifying what to harvest. `THREAD` tasks fill multi-turn datasets, while `TRACE` and `SPAN` tasks fill single-turn ones.
+- [Optional] `description`: a string noting what the task harvests.
+- [Optional] `enabled`: a boolean which when set to `True`, starts the task. Defaulted to `False`, so a new task doesn't harvest anything until you enable it.
+- [Optional] `sample_rate`: a float between 0 and 1 specifying the fraction of matching items to ingest. Defaulted to `1`.
+- [Optional] `filters`: a `FilterSet` choosing which items to ingest. A `FilterSet` combines `FilterGroup`s with an `operator` of `"AND"` or `"OR"`, and each group combines its `Filter`s the same way. Each `Filter` matches one property, such as `"Trace Name"` or `"User Id"`, against a `value` using a `condition` such as `"Is"`, the same filters you can build on the platform.
+- [Optional] `span_type`: a string that restricts a `SPAN` task to spans of one kind: `"LLM"`, `"TOOL"`, `"RETRIEVER"`, `"AGENT"` or `"SPAN"`.
+- [Optional] `max_goldens`: an integer capping how many goldens the task will ever create.
+- [Optional] `include`: a list of `GoldenField`s to fill in from each harvested item, such as `GoldenField.INPUT`, `GoldenField.ACTUAL_OUTPUT` or `GoldenField.TURNS`. Fields you leave out stay empty. Defaulted to `INPUT` and `TURNS`.
+- [Optional] `golden_config`: a `GoldenConfig` with what every created golden starts with, described below.
+- [Optional] `transformer_config`: a `TransformerConfig` with the transformers that reshape harvested data, described below.
+- [Optional] `assignment_config`: an `AssignmentConfig` with who reviews the created goldens, described below.
+- [Optional] `alias`: a string naming the dataset. Defaulted to the alias the dataset was pulled with.
+- [Optional] `dataset_id`: a string specifying the dataset by id instead of `alias`.
+
+There are **SIX** optional parameters when creating a `GoldenConfig`:
+
+- [Optional] `tags`: a list of strings tagging every created golden.
+- [Optional] `metadata`: a dictionary merged into every golden's `additional_metadata`, alongside the id of the item it came from.
+- [Optional] `user_description`: a string set as every multi-turn golden's user description, instead of generating one.
+- [Optional] `persona_id`: a string specifying a persona on Confident AI to simulate every multi-turn golden as. Its characteristics replace `user_description`, and its interruptions, if it has any, replace `interruption`.
+- [Optional] `journey_id`: a string specifying a journey on Confident AI to assign every multi-turn golden to.
+- [Optional] `interruption`: an [`InterruptionBehavior`](/docs/conversation-simulator-voice-interruptions#setup-interruptions) setting how often, and how, the simulated user interrupts in every multi-turn golden.
+
+The multi-turn settings are ignored for single-turn datasets.
+
+There are **THREE** optional parameters when creating a `TransformerConfig`:
+
+- [Optional] `input_id`: a string specifying the transformer that reshapes the harvested input before it's stored.
+- [Optional] `output_id`: a string specifying the transformer that reshapes the harvested output before it's stored.
+- [Optional] `turns_id`: a string specifying the transformer that builds a multi-turn golden's `turns` from the harvested item, instead of reading them from its messages.
+
+There are **TWO** optional parameters when creating an `AssignmentConfig`:
+
+- [Optional] `strategy`: an `AssignmentStrategy` enum specifying how created goldens are shared out among the reviewers. `SINGLE_USER` gives every golden to one reviewer, `ROUND_ROBIN` deals them out in turn, and `RANDOM` assigns each one at random.
+- [Optional] `reviewer_emails`: a list of the email addresses of the project members to assign created goldens to.
+
+To manage existing tasks, pass the task id from `create_ingestion_task()`:
+
+```python
+task = dataset.get_ingestion_task(task_id, alias="My Evals Dataset")
+
+dataset.update_ingestion_task(
+    task_id,
+    include=[*task.include, GoldenField.EXPECTED_OUTPUT],
+    alias="My Evals Dataset",
+)
+```
+
+- `list_ingestion_tasks()`: lists the dataset's tasks, optionally only those with a given `data_model`.
+- `get_ingestion_task(task_id)`: returns a `DatasetIngestionTask`. Its `include`, `golden_config`, `transformer_config` and `assignment_config` mirror the parameters above, and `reviewers` lists each reviewer's name and email.
+- `update_ingestion_task(task_id, ...)`: takes the same parameters as `create_ingestion_task` and only changes the ones you pass. An `include` list replaces the whole set of included fields, while fields you leave unset in a config stay as they are.
+- `delete_ingestion_task(task_id)`: deletes the task. To stop it harvesting but keep it, update it with `enabled=False` instead.
+
+</Case>
+
+<Case id="typescript">
+
+<NotImplemented id="typescript" feature="Ingestion tasks">
+
+They turn production traces, spans or threads into goldens as they arrive. Until they land, create ingestion tasks on Confident AI.
+
+</NotImplemented>
+
+</Case>
+
+</Switch>
+
 ## Generate A Dataset
 
 Sometimes, you might not have datasets ready to use, and that's ok. `deepeval` provides two options for both single-turn and multi-turn use cases:
@@ -1324,6 +1575,8 @@ class Golden(BaseModel):
     additional_metadata: Optional[Dict] = None
     comments: Optional[str] = None
     custom_column_key_values: Optional[Dict[str, str]] = None
+    tags: Optional[List[str]] = None
+    source_files: Optional[List[str]] = None
 
     # Fields that you should ideally not populate
     actual_output: Optional[str] = None
@@ -1392,6 +1645,8 @@ class ConversationalGolden(BaseModel):
     additional_metadata: Optional[Dict] = None
     comments: Optional[str] = None
     custom_column_key_values: Optional[Dict[str, str]] = None
+    tags: Optional[List[str]] = None
+    source_files: Optional[List[str]] = None
 
     # Fields that you should ideally not populate
     turns: Optional[Turn] = None

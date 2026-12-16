@@ -363,6 +363,211 @@ prompt.update(
 )
 ```
 
+Each commit pins every tool at a version. By default that's the tool's latest version, but you can pin an older one with `version`:
+
+```python
+tool = Tool(
+    name="ExploreTool",
+    description="Tool used for browsing the internet",
+    mode=ToolMode.STRICT,
+    structured_schema=ToolInputSchema,
+    version="00.00.02",
+)
+```
+
+### Tool Calls In Messages
+
+Message-based prompts can include the tool calls an assistant made and the tool results that answered them, for example to show the model a worked example of using a tool:
+
+```python
+from deepeval.prompt import Prompt, PromptMessage, PromptToolCall
+
+prompt = Prompt(alias="Support Agent")
+prompt.push(
+    messages=[
+        PromptMessage(role="system", content="You answer questions about refunds."),
+        PromptMessage(role="user", content="Can I get a refund?"),
+        PromptMessage(
+            role="assistant",
+            content="",
+            tool_calls=[
+                PromptToolCall(id="call_1", name="search_docs", arguments={"query": "refund policy"})
+            ],
+        ),
+        PromptMessage(role="tool", content="Refunds within 30 days.", tool_call_id="call_1"),
+    ]
+)
+```
+
+There are **TWO** optional tool-call parameters on a `PromptMessage`:
+
+- [Optional] `tool_calls`: a list of `PromptToolCall`s the assistant made in this message. Each one takes an `id`, the tool's `name`, and its `arguments` as a dictionary or a JSON string.
+- [Optional] `tool_call_id`: a string, on a `"tool"` message, naming the `id` of the tool call this message answers.
+
+`interpolate()` keeps both, so the interpolated messages can be passed straight to your model provider.
+
+## Manage Prompts
+
+Once a prompt is pushed, you can manage it from code as well as from Confident AI: version it on branches, label versions, review changes in pull requests, and run evaluations automatically when it changes. Every method below acts on the prompt named by the `Prompt`'s `alias`.
+
+### Push Prompts
+
+`push()` saves a new commit of a prompt, creating the prompt if no prompt with that alias exists yet:
+
+```python title="main.py" showLineNumbers={true}
+from deepeval.prompt import Prompt
+
+prompt = Prompt(alias="First Prompt")
+prompt.push(
+    text="You are a helpful assistant. Greet {name}.",
+    commit_message="Greet the user by name",
+)
+```
+
+Supply either `text` or `messages`. There are **NINE** optional parameters when calling `push`:
+
+- [Optional] `text`: a string for a text-based prompt.
+- [Optional] `messages`: a list of `PromptMessage`s for a message-based prompt.
+- [Optional] `interpolation_type`: a `PromptInterpolationType` enum specifying how variables are written in the prompt. Defaulted to `PromptInterpolationType.FSTRING`.
+- [Optional] `model_settings`: the [`ModelSettings`](#model-settings) the prompt was written for.
+- [Optional] `output_type`: an `OutputType` enum specifying the [output](#output-settings) the prompt expects.
+- [Optional] `output_schema`: a `BaseModel` the output must match, if `output_type` is `OutputType.SCHEMA`.
+- [Optional] `tools`: a list of [`Tool`](#tools)s available to the prompt.
+- [Optional] `branch`: a string specifying the branch to push to. The branch is created from `main` if it doesn't exist yet. Defaulted to `main`.
+- [Optional] `commit_message`: a string describing what changed in this commit.
+
+:::tip
+Any [`MLLMImage`](/docs/evaluation-test-cases#including-images) you embed in `text` or in a message's `content` is uploaded along with the commit.
+:::
+
+### List Prompts
+
+To see every prompt in your project, call `Prompt.list()`:
+
+```python
+from deepeval.prompt import Prompt
+
+for prompt in Prompt.list():
+    print(prompt.alias, prompt.type)
+```
+
+Each item is a `PromptSummary` with the prompt's `id`, `alias` and `type`. Pass `confident_api_key` to list the prompts of a project other than the one you're logged in to.
+
+### Rename And Delete
+
+```python
+prompt = Prompt(alias="First Prompt")
+
+prompt.rename("Greeting Prompt")
+prompt.delete()
+```
+
+`rename()` changes the alias on Confident AI and on the `Prompt` object, so later calls on the same object keep working. Pulls by the old alias stop resolving once it's renamed. `delete()` deletes the prompt.
+
+### Labels
+
+A label, such as `production`, points at one version of a prompt at a time, so your app can pull by label with `prompt.pull(label="production")` while you move the label when a new version is ready:
+
+```python
+prompt = Prompt(alias="First Prompt")
+
+prompt.set_label("production", version="00.00.03")
+print(prompt.list_labels())
+prompt.delete_label("staging")
+```
+
+`set_label()` creates the label or moves it to `version`, which must already be released. `list_labels()` returns a list of `PromptLabel`s, each with a `label` and the `version` it points at.
+
+### Branches
+
+Push to a branch to try changes without touching `main`, then merge the branch once you're happy with it:
+
+```python
+prompt = Prompt(alias="First Prompt")
+
+prompt.push(text="Hi {name}!", branch="shorter-greeting")
+prompt.merge_branch("shorter-greeting", message="Use the shorter greeting")
+```
+
+`merge_branch()` creates a merge commit on `main` and returns it as a `PromptCommit`. `message` is optional and defaults to `Merged branch '<name>' into main.`
+
+### Pull Requests
+
+To have changes reviewed before they reach `main`, open a pull request from a branch instead of merging it directly:
+
+```python
+from deepeval.prompt import Prompt, PullRequestStatus
+
+prompt = Prompt(alias="First Prompt")
+
+pull_request_id = prompt.create_pull_request(
+    "Use the shorter greeting",
+    source_branch="shorter-greeting",
+    description="Shorter greetings tested better.",
+)
+open_pull_requests = prompt.list_pull_requests(status=PullRequestStatus.OPEN)
+commit = prompt.merge_pull_request(pull_request_id)
+```
+
+There are **TWO** mandatory and **TWO** optional parameters when calling `create_pull_request`:
+
+- `title`: a string for the pull request's title.
+- `source_branch`: a string naming the branch whose changes are proposed. It needs at least one commit.
+- [Optional] `target_branch`: a string naming the branch to merge into. Defaulted to `main`.
+- [Optional] `description`: a string describing what the pull request changes and why.
+
+`create_pull_request()` returns the pull request's id, which the other pull request methods take:
+
+- `list_pull_requests()`: lists pull requests, optionally filtered by `status` (a `PullRequestStatus` of `OPEN`, `MERGED` or `CLOSED`), `source_branch`, or a `search_term` in the title. Takes `page` and `page_size` too.
+- `get_pull_request(pull_request_id)`: returns one `PromptPullRequest`.
+- `update_pull_request(pull_request_id, title, description=None)`: changes the title and description.
+- `close_pull_request(pull_request_id)`: closes it without merging.
+- `merge_pull_request(pull_request_id)`: merges it and returns the merge commit as a `PromptCommit`.
+
+### Prompt Actions
+
+A prompt action runs an evaluation automatically when something happens to the prompt, such as a new commit, so every change is scored against a dataset:
+
+```python
+from deepeval.prompt import Prompt, PromptActionTrigger
+
+prompt = Prompt(alias="First Prompt")
+
+action_id = prompt.create_action(
+    "Greeting regression",
+    triggers=[PromptActionTrigger.COMMIT, PromptActionTrigger.PULL_REQUEST],
+    dataset="Greetings",
+    metric_collection="Tone",
+    variable_mapping={"name": "input"},
+)
+```
+
+There are **TWO** mandatory and **FOUR** optional parameters when calling `create_action`:
+
+- `name`: a string naming the action.
+- `triggers`: a list of `PromptActionTrigger`s that start the action. `COMMIT` is a new commit on any branch, `VERSION` is a version being released, `MERGE` is a branch being merged into `main`, and `PULL_REQUEST` is a pull request being opened.
+- [Optional] `dataset`: the alias of the dataset to evaluate against.
+- [Optional] `metric_collection`: the name of the metric collection to evaluate with.
+- [Optional] `variable_mapping`: a dictionary mapping each prompt variable to the golden field that fills it.
+- [Optional] `enabled`: a boolean which when set to `False`, keeps the action from running. Defaulted to `True`.
+
+`list_actions()` returns each action as a `PromptAction`. `update_action(action_id, ...)` takes the same parameters as `create_action`, and only changes the ones you pass. `delete_action(action_id)` removes the action.
+
+### Commit Test Runs
+
+To see how a commit performed, list the test runs that evaluated it:
+
+```python
+from deepeval.prompt import Prompt, PromptTestRunSource
+
+prompt = Prompt(alias="First Prompt")
+prompt.pull()
+
+test_runs = prompt.list_commit_test_runs(prompt.hash, source=PromptTestRunSource.AUTOMATED)
+```
+
+`source` is optional and filters by how each test run was started: `AUTOMATED` by a prompt action, `EXPERIMENT` from a prompt experiment, or `API` through the API or an SDK. `page` and `page_size` are optional too.
+
 ## FAQs
 
 <FAQs
