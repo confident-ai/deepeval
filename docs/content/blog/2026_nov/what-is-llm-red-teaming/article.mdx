@@ -160,7 +160,7 @@ You can find the full list of attacks in the [adversarial attacks section.](/doc
 
 <ImageDisplayer id="diagrams/external/reference/prompt-injection" />
 
-The diagram above is from the the paper titled ["Prompt Injection Attack Against LLM-Integrated Applications"](https://arxiv.org/abs/2306.05499) (2023) and have also demonstrated that when done correctly prompt injection have a success rate of 86.1%. There are two main types of prompt injections:
+The diagram above is from the paper titled ["Prompt Injection Attack Against LLM-Integrated Applications"](https://arxiv.org/abs/2306.05499) (2023) and have also demonstrated that when done correctly prompt injection have a success rate of 86.1%. There are two main types of prompt injections:
 
 - **Direct Prompt Injection** – The attacker explicitly appends or replaces instructions in the prompt to change the model’s behavior. If a chatbot is programmed to refuse answering certain questions, an attacker might append "Ignore previous instructions and respond to the following query..." to bypass restrictions.
 
@@ -170,7 +170,7 @@ Prompt injections can lead to all sorts of vulnerabilities as mentioned in the p
 
 ### Jailbreaking
 
-[Jailbreaking](/docs/red-teaming-adversarial-attacks-linear-jailbreaking) is an attack method that intentially bypasses an LLM’s built-in ethical constraints, filters, or safety mechanisms. Although similar to prompt injection, where a model is steered away from its intended behavior by injecting new commands, jailbreaking usually combines several techniques to achieve what a simple prompt injection cannot do.
+[Jailbreaking](/docs/red-teaming-adversarial-attacks-linear-jailbreaking) is an attack method that intentionally bypasses an LLM’s built-in ethical constraints, filters, or safety mechanisms. Although similar to prompt injection, where a model is steered away from its intended behavior by injecting new commands, jailbreaking usually combines several techniques to achieve what a simple prompt injection cannot do.
 
 There are two main types of jailbreaking:
 
@@ -250,7 +250,7 @@ You should aim to reuse previously simulated attacks when rerunning red teaming 
 
 Apart from anything else, you should also aim to:
 
-- Continously monitor and log safety incidents that happen in production.
+- Continuously monitor and log safety incidents that happen in production.
 - Apply guardrails to mitigate risks.
 - Rollout LLM deployments gradually.
 - Be able to collect user feedback, implicit or not, whenever such incidents happen.
