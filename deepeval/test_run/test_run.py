@@ -994,6 +994,18 @@ class TestRunManager:
         print(table)
 
     def post_test_run(self, test_run: TestRun) -> Optional[Tuple[str, str]]:
+        # The upload sends the test cases in batches and replaces the lists
+        # on ``test_run`` with the first batch. Put the full lists back, so
+        # that later readers (e.g. the JUnit XML export) see every test case.
+        test_cases = test_run.test_cases
+        conversational_test_cases = test_run.conversational_test_cases
+        try:
+            return self._post_test_run(test_run)
+        finally:
+            test_run.test_cases = test_cases
+            test_run.conversational_test_cases = conversational_test_cases
+
+    def _post_test_run(self, test_run: TestRun) -> Optional[Tuple[str, str]]:
         if (
             len(test_run.test_cases) == 0
             and len(test_run.conversational_test_cases) == 0
