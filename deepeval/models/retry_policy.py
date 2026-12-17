@@ -40,7 +40,9 @@ import functools
 import threading
 import logging
 import time
+import warnings
 
+from deepeval.errors import DeepEvalError
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Mapping, Optional, Sequence, Tuple, Union
 from collections.abc import Mapping as ABCMapping
@@ -874,42 +876,48 @@ except Exception:  # Anthropic optional
 # For rate limiting (429 Resource Exhausted), we treat *ClientError* as rate limit class
 # and gate retries using message markers (code sniffing).
 # See: https://github.com/googleapis/python-genai?tab=readme-ov-file#error-handling
-try:
-    module = require_dependency(
-        "google.genai",
-        provider_label="retry_policy",
-        install_hint="Install it with `pip install google-genai`.",
-    )
+def _build_google_error_policy():
+    try:
+        module = require_dependency(
+            "google.genai",
+            provider_label="retry_policy",
+            install_hint="Install it with `pip install google-genai`.",
+        )
 
-    _HTTPX_NET_EXCS = _httpx_net_excs()
-    _REQUESTS_EXCS = _requests_net_excs()
+        httpx_net_excs = _httpx_net_excs()
+        requests_net_excs = _requests_net_excs()
 
-    GOOGLE_MESSAGE_MARKERS = {
-        # retryable rate limit
-        "429": ("429", "resource_exhausted", "rate limit"),
-        # clearly non-retryable client codes
-        "401": ("401", "unauthorized", "api key"),
-        "403": ("403", "permission denied", "forbidden"),
-        "404": ("404", "not found"),
-        "400": ("400", "invalid argument", "bad request"),
-        "422": ("422", "failed_precondition", "unprocessable"),
-    }
+        google_message_markers = {
+            "429": ("429", "resource_exhausted", "rate limit"),
+            "401": ("401", "unauthorized", "api key"),
+            "403": ("403", "permission denied", "forbidden"),
+            "404": ("404", "not found"),
+            "400": ("400", "invalid argument", "bad request"),
+            "422": ("422", "failed_precondition", "unprocessable"),
+        }
 
-    GOOGLE_ERROR_POLICY = ErrorPolicy(
-        auth_excs=(),  # we will classify 401/403 via markers below (see non-retryable codes)
-        rate_limit_excs=(
-            module.gerrors.ClientError,
-        ),  # includes 429; markers decide retry vs not
-        network_excs=(module.gerrors.ServerError,)
-        + _HTTPX_NET_EXCS
-        + _REQUESTS_EXCS,  # treat 5xx as transient
-        http_excs=(),  # no reliable .status_code on exceptions; handled above
-        # Non-retryable codes for *ClientError*. Anything else is retried.
-        non_retryable_codes=frozenset({"400", "401", "403", "404", "422"}),
-        message_markers=GOOGLE_MESSAGE_MARKERS,
-    )
-except Exception:
-    GOOGLE_ERROR_POLICY = None
+        return ErrorPolicy(
+            auth_excs=(),
+            rate_limit_excs=(module.gerrors.ClientError,),
+            network_excs=(module.gerrors.ServerError,)
+            + httpx_net_excs
+            + requests_net_excs,
+            http_excs=(),
+            non_retryable_codes=frozenset({"400", "401", "403", "404", "422"}),
+            message_markers=google_message_markers,
+        )
+    except DeepEvalError:
+        return None
+    except Exception as exc:
+        warnings.warn(
+            f"Failed to initialize Google GenAI retry policy: {exc}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return None
+
+
+GOOGLE_ERROR_POLICY = _build_google_error_policy()
 
 #################
 # Grok Policy   #
