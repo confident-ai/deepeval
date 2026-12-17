@@ -643,6 +643,7 @@ def test_retry_logging_levels_change_at_runtime(
     assert not any(r.levelno == logging.WARNING for r in caplog.records)
     assert all(r.exc_info is None for r in caplog.records)
 
+
 def test_google_policy_missing_dependency_does_not_warn(monkeypatch):
     def raise_missing_dependency(*args, **kwargs):
         raise DeepEvalError("google.genai is missing")
@@ -661,9 +662,7 @@ def test_google_policy_unexpected_error_warns(monkeypatch):
     def raise_unexpected_error(*args, **kwargs):
         raise AttributeError("gerrors is unavailable")
 
-    monkeypatch.setattr(
-        rp, "require_dependency", raise_unexpected_error
-    )
+    monkeypatch.setattr(rp, "require_dependency", raise_unexpected_error)
 
     with pytest.warns(RuntimeWarning, match="gerrors is unavailable"):
         policy = rp._build_google_error_policy()
