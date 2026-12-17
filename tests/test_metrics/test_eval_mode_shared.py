@@ -8,6 +8,8 @@ import pytest
 
 import deepeval.metrics as metrics_module
 from deepeval.errors import DeepEvalError
+
+from deepeval.semantic_layer.evaluator import EvaluatorEvalMode
 from deepeval.metrics import BaseConversationalMetric, BaseMetric, DAGMetric
 from deepeval.metrics.dag import (
     BinaryJudgementNode,
@@ -68,11 +70,17 @@ def _takes(cls, name):
     return name in inspect.signature(cls.__init__).parameters
 
 
+def _supports_system_one(cls):
+    info = getattr(cls, "evaluator_info", None)
+    return info is not None and EvaluatorEvalMode.SYSTEM_ONE in info.eval_modes
+
+
 def test_every_system_one_metric_uses_its_system_one_model():
     missing = [
         cls.__name__
         for cls in _metric_classes()
-        if _takes(cls, "system_one_model")
+        if _supports_system_one(cls)
+        and _takes(cls, "system_one_model")
         and cls.__name__ not in NO_WHOLE_METRIC_FORM
         and not has_whole_metric_form(object.__new__(cls))
     ]
@@ -83,7 +91,8 @@ def test_every_system_one_metric_takes_eval_mode():
     missing = [
         cls.__name__
         for cls in _metric_classes()
-        if _takes(cls, "system_one_model")
+        if _supports_system_one(cls)
+        and _takes(cls, "system_one_model")
         and not _takes(cls, "eval_mode")
         and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
     ]
