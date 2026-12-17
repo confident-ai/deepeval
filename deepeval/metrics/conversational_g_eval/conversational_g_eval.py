@@ -92,6 +92,8 @@ class ConversationalGEval(BaseConversationalMetric):
         self.name = name
         if evaluation_params is None:
             evaluation_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+        else:
+            evaluation_params = list(evaluation_params)
 
         if MultiTurnParams.CONTENT not in evaluation_params:
             evaluation_params.append(MultiTurnParams.CONTENT)

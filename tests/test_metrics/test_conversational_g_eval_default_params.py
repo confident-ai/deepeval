@@ -65,6 +65,38 @@ def test_evaluation_params_default_to_content_and_role():
     ]
 
 
+def test_reused_evaluation_params_are_copied_for_each_metric():
+    params = [MultiTurnParams.CONTENT]
+    first = ConversationalGEval(
+        name="Professionalism", evaluation_params=params, model=_SchemaStubLLM()
+    )
+    second = ConversationalGEval(
+        name="Clarity", evaluation_params=params, model=_SchemaStubLLM()
+    )
+
+    assert params == [MultiTurnParams.CONTENT]
+    assert first.evaluation_params is not second.evaluation_params
+    for metric in (first, second):
+        assert metric.evaluation_params is not params
+        assert metric.evaluation_params == [
+            MultiTurnParams.CONTENT,
+            MultiTurnParams.ROLE,
+        ]
+
+
+def test_tuple_evaluation_params_are_copied_to_a_list():
+    metric = ConversationalGEval(
+        name="Professionalism",
+        evaluation_params=(MultiTurnParams.ROLE,),
+        model=_SchemaStubLLM(),
+    )
+
+    assert metric.evaluation_params == [
+        MultiTurnParams.ROLE,
+        MultiTurnParams.CONTENT,
+    ]
+
+
 @pytest.mark.parametrize("async_mode", [False, True])
 def test_measure_without_evaluation_params(async_mode):
     model = _SchemaStubLLM()
