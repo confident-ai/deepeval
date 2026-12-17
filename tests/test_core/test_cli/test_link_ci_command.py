@@ -641,7 +641,7 @@ EVAL_GATE_ARGS = [
     "link-ci",
     "--dataset",
     "support-goldens",
-    "--metric-collection",
+    "--evaluator-collection",
     "Support quality",
     "--yes",
 ]
@@ -662,14 +662,14 @@ def test_eval_gate_registers_the_repository_then_pushes_the_workflow_and_the_run
         "name": "support-bot",
         "defaultBranch": "main",
         "datasetAlias": "support-goldens",
-        "metricCollection": "Support quality",
+        "evaluatorCollection": "Support quality",
     }
     assert registration.branch_pushed is False
 
     workflow = _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH)
     assert f"uses: {EVAL_GATE_ACTION}" in workflow
-    assert 'dataset_alias: "support-goldens"' in workflow
-    assert 'dataset_version: "latest"' in workflow
+    assert "dataset_alias" not in workflow
+    assert "dataset_version" not in workflow
     assert "confident_api_key: ${{ secrets.CONFIDENT_API_KEY }}" in workflow
     assert "OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}" in workflow
     assert "      CONFIDENT_API_KEY:" not in workflow
@@ -745,7 +745,7 @@ def test_eval_gate_workflow_is_valid_yaml_that_runs_the_action_last(
     job = workflow["jobs"]["eval-gate"]
     assert workflow[True]["push"]["branches"] == ["main"]
     assert job["steps"][-1]["uses"] == EVAL_GATE_ACTION
-    assert job["steps"][-1]["with"]["dataset_version"] == "ci-main"
+    assert "dataset_version" not in job["steps"][-1]["with"]
     assert job["steps"][-1]["with"]["base_url"].startswith("https://")
     assert eval_gate.registration.calls[0].body["datasetVersion"] == "ci-main"
 

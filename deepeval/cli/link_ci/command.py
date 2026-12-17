@@ -1,8 +1,8 @@
 """`deepeval link-ci`: open a pull request that adds a GitHub Actions workflow
 linked to the repository on Confident AI's CI/CD page. By default the workflow
 runs `deepeval test run` on every pull request; with `--dataset` or
-`--metric-collection` it runs Confident AI's eval gate, which scores your app
-on a dataset with a metric collection and compares it to the default
+`--evaluator-collection` it runs Confident AI's eval gate, which scores your app
+on a dataset with an evaluator collection and compares it to the default
 branch."""
 
 import re
@@ -88,10 +88,10 @@ LINK_CI_HELP = (
     "Open a pull request that runs your last `deepeval test run` with GitHub "
     "Actions on every pull request and push to the default branch. Each run "
     "is linked to the repository on Confident AI's CI/CD page. With "
-    "`--dataset` or `--metric-collection`, the pull request adds Confident "
-    "AI's eval gate instead, which scores your app on a dataset with a metric "
-    "collection on every pull request. Uses your own git and GitHub CLI "
-    "(`gh`) login; no GitHub token is sent to Confident AI."
+    "`--dataset` or `--evaluator-collection`, the pull request adds Confident "
+    "AI's eval gate instead, which scores your app on a dataset with an "
+    "evaluator collection on every pull request. Uses your own git and "
+    "GitHub CLI (`gh`) login; no GitHub token is sent to Confident AI."
 )
 
 DEFAULT_BRANCH_NAME = "deepeval/link-ci-cd"
@@ -141,7 +141,7 @@ class ExistingWorkflow:
 class EvalGateOptions:
     dataset_alias: Optional[str]
     dataset_version: Optional[str]
-    metric_collection: Optional[str]
+    evaluator_collection: Optional[str]
 
 
 class ExistingSecretChoice(Enum):
@@ -493,8 +493,6 @@ def _plan_eval_gate(
         secret_sources={},
         working_directory=_working_directory(cwd, root),
         env=env,
-        dataset_alias=options.dataset_alias,
-        dataset_version=options.dataset_version,
     )
     entrypoint_on_default_branch = exists_on_ref(
         root, context.default_ref, EVAL_GATE_ENTRYPOINT_PATH
@@ -518,10 +516,10 @@ def _plan_eval_gate(
         summary=[
             ("Dataset", _dataset_label(options)),
             (
-                "Metric collection",
+                "Evaluator collection",
                 (
-                    escape(options.metric_collection)
-                    if options.metric_collection
+                    escape(options.evaluator_collection)
+                    if options.evaluator_collection
                     else "[dim]choose it on the CI/CD page[/]"
                 ),
             ),
@@ -625,7 +623,7 @@ def _resolve_gh(
     if installed is None:
         if required:
             raise LinkCiError(
-                "Connecting a dataset or metric collection needs the GitHub "
+                "Connecting a dataset or evaluator collection needs the GitHub "
                 f"CLI to look up {repository.full_name}. Install it from "
                 f"{GH_INSTALL_URL}, run `gh auth login`, then run this again."
             )
@@ -652,7 +650,7 @@ def _resolve_gh(
         raise LinkCiError(
             "Log in to the GitHub CLI with "
             f"`gh auth login --hostname {repository.host}`, then run this "
-            "again. Connecting a dataset or metric collection uses it to "
+            "again. Connecting a dataset or evaluator collection uses it to "
             f"look up {repository.full_name}."
         )
     return None
@@ -690,8 +688,8 @@ def _register_repository(
         body["datasetAlias"] = options.dataset_alias
     if options.dataset_version:
         body["datasetVersion"] = options.dataset_version
-    if options.metric_collection:
-        body["metricCollection"] = options.metric_collection
+    if options.evaluator_collection:
+        body["evaluatorCollection"] = options.evaluator_collection
     if pull_request_number is not None:
         body["linkPullRequestNumber"] = pull_request_number
     try:
@@ -724,7 +722,7 @@ def _assert_repository_linkable(
     if (data or {}).get("source") == GITHUB_APP_SOURCE:
         raise LinkCiError(
             f"{repository.full_name} is connected to this project through the "
-            "GitHub App. Change its dataset and metric collection on "
+            "GitHub App. Change its dataset and evaluator collection on "
             "Confident AI's CI/CD page."
         )
 
@@ -1097,10 +1095,10 @@ def _eval_gate_pull_request_body(default_branch: str) -> str:
             f"On every pull request into `{default_branch}` it calls `run(input)` "
             f"in `{EVAL_GATE_ENTRYPOINT_PATH}` for each golden in the "
             "repository's dataset, Confident AI scores the outputs with the "
-            "repository's metric collection, and the pull request is compared "
-            f"against the latest run on `{default_branch}`. Every push to "
-            f"`{default_branch}` refreshes that baseline, and each run is "
-            "listed under this repository on Confident AI's CI/CD page.",
+            "repository's evaluator collection, and the pull request is "
+            f"compared against the latest run on `{default_branch}`. Every "
+            f"push to `{default_branch}` refreshes that baseline, and each "
+            "run is listed under this repository on Confident AI's CI/CD page.",
             "",
             "Before merging:",
             f"- Implement `run(input)` in `{EVAL_GATE_ENTRYPOINT_PATH}` so it "
@@ -1323,7 +1321,7 @@ def _link_eval_gate(
         label
         for label, value in (
             ("a dataset", options.dataset_alias),
-            ("a metric collection", options.metric_collection),
+            ("an evaluator collection", options.evaluator_collection),
         )
         if not value
     ]
@@ -1335,7 +1333,7 @@ def _link_eval_gate(
         )
     else:
         console.print(
-            "» Change the dataset, metric collection or tolerance on "
+            "» Change the dataset, evaluator collection or tolerance on "
             "Confident AI's CI/CD page:",
             soft_wrap=True,
         )
@@ -1360,10 +1358,10 @@ def link_ci_command(
         "--dataset-version",
         help="The version of --dataset to gate on. Defaults to the latest.",
     ),
-    metric_collection: Optional[str] = typer.Option(
+    evaluator_collection: Optional[str] = typer.Option(
         None,
-        "--metric-collection",
-        help="The metric collection Confident AI scores each pull request "
+        "--evaluator-collection",
+        help="The evaluator collection Confident AI scores each pull request "
         "with. Implies the eval gate, like --dataset.",
     ),
     yes: bool = typer.Option(
@@ -1385,14 +1383,14 @@ def link_ci_command(
     options = EvalGateOptions(
         dataset_alias=dataset,
         dataset_version=dataset_version,
-        metric_collection=metric_collection,
+        evaluator_collection=evaluator_collection,
     )
-    eval_gate = bool(dataset or dataset_version or metric_collection)
+    eval_gate = bool(dataset or dataset_version or evaluator_collection)
     try:
         if eval_gate and test_file_or_directory:
             raise LinkCiError(
-                "Pass either the tests to run or --dataset/--metric-collection, "
-                "not both."
+                "Pass either the tests to run or "
+                "--dataset/--evaluator-collection, not both."
             )
         if eval_gate:
             _link_eval_gate(cwd, options, yes, branch)

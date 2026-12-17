@@ -420,13 +420,13 @@ Add any other keys your app needs to the repository secrets and to the workflow'
 
 ### Gate Pull Requests on a Dataset
 
-To score every pull request on a dataset with a metric collection on Confident AI, instead of running a test file, pass them to `deepeval link-ci`:
+To score every pull request on a dataset with an evaluator collection on Confident AI, instead of running a test file, pass them to `deepeval link-ci`:
 
 ```bash
-deepeval link-ci --dataset my-dataset --metric-collection "My Metrics"
+deepeval link-ci --dataset my-dataset --evaluator-collection "My Evaluators"
 ```
 
-It connects the repository to your Confident AI project, so its dataset, metric collection and tolerance can be changed later on the CI/CD page, and then opens a pull request that adds:
+It connects the repository to your Confident AI project, so its dataset, evaluator collection and tolerance can be changed later on the CI/CD page, and then opens a pull request that adds:
 
 - `.github/workflows/confident-eval-gate.yml`, which runs Confident AI's eval gate on every pull request and every push to your default branch.
 - `confident_eval.py` at the repository root, with a `run(input)` function to fill in. The gate calls it once per golden; return your app's output as a string. If you already have a `confident_eval.py`, it's used as it is.

@@ -7,7 +7,7 @@ import sys
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 WORKFLOW_PATH = ".github/workflows/deepeval.yml"
 EVAL_GATE_WORKFLOW_PATH = ".github/workflows/confident-eval-gate.yml"
@@ -178,8 +178,6 @@ class EvalGateWorkflowConfig:
     secret_sources: Dict[str, str]
     working_directory: str = ""
     env: Dict[str, str] = field(default_factory=dict)
-    dataset_alias: Optional[str] = None
-    dataset_version: Optional[str] = None
 
 
 def _eval_gate_install_steps(config: EvalGateWorkflowConfig) -> List[str]:
@@ -225,16 +223,10 @@ def build_eval_gate_workflow(config: EvalGateWorkflowConfig) -> str:
         f"      {name}: {json.dumps(value)}"
         for name, value in sorted(config.env.items())
     ]
-    action_inputs = [f"          base_url: {json.dumps(config.base_url)}"]
-    if config.dataset_alias:
-        action_inputs += [
-            f"          dataset_alias: {json.dumps(config.dataset_alias)}",
-            "          dataset_version: "
-            + json.dumps(config.dataset_version or "latest"),
-        ]
-    action_inputs.append(
-        f"          confident_api_key: ${{{{ secrets.{config.api_key_secret} }}}}"
-    )
+    action_inputs = [
+        f"          base_url: {json.dumps(config.base_url)}",
+        f"          confident_api_key: ${{{{ secrets.{config.api_key_secret} }}}}",
+    ]
     lines = [
         f"name: {EVAL_GATE_CHECK_NAME}",
         "",
