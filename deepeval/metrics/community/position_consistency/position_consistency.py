@@ -88,9 +88,9 @@ class PositionConsistencyMetric(BaseArenaMetric):
     judge calls on the same ordering that picked the same winner, and
     ``across_order_agreement`` the same share for pairs of calls on different
     orderings. If order has no effect on the judge, both have the same
-    expected value, so ``within_order_agreement`` clearly above
-    ``across_order_agreement`` points to an order effect. Both are ``None``
-    when ``repeats`` is 1.
+    expected value. With few repeats the two can differ by chance alone, so the
+    reason states both shares and does not conclude whether the order caused
+    a tie. Both are ``None`` when ``repeats`` is 1.
     """
 
     def __init__(
@@ -382,21 +382,17 @@ class PositionConsistencyMetric(BaseArenaMetric):
         )
 
     def _tie_cause(self) -> str:
+        # With repeats, the two agreement shares in _agreement_note are the
+        # evidence. A gap between them can come from chance alone (a coin
+        # judge shows one in a large share of runs at small repeats), so no
+        # conclusion is drawn from it here.
         if self.within_order_agreement is None:
             return (
                 " With one call per ordering, a tie cannot be told apart from "
-                "judge sampling noise; set repeats above 1 to check."
+                "judge sampling noise; set repeats above 1 to compare "
+                "agreement within and across orderings."
             )
-        if self.within_order_agreement > self.across_order_agreement:
-            return (
-                " Calls on the same ordering agreed more often than calls on "
-                "different orderings, which points to an order effect."
-            )
-        return (
-            " Calls on the same ordering agreed no more often than calls on "
-            "different orderings, so the tie is consistent with judge "
-            "sampling noise rather than an order effect."
-        )
+        return ""
 
     def _build_reason(self, orders: List[List[str]], winners: List[str]) -> str:
         total = len(winners)

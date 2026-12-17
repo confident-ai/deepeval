@@ -301,26 +301,34 @@ def test_noisy_judge_agrees_equally_within_and_across_orderings():
     assert metric.winner is None
     assert metric.within_order_agreement == 0.0
     assert metric.across_order_agreement == 0.5
-    assert "consistent with judge sampling noise" in metric.reason
-    assert "points to an order effect" not in metric.reason
+    assert "same ordering agreed 0%" in metric.reason
+    assert "different orderings 50%" in metric.reason
+    assert "order effect" not in metric.reason
 
 
-def test_position_biased_judge_with_repeats_points_to_order():
+def test_position_biased_judge_with_repeats_states_both_agreements():
+    # With repeats=4 a 100% vs 0% gap is rare for a judge without an order
+    # effect; at repeats=2 it shows up in 2 of 6 arrangements of the winners.
+    # The reason reports the two shares and leaves the conclusion to the user.
     metric = PositionConsistencyMetric(
         name="Correctness",
         evaluation_params=PARAMS,
         evaluation_steps=STEPS,
         model=FirstShownJudge(),
-        repeats=2,
+        repeats=4,
         async_mode=False,
     )
 
     metric.measure(arena("4 GOOD", "5"))
 
+    assert len(metric.winners_by_order) == 8
     assert metric.winner is None
     assert metric.within_order_agreement == 1.0
     assert metric.across_order_agreement == 0.0
-    assert "points to an order effect" in metric.reason
+    assert "same ordering agreed 100%" in metric.reason
+    assert "different orderings 0%" in metric.reason
+    assert "order effect" not in metric.reason
+    assert "sampling noise" not in metric.reason
 
 
 def test_tie_without_repeats_is_not_attributed_to_order():
@@ -366,6 +374,30 @@ def test_agreement_shares_match_for_a_judge_without_order_effect():
 
     assert sum(within) / len(within) == pytest.approx(0.5, abs=0.05)
     assert sum(across) / len(across) == pytest.approx(0.5, abs=0.05)
+
+
+@pytest.mark.parametrize("repeats", [2, 3, 4, 5])
+def test_coin_judge_tie_is_never_blamed_on_order(repeats):
+    # A judge that ignores order can still show within-order agreement above
+    # across-order agreement by chance. Its ties must not be called an order
+    # effect.
+    ties = 0
+    for seed in range(100):
+        metric = PositionConsistencyMetric(
+            name="Correctness",
+            evaluation_params=PARAMS,
+            evaluation_steps=STEPS,
+            model=CoinJudge(seed),
+            repeats=repeats,
+            async_mode=False,
+        )
+        metric.measure(arena("4 GOOD", "5"))
+        if metric.winner is None:
+            ties += 1
+            assert "order effect" not in metric.reason
+            assert "Pairs of calls on the same ordering agreed" in metric.reason
+
+    assert ties > 0
 
 
 def test_agreement_is_none_without_repeats():
