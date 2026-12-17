@@ -110,6 +110,10 @@ def inspect_command(
 
 
 def _print_run_list(target: str) -> None:
+    from rich.console import Console
+    from rich.table import Table
+    from rich.text import Text
+
     from deepeval import sqlite_store
 
     parsed = sqlite_store.parse_source(target)
@@ -120,14 +124,14 @@ def _print_run_list(target: str) -> None:
         )
     db_path, _ = parsed
     runs = sqlite_store.list_test_runs(db_path, limit=50)
+    console = Console()
     if not runs:
-        print(f"[dim]{db_path} contains no test runs yet.[/dim]")
+        console.print(
+            Text(f"{db_path} contains no test runs yet.", style="dim")
+        )
         return
 
-    from rich.console import Console
-    from rich.table import Table
-
-    table = Table(title=str(db_path))
+    table = Table(title=Text(str(db_path)))
     table.add_column("id", justify="right")
     table.add_column("created_at (UTC)")
     table.add_column("identifier")
@@ -139,7 +143,7 @@ def _print_run_list(target: str) -> None:
         table.add_row(
             str(r["id"]),
             (r.get("created_at") or "")[:19].replace("T", " "),
-            r.get("identifier") or "",
+            Text(r.get("identifier") or ""),
             "" if r.get("test_passed") is None else str(r["test_passed"]),
             "" if r.get("test_failed") is None else str(r["test_failed"]),
             (
@@ -153,10 +157,12 @@ def _print_run_list(target: str) -> None:
                 else f"{r['evaluation_cost']:.4f}"
             ),
         )
-    Console().print(table)
-    print(
-        "[dim]Open one with: [bold]deepeval inspect "
-        f"{db_path} --run-id <id>[/bold][/dim]"
+    console.print(table)
+    console.print(
+        Text.assemble(
+            ("Open one with: ", "dim"),
+            (f"deepeval inspect {db_path} --run-id <id>", "dim bold"),
+        )
     )
 
 
