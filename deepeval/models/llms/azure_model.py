@@ -97,8 +97,6 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
             temperature = float(temperature)
         elif settings.TEMPERATURE is not None:
             temperature = settings.TEMPERATURE
-        else:
-            temperature = 0.0
 
         cost_per_input_token = (
             cost_per_input_token
@@ -142,9 +140,13 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
 
         self.model_data = OPENAI_MODELS_DATA.get(model)
 
-        # Omit temperature for models that don't support it
+        # Omit temperature for models that don't support it, and avoid
+        # defaulting to 0.0 when the model is absent from OPENAI_MODELS_DATA
+        # (e.g. Azure deployment names for GPT-5 / reasoning models).
         if self.model_data and self.model_data.supports_temperature is False:
             temperature = None
+        elif temperature is None and model in OPENAI_MODELS_DATA:
+            temperature = 0.0
 
         cost_per_input_token, cost_per_output_token = require_costs(
             self.model_data,
