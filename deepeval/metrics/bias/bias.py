@@ -331,6 +331,7 @@ class BiasMetric(BaseMetric):
             self,
             self.verdicts,
             passing=(Verdict.NO,),
+            expected_count=len(self.opinions),
         )
 
     @property
