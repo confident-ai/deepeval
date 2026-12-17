@@ -906,8 +906,21 @@ def _build_google_error_policy():
             non_retryable_codes=frozenset({"400", "401", "403", "404", "422"}),
             message_markers=google_message_markers,
         )
-    except DeepEvalError:
-        return None
+    except DeepEvalError as exc:
+        cause = exc.__cause__
+
+        if isinstance(cause, ModuleNotFoundError) and cause.name in (
+            "google",
+            "google.genai",
+        ):
+            return None
+
+        warnings.warn(
+            f"Failed to initialize Google GenAI retry policy: {cause or exc}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
     except Exception as exc:
         warnings.warn(
             f"Failed to initialize Google GenAI retry policy: {exc}",
