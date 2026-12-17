@@ -59,6 +59,34 @@ def test_drop_delimiter_is_not_a_character_that_occurs_in_answers():
     assert DELIMITER not in "0123456789,.- abcdefghijklmnopqrstuvwxyz"
 
 
+@pytest.mark.parametrize(
+    "target, prediction",
+    [("3.5", "35"), ("35", "3.5"), (".5", "5"), ("$3.5", "$35")],
+)
+def test_drop_decimal_point_is_significant(target, prediction):
+    # Previously the decimal point was stripped with the other punctuation, so
+    # "3.5" and "35" both normalized to "35" and a wrong answer scored 1.
+    assert Scorer.quasi_contains_score([target], prediction) == 0
+    assert Scorer.quasi_exact_match_score(target, prediction) == 0
+
+
+@pytest.mark.parametrize(
+    "target, prediction",
+    [
+        ("3.5", "3.5"),
+        ("3.5", "3.5."),
+        ("3.5", "$3.5"),
+        ("3.5 million", "3.5 million."),
+        ("1,000", "1000"),
+        ("U.S.", "US"),
+        ("The Paris.", "paris"),
+    ],
+)
+def test_drop_other_punctuation_is_still_ignored(target, prediction):
+    assert Scorer.quasi_contains_score([target], prediction) == 1
+    assert Scorer.quasi_exact_match_score(target, prediction) == 1
+
+
 # --------------------------------------------------------------------------- #
 # BigBenchHard: the batch path must not corrupt schema-constrained answers
 # --------------------------------------------------------------------------- #
