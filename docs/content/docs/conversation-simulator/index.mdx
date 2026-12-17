@@ -103,10 +103,11 @@ conversational_test_cases = simulator.simulate(conversational_goldens=[conversat
 
 The `persona` describes who is talking; the `scenario` describes what they want. See [Personas](/docs/conversation-simulator-voice-personas) for how to write one, and for the voice-only settings — voice, background noise, interruptions — that a persona also carries.
 
-There are **ONE** mandatory and **ONE** optional parameter when calling the `simulate` method:
+There are **ONE** mandatory and **TWO** optional parameters when calling the `simulate` method:
 
 - `conversational_goldens`: a list of `ConversationalGolden`s that specify the scenario and persona.
 - [Optional] `max_user_simulations`: an integer that specifies the maximum number of user-assistant message cycles to simulate per conversation. Defaulted to `10`.
+- [Optional] `stream`: a boolean which when set to `True`, shows each conversation live on Confident AI as it is simulated, in a test run that evaluating the conversations continues. Set it to `False` to only simulate, without sending anything to Confident AI. Only applies when you're logged in to Confident AI. Defaulted to `True`.
 
 A simulation ends when `max_user_simulations` has been reached, when the `stopping_controller` decides the conversation should end, or when the `simulation_graph` reaches a `terminal=True` node. By default, the simulator checks whether the conversation has achieved the expected outcome outlined in a `ConversationalGolden`.
 
