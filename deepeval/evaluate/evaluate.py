@@ -258,7 +258,10 @@ def evaluate(
 
     has_expectations = any(case.expectations for case in test_cases)
     if metrics or classifiers or has_expectations:
-        if metrics and not has_expectations:
+        # Expectations can only supply a verdict for the case they belong to.
+        if metrics and not (
+            test_cases and all(case.expectations for case in test_cases)
+        ):
             check_at_least_one_metric_has_threshold(metrics)
 
         # Conversations a simulator streamed in a moment ago keep their run.
