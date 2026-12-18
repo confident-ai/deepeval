@@ -43,7 +43,9 @@ def test_knowledge_retention_survives_none_verdicts_and_extra_keys_sync():
         json.dumps({"verdict": "no", "reason": "remembered", "extra_key": 1}),
         json.dumps({"reason": "Retained knowledge well."}),
     ]
-    metric = KnowledgeRetentionMetric(model=_LooseJsonModel(responses), async_mode=False)
+    metric = KnowledgeRetentionMetric(
+        model=_LooseJsonModel(responses), async_mode=False
+    )
     tc = ConversationalTestCase(turns=_turns())
     score = metric.measure(tc, _show_indicator=False)
     assert score == 1.0
@@ -58,7 +60,9 @@ async def test_knowledge_retention_survives_none_verdicts_and_extra_keys_async()
         json.dumps({"verdict": "yes", "reason": "forgot", "extra_key": True}),
         json.dumps({"reason": "Missed one fact."}),
     ]
-    metric = KnowledgeRetentionMetric(model=_LooseJsonModel(responses), async_mode=True)
+    metric = KnowledgeRetentionMetric(
+        model=_LooseJsonModel(responses), async_mode=True
+    )
     tc = ConversationalTestCase(turns=_turns())
     score = await metric.a_measure(tc, _show_indicator=False)
     assert score == 0.0
