@@ -540,10 +540,13 @@ def test_flushing_traces_flushes_exported_spans(tracer, exporter):
     assert [span.name for span in exporter.get_finished_spans()] == ["chat"]
 
 
-
 def test_same_end_time_prefers_later_model_output():
     """When two spans end in the same clock tick, the later span's output wins."""
-    from deepeval.tracing.otel.bridge import _content_of, _derive_content, _TraceState
+    from deepeval.tracing.otel.bridge import (
+        _content_of,
+        _derive_content,
+        _TraceState,
+    )
     from deepeval.tracing.types import LlmSpan, Trace, TraceSpanStatus
 
     span1 = LlmSpan(
@@ -587,7 +590,11 @@ def test_same_end_time_prefers_later_model_output():
 
 
 def test_owned_trace_same_end_time_prefers_completion_order_over_uuid():
-    from deepeval.tracing.otel.bridge import _TraceState, _depth_first, _trace_content
+    from deepeval.tracing.otel.bridge import (
+        _TraceState,
+        _depth_first,
+        _trace_content,
+    )
     from deepeval.tracing.types import Trace
 
     earlier = LlmSpan(
