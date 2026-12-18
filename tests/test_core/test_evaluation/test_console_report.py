@@ -343,7 +343,6 @@ def test_markdown_export_keeps_pipes_and_line_breaks_inside_their_cells(
     assert classifier_aggregate[4].strip() == "1"
 
 
-
 def test_console_report_escapes_rich_markup_tags():
     """Text with closing/opening bracket tags like [/INST] or [red]x[/red] must not crash or strip."""
     import io
