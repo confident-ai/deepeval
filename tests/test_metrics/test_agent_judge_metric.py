@@ -9,11 +9,13 @@ import pytest
 from deepeval.errors import DeepEvalError, ToolCallingUnsupportedError
 from deepeval.metrics.agent_judge import AgentJudge
 from deepeval.metrics.g_eval import Rubric
+from deepeval.metrics.utils import copy_metrics
 from deepeval.models import LLMToolCall, LLMToolResponse
 from deepeval.semantic_layer.evaluator import EvaluatorEvalMode, EvaluatorTarget
 from deepeval.test_case import Audio, ConversationalTestCase, LLMTestCase, Turn
 from tests.test_metrics.system_one_fakes import (
     CannedLLM,
+    FakeAudioDecisionModel,
     FakeSystemOneModel,
     ScriptedLLM,
 )
@@ -1002,8 +1004,13 @@ def test_default_decision_models_can_be_turned_off(monkeypatch):
         "initialize_system_one_model",
         lambda model, mode: FakeSystemOneModel(),
     )
+    monkeypatch.setattr(
+        "deepeval.metrics.voice.base_metric._default_audio_decision_model",
+        FakeAudioDecisionModel,
+    )
     with_default = AgentJudge(name="x", prompt="p", model=CannedLLM())
     assert with_default.decision_model is not None
+    assert with_default.audio_decision_model is not None
 
     without = AgentJudge(
         name="x",
@@ -1014,3 +1021,8 @@ def test_default_decision_models_can_be_turned_off(monkeypatch):
     assert without.decision_model is None
     assert without.audio_decision_model is None
     assert "jev_eval" not in without.available_evaluators
+
+    copied = copy_metrics([without])[0]
+    assert copied.decision_model is None
+    assert copied.audio_decision_model is None
+    assert "jev_eval" not in copied.available_evaluators
