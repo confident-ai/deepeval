@@ -217,8 +217,8 @@ class Prompt:
         if ext != ".json" and ext != ".txt":
             raise ValueError("Only .json and .txt files are supported")
 
-        file_name = os.path.basename(file_path).split(".")[0]
-        self.alias = file_name
+        if self.alias is None:
+            self.alias = os.path.splitext(os.path.basename(file_path))[0]
         with open(file_path, "r") as f:
             content = f.read()
         try:
