@@ -835,7 +835,6 @@ class TestDatasetVersion:
         assert test_cases[0]._dataset_version == "00.00.03"
 
 
-
 def test_push_queue_and_update_golden_preserve_local_fields():
     import threading
     from unittest import mock
@@ -867,7 +866,9 @@ def test_push_queue_and_update_golden_preserve_local_fields():
         id="g-1",
         input="q",
         name="case-1",
-        retrieval_context=[RetrievedContextData(source="doc.pdf", context="ctx")],
+        retrieval_context=[
+            RetrievedContextData(source="doc.pdf", context="ctx")
+        ],
         expectations=Expectations(model=_UnpicklableJudge()),
     )
     convo_golden = ConversationalGolden(

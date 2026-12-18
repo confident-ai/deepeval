@@ -1213,9 +1213,7 @@ class EvaluationDataset:
             )
         except AttributeError:
             # Pydantic version below 2.0
-            golden_body = prepared_golden.dict(
-                by_alias=True, exclude_none=True
-            )
+            golden_body = prepared_golden.dict(by_alias=True, exclude_none=True)
         strip_local_expectation_fields([golden_body])
         golden_body["finalized"] = finalized
 
