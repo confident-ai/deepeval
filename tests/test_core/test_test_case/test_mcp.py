@@ -373,3 +373,96 @@ class TestOfficialMCPServerOnTestCases:
                 actual_output="Found it",
                 mcp_servers=["not-a-server"],
             )
+
+
+class TestAssertTestClassifiesMCPTools:
+    """`assert_test` (what `deepeval test run` calls) must tag MCP tool calls
+    from a test case's own `mcp_servers`, as `evaluate()` does, so MCP
+    metrics see the calls."""
+
+    @staticmethod
+    def _recording_metric(metric_base, seen_types):
+        # Async runs measure a copy of the metric, so record into a shared list.
+        class RecordingMetric(metric_base):
+            threshold = 0.5
+
+            def _record(self, test_case):
+                if isinstance(test_case, ConversationalTestCase):
+                    tools = [
+                        tool
+                        for turn in test_case.turns
+                        for tool in (turn.tools_called or [])
+                    ]
+                else:
+                    tools = test_case.tools_called or []
+                seen_types.extend(tool.type for tool in tools)
+                self.score, self.success = 1.0, True
+                return self.score
+
+            def measure(self, test_case, *args, **kwargs):
+                return self._record(test_case)
+
+            async def a_measure(self, test_case, *args, **kwargs):
+                return self._record(test_case)
+
+            def is_successful(self):
+                return True
+
+            @property
+            def __name__(self):
+                return "Recording"
+
+        return RecordingMetric()
+
+    @pytest.mark.parametrize("run_async", [False, True])
+    def test_conversational_test_case(self, run_async):
+        from deepeval import assert_test
+        from deepeval.metrics import BaseConversationalMetric
+
+        test_case = ConversationalTestCase(
+            mcp_servers=[
+                MCPServer(
+                    server_name="GitHub", available_tools=[{"name": "search"}]
+                )
+            ],
+            turns=[
+                Turn(role="user", content="Find the issue"),
+                Turn(
+                    role="assistant",
+                    content="Found it",
+                    tools_called=[
+                        ToolCall(name="search"),
+                        ToolCall(name="local_fn"),
+                    ],
+                ),
+            ],
+        )
+        seen_types = []
+        metric = self._recording_metric(BaseConversationalMetric, seen_types)
+
+        assert_test(test_case, [metric], run_async=run_async)
+
+        assert seen_types == [ToolCallType.MCP, ToolCallType.FUNCTION]
+        assert test_case.turns[1]._mcp_interaction
+
+    @pytest.mark.parametrize("run_async", [False, True])
+    def test_llm_test_case(self, run_async):
+        from deepeval import assert_test
+        from deepeval.metrics import BaseMetric
+
+        test_case = LLMTestCase(
+            input="Find the issue",
+            actual_output="Found it",
+            mcp_servers=[
+                MCPServer(
+                    server_name="GitHub", available_tools=[{"name": "search"}]
+                )
+            ],
+            tools_called=[ToolCall(name="search"), ToolCall(name="local_fn")],
+        )
+        seen_types = []
+        metric = self._recording_metric(BaseMetric, seen_types)
+
+        assert_test(test_case, [metric], run_async=run_async)
+
+        assert seen_types == [ToolCallType.MCP, ToolCallType.FUNCTION]
