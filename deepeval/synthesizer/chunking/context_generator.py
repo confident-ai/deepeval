@@ -750,6 +750,7 @@ class ContextGenerator:
         evaluated_chunks = []
         scores = []
         retry_count = 0
+        best_rejected = None
         for chunk in chunks:
             score = self.evaluate_chunk(chunk)
             if score > self.filter_threshold:
@@ -762,13 +763,18 @@ class ContextGenerator:
                 evaluated_chunks.append(chunk)
                 scores.append(score)
                 retry_count = 0
+                best_rejected = None
             else:
                 update_pbar(progress, pbar_generate_contexts_id, remove=False)
+                if best_rejected is None or score >= best_rejected[1]:
+                    best_rejected = (chunk, score)
                 retry_count += 1
                 if retry_count == self.max_retries:
-                    evaluated_chunks.append(chunk)
-                    scores.append(score)
+                    best_chunk, best_score = best_rejected
+                    evaluated_chunks.append(best_chunk)
+                    scores.append(best_score)
                     retry_count = 0
+                    best_rejected = None
             if len(evaluated_chunks) == n_chunks:
                 break
         return evaluated_chunks, scores
