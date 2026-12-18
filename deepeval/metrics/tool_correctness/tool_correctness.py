@@ -347,16 +347,36 @@ class ToolCorrectnessMetric(BaseMetric):
 
     def _issues(self) -> List[str]:
         missing, wrong_inputs, wrong_outputs, matched = [], [], [], []
-        unpaired = list(self.tools_called)
-        for expected_tool in self.expected_tools:
-            same_name = [t for t in unpaired if t.name == expected_tool.name]
-            if not same_name:
-                missing.append(expected_tool.name)
-                continue
-            call = max(
-                same_name, key=lambda t: self._match_score(expected_tool, t)
-            )
-            unpaired.remove(call)
+        # Pair expected and called tools the same way the score does, so the
+        # reason does not blame a pairing the score did not use. Expected
+        # tools left over by that pairing still pair with a same-name call
+        # below, so a wrong output is reported instead of a missing tool.
+        pairing = self._best_tool_matching()
+        unpaired = [
+            index
+            for index in range(len(self.tools_called))
+            if index not in pairing.values()
+        ]
+        for expected_index, expected_tool in enumerate(self.expected_tools):
+            if expected_index in pairing:
+                call = self.tools_called[pairing[expected_index]]
+            else:
+                same_name = [
+                    index
+                    for index in unpaired
+                    if self.tools_called[index].name == expected_tool.name
+                ]
+                if not same_name:
+                    missing.append(expected_tool.name)
+                    continue
+                call_index = max(
+                    same_name,
+                    key=lambda index: self._match_score(
+                        expected_tool, self.tools_called[index]
+                    ),
+                )
+                unpaired.remove(call_index)
+                call = self.tools_called[call_index]
             if self._input_parameters_score(expected_tool, call) < 1:
                 wrong_inputs.append(expected_tool.name)
             if not self._output_matches(expected_tool, call):
@@ -400,6 +420,91 @@ class ToolCorrectnessMetric(BaseMetric):
         ):
             return 0.0
         return self._input_parameters_score(expected_tool, called_tool)
+
+    def _best_tool_matching(self) -> Dict[int, int]:
+        """Pair expected tools with called tools for the highest total score.
+
+        Pairing greedily in expected order can spend a call on an early
+        expected tool that a later one needs more, understating the score
+        even though a better pairing of the same calls exists. This is the
+        assignment problem, solved here with the Hungarian algorithm over
+        costs of 1 - score, padded with dummy rows and columns that score 0
+        so either side may be left unmatched.
+        """
+        expected_count = len(self.expected_tools)
+        called_count = len(self.tools_called)
+        if not expected_count or not called_count:
+            return {}
+
+        scores = [
+            [
+                self._match_score(expected_tool, called_tool)
+                for called_tool in self.tools_called
+            ]
+            for expected_tool in self.expected_tools
+        ]
+        size = max(expected_count, called_count)
+        # 1-indexed cost matrix, as the potentials below expect.
+        cost = [[0.0] * (size + 1)]
+        for i in range(size):
+            row = [0.0]
+            for j in range(size):
+                score = (
+                    scores[i][j]
+                    if i < expected_count and j < called_count
+                    else 0.0
+                )
+                row.append(1.0 - score)
+            cost.append(row)
+
+        # u/v are row/column potentials, p[j] is the row matched to column
+        # j (0 for none), and way[j] remembers how column j was reached.
+        u = [0.0] * (size + 1)
+        v = [0.0] * (size + 1)
+        p = [0] * (size + 1)
+        way = [0] * (size + 1)
+        for i in range(1, size + 1):
+            p[0] = i
+            j0 = 0
+            minv = [float("inf")] * (size + 1)
+            used = [False] * (size + 1)
+            while True:
+                used[j0] = True
+                i0 = p[j0]
+                delta = float("inf")
+                j1 = 0
+                for j in range(1, size + 1):
+                    if used[j]:
+                        continue
+                    current = cost[i0][j] - u[i0] - v[j]
+                    if current < minv[j]:
+                        minv[j] = current
+                        way[j] = j0
+                    if minv[j] < delta:
+                        delta = minv[j]
+                        j1 = j
+                for j in range(size + 1):
+                    if used[j]:
+                        u[p[j]] += delta
+                        v[j] -= delta
+                    else:
+                        minv[j] -= delta
+                j0 = j1
+                if p[j0] == 0:
+                    break
+            while j0:
+                j1 = way[j0]
+                p[j0] = p[j1]
+                j0 = j1
+
+        return {
+            p[j] - 1: j - 1
+            for j in range(1, size + 1)
+            if p[j]
+            and p[j] - 1 < expected_count
+            and j - 1 < called_count
+            and scores[p[j] - 1][j - 1] > 0
+        }
 
     def _input_parameters_score(
         self, expected_tool: ToolCall, called_tool: ToolCall
@@ -592,18 +697,13 @@ class ToolCorrectnessMetric(BaseMetric):
 
     # Non exact matching score
     def _calculate_non_exact_match_score(self) -> float:
-        total_score = 0.0
-        used = set()
-        for expected_tool in self.expected_tools:
-            scores = [
-                (self._match_score(expected_tool, called_tool), index)
-                for index, called_tool in enumerate(self.tools_called)
-                if index not in used
-            ]
-            best_score, best_index = max(scores, default=(0.0, None))
-            if best_score > 0:
-                total_score += best_score
-                used.add(best_index)
+        total_score = sum(
+            self._match_score(
+                self.expected_tools[expected_index],
+                self.tools_called[called_index],
+            )
+            for expected_index, called_index in self._best_tool_matching().items()
+        )
         return (
             1.0
             if not self.expected_tools and not self.tools_called
