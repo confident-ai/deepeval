@@ -39,3 +39,40 @@ def test_repeated_tool_calls_are_paired_for_the_best_total_score():
         0.75
     )
     assert "different input parameters for ['search']" in metric.reason
+
+
+def test_uneven_tool_lists_still_pair_the_best_match():
+    # One expected call among many actual calls, and the other way round.
+    # The exact match is not first in either list, so pairing has to look
+    # past the earlier calls instead of settling for a partial match.
+    metric = ToolCorrectnessMetric(
+        model=CannedLLM(),
+        async_mode=False,
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+    )
+    exact = ToolCall(name="search", input_parameters={"x": 1, "y": 2})
+    partial = ToolCall(name="search", input_parameters={"x": 1})
+    other = ToolCall(name="fetch", input_parameters={"x": 1, "y": 2})
+
+    one_expected = LLMTestCase(
+        input="Search once",
+        actual_output="search()",
+        tools_called=[partial, other, other, exact],
+        expected_tools=[exact],
+    )
+    assert metric.measure(one_expected, _show_indicator=False) == pytest.approx(
+        1.0
+    )
+
+    one_called = LLMTestCase(
+        input="Search twice",
+        actual_output="search()",
+        tools_called=[exact],
+        expected_tools=[
+            ToolCall(name="search", input_parameters={"x": 1, "y": 2, "z": 3}),
+            exact,
+        ],
+    )
+    assert metric.measure(one_called, _show_indicator=False) == pytest.approx(
+        0.5
+    )

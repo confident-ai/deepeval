@@ -428,8 +428,11 @@ class ToolCorrectnessMetric(BaseMetric):
         expected tool that a later one needs more, understating the score
         even though a better pairing of the same calls exists. This is the
         assignment problem, solved here with the Hungarian algorithm over
-        costs of 1 - score, padded with dummy rows and columns that score 0
-        so either side may be left unmatched.
+        costs of 1 - score. The smaller list becomes the rows, so uneven
+        lists stay a rectangular assignment instead of being padded out to
+        a square with dummy rows or columns. Every row is paired with a
+        column, but pairs that score 0 are dropped at the end, which is
+        what leaving a tool unmatched amounted to.
         """
         expected_count = len(self.expected_tools)
         called_count = len(self.tools_called)
@@ -443,37 +446,43 @@ class ToolCorrectnessMetric(BaseMetric):
             ]
             for expected_tool in self.expected_tools
         ]
-        size = max(expected_count, called_count)
-        # 1-indexed cost matrix, as the potentials below expect.
-        cost = [[0.0] * (size + 1)]
-        for i in range(size):
-            row = [0.0]
-            for j in range(size):
-                score = (
-                    scores[i][j]
-                    if i < expected_count and j < called_count
-                    else 0.0
-                )
-                row.append(1.0 - score)
-            cost.append(row)
+        # 1-indexed cost matrix, as the potentials below expect. When there
+        # are more expected tools than calls, the matrix is transposed so
+        # the calls are the rows.
+        transposed = expected_count > called_count
+        if transposed:
+            cost = [[0.0] * (expected_count + 1)] + [
+                [0.0]
+                + [
+                    1.0 - scores[expected_index][called_index]
+                    for expected_index in range(expected_count)
+                ]
+                for called_index in range(called_count)
+            ]
+        else:
+            cost = [[0.0] * (called_count + 1)] + [
+                [0.0] + [1.0 - score for score in row] for row in scores
+            ]
+        row_count = len(cost) - 1
+        column_count = len(cost[0]) - 1
 
         # u/v are row/column potentials, p[j] is the row matched to column
         # j (0 for none), and way[j] remembers how column j was reached.
-        u = [0.0] * (size + 1)
-        v = [0.0] * (size + 1)
-        p = [0] * (size + 1)
-        way = [0] * (size + 1)
-        for i in range(1, size + 1):
+        u = [0.0] * (row_count + 1)
+        v = [0.0] * (column_count + 1)
+        p = [0] * (column_count + 1)
+        way = [0] * (column_count + 1)
+        for i in range(1, row_count + 1):
             p[0] = i
             j0 = 0
-            minv = [float("inf")] * (size + 1)
-            used = [False] * (size + 1)
+            minv = [float("inf")] * (column_count + 1)
+            used = [False] * (column_count + 1)
             while True:
                 used[j0] = True
                 i0 = p[j0]
                 delta = float("inf")
                 j1 = 0
-                for j in range(1, size + 1):
+                for j in range(1, column_count + 1):
                     if used[j]:
                         continue
                     current = cost[i0][j] - u[i0] - v[j]
@@ -483,7 +492,7 @@ class ToolCorrectnessMetric(BaseMetric):
                     if minv[j] < delta:
                         delta = minv[j]
                         j1 = j
-                for j in range(size + 1):
+                for j in range(column_count + 1):
                     if used[j]:
                         u[p[j]] += delta
                         v[j] -= delta
@@ -497,14 +506,17 @@ class ToolCorrectnessMetric(BaseMetric):
                 p[j0] = p[j1]
                 j0 = j1
 
-        return {
-            p[j] - 1: j - 1
-            for j in range(1, size + 1)
-            if p[j]
-            and p[j] - 1 < expected_count
-            and j - 1 < called_count
-            and scores[p[j] - 1][j - 1] > 0
-        }
+        pairing = {}
+        for j in range(1, column_count + 1):
+            if not p[j]:
+                continue
+            if transposed:
+                expected_index, called_index = j - 1, p[j] - 1
+            else:
+                expected_index, called_index = p[j] - 1, j - 1
+            if scores[expected_index][called_index] > 0:
+                pairing[expected_index] = called_index
+        return pairing
 
     def _input_parameters_score(
         self, expected_tool: ToolCall, called_tool: ToolCall
