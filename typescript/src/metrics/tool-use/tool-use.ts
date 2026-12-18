@@ -23,7 +23,10 @@ import {
   type SystemOneEvalSpec,
   type SystemOneScoreSpec,
 } from "@/metrics/system-one";
-import { getUnitInteractions } from "@/metrics/conversational-utils";
+import {
+  getUnitInteractions,
+  splitUserTurns,
+} from "@/metrics/conversational-utils";
 import {
   ToolSelectionScoreSchema,
   ArgumentCorrectnessScoreSchema,
@@ -145,15 +148,13 @@ export class ToolUseMetric extends BaseConversationalMetric {
     const result: UserInputAndTools[] = [];
     for (const interaction of unitInteractions) {
       if (interaction.length < 2) continue;
+      const [userTurns, laterTurns] = splitUserTurns(interaction);
       let userMessages = "";
-      for (const turn of interaction) {
-        if (turn.role === "user") userMessages += `${turn.content} \n`;
-        else break;
-      }
+      for (const turn of userTurns) userMessages += `${turn.content} \n`;
       let assistantMessages = "";
       const toolsCalled: ToolCall[] = [];
       let toolsUsed = false;
-      for (const turn of interaction.slice(1)) {
+      for (const turn of laterTurns) {
         if (turn.role === "assistant") {
           assistantMessages += `${turn.content} \n`;
           if (turn.toolsCalled && turn.toolsCalled.length > 0) {

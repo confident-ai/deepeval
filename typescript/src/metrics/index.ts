@@ -13,6 +13,7 @@ export {
   checkConversationalTestCaseParams,
   getTurnsInSlidingWindow,
   getUnitInteractions,
+  splitUserTurns,
   convertTurnToDict,
 } from "@/metrics/conversational-utils";
 export {
