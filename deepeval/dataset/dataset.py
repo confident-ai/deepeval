@@ -1205,12 +1205,16 @@ class EvaluationDataset:
             )
         api = Api(api_key=self.confident_api_key)
 
-        golden._prepare_for_api()
+        from deepeval.dataset.api import _clone_golden_for_api
+
+        prepared_golden = _clone_golden_for_api(golden)
         try:
-            golden_body = golden.model_dump(by_alias=True, exclude_none=True)
+            golden_body = prepared_golden.model_dump(
+                by_alias=True, exclude_none=True
+            )
         except AttributeError:
             # Pydantic version below 2.0
-            golden_body = golden.dict(by_alias=True, exclude_none=True)
+            golden_body = prepared_golden.dict(by_alias=True, exclude_none=True)
         strip_local_expectation_fields([golden_body])
         golden_body["finalized"] = finalized
 
