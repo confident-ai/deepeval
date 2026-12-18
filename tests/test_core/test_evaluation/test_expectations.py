@@ -19,7 +19,7 @@ from deepeval.evaluate.configs import (
     DisplayConfig,
     ErrorConfig,
 )
-from deepeval.metrics import BaseMetric
+from deepeval.metrics import BaseMetric, ExactMatchMetric
 from deepeval.test_case import (
     Expectations,
     LLMTestCase,
@@ -272,6 +272,42 @@ def test_mixed_cases_and_metrics(judge, run_async):
     assert len(metrics) == 1
     assert [len(r.metrics_data) for r in results] == [2, 1, 1, 2]
     assert len(judge.prompts) == 2
+
+
+@pytest.mark.parametrize("run_async", [False, True])
+@pytest.mark.parametrize(
+    "metric_kwargs", [{"threshold": None}, {"flaky": True}]
+)
+def test_mixed_cases_require_a_deciding_metric(judge, run_async, metric_kwargs):
+    checked = LLMTestCase(
+        input="hello",
+        actual_output="hello",
+        expected_output="hello",
+        expectations={"must": ["Greet"]},
+    )
+    plain = LLMTestCase(input="cost", actual_output="8", expected_output="5")
+
+    with pytest.raises(ValueError, match="non-flaky metric"):
+        run(
+            [checked, plain],
+            run_async,
+            metrics=[ExactMatchMetric(**metric_kwargs)],
+        )
+    assert not judge.prompts
+
+
+def test_score_only_metric_with_expectations_on_every_case(judge):
+    cases = [
+        LLMTestCase(
+            input="hello",
+            actual_output=answer,
+            expected_output="hello",
+            expectations={"must": ["Greet"]},
+        )
+        for answer in ["hello", "bad"]
+    ]
+    results = run(cases, metrics=[ExactMatchMetric(threshold=None)])
+    assert [result.success for result in results] == [True, False]
 
 
 @pytest.mark.parametrize("run_async", [False, True])
