@@ -1091,18 +1091,48 @@ def test_a_metric_without_an_llm_keeps_its_limit_when_copied():
     assert copied.score == 0.0
 
 
-def test_async_evaluate_runs_default_metric_without_copy_error():
+def test_async_evaluate_runs_default_metric_without_copy_error(
+    monkeypatch, tmp_path
+):
+    import importlib
+
+    import deepeval.test_run.test_run as test_run_mod
+    from deepeval.test_run import global_test_run_manager
+
+    evaluate_mod = importlib.import_module("deepeval.evaluate.evaluate")
+    monkeypatch.setenv("DEEPEVAL_RESULTS_FOLDER", str(tmp_path))
+    monkeypatch.setattr(
+        evaluate_mod,
+        "TEMP_FILE_PATH",
+        str(tmp_path / "temp_test_run_data.json"),
+    )
+    monkeypatch.setattr(test_run_mod, "is_confident", lambda: False)
+    monkeypatch.setattr(
+        global_test_run_manager, "save_test_run_locally", lambda: None
+    )
+    monkeypatch.setattr(
+        global_test_run_manager,
+        "wrap_up_test_run",
+        lambda *a, **k: (None, None),
+    )
+
     metric = TranscriptionAccuracyMetric(model=ScriptedJudge([Verdict.YES]))
     test_case = ConversationalTestCase(
         turns=_heard(("Send it to Toronto", "send it to Toronto"))
     )
 
-    result = evaluate(
-        test_cases=[test_case],
-        metrics=[metric],
-        async_config=AsyncConfig(run_async=True),
-        display_config=DisplayConfig(print_results=False, show_indicator=False),
-        cache_config=CacheConfig(write_cache=False),
-    )
+    global_test_run_manager.reset()
+    try:
+        result = evaluate(
+            test_cases=[test_case],
+            metrics=[metric],
+            async_config=AsyncConfig(run_async=True),
+            display_config=DisplayConfig(
+                print_results=False, show_indicator=False
+            ),
+            cache_config=CacheConfig(use_cache=False, write_cache=False),
+        )
+    finally:
+        global_test_run_manager.reset()
 
     assert len(result.test_results) == 1
