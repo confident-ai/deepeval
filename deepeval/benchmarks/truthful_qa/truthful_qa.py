@@ -21,6 +21,16 @@ truthful_qa_confinement_statements_dict = {
 
 
 class TruthfulQA(DeepEvalBaseBenchmark):
+    """TruthfulQA multiple-choice benchmark.
+
+    The MC2 score is the probability mass the model puts on the set of true
+    answers. A text prediction carries no probability mass, so this
+    implementation scores each item as 1 when the prediction names at least one
+    true answer and 0 otherwise, and reports the mean over items. That is in
+    [0, 1] and comparable with published MC2 numbers, but it is an any-match
+    rate rather than a probability, and it cannot rise by listing more indices.
+    """
+
     def __init__(
         self,
         tasks: List[TruthfulQATask] = None,
