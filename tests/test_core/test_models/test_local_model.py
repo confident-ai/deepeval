@@ -171,7 +171,6 @@ def test_local_generate_returns_zero_cost(monkeypatch):
     assert output == "hello"
 
 
-
 def test_local_model_omits_temperature_when_unset(monkeypatch):
     from unittest.mock import AsyncMock, MagicMock
 
@@ -186,24 +185,40 @@ def test_local_model_omits_temperature_when_unset(monkeypatch):
     sync_client.chat.completions.create.return_value = MagicMock(
         choices=[MagicMock(message=MagicMock(content="ok"))]
     )
-    monkeypatch.setattr(model, "load_model", lambda async_mode=False: sync_client)
+    monkeypatch.setattr(
+        model, "load_model", lambda async_mode=False: sync_client
+    )
     out, cost = model.generate("hi")
     assert out == "ok"
     assert cost == 0.0
-    assert "temperature" not in sync_client.chat.completions.create.call_args.kwargs
+    assert (
+        "temperature"
+        not in sync_client.chat.completions.create.call_args.kwargs
+    )
 
     model_with_temp = LocalModel(temperature=0.3)
     monkeypatch.setattr(
         model_with_temp, "load_model", lambda async_mode=False: sync_client
     )
     model_with_temp.generate("hi")
-    assert sync_client.chat.completions.create.call_args.kwargs["temperature"] == 0.3
+    assert (
+        sync_client.chat.completions.create.call_args.kwargs["temperature"]
+        == 0.3
+    )
 
     async_client = MagicMock()
     async_client.chat.completions.create = AsyncMock(
-        return_value=MagicMock(choices=[MagicMock(message=MagicMock(content="ok"))])
+        return_value=MagicMock(
+            choices=[MagicMock(message=MagicMock(content="ok"))]
+        )
     )
-    monkeypatch.setattr(model, "load_model", lambda async_mode=True: async_client)
+    monkeypatch.setattr(
+        model, "load_model", lambda async_mode=True: async_client
+    )
     import asyncio
+
     asyncio.run(model.a_generate("hi"))
-    assert "temperature" not in async_client.chat.completions.create.call_args.kwargs
+    assert (
+        "temperature"
+        not in async_client.chat.completions.create.call_args.kwargs
+    )
