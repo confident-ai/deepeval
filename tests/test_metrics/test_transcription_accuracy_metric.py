@@ -8,6 +8,13 @@ and the refusal to run on a conversation that carries no transcription at all.
 
 import pytest
 
+from deepeval import evaluate
+from deepeval.evaluate.configs import (
+    AsyncConfig,
+    CacheConfig,
+    DisplayConfig,
+)
+from deepeval.metrics.utils import copy_metrics
 from deepeval.metrics import TranscriptionAccuracyMetric
 from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics.voice.speech_quality.transcription_accuracy.schema import (
@@ -1051,3 +1058,51 @@ def test_under_hybrid_a_timing_slip_reaches_no_model():
     metric.measure(ConversationalTestCase(turns=turns))
     assert metric.score == 1.0
     assert system_one.calls == []
+
+
+# ------------------------------------------------------------- copy_metrics
+
+
+def test_a_metric_with_the_default_limit_can_be_copied():
+    metric = TranscriptionAccuracyMetric(model=ScriptedJudge([]), threshold=0.8)
+
+    (copied,) = copy_metrics([metric])
+
+    assert copied is not metric
+    assert copied.use_llm is True
+    assert copied.threshold == 0.8
+
+
+def test_a_metric_without_an_llm_keeps_its_limit_when_copied():
+    metric = TranscriptionAccuracyMetric(
+        use_llm=False, max_word_error_percent=7
+    )
+
+    (copied,) = copy_metrics([metric])
+
+    assert copied.max_word_error_percent == 7
+    copied.measure(
+        ConversationalTestCase(
+            turns=_heard(
+                ("I can start in fifteen days", "I can start in fifty days")
+            )
+        )
+    )
+    assert copied.score == 0.0
+
+
+def test_async_evaluate_runs_default_metric_without_copy_error():
+    metric = TranscriptionAccuracyMetric(model=ScriptedJudge([Verdict.YES]))
+    test_case = ConversationalTestCase(
+        turns=_heard(("Send it to Toronto", "send it to Toronto"))
+    )
+
+    result = evaluate(
+        test_cases=[test_case],
+        metrics=[metric],
+        async_config=AsyncConfig(run_async=True),
+        display_config=DisplayConfig(print_results=False, show_indicator=False),
+        cache_config=CacheConfig(write_cache=False),
+    )
+
+    assert len(result.test_results) == 1

@@ -331,10 +331,15 @@ class TranscriptionAccuracyMetric(BaseConversationalMetric):
         if max_word_error_percent is not None and max_word_error_percent < 0:
             raise ValueError("max_word_error_percent must be 0 or more.")
         self.use_llm = use_llm
-        self.max_word_error_percent = (
+        self._word_error_limit = (
             DEFAULT_MAX_WORD_ERROR_PERCENT
             if max_word_error_percent is None
             else max_word_error_percent
+        )
+        # The public attribute mirrors the argument, so copy_metrics can pass
+        # it back to __init__ unchanged when use_llm is True.
+        self.max_word_error_percent = (
+            None if use_llm else self._word_error_limit
         )
         if use_llm:
             self.eval_mode = resolve_eval_mode(eval_mode)
@@ -522,7 +527,7 @@ class TranscriptionAccuracyMetric(BaseConversationalMetric):
         return get_transcribed_exchanges(test_case.turns)
 
     def _over_the_limit(self, errors: int, words: int) -> bool:
-        return errors / words * 100 > self.max_word_error_percent
+        return errors / words * 100 > self._word_error_limit
 
     def _lines_to_hear_nearby(
         self, test_case: ConversationalTestCase, exchanges: List[Dict[str, Any]]
@@ -818,7 +823,7 @@ class TranscriptionAccuracyMetric(BaseConversationalMetric):
             else "No line"
         )
         return (
-            f"{over} had over {self.max_word_error_percent}% of words "
+            f"{over} had over {self._word_error_limit}% of words "
             f"misheard; {breakdown['word_error_percent']:g}% of words were "
             "misheard overall."
         )
