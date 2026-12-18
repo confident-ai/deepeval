@@ -1245,13 +1245,11 @@ class TestGEvalLeaf:
         assert copied.evaluation_template is GEvalLeafTemplate
         # The leaf asked to be verbose; the DAG silences it on purpose.
         assert copied.verbose_mode is False
-        # The DAG's judge replaces the leaf's own model and 'using_native_model'
-        # is re-derived from it. Overriding an *explicit* model is a known
-        # defect that this fix deliberately leaves alone, not behaviour worth
-        # wanting; the assertions stay because they are the only thing pinning
-        # the injection a leaf without a model of its own depends on.
-        assert copied.model is dag_model
-        assert copied.evaluation_model == "dag-judge"
+        # The leaf keeps its own explicit model instead of being overridden
+        # by the DAG's judge. 'using_native_model' is re-derived during
+        # copying (existing behaviour, unchanged by this fix).
+        assert copied.model is leaf.model
+        assert copied.evaluation_model == "leaf-judge"
         assert copied.using_native_model is False
 
     def test_child_metric_keeps_a_threshold_strict_mode_did_not_set(self):
@@ -1262,7 +1260,6 @@ class TestGEvalLeaf:
 
         assert copied.strict_mode is False
         assert copied.threshold == 0.9
-
 
 @requires_openai
 class TestDAGMetric:
