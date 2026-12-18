@@ -371,6 +371,38 @@ class TestSaveAndLoad:
                 assert rc[0].source == "s" and rc[0].context == "c"
                 assert rc[1] == "plain"
 
+    def test_save_as_round_trips_multiline_retrieval_context_data(self):
+        # A retrieved chunk with newlines used to reload as a plain string,
+        # losing the source, because the marker regex did not match across
+        # lines.
+        goldens = [
+            Golden(
+                input="q",
+                actual_output="a",
+                retrieval_context=[
+                    RetrievedContextData(
+                        context="line one\nline two", source="doc.pdf"
+                    )
+                ],
+            )
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for fmt, loader in (
+                ("json", "add_goldens_from_json_file"),
+                ("csv", "add_goldens_from_csv_file"),
+                ("jsonl", "add_goldens_from_jsonl_file"),
+            ):
+                path = EvaluationDataset(goldens).save_as(
+                    fmt, directory=tmpdir, file_name=f"rc_multiline_{fmt}"
+                )
+                reloaded = EvaluationDataset()
+                getattr(reloaded, loader)(path)
+                rc = reloaded.goldens[0].retrieval_context
+                assert len(rc) == 1
+                assert isinstance(rc[0], RetrievedContextData)
+                assert rc[0].source == "doc.pdf"
+                assert rc[0].context == "line one\nline two"
+
     def test_save_as_round_trips_turn_retrieval_context_data(self):
         """Multi-turn goldens serialize through format_turns, which previously
         dropped the source of a Turn's RetrievedContextData. It now round-trips
