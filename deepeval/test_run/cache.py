@@ -63,6 +63,13 @@ class MetricConfiguration(BaseModel):
         Union[List[SingleTurnParams], List[ToolCallParams]]
     ] = None
 
+    ##### AgentLoopDetectionMetric-specific fields #####
+    repetition_threshold: Optional[int] = None
+    similarity_threshold: Optional[float] = None
+    check_tool_repetition: Optional[bool] = None
+    check_reasoning_stagnation: Optional[bool] = None
+    check_call_graph_cycles: Optional[bool] = None
+
 
 class CachedMetricData(BaseModel):
     metric_data: MetricData
@@ -391,6 +398,13 @@ class Cache:
             "evaluation_steps",
             "rubric",
             "expected_schema",
+            # AgentLoopDetectionMetric-specific fields — omitting any of these
+            # allowed a cache hit to survive a rule change (issue #4180).
+            "repetition_threshold",
+            "similarity_threshold",
+            "check_tool_repetition",
+            "check_reasoning_stagnation",
+            "check_call_graph_cycles",
         ]
 
         for field in config_fields:
@@ -539,6 +553,12 @@ class Cache:
             "assessment_questions",  # checked
             "rubric",  # checked
             "expected_schema",  # checked
+            # AgentLoopDetectionMetric-specific
+            "repetition_threshold",
+            "similarity_threshold",
+            "check_tool_repetition",
+            "check_reasoning_stagnation",
+            "check_call_graph_cycles",
         ]
         for field in config_fields:
             value = getattr(metric, field, None)

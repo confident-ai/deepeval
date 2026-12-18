@@ -79,3 +79,67 @@ def test_rubric_added_after_caching_does_not_reuse_cached_score():
     assert getattr(cached, "rubric", None) is None
 
     assert not Cache.same_metric_configs(_geval(STRICT), cached)
+
+
+def _loop_metric(
+    repetition_threshold=3,
+    similarity_threshold=0.85,
+    check_tool_repetition=True,
+    check_reasoning_stagnation=True,
+    check_call_graph_cycles=True,
+):
+    from deepeval.metrics.agent_loop_detection import AgentLoopDetectionMetric
+    return AgentLoopDetectionMetric(
+        repetition_threshold=repetition_threshold,
+        similarity_threshold=similarity_threshold,
+        check_tool_repetition=check_tool_repetition,
+        check_reasoning_stagnation=check_reasoning_stagnation,
+        check_call_graph_cycles=check_call_graph_cycles,
+        async_mode=False,
+    )
+
+
+def test_loop_detection_same_config_reuses_cache():
+    """Identical AgentLoopDetectionMetric configs should produce a cache hit."""
+    cached = _as_read_from_cache_file(
+        Cache.create_metric_configuration(_loop_metric())
+    )
+    assert Cache.same_metric_configs(_loop_metric(), cached)
+
+
+def test_loop_detection_repetition_threshold_change_invalidates_cache():
+    """Changing repetition_threshold must produce a cache miss.
+
+    Regression for: https://github.com/confident-ai/deepeval/issues/4180
+    repetition_threshold was not stored in MetricConfiguration, so a threshold
+    change silently reused a stale cached score.
+    """
+    cached = _as_read_from_cache_file(
+        Cache.create_metric_configuration(_loop_metric(repetition_threshold=7))
+    )
+    assert not Cache.same_metric_configs(_loop_metric(repetition_threshold=3), cached)
+
+
+def test_loop_detection_similarity_threshold_change_invalidates_cache():
+    """Changing similarity_threshold must produce a cache miss."""
+    cached = _as_read_from_cache_file(
+        Cache.create_metric_configuration(_loop_metric(similarity_threshold=0.9))
+    )
+    assert not Cache.same_metric_configs(_loop_metric(similarity_threshold=0.7), cached)
+
+
+def test_loop_detection_check_flag_change_invalidates_cache():
+    """Disabling a check flag must produce a cache miss."""
+    cached = _as_read_from_cache_file(
+        Cache.create_metric_configuration(_loop_metric(check_tool_repetition=True))
+    )
+    assert not Cache.same_metric_configs(_loop_metric(check_tool_repetition=False), cached)
+
+
+def test_loop_detection_old_cache_entry_misses_on_changed_threshold():
+    """Cache entries written before the new fields were stored must not match
+    when the current metric has a non-default repetition_threshold.
+
+    Simulates an older cache file where repetition_threshold is absent (None)."""
+    old_cached = MetricConfiguration(threshold=0.5)  # no repetition_threshold
+    assert not Cache.same_metric_configs(_loop_metric(repetition_threshold=7), old_cached)
