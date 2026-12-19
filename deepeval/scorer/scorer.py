@@ -485,10 +485,9 @@ class Scorer:
             if not target_list:
                 return 0.0
 
-            # Count the number of correct matches
-            correct_matches = sum(
-                1 for item in prediction_list if item in target_list
-            )
+            # Count distinct correct matches so repeated answers
+            # cannot push the score above 1
+            correct_matches = len(set(prediction_list) & set(target_list))
 
             return correct_matches / len(target_list)
         except Exception:
@@ -514,7 +513,8 @@ class Scorer:
         evaluation_model: DeepEvalBaseLLM,
         using_native_evaluation_model: bool,
     ):
-        prompt = textwrap.dedent(f"""
+        prompt = textwrap.dedent(
+            f"""
             Given the question and context, evaluate if the prediction is correct based on the expected output.
             Ensure to account for cases where the prediction and expected output might differ in form, such as '2' versus 'two'.
 
@@ -528,7 +528,8 @@ class Scorer:
             {{
                 "answer": <number>
             }}
-        """)
+        """
+        )
 
         # Generate the score using the model
         if using_native_evaluation_model:
