@@ -4,6 +4,7 @@ import warnings
 
 import pytest
 from deepeval import evaluate
+from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics import ConversationalDAGMetric, ConversationalGEval
 from deepeval.metrics.dag import (
     DeepAcyclicGraph,
@@ -482,6 +483,83 @@ class TestConversationalTopDownBuilder:
         assert len(copied_judge.children) == 2
         assert {c.verdict for c in copied_judge.children} == {True, False}
         assert {c.score for c in copied_judge.children} == {10, 0}
+
+
+class TestConversationalVerdictChildTraversal:
+    def test_extract_required_params_traverses_verdict_child(self):
+        downstream_judge = ConversationalNonBinaryJudgementNode(
+            criteria="Check outcome",
+            evaluation_params=[MultiTurnParams.TOOLS_CALLED],
+        )
+        downstream_judge.add_verdict("Good", score=10)
+        downstream_judge.add_verdict("Bad", score=0)
+
+        downstream_task = ConversationalTaskNode(
+            instructions="Inspect context",
+            output_label="ctx",
+            evaluation_params=[MultiTurnParams.RETRIEVAL_CONTEXT],
+        )
+        downstream_task.add_node(downstream_judge)
+
+        root_judge = ConversationalBinaryJudgementNode(
+            criteria="Answered?",
+            evaluation_params=[MultiTurnParams.CONTENT],
+        )
+        root_judge.add_verdict(False, score=0)
+        root_judge.add_verdict(True, then=downstream_task)
+
+        params = extract_required_params([root_judge], multiturn=True)
+        assert params == {
+            MultiTurnParams.CONTENT,
+            MultiTurnParams.RETRIEVAL_CONTEXT,
+            MultiTurnParams.TOOLS_CALLED,
+        }
+
+    def test_is_valid_dag_detects_cycle_through_verdict_child(self):
+        root_judge = ConversationalBinaryJudgementNode(
+            criteria="Loop?",
+            evaluation_params=[MultiTurnParams.CONTENT],
+        )
+        root_judge.add_verdict(False, score=0)
+        root_judge.add_verdict(True, then=root_judge)
+
+        assert is_valid_dag(root_judge, multiturn=True) is False
+        assert is_valid_dag_from_roots([root_judge], multiturn=True) is False
+
+    def test_conversational_dag_metric_validates_params_below_verdict_node(
+        self,
+    ):
+        downstream_task = ConversationalTaskNode(
+            instructions="Inspect expected outcome",
+            output_label="outcome",
+            evaluation_params=[MultiTurnParams.EXPECTED_OUTCOME],
+        )
+        leaf_judge = ConversationalBinaryJudgementNode(criteria="Grounded?")
+        downstream_task.add_node(leaf_judge)
+        leaf_judge.add_verdict(True, score=10)
+        leaf_judge.add_verdict(False, score=0)
+
+        root_judge = ConversationalBinaryJudgementNode(
+            criteria="Answered?",
+            evaluation_params=[MultiTurnParams.CONTENT],
+        )
+        root_judge.add_verdict(False, score=0)
+        root_judge.add_verdict(True, then=downstream_task)
+
+        metric = ConversationalDAGMetric(
+            name="PostJudgementMultiTurnParams",
+            dag=DeepAcyclicGraph(root_nodes=[root_judge]),
+            model=ConversationalSharedNodeModel(),
+            async_mode=False,
+        )
+        test_case = ConversationalTestCase(
+            turns=[
+                Turn(role="user", content="Hi"),
+                Turn(role="assistant", content="Hello"),
+            ]
+        )
+        with pytest.raises(MissingTestCaseParamsError):
+            metric.measure(test_case)
 
 
 @requires_openai
