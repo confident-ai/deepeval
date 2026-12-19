@@ -1369,12 +1369,17 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         else:
             fits = EvaluatorTarget.SINGLE_TURN in targets
         missing = []
-        if fits and target is not EvaluatorTarget.MULTI_TURN:
-            missing = [
-                p
-                for p in entry.description.required_params
-                if getattr(test_case, p, None) in (None, "", [])
-            ]
+        if fits:
+            if target is EvaluatorTarget.MULTI_TURN:
+                missing = _missing_conversation_params(
+                    test_case, entry.description.required_params
+                )
+            else:
+                missing = [
+                    p
+                    for p in entry.description.required_params
+                    if getattr(test_case, p, None) in (None, "", [])
+                ]
         return fits, missing
 
     def _find_evaluators(
@@ -1860,6 +1865,42 @@ def _quiet(method: Callable) -> Dict[str, Any]:
     when its measure method takes them."""
     params = inspect.signature(method).parameters
     return {"_show_indicator": False} if "_show_indicator" in params else {}
+
+
+# Conversation fields stored on each turn rather than on the test case.
+_TURN_LEVEL_PARAMS = {
+    "role",
+    "content",
+    "retrieval_context",
+    "tools_called",
+    "audio",
+    "provider_transcript",
+    "mcp_tools_called",
+    "mcp_resources_called",
+    "mcp_prompts_called",
+}
+
+
+def _missing_conversation_params(
+    test_case: ConversationalTestCase, required_params: List[str]
+) -> List[str]:
+    """Required fields this conversation lacks. Turn fields such as
+    `retrieval_context` live on the turns, so they are missing only when no
+    turn has them."""
+    missing = []
+    turns = test_case.turns or []
+    for param in required_params:
+        if param in ("role", "content"):
+            continue
+        if param in _TURN_LEVEL_PARAMS:
+            if not any(
+                getattr(turn, param, None) is not None for turn in turns
+            ):
+                missing.append(param)
+            continue
+        if getattr(test_case, param, None) in (None, "", []):
+            missing.append(param)
+    return missing
 
 
 def _present_fields(test_case: LLMTestCase) -> List[str]:
