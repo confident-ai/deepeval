@@ -1898,7 +1898,10 @@ def _missing_conversation_params(
             ):
                 missing.append(param)
             continue
-        if getattr(test_case, param, None) in (None, "", []):
+        # Match check_conversational_test_case_params: a field is missing
+        # only when it is None. expected_tools=[] is valid and means the
+        # assistant should not have called any tools.
+        if getattr(test_case, param, None) is None:
             missing.append(param)
     return missing
 
