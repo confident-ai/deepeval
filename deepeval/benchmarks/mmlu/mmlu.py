@@ -272,16 +272,20 @@ class MMLU(DeepEvalBaseBenchmark):
 
     @staticmethod
     def _extract_first_token_top_logprobs(completion) -> List:
-        """Pull the first generated token's ``top_logprobs`` out of a raw
-        chat-completion response, tolerating providers that omit them."""
+        """Require the first token's alternatives before scoring the item."""
         choices = getattr(completion, "choices", None)
-        if not choices:
-            return []
-        logprobs = getattr(choices[0], "logprobs", None)
-        content = getattr(logprobs, "content", None) if logprobs else None
-        if not content:
-            return []
-        return getattr(content[0], "top_logprobs", None) or []
+        logprobs = getattr(choices[0], "logprobs", None) if choices else None
+        content = getattr(logprobs, "content", None)
+        alternatives = (
+            getattr(content[0], "top_logprobs", None) if content else None
+        )
+        if not alternatives:
+            raise DeepEvalError(
+                "MMLU logprob scoring requires first-token top_logprobs, "
+                "but the model returned no alternatives. Check that your "
+                "provider returns top_logprobs or use scoring_mode='generation'."
+            )
+        return alternatives
 
     def batch_predict(
         self, model: DeepEvalBaseLLM, task: MMLUTask, goldens: List[Golden]

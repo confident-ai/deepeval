@@ -143,3 +143,29 @@ def test_mmlu_logprob_guard_raises_for_unsupported_model():
     golden = Golden(input="Q\nAnswer:", expected_output="A")
     with pytest.raises(DeepEvalError):
         bench.predict(model, list(MMLUTask)[0], golden)
+
+
+@pytest.mark.parametrize(
+    "choices",
+    [
+        [],
+        [_Choice(None)],
+        [_Choice(_Logprobs([]))],
+        [_Choice(_Logprobs([_Content(None)]))],
+        [_Choice(_Logprobs([_Content([])]))],
+    ],
+)
+def test_missing_first_token_alternatives_cannot_score_an_item(choices):
+    completion = _Completion([])
+    completion.choices = choices
+    with pytest.raises(DeepEvalError, match="first-token top_logprobs"):
+        MMLU._extract_first_token_top_logprobs(completion)
+
+
+def test_mmlu_scores_observed_non_answer_tokens_as_incorrect():
+    model = _FakeLogprobModel([_TopLogprob("hello", -0.1)])
+    golden = Golden(input="Q\nAnswer:", expected_output="A")
+    assert _mmlu().predict(model, list(MMLUTask)[0], golden) == {
+        "prediction": "",
+        "score": 0,
+    }
