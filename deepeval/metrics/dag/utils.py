@@ -87,6 +87,9 @@ def is_valid_dag(
             for child in node.children:
                 if not is_valid_dag(child, multiturn, visited, stack):
                     return False
+        elif isinstance(node, VerdictNode) and isinstance(node.child, BaseNode):
+            if not is_valid_dag(node.child, multiturn, visited, stack):
+                return False
     else:
         if (
             isinstance(node, ConversationalTaskNode)
@@ -96,13 +99,18 @@ def is_valid_dag(
             for child in node.children:
                 if not is_valid_dag(child, multiturn, visited, stack):
                     return False
+        elif isinstance(node, ConversationalVerdictNode) and isinstance(
+            node.child, ConversationalBaseNode
+        ):
+            if not is_valid_dag(node.child, multiturn, visited, stack):
+                return False
 
     stack.remove(node)
     return True
 
 
 def extract_required_params(
-    nodes: list[BaseNode],
+    nodes: Union[list[BaseNode], list[ConversationalBaseNode]],
     multiturn: bool,
     required_params: Optional[
         Union[Set[SingleTurnParams], Set[MultiTurnParams]]
@@ -111,7 +119,14 @@ def extract_required_params(
     if required_params is None:
         required_params = set()
 
-    for node in nodes:
+    visited: Set[int] = set()
+
+    def _visit(node: Union[BaseNode, ConversationalBaseNode]) -> None:
+        node_id = id(node)
+        if node_id in visited:
+            return
+        visited.add(node_id)
+
         if not multiturn:
             if (
                 isinstance(node, TaskNode)
@@ -120,9 +135,12 @@ def extract_required_params(
             ):
                 if node.evaluation_params is not None:
                     required_params.update(node.evaluation_params)
-                extract_required_params(
-                    node.children, multiturn, required_params
-                )
+                for child in node.children:
+                    _visit(child)
+            elif isinstance(node, VerdictNode) and isinstance(
+                node.child, BaseNode
+            ):
+                _visit(node.child)
         else:
             if (
                 isinstance(node, ConversationalTaskNode)
@@ -131,9 +149,15 @@ def extract_required_params(
             ):
                 if node.evaluation_params is not None:
                     required_params.update(node.evaluation_params)
-                extract_required_params(
-                    node.children, multiturn, required_params
-                )
+                for child in node.children:
+                    _visit(child)
+            elif isinstance(node, ConversationalVerdictNode) and isinstance(
+                node.child, ConversationalBaseNode
+            ):
+                _visit(node.child)
+
+    for node in nodes:
+        _visit(node)
 
     return required_params
 
