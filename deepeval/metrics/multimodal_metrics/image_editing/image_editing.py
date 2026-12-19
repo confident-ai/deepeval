@@ -227,12 +227,10 @@ class ImageEditingMetric(BaseMetric):
     ) -> Tuple[List[int], str]:
         images: List[MLLMImage] = []
         images.extend([image_input, actual_image_output])
-        prompt = [
-            self._get_prompt(
-                "generate_semantic_consistency_evaluation_results",
-                text_prompt=text_prompt,
-            )
-        ]
+        prompt = self._get_prompt(
+            "generate_semantic_consistency_evaluation_results",
+            text_prompt=text_prompt,
+        )
         return await a_generate_with_schema_and_extract(
             metric=self,
             prompt=f"{prompt} {images}",
@@ -249,12 +247,10 @@ class ImageEditingMetric(BaseMetric):
     ) -> Tuple[List[int], str]:
         images: List[MLLMImage] = []
         images.extend([image_input, actual_image_output])
-        prompt = [
-            self._get_prompt(
-                "generate_semantic_consistency_evaluation_results",
-                text_prompt=text_prompt,
-            )
-        ]
+        prompt = self._get_prompt(
+            "generate_semantic_consistency_evaluation_results",
+            text_prompt=text_prompt,
+        )
         return generate_with_schema_and_extract(
             metric=self,
             prompt=f"{prompt} {images}",
@@ -267,11 +263,9 @@ class ImageEditingMetric(BaseMetric):
         self, actual_image_output: MLLMImage
     ) -> Tuple[List[int], str]:
         images: List[MLLMImage] = [actual_image_output]
-        prompt = [
-            self._get_prompt(
-                "generate_perceptual_quality_evaluation_results",
-            )
-        ]
+        prompt = self._get_prompt(
+            "generate_perceptual_quality_evaluation_results",
+        )
         return await a_generate_with_schema_and_extract(
             metric=self,
             prompt=f"{prompt} {images}",
@@ -284,11 +278,9 @@ class ImageEditingMetric(BaseMetric):
         self, actual_image_output: MLLMImage
     ) -> Tuple[List[int], str]:
         images: List[MLLMImage] = [actual_image_output]
-        prompt = [
-            self._get_prompt(
-                "generate_perceptual_quality_evaluation_results",
-            )
-        ]
+        prompt = self._get_prompt(
+            "generate_perceptual_quality_evaluation_results",
+        )
         return generate_with_schema_and_extract(
             metric=self,
             prompt=f"{prompt} {images}",
