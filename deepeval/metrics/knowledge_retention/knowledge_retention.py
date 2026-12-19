@@ -2,6 +2,12 @@ from typing import Optional, Union, List, Type
 
 from deepeval.test_case import ConversationalTestCase, Turn, MultiTurnParams
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.base_metric import Verdict, YES_NO
 from deepeval.metrics.utils import (
     prepare_measure,
@@ -37,6 +43,25 @@ KnowledgeRetentionTemplate = make_template_class("KnowledgeRetentionMetric")
 
 class KnowledgeRetentionMetric(BaseConversationalMetric):
     _required_test_case_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant turns in `turns` that do not forget or contradict facts the user gave earlier in the conversation.",
+        use_when=[
+            "The assistant collects information from the user over several turns, for example a questionnaire or intake flow.",
+            "You want to catch the assistant asking again for something the user already said.",
+        ],
+        avoid_when=[
+            "You want to know whether the user's requests were met rather than remembered; use conversation_completeness.",
+            "You are checking replies against retrieved documents instead of what the user said; use turn_faithfulness.",
+        ],
+        concern=EvaluatorConcern.MEMORY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means no assistant turn forgot or contradicted what the user had said; 0 means every assistant turn did.",
+    )
 
     def __init__(
         self,

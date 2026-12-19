@@ -331,6 +331,10 @@ class Settings(BaseSettings):
         True,
         description="Open a browser automatically for Confident AI links/flows when available.",
     )
+    CONFIDENT_TEST_RUN_STREAMING: Optional[bool] = Field(
+        True,
+        description="Stream test runs to Confident AI while they run, so results appear live. Set 0 to upload only when the run finishes.",
+    )
 
     #
     # CLI
@@ -396,6 +400,16 @@ class Settings(BaseSettings):
         Field(
             None,
             description="Who decides in LLM-as-a-judge metrics: 'llm' (default), 'hybrid' (LLM extracts, System One decides, LLM covers failed decisions) or 'system_one' (System One runs the whole metric, no LLM, no fallback).",
+        )
+    )
+
+    # Whether a voice metric's flagged events get a second check by an audio
+    # decision model (`deepeval set-voice-eval-mode`). Unset means
+    # `deterministic`. See deepeval.config.voice_eval_mode.
+    DEEPEVAL_VOICE_EVAL_MODE: Optional[Literal["deterministic", "hybrid"]] = (
+        Field(
+            None,
+            description="How voice metrics decide: 'deterministic' (default, no model calls) or 'hybrid' (an audio decision model double-checks each flagged event).",
         )
     )
 
@@ -647,6 +661,15 @@ class Settings(BaseSettings):
     GROK_COST_PER_OUTPUT_TOKEN: Optional[float] = Field(
         None, description="Grok output token cost (used for cost reporting)."
     )
+    # Default evaluation LLM
+    DEEPEVAL_LLM: Optional[str] = Field(
+        None,
+        description=(
+            "Default evaluation LLM, used when a metric is given no model. "
+            "Either an OpenAI model name or '<provider>/<model>' "
+            "(e.g. 'anthropic/claude-opus-5')."
+        ),
+    )
     # LiteLLM
     USE_LITELLM: Optional[bool] = Field(
         None, description="Select LiteLLM as the active LLM provider."
@@ -789,6 +812,11 @@ class Settings(BaseSettings):
         description="TypeSafe AI input token cost (used for cost reporting).",
     )
 
+    # Hume (audio decisions).
+    HUME_API_KEY: Optional[SecretStr] = Field(
+        None, description="Hume API key for the Audio Decisions API."
+    )
+
     #
     # Speech Keys (TTS/STT)
     #
@@ -918,6 +946,18 @@ class Settings(BaseSettings):
     )
     DEEPEVAL_RETRY_CAP_SECONDS: confloat(ge=0) = Field(
         5.0, description="Maximum backoff sleep per retry (seconds)."
+    )
+
+    #
+    # Red teaming
+    #
+    DEEPEVAL_RED_TEAM_MAX_RETRIES: Optional[conint(ge=1)] = Field(
+        None,
+        description="Attempts per attack generation call during red teaming (default: 3; falls back to DEEPTEAM_MAX_RETRIES).",
+    )
+    DEEPEVAL_RED_TEAM_SHOW_PROGRESS: Optional[bool] = Field(
+        None,
+        description="Show red teaming progress bars (default: true; falls back to DEEPTEAM_SHOW_PROGRESS).",
     )
 
     #
@@ -1179,6 +1219,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "CONFIDENT_OPEN_BROWSER",
+        "CONFIDENT_TEST_RUN_STREAMING",
         "CONFIDENT_DISABLE_SSL",
         "CONFIDENT_TRACE_FLUSH",
         "CONFIDENT_TRACE_INTERNAL",
@@ -1188,6 +1229,7 @@ class Settings(BaseSettings):
         "DEEPEVAL_LOG_STACK_TRACES",
         "DEEPEVAL_DISABLE_TIMEOUTS",
         "DEEPEVAL_VERBOSE_MODE",
+        "DEEPEVAL_RED_TEAM_SHOW_PROGRESS",
         "DEEPEVAL_GRPC_LOGGING",
         "DEEPEVAL_AUTO_TRACE",
         "DEEPEVAL_DISABLE_DOTENV",
@@ -1347,6 +1389,14 @@ class Settings(BaseSettings):
         mode = normalize_eval_mode(v)
         return mode.value if mode is not None else None
 
+    @field_validator("DEEPEVAL_VOICE_EVAL_MODE", mode="before")
+    @classmethod
+    def _normalize_voice_eval_mode(cls, v):
+        from deepeval.config.voice_eval_mode import normalize_voice_eval_mode
+
+        mode = normalize_voice_eval_mode(v)
+        return mode.value if mode is not None else None
+
     @field_validator("CONFIDENT_REGION", mode="before")
     @classmethod
     def _normalize_upper(cls, v):
@@ -1460,6 +1510,8 @@ class Settings(BaseSettings):
           - DEEPEVAL_TELEMETRY_OPT_OUT = falsy   -> ON
           - DEEPEVAL_TELEMETRY_ENABLED = truthy  -> ON
         - Else None (unset) -> ON
+        - DEEPTEAM_TELEMETRY_OPT_OUT=YES (red teaming's former flag) is
+          always an OFF signal.
         """
 
         def normalize(x):
@@ -1473,7 +1525,15 @@ class Settings(BaseSettings):
             os.getenv("DEEPEVAL_TELEMETRY_ENABLED")
         )  # True means ON, False means OFF
 
-        off_signal = (new_opt_out is True) or (legacy_enabled is False)
+        legacy_red_team_opt_out = (
+            os.getenv("DEEPTEAM_TELEMETRY_OPT_OUT") == "YES"
+        )
+
+        off_signal = (
+            (new_opt_out is True)
+            or (legacy_enabled is False)
+            or legacy_red_team_opt_out
+        )
         on_signal = (new_opt_out is False) or (legacy_enabled is True)
 
         # Conflict: simultaneous OFF and ON signals

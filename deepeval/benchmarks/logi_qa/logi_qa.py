@@ -11,7 +11,7 @@ from deepeval.benchmarks.base_benchmark import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.logi_qa.task import LogiQATask
 from deepeval.benchmarks.logi_qa.template import LogiQATemplate
-from deepeval.benchmarks.utils import should_use_batch
+from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import MultipleChoiceSchema
 from deepeval.telemetry import capture_benchmark_run
 
@@ -176,6 +176,7 @@ class LogiQA(DeepEvalBaseBenchmark):
             res: MultipleChoiceSchema = model.generate(
                 prompt=prompt, schema=MultipleChoiceSchema
             )
+            res = unwrap_model_response(res)
             prediction = res.answer
         except TypeError:
             prompt += f"\n\n{self.confinement_instructions}"
@@ -247,7 +248,11 @@ class LogiQA(DeepEvalBaseBenchmark):
         goldens: List[Golden] = []
         for data in dataset:
             types: Dict = data["type"]
-            if types.get(task.value) is True:
+            # The upstream test split misspells the necessary reasoning label.
+            if types.get(task.value) is True or (
+                task == LogiQATask.NECESSARY_CONDITIONAL_REASONING
+                and types.get("Necessry Condtional Reasoning") is True
+            ):
                 input = LogiQATemplate.format_question(data)
                 expected_output = LogiQATemplate.format_output(data)
                 golden = Golden(input=input, expected_output=expected_output)

@@ -1,6 +1,12 @@
 from typing import List, Optional, Union, Type
 from pydantic import BaseModel, ValidationError
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.test_case import (
     LLMTestCase,
     SingleTurnParams,
@@ -14,7 +20,12 @@ from deepeval.metrics.utils import (
     generate_with_schema_and_extract,
     SystemOneEvalSpec,
 )
-from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
+from deepeval.config.eval_mode import (
+    CodeScoredEvalMode,
+    CodeScoredEvalModeName,
+    EvalMode,
+    resolve_code_scored_eval_mode,
+)
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.json_correctness.schema import JsonCorrectnessScoreReason
@@ -32,6 +43,28 @@ class JsonCorrectnessMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output is valid JSON that fits the schema given in the `expected_schema` argument, by validating it in code.",
+        use_when=[
+            "The application must return structured output that downstream code parses.",
+            "Checking that required fields are present and have the right types.",
+        ],
+        avoid_when=[
+            "The format is not JSON and a regular expression can describe it; use pattern_match.",
+            "You want to check that the values are right, not just the structure; use exact_match or g_eval.",
+        ],
+        concern=EvaluatorConcern.FORMAT,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.DETERMINISTIC,
+            EvaluatorEvalMode.LLM,
+        ],
+        eval_mode_notes={
+            EvaluatorEvalMode.DETERMINISTIC: "The score is computed in code, and the reason is the validation error itself. No model is called.",
+            EvaluatorEvalMode.LLM: "The score is computed in code; an LLM writes the reason when the output fails.",
+        },
+        score_meaning="The score is binary and computed in code: 1 means the actual_output loads into the expected schema, 0 means it does not.",
+    )
 
     def __init__(
         self,
@@ -46,12 +79,19 @@ class JsonCorrectnessMetric(BaseMetric):
         evaluation_template: Type[
             JsonCorrectnessTemplate
         ] = JsonCorrectnessTemplate,
-        eval_mode: Optional[EvalModeName] = None,
+        eval_mode: Optional[CodeScoredEvalModeName] = None,
     ):
         self.threshold = 1 if strict_mode else threshold
-        self.eval_mode = resolve_eval_mode(eval_mode)
+        self.eval_mode = resolve_code_scored_eval_mode(eval_mode)
+        # Under `deterministic` no LLM is built: the reason is the
+        # validation error.
         self.model, self.using_native_model = initialize_model(
-            model, self.eval_mode
+            model,
+            (
+                EvalMode.SYSTEM_ONE
+                if self.eval_mode is CodeScoredEvalMode.DETERMINISTIC
+                else None
+            ),
         )
         self.include_reason = include_reason
         self.strict_mode = strict_mode
@@ -194,10 +234,10 @@ class JsonCorrectnessMetric(BaseMetric):
     def _system_one_eval_spec(
         self, test_case: LLMTestCase
     ) -> Optional[SystemOneEvalSpec]:
-        """`system_one` eval mode: the score is decided in code by
-        validating `actual_output` against `expected_schema`, so Jev has
-        nothing to decide; the metric runs without the LLM and its reason is
-        the validation error. See EXPERIMENTAL.md."""
+        """No System One form: the score is decided in code by validating
+        `actual_output` against `expected_schema`, so there is nothing for a
+        decision model to decide. Under the `deterministic` eval mode the
+        metric runs without an LLM and its reason is the validation error."""
         return None
 
     @property

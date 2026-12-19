@@ -24,6 +24,12 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import LLMTestCase, SingleTurnParams, MLLMImage
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.answer_relevancy.schema import (
@@ -43,6 +49,25 @@ class AnswerRelevancyMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how relevant the actual_output is to the input, as the share of statements in the output that address the input.",
+        use_when=[
+            "Checking that a generated answer stays on topic and addresses what was asked.",
+            "You have no expected_output to compare against.",
+        ],
+        avoid_when=[
+            "You need to know whether the answer agrees with retrieved documents; use faithfulness.",
+            "You are judging the retrieved chunks, not the answer; use contextual_relevancy.",
+        ],
+        concern=EvaluatorConcern.RELEVANCE,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every statement in the output is relevant to the input; 0 means none are.",
+    )
 
     def __init__(
         self,
