@@ -6,10 +6,13 @@ without any error being raised. They are offline: no model, network, dataset
 download, or API key required.
 """
 
+from unittest.mock import Mock
+
 import pytest
 
 from deepeval.scorer.scorer import Scorer
-from deepeval.benchmarks.schema import MultipleChoiceSchemaLower
+from deepeval.benchmarks.ifeval.ifeval import IFEval
+from deepeval.benchmarks.schema import MultipleChoiceSchemaLower, StringSchema
 from deepeval.benchmarks.drop.template import DROPTemplate
 from deepeval.benchmarks.drop.drop import DELIMITER
 from deepeval.benchmarks.big_bench_hard.big_bench_hard import BigBenchHard
@@ -101,3 +104,29 @@ def test_bbh_batch_predict_scores_schema_answer_correctly(enable_cot):
     # schema answer, turning "(A)" into "(A)" -> "(A" and scoring it 0.
     assert result[0]["prediction"] == "(A)"
     assert result[0]["score"] == 1
+
+
+@pytest.mark.parametrize(
+    "response, accepts_schema",
+    [
+        ('{"ok": true}', True),
+        (('{"ok": true}', 0.01), True),
+        (('{"ok": true}', 0.01), False),
+        ((StringSchema(answer='{"ok": true}'), 0.01), True),
+    ],
+)
+def test_ifeval_scores_only_the_answer(response, accepts_schema):
+    model = Mock()
+    model.generate.return_value = response
+    if not accepts_schema:
+        model.generate.side_effect = [TypeError("unsupported schema"), response]
+    golden = Golden(
+        input="Return JSON",
+        additional_metadata={"instruction_ids": ["detectable_format:json"]},
+    )
+
+    prediction, passed, scores = IFEval.__new__(IFEval).predict(model, golden)
+
+    assert prediction == '{"ok": true}'
+    assert passed and scores == {"detectable_format:json": True}
+    assert model.generate.call_count == (1 if accepts_schema else 2)
