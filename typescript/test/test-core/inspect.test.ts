@@ -191,6 +191,27 @@ describe("inspect target resolution", () => {
     expect(resolveInspectTarget(file)).toBe(file);
   });
 
+  it("rejects a SQLite run id for an explicit JSON export", () => {
+    const file = writeJson(path.join(tempDir(), "custom.json"), {});
+
+    expect(() => resolveInspectTarget(file, undefined, { runId: 1 })).toThrow(
+      "--run-id requires a SQLite store, not a JSON export.",
+    );
+  });
+
+  it("does not substitute a JSON export for a requested SQLite run", () => {
+    const dir = tempDir();
+    writeJson(path.join(dir, "test_run_20261201_000000.json"), {});
+    const message = `SQLite store not found: ${path.join(dir, "deepeval.db")}`;
+
+    expect(() => resolveInspectTarget(dir, undefined, { runId: 1 })).toThrow(
+      message,
+    );
+    expect(() => resolveInspectTarget(undefined, dir, { runId: 1 })).toThrow(
+      message,
+    );
+  });
+
   it("reports a missing path rather than falling back", () => {
     expect(() => resolveInspectTarget("/no/such/run.json")).toThrow(
       InspectLoadError,
