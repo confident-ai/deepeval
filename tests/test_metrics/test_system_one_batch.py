@@ -199,6 +199,31 @@ async def test_failed_request_raises_without_ignore_errors(is_async):
 
 @sync_and_async
 @pytest.mark.asyncio
+async def test_unbookable_answers_error_only_their_metric(is_async):
+    from deepeval.models.system_one.schema import NoulQuestion
+
+    def drop_one_noul_answer(questions):
+        answers = answer_everything()(questions)
+        for key, question in questions.items():
+            if isinstance(question, NoulQuestion):
+                answers.nouls.pop(key)
+                break
+        return answers
+
+    model = FakeSystemOneModel(answer_fn=drop_one_noul_answer)
+    broken = relevancy(model)
+    healthy = faithfulness(model)
+
+    await run([broken, healthy], make_case(), is_async, ignore_errors=True)
+
+    assert broken.error
+    assert broken.success is False
+    assert healthy.error is None
+    assert healthy.score is not None
+
+
+@sync_and_async
+@pytest.mark.asyncio
 async def test_cost_is_split_by_question_share(is_async):
     model = jev(cost=EvaluationCost(0.6, input_tokens=11, output_tokens=0))
     metrics = [relevancy(model), faithfulness(model)]
