@@ -1,9 +1,9 @@
 """Regression tests for trimAndLoadJson trailing-comma handling.
 
-The metrics, dataset, and models copies stripped ``,\\s*`` before a closing
-``]``/``}`` unconditionally, which corrupted valid JSON whose string values
-happened to contain ``", ]"`` or ``", }"``. The cleanup must only run as a
-fallback when a direct parse fails.
+The metrics, dataset, models, and guard copies stripped ``,\\s*`` before a
+closing ``]``/``}`` unconditionally, which corrupted valid JSON whose string
+values happened to contain ``", ]"`` or ``", }"``. The cleanup must only run
+as a fallback when a direct parse fails.
 """
 
 import json
@@ -14,11 +14,15 @@ from deepeval.errors import DeepEvalError
 from deepeval.dataset.utils import trimAndLoadJson as trim_dataset
 from deepeval.metrics.utils import trimAndLoadJson as trim_metrics
 from deepeval.models.llms.utils import trim_and_load_json as trim_models
+from deepeval.red_team.guardrails.guards.base_guard import (
+    trim_and_load_json as trim_guard,
+)
 
-# The metrics and dataset copies raise ``ValueError`` on invalid JSON; the
-# models copy raises ``DeepEvalError``. Group them where the distinction matters.
-TRIM_FNS = [trim_metrics, trim_dataset]
-ALL_TRIM_FNS = [trim_metrics, trim_dataset, trim_models]
+# The metrics, dataset, and guard copies raise ``ValueError`` on invalid JSON;
+# the models copy raises ``DeepEvalError``. Group them where the distinction
+# matters.
+TRIM_FNS = [trim_metrics, trim_dataset, trim_guard]
+ALL_TRIM_FNS = [trim_metrics, trim_dataset, trim_models, trim_guard]
 
 
 @pytest.mark.parametrize("trim", ALL_TRIM_FNS)
