@@ -48,8 +48,8 @@ async def a_send_annotation(
     expected_output: Optional[str] = None,
     expected_outcome: Optional[str] = None,
     explanation: Optional[str] = None,
-    type: Optional[AnnotationType] = AnnotationType.THUMBS_RATING,
     user_id: Optional[str] = None,
+    type: Optional[AnnotationType] = AnnotationType.THUMBS_RATING,
 ) -> None:
     api_annotation = APIAnnotation(
         rating=rating,
