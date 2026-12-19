@@ -2,6 +2,7 @@ import os
 
 import pytest
 
+from deepeval.errors import DeepEvalError
 from deepeval.metrics import ToolCorrectnessMetric
 from deepeval.test_case import LLMTestCase, MLLMImage, ToolCall
 
@@ -30,7 +31,7 @@ def test_scores_without_model_credentials(no_openai_key):
 
 
 def test_available_tools_still_needs_a_model(no_openai_key):
-    with pytest.raises(Exception):
+    with pytest.raises(DeepEvalError, match="OPENAI_API_KEY"):
         ToolCorrectnessMetric(available_tools=[ToolCall(name="search")])
 
 
