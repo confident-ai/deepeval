@@ -253,6 +253,14 @@ class GoalAccuracyMetric(BaseConversationalMetric):
             goal_and_steps_taken.append(new_goal_steps)
         return goal_and_steps_taken
 
+    @staticmethod
+    def _format_steps_taken(steps_taken: List[str]) -> str:
+        """The assistant's steps as the judge sees them: one header, then each
+        step once. Matches the original prompt for a single assistant turn."""
+        if not steps_taken:
+            return ""
+        return "Assistant messages: \n" + "\n".join(steps_taken)
+
     def _get_plan_scores(self, user_goal, steps_taken, multimodal: bool):
         value = system_one_score(
             self,
@@ -267,7 +275,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_plan_evaluation_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return generate_with_schema_and_extract(
@@ -294,7 +302,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_plan_evaluation_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return await a_generate_with_schema_and_extract(
@@ -401,7 +409,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_accuracy_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return generate_with_schema_and_extract(
@@ -428,7 +436,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         prompt = self._get_prompt(
             "get_accuracy_score",
             task=user_goal,
-            steps_taken="\n".join(steps_taken),
+            steps_taken=self._format_steps_taken(steps_taken),
             multimodal=multimodal,
         )
         return await a_generate_with_schema_and_extract(
