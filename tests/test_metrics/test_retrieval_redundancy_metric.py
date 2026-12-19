@@ -90,6 +90,51 @@ class TestRetrievalRedundancyMetric:
         with pytest.raises(ValueError):
             RetrievalRedundancyMetric(ngram_n=0)
 
+    @pytest.mark.parametrize("ngram_n", [1.5, 2.0, True, False, "2", None, -1])
+    def test_invalid_ngram_type_or_value_rejected(self, ngram_n):
+        with pytest.raises(ValueError, match="positive integer"):
+            RetrievalRedundancyMetric(ngram_n=ngram_n)
+
+    @pytest.mark.parametrize(
+        "passages, ngram_n, redundant_pairs",
+        [
+            (["cat", "cat"], 2, 1),
+            ([" CAT ", "cat"], 2, 1),
+            (["cat", "dog"], 2, 0),
+            (["cat sat", "cat sat"], 3, 1),
+            (["cat sat", "sat cat"], 3, 0),
+            (["cat sat", "cat"], 3, 0),
+            (["cat", "cat sat"], 2, 0),
+            (["!!!", "!!!"], 2, 1),
+            (["cat!", "cat"], 2, 0),
+            (["", "   "], 2, 0),
+            (["", "cat"], 2, 0),
+            (["cat", "cat", "dog"], 2, 1),
+            (["cat", "cat"], 1, 1),
+            (["cat sat", "cat sat"], 2, 1),
+        ],
+    )
+    def test_short_passage_overlap(self, passages, ngram_n, redundant_pairs):
+        metric = RetrievalRedundancyMetric(ngram_n=ngram_n)
+        total_pairs = len(passages) * (len(passages) - 1) // 2
+        assert metric.measure(_test_case(passages)) == pytest.approx(
+            1 - redundant_pairs / total_pairs
+        )
+        assert metric.score_breakdown["redundant_pairs"] == redundant_pairs
+        assert metric.score_breakdown["total_pairs"] == total_pairs
+
+    @pytest.mark.asyncio
+    async def test_short_structured_passages_async_matches_sync(self):
+        test_case = _test_case(
+            [
+                RetrievedContextData(context="CAT", source="a"),
+                RetrievedContextData(context="cat", source="b"),
+            ]
+        )
+        metric = RetrievalRedundancyMetric()
+        assert metric.measure(test_case) == 0.0
+        assert await metric.a_measure(test_case) == 0.0
+
     def test_missing_retrieval_context_raises(self):
         metric = RetrievalRedundancyMetric()
         with pytest.raises(MissingTestCaseParamsError):

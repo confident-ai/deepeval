@@ -20,8 +20,11 @@ def _words(text: str) -> List[str]:
 
 
 def _ngrams(words: List[str], n: int) -> Set[tuple]:
-    if len(words) < n:
+    if not words:
         return set()
+    if len(words) < n:
+        # Preserve exact matches for passages too short to form an n-gram.
+        return {tuple(words)}
     return set(zip(*[words[i:] for i in range(n)]))
 
 
@@ -39,7 +42,10 @@ class RetrievalRedundancyMetric(BaseMetric):
     ``retrieval_context``. A pair counts as redundant when its overlap
     reaches ``similarity_threshold``. The score is ``1`` minus the share
     of redundant pairs, so ``1.0`` means every passage adds distinct
-    content and ``0.0`` means every pair overlaps. Fully
+    content and ``0.0`` means every pair overlaps. Nonempty passages
+    shorter than ``ngram_n`` use their full token sequence as one gram;
+    only identical normalized short passages overlap. Empty passages
+    have zero overlap. Fully
     **deterministic**: no LLM, no API key, zero token cost.
     """
 
@@ -63,7 +69,11 @@ class RetrievalRedundancyMetric(BaseMetric):
                 "`similarity_threshold` must be in (0, 1], got "
                 f"{similarity_threshold}."
             )
-        if ngram_n < 1:
+        if (
+            isinstance(ngram_n, bool)
+            or not isinstance(ngram_n, int)
+            or ngram_n < 1
+        ):
             raise ValueError(
                 f"`ngram_n` must be a positive integer, got {ngram_n}."
             )

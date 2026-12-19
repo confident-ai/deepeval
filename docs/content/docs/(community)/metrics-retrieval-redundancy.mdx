@@ -50,7 +50,7 @@ evaluate(test_cases=[test_case], metrics=[metric])
 There are **SEVEN** optional parameters when creating a `RetrievalRedundancyMetric`:
 
 - [Optional] `similarity_threshold`: n-gram Jaccard overlap at or above which a pair counts as redundant. Defaulted to `0.8`.
-- [Optional] `ngram_n`: the n-gram order for overlap. Defaulted to `2` (bigrams).
+- [Optional] `ngram_n`: a positive integer specifying the n-gram order for overlap. Defaulted to `2` (bigrams). Non-integers (including floats and booleans) and values below `1` raise `ValueError` at construction.
 - [Optional] `threshold`: a float representing the minimum passing threshold. Defaulted to `0.8`.
 - [Optional] `include_reason`: a boolean which when set to `True`, includes a reason with redundant/total pair counts. Defaulted to `True`.
 - [Optional] `strict_mode`: a boolean which enforces a binary metric score, defaulted to `False`.
@@ -77,6 +77,8 @@ The `RetrievalRedundancyMetric` score is calculated according to the following e
 />
 
 A pair is redundant when its n-gram Jaccard overlap reaches `similarity_threshold`. With fewer than two passages nothing can be redundant, so the score is `1.0`. `score_breakdown` also reports `overlap_ratio`, `redundant_pairs`, and `total_pairs`.
+
+Passages are lowercased and split on whitespace; punctuation is retained. A nonempty passage with fewer than `ngram_n` tokens uses its complete token sequence as a single gram. Identical normalized short passages therefore have overlap `1.0`; different short passages, or a short passage paired with a passage of at least `ngram_n` tokens, have overlap `0.0`. For example, with the default bigrams, `["cat", "CAT"]` scores `0.0`, while `["cat", "dog"]` scores `1.0`. Empty or whitespace-only passages have no grams and zero overlap, even with each other; they still count toward the total number of pairs.
 
 ## FAQs
 

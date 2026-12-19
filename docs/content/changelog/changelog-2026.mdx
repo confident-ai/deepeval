@@ -18,6 +18,10 @@ First things first, DeepEval exists because of everyone who opened issues, revie
 
 <ChangelogContributors year={2026} limit={96} />
 
+## Unreleased
+
+- Fix `RetrievalRedundancyMetric` to detect identical normalized nonempty passages shorter than `ngram_n`. Reject non-integer `ngram_n` values at construction and document short and empty passage behavior. ([#3411](https://github.com/confident-ai/deepeval/pull/3411))
+
 {/* DeepEval release notes start */}
 
 ## August
