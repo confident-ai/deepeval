@@ -181,44 +181,90 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
             for index, turn in enumerate(turns)
             if turn.role == "assistant"
         }
+        # A hold-back is (turn index, pinned tool, position of its call).
 
-        def pool_score_without(index: int, position: int) -> float:
-            pool = [
+        def pool(held: List[Tuple[int, ToolCall, int]]) -> List[ToolCall]:
+            # Detach the calls pinned tools consumed *by position*.
+            # `ToolCall.__eq__` compares name, input parameters and output
+            # only, so it ignores `type` (and `turn`): `calls.remove(best)`
+            # would drop the first call that compares equal instead of the
+            # one that actually matched. With a FUNCTION call and an MCP
+            # call of the same name and payload, that left the pinned MCP
+            # call in the pool and failed an unpinned FUNCTION expectation
+            # that the FUNCTION call met.
+            held_back = {(index, position) for index, _, position in held}
+            return [
                 call
-                for i, calls in calls_by_turn.items()
-                for p, call in enumerate(calls)
-                if (i, p) != (index, position)
+                for index, calls in calls_by_turn.items()
+                for position, call in enumerate(calls)
+                if (index, position) not in held_back
             ]
-            return scorer.score(pool, unpinned)[0]
 
-        for index, calls in calls_by_turn.items():
-            for expected in pinned.get(index, []):
-                # Detach the call this pinned tool consumed *by position*.
-                # `ToolCall.__eq__` compares name, input parameters and output
-                # only, so it ignores `type` (and `turn`): `calls.remove(best)`
-                # would drop the first call that compares equal instead of the
-                # one that actually matched. With a FUNCTION call and an MCP
-                # call of the same name and payload, that left the pinned MCP
-                # call in the pool and failed an unpinned FUNCTION expectation
-                # that the FUNCTION call met.
-                scores = [scorer._match_score(expected, c) for c in calls]
-                best_score = max(scores, default=0.0)
-                if best_score == 0:
-                    continue
-                tied = [
-                    p for p, score in enumerate(scores) if score == best_score
-                ]
-                # Unordered scoring credits a pinned tool to any of its tied
-                # calls alike, so hold back the one whose removal leaves the
-                # best "Any turn" score (the first on a tie). Ordered scoring
-                # credits calls by position, so there the first call stays.
-                best_index = tied[0]
-                if unpinned and not scorer.should_consider_ordering:
-                    best_index = max(
-                        tied, key=lambda p: pool_score_without(index, p)
-                    )
-                del calls[best_index]
-        return [call for calls in calls_by_turn.values() for call in calls]
+        def pool_score(held: List[Tuple[int, ToolCall, int]]) -> float:
+            return scorer.score(pool(held), unpinned)[0]
+
+        def first_choices(greedy: bool) -> List[Tuple[int, ToolCall, int]]:
+            # Each pinned tool holds back a call it matches best: the first
+            # one, or (greedy) the one whose removal leaves the best "Any
+            # turn" score given the hold-backs chosen so far.
+            held = []
+            for index, calls in calls_by_turn.items():
+                for expected in pinned.get(index, []):
+                    taken = {p for i, _, p in held if i == index}
+                    scores = {
+                        p: scorer._match_score(expected, call)
+                        for p, call in enumerate(calls)
+                        if p not in taken
+                    }
+                    best_score = max(scores.values(), default=0.0)
+                    if best_score == 0:
+                        continue
+                    tied = [p for p, s in scores.items() if s == best_score]
+                    position = tied[0]
+                    if greedy:
+                        position = max(
+                            tied,
+                            key=lambda p: pool_score(
+                                held + [(index, expected, p)]
+                            ),
+                        )
+                    held.append((index, expected, position))
+            return held
+
+        # Ordered scoring credits calls by position, so there the first call
+        # stays.
+        if not unpinned or scorer.should_consider_ordering:
+            return pool(first_choices(greedy=False))
+
+        # Unordered scoring credits a pinned tool to any call it matches
+        # equally well, so a hold-back can move to such a call. Start from
+        # the better of the two first choices (the first-position one on a
+        # tie), then move one hold-back at a time while that strictly raises
+        # the "Any turn" score. One pinned tool's best call can depend on
+        # what another pinned tool, in any turn, holds back.
+        held = max(first_choices(False), first_choices(True), key=pool_score)
+        best_score = pool_score(held)
+        improved = True
+        while improved:
+            improved = False
+            for k in range(len(held)):
+                index, expected, current = held[k]
+                calls = calls_by_turn[index]
+                score = scorer._match_score(expected, calls[current])
+                taken = {p for i, _, p in held if i == index}
+                for position, call in enumerate(calls):
+                    if (
+                        position in taken
+                        or scorer._match_score(expected, call) != score
+                    ):
+                        continue
+                    moved = held[:k] + [(index, expected, position)]
+                    moved += held[k + 1 :]
+                    moved_score = pool_score(moved)
+                    if moved_score > best_score:
+                        held, best_score, improved = moved, moved_score, True
+                        break
+        return pool(held)
 
     def _pinned_tools(
         self, turns: List[Turn], expected_tools: List[ToolCall]

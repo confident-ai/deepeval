@@ -390,3 +390,34 @@ def test_pinned_tool_leaves_the_pool_that_scores_best_across_turns():
     )
     assert score == 0.875
     assert [c["score"] for c in metric.check_scores] == [1, 0.75]
+
+
+@pytest.mark.parametrize(
+    "calls",
+    [[_search("LAX"), _search("NYC")], [_search("NYC"), _search("LAX")]],
+)
+def test_pinned_tools_in_different_turns_hold_back_calls_together(calls):
+    # Turn 3 has only search(LAX), so its pinned tool takes it. Turn 1 must
+    # then keep its own search(LAX) for the unpinned one; judged alone, it
+    # would keep search(NYC), counting on the search(LAX) turn 3 takes.
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    score = metric.measure(
+        _conversation(
+            calls,
+            [_search("LAX")],
+            expected_tools=[
+                _pinned(ToolCall(name="search_flights"), 1),
+                _pinned(ToolCall(name="search_flights"), 3),
+                _search("LAX"),
+                ToolCall(
+                    name="search_flights",
+                    input_parameters={"destination": "NYC", "passengers": 1},
+                ),
+            ],
+        ),
+        _show_indicator=False,
+    )
+    assert score == pytest.approx(5 / 6)
+    assert [c["score"] for c in metric.check_scores] == [1, 1, 0.5]
