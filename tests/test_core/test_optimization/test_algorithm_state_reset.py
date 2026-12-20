@@ -55,6 +55,9 @@ def test_copro_execute_resets_archive_between_runs(
 
     assert best1.text_template == "run1 child"
     assert best2.text_template == "run2 child"
+    assert scorer.score_pareto.call_count == 2
+    assert report1.pareto_scores[report1.best_id] == [1.0, 1.0]
+    assert report2.pareto_scores[report2.best_id] == [0.2, 0.2]
     assert set(report1.pareto_scores).isdisjoint(set(report2.pareto_scores))
     assert set(report1.parents).isdisjoint(set(report2.parents))
     assert set(report1.prompt_configurations).isdisjoint(
@@ -108,6 +111,9 @@ async def test_copro_a_execute_resets_archive_between_runs(
 
     assert best1.text_template == "run1 async child"
     assert best2.text_template == "run2 async child"
+    assert scorer.a_score_pareto.await_count == 2
+    assert report1.pareto_scores[report1.best_id] == [1.0, 1.0]
+    assert report2.pareto_scores[report2.best_id] == [0.2, 0.2]
     assert set(report1.pareto_scores).isdisjoint(set(report2.pareto_scores))
     assert set(report1.prompt_configurations).isdisjoint(
         set(report2.prompt_configurations)
@@ -148,10 +154,8 @@ def test_simba_execute_resets_archive_between_runs(
     scorer = MagicMock()
     scorer.score_minibatch.return_value = 0.9
     scorer.score_pareto.side_effect = [
-        [0.95, 0.95],  # run 1 root
-        [1.0, 1.0],  # run 1 child
-        [0.1, 0.1],  # run 2 root
-        [0.2, 0.2],  # run 2 child
+        [1.0, 1.0],  # run 1 full eval
+        [0.2, 0.2],  # run 2 full eval (lower than run 1)
     ]
     runner.scorer = scorer
 
@@ -171,6 +175,9 @@ def test_simba_execute_resets_archive_between_runs(
 
     assert best1.text_template == "run1 simba child"
     assert best2.text_template == "run2 simba child"
+    assert scorer.score_pareto.call_count == 2
+    assert report1.pareto_scores[report1.best_id] == [1.0, 1.0]
+    assert report2.pareto_scores[report2.best_id] == [0.2, 0.2]
     assert set(report1.pareto_scores).isdisjoint(set(report2.pareto_scores))
     assert set(report1.parents).isdisjoint(set(report2.parents))
     assert set(report1.prompt_configurations).isdisjoint(
@@ -216,10 +223,8 @@ async def test_simba_a_execute_resets_archive_between_runs(
     scorer.a_score_minibatch = AsyncMock(return_value=0.9)
     scorer.a_score_pareto = AsyncMock(
         side_effect=[
-            [0.95, 0.95],
-            [1.0, 1.0],
-            [0.1, 0.1],
-            [0.2, 0.2],
+            [1.0, 1.0],  # run 1 full eval
+            [0.2, 0.2],  # run 2 full eval (lower than run 1)
         ]
     )
     runner.scorer = scorer
@@ -244,6 +249,9 @@ async def test_simba_a_execute_resets_archive_between_runs(
 
     assert best1.text_template == "run1 async simba child"
     assert best2.text_template == "run2 async simba child"
+    assert scorer.a_score_pareto.await_count == 2
+    assert report1.pareto_scores[report1.best_id] == [1.0, 1.0]
+    assert report2.pareto_scores[report2.best_id] == [0.2, 0.2]
     assert set(report1.pareto_scores).isdisjoint(set(report2.pareto_scores))
     assert set(report1.prompt_configurations).isdisjoint(
         set(report2.prompt_configurations)
@@ -331,10 +339,8 @@ def test_miprov2_execute_resets_archive_between_runs(
     scorer = MagicMock()
     scorer.score_minibatch.side_effect = [0.95, 0.2]
     scorer.score_pareto.side_effect = [
-        [0.9],  # run 1 root
-        [0.95],  # run 1 trial
-        [0.1],  # run 2 root
-        [0.2],  # run 2 trial
+        [1.0],  # run 1 full eval
+        [0.2],  # run 2 full eval (lower than run 1)
     ]
     algo.scorer = scorer
 
@@ -343,6 +349,9 @@ def test_miprov2_execute_resets_archive_between_runs(
 
     assert best1.text_template == "run1 prompt"
     assert best2.text_template == "run2 prompt"
+    assert scorer.score_pareto.call_count == 2
+    assert report1.pareto_scores[report1.best_id] == [1.0]
+    assert report2.pareto_scores[report2.best_id] == [0.2]
     assert set(report1.pareto_scores).isdisjoint(set(report2.pareto_scores))
     assert set(report1.parents).isdisjoint(set(report2.parents))
     assert set(report1.prompt_configurations).isdisjoint(
@@ -360,10 +369,8 @@ async def test_miprov2_a_execute_resets_archive_between_runs(
     scorer.a_score_minibatch = AsyncMock(side_effect=[0.95, 0.2])
     scorer.a_score_pareto = AsyncMock(
         side_effect=[
-            [0.9],
-            [0.95],
-            [0.1],
-            [0.2],
+            [1.0],  # run 1 full eval
+            [0.2],  # run 2 full eval (lower than run 1)
         ]
     )
     algo.scorer = scorer
@@ -377,6 +384,9 @@ async def test_miprov2_a_execute_resets_archive_between_runs(
 
     assert best1.text_template == "run1 async prompt"
     assert best2.text_template == "run2 async prompt"
+    assert scorer.a_score_pareto.await_count == 2
+    assert report1.pareto_scores[report1.best_id] == [1.0]
+    assert report2.pareto_scores[report2.best_id] == [0.2]
     assert set(report1.pareto_scores).isdisjoint(set(report2.pareto_scores))
     assert set(report1.prompt_configurations).isdisjoint(
         set(report2.prompt_configurations)
