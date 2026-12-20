@@ -201,18 +201,34 @@ def run(
         pytest_args.extend(ctx.args)
 
     # Started before pytest so xdist workers inherit the run's id.
-    global_test_run_manager.start_stream(
+    owns_stream = global_test_run_manager.start_stream(
         identifier=identifier, test_file=test_file_or_directory
     )
-    streamed_test_run_id = global_test_run_manager.wait_for_stream()
-    if streamed_test_run_id:
-        os.environ[TEST_RUN_STREAM_ID_ENV_VAR] = streamed_test_run_id
+    previous_stream_id = os.environ.get(TEST_RUN_STREAM_ID_ENV_VAR)
+    env_updated = False
 
-    start_time = time.perf_counter()
-    # Telemetry for the run is opened by the pytest plugin, in whichever
-    # process actually executes the tests. Under `-n` that is not this one.
-    with _sigterm_interrupts(enabled=streamed_test_run_id is not None):
-        pytest_retcode = pytest.main(pytest_args)
+    try:
+        streamed_test_run_id = global_test_run_manager.wait_for_stream()
+        if streamed_test_run_id:
+            os.environ[TEST_RUN_STREAM_ID_ENV_VAR] = streamed_test_run_id
+            env_updated = True
+
+        start_time = time.perf_counter()
+        # Telemetry for the run is opened by the pytest plugin, in whichever
+        # process actually executes the tests. Under `-n` that is not this one.
+        with _sigterm_interrupts(enabled=streamed_test_run_id is not None):
+            pytest_retcode = pytest.main(pytest_args)
+    except BaseException as error:
+        if owns_stream:
+            global_test_run_manager.end_interrupted_stream(error)
+        raise
+    finally:
+        if env_updated:
+            if previous_stream_id is None:
+                os.environ.pop(TEST_RUN_STREAM_ID_ENV_VAR, None)
+            else:
+                os.environ[TEST_RUN_STREAM_ID_ENV_VAR] = previous_stream_id
+
     end_time = time.perf_counter()
     run_duration = end_time - start_time
     global_test_run_manager.wrap_up_test_run(run_duration, True, display)
