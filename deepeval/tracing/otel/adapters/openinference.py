@@ -74,7 +74,10 @@ class OpenInferenceAdapter(Adapter):
         if span_type == SpanType.LLM:
             fields.update(_llm_fields(attributes))
         elif span_type == SpanType.TOOL:
-            arguments = attributes.get("tool_call.function.arguments")
+            arguments = first_defined(
+                attributes.get("tool.parameters"),
+                attributes.get("tool_call.function.arguments"),
+            )
             if arguments is not None:
                 fields["input"] = first_defined(
                     structured_value(arguments), arguments

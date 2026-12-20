@@ -795,6 +795,20 @@ def test_openinference_tools_and_retrievers():
     ]
 
 
+def test_openinference_tool_parameters_are_the_tool_input():
+    tool = convert_span(
+        synthetic_span(
+            {
+                "openinference.span.kind": "TOOL",
+                "tool.name": "lookup",
+                "tool.parameters": '{"city": "Paris"}',
+            },
+            name="lookup",
+        )
+    ).span
+    assert tool.input == {"city": "Paris"}
+
+
 def test_content_confident_trace_could_not_serialize_is_missing():
     span = synthetic_span(
         {
