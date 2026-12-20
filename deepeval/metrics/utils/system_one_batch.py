@@ -290,8 +290,6 @@ def _settle(request: _Request, result: Any, ignore_errors: bool) -> None:
     answers, cost = result
     shares = _split_cost(cost, [len(e.questions) for e in request.entries])
     for j, (entry, share) in enumerate(zip(request.entries, shares)):
-        # One entry's malformed answers must not take the rest of the batch
-        # down: settle it the way the executors settle a metric's own measure.
         try:
             _populate(
                 entry.metric, entry.spec, request.answers_for(answers, j), share
