@@ -445,11 +445,7 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
                 json_output = trim_and_load_json(
                     completion.choices[0].message.content
                 )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    response=completion,
-                )
+                cost = self._response_cost(completion)
                 return schema.model_validate(json_output), cost
             except Exception as e:
                 warnings.warn(
@@ -467,11 +463,7 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
             **self.generation_kwargs,
         )
         output = completion.choices[0].message.content
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            response=completion,
-        )
+        cost = self._response_cost(completion)
         if schema:
             return schema.model_validate(trim_and_load_json(output)), cost
         return output, cost
@@ -495,11 +487,7 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
             top_logprobs=top_logprobs,
             **self.generation_kwargs,
         )
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            response=completion,
-        )
+        cost = self._response_cost(completion)
         return completion, cost
 
     async def _a_generate_raw_response(
@@ -517,11 +505,7 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
             top_logprobs=top_logprobs,
             **self.generation_kwargs,
         )
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            response=completion,
-        )
+        cost = self._response_cost(completion)
         return completion, cost
 
     def generate_samples(
@@ -549,12 +533,16 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
             **self.generation_kwargs,
         )
         completions = [choice.message.content for choice in response.choices]
-        cost = self.calculate_cost(
-            response.usage.prompt_tokens,
-            response.usage.completion_tokens,
-            response=response,
-        )
+        cost = self._response_cost(response)
         return completions, cost
+
+    def _response_cost(self, response: Any) -> Optional[EvaluationCost]:
+        usage = getattr(response, "usage", None)
+        input_tokens = getattr(usage, "prompt_tokens", None)
+        output_tokens = getattr(usage, "completion_tokens", None)
+        return self.calculate_cost(
+            input_tokens, output_tokens, response=response
+        )
 
     ###############################################
     # Capabilities
