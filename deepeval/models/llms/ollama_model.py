@@ -240,9 +240,13 @@ class OllamaModel(DeepEvalBaseLLM):
         return cls(**kw)
 
     def _owns_transport(self) -> bool:
-        # A user-supplied httpx transport may be shared across calls; closing
-        # the client would close it too, so leave those clients open.
-        return "transport" not in self._client_kwargs()
+        # A user-supplied httpx transport, passed as transport= or through
+        # mounts=, may be shared across calls; closing the client would close
+        # it too, so leave those clients open. transport=None and mounts that
+        # map only to None leave httpx to build (and own) its transports.
+        kwargs = self._client_kwargs()
+        mounts = kwargs.get("mounts") or {}
+        return kwargs.get("transport") is None and not any(mounts.values())
 
     @staticmethod
     def _closer(client):

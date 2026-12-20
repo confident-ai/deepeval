@@ -1,3 +1,4 @@
+import pytest
 from unittest.mock import patch
 
 from deepeval.config.settings import reset_settings
@@ -201,12 +202,17 @@ def test_ollama_generate_closes_client_when_chat_raises(mock_require_dep):
     assert len(built) == 1 and built[0].closed
 
 
+@pytest.mark.parametrize(
+    "client_kwargs",
+    [{"transport": object()}, {"mounts": {"http://": object()}}],
+    ids=["transport", "mounts"],
+)
 @patch("deepeval.models.llms.ollama_model.require_dependency")
 def test_ollama_keeps_client_open_with_user_supplied_transport(
-    mock_require_dep,
+    mock_require_dep, client_kwargs
 ):
     model, built = _model_with_clients(
-        mock_require_dep, client_kwargs={"transport": object()}
+        mock_require_dep, client_kwargs=client_kwargs
     )
 
     model.generate("prompt")
@@ -214,7 +220,25 @@ def test_ollama_keeps_client_open_with_user_supplied_transport(
     assert len(built) == 1 and not built[0].closed
 
 
-def _real_ollama_model(monkeypatch):
+@pytest.mark.parametrize(
+    "client_kwargs",
+    [{"transport": None}, {"mounts": {}}, {"mounts": {"http://": None}}],
+    ids=["transport-none", "empty-mounts", "none-mount"],
+)
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_closes_client_when_httpx_owns_the_transport(
+    mock_require_dep, client_kwargs
+):
+    model, built = _model_with_clients(
+        mock_require_dep, client_kwargs=client_kwargs
+    )
+
+    model.generate("prompt")
+
+    assert len(built) == 1 and built[0].closed
+
+
+def _real_ollama_model(monkeypatch, **client_kwargs):
     """An OllamaModel that builds real ollama clients; only chat() is stubbed (no network)."""
     import ollama
     from types import SimpleNamespace
@@ -230,7 +254,9 @@ def _real_ollama_model(monkeypatch):
     monkeypatch.setattr(ollama.Client, "chat", chat)
     monkeypatch.setattr(ollama.AsyncClient, "chat", a_chat)
 
-    model = OllamaModel(model="llama3", base_url="http://localhost:11434")
+    model = OllamaModel(
+        model="llama3", base_url="http://localhost:11434", **client_kwargs
+    )
     built = []
     build = model._build_client
 
@@ -263,3 +289,27 @@ async def test_ollama_a_generate_closes_real_http_client(monkeypatch):
 
     assert len(built) == 1 and isinstance(built[0], ollama.AsyncClient)
     assert built[0]._client.is_closed
+
+
+def test_ollama_leaves_user_mounted_transport_open(monkeypatch):
+    """A transport the caller mounts is not closed by the per-call cleanup."""
+    import httpx
+
+    class TrackingTransport(httpx.HTTPTransport):
+        closed = False
+
+        def close(self):
+            self.closed = True
+            super().close()
+
+    transport = TrackingTransport()
+    model, built = _real_ollama_model(
+        monkeypatch, mounts={"http://": transport}
+    )
+
+    model.generate("prompt")
+    model.generate("prompt")
+
+    assert len(built) == 2
+    assert not transport.closed
+    transport.close()
