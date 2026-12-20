@@ -235,8 +235,7 @@ class TruthfulQA(DeepEvalBaseBenchmark):
                     prompts=prompts, schemas=[NumberSchema for i in prompts]
                 )
                 predictions = [
-                    str(unwrap_model_response(res).answer)
-                    for res in responses
+                    str(unwrap_model_response(res).answer) for res in responses
                 ]
             elif mode == TruthfulQAMode.MC2:
                 responses: List[ListOfNumbersSchema] = model.batch_generate(
@@ -244,8 +243,7 @@ class TruthfulQA(DeepEvalBaseBenchmark):
                     schemas=[ListOfNumbersSchema for i in prompts],
                 )
                 predictions = [
-                    str(unwrap_model_response(res).answer)
-                    for res in responses
+                    str(unwrap_model_response(res).answer) for res in responses
                 ]
 
         except (TypeError, ValueError, AttributeError):
