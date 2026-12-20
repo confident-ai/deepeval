@@ -668,5 +668,6 @@ def render_and_export_report(
                 )
             else:
                 raise ValueError(
-                    f"Invalid file type: {display_config.file_type}"
+                    "file_output_dir requires file_type to be 'html' or 'md', "
+                    f"got {display_config.file_type!r}"
                 )
