@@ -176,14 +176,15 @@ def check_conversational_test_case_params(
         metric.error = error_str
         raise MissingTestCaseParamsError(error_str)
 
-    # retrieval_context lives on each turn, not on the conversation. Metrics
-    # such as TurnFaithfulnessMetric list it as required, so a conversation
-    # with no retrieved text on any turn cannot be judged.
+    # Turn RAG metrics read retrieval_context from assistant turns only.
+    # Context on a user turn is ignored, so a conversation whose retrieved
+    # text lives only on user turns cannot be judged.
     if MultiTurnParams.RETRIEVAL_CONTEXT in test_case_params and not any(
-        turn.retrieval_context is not None for turn in test_case.turns
+        turn.role != "user" and turn.retrieval_context is not None
+        for turn in test_case.turns
     ):
         error_str = (
-            f"No turn in the conversational test case has a "
+            f"No assistant turn in the conversational test case has a "
             f"'retrieval_context', which the '{metric.__name__}' metric needs."
         )
         metric.error = error_str

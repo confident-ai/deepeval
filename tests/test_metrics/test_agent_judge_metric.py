@@ -250,6 +250,28 @@ def test_find_evaluators_hides_conversation_tool_correctness_without_expected_to
     ] == ("needs expected_tools")
 
 
+def test_find_evaluators_hides_turn_faithfulness_when_only_user_turn_has_context():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(
+                role="user",
+                content="refund?",
+                retrieval_context=["30 day refund"],
+            ),
+            Turn(role="assistant", content="30 days"),
+        ]
+    )
+    metric, model = judge(
+        [call("find_evaluators", concern="grounding"), verdict(0.0)]
+    )
+    metric.measure(convo, _show_indicator=False)
+    found = json.loads(_steps(model)[0]["result"])
+    assert "turn_faithfulness" not in [e["name"] for e in found["evaluators"]]
+    assert found["cannot_run_on_this_test_case"]["turn_faithfulness"] == (
+        "needs retrieval_context"
+    )
+
+
 def test_find_evaluators_offers_turn_faithfulness_when_a_turn_has_context():
     convo = ConversationalTestCase(
         turns=[

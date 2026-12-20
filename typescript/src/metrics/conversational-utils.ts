@@ -78,15 +78,17 @@ export function checkConversationalTestCaseParams(
   if (!testCase.turns || testCase.turns.length === 0) {
     fail("'turns' in conversational test case cannot be empty.");
   }
-  // retrievalContext lives on each turn, not on the conversation. Metrics
-  // such as TurnFaithfulnessMetric list it as required, so a conversation
-  // with no retrieved text on any turn cannot be judged.
+  // Turn RAG metrics read retrievalContext from assistant turns only.
+  // Context on a user turn is ignored, so a conversation whose retrieved
+  // text lives only on user turns cannot be judged.
   if (
     requiredParams.includes(MultiTurnParams.RETRIEVAL_CONTEXT) &&
-    !testCase.turns.some((turn) => turn.retrievalContext != null)
+    !testCase.turns.some(
+      (turn) => turn.role !== "user" && turn.retrievalContext != null,
+    )
   ) {
     fail(
-      `No turn in the conversational test case has a 'retrieval_context', which the '${metric.name}' metric needs.`,
+      `No assistant turn in the conversational test case has a 'retrieval_context', which the '${metric.name}' metric needs.`,
     );
   }
 }

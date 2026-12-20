@@ -1892,6 +1892,14 @@ def _missing_conversation_params(
     for param in required_params:
         if param in ("role", "content"):
             continue
+        if param == "retrieval_context":
+            # Turn RAG metrics read this from assistant turns only.
+            if not any(
+                turn.role != "user" and turn.retrieval_context is not None
+                for turn in turns
+            ):
+                missing.append(param)
+            continue
         if param in _TURN_LEVEL_PARAMS:
             if not any(
                 getattr(turn, param, None) is not None for turn in turns

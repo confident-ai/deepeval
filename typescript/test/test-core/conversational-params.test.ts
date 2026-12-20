@@ -38,6 +38,29 @@ describe("conversational required params", () => {
     expect(metric.error).toContain("retrieval_context");
   });
 
+  it("rejects retrievalContext placed only on a user turn", () => {
+    const testCase = new ConversationalTestCase({
+      turns: [
+        new Turn({
+          role: "user",
+          content: "hello",
+          retrievalContext: ["refunds take 30 days"],
+        }),
+        new Turn({ role: "assistant", content: "hi" }),
+      ],
+    });
+    const metric = new StubConversationalMetric();
+
+    expect(() =>
+      checkConversationalTestCaseParams(
+        testCase,
+        [MultiTurnParams.RETRIEVAL_CONTEXT],
+        metric,
+      ),
+    ).toThrow(MissingTestCaseParamsError);
+    expect(metric.error).toContain("retrieval_context");
+  });
+
   it("accepts retrievalContext on any turn", () => {
     const testCase = new ConversationalTestCase({
       turns: [
