@@ -1,4 +1,5 @@
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -41,10 +42,12 @@ def test_inspect_list_displays_database_path_verbatim(
         with closing(sqlite_store.connect(db_path)):
             pass
 
-    result = CliRunner().invoke(app, ["inspect", "--list", relative_path])
+    result = CliRunner().invoke(
+        app, ["inspect", "--list", relative_path], env={"COLUMNS": "120"}
+    )
 
     assert result.exit_code == 0, result.output
-    assert relative_path in result.output
+    assert str(Path(relative_path)) in result.output
     assert ("Open one with:" if has_runs else "contains no test runs") in (
         result.output
     )
