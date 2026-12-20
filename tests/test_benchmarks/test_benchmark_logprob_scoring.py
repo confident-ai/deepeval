@@ -189,7 +189,9 @@ def test_logprob_evaluate_checks_model_before_loading_dataset(monkeypatch):
     bench = _mmlu()
     bench.tasks = [list(MMLUTask)[0]]
     monkeypatch.setattr(
-        bench, "load_benchmark_dataset", lambda task: pytest.fail("loaded dataset")
+        bench,
+        "load_benchmark_dataset",
+        lambda task: pytest.fail("loaded dataset"),
     )
     with pytest.raises(DeepEvalError, match="generate_raw_response"):
         bench.evaluate(_GenerationOnlyModel())
