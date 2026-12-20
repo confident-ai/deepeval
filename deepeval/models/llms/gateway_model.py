@@ -343,12 +343,12 @@ class DeepEvalBaseGatewayModel(DeepEvalBaseLLM):
         if (
             self.cost_per_input_token is not None
             and self.cost_per_output_token is not None
+            and input_tokens is not None
+            and output_tokens is not None
         ):
-            in_tokens = input_tokens or 0
-            out_tokens = output_tokens or 0
             return EvaluationCost(
-                in_tokens * self.cost_per_input_token
-                + out_tokens * self.cost_per_output_token,
+                input_tokens * self.cost_per_input_token
+                + output_tokens * self.cost_per_output_token,
                 input_tokens,
                 output_tokens,
             )
