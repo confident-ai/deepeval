@@ -51,11 +51,13 @@ def test_trailing_comma_is_still_stripped(trim):
             '{"quote": "she said \\", }\\"", "items": [1, ]}',
             {"quote": 'she said ", }"', "items": [1]},
         ),
+        (
+            r'{"items": ["text, ]", "path\\",],}',
+            {"items": ["text, ]", "path\\"]},
+        ),
     ],
 )
 def test_trailing_comma_repair_is_string_aware(trim, raw, expected):
-    # A real trailing comma triggers the fallback, which must not rewrite
-    # ", ]" or ", }" inside string values while it is running.
     assert trim(raw) == expected
 
 

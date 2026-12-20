@@ -207,12 +207,7 @@ def serialize_to_json(obj: Any, **kwargs) -> str:
 
 
 def strip_trailing_commas(json_str: str) -> str:
-    """Remove commas that sit right before a closing ``]`` or ``}``.
-
-    Only commas outside JSON string literals are dropped, so a string value
-    such as ``"items: [1, 2, ]"`` keeps its text. Used as a fallback when a
-    model's reply fails to parse because of a trailing comma.
-    """
+    """Remove trailing commas from JSON arrays and objects outside strings."""
     result = []
     in_string = False
     escaped = False
