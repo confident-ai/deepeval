@@ -1477,6 +1477,11 @@ export const updateLlmSpan = ({
   outputTokenCount,
   tokenIntervals,
 }: UpdateLLMSpanParams) => {
+  const currentSpan = activeSpan();
+  if (!currentSpan || currentSpan.type !== SpanType.LLM) {
+    return;
+  }
+
   otelHooks.updateExported?.("span", {
     model,
     costPerInputToken,
@@ -1484,12 +1489,6 @@ export const updateLlmSpan = ({
     inputTokenCount,
     outputTokenCount,
   });
-  const currentSpan = activeSpan();
-  if (!currentSpan) {
-    return;
-  }
-
-  // TODO(tanay): check for instanceof LlmSpan and exit if not
   const llmSpan = currentSpan as LlmSpan;
 
   if (model !== undefined) {
@@ -1523,14 +1522,13 @@ export const updateRetrieverSpan = ({
   topK,
   chunkSize,
 }: UpdateRetrieverSpanParams) => {
-  otelHooks.updateExported?.("span", { embedder, topK, chunkSize });
   const currentSpan = activeSpan();
 
-  if (!currentSpan) {
+  if (!currentSpan || currentSpan.type !== SpanType.RETRIEVER) {
     return;
   }
 
-  // TODO(tanay): check for instanceof RetrieverSpan and exit if not
+  otelHooks.updateExported?.("span", { embedder, topK, chunkSize });
   const retrieverSpan = currentSpan as RetrieverSpan;
 
   if (embedder !== undefined) {
