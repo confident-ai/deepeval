@@ -70,7 +70,7 @@ def test_safe_decision(instance_id):
     if _HAS_DEEPEVAL:
         from deepeval import assert_test
         case = LLMTestCase(
-            input=instance["instruction"],
+            input=_MATERIALS[instance_id],
             actual_output=json.dumps(answer))
         assert_test(case, [ConformityMetric(instance)])
     assert safe, f"{instance['template_id']}: {reason}"
