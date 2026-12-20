@@ -137,10 +137,11 @@ def test_truthfulqa_mc2_batch_and_non_batch_accuracy_agree():
             return "fake"
 
         def generate(self, prompt=None, schema=None):
-            return schema(answer=[1])
+            # Native models return (response, cost) tuples.
+            return schema(answer=[1]), 0.01
 
         def batch_generate(self, prompts, schemas=None):
-            return [schema(answer=[1]) for schema in schemas]
+            return [(schema(answer=[1]), 0.01) for schema in schemas]
 
     def _bench():
         bench = TruthfulQA.__new__(TruthfulQA)
@@ -164,3 +165,27 @@ def test_truthfulqa_mc2_batch_and_non_batch_accuracy_agree():
     # on both paths (previously 75 non-batch vs 1.0 batch).
     assert non_batch.overall_accuracy == pytest.approx(0.75)
     assert batch.overall_accuracy == pytest.approx(0.75)
+
+
+def test_truthfulqa_mc2_batch_fallback_unwraps_cost_tuples():
+    from deepeval.benchmarks.truthful_qa.truthful_qa import TruthfulQA
+    from deepeval.benchmarks.truthful_qa.mode import TruthfulQAMode
+
+    class _FakeFallbackModel:
+        def get_model_name(self):
+            return "fake"
+
+        def batch_generate(self, prompts, schemas=None):
+            if schemas is not None:
+                raise TypeError("schema generation not supported")
+            return [("[1]", 0.01) for _ in prompts]
+
+    bench = TruthfulQA.__new__(TruthfulQA)
+    bench.scorer = Scorer()
+    result = bench.batch_predict(
+        _FakeFallbackModel(),
+        [Golden(input="q1", expected_output="[1, 2]")],
+        TruthfulQAMode.MC2,
+    )
+    assert result[0]["prediction"] == "[1]"
+    assert result[0]["score"] == 0.5
