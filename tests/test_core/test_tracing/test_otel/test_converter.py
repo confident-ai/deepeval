@@ -795,18 +795,48 @@ def test_openinference_tools_and_retrievers():
     ]
 
 
-def test_openinference_tool_parameters_are_the_tool_input():
+@pytest.mark.parametrize(
+    "attributes, expected",
+    [
+        ({"tool.parameters": '{"city": "Paris"}'}, {"city": "Paris"}),
+        ({"tool.parameters": "{}"}, {}),
+        ({"tool.parameters": "[1, 2, 3]"}, None),
+        ({"tool.parameters": "null"}, None),
+        ({"tool.parameters": "invalid"}, None),
+        ({"tool.parameters": '{"type": "object", "properties": {}}'}, None),
+        (
+            {"tool_call.function.arguments": '{"city": "Lyon"}'},
+            {"city": "Lyon"},
+        ),
+        (
+            {
+                "tool_call.function.arguments": '{"city": "Lyon"}',
+                "tool.parameters": '{"city": "Paris"}',
+            },
+            {"city": "Lyon"},
+        ),
+        (
+            {
+                "input.value": '{"city": "Rome"}',
+                "input.mime_type": "application/json",
+                "tool.parameters": '{"city": "Paris"}',
+            },
+            {"city": "Rome"},
+        ),
+    ],
+)
+def test_openinference_tool_input(attributes, expected):
     tool = convert_span(
         synthetic_span(
             {
                 "openinference.span.kind": "TOOL",
                 "tool.name": "lookup",
-                "tool.parameters": '{"city": "Paris"}',
+                **attributes,
             },
             name="lookup",
         )
     ).span
-    assert tool.input == {"city": "Paris"}
+    assert tool.input == expected
 
 
 def test_content_confident_trace_could_not_serialize_is_missing():
