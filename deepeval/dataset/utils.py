@@ -16,6 +16,7 @@ from deepeval.test_case import (
     Turn,
     RetrievedContextData,
 )
+from deepeval.utils import strip_trailing_commas
 
 # Single source of truth for how list-valued cells are flattened into a single
 # csv/jsonl cell. Every save path joins on these and every load path splits on
@@ -262,7 +263,7 @@ def trimAndLoadJson(input_string: str) -> Any:
         # after a direct parse fails, so valid JSON string values containing
         # ", ]" or ", }" are never corrupted.
         try:
-            return json.loads(re.sub(r",\s*([\]}])", r"\1", stripped))
+            return json.loads(strip_trailing_commas(stripped))
         except json.JSONDecodeError as e:
             raise ValueError(f"Invalid JSON: {input_string}. Error: {str(e)}")
     except Exception as e:

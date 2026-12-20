@@ -3,7 +3,8 @@
 The metrics, dataset, and models copies stripped ``,\\s*`` before a closing
 ``]``/``}`` unconditionally, which corrupted valid JSON whose string values
 happened to contain ``", ]"`` or ``", }"``. The cleanup must only run as a
-fallback when a direct parse fails.
+fallback when a direct parse fails, and even then it must skip commas inside
+string literals.
 """
 
 import json
@@ -36,6 +37,26 @@ def test_valid_json_string_values_are_preserved(trim, raw):
 @pytest.mark.parametrize("trim", ALL_TRIM_FNS)
 def test_trailing_comma_is_still_stripped(trim):
     assert trim('{"a": [1, 2, ]}') == {"a": [1, 2]}
+
+
+@pytest.mark.parametrize("trim", ALL_TRIM_FNS)
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        (
+            '{"note": "kept, } exactly", "items": [1, 2, ]}',
+            {"note": "kept, } exactly", "items": [1, 2]},
+        ),
+        (
+            '{"quote": "she said \\", }\\"", "items": [1, ]}',
+            {"quote": 'she said ", }"', "items": [1]},
+        ),
+    ],
+)
+def test_trailing_comma_repair_is_string_aware(trim, raw, expected):
+    # A real trailing comma triggers the fallback, which must not rewrite
+    # ", ]" or ", }" inside string values while it is running.
+    assert trim(raw) == expected
 
 
 @pytest.mark.parametrize("trim", TRIM_FNS)
