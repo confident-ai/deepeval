@@ -1,9 +1,11 @@
 import atexit
 import gc
+import json
 import weakref
 from unittest.mock import MagicMock
 
 import deepeval.test_run.stream as stream_mod
+import deepeval.test_run.test_run as tr_mod
 from deepeval.confident.api import Endpoints
 from deepeval.test_run.stream import TestRunStream
 from deepeval.test_run.test_run import TestRun, TestRunManager
@@ -66,8 +68,22 @@ def test_closed_stream_unregisters_atexit_and_can_be_garbage_collected(
     assert stream_ref() is None
 
 
-def test_finish_stream_skips_announcement_when_link_is_empty(monkeypatch):
+def test_finish_stream_skips_announcement_and_clears_stale_link_when_link_is_empty(
+    monkeypatch, tmp_path
+):
+    latest_link_file = tmp_path / ".latest_test_run.json"
+    latest_link_file.write_text(
+        json.dumps(
+            {tr_mod.LATEST_TEST_RUN_LINK_KEY: "https://example.test/old"}
+        )
+    )
+    monkeypatch.setattr(
+        tr_mod, "LATEST_TEST_RUN_FILE_PATH", str(latest_link_file)
+    )
+
     manager = TestRunManager()
+    assert manager.get_latest_test_run_link() == "https://example.test/old"
+
     stream = MagicMock()
     stream.complete.return_value = (None, "run-1")
     manager.stream = stream
@@ -80,6 +96,8 @@ def test_finish_stream_skips_announcement_when_link_is_empty(monkeypatch):
 
     assert result == (None, "run-1")
     announce.assert_not_called()
+    assert not latest_link_file.exists()
+    assert manager.get_latest_test_run_link() is None
 
 
 def test_finish_stream_announces_when_link_is_present(monkeypatch):

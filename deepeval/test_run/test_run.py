@@ -1410,6 +1410,8 @@ class TestRunManager:
             link, test_run_id = cancelled
             if link:
                 self.save_final_test_run_link(link)
+            else:
+                delete_file_if_exists(LATEST_TEST_RUN_FILE_PATH)
             return link, test_run_id
 
         summary = test_run.model_dump(
@@ -1428,6 +1430,8 @@ class TestRunManager:
         link, test_run_id = completed
         if link:
             self._announce_uploaded_test_run(link)
+        else:
+            delete_file_if_exists(LATEST_TEST_RUN_FILE_PATH)
         return link, test_run_id
 
     def save_test_run_locally(self):
