@@ -169,3 +169,33 @@ def test_mmlu_scores_observed_non_answer_tokens_as_incorrect():
         "prediction": "",
         "score": 0,
     }
+
+
+class _GenerationOnlyModel:
+    def get_model_name(self):
+        return "generation-only"
+
+    def supports_log_probs(self):
+        return None
+
+
+def test_logprob_predict_requires_raw_response_method():
+    golden = Golden(input="Q", expected_output="A")
+    with pytest.raises(DeepEvalError, match="generate_raw_response"):
+        _mmlu().predict(_GenerationOnlyModel(), list(MMLUTask)[0], golden)
+
+
+def test_logprob_evaluate_checks_model_before_loading_dataset(monkeypatch):
+    bench = _mmlu()
+    bench.tasks = [list(MMLUTask)[0]]
+    monkeypatch.setattr(
+        bench, "load_benchmark_dataset", lambda task: pytest.fail("loaded dataset")
+    )
+    with pytest.raises(DeepEvalError, match="generate_raw_response"):
+        bench.evaluate(_GenerationOnlyModel())
+
+
+def test_unknown_logprob_support_allows_a_working_raw_response_method():
+    model = _FakeLogprobModel([_TopLogprob("A", -0.1)], supports=None)
+    golden = Golden(input="Q", expected_output="A")
+    assert _mmlu().predict(model, list(MMLUTask)[0], golden)["score"] == 1

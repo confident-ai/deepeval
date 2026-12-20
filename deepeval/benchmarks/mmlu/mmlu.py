@@ -70,17 +70,8 @@ class MMLU(DeepEvalBaseBenchmark):
             overall_total_predictions = 0
             predictions_row = []
             scores_row = []
-            if (
-                self.scoring_mode == "logprobs"
-                and model.supports_log_probs() is False
-            ):
-                raise DeepEvalError(
-                    "MMLU(scoring_mode='logprobs') requires a model that "
-                    "returns token log probabilities, but "
-                    f"`{model.get_model_name()}` reports it does not support "
-                    "`logprobs`. Use a logprob-capable model or the default "
-                    "scoring_mode='generation'."
-                )
+            if self.scoring_mode == "logprobs":
+                self._require_logprob_model(model)
             # Log-prob scoring is per-item (it needs generate_raw_response), so
             # the batch generation path does not apply.
             use_batch = (
@@ -231,17 +222,22 @@ class MMLU(DeepEvalBaseBenchmark):
         )
         return {"prediction": prediction, "score": score}
 
+    @staticmethod
+    def _require_logprob_model(model: DeepEvalBaseLLM) -> None:
+        if model.supports_log_probs() is False or not callable(
+            getattr(model, "generate_raw_response", None)
+        ):
+            raise DeepEvalError(
+                "MMLU logprob scoring requires a model with log probability "
+                "support and a callable generate_raw_response method. "
+                "Use a compatible model or scoring_mode='generation' with "
+                f"`{model.get_model_name()}`."
+            )
+
     def _predict_logprobs(
         self, model: DeepEvalBaseLLM, task: MMLUTask, golden: Golden
     ) -> Dict:
-        # Score by the log probability the model assigns to each answer option
-        # (the canonical MMLU setup) instead of parsing a generated answer.
-        if model.supports_log_probs() is False:
-            raise DeepEvalError(
-                "MMLU(scoring_mode='logprobs') requires a model that returns "
-                f"token log probabilities, but `{model.get_model_name()}` "
-                "reports it does not support `logprobs`."
-            )
+        self._require_logprob_model(model)
         assert (
             self.shots_dataset
         ), "Example dataset is empty. Call load_benchmark."
