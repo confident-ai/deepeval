@@ -168,3 +168,57 @@ def test_run_does_not_end_unowned_stream_on_exception(monkeypatch, tmp_path):
 
     assert TEST_RUN_STREAM_ID_ENV_VAR not in os.environ
     manager.end_interrupted_stream.assert_not_called()
+
+
+def test_run_ends_owned_stream_on_wait_for_stream_keyboard_interrupt(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv(TEST_RUN_STREAM_ID_ENV_VAR, "outer-stream-id")
+    exc = KeyboardInterrupt()
+    pytest_main = MagicMock(return_value=0)
+
+    test_file, manager = _patch_cli_run_dependencies(
+        monkeypatch,
+        tmp_path,
+        owns_stream=True,
+        stream_id="stream-run-startup",
+        pytest_main_fn=pytest_main,
+    )
+    manager.wait_for_stream.side_effect = exc
+
+    result = CliRunner().invoke(
+        test_command.app, [str(test_file)], catch_exceptions=False
+    )
+
+    assert result.exit_code != 0
+    pytest_main.assert_not_called()
+    assert os.environ.get(TEST_RUN_STREAM_ID_ENV_VAR) == "outer-stream-id"
+    manager.end_interrupted_stream.assert_called_once_with(exc)
+    manager.wrap_up_test_run.assert_not_called()
+
+
+def test_run_ends_owned_stream_on_wait_for_stream_runtime_error(
+    monkeypatch, tmp_path
+):
+    monkeypatch.delenv(TEST_RUN_STREAM_ID_ENV_VAR, raising=False)
+    exc = RuntimeError("stream startup failed")
+    pytest_main = MagicMock(return_value=0)
+
+    test_file, manager = _patch_cli_run_dependencies(
+        monkeypatch,
+        tmp_path,
+        owns_stream=True,
+        stream_id="stream-run-startup",
+        pytest_main_fn=pytest_main,
+    )
+    manager.wait_for_stream.side_effect = exc
+
+    with pytest.raises(RuntimeError):
+        CliRunner().invoke(
+            test_command.app, [str(test_file)], catch_exceptions=False
+        )
+
+    pytest_main.assert_not_called()
+    assert TEST_RUN_STREAM_ID_ENV_VAR not in os.environ
+    manager.end_interrupted_stream.assert_called_once_with(exc)
+    manager.wrap_up_test_run.assert_not_called()
