@@ -372,11 +372,14 @@ class TestRunStream:
         """Send what is queued and stop the background thread, without
         ending the run. Workers close; the process that owns the run
         completes or cancels it."""
-        if self._thread is None or not self._thread.is_alive():
-            return
-        self.flush(timeout)
-        self._queue.put(_STOP)
-        self._thread.join(STOP_TIMEOUT_SECONDS)
+        try:
+            if self._thread is None or not self._thread.is_alive():
+                return
+            self.flush(timeout)
+            self._queue.put(_STOP)
+            self._thread.join(STOP_TIMEOUT_SECONDS)
+        finally:
+            atexit.unregister(self._at_exit)
 
     def cancel(self) -> Optional[Tuple[Optional[str], str]]:
         """End the run as cancelled, keeping what was streamed. Returns the

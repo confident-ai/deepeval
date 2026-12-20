@@ -1426,7 +1426,8 @@ class TestRunManager:
             stream.cancel()
             return None
         link, test_run_id = completed
-        self._announce_uploaded_test_run(link)
+        if link:
+            self._announce_uploaded_test_run(link)
         return link, test_run_id
 
     def save_test_run_locally(self):
