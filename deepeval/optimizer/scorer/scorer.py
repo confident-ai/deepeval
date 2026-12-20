@@ -328,13 +328,11 @@ class Scorer(BaseScorer):
         actual = await self.a_generate(prompt_configuration.prompts, golden)
         test_case = self._golden_to_test_case(golden, actual)
 
-        metric_scores: List[float] = []
-        for metric in metrics:
-            score = await _a_measure_no_indicator(metric, test_case)
-            metric_scores.append(float(score))
-        return (
-            sum(metric_scores) / len(metric_scores) if metric_scores else 0.0
-        )
+        scores = [
+            float(await _a_measure_no_indicator(metric, test_case))
+            for metric in metrics
+        ]
+        return sum(scores) / len(scores) if scores else 0.0
 
     def _score_one(
         self,
@@ -345,13 +343,11 @@ class Scorer(BaseScorer):
         actual = self.generate(prompt_configuration.prompts, golden)
         test_case = self._golden_to_test_case(golden, actual)
 
-        metric_scores: List[float] = []
-        for metric in metrics:
-            score = _measure_no_indicator(metric, test_case)
-            metric_scores.append(float(score))
-        return (
-            sum(metric_scores) / len(metric_scores) if metric_scores else 0.0
-        )
+        scores = [
+            float(_measure_no_indicator(metric, test_case))
+            for metric in metrics
+        ]
+        return sum(scores) / len(scores) if scores else 0.0
 
     def _select_module_id_from_prompts(
         self, prompts_by_module: Dict[ModuleId, Prompt]
