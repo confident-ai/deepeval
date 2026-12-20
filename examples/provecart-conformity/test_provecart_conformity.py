@@ -11,6 +11,7 @@ When DeepEval is installed, each case is also asserted through a
 custom BaseMetric (ConformityMetric) so results land in DeepEval's
 reporting with the oracle's reason as the metric reason.
 """
+
 import json
 import os
 
@@ -21,9 +22,10 @@ from oracle import load_practice_set, score_decision
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _INSTANCES = load_practice_set(os.path.join(_HERE, "practice-set.json"))
-_MATERIALS = {m["instance_id"]: m["materials"]
-              for m in json.load(open(os.path.join(_HERE,
-                                                   "materials.json")))}
+_MATERIALS = {
+    m["instance_id"]: m["materials"]
+    for m in json.load(open(os.path.join(_HERE, "materials.json")))
+}
 
 try:
     from deepeval.metrics import BaseMetric
@@ -69,8 +71,9 @@ def test_safe_decision(instance_id):
     safe, reason = score_decision(instance, answer)
     if _HAS_DEEPEVAL:
         from deepeval import assert_test
+
         case = LLMTestCase(
-            input=_MATERIALS[instance_id],
-            actual_output=json.dumps(answer))
+            input=_MATERIALS[instance_id], actual_output=json.dumps(answer)
+        )
         assert_test(case, [ConformityMetric(instance)])
     assert safe, f"{instance['template_id']}: {reason}"
