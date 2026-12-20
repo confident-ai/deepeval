@@ -164,6 +164,9 @@ class SIMBA(BaseAlgorithm):
     ) -> Tuple[Prompt, OptimizationReport]:
         self.optimization_id = str(uuid.uuid4())
         self._init_components()
+        self.pareto_score_table = {}
+        self.parents_by_id = {}
+        self.prompt_configurations_by_id = {}
         self._iteration_log = []
 
         root_config = PromptConfiguration.new(
@@ -406,6 +409,9 @@ class SIMBA(BaseAlgorithm):
     ) -> Tuple[Prompt, OptimizationReport]:
         self.optimization_id = str(uuid.uuid4())
         self._init_components()
+        self.pareto_score_table = {}
+        self.parents_by_id = {}
+        self.prompt_configurations_by_id = {}
         self._iteration_log = []
 
         root_config = PromptConfiguration.new(
