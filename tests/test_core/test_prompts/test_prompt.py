@@ -1,10 +1,37 @@
 import types
+from unittest.mock import Mock
 
 import pytest
 
 from tests.test_core.stubs import RecordingPortalockerLock
 import deepeval.prompt.prompt as prompt_mod
 from tests.test_core.helpers import _make_fake_portalocker
+
+
+@pytest.mark.parametrize("method", ["push", "update"])
+def test_push_keeps_prompt_interpolation_type(monkeypatch, method):
+    prompt = prompt_mod.Prompt(
+        alias="greeting",
+        text_template="Hello {{name}}",
+        interpolation_type=prompt_mod.PromptInterpolationType.MUSTACHE,
+    )
+    api = Mock()
+    api.send_request.return_value = ({"promptId": "id"}, "https://example.com")
+    monkeypatch.setattr(prompt_mod, "Api", Mock(return_value=api))
+    monkeypatch.setattr(prompt, "_get_commits", lambda: [Mock(hash="abc")])
+
+    if method == "update":
+        with pytest.warns(DeprecationWarning):
+            prompt.update()
+    else:
+        prompt.push()
+
+    body = api.send_request.call_args.kwargs["body"]
+    assert body["interpolationType"] == "MUSTACHE"
+    assert (
+        prompt.interpolation_type == prompt_mod.PromptInterpolationType.MUSTACHE
+    )
+    assert prompt.interpolate(name="Ada") == "Hello Ada"
 
 
 @pytest.mark.parametrize(
