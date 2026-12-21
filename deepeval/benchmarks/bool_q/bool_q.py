@@ -48,13 +48,15 @@ class BoolQ(DeepEvalBaseBenchmark):
 
         with capture_benchmark_run("BoolQ", self.n_problems):
             overall_correct_predictions = 0
-            overall_total_predictions = self.n_problems
             predictions_row = []
 
             # Solving each problem
             goldens = self.load_benchmark_dataset()[: self.n_problems]
             for idx, golden in enumerate(
-                tqdm(goldens, desc=f"Processing {self.n_problems} problems")
+                tqdm(
+                    goldens,
+                    desc=f"Processing {len(goldens)} problems",
+                )
             ):
                 prediction, score = self.predict(model, golden).values()
                 if score:
@@ -73,7 +75,7 @@ class BoolQ(DeepEvalBaseBenchmark):
 
             # Calculate overall accuracy
             overall_accuracy = (
-                overall_correct_predictions / overall_total_predictions
+                overall_correct_predictions / len(goldens) if goldens else 0.0
             )
             print(f"Overall BoolQ Accuracy: {overall_accuracy}")
 
