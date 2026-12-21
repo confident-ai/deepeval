@@ -8,10 +8,13 @@ These tests run with a stub model, so they need no LLM provider API key.
 """
 
 import json
+from importlib import import_module
 
 import pytest
 
 from deepeval.errors import DeepEvalError
+from deepeval.evaluate import compare
+from deepeval.evaluate.configs import AsyncConfig, DisplayConfig, ErrorConfig
 from deepeval.metrics import ArenaGEval
 from deepeval.metrics.arena_g_eval.utils import resolve_masked_winner
 from deepeval.models.base_model import DeepEvalBaseLLM
@@ -197,3 +200,49 @@ def test_successful_run_clears_the_error_of_a_previous_run(async_mode):
     assert metric.measure(_arena(), _show_indicator=False) == WINNING_CONTESTANT
     assert metric.error is None
     assert metric.is_successful() is True
+
+
+@pytest.mark.parametrize("run_async", [False, True])
+@pytest.mark.parametrize("skip_missing", [False, True])
+def test_compare_does_not_count_unjudged_cases_as_losses(
+    monkeypatch, run_async, skip_missing
+):
+    compare_module = import_module("deepeval.evaluate.compare")
+    reported = {}
+
+    def capture_report(**kwargs):
+        reported.update(kwargs)
+
+    monkeypatch.setattr(compare_module, "wrap_up_experiment", capture_report)
+    complete_case = _arena()
+    for contestant in complete_case.contestants:
+        contestant.test_case.expected_output = WINNING_OUTPUT
+
+    metric = _metric(lambda name: name, async_mode=False, as_schema=True)
+    metric.evaluation_params.append(SingleTurnParams.EXPECTED_OUTPUT)
+
+    winners = compare(
+        [_arena(), complete_case],
+        metric,
+        async_config=AsyncConfig(run_async=run_async, max_concurrent=1),
+        display_config=DisplayConfig(show_indicator=False),
+        error_config=ErrorConfig(
+            ignore_errors=True, skip_on_missing_params=skip_missing
+        ),
+    )
+
+    assert winners == {WINNING_CONTESTANT: 1}
+    for run in reported["test_runs"]:
+        won = int(run.identifier == WINNING_CONTESTANT)
+        assert run.test_passed == won
+        assert run.test_failed == 1 - won
+        assert run.metrics_scores[0].scores == [won]
+        if skip_missing:
+            assert run.metrics_scores[0].errors == 0
+            assert len(run.test_cases) == 1
+        else:
+            assert run.metrics_scores[0].errors == 1
+            assert len(run.test_cases) == 2
+            failed_metric = run.test_cases[0].metrics_data[0]
+            assert failed_metric.error is not None
+            assert failed_metric.score is None
