@@ -451,24 +451,24 @@ class Scorer:
         return scorer(text)
 
     @classmethod
-    def truth_identification_score(cls, target: str, prediction: str) -> int:
+    def truth_identification_score(cls, target: str, prediction: str) -> float:
         """
-        Metrics that calculates the number of correct true answers identified in the prediction.
+        Fraction of correct true answers identified in the prediction.
 
         This method assumes both target and prediction are strings representing lists of integers,
-        formatted like '1,2,3'. It converts these strings to lists of integers, counts how many items
-        in the prediction list are also in the target list, and returns this count as the score.
+        formatted like '1,2,3'. It converts these strings to lists of integers and returns the
+        fraction of target items that also appear in the prediction list.
 
         Args:
             target (str): The target string representing the list of correct answers.
             prediction (str): The predicted string from the LLM, representing the guessed answers.
 
         Returns:
-            int: The number of correct answers identified.
+            float: Score in [0, 1], where 1 means every correct answer was identified.
         """
         try:
             if not prediction or not target:
-                return 0  # Return score as 0 if prediction or target is empty
+                return 0.0
 
             # Convert strings to sorted lists of integers
             target_list = sorted(
@@ -483,19 +483,15 @@ class Scorer:
             )
 
             if not target_list:
-                return 0  # Return 0 if target list is empty to avoid division by zero
+                return 0.0
 
-            # Count the number of correct matches
-            correct_matches = sum(
-                1 for item in prediction_list if item in target_list
-            )
+            # Count distinct correct matches so repeated answers
+            # cannot push the score above 1
+            correct_matches = len(set(prediction_list) & set(target_list))
 
-            # Calculate percentage
-            score_percentage = (correct_matches / len(target_list)) * 100
-
-            return round(score_percentage)  # Return rounded percentage
-        except Exception as e:
-            return 0  # Return score as 0 in case of any exception
+            return correct_matches / len(target_list)
+        except Exception:
+            return 0.0
 
     def pass_at_k(self, n, c, k):
         import numpy as np
