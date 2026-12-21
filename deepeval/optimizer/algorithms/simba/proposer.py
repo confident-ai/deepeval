@@ -163,6 +163,11 @@ class SIMBAProposer:
                     role=first.role, content=f"{first.content}{injection}"
                 )
 
-            return Prompt(messages_template=new_messages)
+            return _create_prompt(
+                prompt,
+                serialize_to_json(
+                    [message.model_dump() for message in new_messages]
+                ),
+            )
         else:
-            return Prompt(text_template=f"{prompt.text_template}{injection}")
+            return _create_prompt(prompt, f"{prompt.text_template}{injection}")
