@@ -10,7 +10,7 @@ from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.arc.mode import ARCMode
 from deepeval.benchmarks.arc.template import ARCTemplate
-from deepeval.benchmarks.schema import MultipleChoiceSchema
+from deepeval.benchmarks.schema import ARCMultipleChoiceSchema
 from deepeval.telemetry import capture_benchmark_run
 
 
@@ -47,7 +47,7 @@ class ARC(DeepEvalBaseBenchmark):
         self.verbose_mode = verbose_mode
         if not confinement_instructions:
             self.confinement_instructions = (
-                "Output 'A', 'B', 'C', or 'D'. Full answer not needed."
+                "Output 'A', 'B', 'C', 'D', or 'E'. Full answer not needed."
             )
         else:
             self.confinement_instructions = confinement_instructions
@@ -109,8 +109,8 @@ class ARC(DeepEvalBaseBenchmark):
 
         # Enforced model generation
         try:
-            res: MultipleChoiceSchema = model.generate(
-                prompt=prompt, schema=MultipleChoiceSchema
+            res: ARCMultipleChoiceSchema = model.generate(
+                prompt=prompt, schema=ARCMultipleChoiceSchema
             )
             res = unwrap_model_response(res)
             prediction = res.answer
