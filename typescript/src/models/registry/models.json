@@ -1496,19 +1496,19 @@
     },
     "gemma3:4b": {
       "supportsLogProbs": true,
-      "supportsMultimodal": false,
+      "supportsMultimodal": true,
       "supportsStructuredOutputs": true,
       "supportsJson": true
     },
     "gemma3:12b": {
       "supportsLogProbs": true,
-      "supportsMultimodal": false,
+      "supportsMultimodal": true,
       "supportsStructuredOutputs": true,
       "supportsJson": true
     },
     "gemma3:27b": {
       "supportsLogProbs": true,
-      "supportsMultimodal": false,
+      "supportsMultimodal": true,
       "supportsStructuredOutputs": true,
       "supportsJson": true
     },
