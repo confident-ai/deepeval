@@ -1489,9 +1489,9 @@ class EvaluationDataset:
 
     def run_evaluation(
         self,
-        metric_collection: Optional[str] = None,
+        evaluator_collection: Optional[str] = None,
         *,
-        trace_metric_collection: Optional[str] = None,
+        trace_evaluator_collection: Optional[str] = None,
         identifier: Optional[str] = None,
         version: Optional[str] = None,
         ai_connection_id: Optional[str] = None,
@@ -1508,8 +1508,8 @@ class EvaluationDataset:
         api = Api(api_key=self.confident_api_key)
         _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
         body = request_body(
-            evaluator_collection=metric_collection,
-            trace_evaluator_collection=trace_metric_collection,
+            evaluator_collection=evaluator_collection,
+            trace_evaluator_collection=trace_evaluator_collection,
             identifier=identifier,
             version=version,
             ai_connection_id=ai_connection_id,

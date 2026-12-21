@@ -483,7 +483,7 @@ class TestPromptActions:
         )
         return server
 
-    def test_create_looks_up_the_dataset_and_metric_collection_by_name(
+    def test_create_looks_up_the_dataset_and_evaluator_collection_by_name(
         self, lookups
     ):
         lookups.route("POST", f"{PROMPT}/prompt-actions", {"id": "act1"})
@@ -492,7 +492,7 @@ class TestPromptActions:
             "Greeting regression",
             [PromptActionTrigger.COMMIT],
             dataset="greetings",
-            metric_collection="Tone",
+            evaluator_collection="Tone",
             variable_mapping={"name": "Input"},
             _verbose=False,
         )
@@ -508,17 +508,17 @@ class TestPromptActions:
             },
         }
 
-    def test_create_raises_for_a_metric_collection_that_does_not_exist(
+    def test_create_raises_for_an_evaluator_collection_that_does_not_exist(
         self, lookups
     ):
         with pytest.raises(
             ConfidentApiError,
-            match="No metric collection with name 'Missing' exists in your project.",
+            match="No evaluator collection with name 'Missing' exists in your project.",
         ):
             Prompt(alias="greeting").create_action(
                 "Greeting regression",
                 [PromptActionTrigger.COMMIT],
-                metric_collection="Missing",
+                evaluator_collection="Missing",
                 _verbose=False,
             )
 
@@ -541,7 +541,7 @@ class TestPromptActions:
         lookups.route("PUT", f"{PROMPT}/prompt-actions/act1", ACTION)
 
         Prompt(alias="greeting").update_action(
-            "act1", metric_collection="Tone", _verbose=False
+            "act1", evaluator_collection="Tone", _verbose=False
         )
 
         assert lookups.calls[-1]["json"] == {
@@ -563,7 +563,10 @@ class TestPromptActions:
             "Greeting regression",
             [PromptActionTrigger.COMMIT],
         )
-        assert (action.dataset_id, action.metric_collection_id) == ("d1", "ec1")
+        assert (action.dataset_id, action.evaluator_collection_id) == (
+            "d1",
+            "ec1",
+        )
         assert action.variable_mapping == {"name": "Input"}
 
     def test_delete_addresses_the_action(self, server):

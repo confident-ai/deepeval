@@ -428,7 +428,7 @@ class PromptAction(ApiModel):
     triggers: List[PromptActionTrigger]
     enabled: bool
     dataset_id: Optional[str] = None
-    metric_collection_id: Optional[str] = None
+    evaluator_collection_id: Optional[str] = None
     variable_mapping: Optional[Dict[str, str]] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
@@ -443,7 +443,7 @@ class PromptAction(ApiModel):
                 "triggers": data.get("trigger"),
                 "name": eval_task.get("name"),
                 "datasetId": eval_task.get("datasetId"),
-                "metricCollectionId": eval_task.get("evaluatorCollectionId"),
+                "evaluatorCollectionId": eval_task.get("evaluatorCollectionId"),
                 "variableMapping": eval_task.get("variableMapping"),
             }
         return data

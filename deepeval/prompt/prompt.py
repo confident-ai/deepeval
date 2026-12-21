@@ -1350,7 +1350,7 @@ class Prompt:
         name: str,
         triggers: List[PromptActionTrigger],
         dataset: Optional[str] = None,
-        metric_collection: Optional[str] = None,
+        evaluator_collection: Optional[str] = None,
         variable_mapping: Optional[Dict[str, str]] = None,
         enabled: Optional[bool] = None,
         _verbose: Optional[bool] = True,
@@ -1364,7 +1364,7 @@ class Prompt:
             body=request_body(
                 trigger=triggers,
                 eval_task=self._eval_task_body(
-                    api, name, dataset, metric_collection, variable_mapping
+                    api, name, dataset, evaluator_collection, variable_mapping
                 ),
                 enabled=enabled,
             ),
@@ -1380,7 +1380,7 @@ class Prompt:
         enabled: Optional[bool] = None,
         name: Optional[str] = None,
         dataset: Optional[str] = None,
-        metric_collection: Optional[str] = None,
+        evaluator_collection: Optional[str] = None,
         variable_mapping: Optional[Dict[str, str]] = None,
         _verbose: Optional[bool] = True,
     ) -> PromptAction:
@@ -1388,7 +1388,7 @@ class Prompt:
         prompt_id = self._resolve_prompt_id(api)
         changes_eval_task = any(
             field is not None
-            for field in (name, dataset, metric_collection, variable_mapping)
+            for field in (name, dataset, evaluator_collection, variable_mapping)
         )
         if changes_eval_task and name is None:
             name = self._find_action(api, prompt_id, action_id).name
@@ -1400,7 +1400,11 @@ class Prompt:
                 trigger=triggers,
                 eval_task=(
                     self._eval_task_body(
-                        api, name, dataset, metric_collection, variable_mapping
+                        api,
+                        name,
+                        dataset,
+                        evaluator_collection,
+                        variable_mapping,
                     )
                     if changes_eval_task
                     else None
@@ -1417,7 +1421,7 @@ class Prompt:
         api: Api,
         name: str,
         dataset: Optional[str],
-        metric_collection: Optional[str],
+        evaluator_collection: Optional[str],
         variable_mapping: Optional[Dict[str, str]],
     ) -> Dict[str, Any]:
         return request_body(
@@ -1438,10 +1442,10 @@ class Prompt:
                     api,
                     Endpoints.V2_EVALUATOR_COLLECTIONS_ENDPOINT,
                     "evaluatorCollections",
-                    metric_collection,
-                    "metric collection",
+                    evaluator_collection,
+                    "evaluator collection",
                 )
-                if metric_collection is not None
+                if evaluator_collection is not None
                 else None
             ),
             variable_mapping=variable_mapping,

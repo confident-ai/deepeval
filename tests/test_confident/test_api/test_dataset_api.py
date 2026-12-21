@@ -587,7 +587,9 @@ class TestIngestionTasks:
         assert server.calls[-1]["path"] == self.TASK
 
 
-def test_run_evaluation_sends_the_metric_collection_and_given_options(server):
+def test_run_evaluation_sends_the_evaluator_collection_and_given_options(
+    server,
+):
     server.route(
         "POST",
         "/v2/datasets/d1/run",
@@ -596,7 +598,7 @@ def test_run_evaluation_sends_the_metric_collection_and_given_options(server):
     )
 
     run = _dataset().run_evaluation(
-        metric_collection="RAG metrics",
+        evaluator_collection="RAG metrics",
         prompt_alias="greeting",
         variables_mapping={"question": "Input"},
         generation_config=GenerationConfig(max_concurrent=4, timeout=60),
