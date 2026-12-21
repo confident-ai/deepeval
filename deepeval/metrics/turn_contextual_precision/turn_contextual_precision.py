@@ -34,7 +34,10 @@ from deepeval.metrics.utils import (
 )
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
-from deepeval.metrics.retrieval_context_display import id_retrieval_context
+from deepeval.metrics.retrieval_context_display import (
+    id_retrieval_context,
+    retrieval_context_to_strings,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.test_case import MLLMImage
 from deepeval.metrics.turn_contextual_precision.schema import (
@@ -253,7 +256,9 @@ class TurnContextualPrecisionMetric(BaseConversationalMetric):
                 user_content += f"\n{turn.content} "
             else:
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         verdicts = await self._a_generate_verdicts(
             user_content,
@@ -288,7 +293,9 @@ class TurnContextualPrecisionMetric(BaseConversationalMetric):
                 user_content += f"\n{turn.content} "
             else:
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         verdicts = self._generate_verdicts(
             user_content,
