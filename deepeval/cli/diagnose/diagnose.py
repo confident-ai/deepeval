@@ -28,6 +28,8 @@ from rich import box
 from rich.console import Console
 from rich.padding import Padding
 from rich.table import Table
+from rich.markup import escape
+from rich.text import Text
 
 from deepeval.config.settings import (
     dotenv_search_paths,
@@ -531,8 +533,9 @@ def diagnose_command(
         return table
 
     console.print(
-        f"\n[bold]DeepEval[/bold] [dim]{report['deepeval_version']} · "
-        f"Python {report['python_version']}[/dim]\n"
+        f"\n[bold]DeepEval[/bold] "
+        f"[dim]{escape(str(report['deepeval_version']))} · "
+        f"Python {escape(str(report['python_version']))}[/dim]\n"
     )
 
     # Default models (global, overridable per class)
@@ -546,10 +549,14 @@ def diagnose_command(
     ):
         info = models[key]
         if "error" in info:
-            value = f"[red]⚠ unusable until fixed: {info['error']}[/red]"
+            error = escape(str(info["error"]))
+            value = f"[red]⚠ unusable until fixed: {error}[/red]"
         else:
-            value = f"[bold]{info['provider']}[/bold] — {info['model']}"
-        table.add_row(label, f"{value}\n[dim]used by {info['used_by']}[/dim]")
+            provider = escape(str(info["provider"]))
+            model = escape(str(info["model"]))
+            value = f"[bold]{provider}[/bold] — {model}"
+        used_by = escape(str(info["used_by"]))
+        table.add_row(label, f"{value}\n[dim]used by {used_by}[/dim]")
     console.print(table)
     console.print(
         "[dim]Global defaults: apply whenever a class is constructed without "
@@ -561,15 +568,15 @@ def diagnose_command(
     table = _kv_table("Local storage")
     table.add_row(
         "Backend",
-        f"[bold]{storage['backend']}[/bold] "
-        f"[dim]({storage['backend_source']})[/dim]",
+        f"[bold]{escape(str(storage['backend']))}[/bold] "
+        f"[dim]({escape(str(storage['backend_source']))})[/dim]",
     )
-    table.add_row("Location", storage["location"])
+    table.add_row("Location", Text(storage["location"]))
     if storage["results_folder"]:
         table.add_row(
             "Results folder",
-            f"{storage['results_folder']} "
-            f"[dim]({storage['results_folder_source']})[/dim]",
+            f"{escape(str(storage['results_folder']))} "
+            f"[dim]({escape(str(storage['results_folder_source']))})[/dim]",
         )
     if "include_row_json" in storage:
         table.add_row(
@@ -587,13 +594,13 @@ def diagnose_command(
     table = _kv_table("Eval mode")
     table.add_row(
         "Eval mode",
-        f"[bold]{eval_mode['eval_mode']}[/bold] "
-        f"[dim]({eval_mode['eval_mode_source']})[/dim]",
+        f"[bold]{escape(str(eval_mode['eval_mode']))}[/bold] "
+        f"[dim]({escape(str(eval_mode['eval_mode_source']))})[/dim]",
     )
     table.add_row(
         "Voice eval mode",
-        f"[bold]{eval_mode['voice_eval_mode']}[/bold] "
-        f"[dim]({eval_mode['voice_eval_mode_source']})[/dim]",
+        f"[bold]{escape(str(eval_mode['voice_eval_mode']))}[/bold] "
+        f"[dim]({escape(str(eval_mode['voice_eval_mode_source']))})[/dim]",
     )
     console.print(table)
     console.print(
@@ -618,7 +625,9 @@ def diagnose_command(
         table.add_column("Value", overflow="fold")
         table.add_column("Winning source", overflow="fold", style="dim")
         for row in rows:
-            table.add_row(row["name"], row["value"], row["source"])
+            table.add_row(
+                Text(row["name"]), Text(row["value"]), Text(row["source"])
+            )
         console.print(table)
     else:
         console.print(
@@ -644,22 +653,26 @@ def diagnose_command(
     for source in env["precedence"]:
         status = source["status"]
         if status.startswith("found"):
-            status_markup = f"[green]{status}[/green]"
+            status_markup = f"[green]{escape(str(status))}[/green]"
         elif status.startswith("skipped"):
-            status_markup = f"[yellow]{status}[/yellow]"
+            status_markup = f"[yellow]{escape(str(status))}[/yellow]"
         elif status == "not found":
             status_markup = "[dim]not found[/dim]"
         else:
-            status_markup = f"[dim]{status}[/dim]"
-        table.add_row(str(source["rank"]), source["source"], status_markup)
+            status_markup = f"[dim]{escape(str(status))}[/dim]"
+        table.add_row(
+            str(source["rank"]), Text(source["source"]), status_markup
+        )
     console.print(Padding(table, (0, 0, 0, 3)))
     console.print(
         Padding(
             "[dim]Each variable is resolved independently: the "
             'highest-ranked source that defines it wins (the "winning '
             f'source" above). Dotenv files are looked up in '
-            f"{env['env_dir']}. Login and set-* commands persist to "
-            f"{env['default_save'] or '.env.local (default)'}.[/dim]\n",
+            f"{escape(str(env['env_dir']))}. Login and set-* commands "
+            "persist to "
+            f"{escape(str(env['default_save'] or '.env.local (default)'))}"
+            ".[/dim]\n",
             (0, 0, 0, 3),
         )
     )
@@ -676,17 +689,19 @@ def diagnose_command(
         ),
     )
     if confident["api_key"]:
-        table.add_row("API key", confident["api_key"])
+        table.add_row("API key", Text(confident["api_key"]))
     if confident["region"]:
         table.add_row(
             "Data region",
-            f"{confident['region']} [dim]({confident['region_source']})[/dim]",
+            f"{escape(str(confident['region']))} "
+            f"[dim]({escape(str(confident['region_source']))})[/dim]",
         )
     else:
         table.add_row(
-            "Data region", f"[dim]({confident['region_source']})[/dim]"
+            "Data region",
+            f"[dim]({escape(str(confident['region_source']))})[/dim]",
         )
-    table.add_row("API endpoint", confident["api_base_url"])
+    table.add_row("API endpoint", Text(confident["api_base_url"]))
     if confident["otel_url"]:
         otel_flagged = any(
             "OTEL" in warning for warning in confident["warnings"]
@@ -694,11 +709,11 @@ def diagnose_command(
         table.add_row(
             "OTEL endpoint",
             (
-                f"[yellow]{confident['otel_url']} ⚠[/yellow]"
+                f"[yellow]{escape(str(confident['otel_url']))} ⚠[/yellow]"
                 if otel_flagged
-                else confident["otel_url"]
+                else Text(confident["otel_url"])
             ),
         )
     console.print(table)
     for warning in confident["warnings"]:
-        console.print(f"[yellow]⚠ {warning}[/yellow]")
+        console.print(f"[yellow]⚠ {escape(str(warning))}[/yellow]")
