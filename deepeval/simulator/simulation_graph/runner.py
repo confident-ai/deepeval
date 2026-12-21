@@ -195,6 +195,7 @@ class _SimulationGraphRunner:
             "last_user_turn": last_user_turn,
             "thread_id": thread_id,
             "language": language,
+            "async_mode": async_mode,
         }
         try:
             sig = inspect.signature(node.action)
