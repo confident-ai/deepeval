@@ -1,4 +1,9 @@
-import { LLMTestCase, SingleTurnParams, ToolCall } from "@/test-case";
+import {
+  LLMTestCase,
+  RetrievedContextData,
+  SingleTurnParams,
+  ToolCall,
+} from "@/test-case";
 import { resolveTemplate } from "@/templates";
 import { generateWithSchema } from "@/metrics/utils";
 import {
@@ -32,12 +37,13 @@ function formatValue(value: unknown): string {
   if (value == null) return "None";
   if (typeof value === "string") return value;
   if (value instanceof ToolCall) return JSON.stringify(value);
+  if (value instanceof RetrievedContextData) return value.toString();
   if (Array.isArray(value)) {
     return (
       "[" +
       value
         .map((item) =>
-          typeof item === "string" ? `'${item}'` : JSON.stringify(item),
+          typeof item === "string" ? `'${item}'` : formatValue(item),
         )
         .join(", ") +
       "]"
