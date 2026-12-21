@@ -311,6 +311,17 @@ def test_load_model_gemini_vertexai_sets_model_and_clean_client_kwargs(
             },
             "amazon.nova-pro-v1:0",
             "us-west-2",
+            {},
+        ),
+        (
+            {
+                "provider": "bedrock",
+                "model": "amazon.nova-pro-v1:0",
+                "region": "us-west-2",
+                "temperature": 0,
+            },
+            "amazon.nova-pro-v1:0",
+            "us-west-2",
             {"temperature": 0},
         ),
         (
@@ -352,6 +363,7 @@ def test_load_model_gemini_vertexai_sets_model_and_clean_client_kwargs(
     ids=[
         "legacy_region_and_temp",
         "canonical_model_id_default_temp",
+        "explicit_zero_temp",
         "none_temp_preserves_gen_kwargs",
         "gen_kwargs_temp_not_clobbered_by_default",
         "explicit_temp_overrides_gen_kwargs",

@@ -119,11 +119,8 @@ def load_model(spec: Union[str, Dict[str, Any], None]) -> DeepEvalBaseLLM:
 
     if provider == "bedrock":
         generation_kwargs = dict(spec.get("generation_kwargs") or {})
-        if "temperature" in spec:
-            if spec["temperature"] is not None:
-                generation_kwargs["temperature"] = spec["temperature"]
-        elif "temperature" not in generation_kwargs:
-            generation_kwargs["temperature"] = temperature
+        if spec.get("temperature") is not None:
+            generation_kwargs["temperature"] = spec["temperature"]
         return AmazonBedrockModel(
             model=model_name or spec.get("model_id"),
             region=spec.get("region") or spec.get("region_name"),
