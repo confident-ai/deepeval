@@ -11,7 +11,7 @@ from deepeval.metrics.community.citation_faithfulness.schema import (
     CitationFaithfulnessVerdict,
 )
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from deepeval.test_case import LLMTestCase, RetrievedContextData
 
 
 class FakeJudge(DeepEvalBaseLLM):
@@ -108,3 +108,30 @@ def test_async_measure_matches_sync():
 
     assert metric.score == 0.0
     assert metric.is_successful() is False
+
+
+def test_structured_passages_preserve_source_and_citation_order():
+    judge = FakeJudge(
+        CitationFaithfulnessVerdict(verdict="faithful", reasoning="Supported.")
+    )
+    metric = CitationFaithfulnessMetric(model=judge, async_mode=False)
+    test_case = LLMTestCase(
+        input=QUERY,
+        actual_output="The Eiffel Tower was completed in 1889 [2].",
+        retrieval_context=[
+            RETRIEVAL_CONTEXT[0],
+            RetrievedContextData(
+                source="archive", context=RETRIEVAL_CONTEXT[1]
+            ),
+        ],
+    )
+
+    metric.measure(test_case)
+
+    expected = [
+        f"[1] {RETRIEVAL_CONTEXT[0]}",
+        f"[2] archive: {RETRIEVAL_CONTEXT[1]}",
+    ]
+    assert "\n\n".join(expected) in judge.last_prompt
+    spec = metric._experimental_system_one_spec(test_case)
+    assert spec.state["passages"] == expected
