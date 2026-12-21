@@ -935,6 +935,21 @@ def test_openai_calculate_cost_returns_none_when_prices_missing(settings):
     assert cost is None
 
 
+def test_openai_calculate_cost_is_zero_for_zero_prices(settings):
+    with settings.edit(persist=False):
+        settings.OPENAI_API_KEY = "test-key"
+
+    model = OpenAIModel(
+        model="model-not-in-registry",
+        cost_per_input_token=0,
+        cost_per_output_token=0,
+    )
+
+    cost = model.calculate_cost(input_tokens=100, output_tokens=50)
+    assert cost is not None
+    assert cost == 0.0
+
+
 def test_openai_calculate_cost_with_zero_tokens(settings):
     with settings.edit(persist=False):
         settings.OPENAI_API_KEY = "test-key"
