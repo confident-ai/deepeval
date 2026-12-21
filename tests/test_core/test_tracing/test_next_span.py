@@ -108,6 +108,25 @@ class TestNextSpanPureContextAPI:
         with next_agent_span(name="fresh"):
             assert pop_pending_for("agent") == {"name": "fresh"}
 
+    def test_scope_exit_discards_defaults_in_child_task(self):
+        import asyncio
+
+        async def run():
+            ready = asyncio.Event()
+
+            async def consume():
+                await ready.wait()
+                return pop_pending_for("agent")
+
+            with next_span(name=consume.__name__), next_agent_span(
+                name=run.__name__
+            ):
+                task = asyncio.create_task(consume())
+            ready.set()
+            return await task
+
+        assert asyncio.run(run()) == {}
+
     def test_drain_visible_across_asyncio_sub_context(self):
         """Regression: ``Agent.run_sync(...)`` calls ``asyncio.run(...)``
         which creates a new asyncio context that inherits a SNAPSHOT of

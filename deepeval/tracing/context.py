@@ -428,7 +428,8 @@ def next_span(
     use ``next_agent_span`` / ``next_llm_span`` / ``next_tool_span`` /
     ``next_retriever_span``.
     """
-    payload = _drop_none(
+    staged = _stage(
+        _pending_next_span,
         {
             "input": input,
             "output": output,
@@ -441,13 +442,12 @@ def next_span(
             "name": name,
             "test_case": test_case,
             "metrics": metrics,
-        }
+        },
     )
-    token = _pending_next_span.set(_PendingSlot(payload))
     try:
         yield
     finally:
-        _pending_next_span.reset(token)
+        unstage(staged)
 
 
 # --- agent: base + agent-specific (one-stop) -------------------------------
@@ -475,7 +475,8 @@ def next_agent_span(
     """Set defaults for the next ``AgentSpan``. One-stop: accepts
     agent-specific fields (``available_tools``, ``agent_handoffs``) AND
     the same base fields ``update_current_span(...)`` takes."""
-    payload = _drop_none(
+    staged = _stage(
+        _pending_next_agent_span,
         {
             "available_tools": available_tools,
             "agent_handoffs": agent_handoffs,
@@ -490,13 +491,12 @@ def next_agent_span(
             "name": name,
             "test_case": test_case,
             "metrics": metrics,
-        }
+        },
     )
-    token = _pending_next_agent_span.set(_PendingSlot(payload))
     try:
         yield
     finally:
-        _pending_next_agent_span.reset(token)
+        unstage(staged)
 
 
 # --- llm: base + llm-specific (one-stop) -----------------------------------
@@ -530,7 +530,8 @@ def next_llm_span(
     """Set defaults for the next ``LlmSpan``. One-stop: accepts
     LLM-specific fields (``model``, token counts, ...) AND
     the same base fields ``update_current_span(...)`` takes."""
-    payload = _drop_none(
+    staged = _stage(
+        _pending_next_llm_span,
         {
             "model": model,
             "input_token_count": input_token_count,
@@ -549,13 +550,12 @@ def next_llm_span(
             "name": name,
             "test_case": test_case,
             "metrics": metrics,
-        }
+        },
     )
-    token = _pending_next_llm_span.set(_PendingSlot(payload))
     try:
         yield
     finally:
-        _pending_next_llm_span.reset(token)
+        unstage(staged)
 
 
 # --- tool: base + tool-specific (one-stop) ---------------------------------
@@ -582,7 +582,8 @@ def next_tool_span(
     """Set defaults for the next ``ToolSpan``. One-stop: accepts
     tool-specific fields (``description``) AND the same base fields
     ``update_current_span(...)`` takes."""
-    payload = _drop_none(
+    staged = _stage(
+        _pending_next_tool_span,
         {
             "description": description,
             "input": input,
@@ -596,13 +597,12 @@ def next_tool_span(
             "name": name,
             "test_case": test_case,
             "metrics": metrics,
-        }
+        },
     )
-    token = _pending_next_tool_span.set(_PendingSlot(payload))
     try:
         yield
     finally:
-        _pending_next_tool_span.reset(token)
+        unstage(staged)
 
 
 # --- retriever: base + retriever-specific (one-stop) -----------------------
@@ -631,7 +631,8 @@ def next_retriever_span(
     """Set defaults for the next ``RetrieverSpan``. One-stop: accepts
     retriever-specific fields (``embedder``, ``top_k``, ``chunk_size``)
     AND the same base fields ``update_current_span(...)`` takes."""
-    payload = _drop_none(
+    staged = _stage(
+        _pending_next_retriever_span,
         {
             "embedder": embedder,
             "top_k": top_k,
@@ -647,13 +648,12 @@ def next_retriever_span(
             "name": name,
             "test_case": test_case,
             "metrics": metrics,
-        }
+        },
     )
-    token = _pending_next_retriever_span.set(_PendingSlot(payload))
     try:
         yield
     finally:
-        _pending_next_retriever_span.reset(token)
+        unstage(staged)
 
 
 # ---------------------------------------------------------------------------
