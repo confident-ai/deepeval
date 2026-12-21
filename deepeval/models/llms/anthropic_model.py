@@ -329,8 +329,13 @@ class AnthropicModel(DeepEvalBaseLLM):
         return create_kwargs
 
     def _parse_message(self, message, schema: Optional[BaseModel]):
-        cost = self.calculate_cost(
-            message.usage.input_tokens, message.usage.output_tokens
+        usage = getattr(message, "usage", None)
+        input_tokens = getattr(usage, "input_tokens", None)
+        output_tokens = getattr(usage, "output_tokens", None)
+        cost = (
+            self.calculate_cost(input_tokens, output_tokens)
+            if input_tokens is not None and output_tokens is not None
+            else None
         )
         text = self._extract_text(message)
         if schema is None:
