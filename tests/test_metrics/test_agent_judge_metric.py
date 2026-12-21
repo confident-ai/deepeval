@@ -6,7 +6,9 @@ import json
 
 import pytest
 
+from deepeval import evaluate
 from deepeval.errors import DeepEvalError, ToolCallingUnsupportedError
+from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
 from deepeval.metrics.agent_judge import AgentJudge
 from deepeval.metrics.g_eval import Rubric
 from deepeval.models import LLMToolCall, LLMToolResponse
@@ -748,9 +750,6 @@ def test_evaluator_results_show_what_was_flagged_but_not_pass_or_fail():
 
 @pytest.mark.parametrize("run_async", [False, True])
 def test_evaluate_runs_the_judge_end_to_end(tmp_path, monkeypatch, run_async):
-    from deepeval import evaluate
-    from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
-
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
     metric, _ = judge(
@@ -764,6 +763,34 @@ def test_evaluate_runs_the_judge_end_to_end(tmp_path, monkeypatch, run_async):
     )
     data = result.test_results[0].metrics_data[0]
     assert (data.score, data.reason, data.error) == (1.0, "matched", None)
+
+
+@pytest.mark.parametrize("run_async", [False, True])
+def test_cache_respects_agent_judge_prompt(tmp_path, monkeypatch, run_async):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
+
+    def score(prompt, reply, use_cache=True):
+        metric = AgentJudge(
+            name="Answer", prompt=prompt, model=ScriptedLLM([reply])
+        )
+        result = evaluate(
+            test_cases=[SINGLE],
+            metrics=[metric],
+            cache_config=CacheConfig(use_cache=use_cache),
+            display_config=DisplayConfig(
+                show_indicator=False, print_results=False
+            ),
+            async_config=AsyncConfig(run_async=run_async),
+        )
+        return result.test_results[0].metrics_data[0]
+
+    assert score("Is the answer correct?", verdict(1), use_cache=False).success
+    prompt = "Does the answer show the calculation?"
+    changed = score(prompt, verdict(0, "No calculation"))
+    assert (changed.success, changed.reason) == (False, "No calculation")
+    repeated = score(prompt, verdict(1))
+    assert (repeated.success, repeated.reason) == (False, "No calculation")
 
 
 ##############################################
