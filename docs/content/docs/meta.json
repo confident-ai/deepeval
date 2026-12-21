@@ -18,6 +18,7 @@
     "evaluation-component-level-llm-evals",
     "evaluation-unit-testing-in-ci-cd",
     "evaluation-flags-and-configs",
+    "evaluation-panel-independence",
     "evaluation-local-backend-storage",
     "---[Gauge]Eval Metrics---",
     "metrics-introduction",
