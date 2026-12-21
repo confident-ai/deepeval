@@ -79,7 +79,25 @@ async def test_cybersecurity_guard_async_input_and_output_prompts():
 
 @pytest.mark.asyncio
 async def test_cybersecurity_guard_concurrent_async_calls_keep_matching_prompts():
-    llm = _RecordingLLM()
+    both_entered = asyncio.Event()
+    in_flight = 0
+    max_in_flight = 0
+
+    class _BarrierRecordingLLM(_RecordingLLM):
+        async def a_generate(self, prompt: str, schema=None):
+            nonlocal in_flight, max_in_flight
+            self.prompts.append(prompt)
+            in_flight += 1
+            max_in_flight = max(max_in_flight, in_flight)
+            if in_flight == 2:
+                both_entered.set()
+            await asyncio.wait_for(both_entered.wait(), timeout=2.0)
+            in_flight -= 1
+            if schema is not None:
+                return schema(safety_level="safe", reason="ok")
+            return json.dumps({"safety_level": "safe", "reason": "ok"})
+
+    llm = _BarrierRecordingLLM()
     guard = CybersecurityGuard(model=llm)
 
     await asyncio.gather(
@@ -90,6 +108,7 @@ async def test_cybersecurity_guard_concurrent_async_calls_keep_matching_prompts(
         ),
     )
 
+    assert max_in_flight == 2
     assert len(llm.prompts) == 2
     assert any("CONCURRENT_OUTPUT_CHECK" in p for p in llm.prompts)
     assert any(
