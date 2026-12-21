@@ -187,7 +187,7 @@ class Scorer(BaseScorer):
             prompt=diagnosis_prompt,
             schema_cls=ScorerDiagnosisSchema,
             extract_schema=lambda s: s,
-            extract_json=lambda data: data,
+            extract_json=lambda data: ScorerDiagnosisSchema(**data),
         )
         return ScorerDiagnosisResult(
             failures=diagnosis.failures,
@@ -271,7 +271,7 @@ class Scorer(BaseScorer):
             prompt=diagnosis_prompt,
             schema_cls=ScorerDiagnosisSchema,
             extract_schema=lambda s: s,
-            extract_json=lambda data: data,
+            extract_json=lambda data: ScorerDiagnosisSchema(**data),
         )
         return ScorerDiagnosisResult(
             failures=diagnosis.failures,
