@@ -8,7 +8,7 @@ from pydantic import (
     model_validator,
     AliasChoices,
 )
-from typing import List, Optional, Dict, Literal, Tuple, Union
+from typing import List, Optional, Dict, Literal, Tuple, Union, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from enum import Enum
@@ -478,11 +478,16 @@ class ConversationalTestCase(BaseModel):
                 matches = re.findall(pattern, s)
                 image_ids.update(matches)
 
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
+        def extract_ids_from_list(
+            lst: Optional[Sequence[Union[str, RetrievedContextData]]],
+        ) -> None:
             if lst is not None:
                 for item in lst:
-                    extract_ids_from_string(item)
+                    extract_ids_from_string(
+                        item.context
+                        if isinstance(item, RetrievedContextData)
+                        else item
+                    )
 
         extract_ids_from_string(self.scenario)
         extract_ids_from_string(self.expected_outcome)
