@@ -120,7 +120,9 @@ def test_structured_passages_preserve_source_and_citation_order():
         actual_output="The Eiffel Tower was completed in 1889 [2].",
         retrieval_context=[
             RETRIEVAL_CONTEXT[0],
-            RetrievedContextData(source="archive", context=RETRIEVAL_CONTEXT[1]),
+            RetrievedContextData(
+                source="archive", context=RETRIEVAL_CONTEXT[1]
+            ),
         ],
     )
 
