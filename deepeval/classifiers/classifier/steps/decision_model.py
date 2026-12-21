@@ -34,6 +34,7 @@ from deepeval.metrics.utils.generation import (
 from deepeval.metrics.utils.models import initialize_model
 from deepeval.metrics.utils.system_one import format_classification_reason
 from deepeval.models import DeepEvalBaseSystemOneModel
+from deepeval.models.utils import EvaluationCost
 from deepeval.models.system_one.limits import context_limits, estimate_tokens
 from deepeval.models.system_one.schema import (
     ChoiceAnswer,
@@ -387,15 +388,33 @@ async def _a_decide(
     return _merged(asks, list(results))
 
 
+def _split_tokens(tokens: Optional[int], count: int) -> List[Optional[int]]:
+    if tokens is None:
+        return [None] * count
+    base, remainder = divmod(tokens, count)
+    return [base + (1 if i < remainder else 0) for i in range(count)]
+
+
+def _cost_shares(cost: Any, count: int) -> List[Any]:
+    if cost is None or count <= 1:
+        return [cost] * count
+    if isinstance(cost, EvaluationCost):
+        value = None if cost.value is None else cost.value / count
+        input_shares = _split_tokens(cost.input_tokens, count)
+        output_shares = _split_tokens(cost.output_tokens, count)
+        return [
+            EvaluationCost(value, input_tokens=inp, output_tokens=out)
+            for inp, out in zip(input_shares, output_shares)
+        ]
+    return [float(cost) / count] * count
+
+
 def _merged(asks: List[Ask], results: List[Any]) -> SystemOneAnswers:
     merged = SystemOneAnswers()
     for answers, cost in results:
         merged.nouls.update(answers.nouls)
         merged.choices.update(answers.choices)
-        share = (
-            cost if cost is None or len(asks) == 1 else float(cost) / len(asks)
-        )
-        for ask in asks:
+        for ask, share in zip(asks, _cost_shares(cost, len(asks))):
             _accrue(ask.classifier, share)
     return merged
 
