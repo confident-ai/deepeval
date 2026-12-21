@@ -1,3 +1,4 @@
+from collections import Counter, defaultdict
 from typing import List, Dict, Optional, Union, Tuple, Type
 
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -364,8 +365,23 @@ class ToolCorrectnessMetric(BaseMetric):
             if self._match_score(expected_tool, call) == 1:
                 matched.append(expected_tool.name)
 
+        expected_types = Counter((t.name, t.type) for t in self.expected_tools)
+        called_types = Counter((t.name, t.type) for t in self.tools_called)
         out_of_order = []
         if self.should_consider_ordering:
+            # ToolCall equality ignores type. When only names and types
+            # matter, count those pairs directly before checking order.
+            check_inputs = (
+                ToolCallParams.INPUT_PARAMETERS in self.evaluation_params
+            )
+            check_outputs = ToolCallParams.OUTPUT in self.evaluation_params
+            if not any(
+                (check_inputs and t.input_parameters is not None)
+                or (check_outputs and t.output is not None)
+                for t in self.expected_tools
+            ):
+                common = expected_types & called_types
+                matched = [name for name, _ in common.elements()]
             in_order = [tool.name for tool in self._compute_weighted_lcs()[0]]
             for name in matched:
                 if name in in_order:
@@ -379,7 +395,10 @@ class ToolCorrectnessMetric(BaseMetric):
             ("out-of-order tools", out_of_order),
             ("different input parameters for", wrong_inputs),
             ("different output for", wrong_outputs),
-            ("tool type mismatches", self._get_type_mismatches()),
+            (
+                "tool type mismatches",
+                self._unmatched_tool_types(expected_types, called_types),
+            ),
         ]:
             if names:
                 issues.append(f"{label} {names}")
@@ -421,6 +440,22 @@ class ToolCorrectnessMetric(BaseMetric):
             or expected_tool.output is None
             or expected_tool.output == called_tool.output
         )
+
+    @staticmethod
+    def _unmatched_tool_types(expected: Counter, called: Counter) -> List[str]:
+        # Reserve matching types first, even when a different tool is missing.
+        extra_types = defaultdict(list)
+        for name, tool_type in (called - expected).elements():
+            extra_types[name].append(tool_type)
+
+        mismatches = []
+        for name, expected_type in (expected - called).elements():
+            if extra_types.get(name):
+                called_type = extra_types[name].pop()
+                mismatches.append(
+                    f"{name} (expected {expected_type.value}, called {called_type.value})"
+                )
+        return mismatches
 
     def _get_type_mismatches(self) -> List[str]:
         mismatches = []
