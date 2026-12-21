@@ -111,19 +111,21 @@ def extract_findings(text: Optional[str]) -> CodeFindingsList:
         if isinstance(candidate, dict):
             if "findings" in candidate:
                 # Embedded findings object: do not hide ValidationError.
+                # Dicts without "findings" must not shadow a later payload.
                 return CodeFindingsList.model_validate(candidate)
+        elif isinstance(candidate, list) and (
+            list_match is None or not list_match.findings
+        ):
             try:
-                return CodeFindingsList.model_validate(candidate)
-            except ValidationError:
-                pass
-        elif isinstance(candidate, list) and list_match is None:
-            try:
-                list_match = CodeFindingsList.model_validate(
+                parsed_list = CodeFindingsList.model_validate(
                     {"findings": candidate}
                 )
             except ValidationError:
                 idx += 1
                 continue
+            # Prefer a later nonempty findings array over an incidental [].
+            if list_match is None or parsed_list.findings:
+                list_match = parsed_list
             # Do not re-scan objects nested inside an accepted findings array.
             idx = end
             continue

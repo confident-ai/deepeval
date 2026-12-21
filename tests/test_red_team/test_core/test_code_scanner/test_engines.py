@@ -123,3 +123,34 @@ class TestExtractFindings:
         result = extract_findings(raw)
         assert len(result.findings) == 1
         assert result.findings[0].filePath == "app.py"
+
+    def test_empty_array_in_prose_does_not_hide_later_fenced_findings_array(
+        self,
+    ):
+        findings = [
+            _finding(filePath="a.py", lineStart=1),
+            _finding(filePath="b.py", lineStart=2),
+        ]
+        raw = (
+            "Initialized items = [] before scanning.\n"
+            "```json\n"
+            f"{json.dumps(findings)}\n"
+            "```\n"
+        )
+        result = extract_findings(raw)
+        assert [f.filePath for f in result.findings] == ["a.py", "b.py"]
+
+    def test_unrelated_dict_does_not_hide_later_findings_object(self):
+        raw = 'meta {"foo": "bar"} then ' + json.dumps(_payload())
+        result = extract_findings(raw)
+        assert len(result.findings) == 1
+        assert result.findings[0].filePath == "app.py"
+
+    def test_unrelated_dict_does_not_hide_later_findings_array(self):
+        findings = [
+            _finding(filePath="a.py", lineStart=1),
+            _finding(filePath="b.py", lineStart=2),
+        ]
+        raw = 'meta {"foo": "bar"} then ' + json.dumps(findings)
+        result = extract_findings(raw)
+        assert [f.filePath for f in result.findings] == ["a.py", "b.py"]
