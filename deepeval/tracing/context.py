@@ -148,29 +148,29 @@ def update_current_span(
         current_span.context = test_case.context
         current_span.tools_called = test_case.tools_called
         current_span.expected_tools = test_case.expected_tools
-    if metadata:
+    if metadata is not None:
         current_span.metadata = metadata
-    if input:
+    if input is not None:
         current_span.input = input
-    if output:
+    if output is not None:
         current_span.output = output
-    if retrieval_context:
+    if retrieval_context is not None:
         current_span.retrieval_context = retrieval_context
-    if context:
+    if context is not None:
         current_span.context = context
-    if expected_output:
+    if expected_output is not None:
         current_span.expected_output = expected_output
-    if tools_called:
+    if tools_called is not None:
         current_span.tools_called = tools_called
-    if expected_tools:
+    if expected_tools is not None:
         current_span.expected_tools = expected_tools
-    if name:
+    if name is not None:
         current_span.name = name
     if integration is not None:
         current_span.integration = integration
     if provider is not None and hasattr(current_span, "provider"):
         current_span.provider = provider
-    if metrics:
+    if metrics is not None:
         current_span.metrics = metrics
 
 
@@ -211,29 +211,29 @@ def update_current_trace(
         current_trace.context = test_case.context
         current_trace.tools_called = test_case.tools_called
         current_trace.expected_tools = test_case.expected_tools
-    if name:
+    if name is not None:
         current_trace.name = name
-    if tags:
+    if tags is not None:
         current_trace.tags = tags
-    if metadata:
+    if metadata is not None:
         current_trace.metadata = metadata
-    if thread_id:
+    if thread_id is not None:
         current_trace.thread_id = thread_id
-    if input:
+    if input is not None:
         current_trace.input = input
-    if output:
+    if output is not None:
         current_trace.output = output
-    if retrieval_context:
+    if retrieval_context is not None:
         current_trace.retrieval_context = retrieval_context
-    if context:
+    if context is not None:
         current_trace.context = context
-    if expected_output:
+    if expected_output is not None:
         current_trace.expected_output = expected_output
-    if tools_called:
+    if tools_called is not None:
         current_trace.tools_called = tools_called
-    if expected_tools:
+    if expected_tools is not None:
         current_trace.expected_tools = expected_tools
-    if metrics:
+    if metrics is not None:
         current_trace.metrics = metrics
 
 
