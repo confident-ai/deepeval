@@ -21,6 +21,7 @@ from deepeval.confident.api import (
     query_params,
     request_body,
 )
+from deepeval.confident.types import UNSET, clearable
 from deepeval.confident.ingestion import (
     AssignmentConfig,
     FilterSet,
@@ -142,15 +143,15 @@ def _update_annotation_queue_request(
         method=HttpMethods.PUT,
         endpoint=Endpoints.V2_ANNOTATION_QUEUE_ENDPOINT,
         url_params=_queue_params(queue_id),
-        body=request_body(name=name, form_id=form_id, tags=tags),
+        body=request_body(name=name, form_id=clearable(form_id), tags=tags),
     )
 
 
 def update_annotation_queue(
     queue_id: str,
-    name: Optional[str] = None,
-    form_id: Optional[str] = None,
-    tags: Optional[List[str]] = None,
+    name: Optional[str] = UNSET,
+    form_id: Optional[str] = UNSET,
+    tags: Optional[List[str]] = UNSET,
 ) -> AnnotationQueue:
     data, _ = send(
         _update_annotation_queue_request(queue_id, name, form_id, tags)
@@ -160,9 +161,9 @@ def update_annotation_queue(
 
 async def a_update_annotation_queue(
     queue_id: str,
-    name: Optional[str] = None,
-    form_id: Optional[str] = None,
-    tags: Optional[List[str]] = None,
+    name: Optional[str] = UNSET,
+    form_id: Optional[str] = UNSET,
+    tags: Optional[List[str]] = UNSET,
 ) -> AnnotationQueue:
     data, _ = await a_send(
         _update_annotation_queue_request(queue_id, name, form_id, tags)
@@ -543,28 +544,28 @@ def update_queue_ingestion_task(
     queue_id: str,
     task_id: str,
     *,
-    name: Optional[str] = None,
-    data_model: Optional[IngestionDataModel] = None,
-    description: Optional[str] = None,
-    enabled: Optional[bool] = None,
-    sample_rate: Optional[float] = None,
-    filters: Optional[Union[FilterSet, Dict[str, Any]]] = None,
-    span_type: Optional[str] = None,
-    max_items: Optional[int] = None,
-    assignment_config: Optional[AssignmentConfig] = None,
-    move_to_queue_id: Optional[str] = None,
+    name: Optional[str] = UNSET,
+    data_model: Optional[IngestionDataModel] = UNSET,
+    description: Optional[str] = UNSET,
+    enabled: Optional[bool] = UNSET,
+    sample_rate: Optional[float] = UNSET,
+    filters: Optional[Union[FilterSet, Dict[str, Any]]] = UNSET,
+    span_type: Optional[str] = UNSET,
+    max_items: Optional[int] = UNSET,
+    assignment_config: Optional[AssignmentConfig] = UNSET,
+    move_to_queue_id: Optional[str] = UNSET,
 ) -> QueueIngestionTask:
     body = request_body(
         name=name,
         data_model=data_model,
-        description=description,
+        description=clearable(description),
         enabled=enabled,
         sample_rate=sample_rate,
         filters=filters,
-        span_type=span_type,
-        max_items=max_items,
+        span_type=clearable(span_type),
+        max_items=clearable(max_items),
         **config_fields(assignment_config),
-        new_annotation_queue_id=move_to_queue_id,
+        new_annotation_queue_id=clearable(move_to_queue_id),
     )
     data, _ = send(
         _update_queue_ingestion_task_request(queue_id, task_id, body)
@@ -576,28 +577,28 @@ async def a_update_queue_ingestion_task(
     queue_id: str,
     task_id: str,
     *,
-    name: Optional[str] = None,
-    data_model: Optional[IngestionDataModel] = None,
-    description: Optional[str] = None,
-    enabled: Optional[bool] = None,
-    sample_rate: Optional[float] = None,
-    filters: Optional[Union[FilterSet, Dict[str, Any]]] = None,
-    span_type: Optional[str] = None,
-    max_items: Optional[int] = None,
-    assignment_config: Optional[AssignmentConfig] = None,
-    move_to_queue_id: Optional[str] = None,
+    name: Optional[str] = UNSET,
+    data_model: Optional[IngestionDataModel] = UNSET,
+    description: Optional[str] = UNSET,
+    enabled: Optional[bool] = UNSET,
+    sample_rate: Optional[float] = UNSET,
+    filters: Optional[Union[FilterSet, Dict[str, Any]]] = UNSET,
+    span_type: Optional[str] = UNSET,
+    max_items: Optional[int] = UNSET,
+    assignment_config: Optional[AssignmentConfig] = UNSET,
+    move_to_queue_id: Optional[str] = UNSET,
 ) -> QueueIngestionTask:
     body = request_body(
         name=name,
         data_model=data_model,
-        description=description,
+        description=clearable(description),
         enabled=enabled,
         sample_rate=sample_rate,
         filters=filters,
-        span_type=span_type,
-        max_items=max_items,
+        span_type=clearable(span_type),
+        max_items=clearable(max_items),
         **config_fields(assignment_config),
-        new_annotation_queue_id=move_to_queue_id,
+        new_annotation_queue_id=clearable(move_to_queue_id),
     )
     data, _ = await a_send(
         _update_queue_ingestion_task_request(queue_id, task_id, body)

@@ -60,6 +60,7 @@ from deepeval.confident.api import (
     resolve_id_by_alias,
     resolve_id_by_name,
 )
+from deepeval.confident.types import NULL, UNSET, clearable
 from deepeval.test_case.llm_test_case import serialize_images_mapping
 from deepeval.constants import HIDDEN_DIR
 
@@ -79,6 +80,10 @@ VERSION_CACHE_KEY = "version"
 HASH_CACHE_KEY = "hash"
 BRANCH_CACHE_KEY = "branch"
 LABEL_CACHE_KEY = "label"
+
+
+def _is_value(value: Any) -> bool:
+    return value is not None and value is not UNSET and value is not NULL
 
 
 def _polling_cache_key(
@@ -516,10 +521,19 @@ class Prompt:
 
         _update_cache_file(add_entry)
 
-    def _remove_from_cache(self, alias: str) -> None:
+    def _remove_from_cache(
+        self, alias: str, label: Optional[str] = None
+    ) -> None:
         if portalocker is None or not os.path.exists(CACHE_FILE_NAME):
             return
-        _update_cache_file(lambda cache_data: cache_data.pop(alias, None))
+        if label is None:
+            _update_cache_file(lambda cache_data: cache_data.pop(alias, None))
+            return
+        _update_cache_file(
+            lambda cache_data: cache_data.get(alias, {})
+            .get(LABEL_CACHE_KEY, {})
+            .pop(label, None)
+        )
 
     def _load_from_cache_with_progress(
         self,
@@ -1132,6 +1146,7 @@ class Prompt:
             endpoint=Endpoints.V2_PROMPT_ENDPOINT,
             url_params={"promptId": self._resolve_prompt_id(api)},
         )
+        self._stop_polling()
         self._remove_from_cache(self.alias)
         self._prompt_id = None
         self._commit_id = None
@@ -1160,6 +1175,7 @@ class Prompt:
             },
             body={"version": version},
         )
+        self._remove_from_cache(self.alias, label=label)
         if _verbose:
             print_success(
                 f"Label '{label}' now points at version {version}!", link
@@ -1178,6 +1194,8 @@ class Prompt:
                 "label": label,
             },
         )
+        self._stop_polling(label=label)
+        self._remove_from_cache(self.alias, label=label)
         if _verbose:
             print_success(f"Label '{label}' successfully deleted!")
         return PromptLabel(**data)
@@ -1281,13 +1299,11 @@ class Prompt:
         self,
         pull_request_id: str,
         title: str,
-        description: Optional[str] = None,
+        description: Optional[str] = UNSET,
         _verbose: Optional[bool] = True,
     ) -> PromptPullRequest:
         api = Api(api_key=self.confident_api_key)
-        body = {"title": title}
-        if description is not None:
-            body["description"] = description
+        body = request_body(title=title, description=clearable(description))
         data, link = api.send_request(
             method=HttpMethods.PUT,
             endpoint=Endpoints.V2_PROMPT_PULL_REQUEST_ENDPOINT,
@@ -1376,21 +1392,21 @@ class Prompt:
     def update_action(
         self,
         action_id: str,
-        triggers: Optional[List[PromptActionTrigger]] = None,
-        enabled: Optional[bool] = None,
-        name: Optional[str] = None,
-        dataset: Optional[str] = None,
-        evaluator_collection: Optional[str] = None,
-        variable_mapping: Optional[Dict[str, str]] = None,
+        triggers: Optional[List[PromptActionTrigger]] = UNSET,
+        enabled: Optional[bool] = UNSET,
+        name: Optional[str] = UNSET,
+        dataset: Optional[str] = UNSET,
+        evaluator_collection: Optional[str] = UNSET,
+        variable_mapping: Optional[Dict[str, str]] = UNSET,
         _verbose: Optional[bool] = True,
     ) -> PromptAction:
         api = Api(api_key=self.confident_api_key)
         prompt_id = self._resolve_prompt_id(api)
         changes_eval_task = any(
-            field is not None
+            field is not UNSET
             for field in (name, dataset, evaluator_collection, variable_mapping)
         )
-        if changes_eval_task and name is None:
+        if changes_eval_task and not name:
             name = self._find_action(api, prompt_id, action_id).name
         data, link = api.send_request(
             method=HttpMethods.PUT,
@@ -1402,9 +1418,9 @@ class Prompt:
                     self._eval_task_body(
                         api,
                         name,
-                        dataset,
-                        evaluator_collection,
-                        variable_mapping,
+                        clearable(dataset),
+                        clearable(evaluator_collection),
+                        clearable(variable_mapping),
                     )
                     if changes_eval_task
                     else None
@@ -1434,8 +1450,8 @@ class Prompt:
                     dataset,
                     "dataset",
                 )
-                if dataset is not None
-                else None
+                if _is_value(dataset)
+                else dataset
             ),
             evaluator_collection_id=(
                 resolve_id_by_name(
@@ -1445,8 +1461,8 @@ class Prompt:
                     evaluator_collection,
                     "evaluator collection",
                 )
-                if evaluator_collection is not None
-                else None
+                if _is_value(evaluator_collection)
+                else evaluator_collection
             ),
             variable_mapping=variable_mapping,
         )
@@ -1646,17 +1662,19 @@ class Prompt:
             except Exception:
                 pass
 
-    def _stop_polling(self):
+    def _stop_polling(self, label: Optional[str] = None):
         loop = _polling_loop
         if not loop or not loop.is_running():
             return
 
-        # Stop all polling tasks
         for ck in list(self._polling_tasks.keys()):
             for cv in list(self._polling_tasks[ck].keys()):
-                task = self._polling_tasks[ck][cv]
+                if label is not None and (ck, cv) != (LABEL_CACHE_KEY, label):
+                    continue
+                task = self._polling_tasks[ck].pop(cv)
+                self._refresh_map.get(ck, {}).pop(cv, None)
                 if task and not task.done():
                     loop.call_soon_threadsafe(task.cancel)
-            self._polling_tasks[ck].clear()
-            self._refresh_map[ck].clear()
+            if label is None:
+                self._refresh_map.get(ck, {}).clear()
         return

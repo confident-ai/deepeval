@@ -299,6 +299,13 @@ class TestAnnotationQueues:
         assert server.calls[-1]["json"] == {"formId": "form-2"}
         assert queue.assignment_breakdown == {"ana@example.com": 6}
 
+    def test_update_detaches_the_form_when_passed_none(self, server):
+        server.route("PUT", QUEUE, QUEUE_DATA)
+
+        annotation.update_annotation_queue("q1", form_id=None)
+
+        assert server.calls[-1]["json"] == {"formId": None}
+
     def test_get_and_delete_address_the_queue_by_id(self, server):
         server.route("GET", QUEUE, QUEUE_DATA)
         server.route("DELETE", QUEUE, {"id": "q1"})
@@ -574,6 +581,18 @@ class TestQueueIngestionTasks:
         )
 
         assert server.calls[-1]["json"] == {"newAnnotationQueueId": "q2"}
+
+    def test_update_clears_the_fields_passed_as_none(self, server):
+        server.route("PUT", self.TASK, INGESTION_TASK)
+
+        annotation.update_queue_ingestion_task(
+            "q1", "t1", max_items=None, description=None, enabled=None
+        )
+
+        assert server.calls[-1]["json"] == {
+            "maxItems": None,
+            "description": None,
+        }
 
     def test_delete_addresses_the_task_in_its_queue(self, server):
         server.route("DELETE", self.TASK, {"id": "t1"})

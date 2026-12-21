@@ -17,7 +17,12 @@ from pydantic.alias_generators import to_camel
 
 import deepeval
 from deepeval.key_handler import KEY_FILE_HANDLER, KeyValues
-from deepeval.confident.types import ApiResponse, ConfidentApiError
+from deepeval.confident.types import (
+    NULL,
+    UNSET,
+    ApiResponse,
+    ConfidentApiError,
+)
 from deepeval.config.settings import get_settings
 from deepeval.constants import SUPPORTED_CONFIDENT_REGIONS
 
@@ -525,16 +530,18 @@ def request_body(**fields: Any) -> Dict[str, Any]:
     as its own argument: arguments left as None are not sent, and names are
     sent in camelCase."""
     return {
-        to_camel(name): _to_json(value)
+        to_camel(name): None if value is NULL else _to_json(value)
         for name, value in fields.items()
-        if value is not None
+        if value is not None and value is not UNSET
     }
 
 
 def config_fields(config: Optional[Any]) -> Dict[str, Any]:
     """The request fields a settings object such as `AssignmentConfig` stands
     for, ready to spread into `request_body`; nothing when it isn't given."""
-    return {} if config is None else config.to_api_fields()
+    if config is None or config is UNSET:
+        return {}
+    return config.to_api_fields()
 
 
 def _to_json(value: Any) -> Any:

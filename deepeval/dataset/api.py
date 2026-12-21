@@ -5,7 +5,7 @@ from pydantic.alias_generators import to_camel
 from typing import Any, Dict, Optional, List
 
 from deepeval.confident.ingestion import IngestionTask, with_configs
-from deepeval.confident.types import ApiConfig, ApiModel
+from deepeval.confident.types import NULL, UNSET, ApiConfig, ApiModel
 from deepeval.dataset.golden import (
     ConversationalGolden,
     Golden,
@@ -98,7 +98,7 @@ def golden_field_flags(
     """The API's per-field include flags for an `include` list: every listed
     field on and every other field off, so the list is exactly what's kept.
     No list sends no flags, leaving the server's defaults or current values."""
-    if include is None:
+    if include is None or include is UNSET:
         return {}
     included = {GoldenField(field) for field in include}
     return {_include_flag(field): field in included for field in GoldenField}
@@ -116,16 +116,24 @@ class GoldenConfig(ApiConfig):
         "journey_id": "journey_id",
     }
 
-    tags: Optional[List[str]] = None
-    metadata: Optional[Dict[str, Any]] = None
-    user_description: Optional[str] = None
-    persona_id: Optional[str] = None
-    journey_id: Optional[str] = None
-    interruption: Optional[InterruptionBehavior] = None
+    _clearable = frozenset(
+        {"metadata", "user_description", "persona_id", "journey_id"}
+    )
+
+    tags: Optional[List[str]] = UNSET
+    metadata: Optional[Dict[str, Any]] = UNSET
+    user_description: Optional[str] = UNSET
+    persona_id: Optional[str] = UNSET
+    journey_id: Optional[str] = UNSET
+    interruption: Optional[InterruptionBehavior] = UNSET
 
     def to_api_fields(self) -> Dict[str, Any]:
         fields = super().to_api_fields()
-        if self.interruption is not None:
+        if self.interruption is None:
+            fields["interruption_min_turns"] = NULL
+            fields["interruption_max_turns"] = NULL
+            fields["interruption_overlap"] = NULL
+        elif self.interruption is not UNSET:
             fewest, most = self.interruption.every
             fields["interruption_min_turns"] = fewest
             fields["interruption_max_turns"] = most
@@ -135,8 +143,11 @@ class GoldenConfig(ApiConfig):
     @classmethod
     def from_api_fields(cls, data: Dict[str, Any]) -> "GoldenConfig":
         config = super().from_api_fields(data)
+        if "interruptionMinTurns" not in data:
+            return config
         fewest = data.get("interruptionMinTurns")
         most = data.get("interruptionMaxTurns")
+        config.interruption = None
         if fewest is not None or most is not None:
             overlap = data.get("interruptionOverlap") or "ADAPTIVE"
             config.interruption = InterruptionBehavior(
@@ -156,9 +167,11 @@ class TransformerConfig(ApiConfig):
         "turns_id": "turns_transformer_id",
     }
 
-    input_id: Optional[str] = None
-    output_id: Optional[str] = None
-    turns_id: Optional[str] = None
+    _clearable = frozenset({"input_id", "output_id", "turns_id"})
+
+    input_id: Optional[str] = UNSET
+    output_id: Optional[str] = UNSET
+    turns_id: Optional[str] = UNSET
 
 
 @dataclass
@@ -171,9 +184,9 @@ class GenerationConfig(ApiConfig):
         "num_generations": "num_generations",
     }
 
-    max_concurrent: Optional[int] = None
-    timeout: Optional[int] = None
-    num_generations: Optional[int] = None
+    max_concurrent: Optional[int] = UNSET
+    timeout: Optional[int] = UNSET
+    num_generations: Optional[int] = UNSET
 
 
 class DatasetIngestionTask(IngestionTask):

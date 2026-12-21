@@ -404,8 +404,17 @@ class TestIngestionTasks:
             strategy=AssignmentStrategy.ROUND_ROBIN,
             reviewer_emails=["ana@example.com"],
         )
-        assert task.golden_config == GoldenConfig(tags=[])
-        assert task.transformer_config == TransformerConfig()
+        assert task.golden_config == GoldenConfig(
+            tags=[],
+            metadata=None,
+            user_description=None,
+            persona_id=None,
+            journey_id=None,
+            interruption=None,
+        )
+        assert task.transformer_config == TransformerConfig(
+            input_id=None, output_id=None, turns_id=None
+        )
 
     def test_reads_settings_back_as_the_configs_that_set_them(self, server):
         server.route(
@@ -425,10 +434,15 @@ class TestIngestionTasks:
 
         assert task.golden_config == GoldenConfig(
             tags=[],
+            metadata=None,
+            user_description=None,
             persona_id="p1",
+            journey_id=None,
             interruption=InterruptionBehavior(every=(2, 4), overlap="insist"),
         )
-        assert task.transformer_config == TransformerConfig(turns_id="tr1")
+        assert task.transformer_config == TransformerConfig(
+            input_id=None, output_id=None, turns_id="tr1"
+        )
 
     def test_a_read_task_can_be_sent_back_unchanged(self, server):
         server.route(
@@ -455,12 +469,60 @@ class TestIngestionTasks:
 
         assert server.calls[-1]["json"] == {
             "tags": [],
+            "metadata": None,
+            "userDescription": None,
             "personaId": "p1",
+            "journeyId": None,
             "interruptionMinTurns": 3,
             "interruptionMaxTurns": 3,
             "interruptionOverlap": "YIELD",
+            "inputTransformerId": None,
+            "outputTransformerId": None,
+            "turnsTransformerId": None,
             "assignmentStrategy": "ROUND_ROBIN",
             "reviewerEmails": ["ana@example.com"],
+        }
+
+    def test_update_clears_the_fields_passed_as_none(self, server):
+        server.route("PUT", self.TASK, self.TASK_DATA)
+
+        _dataset().update_ingestion_task(
+            "t1",
+            description=None,
+            span_type=None,
+            max_goldens=None,
+            enabled=None,
+            golden_config=GoldenConfig(persona_id=None, interruption=None),
+            transformer_config=TransformerConfig(input_id=None),
+            dataset_id="d1",
+        )
+
+        assert server.calls[-1]["json"] == {
+            "description": None,
+            "spanType": None,
+            "maxGoldens": None,
+            "personaId": None,
+            "interruptionMinTurns": None,
+            "interruptionMaxTurns": None,
+            "interruptionOverlap": None,
+            "inputTransformerId": None,
+        }
+
+    def test_create_leaves_out_config_fields_passed_as_none(self, server):
+        server.route("POST", self.TASKS, {"id": "t1"})
+
+        _dataset().create_ingestion_task(
+            "Production chats",
+            IngestionDataModel.TRACE,
+            description=None,
+            golden_config=GoldenConfig(tags=["prod"]),
+            dataset_id="d1",
+        )
+
+        assert server.calls[-1]["json"] == {
+            "name": "Production chats",
+            "dataModel": "TRACE",
+            "tags": ["prod"],
         }
 
     def test_create_accepts_filters_as_a_plain_dict(self, server):

@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from pydantic import Field, model_validator
 
-from deepeval.confident.types import ApiConfig, ApiModel, UserReference
+from deepeval.confident.types import UNSET, ApiConfig, ApiModel, UserReference
 
 
 class IngestionDataModel(str, Enum):
@@ -28,8 +28,8 @@ class AssignmentConfig(ApiConfig):
         "reviewer_emails": "reviewer_emails",
     }
 
-    strategy: Optional[AssignmentStrategy] = None
-    reviewer_emails: Optional[List[str]] = None
+    strategy: Optional[AssignmentStrategy] = UNSET
+    reviewer_emails: Optional[List[str]] = UNSET
 
     @classmethod
     def from_api_fields(cls, data: Dict[str, Any]) -> "AssignmentConfig":

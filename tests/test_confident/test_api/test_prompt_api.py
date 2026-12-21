@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import List, Optional
 
@@ -103,6 +104,33 @@ def cache_file(monkeypatch, tmp_path):
     monkeypatch.setattr(prompt_mod, "CACHE_FILE_NAME", str(path))
     monkeypatch.setattr(prompt_mod, "HIDDEN_DIR", str(tmp_path))
     return path
+
+
+LABELLED_CACHE = {
+    "greeting": {
+        "label": {"production": {"hash": "old"}, "staging": {"hash": "old"}},
+        "version": {},
+    },
+    "other": {"version": {}},
+}
+
+
+def _start_refresh(prompt, cache_key, cache_value):
+    loop = prompt_mod._get_or_create_polling_loop()
+
+    async def start():
+        return asyncio.create_task(asyncio.sleep(3600))
+
+    task = asyncio.run_coroutine_threadsafe(start(), loop).result(5)
+    prompt._polling_tasks.setdefault(cache_key, {})[cache_value] = task
+    prompt._refresh_map.setdefault(cache_key, {})[cache_value] = 60
+    return task
+
+
+def _cancelled(task) -> bool:
+    loop = prompt_mod._get_or_create_polling_loop()
+    asyncio.run_coroutine_threadsafe(asyncio.sleep(0.05), loop).result(5)
+    return task.cancelled()
 
 
 class TestPush:
@@ -296,6 +324,16 @@ class TestPromptIdentity:
         assert not prompt._is_synced
         assert json.loads(cache_file.read_text()) == {"other": {"version": {}}}
 
+    def test_delete_stops_refreshing_the_deleted_prompt(self, server):
+        server.route("DELETE", PROMPT, {"id": "p1"})
+        prompt = Prompt(alias="greeting")
+        refresh = _start_refresh(prompt, "hash", "latest")
+
+        prompt.delete(_verbose=False)
+
+        assert _cancelled(refresh)
+        assert prompt._polling_tasks["hash"] == {}
+
 
 class TestLabelsAndCommits:
     def test_lists_labels_with_their_versions(self, server):
@@ -325,6 +363,25 @@ class TestLabelsAndCommits:
         assert server.calls[-1]["json"] == {"version": "00.00.03"}
         assert label.version == "00.00.03"
 
+    def test_set_label_drops_only_that_labels_cached_prompt(
+        self, server, cache_file
+    ):
+        cache_file.write_text(json.dumps(LABELLED_CACHE))
+        server.route(
+            "PUT",
+            f"{PROMPT}/labels/production",
+            {"label": "production", "version": "00.00.03"},
+        )
+
+        Prompt(alias="greeting").set_label(
+            "production", "00.00.03", _verbose=False
+        )
+
+        assert json.loads(cache_file.read_text()) == {
+            "greeting": {"label": {"staging": {"hash": "old"}}, "version": {}},
+            "other": {"version": {}},
+        }
+
     def test_delete_label_returns_the_version_it_pointed_at(self, server):
         server.route(
             "DELETE",
@@ -335,6 +392,29 @@ class TestLabelsAndCommits:
         label = Prompt(alias="greeting").delete_label("staging", _verbose=False)
 
         assert label.version == "00.00.01"
+
+    def test_delete_label_drops_its_cache_and_stops_its_refresh(
+        self, server, cache_file
+    ):
+        cache_file.write_text(json.dumps(LABELLED_CACHE))
+        server.route(
+            "DELETE",
+            f"{PROMPT}/labels/staging",
+            {"label": "staging", "version": "00.00.01"},
+        )
+        prompt = Prompt(alias="greeting")
+        staging = _start_refresh(prompt, "label", "staging")
+        production = _start_refresh(prompt, "label", "production")
+
+        prompt.delete_label("staging", _verbose=False)
+
+        assert _cancelled(staging)
+        assert not production.cancelled()
+        assert list(prompt._polling_tasks["label"]) == ["production"]
+        assert json.loads(cache_file.read_text())["greeting"]["label"] == {
+            "production": {"hash": "old"}
+        }
+        prompt._stop_polling()
 
     def test_list_commit_test_runs_filters_by_source(self, server):
         server.route(
@@ -458,6 +538,18 @@ class TestBranchesAndPullRequests:
         assert updated.status == PullRequestStatus.MERGED
         assert commit.hash == "bab04ce"
 
+    def test_update_pull_request_clears_the_description_on_none(self, server):
+        server.route("PUT", f"{PROMPT}/pull-requests/pr1", PULL_REQUEST)
+
+        Prompt(alias="greeting").update_pull_request(
+            "pr1", "Shorter greeting", description=None, _verbose=False
+        )
+
+        assert server.calls[-1]["json"] == {
+            "title": "Shorter greeting",
+            "description": None,
+        }
+
 
 class TestPromptActions:
     @pytest.fixture
@@ -549,6 +641,20 @@ class TestPromptActions:
                 "name": "Greeting regression",
                 "evaluatorCollectionId": "ec1",
             }
+        }
+
+    def test_update_detaches_the_dataset_when_passed_none(self, lookups):
+        lookups.route(
+            "GET", f"{PROMPT}/prompt-actions", {"promptActions": [ACTION]}
+        )
+        lookups.route("PUT", f"{PROMPT}/prompt-actions/act1", ACTION)
+
+        Prompt(alias="greeting").update_action(
+            "act1", dataset=None, _verbose=False
+        )
+
+        assert lookups.calls[-1]["json"] == {
+            "evalTask": {"name": "Greeting regression", "datasetId": None}
         }
 
     def test_list_returns_each_action_flat(self, server):
