@@ -61,3 +61,29 @@ def test_write_to_cache_flushes_and_syncs(
         fsync_calls
     ), "Prompt._write_to_cache should call os.fsync(f.fileno())"
     assert fsync_calls[-1] == f.fileno()
+
+
+def test_push_keeps_prompt_interpolation_type_when_not_given():
+    from unittest import mock
+
+    from deepeval.prompt import Prompt
+    from deepeval.prompt.api import PromptInterpolationType
+
+    prompt = Prompt(
+        alias="greet",
+        text_template="Hi {{name}}",
+        interpolation_type=PromptInterpolationType.MUSTACHE,
+    )
+    with mock.patch("deepeval.prompt.prompt.Api") as api, mock.patch.object(
+        Prompt, "_get_commits", return_value=[mock.Mock(hash="h")]
+    ):
+        api.return_value.send_request.return_value = (
+            {"promptId": "id"},
+            "link",
+        )
+        prompt.push(_verbose=False)
+        body = api.return_value.send_request.call_args.kwargs["body"]
+
+    assert body["interpolationType"] == "MUSTACHE"
+    assert prompt.interpolation_type == PromptInterpolationType.MUSTACHE
+    assert prompt.interpolate(name="Ada") == "Hi Ada"
