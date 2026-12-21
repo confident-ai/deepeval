@@ -19,9 +19,10 @@ The `ContextualPrecisionMetric` focuses on evaluating the re-ranker of your RAG 
 To use the `ContextualPrecisionMetric`, you'll have to provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
 
 - `input`
-- <Term py="actual_output" ts="actualOutput"/>
 - <Term py="expected_output" ts="expectedOutput"/>
 - <Term py="retrieval_context" ts="retrievalContext"/>
+
+`actual_output` is not required by this metric and does not affect its score. You may still include it on the test case for use by other metrics.
 
 Read the [How Is It Calculated](#how-is-it-calculated) section below to learn how test case parameters are used for metric calculation.
 
