@@ -60,12 +60,20 @@ from deepeval.cli.link_ci.git import (
     run_git,
 )
 from deepeval.cli.link_ci.invocation import load_test_run_args
-from deepeval.cli.link_ci.workflow import (
-    EVAL_GATE_ACTION,
+from deepeval.cli.link_ci.constants import (
+    COMMIT_MESSAGE,
+    CONFIDENT_API_KEY_SECRET,
+    DEFAULT_BRANCH_NAME,
+    DEFAULT_JUDGE_SECRET,
+    EVAL_GATE_ACTION_NAME,
+    EVAL_GATE_COMMIT_MESSAGE,
     EVAL_GATE_ENTRYPOINT,
     EVAL_GATE_ENTRYPOINT_PATH,
     EVAL_GATE_WORKFLOW_PATH,
+    TEST_RUN_COMMAND,
     WORKFLOW_PATH,
+)
+from deepeval.cli.link_ci.workflow import (
     EvalGateWorkflowConfig,
     WorkflowConfig,
     build_eval_gate_workflow,
@@ -94,16 +102,9 @@ LINK_CI_HELP = (
     "GitHub CLI (`gh`) login; no GitHub token is sent to Confident AI."
 )
 
-DEFAULT_BRANCH_NAME = "deepeval/link-ci-cd"
-COMMIT_MESSAGE = "Run deepeval tests on every pull request"
-EVAL_GATE_COMMIT_MESSAGE = "Gate pull requests on Confident AI evals"
-CONFIDENT_API_KEY_SECRET = "CONFIDENT_API_KEY"
 GITHUB_APP_SOURCE = "INTEGRATION"
-DEFAULT_JUDGE_SECRET = "OPENAI_API_KEY"
 CONFIDENT_BASE_URL_SETTING = "CONFIDENT_BASE_URL"
 FORWARDED_SETTINGS = (CONFIDENT_BASE_URL_SETTING, "CONFIDENT_REGION")
-TEST_RUN_COMMAND = "deepeval test run"
-EVAL_GATE_ACTION_NAME = EVAL_GATE_ACTION.split("@", 1)[0]
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "0.0.0.0", "::1"})
 GH_INSTALL_URL = "https://cli.github.com"
 RENAMED_SECRET_PREFIX = "DEEPEVAL_"
@@ -1350,8 +1351,9 @@ def link_ci_command(
         None,
         "--dataset",
         help="Add Confident AI's eval gate instead of `deepeval test run`: "
-        "every pull request runs `run(input)` in confident_eval.py on this "
-        "dataset's goldens (its alias). Needs the GitHub CLI.",
+        "every pull request runs `run(input)` in "
+        f"{EVAL_GATE_ENTRYPOINT_PATH} on this dataset's goldens (its alias). "
+        "Needs the GitHub CLI.",
     ),
     dataset_version: Optional[str] = typer.Option(
         None,

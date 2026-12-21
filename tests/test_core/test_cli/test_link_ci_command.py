@@ -17,12 +17,15 @@ from deepeval.cli.link_ci.invocation import (
     load_test_run_args,
     save_test_run_args,
 )
-from deepeval.cli.link_ci.workflow import (
+from deepeval.cli.link_ci.constants import (
     EVAL_GATE_ACTION,
+    EVAL_GATE_CHECK_NAME,
     EVAL_GATE_ENTRYPOINT,
     EVAL_GATE_ENTRYPOINT_PATH,
     EVAL_GATE_WORKFLOW_PATH,
     WORKFLOW_PATH,
+)
+from deepeval.cli.link_ci.workflow import (
     PackageManager,
     WorkflowConfig,
     build_workflow,
@@ -876,7 +879,7 @@ def test_eval_gate_already_on_the_default_branch_only_updates_the_settings(
 ):
     workflow = repo.work / EVAL_GATE_WORKFLOW_PATH
     workflow.parent.mkdir(parents=True)
-    workflow.write_text("name: Confident PR Eval Gate\n")
+    workflow.write_text(f"name: {EVAL_GATE_CHECK_NAME}\n")
     _git(repo.work, "add", ".github")
     _git(repo.work, "commit", "-m", "gate")
     _git(repo.work, "push")

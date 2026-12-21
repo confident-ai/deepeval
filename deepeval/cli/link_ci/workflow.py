@@ -9,29 +9,17 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, List
 
-WORKFLOW_PATH = ".github/workflows/deepeval.yml"
-EVAL_GATE_WORKFLOW_PATH = ".github/workflows/confident-eval-gate.yml"
-EVAL_GATE_ENTRYPOINT_PATH = "confident_eval.py"
-EVAL_GATE_ACTION = "confident-ai/confident-actions/actions/eval-gate@v1"
-EVAL_GATE_CHECK_NAME = "Confident PR Eval Gate"
-
-EVAL_GATE_ENTRYPOINT = """# Keep this file at the repository root and keep the function named `run` \u2014
-# Confident's runner imports it as `from confident_eval import run`.
-def run(input):
-    \"\"\"Return your LLM app's output for a single input, as a string.
-
-    Confident calls this once for every item it gates each PR on \u2014 the goldens
-    in your pinned dataset and/or the adversarial attacks in your frozen attack suite \u2014
-    scores the outputs, and gates the PR on regressions vs. your base branch.
-
-    - `input` is one dataset input or one attack prompt (always a string for attacks);
-      run() must take exactly this one argument.
-    - Return your app's output as a string. Returning None (or not returning)
-      is scored against the text "None", not a real answer.
-    \"\"\"
-    # TODO: call your application and return its output as a string
-    raise NotImplementedError("Implement run() to call your app")
-"""
+from deepeval.cli.link_ci.constants import (
+    EVAL_GATE_ACTION,
+    EVAL_GATE_CHECK_NAME,
+    EVAL_GATE_ENTRYPOINT_PATH,
+    EVAL_GATE_JOB_ID,
+    TEST_RUN_COMMAND,
+    WORKFLOW_JOB_ID,
+    WORKFLOW_JOB_NAME,
+    WORKFLOW_NAME,
+    WORKFLOW_TEST_STEP_NAME,
+)
 
 
 class PackageManager(Enum):
@@ -129,7 +117,7 @@ def build_workflow(config: WorkflowConfig) -> str:
         for name, value in sorted(config.env.items())
     ]
     lines = [
-        "name: DeepEval",
+        f"name: {WORKFLOW_NAME}",
         "",
         "on:",
         "  pull_request:",
@@ -140,8 +128,8 @@ def build_workflow(config: WorkflowConfig) -> str:
         "  contents: read",
         "",
         "jobs:",
-        "  deepeval:",
-        "    name: deepeval test run",
+        f"  {WORKFLOW_JOB_ID}:",
+        f"    name: {WORKFLOW_JOB_NAME}",
         "    runs-on: ubuntu-latest",
     ]
     if env_lines:
@@ -159,11 +147,11 @@ def build_workflow(config: WorkflowConfig) -> str:
         "        with:",
         f"          python-version: {json.dumps(config.python_version)}",
         *_install_steps(config),
-        "      - name: Run deepeval tests",
+        f"      - name: {WORKFLOW_TEST_STEP_NAME}",
         "        run: |",
         "          "
         + _run_prefix(config.package_manager)
-        + shlex.join(["deepeval", "test", "run", *config.test_run_args]),
+        + shlex.join([*TEST_RUN_COMMAND.split(), *config.test_run_args]),
     ]
     return "\n".join(lines) + "\n"
 
@@ -214,7 +202,7 @@ def _eval_gate_install_steps(config: EvalGateWorkflowConfig) -> List[str]:
         ]
     return [
         "      # Install your app's dependencies here, so `run()` in",
-        "      # confident_eval.py can import your app.",
+        f"      # {EVAL_GATE_ENTRYPOINT_PATH} can import your app.",
     ]
 
 
@@ -239,7 +227,7 @@ def build_eval_gate_workflow(config: EvalGateWorkflowConfig) -> str:
         "  contents: read",
         "",
         "jobs:",
-        "  eval-gate:",
+        f"  {EVAL_GATE_JOB_ID}:",
         "    runs-on: ubuntu-latest",
     ]
     if env_lines:
