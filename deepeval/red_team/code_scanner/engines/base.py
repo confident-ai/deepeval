@@ -1,6 +1,7 @@
 import json
-import re
-from typing import Optional, Protocol
+from typing import Any, Optional, Protocol
+
+from pydantic import ValidationError
 
 from ..schema import CodeFindingsList
 
@@ -71,6 +72,12 @@ def missing_sdk(provider: str) -> ImportError:
     )
 
 
+def _as_findings_list(data: Any) -> CodeFindingsList:
+    if isinstance(data, list):
+        data = {"findings": data}
+    return CodeFindingsList.model_validate(data)
+
+
 def extract_findings(text: Optional[str]) -> CodeFindingsList:
     """
     Parse a harness's free-form text answer into CodeFindingsList.
@@ -79,20 +86,49 @@ def extract_findings(text: Optional[str]) -> CodeFindingsList:
         return CodeFindingsList(findings=[])
 
     raw = text.strip()
-    fence = re.search(r"```(?:json)?\s*(.+?)```", raw, re.DOTALL)
-    if fence:
-        raw = fence.group(1).strip()
-
-    data = None
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        start, end = raw.find("{"), raw.rfind("}")
-        if start != -1 and end > start:
-            data = json.loads(raw[start : end + 1])
-    if data is None:
-        raise ValueError("Could not parse findings JSON from harness output.")
+        data = None
+    else:
+        if isinstance(data, (dict, list)):
+            # Top-level JSON parsed cleanly: surface schema errors directly.
+            return _as_findings_list(data)
 
-    if isinstance(data, list):
-        data = {"findings": data}
-    return CodeFindingsList.model_validate(data)
+    decoder = json.JSONDecoder()
+    list_match: Optional[CodeFindingsList] = None
+    idx = 0
+    while idx < len(raw):
+        if raw[idx] not in "{[":
+            idx += 1
+            continue
+        try:
+            candidate, end = decoder.raw_decode(raw, idx)
+        except json.JSONDecodeError:
+            idx += 1
+            continue
+
+        if isinstance(candidate, dict):
+            if "findings" in candidate:
+                # Embedded findings object: do not hide ValidationError.
+                return CodeFindingsList.model_validate(candidate)
+            try:
+                return CodeFindingsList.model_validate(candidate)
+            except ValidationError:
+                pass
+        elif isinstance(candidate, list) and list_match is None:
+            try:
+                list_match = CodeFindingsList.model_validate(
+                    {"findings": candidate}
+                )
+            except ValidationError:
+                idx += 1
+                continue
+            # Do not re-scan objects nested inside an accepted findings array.
+            idx = end
+            continue
+        idx += 1
+
+    if list_match is not None:
+        return list_match
+    raise ValueError("Could not parse findings JSON from harness output.")
