@@ -171,6 +171,9 @@ class Endpoints(Enum):
     GOLDEN_ENDPOINT = "/v1/datasets/:alias/goldens/:goldenId"
 
     TEST_RUN_ENDPOINT = "/v1/test-run"
+    EVAL_GATE_UNIT_TEST_RUNS_ENDPOINT = "/v1/eval-gate/unit-test-runs"
+    EVAL_GATE_REPOSITORIES_ENDPOINT = "/v1/eval-gate/repositories"
+    EVAL_GATE_REPOSITORY_ENDPOINT = "/v1/eval-gate/repositories/:repoId"
     TEST_RUN_STREAM_ENDPOINT = "/v1/test-run/stream"
     TEST_RUN_STREAM_EVENTS_ENDPOINT = "/v1/test-run/stream/:testRunId/events"
     TEST_RUN_STREAM_COMPLETE_ENDPOINT = (
