@@ -331,6 +331,12 @@ class SIMBA(BaseAlgorithm):
                     "Running full validation on current best configuration..."
                 )
 
+                if root_config.id not in self.pareto_score_table:
+                    root_scores = self.scorer.score_pareto(root_config, goldens)
+                    self.pareto_score_table[root_config.id] = root_scores
+                    global_best_score = sum(root_scores) / len(root_scores)
+
+                previous_score = global_best_score
                 full_scores = self.scorer.score_pareto(
                     best_batch_config, goldens
                 )
@@ -343,11 +349,7 @@ class SIMBA(BaseAlgorithm):
                             parent=current_best_config.id,
                             child=best_batch_config.id,
                             module=self.SINGLE_MODULE_ID,
-                            before=(
-                                global_best_score
-                                if global_best_score != float("-inf")
-                                else 0.0
-                            ),
+                            before=previous_score,
                             after=avg_full_score,
                         )
                     )
@@ -364,11 +366,7 @@ class SIMBA(BaseAlgorithm):
                     IterationLogEntry(
                         iteration=trial_idx + 1,
                         outcome=outcome,
-                        before=(
-                            global_best_score
-                            if global_best_score != float("-inf")
-                            else 0.0
-                        ),
+                        before=previous_score,
                         after=avg_full_score,
                         reason="Evaluated on full dataset.",
                         elapsed=time.time() - trial_start,
@@ -588,6 +586,14 @@ class SIMBA(BaseAlgorithm):
                     "Running full validation on current best configuration..."
                 )
 
+                if root_config.id not in self.pareto_score_table:
+                    root_scores = await self.scorer.a_score_pareto(
+                        root_config, goldens
+                    )
+                    self.pareto_score_table[root_config.id] = root_scores
+                    global_best_score = sum(root_scores) / len(root_scores)
+
+                previous_score = global_best_score
                 full_scores = await self.scorer.a_score_pareto(
                     best_batch_config, goldens
                 )
@@ -600,11 +606,7 @@ class SIMBA(BaseAlgorithm):
                             parent=current_best_config.id,
                             child=best_batch_config.id,
                             module=self.SINGLE_MODULE_ID,
-                            before=(
-                                global_best_score
-                                if global_best_score != float("-inf")
-                                else 0.0
-                            ),
+                            before=previous_score,
                             after=avg_full_score,
                         )
                     )
@@ -621,11 +623,7 @@ class SIMBA(BaseAlgorithm):
                     IterationLogEntry(
                         iteration=trial_idx + 1,
                         outcome=outcome,
-                        before=(
-                            global_best_score
-                            if global_best_score != float("-inf")
-                            else 0.0
-                        ),
+                        before=previous_score,
                         after=avg_full_score,
                         reason="Evaluated on full dataset.",
                         elapsed=time.time() - trial_start,
