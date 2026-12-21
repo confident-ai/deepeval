@@ -65,7 +65,7 @@ class Label(BaseModel):
         return NotImplemented
 
     def __hash__(self) -> int:
-        return hash((self.name, self.description))
+        return hash(self.name)
 
 
 def _normalize(label: str) -> str:
