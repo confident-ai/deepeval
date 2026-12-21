@@ -77,6 +77,26 @@ def test_report_export_does_not_depend_on_print_results(
     [_run_evaluate, _run_evals_iterator],
     ids=["evaluate", "evals_iterator"],
 )
+def test_report_export_defaults_file_type_to_html(tmp_path: Path, run):
+    """Setting `file_output_dir` without `file_type` should write an HTML report
+    instead of raising `ValueError: Invalid file type: None`."""
+    run(
+        DisplayConfig(
+            print_results=False,
+            show_indicator=False,
+            file_type=None,
+            file_output_dir=str(tmp_path),
+        )
+    )
+
+    assert len(list(tmp_path.glob("*.html"))) == 1
+
+
+@pytest.mark.parametrize(
+    "run",
+    [_run_evaluate, _run_evals_iterator],
+    ids=["evaluate", "evals_iterator"],
+)
 def test_terminal_report_uses_display_option(run):
     with patch.object(
         EvaluationConsoleReport, "render_to_terminal", autospec=True

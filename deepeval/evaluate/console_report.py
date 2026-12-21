@@ -655,7 +655,7 @@ def render_and_export_report(
 
         # Handle full, un-truncated file exports
         if display_config.file_output_dir is not None:
-            if display_config.file_type == "html":
+            if display_config.file_type in ("html", None):
                 console_report.export_to_html(
                     output_dir=display_config.file_output_dir,
                     evaluation_name=identifier,
