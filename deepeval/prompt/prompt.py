@@ -11,7 +11,11 @@ from pydantic import BaseModel, ValidationError
 import asyncio
 import threading
 
-from deepeval.utils import make_model_config, is_read_only_env
+from deepeval.utils import (
+    make_model_config,
+    is_read_only_env,
+    get_read_lock_flags,
+)
 
 from deepeval.prompt.api import (
     PromptHttpResponse,
@@ -337,7 +341,7 @@ class Prompt:
             with portalocker.Lock(
                 CACHE_FILE_NAME,
                 mode="r",
-                flags=portalocker.LOCK_SH | portalocker.LOCK_NB,
+                flags=get_read_lock_flags(),
             ) as f:
                 cache_data = json.load(f)
 
