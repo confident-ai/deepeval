@@ -2,7 +2,9 @@ import asyncio
 import logging
 import pytest
 import time
+import warnings
 
+from deepeval.errors import DeepEvalError
 
 from deepeval.models import retry_policy as rp
 from deepeval.models.retry_policy import (
@@ -640,3 +642,51 @@ def test_retry_logging_levels_change_at_runtime(
     assert not any(r.levelno >= logging.ERROR for r in caplog.records)
     assert not any(r.levelno == logging.WARNING for r in caplog.records)
     assert all(r.exc_info is None for r in caplog.records)
+
+
+def test_google_policy_missing_dependency_does_not_warn(monkeypatch):
+    def raise_missing_dependency(*args, **kwargs):
+        cause = ModuleNotFoundError(
+            "No module named 'google.genai'",
+            name="google.genai",
+        )
+        raise DeepEvalError("google.genai is missing") from cause
+
+    monkeypatch.setattr(rp, "require_dependency", raise_missing_dependency)
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        policy = rp._build_google_error_policy()
+
+    assert policy is None
+    assert len(recorded) == 0
+
+
+def test_google_policy_unexpected_error_warns(monkeypatch):
+    def raise_unexpected_error(*args, **kwargs):
+        raise AttributeError("gerrors is unavailable")
+
+    monkeypatch.setattr(rp, "require_dependency", raise_unexpected_error)
+
+    with pytest.warns(RuntimeWarning, match="gerrors is unavailable"):
+        policy = rp._build_google_error_policy()
+
+    assert policy is None
+
+
+def test_google_policy_internal_import_error_warns(monkeypatch):
+    from deepeval import utils
+
+    def raise_internal_import_error(module_name):
+        raise ImportError("internal Google import failed")
+
+    monkeypatch.setattr(utils, "import_module", raise_internal_import_error)
+    monkeypatch.setattr(rp, "require_dependency", utils.require_dependency)
+
+    with pytest.warns(
+        RuntimeWarning,
+        match="internal Google import failed",
+    ):
+        policy = rp._build_google_error_policy()
+
+    assert policy is None
