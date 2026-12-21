@@ -640,3 +640,40 @@ def test_retry_logging_levels_change_at_runtime(
     assert not any(r.levelno >= logging.ERROR for r in caplog.records)
     assert not any(r.levelno == logging.WARNING for r in caplog.records)
     assert all(r.exc_info is None for r in caplog.records)
+
+
+####################################
+# Real provider policies (Gemini)  #
+####################################
+
+
+def _google_error(cls_name, code, status):
+    errors = pytest.importorskip("google.genai.errors")
+    return getattr(errors, cls_name)(
+        code, {"error": {"code": code, "message": "test", "status": status}}
+    )
+
+
+def test_google_error_policy_is_built_from_google_genai_errors():
+    errors = pytest.importorskip("google.genai.errors")
+    policy = rp.GOOGLE_ERROR_POLICY
+    assert policy is not None
+    assert errors.ClientError in policy.rate_limit_excs
+    assert errors.ServerError in policy.network_excs
+
+
+@pytest.mark.parametrize(
+    "cls_name, code, status, expected",
+    [
+        ("ServerError", 503, "UNAVAILABLE", True),
+        ("ClientError", 429, "RESOURCE_EXHAUSTED", True),
+        ("ClientError", 404, "NOT_FOUND", False),
+    ],
+    ids=["503", "429", "404"],
+)
+def test_google_error_policy_classifies_sdk_errors(
+    cls_name, code, status, expected
+):
+    exc = _google_error(cls_name, code, status)
+    pred = make_is_transient(rp.GOOGLE_ERROR_POLICY)
+    assert pred(exc) is expected

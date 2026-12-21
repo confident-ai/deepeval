@@ -898,9 +898,9 @@ try:
     GOOGLE_ERROR_POLICY = ErrorPolicy(
         auth_excs=(),  # we will classify 401/403 via markers below (see non-retryable codes)
         rate_limit_excs=(
-            module.gerrors.ClientError,
+            module.errors.ClientError,
         ),  # includes 429; markers decide retry vs not
-        network_excs=(module.gerrors.ServerError,)
+        network_excs=(module.errors.ServerError,)
         + _HTTPX_NET_EXCS
         + _REQUESTS_EXCS,  # treat 5xx as transient
         http_excs=(),  # no reliable .status_code on exceptions; handled above
