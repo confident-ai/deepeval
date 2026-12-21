@@ -1470,6 +1470,12 @@ interface UpdateLLMSpanParams {
   prompt?: Prompt;
 }
 
+function otelConverter(): typeof import("./otel/converter") {
+  // Loaded on first use, since the converter imports this module.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require("./otel/converter");
+}
+
 /** Type of the span an update should land on, including export-only OTel spans. */
 function activeUpdateSpanType(): string | undefined {
   const currentSpan = activeSpan();
@@ -1479,19 +1485,14 @@ function activeUpdateSpanType(): string | undefined {
   const otelSpan = otelTrace.getActiveSpan() as
     | (OtelSpan & { attributes?: Record<string, unknown> })
     | undefined;
-  const declared = otelSpan?.attributes?.[ConfidentAttr.SPAN_TYPE];
-  return typeof declared === "string" ? declared : undefined;
+  if (!otelSpan?.attributes) {
+    return undefined;
+  }
+  return otelConverter().resolveSpanType(otelSpan as never, true);
 }
 
 function shouldUpdateSpanType(expected: SpanType): boolean {
-  const currentSpan = activeSpan();
-  if (currentSpan) {
-    return currentSpan.type === expected;
-  }
-  // Standalone confident-trace spans have no local placeholder. Keep the
-  // export path unless the OTel span is clearly a different type.
-  const spanType = activeUpdateSpanType();
-  return spanType === undefined || spanType === expected;
+  return activeUpdateSpanType() === expected;
 }
 
 export const updateLlmSpan = ({
