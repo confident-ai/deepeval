@@ -13,6 +13,25 @@ if TYPE_CHECKING:
         BackgroundNoiseSettings,
         InterruptionBehavior,
     )
+    from .api import (
+        DatasetEvaluationRun,
+        DatasetIngestionTask,
+        DatasetSummary,
+        GenerationConfig,
+        GoldenConfig,
+        GoldenField,
+        TransformerConfig,
+    )
+    from deepeval.confident.ingestion import (
+        AssignmentConfig,
+        AssignmentStrategy,
+        Filter,
+        FilterGroup,
+        FilterOperator,
+        FilterSet,
+        IngestionDataModel,
+        IngestionTaskSummary,
+    )
 
 __all__ = [
     "Expectations",
@@ -22,6 +41,21 @@ __all__ = [
     "Persona",
     "BackgroundNoiseSettings",
     "InterruptionBehavior",
+    "DatasetEvaluationRun",
+    "DatasetIngestionTask",
+    "DatasetSummary",
+    "GenerationConfig",
+    "GoldenConfig",
+    "GoldenField",
+    "TransformerConfig",
+    "AssignmentConfig",
+    "AssignmentStrategy",
+    "Filter",
+    "FilterGroup",
+    "FilterOperator",
+    "FilterSet",
+    "IngestionDataModel",
+    "IngestionTaskSummary",
     "get_current_golden",
 ]
 
@@ -40,6 +74,27 @@ def __getattr__(name: str):
         "InterruptionBehavior",
     }:
         module = import_module(".golden", __name__)
+    elif name in {
+        "DatasetEvaluationRun",
+        "DatasetIngestionTask",
+        "DatasetSummary",
+        "GenerationConfig",
+        "GoldenConfig",
+        "GoldenField",
+        "TransformerConfig",
+    }:
+        module = import_module(".api", __name__)
+    elif name in {
+        "AssignmentConfig",
+        "AssignmentStrategy",
+        "Filter",
+        "FilterGroup",
+        "FilterOperator",
+        "FilterSet",
+        "IngestionDataModel",
+        "IngestionTaskSummary",
+    }:
+        module = import_module("deepeval.confident.ingestion")
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     value = getattr(module, name)
