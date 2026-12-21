@@ -996,7 +996,9 @@ class EvaluationDataset:
             version=version,
         )
         try:
-            body = api_dataset.model_dump(by_alias=True, exclude_none=True)
+            body = api_dataset.model_dump(
+                mode="json", by_alias=True, exclude_none=True
+            )
         except AttributeError:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
@@ -1156,7 +1158,9 @@ class EvaluationDataset:
             conversationalGoldens=goldens if multi_turn else None,
         )
         try:
-            body = api_dataset.model_dump(by_alias=True, exclude_none=True)
+            body = api_dataset.model_dump(
+                mode="json", by_alias=True, exclude_none=True
+            )
         except AttributeError:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
@@ -1207,7 +1211,9 @@ class EvaluationDataset:
 
         golden._prepare_for_api()
         try:
-            golden_body = golden.model_dump(by_alias=True, exclude_none=True)
+            golden_body = golden.model_dump(
+                mode="json", by_alias=True, exclude_none=True
+            )
         except AttributeError:
             # Pydantic version below 2.0
             golden_body = golden.dict(by_alias=True, exclude_none=True)
