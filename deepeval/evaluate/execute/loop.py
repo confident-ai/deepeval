@@ -407,7 +407,7 @@ def execute_agentic_test_cases_from_loop(
                     expected_tools=current_trace.expected_tools,
                 )
 
-                if requires_trace:
+                if requires_trace and current_trace.root_spans:
                     llm_test_case._trace_dict = (
                         trace_manager.create_nested_spans_dict(
                             current_trace.root_spans[0]
