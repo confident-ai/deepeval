@@ -19,6 +19,7 @@ import {
 import {
   ConversationalTestCase,
   LLMTestCase,
+  MCPToolCall,
   MultiTurnParams,
   RetrievedContextData,
   SingleTurnParams,
@@ -280,6 +281,51 @@ describe("DAGMetric", () => {
     );
     expect(taskPrompt).toContain("archive: Completed in 1889.");
     expect(taskPrompt).not.toContain('"source":"archive"');
+  });
+
+  test("keeps MCP tool call details in DAG prompts", async () => {
+    const task = new TaskNode({
+      instructions: "Use the MCP tool calls.",
+      outputLabel: "notes",
+      evaluationParams: [SingleTurnParams.MCP_TOOLS_CALLED],
+    });
+    const gate = binaryGate("Is the answer correct?");
+    gate.addVerdict(true, { score: 10 });
+    gate.addVerdict(false, { score: 0 });
+    task.addNode(gate);
+
+    const model = new StubModel([
+      ["Use the MCP tool calls.", { output: "1889" }],
+      ["Is the answer correct?", { verdict: true, reason: "It is 1889." }],
+    ]);
+    const metric = new DAGMetric({
+      name: "Correctness",
+      dag: new DeepAcyclicGraph({ rootNodes: [task] }),
+      model,
+      includeReason: false,
+      showIndicator: false,
+    });
+    const mcpCase = new LLMTestCase({
+      input: "When was the tower completed?",
+      actualOutput: "1889",
+      mcpToolsCalled: [
+        new MCPToolCall({
+          name: "lookup_archive",
+          args: { query: "eiffel" },
+          result: {
+            content: [{ type: "text", text: "Completed in 1889." }],
+          },
+        }),
+      ],
+    });
+
+    expect(await metric.measure(mcpCase)).toBe(1);
+    const taskPrompt = model.prompts.find((prompt) =>
+      prompt.includes("Use the MCP tool calls."),
+    );
+    expect(taskPrompt).toContain("lookup_archive");
+    expect(taskPrompt).toContain("eiffel");
+    expect(taskPrompt).not.toContain("[object Object]");
   });
 });
 

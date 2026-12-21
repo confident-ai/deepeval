@@ -42,9 +42,11 @@ function formatValue(value: unknown): string {
     return (
       "[" +
       value
-        .map((item) =>
-          typeof item === "string" ? `'${item}'` : formatValue(item),
-        )
+        .map((item) => {
+          if (typeof item === "string") return `'${item}'`;
+          if (item instanceof RetrievedContextData) return item.toString();
+          return JSON.stringify(item);
+        })
         .join(", ") +
       "]"
     );
