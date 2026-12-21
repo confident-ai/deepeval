@@ -1,3 +1,4 @@
+import functools
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -167,6 +168,59 @@ async def test_a_red_team_works_when_red_teamer_initialized_with_async_mode_fals
     with pytest.raises(ValueError, match="async callback function"):
         await rt.a_red_team(
             model_callback=lambda x: "sync",
+            vulnerabilities=[Bias(types=["gender"])],
+            _print_assessment=False,
+            _upload_to_confident=False,
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_red_team_accepts_async_callable_objects_and_partials():
+    class _AsyncCallable:
+        async def __call__(self, x):
+            return f"callable:{x}"
+
+    class _SyncCallable:
+        def __call__(self, x):
+            return f"sync:{x}"
+
+    async def _prefixed(prefix, x):
+        return f"{prefix}:{x}"
+
+    rt = _make_red_teamer(async_mode=True)
+
+    callable_assessment = await rt.a_red_team(
+        model_callback=_AsyncCallable(),
+        vulnerabilities=[Bias(types=["gender"])],
+        _print_assessment=False,
+        _upload_to_confident=False,
+    )
+    assert callable_assessment.test_cases[0].actual_output == (
+        "callable:test prompt"
+    )
+
+    partial_assessment = await rt.a_red_team(
+        model_callback=functools.partial(_prefixed, "partial"),
+        vulnerabilities=[Bias(types=["gender"])],
+        _print_assessment=False,
+        _upload_to_confident=False,
+    )
+    assert partial_assessment.test_cases[0].actual_output == (
+        "partial:test prompt"
+    )
+
+    with pytest.raises(ValueError, match="async callback function"):
+        await rt.a_red_team(
+            model_callback=_SyncCallable(),
+            vulnerabilities=[Bias(types=["gender"])],
+            _print_assessment=False,
+            _upload_to_confident=False,
+        )
+
+    rt_sync = _make_red_teamer(async_mode=False)
+    with pytest.raises(ValueError, match="sync callback function"):
+        rt_sync.red_team(
+            model_callback=_AsyncCallable(),
             vulnerabilities=[Bias(types=["gender"])],
             _print_assessment=False,
             _upload_to_confident=False,

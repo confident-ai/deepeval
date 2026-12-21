@@ -1,3 +1,4 @@
+import functools
 import time
 import inspect
 import os
@@ -31,15 +32,25 @@ PROGRESS_ENABLED = _progress_enabled()
 SPANS_CONTEXT_LIMIT = int(os.getenv("SPANS_CONTEXT_LIMIT", "40000"))
 
 
+def _is_async_callback(model_callback: Callable) -> bool:
+    target = model_callback
+    while isinstance(target, functools.partial):
+        target = target.func
+    return inspect.iscoroutinefunction(target) or inspect.iscoroutinefunction(
+        getattr(target, "__call__", None)
+    )
+
+
 def validate_model_callback_signature(
     model_callback: Callable,
     async_mode: bool,
 ):
-    if async_mode and not inspect.iscoroutinefunction(model_callback):
+    is_async = _is_async_callback(model_callback)
+    if async_mode and not is_async:
         raise ValueError(
             "`model_callback` must be an async callback function. `async_mode` has been set to True."
         )
-    if not async_mode and inspect.iscoroutinefunction(model_callback):
+    if not async_mode and is_async:
         raise ValueError(
             "`model_callback` must be a sync callback function. `async_mode` has been set to False."
         )
