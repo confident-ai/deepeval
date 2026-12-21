@@ -257,6 +257,7 @@ def _process_model(
                 id=field_id,
                 name=field_name,
                 type="ARRAY",
+                description=field_info.description,
                 required=field_info.is_required(),
                 parent_id=parent_id,
             )
@@ -269,6 +270,7 @@ def _process_model(
                 id=field_id,
                 name=field_name,
                 type=field_type,
+                description=field_info.description,
                 required=field_info.is_required(),
                 parent_id=parent_id,
             )
@@ -282,6 +284,7 @@ def _process_model(
                 id=field_id,
                 name=field_name,
                 type=field_type,
+                description=field_info.description,
                 required=required,
                 parent_id=parent_id,
             )
