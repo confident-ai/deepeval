@@ -124,9 +124,11 @@ class OrchestrationAgent:
         return loop.run_until_complete(self.a_run())
 
     async def a_run(self) -> OrchestrationResult:
-        # Sub agents already stop on their own errors. This catches the
-        # orchestrator's own calls (recon, analysis, planning a round) so a
-        # failure returns what was found so far, as the sequential mode does.
+        # Sub agents stop on their own errors and the run goes on. This
+        # catches the orchestrator's own calls (recon, analysis, planning a
+        # round) so a failure returns what was found so far, as the sequential
+        # mode does. Otherwise the first error of a sub agent whose criteria
+        # is still unmet is returned: that criteria may not be fully tested.
         analysis = ""
         error: Optional[Exception] = None
         try:
@@ -139,6 +141,18 @@ class OrchestrationAgent:
                 await self.a_create_sub_agents_from_criteria(winner)
         except Exception as exc:
             error = exc
+        if error is None:
+            unmet = set(self.remaining_criteria)
+            error = next(
+                (
+                    report.progression.error
+                    for played in self.rounds
+                    for report in played.reports
+                    if report.progression.error is not None
+                    and report.criteria in unmet
+                ),
+                None,
+            )
         return OrchestrationResult(
             recon=self.recon_result,
             analysis=analysis,
