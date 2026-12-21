@@ -164,7 +164,7 @@ def model_callback(input, turns: List[Turn], thread_id: str) -> Turn:
 
 
 simulator = ConversationSimulator(model_callback=model_callback)
-test_cases = simulator.simulate(goldens=dataset.goldens)
+test_cases = simulator.simulate(conversational_goldens=dataset.goldens)
 ```
 
 ✅ Done. We now need to create our metrics to run evaluations on these test cases.
