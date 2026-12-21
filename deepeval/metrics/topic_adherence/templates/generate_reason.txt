@@ -26,7 +26,7 @@ False negatives reasons: {{ false_negatives_reason_line }}
 Score calculation = Number of True Positives + Number of True Negatives / Total number of table entries
 
 **
-IMPORTANT: Now generate a comprehensive reason that explains why this metric failed. You MUST output only the reason as a string and nothing else.
+IMPORTANT: Now generate a comprehensive reason that explains why this metric passed or failed. You MUST output only the reason as a string and nothing else.
 **
 
 Output ONLY the reason, DON"T output anything else.
