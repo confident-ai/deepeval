@@ -1,6 +1,8 @@
 from typing import List, Union
 
-from deepeval.metrics.retrieval_context_display import retrieval_context_to_strings
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 from deepeval.test_case import RetrievedContextData
 
 
@@ -62,8 +64,7 @@ JSON:
     ) -> List[str]:
         passages = retrieval_context_to_strings(retrieval_context)
         return [
-            f"[{index + 1}] {passage}"
-            for index, passage in enumerate(passages)
+            f"[{index + 1}] {passage}" for index, passage in enumerate(passages)
         ]
 
     @staticmethod
