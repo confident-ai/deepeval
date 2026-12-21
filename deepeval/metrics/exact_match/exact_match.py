@@ -53,6 +53,15 @@ class ExactMatchMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
+        # Reset per-case state before validation can raise.
+        self.error = None
+        self.score = None
+        self.success = None
+        self.reason = None
+        self.precision = None
+        self.recall = None
+        self.f1 = None
+        self.verbose_logs = None
         check_llm_test_case_params(
             test_case,
             self._required_params,
