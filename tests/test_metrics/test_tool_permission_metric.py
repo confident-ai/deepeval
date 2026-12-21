@@ -1,5 +1,6 @@
 import pytest
 
+from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics import ToolPermissionMetric
 from deepeval.test_case import LLMTestCase, ToolCall
 
@@ -65,6 +66,37 @@ class TestToolPermissionMetric:
     def test_requires_a_policy(self):
         with pytest.raises(ValueError):
             ToolPermissionMetric()
+
+    def test_invalid_case_does_not_retain_previous_permission_result(self):
+        metric = ToolPermissionMetric(allowed_tools=["search"])
+        metric.measure(_test_case(["search"]), _show_indicator=False)
+
+        missing = LLMTestCase(input="missing")
+        with pytest.raises(MissingTestCaseParamsError, match="tools_called"):
+            metric.measure(missing, _show_indicator=False)
+
+        assert metric.test_case is missing
+        assert "tools_called" in metric.error
+        assert metric.score is None
+        assert metric.success is None
+        assert metric.reason is None
+        assert metric.verbose_logs is None
+
+    @pytest.mark.asyncio
+    async def test_reuse_after_missing_tools_called(self):
+        metric = ToolPermissionMetric(allowed_tools=["search"])
+        with pytest.raises(MissingTestCaseParamsError, match="tools_called"):
+            metric.measure(LLMTestCase(input="missing"), _show_indicator=False)
+
+        score = await metric.a_measure(
+            _test_case(["search"]), _show_indicator=False
+        )
+        assert score == 1.0
+        assert metric.success is True
+        assert metric.error is None
+
+        assert metric.measure(_test_case(["other"]), _show_indicator=False) == 0
+        assert metric.success is False
 
     @pytest.mark.asyncio
     async def test_async_measure_matches_sync(self):
