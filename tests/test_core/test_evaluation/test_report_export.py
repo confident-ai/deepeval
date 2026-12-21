@@ -90,3 +90,19 @@ def test_terminal_report_uses_display_option(run):
 
     render.assert_called_once()
     assert render.call_args.kwargs["display_option"] == RunResultDisplay.FAILING
+
+
+def test_file_output_dir_requires_file_type():
+    with pytest.raises(
+        ValueError,
+        match="file_output_dir requires file_type to be 'html' or 'md'",
+    ):
+        DisplayConfig(file_output_dir="out")
+
+
+def test_file_output_dir_rejects_unknown_file_type():
+    with pytest.raises(
+        ValueError,
+        match="file_output_dir requires file_type to be 'html' or 'md'",
+    ):
+        DisplayConfig(file_type="pdf", file_output_dir="out")
