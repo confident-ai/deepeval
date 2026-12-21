@@ -1,5 +1,4 @@
 import json
-import re
 from typing import (
     Any,
     Callable,
@@ -20,6 +19,7 @@ from deepeval.metrics.base_metric import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.models.utils import EvaluationCost
 from deepeval.test_case import Audio
+from deepeval.utils import strip_trailing_commas
 
 from .models import is_native_model
 
@@ -50,7 +50,7 @@ def trimAndLoadJson(
         # and retry, but only after a direct parse fails, so valid JSON string
         # values containing ", ]" or ", }" are never corrupted.
         try:
-            return json.loads(re.sub(r",\s*([\]}])", r"\1", jsonStr))
+            return json.loads(strip_trailing_commas(jsonStr))
         except json.JSONDecodeError:
             error_str = "Evaluation LLM outputted an invalid JSON. Please use a better evaluation model."
             if metric is not None:

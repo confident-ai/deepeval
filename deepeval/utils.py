@@ -206,6 +206,34 @@ def serialize_to_json(obj: Any, **kwargs) -> str:
     return json.dumps(make_json_serializable(obj), **kwargs)
 
 
+def strip_trailing_commas(json_str: str) -> str:
+    """Remove trailing commas from JSON arrays and objects outside strings."""
+    result = []
+    in_string = False
+    escaped = False
+    length = len(json_str)
+    for index, char in enumerate(json_str):
+        if in_string:
+            result.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == ",":
+            next_index = index + 1
+            while next_index < length and json_str[next_index] in " \t\r\n":
+                next_index += 1
+            if next_index < length and json_str[next_index] in "]}":
+                continue
+        result.append(char)
+    return "".join(result)
+
+
 def get_or_create_event_loop() -> asyncio.AbstractEventLoop:
     try:
         loop = asyncio.get_event_loop()
