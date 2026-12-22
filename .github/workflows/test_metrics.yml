@@ -72,6 +72,13 @@ jobs:
       - name: Install FrameLang integration dependency
         run: poetry run pip install framelang-ai
 
+      # Run the FrameLang integration and metric unit tests first, so
+      # unrelated failures elsewhere in the metrics suite cannot mask them.
+      - name: Run FrameLang contract metric tests
+        run: |
+          poetry run pytest -vv -rA --maxfail=1 --capture=tee-sys \\
+          tests/test_metrics/test_framelang_contract_metric.py
+
       #----------------------------------------------
       #              run test suite
       #----------------------------------------------
