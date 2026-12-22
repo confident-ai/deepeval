@@ -191,6 +191,25 @@ def test_pushes_a_branch_with_the_workflow_and_the_uncommitted_test_file_and_lea
     )
 
 
+@pytest.mark.parametrize("recorded", [True, False])
+def test_an_absolute_test_path_is_written_to_the_workflow_as_a_relative_one(
+    repo, recorded
+):
+    _write_test_file(repo)
+    absolute = f"{repo.work / 'tests' / 'test_example.py'}::test_x"
+    args = ["link-ci", "--yes"]
+    if recorded:
+        save_test_run_args([absolute])
+    else:
+        args.append(absolute)
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
+    assert "deepeval test run tests/test_example.py::test_x\n" in workflow
+
+
 def test_with_gh_sets_secrets_from_local_keys_before_opening_the_pull_request(
     repo, monkeypatch
 ):
