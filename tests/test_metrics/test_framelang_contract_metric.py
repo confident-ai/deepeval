@@ -49,6 +49,12 @@ class _CacheRegistry:
     def __init__(self, minimum):
         self._validators = {"configured": _CacheValidator(minimum)}
 
+    def names_for(self, task):
+        return ("configured",)
+
+    def get(self, name):
+        return self._validators.get(name)
+
     def validate(self, output, task):
         return _Report(True)
 
