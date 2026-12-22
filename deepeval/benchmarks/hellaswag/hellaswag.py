@@ -228,8 +228,7 @@ class HellaSwag(DeepEvalBaseBenchmark):
             predictions = [res.answer for res in responses]
         except TypeError:
             prompts = [
-                prompt
-                + "\n\nOutput 'A', 'B', 'C', or 'D'. Full answer not needed."
+                f"{prompt}\n\n{self.confinement_instructions}"
                 for prompt in prompts
             ]
             predictions = model.batch_generate(prompts)
