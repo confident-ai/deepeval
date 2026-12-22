@@ -2,6 +2,8 @@ import pytest
 
 from deepeval.models.llms.constants import DEFAULT_GPT_MODEL
 from deepeval.red_team.guardrails import Guardrails, GuardResult
+from deepeval.red_team.guardrails.guards import base_guard as base_guard_module
+from deepeval.red_team.guardrails.guards.base_guard import BaseGuard
 from deepeval.red_team.guardrails.guards import (
     PromptInjectionGuard,
     ToxicityGuard,
@@ -193,12 +195,50 @@ class TestSampleRateAccuracy:
         assert self._sampled(0.3) == self._sampled(0.3)
 
 
-class TestDefaultEvaluationModel:
-    """Guardrails and its guards default to the library's default GPT model.
-    Constructing the client needs a key but sends no request."""
+class _NamedModel:
+    def __init__(self, name):
+        self.name = name
 
-    def test_guardrails_default_follows_default_gpt_model(self, monkeypatch):
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-not-a-real-key")
+    def get_model_name(self):
+        return self.name
+
+
+class _DefaultModelGuard(BaseGuard):
+    """A custom guard that relies on the BaseGuard model default."""
+
+    def guard_input(self, input, guard_prompt, *args, **kwargs):
+        return ""
+
+    def guard_output(self, input, output, guard_prompt, *args, **kwargs):
+        return ""
+
+    async def a_guard_input(self, input, guard_prompt, *args, **kwargs):
+        return ""
+
+    async def a_guard_output(
+        self, input, output, guard_prompt, *args, **kwargs
+    ):
+        return ""
+
+
+class TestDefaultEvaluationModel:
+    """Guardrails and BaseGuard default to the library's default GPT model.
+    Model construction is stubbed, so local provider settings do not matter."""
+
+    @pytest.fixture(autouse=True)
+    def requested_models(self, monkeypatch):
+        requested = []
+
+        def fake_initialize_model(model=None):
+            requested.append(model)
+            return _NamedModel(model), True
+
+        monkeypatch.setattr(
+            base_guard_module, "initialize_model", fake_initialize_model
+        )
+        return requested
+
+    def test_guardrails_default_follows_default_gpt_model(self):
         guardrails = Guardrails(
             input_guards=[PromptInjectionGuard()],
             output_guards=[ToxicityGuard()],
@@ -206,3 +246,10 @@ class TestDefaultEvaluationModel:
         assert guardrails.evaluation_model == DEFAULT_GPT_MODEL
         for guard in guardrails.input_guards + guardrails.output_guards:
             assert guard.evaluation_model == DEFAULT_GPT_MODEL
+
+    def test_base_guard_default_follows_default_gpt_model(
+        self, requested_models
+    ):
+        guard = _DefaultModelGuard()
+        assert requested_models == [DEFAULT_GPT_MODEL]
+        assert guard.evaluation_model == DEFAULT_GPT_MODEL
