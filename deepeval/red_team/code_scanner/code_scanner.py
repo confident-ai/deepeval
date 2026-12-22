@@ -47,6 +47,11 @@ class CodeScanner:
         self.instruction = instruction
         self.limit = limit
         self.max_concurrent = max_concurrent
+        # Set by the last scan()/a_scan(): how many batches it sent and the
+        # errors of those that failed. A failed batch is logged and skipped,
+        # so callers check these to tell "nothing found" from "nothing scanned".
+        self.batch_count = 0
+        self.batch_errors: List[Exception] = []
 
     def _make_batches(self, chunks: List[CodeChunk]) -> List[List[CodeChunk]]:
         """
@@ -83,10 +88,13 @@ class CodeScanner:
 
     def scan(self, chunks: List[CodeChunk]) -> List[CodeFinding]:
         findings: List[CodeFinding] = []
-        for batch in self._make_batches(chunks):
+        batches = self._make_batches(chunks)
+        self.batch_count, self.batch_errors = len(batches), []
+        for batch in batches:
             try:
                 findings.extend(self._scan_batch(batch))
             except Exception as e:
+                self.batch_errors.append(e)
                 logger.warning(
                     "code_scan batch failed (%d chunks): %s", len(batch), e
                 )
@@ -103,6 +111,7 @@ class CodeScanner:
     async def a_scan(self, chunks: List[CodeChunk]) -> List[CodeFinding]:
         semaphore = asyncio.Semaphore(self.max_concurrent)
         batches = self._make_batches(chunks)
+        self.batch_count, self.batch_errors = len(batches), []
 
         results = await asyncio.gather(
             *(self._a_scan_batch(batch, semaphore) for batch in batches),
@@ -112,6 +121,7 @@ class CodeScanner:
         findings: List[CodeFinding] = []
         for batch, res in zip(batches, results):
             if isinstance(res, Exception):
+                self.batch_errors.append(res)
                 logger.warning(
                     "code_scan batch failed (%d chunks): %s",
                     len(batch),

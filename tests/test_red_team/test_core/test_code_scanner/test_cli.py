@@ -122,3 +122,56 @@ class TestScanCli:
         )
         assert r.exit_code == 0
         assert len(calls) == 1 and len(calls[0]) == 1
+
+    def test_scan_fails_when_every_batch_errors(
+        self, runner, scan_dir, monkeypatch
+    ):
+        def boom(*a, **k):
+            raise RuntimeError("401 invalid api key")
+
+        monkeypatch.setattr(cs_module, "generate", boom)
+        r = runner.invoke(
+            app,
+            ["red-team", "--scan", scan_dir, "--no-fail-on-findings"],
+        )
+        # Nothing was scanned, so this must not read as a clean pass.
+        assert r.exit_code == 1
+        assert "No vulnerabilities found" not in r.stdout
+        assert "401 invalid api key" in r.stderr
+
+    @pytest.mark.parametrize(
+        "flags, exit_code",
+        [([], 1), (["--no-fail-on-findings"], 0)],
+    )
+    def test_partly_failed_scan_with_no_findings(
+        self, runner, tmp_path, monkeypatch, flags, exit_code
+    ):
+        (tmp_path / "a.py").write_text("a = 1\n")
+        (tmp_path / "b.py").write_text("b = 2\n")
+        # One batch per file, so one can fail while the other finds nothing.
+        monkeypatch.setattr(
+            cs_module.CodeScanner,
+            "_make_batches",
+            lambda self, chunks: [[c] for c in chunks],
+        )
+        calls = {"n": 0}
+
+        def first_fails(*a, **k):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("429 rate limited")
+            return CodeFindingsList(findings=[])
+
+        monkeypatch.setattr(cs_module, "generate", first_fails)
+        r = runner.invoke(app, ["red-team", "--scan", str(tmp_path), *flags])
+        assert calls["n"] == 2
+        assert "1 of 2 batch(es) failed" in r.stderr
+        # The report for the part that was scanned is still written.
+        assert "No vulnerabilities found" in r.stdout
+        # Under the default CI gate an incomplete scan must not pass.
+        assert r.exit_code == exit_code
+
+    def test_empty_scan_still_passes(self, runner, tmp_path):
+        r = runner.invoke(app, ["red-team", "--scan", str(tmp_path)])
+        assert r.exit_code == 0
+        assert "No vulnerabilities found" in r.stdout

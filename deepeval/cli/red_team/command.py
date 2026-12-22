@@ -89,7 +89,7 @@ def red_team_command(
     fail_on_findings: bool = typer.Option(
         True,
         "--fail-on-findings/--no-fail-on-findings",
-        help="With --scan: exit with code 1 if any findings remain (useful in CI).",
+        help="With --scan: exit with code 1 if any findings remain or the scan was incomplete because a batch failed (useful in CI).",
     ),
     comment: bool = typer.Option(
         False,
