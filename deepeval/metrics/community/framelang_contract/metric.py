@@ -1,7 +1,15 @@
 """Deterministic DeepEval metric backed by FrameLang task contracts."""
 from __future__ import annotations
 
+import dataclasses
+import hashlib
+import inspect
+import json
 import math
+import sys
+import uuid
+from collections.abc import Mapping
+from enum import Enum
 from typing import Any, Optional
 
 from deepeval.metrics import BaseMetric
@@ -11,6 +19,47 @@ from deepeval.metrics.utils import (
     construct_verbose_logs,
 )
 from deepeval.test_case import LLMTestCase, SingleTurnParams
+
+
+def _cache_safe_value(value: Any) -> Any:
+    """Convert a value to deterministic JSON data or reject it.
+
+    Unknown objects are deliberately rejected rather than represented with
+    repr(), which may contain process-specific addresses and produce unsafe
+    cache matches.
+    """
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {
+            field.name: _cache_safe_value(getattr(value, field.name))
+            for field in dataclasses.fields(value)
+        }
+    if isinstance(value, Mapping):
+        if not all(isinstance(key, str) for key in value):
+            raise TypeError("cacheable mappings must use string keys")
+        return {
+            key: _cache_safe_value(value[key])
+            for key in sorted(value)
+        }
+    if isinstance(value, (list, tuple)):
+        return [_cache_safe_value(item) for item in value]
+    if isinstance(value, Enum):
+        return _cache_safe_value(value.value)
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    raise TypeError(f"unsupported cache identity value: {type(value).__name__}")
+
+
+def _class_cache_source(cls: type) -> list[dict[str, str]]:
+    """Capture class implementations across the MRO for cache invalidation."""
+    return [
+        {
+            "class": f"{base.__module__}.{base.__qualname__}",
+            "source": inspect.getsource(base),
+        }
+        for base in reversed(cls.__mro__[:-1])
+    ]
 
 
 class FrameLangContractMetric(BaseMetric):
@@ -61,6 +110,9 @@ class FrameLangContractMetric(BaseMetric):
 
         self.task = task
         self.validator_registry = validator_registry
+        # When a task or registry cannot be represented safely, isolate cache
+        # entries to this metric instance instead of risking stale score reuse.
+        self._uncacheable_cache_identity = uuid.uuid4().hex
         self.threshold = threshold
         self.include_reason = include_reason
         self.verbose_mode = verbose_mode
@@ -69,9 +121,66 @@ class FrameLangContractMetric(BaseMetric):
         self.model = None
         self.using_native_model = False
 
+    def _cache_fingerprint(self) -> Optional[str]:
+        """Return a stable task/validator fingerprint, or None if unsafe.
+
+        DeepEval's cache matches metric results using the metric name and its
+        standard configuration fields. Include FrameLang-specific state in
+        the metric name because DeepEval does not know about TaskSpec or
+        ValidatorRegistry configuration.
+        """
+        try:
+            registry_type = type(self.validator_registry)
+            validators = getattr(self.validator_registry, "_validators")
+            if not isinstance(validators, Mapping):
+                return None
+
+            registry_state = {
+                key: value
+                for key, value in vars(self.validator_registry).items()
+                if key != "_validators"
+            }
+            validator_configs = []
+            for name, validator in sorted(validators.items()):
+                validator_type = type(validator)
+                validator_configs.append(
+                    {
+                        "name": name,
+                        "class": _class_cache_source(validator_type),
+                        "state": _cache_safe_value(vars(validator)),
+                    }
+                )
+
+            root_module = sys.modules.get(registry_type.__module__.split(".")[0])
+            payload = {
+                "task": _cache_safe_value(self.task),
+                "registry": {
+                    "class": _class_cache_source(registry_type),
+                    "state": _cache_safe_value(registry_state),
+                    "package_version": getattr(root_module, "__version__", None),
+                },
+                "validators": validator_configs,
+            }
+            canonical = json.dumps(
+                payload,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+        except Exception:
+            # A custom registry may contain closures, native objects, or
+            # dynamically defined classes whose behavior cannot be fingerprinted.
+            return None
+
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
     @property
     def __name__(self) -> str:
-        return f"FrameLang Contract ({getattr(self.task, 'name', 'unnamed')})"
+        task_name = getattr(self.task, "name", "unnamed")
+        fingerprint = self._cache_fingerprint()
+        cache_identity = fingerprint or f"uncacheable-{self._uncacheable_cache_identity}"
+        return f"FrameLang Contract ({task_name}) [{cache_identity}]"
 
     def measure(
         self,
