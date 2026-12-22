@@ -28,6 +28,13 @@ from deepeval.test_case import (
     SingleTurnParams,
 )
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.retrieval_context_display import id_retrieval_context
 from deepeval.metrics.indicator import metric_progress_indicator
@@ -77,6 +84,26 @@ class ContextualRecallMetric(BaseMetric):
         SingleTurnParams.RETRIEVAL_CONTEXT,
         SingleTurnParams.EXPECTED_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how much of the expected_output can be attributed to the retrieval_context, as the share of its statements the context supports.",
+        use_when=[
+            "Checking that the retriever fetched all the information the ideal answer needs.",
+            "You have an expected_output for each input.",
+        ],
+        avoid_when=[
+            "You have no expected_output; use contextual_relevancy.",
+            "You care about the order of retrieved nodes; use contextual_precision.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.RETRIEVAL,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means everything in the expected_output is supported by the retrieval_context; 0 means none of it is.",
+    )
 
     def __init__(
         self,

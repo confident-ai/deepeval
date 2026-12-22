@@ -3,6 +3,13 @@ import asyncio
 import itertools
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -38,6 +45,9 @@ from deepeval.metrics.turn_faithfulness.schema import (
     InteractionFaithfulnessScore,
 )
 from deepeval.templates import make_template_class
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 
 
 def _turn_faithfulness_limit_description(
@@ -59,6 +69,26 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         MultiTurnParams.CONTENT,
         MultiTurnParams.RETRIEVAL_CONTEXT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of claims in each assistant reply in `turns` that are supported by that interaction's `retrieval_context`, averaged over the conversation.",
+        use_when=[
+            "You want to catch a RAG chatbot making claims its retrieved text does not support during a conversation.",
+            "The assistant turns carry the `retrieval_context` they were generated from.",
+        ],
+        avoid_when=[
+            "You are evaluating a single input and output; use faithfulness.",
+            "You are judging the retrieved text rather than the replies; use turn_contextual_relevancy, turn_contextual_precision or turn_contextual_recall.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.GROUNDING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every claim in the replies was supported by the retrieved text; 0 means none were.",
+    )
 
     def __init__(
         self,
@@ -220,7 +250,9 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             else:
                 assistant_content += f"\n{turn.content}"
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         truths = await self._a_generate_truths(retrieval_context, multimodal)
         claims = await self._a_generate_claims(
@@ -255,7 +287,9 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             else:
                 assistant_content += f"\n{turn.content}"
                 if turn.retrieval_context is not None:
-                    retrieval_context.extend(turn.retrieval_context)
+                    retrieval_context.extend(
+                        retrieval_context_to_strings(turn.retrieval_context)
+                    )
 
         truths = self._generate_truths(retrieval_context, multimodal)
         claims = self._generate_claims(
@@ -591,7 +625,8 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         total_score = 0
         for score in scores:
             total_score += score.score
-        return total_score / number_of_scores
+        score = total_score / number_of_scores
+        return 0 if self.strict_mode and score < self.threshold else score
 
     @property
     def __name__(self):

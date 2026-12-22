@@ -7,6 +7,7 @@ from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmarkResult,
 )
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.bool_q.template import BoolQTemplate
 from deepeval.benchmarks.schema import AffirmationSchema
 from deepeval.telemetry import capture_benchmark_run
@@ -98,6 +99,7 @@ class BoolQ(DeepEvalBaseBenchmark):
             res: AffirmationSchema = model.generate(
                 prompt=prompt, schema=AffirmationSchema
             )
+            res = unwrap_model_response(res)
             prediction = str(res.answer)
         except TypeError:
             prompt += f"\n\n{self.confinement_instructions}"

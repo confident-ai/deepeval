@@ -28,9 +28,33 @@ from deepeval.metrics.voice.utils.events import VoiceEvent
 from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
 from deepeval.test_case import ConversationalTestCase
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 class TurnTakingNaturalnessMetric(BaseRollUpMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how smoothly the agent and caller take turns, as the share of agent replies with no slow reply, agent interruption, caller interruption or unusual reply delay; it combines response_latency, agent_interruption, user_interruption and response_delay_consistency.",
+        use_when=[
+            "You want one score for the rhythm of a call: waits before replies and the two speakers talking over each other.",
+            "Comparing end-of-turn detection or latency settings across calls with timed audio.",
+        ],
+        avoid_when=[
+            "You need only one of the timing checks; use response_latency, agent_interruption, user_interruption or response_delay_consistency.",
+            "You are judging whether the agent replied at all or the call ended early; use agent_responsiveness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.TIMING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no agent reply had a turn-taking problem; 0 means every agent reply had at least one.",
+    )
+
     reports_timing_source = True
     _on_recording: bool
     _replies: List[Span]
@@ -55,9 +79,10 @@ class TurnTakingNaturalnessMetric(BaseRollUpMetric):
             strict_mode=strict_mode,
             verbose_mode=verbose_mode,
             flaky=flaky,
+            audio_decision_model=audio_decision_model,
+            eval_mode=eval_mode,
         )
         self.use_speech_detection = use_speech_detection
-        self._use_audio_decision_model(audio_decision_model, eval_mode)
 
     def _parts(self) -> List[BaseDefectMetric]:
         return [

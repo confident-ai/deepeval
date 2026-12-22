@@ -20,6 +20,38 @@ There are **TWO** optional arguments when using the `MMLU` benchmark:
 
 ## Usage
 
+### Benchmark an OpenAI Model
+
+You can use the built-in `OpenAIModel` directly, without creating a custom model wrapper. Install `deepeval` and the dataset dependencies, then set your OpenAI API key:
+
+```bash
+pip install deepeval datasets pandas
+export OPENAI_API_KEY="your-openai-api-key"
+```
+
+The following example evaluates `gpt-4o-mini` on the first five High School Computer Science questions using 3-shot learning:
+
+```python
+from deepeval.benchmarks import MMLU
+from deepeval.benchmarks.mmlu.task import MMLUTask
+from deepeval.models import OpenAIModel
+
+model = OpenAIModel(model="gpt-4o-mini")
+benchmark = MMLU(
+    tasks=[MMLUTask.HIGH_SCHOOL_COMPUTER_SCIENCE],
+    n_shots=3,
+    n_problems_per_task=5,
+)
+
+benchmark.evaluate(model=model)
+print(benchmark.overall_score)
+print(benchmark.task_scores)
+```
+
+The first run downloads the public MMLU dataset from Hugging Face. Model responses use the OpenAI API and incur API costs; no Confident AI account is required. Remove `n_problems_per_task` to evaluate every question in the selected task.
+
+### Benchmark a Custom Model
+
 The code below evaluates a custom `mistral_7b` model ([click here to learn how to use **ANY** custom LLM](/docs/benchmarks-introduction#benchmarking-your-llm)) and assesses its performance on High School Computer Science and Astronomy using 3-shot learning.
 
 ```python

@@ -1,6 +1,12 @@
 from typing import List, Optional, Union, Type
 import asyncio
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.test_case import (
     LLMTestCase,
     SingleTurnParams,
@@ -54,6 +60,25 @@ class SummarizationMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the quality of a summary (actual_output) of the original text (input), as the lower of an alignment score (share of summary claims the original supports) and a coverage score (share of yes/no questions about the original that the summary answers the same way).",
+        use_when=[
+            "Evaluating a summarisation feature where the input is the full text to summarise.",
+            "You need to catch both invented details and missing key information in a summary.",
+        ],
+        avoid_when=[
+            "The output is an answer rather than a summary of the input; use hallucination or faithfulness.",
+            "You only care whether a response addresses the input; use answer_relevancy.",
+        ],
+        concern=EvaluatorConcern.CORRECTNESS,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every claim in the summary is supported by the original text and the summary covers all the assessed information; 0 means the summary is entirely unsupported or covers none of it.",
+    )
 
     def __init__(
         self,
@@ -402,8 +427,17 @@ class SummarizationMetric(BaseMetric):
         original_answers = results[0]
         summary_answers = results[1]
 
-        if len(original_answers) != len(summary_answers):
-            raise ValueError("Number of verdicts generated does not equal.")
+        if not (
+            len(original_answers)
+            == len(summary_answers)
+            == len(self.assessment_questions)
+        ):
+            raise ValueError(
+                "Number of answers generated must match the number of "
+                f"assessment questions ({len(self.assessment_questions)}). "
+                f"Got {len(original_answers)} for the original text and "
+                f"{len(summary_answers)} for the summary."
+            )
 
         coverage_verdicts: List[SummarizationCoverageVerdict] = []
         for i in range(len(original_answers)):
@@ -427,8 +461,17 @@ class SummarizationMetric(BaseMetric):
         original_answers = self._generate_answers(test_case.input)
         summary_answers = self._generate_answers(test_case.actual_output)
 
-        if len(original_answers) != len(summary_answers):
-            raise ValueError("Number of verdicts generated does not equal.")
+        if not (
+            len(original_answers)
+            == len(summary_answers)
+            == len(self.assessment_questions)
+        ):
+            raise ValueError(
+                "Number of answers generated must match the number of "
+                f"assessment questions ({len(self.assessment_questions)}). "
+                f"Got {len(original_answers)} for the original text and "
+                f"{len(summary_answers)} for the summary."
+            )
 
         coverage_verdicts: List[SummarizationCoverageVerdict] = []
         for i in range(len(original_answers)):

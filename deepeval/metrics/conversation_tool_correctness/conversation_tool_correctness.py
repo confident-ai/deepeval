@@ -2,6 +2,13 @@ from typing import Dict, List, Optional, Tuple
 
 from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.tool_correctness.tool_correctness import (
     ToolCorrectnessMetric,
@@ -43,6 +50,22 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
         MultiTurnParams.CONTENT,
         MultiTurnParams.EXPECTED_TOOLS,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well the `tools_called` in the assistant `turns` match the test case's `expected_tools`, checking tools pinned to a turn against that turn and the rest against the whole conversation.",
+        use_when=[
+            "You have a list of the tools an AI agent should call during a conversation, optionally pinned to specific turns.",
+            "You want a code-based check that needs no judge model.",
+        ],
+        avoid_when=[
+            "You have no expected tools and want the tool choices and arguments judged against what the user asked; use tool_use.",
+            "You are evaluating a single input and output; use tool_correctness.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="The score is the average over the per-turn and whole-conversation checks. 1 means the tools called matched the expected tools in every check; 0 means none matched.",
+    )
 
     def __init__(
         self,
@@ -156,13 +179,23 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
                 continue
             calls = list(turn.tools_called or [])
             for expected in pinned.get(index, []):
-                best = max(
-                    calls,
-                    key=lambda call: scorer._match_score(expected, call),
-                    default=None,
-                )
-                if best is not None and scorer._match_score(expected, best) > 0:
-                    calls.remove(best)
+                # Detach the call this pinned tool consumed *by position*.
+                # `ToolCall.__eq__` compares name, input parameters and output
+                # only, so it ignores `type` (and `turn`): `calls.remove(best)`
+                # would drop the first call that compares equal instead of the
+                # one that actually matched. With a FUNCTION call and an MCP
+                # call of the same name and payload, that left the pinned MCP
+                # call in the pool and failed an unpinned FUNCTION expectation
+                # that the FUNCTION call met.
+                best_index: Optional[int] = None
+                best_score = 0.0
+                for position, call in enumerate(calls):
+                    score = scorer._match_score(expected, call)
+                    if score > best_score:
+                        best_score = score
+                        best_index = position
+                if best_index is not None:
+                    del calls[best_index]
             left.extend(calls)
         return left
 

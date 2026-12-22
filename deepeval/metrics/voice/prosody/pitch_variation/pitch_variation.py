@@ -9,11 +9,18 @@ from deepeval.metrics.voice.utils.defects import (
     DefectShare,
 )
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
+from deepeval.metrics.voice.utils.call_activity import agent_replies
 from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
-
 
 MONOTONE_MIN_SECONDS = 4.0
 EVENT_QUESTIONS = {
@@ -23,6 +30,23 @@ EVENT_QUESTIONS = {
 
 
 class PitchVariationMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant replies in `turns` whose pitch spread is at least `min_spread_semitones` (not monotone) and, when `max_spread_semitones` is set, not above it (not erratic).",
+        use_when=[
+            "You want to catch replies that sound flat and monotone, like a robot reading.",
+            "You want to cap how widely the voice's pitch swings by setting `max_spread_semitones`.",
+        ],
+        avoid_when=[
+            "You want to catch a single sudden jump in pitch rather than the overall spread: use abrupt_pitch_jump.",
+            "You want an overall judgment of how natural the voice sounds: use voice_naturalness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.PROSODY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no assistant reply was monotone or erratic. 0 means every assistant reply with enough voiced speech was.",
+    )
+
     event_question = EVENT_QUESTIONS["monotone"]
     event_speaker = "assistant"
 
@@ -41,6 +65,7 @@ class PitchVariationMetric(BaseDefectMetric):
         max_spread_semitones: Optional[int] = None,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if min_spread_semitones < 0:
@@ -59,19 +84,23 @@ class PitchVariationMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.min_spread_semitones = min_spread_semitones
         self.max_spread_semitones = max_spread_semitones
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
-        measurements, skipped = agent_reply_measurements(test_case)
+        replies = agent_replies(test_case, self.use_speech_detection)
+        measurements, skipped = agent_reply_measurements(
+            test_case, self.use_speech_detection
+        )
         eligible_turns = []
         defects = []
         for turn, reply in measurements.items():
             if reply.voiced_pitch_frames < PITCH_MIN_FRAMES:
                 skipped.append(
                     {
-                        "turn": turn,
+                        **replies.key(turn),
                         "error": "Reply has under "
                         f"{PITCH_MIN_VOICED_SECONDS:g}s of voiced speech to "
                         "follow its pitch.",
@@ -94,7 +123,7 @@ class PitchVariationMetric(BaseDefectMetric):
             defects.append(
                 VoiceEvent(
                     type=event_type,
-                    turn=turn,
+                    **replies.key(turn),
                     pitch_spread_semitones=round(
                         reply.pitch_spread_semitones, 1
                     ),
@@ -105,7 +134,7 @@ class PitchVariationMetric(BaseDefectMetric):
                     ),
                 )
             )
-        return DefectShare(
+        return replies.share(
             eligible_turns,
             defects,
             skipped,

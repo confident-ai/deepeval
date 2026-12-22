@@ -21,6 +21,7 @@ from .summarization.summarization import SummarizationMetric
 from .g_eval.g_eval import GEval, GEvalTemplate
 from .jev_eval.jev_eval import JevEval
 from .arena_g_eval.arena_g_eval import ArenaGEval
+from .agent_judge.agent_judge import AgentJudge, AgentJudgeTemplate
 from .faithfulness.faithfulness import FaithfulnessMetric
 from .contextual_recall.contextual_recall import ContextualRecallMetric
 from .contextual_relevancy.contextual_relevancy import ContextualRelevancyMetric
@@ -128,6 +129,8 @@ __all__ = [
     "GEvalTemplate",
     "JevEval",
     "ArenaGEval",
+    "AgentJudge",
+    "AgentJudgeTemplate",
     "ConversationalGEval",
     "ConversationalJevEval",
     "DAGMetric",

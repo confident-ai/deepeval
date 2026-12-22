@@ -23,6 +23,7 @@ from rich import print
 from rich.markup import escape
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 from enum import Enum
 from pydantic import SecretStr
 from pydantic_core import PydanticUndefined
@@ -37,6 +38,7 @@ from deepeval.cli.auth import LOGIN_HELP, login_command, logout_command
 from deepeval.cli.diagnose import diagnose_command
 from deepeval.cli.generate.command import generate_command
 from deepeval.cli.inspect import inspect_command
+from deepeval.cli.link_ci import LINK_CI_HELP, link_ci_command
 from deepeval.cli.red_team.command import RED_TEAM_HELP, red_team_command
 from deepeval.cli.setup import (
     SETUP_CONTEXT_SETTINGS,
@@ -68,6 +70,7 @@ app.command(name="logout")(logout_command)
 app.command(
     name="setup", help=SETUP_HELP, context_settings=SETUP_CONTEXT_SETTINGS
 )(setup_command)
+app.command(name="link-ci", help=LINK_CI_HELP)(link_ci_command)
 
 
 class Regions(Enum):
@@ -534,7 +537,7 @@ def update_settings(
             field_info = fields[name]
             desc = field_info.description or ""
             current_val = getattr(settings, name, None)
-            table.add_row(name, _format_setting_value(current_val), desc)
+            table.add_row(name, Text(_format_setting_value(current_val)), desc)
             shown += 1
 
         if shown == 0:

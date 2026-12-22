@@ -1,12 +1,15 @@
 import os
+import signal
 import sys
 import time
+from contextlib import contextmanager
 from typing import Optional
 
 import pytest
 import typer
 from typing_extensions import Annotated
 
+from deepeval.cli.link_ci import print_link_ci_hint, save_test_run_args
 from deepeval.config.settings import get_settings
 from deepeval.test_run import (
     TEMP_FILE_PATH,
@@ -14,9 +17,12 @@ from deepeval.test_run import (
     invoke_test_run_end_hook,
 )
 from deepeval.test_run.cache import TEMP_CACHE_FILE_NAME
+from deepeval.test_run.github_actions import link_test_run_to_github_repository
+from deepeval.test_run.stream import TEST_RUN_STREAM_ID_ENV_VAR
 from deepeval.test_run.test_run import TestRunResultDisplay
 from deepeval.utils import (
     delete_file_if_exists,
+    is_in_ci_env,
     set_identifier,
     set_is_running_deepeval,
     set_should_ignore_errors,
@@ -28,6 +34,25 @@ from deepeval.utils import (
 
 SETTINGS = get_settings()
 app = typer.Typer(name="test")
+
+
+def _raise_keyboard_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+@contextmanager
+def _sigterm_interrupts(enabled: bool):
+    """CI cancels a job with SIGTERM, which ends Python without running
+    cleanup. While a run is streamed, treat it like Ctrl+C so the run is
+    cancelled on Confident AI instead of left in progress."""
+    if not enabled:
+        yield
+        return
+    previous = signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def check_if_valid_file(test_file_or_directory: str):
@@ -178,15 +203,51 @@ def run(
     if ctx.args:
         pytest_args.extend(ctx.args)
 
+    # Started before pytest so xdist workers inherit the run's id.
+    global_test_run_manager.start_stream(
+        identifier=identifier, test_file=test_file_or_directory
+    )
+    streamed_test_run_id = global_test_run_manager.wait_for_stream()
+    if streamed_test_run_id:
+        os.environ[TEST_RUN_STREAM_ID_ENV_VAR] = streamed_test_run_id
+
     start_time = time.perf_counter()
     # Telemetry for the run is opened by the pytest plugin, in whichever
     # process actually executes the tests. Under `-n` that is not this one.
-    pytest_retcode = pytest.main(pytest_args)
+    with _sigterm_interrupts(enabled=streamed_test_run_id is not None):
+        pytest_retcode = pytest.main(pytest_args)
     end_time = time.perf_counter()
     run_duration = end_time - start_time
-    global_test_run_manager.wrap_up_test_run(run_duration, True, display)
+    uploaded = global_test_run_manager.wrap_up_test_run(
+        run_duration, True, display
+    )
+    confident_test_run_id = uploaded[1] if uploaded else None
+    if confident_test_run_id:
+        link_test_run_to_github_repository(
+            confident_test_run_id, int(pytest_retcode)
+        )
 
     invoke_test_run_end_hook()
+
+    if not is_in_ci_env():
+        save_test_run_args(
+            [
+                test_file_or_directory,
+                *(["-x"] if exit_on_first_failure else []),
+                *(["--identifier", identifier] if identifier else []),
+                *(
+                    ["-n", str(num_processes)]
+                    if num_processes is not None
+                    else []
+                ),
+                *(["-r", str(repeat)] if repeat is not None else []),
+                *(["-i"] if ignore_errors else []),
+                *(["-s"] if skip_on_missing_params else []),
+                *(["-m", mark] if mark else []),
+                *ctx.args,
+            ]
+        )
+        print_link_ci_hint()
 
     # Propagate any non-zero pytest exit code so failures surface in CI.
     # pytest distinguishes: 1=tests failed, 2=interrupted (e.g. -x stop on
