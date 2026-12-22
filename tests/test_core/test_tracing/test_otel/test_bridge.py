@@ -142,6 +142,53 @@ def test_a_later_model_call_in_a_deepeval_trace_sets_its_output(tracer, ended):
     assert ended[0].output == "sunny"
 
 
+def _chat_ending_at(tracer, answer, at, context=None):
+    reply = [
+        {"role": "assistant", "parts": [{"type": "text", "content": answer}]}
+    ]
+    span = tracer.start_span(
+        "chat",
+        context=context,
+        attributes={
+            "gen_ai.operation.name": "chat",
+            "gen_ai.output.messages": json.dumps(reply),
+        },
+        start_time=at,
+    )
+    span.end(end_time=at)
+
+
+# Windows clocks before Python 3.13 tick every ~15.6ms, so sequential calls
+# often end at the same time.
+def test_a_later_model_call_ending_at_the_same_time_sets_the_output(
+    tracer, ended
+):
+    @observe(name="endpoint")
+    def endpoint():
+        _chat_ending_at(tracer, "thinking", at=1_000)
+        _chat_ending_at(tracer, "sunny", at=1_000)
+
+    endpoint()
+
+    assert ended[0].output == "sunny"
+
+
+def test_a_later_model_call_ending_at_the_same_time_sets_agent_output(
+    tracer, ended
+):
+    with trace():
+        agent = tracer.start_span(
+            "agent", attributes={"gen_ai.operation.name": "invoke_agent"}
+        )
+        context = set_span_in_context(agent)
+        _chat_ending_at(tracer, "thinking", at=1_000, context=context)
+        _chat_ending_at(tracer, "sunny", at=1_000, context=context)
+        agent.end()
+
+    (agent,) = ended[0].root_spans
+    assert agent.output == "sunny"
+
+
 def test_span_defaults_staged_in_deepeval(exporter, ended):
     from_context, staged = RecordingMetric(), RecordingMetric()
     context = LlmSpanContext(metrics=[from_context], expected_output="x")
@@ -357,6 +404,40 @@ def test_an_owned_native_trace_gets_its_content_from_its_spans(
     (agent,) = collected.root_spans
     # The agent lists the tool its intermediate step ran.
     assert [call.name for call in agent.tools_called] == ["lookup"]
+
+
+def test_an_owned_trace_takes_the_output_of_the_call_that_ended_last(
+    tracer, async_evaluation
+):
+    request = tracer.start_span("request", start_time=1_000)
+    context = set_span_in_context(request)
+    _chat_ending_at(tracer, "thinking", at=1_000, context=context)
+    _chat_ending_at(tracer, "sunny", at=1_000, context=context)
+    request.end(end_time=1_000)
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    assert collected.output == "sunny"
+
+
+def test_an_owned_trace_keeps_an_agents_output_over_its_calls(
+    tracer, async_evaluation
+):
+    final = [
+        {"role": "assistant", "parts": [{"type": "text", "content": "FINAL"}]}
+    ]
+    agent = tracer.start_span(
+        "agent",
+        attributes={
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.output.messages": json.dumps(final),
+        },
+        start_time=1_000,
+    )
+    _chat_ending_at(tracer, "raw", at=1_000, context=set_span_in_context(agent))
+    agent.end(end_time=1_000)
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    assert collected.output == "FINAL"
 
 
 def test_a_deepeval_trace_fills_only_what_its_code_left_unset(tracer, ended):
