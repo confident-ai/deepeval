@@ -236,6 +236,7 @@ class EvaluationDataset:
                 raise TypeError(
                     "You cannot add 'LLMTestCase' to a multi-turn dataset."
                 )
+            self._multi_turn = False
             test_case._dataset_rank = len(self._llm_test_cases)
             self._llm_test_cases.append(test_case)
         elif isinstance(test_case, ConversationalTestCase):
@@ -253,6 +254,7 @@ class EvaluationDataset:
                 raise TypeError(
                     "You cannot add 'Golden' to a multi-turn dataset."
                 )
+            self._multi_turn = False
             self._add_golden(golden)
         else:
             if self._goldens or self._llm_test_cases:
