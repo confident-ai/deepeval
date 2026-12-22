@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch, MagicMock
 from pydantic import BaseModel, SecretStr
 from deepeval.config.settings import get_settings, reset_settings
+from deepeval.errors import DeepEvalError
 from deepeval.models.llms.openai_model import OpenAIModel
 from deepeval.tracing.patchers import patch_openai_client
 from deepeval.tracing.types import LlmSpan, TraceSpanStatus
@@ -945,3 +946,64 @@ def test_openai_calculate_cost_with_zero_tokens(settings):
 
     cost = model.calculate_cost(input_tokens=0, output_tokens=0)
     assert cost == 0.0
+
+
+# ── structured output refusals ────────────────────────────────────────────────
+
+
+def _refusal_completion():
+    # With Structured Outputs, a refusal comes back as content=None,
+    # parsed=None and the refusal text in message.refusal.
+    message = SimpleNamespace(
+        content=None, parsed=None, refusal="I'm sorry, I can't help with that."
+    )
+    usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5)
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=message)], usage=usage
+    )
+
+
+@patch("deepeval.models.llms.openai_model.OpenAI")
+def test_generate_with_schema_raises_on_refusal(mock_openai_class, settings):
+    mock_client = Mock()
+    mock_openai_class.return_value = mock_client
+    mock_client.beta.chat.completions.parse.return_value = _refusal_completion()
+    with settings.edit(persist=False):
+        settings.OPENAI_API_KEY = "test-key"
+
+    model = OpenAIModel(model="gpt-4o")
+
+    with patch.object(
+        model, "_update_llm_span_from_completion"
+    ) as update_span, pytest.raises(
+        DeepEvalError, match="refused.*I'm sorry, I can't help with that."
+    ):
+        model.generate("test prompt", SampleSchema)
+    # The refused call still records its usage on the trace span.
+    update_span.assert_called_once()
+
+
+@patch("deepeval.models.llms.openai_model.AsyncOpenAI")
+async def test_a_generate_with_schema_raises_on_refusal(
+    mock_async_openai_class, settings
+):
+    mock_client = MagicMock()
+    mock_async_openai_class.return_value = mock_client
+
+    async def async_parse(*args, **kwargs):
+        return _refusal_completion()
+
+    mock_client.beta.chat.completions.parse = async_parse
+    with settings.edit(persist=False):
+        settings.OPENAI_API_KEY = "test-key"
+
+    model = OpenAIModel(model="gpt-4o")
+
+    with patch.object(
+        model, "_update_llm_span_from_completion"
+    ) as update_span, pytest.raises(
+        DeepEvalError, match="refused.*I'm sorry, I can't help with that."
+    ):
+        await model.a_generate("test prompt", SampleSchema)
+    # The refused call still records its usage on the trace span.
+    update_span.assert_called_once()

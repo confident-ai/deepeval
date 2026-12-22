@@ -13,6 +13,7 @@ from deepeval.models.retry_policy import (
 )
 from deepeval.utils import require_param
 from deepeval.models.llms.utils import (
+    parsed_structured_output,
     trim_and_load_json,
 )
 from deepeval.models.llms.multimodal import (
@@ -202,9 +203,9 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                     ),
                     **self.generation_kwargs,
                 )
-                structured_output: BaseModel = completion.choices[
-                    0
-                ].message.parsed
+                structured_output: BaseModel = parsed_structured_output(
+                    completion
+                )
                 cost = self.calculate_cost(
                     completion.usage.prompt_tokens,
                     completion.usage.completion_tokens,
@@ -283,9 +284,9 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                     ),
                     **self.generation_kwargs,
                 )
-                structured_output: BaseModel = completion.choices[
-                    0
-                ].message.parsed
+                structured_output: BaseModel = parsed_structured_output(
+                    completion
+                )
                 cost = self.calculate_cost(
                     completion.usage.prompt_tokens,
                     completion.usage.completion_tokens,
