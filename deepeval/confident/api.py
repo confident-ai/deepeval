@@ -168,6 +168,16 @@ class Endpoints(Enum):
     GOLDEN_ENDPOINT = "/v1/datasets/:alias/goldens/:goldenId"
 
     TEST_RUN_ENDPOINT = "/v1/test-run"
+    EVAL_GATE_UNIT_TEST_RUNS_ENDPOINT = "/v1/eval-gate/unit-test-runs"
+    EVAL_GATE_REPOSITORIES_ENDPOINT = "/v1/eval-gate/repositories"
+    EVAL_GATE_REPOSITORY_ENDPOINT = "/v1/eval-gate/repositories/:repoId"
+    TEST_RUN_STREAM_ENDPOINT = "/v1/test-run/stream"
+    TEST_RUN_STREAM_EVENTS_ENDPOINT = "/v1/test-run/stream/:testRunId/events"
+    TEST_RUN_STREAM_COMPLETE_ENDPOINT = (
+        "/v1/test-run/stream/:testRunId/complete"
+    )
+    TEST_RUN_STREAM_CANCEL_ENDPOINT = "/v1/test-run/stream/:testRunId/cancel"
+    TEST_RUN_STREAM_FAIL_ENDPOINT = "/v1/test-run/stream/:testRunId/fail"
     EXPERIMENT_ENDPOINT = "/v1/experiment"
     TRACES_ENDPOINT = "/v1/traces"
     ANNOTATIONS_ENDPOINT = "/v1/annotations"
@@ -248,7 +258,13 @@ class Api:
         after=log_retry_error,
     )
     def _http_request(
-        self, method: str, url: str, headers=None, json=None, params=None
+        self,
+        method: str,
+        url: str,
+        headers=None,
+        json=None,
+        params=None,
+        timeout: Optional[float] = None,
     ):
         session = requests.Session()
         return session.request(
@@ -258,6 +274,7 @@ class Api:
             json=json,
             params=params,
             verify=self.verify_ssl,
+            timeout=timeout,
         )
 
     def _handle_response(
@@ -290,6 +307,7 @@ class Api:
         body=None,
         params=None,
         url_params=None,
+        timeout: Optional[float] = None,
     ) -> Tuple[Any, Optional[str]]:
         url = f"{self.base_api_url}{endpoint.value}"
 
@@ -309,6 +327,7 @@ class Api:
             headers=self._headers,
             json=body,
             params=params,
+            timeout=timeout,
         )
 
         if res.status_code == 200:

@@ -3,6 +3,12 @@
 from typing import Optional, List, Tuple, Union, Type
 from rich.console import Console
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.g_eval.utils import (
     MetricPullResponse,
     Rubric,
@@ -44,6 +50,22 @@ ConversationalGEvalTemplate = make_template_class("ConversationalGEval")
 
 
 class ConversationalGEval(BaseConversationalMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well a conversation meets criteria you write, by having an LLM judge score the turns (and any other fields listed in evaluation_params) against the criteria or evaluation_steps.",
+        use_when=[
+            "No built-in conversational evaluator covers what you want to check, and you can state it as criteria or evaluation steps in plain language.",
+            "The judgement is about the conversation as a whole, such as professionalism or whether the assistant stayed helpful across turns.",
+        ],
+        avoid_when=[
+            "You are judging one input and its output rather than a conversation; use g_eval.",
+            "Your criteria are conditional rules or gates with fixed scores for each outcome; use conversational_dag.",
+        ],
+        concern=EvaluatorConcern.GENERAL_PURPOSE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.LLM],
+        score_meaning="1 means the conversation fully meets your criteria; 0 means it does not meet them at all.",
+    )
+
     def __init__(
         self,
         name: str,

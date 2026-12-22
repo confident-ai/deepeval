@@ -1,6 +1,12 @@
 import re
 from typing import List, Optional
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
     check_llm_test_case_params,
@@ -15,6 +21,21 @@ class PatternMatchMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the whole actual_output matches the regular expression given in the `pattern` argument.",
+        use_when=[
+            "The output must have a fixed textual format, such as an email address, a date or an ID.",
+            "You need a free, repeatable format check with no model call.",
+        ],
+        avoid_when=[
+            "The output must be JSON that fits a schema; use json_correctness.",
+            "The output must equal one known string; use exact_match.",
+        ],
+        concern=EvaluatorConcern.FORMAT,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="The score is binary: 1 means the entire actual_output matches the pattern, 0 means it does not.",
+    )
 
     def __init__(
         self,

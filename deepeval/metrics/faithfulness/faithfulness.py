@@ -3,6 +3,13 @@ import asyncio
 
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.utils import (
     get_or_create_event_loop,
     prettify_list,
@@ -35,6 +42,9 @@ from deepeval.metrics.faithfulness.schema import (
     Claims,
 )
 from deepeval.templates import make_template_class
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 
 
 def _faithfulness_truths_limit_phrase(extraction_limit: Optional[int]) -> str:
@@ -69,6 +79,26 @@ class FaithfulnessMetric(BaseMetric):
         SingleTurnParams.ACTUAL_OUTPUT,
         SingleTurnParams.RETRIEVAL_CONTEXT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output agrees with the retrieval_context, as the share of claims in the output that do not contradict it.",
+        use_when=[
+            "Checking a RAG answer for contradictions with the documents it was given.",
+            "Catching answers that misstate facts from the retrieved context.",
+        ],
+        avoid_when=[
+            "There is no retrieval_context, only fixed context given to the model; use hallucination.",
+            "You are judging whether the right documents were retrieved; use contextual_precision, contextual_recall or contextual_relevancy.",
+        ],
+        systems=[EvaluatorSystem.RAG],
+        concern=EvaluatorConcern.GROUNDING,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means no claim contradicts the retrieval_context; claims the context does not mention are not penalized.",
+    )
 
     def __init__(
         self,
@@ -135,7 +165,9 @@ class FaithfulnessMetric(BaseMetric):
                 if run_system_one_eval(self, test_case):
                     return self.score
 
-                retrieval_context = test_case.retrieval_context
+                retrieval_context = retrieval_context_to_strings(
+                    test_case.retrieval_context
+                )
                 actual_output = test_case.actual_output
 
                 self.truths = self._generate_truths(
@@ -176,7 +208,9 @@ class FaithfulnessMetric(BaseMetric):
             if await a_run_system_one_eval(self, test_case):
                 return self.score
 
-            retrieval_context = test_case.retrieval_context
+            retrieval_context = retrieval_context_to_strings(
+                test_case.retrieval_context
+            )
             actual_output = test_case.actual_output
 
             self.truths, self.claims = await asyncio.gather(

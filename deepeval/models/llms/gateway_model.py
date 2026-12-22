@@ -34,8 +34,11 @@ from pydantic import BaseModel, SecretStr
 
 from deepeval.config.settings import get_settings
 from deepeval.constants import ProviderSlug
-from deepeval.errors import LogProbsUnsupportedError
-from deepeval.models import DeepEvalBaseLLM
+from deepeval.errors import (
+    LogProbsUnsupportedError,
+    ToolCallingUnsupportedError,
+)
+from deepeval.models import DeepEvalBaseLLM, LLMToolResponse
 from deepeval.models.llms.multimodal import to_openai_content
 from deepeval.models.llms.utils import safe_asyncio_run, trim_and_load_json
 from deepeval.models.retry_policy import create_retry_decorator, sdk_retries_for
@@ -52,6 +55,14 @@ _SCHEMA_HINTS = (
     "json_schema",
     "structured output",
     "response schema",
+)
+_TOOL_HINTS = (
+    "tools",
+    "tool_choice",
+    "tool use",
+    "tool calling",
+    "function calling",
+    "function_call",
 )
 
 
@@ -103,6 +114,7 @@ class DeepEvalBaseGatewayModel(DeepEvalBaseLLM):
     cost_per_output_token: Optional[float] = None
     # None means unknown: the request is attempted and the answer remembered.
     _log_probs_supported: Optional[bool] = None
+    _tool_calling_supported: Optional[bool] = None
 
     def __init__(self, model: Optional[str] = None, *args, **kwargs):
         # Build the retry decorator once per instance from the provider slug.
@@ -242,6 +254,80 @@ class DeepEvalBaseGatewayModel(DeepEvalBaseLLM):
         raise LogProbsUnsupportedError(
             f"Model `{self.name}` rejected the log probabilities request: "
             f"{error}"
+        ) from error
+
+    ###############################################
+    # Tool calling
+    ###############################################
+
+    def generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        self._require_tool_calling()
+        try:
+            return self._run(
+                self._generate_with_tools, messages, tools, tool_choice
+            )
+        except Exception as e:
+            self._raise_if_tools_rejected(e)
+            raise
+
+    async def a_generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        self._require_tool_calling()
+        try:
+            return await self._arun(
+                self._a_generate_with_tools, messages, tools, tool_choice
+            )
+        except Exception as e:
+            self._raise_if_tools_rejected(e)
+            raise
+
+    def _generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        raise ToolCallingUnsupportedError(
+            f"{type(self).__name__} does not call tools natively."
+        )
+
+    async def _a_generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        raise ToolCallingUnsupportedError(
+            f"{type(self).__name__} does not call tools natively."
+        )
+
+    def supports_tool_calling(self) -> Optional[bool]:
+        return self._tool_calling_supported
+
+    def _require_tool_calling(self) -> None:
+        if self.supports_tool_calling() is False:
+            raise ToolCallingUnsupportedError(
+                f"Model `{self.name}` does not call tools natively."
+            )
+
+    def _raise_if_tools_rejected(self, error: Exception) -> None:
+        """Turn an upstream "tools are not supported" rejection into
+        `ToolCallingUnsupportedError` and remember it, as
+        `_raise_if_log_probs_rejected` does for log probabilities."""
+        if not _is_rejected_param(error, _TOOL_HINTS):
+            return
+        self._tool_calling_supported = False
+        raise ToolCallingUnsupportedError(
+            f"Model `{self.name}` rejected the tool-calling request: {error}"
         ) from error
 
     ###############################################

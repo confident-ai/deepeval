@@ -13,7 +13,7 @@ from deepeval.benchmarks.base_benchmark import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.drop.task import DROPTask
 from deepeval.benchmarks.drop.template import DROPTemplate
-from deepeval.benchmarks.utils import should_use_batch
+from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import (
     DROPDateSchema,
     DROPNumberSchema,
@@ -194,6 +194,7 @@ class DROP(DeepEvalBaseBenchmark):
             res: Union[DROPNumberSchema, DROPDateSchema, DROPStringSchema] = (
                 model.generate(prompt=prompt, schema=schema)
             )
+            res = unwrap_model_response(res)
             prediction = str(res.answer)
         except TypeError:
             prompt += f"Output should be a {type_info}. No explanation needed."
