@@ -14,7 +14,6 @@ class Knowledge(BaseModel):
 class KnowledgeRetentionVerdict(BaseModel):
     verdict: YesNo
     reason: Optional[str] = None
-    model_config = ConfigDict(extra="forbid")
 
 
 class KnowledgeRetentionScoreReason(BaseModel):
