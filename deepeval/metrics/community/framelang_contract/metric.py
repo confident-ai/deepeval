@@ -201,8 +201,9 @@ class FrameLangContractMetric(BaseMetric):
     def __name__(self) -> str:
         task_name = getattr(self.task, "name", "unnamed")
         fingerprint = self._cache_fingerprint()
-        cache_identity = fingerprint or (
-            f"uncacheable-{self._uncacheable_cache_identity}"
+        cache_identity = (
+            fingerprint
+            or f"uncacheable-{self._uncacheable_cache_identity}"
         )
         return f"FrameLang Contract ({task_name}) [{cache_identity}]"
 
