@@ -1,8 +1,10 @@
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
+from deepeval.test_case import AudioChunk
 from deepeval.voice import LiveKitConnector
 from deepeval.voice.connectors.providers.livekit import (
     connector as livekit_module,
@@ -21,6 +23,33 @@ def _connector(**kwargs) -> LiveKitConnector:
     return LiveKitConnector(
         url="wss://livekit.test", api_key="key", api_secret="secret", **kwargs
     )
+
+
+@pytest.mark.asyncio
+async def test_streamed_pcm_has_no_silence_between_synthesis_chunks():
+    rate = 48000
+    connector = _connector(livekit_sample_rate=rate)
+    connector._rtc = SimpleNamespace(AudioFrame=SimpleNamespace)
+    connector._source = SimpleNamespace(capture_frame=AsyncMock())
+    connector._uplink = livekit_module.UplinkStream()
+    parts = [b"\x01\x00" * 480, b"\x02\x00" * 1200, b"\x03\x00" * 240]
+
+    async def chunks():
+        for pcm in parts:
+            yield AudioChunk.from_bytes(pcm, "audio/pcm", sampleRate=rate)
+
+    await connector.stream_uplink_chunks(chunks())
+
+    frames = [
+        call.args[0] for call in connector._source.capture_frame.await_args_list
+    ]
+    assert b"".join(frame.data for frame in frames) == b"".join(parts)
+    assert [frame.samples_per_channel for frame in frames] == [
+        480,
+        960,
+        240,
+        240,
+    ]
 
 
 @pytest.mark.asyncio
