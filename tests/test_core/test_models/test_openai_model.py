@@ -973,10 +973,14 @@ def test_generate_with_schema_raises_on_refusal(mock_openai_class, settings):
 
     model = OpenAIModel(model="gpt-4o")
 
-    with pytest.raises(
+    with patch.object(
+        model, "_update_llm_span_from_completion"
+    ) as update_span, pytest.raises(
         DeepEvalError, match="refused.*I'm sorry, I can't help with that."
     ):
         model.generate("test prompt", SampleSchema)
+    # The refused call still records its usage on the trace span.
+    update_span.assert_called_once()
 
 
 @patch("deepeval.models.llms.openai_model.AsyncOpenAI")
@@ -995,7 +999,11 @@ async def test_a_generate_with_schema_raises_on_refusal(
 
     model = OpenAIModel(model="gpt-4o")
 
-    with pytest.raises(
+    with patch.object(
+        model, "_update_llm_span_from_completion"
+    ) as update_span, pytest.raises(
         DeepEvalError, match="refused.*I'm sorry, I can't help with that."
     ):
         await model.a_generate("test prompt", SampleSchema)
+    # The refused call still records its usage on the trace span.
+    update_span.assert_called_once()

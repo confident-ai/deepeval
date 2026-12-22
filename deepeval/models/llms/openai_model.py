@@ -176,15 +176,15 @@ class OpenAIModel(DeepEvalBaseLLM):
                     **self._temperature_kwargs(),
                     **self.generation_kwargs,
                 )
-                structured_output: BaseModel = parsed_structured_output(
-                    completion
-                )
                 cost = self.calculate_cost(
                     completion.usage.prompt_tokens,
                     completion.usage.completion_tokens,
                     prompt_audio_tokens(completion.usage),
                 )
                 self._update_llm_span_from_completion(completion, messages)
+                structured_output: BaseModel = parsed_structured_output(
+                    completion
+                )
                 return structured_output, cost
             if self.supports_json_mode() is True:
                 completion = client.beta.chat.completions.parse(
@@ -246,15 +246,15 @@ class OpenAIModel(DeepEvalBaseLLM):
                     **self._temperature_kwargs(),
                     **self.generation_kwargs,
                 )
-                structured_output: BaseModel = parsed_structured_output(
-                    completion
-                )
                 cost = self.calculate_cost(
                     completion.usage.prompt_tokens,
                     completion.usage.completion_tokens,
                     prompt_audio_tokens(completion.usage),
                 )
                 self._update_llm_span_from_completion(completion, messages)
+                structured_output: BaseModel = parsed_structured_output(
+                    completion
+                )
                 return structured_output, cost
             if self.supports_json_mode() is True:
                 completion = await client.beta.chat.completions.parse(
