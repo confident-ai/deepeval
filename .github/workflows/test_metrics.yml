@@ -78,5 +78,5 @@ jobs:
 
       - name: Run metric tests
         run: |
-          poetry run pytest -vv -rA --maxfail=1 --capture=tee-sys -o faulthandler_timeout=300 \\
+          poetry run pytest -vv -rA --maxfail=1 --capture=tee-sys -o faulthandler_timeout=300 \
           tests/test_metrics/
