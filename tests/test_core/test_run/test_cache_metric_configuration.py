@@ -89,6 +89,7 @@ def _loop_metric(
     check_call_graph_cycles=True,
 ):
     from deepeval.metrics.agent_loop_detection import AgentLoopDetectionMetric
+
     return AgentLoopDetectionMetric(
         repetition_threshold=repetition_threshold,
         similarity_threshold=similarity_threshold,
@@ -117,29 +118,42 @@ def test_loop_detection_repetition_threshold_change_invalidates_cache():
     cached = _as_read_from_cache_file(
         Cache.create_metric_configuration(_loop_metric(repetition_threshold=7))
     )
-    assert not Cache.same_metric_configs(_loop_metric(repetition_threshold=3), cached)
+    assert not Cache.same_metric_configs(
+        _loop_metric(repetition_threshold=3), cached
+    )
 
 
 def test_loop_detection_similarity_threshold_change_invalidates_cache():
     """Changing similarity_threshold must produce a cache miss."""
     cached = _as_read_from_cache_file(
-        Cache.create_metric_configuration(_loop_metric(similarity_threshold=0.9))
+        Cache.create_metric_configuration(
+            _loop_metric(similarity_threshold=0.9)
+        )
     )
-    assert not Cache.same_metric_configs(_loop_metric(similarity_threshold=0.7), cached)
+    assert not Cache.same_metric_configs(
+        _loop_metric(similarity_threshold=0.7), cached
+    )
 
 
 def test_loop_detection_check_flag_change_invalidates_cache():
     """Disabling a check flag must produce a cache miss."""
     cached = _as_read_from_cache_file(
-        Cache.create_metric_configuration(_loop_metric(check_tool_repetition=True))
+        Cache.create_metric_configuration(
+            _loop_metric(check_tool_repetition=True)
+        )
     )
-    assert not Cache.same_metric_configs(_loop_metric(check_tool_repetition=False), cached)
+    assert not Cache.same_metric_configs(
+        _loop_metric(check_tool_repetition=False), cached
+    )
 
 
 def test_loop_detection_old_cache_entry_misses_on_changed_threshold():
     """Cache entries written before the new fields were stored must not match
     when the current metric has a non-default repetition_threshold.
 
-    Simulates an older cache file where repetition_threshold is absent (None)."""
+    Simulates an older cache file where repetition_threshold is absent (None).
+    """
     old_cached = MetricConfiguration(threshold=0.5)  # no repetition_threshold
-    assert not Cache.same_metric_configs(_loop_metric(repetition_threshold=7), old_cached)
+    assert not Cache.same_metric_configs(
+        _loop_metric(repetition_threshold=7), old_cached
+    )
