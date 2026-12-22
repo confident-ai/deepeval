@@ -1,0 +1,92 @@
+---
+id: metrics-framelang-contract
+title: FrameLang Contract
+sidebar_label: FrameLang Contract
+languages: [python]
+---
+
+<MetricTagsDisplayer community={true} singleTurn={true} usesLLMs={false} referenceless={true} />
+
+The **FrameLang Contract** metric checks whether an output passes every deterministic validator declared in a FrameLang task contract. It is a structural and rule-based check: it does not call an evaluator LLM, consume evaluation tokens, or require a model API key.
+
+Use it when an application already defines machine-checkable output requirements such as JSON structure, required fields, numeric bounds, syntax rules, or custom deterministic invariants.
+
+::::warning
+A passing contract is not proof that an answer is factually correct, semantically relevant, safe, or authorised for a downstream action. Combine this metric with semantic and safety evaluations, and enforce action permissions separately.
+::::
+
+## Installation
+
+Install both packages in the environment where DeepEval runs:
+
+```bash
+pip install deepeval framelang-ai
+```
+
+FrameLang is loaded lazily when the metric is constructed. DeepEval itself does not add FrameLang as a mandatory dependency.
+
+## Usage
+
+```python
+from deepeval import evaluate
+from deepeval.metrics.community import FrameLangContractMetric
+from deepeval.test_case import LLMTestCase
+
+from framelang import OutputSpec, TaskSpec
+
+invoice_contract = TaskSpec(
+    name="invoice-json",
+    prompt="Return an invoice as JSON.",
+    output=OutputSpec(
+        format="json",
+        schema={
+            "type": "object",
+            "required": ["invoice_id", "total"],
+            "properties": {
+                "invoice_id": {"type": "string", "minLength": 1},
+                "total": {"type": "number", "minimum": 0},
+            },
+            "additionalProperties": False,
+        },
+    ),
+)
+
+metric = FrameLangContractMetric(
+    task=invoice_contract,
+    threshold=1.0,
+    include_reason=True,
+)
+
+test_case = LLMTestCase(
+    input="Extract invoice 123 for 42.00",
+    actual_output='{"invoice_id": "123", "total": 42.0}',
+)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+## Score and reason
+
+The metric returns a binary score:
+
+- **1.0** — every validator selected by the FrameLang task passed.
+- **0.0** — at least one validator rejected the output.
+
+The reason contains the validator issue codes and messages, for example `schema_required: $.total is required`. Set `threshold=None` to retain the score without assigning a pass/fail status.
+
+## What this metric checks
+
+FrameLang selects deterministic validators from the task's output format, schema, declared validator names, and invariants. Depending on the task, these can include non-empty output, JSON parsing, a supported JSON Schema subset, language syntax, read-only SQL checks, static security patterns, and application-provided validators.
+
+Only checks actually declared by the task (and validators registered in its registry) run. This metric does not infer additional policies.
+
+## Async evaluation
+
+`a_measure()` is supported for DeepEval orchestration. The underlying validation remains local and synchronous because FrameLang's built-in validators do not make network calls.
+
+## Limitations
+
+- This is not an LLM-as-a-judge metric.
+- Passing a JSON schema does not establish semantic or factual correctness.
+- It cannot enforce runtime permissions, human approvals, or downstream transaction controls.
+- Custom validator quality and completeness remain the application owner's responsibility.
