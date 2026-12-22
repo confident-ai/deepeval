@@ -60,6 +60,9 @@ def duration_ms(node: TraceOrSpan) -> Optional[float]:
     end = _parse_iso(node.end_time)
     if start is None or end is None:
         return None
+    # A missing offset on only one endpoint makes the elapsed time ambiguous.
+    if (start.utcoffset() is None) != (end.utcoffset() is None):
+        return None
     return (end - start).total_seconds() * 1000.0
 
 
