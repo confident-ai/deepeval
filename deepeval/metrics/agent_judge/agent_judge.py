@@ -300,6 +300,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         self.verbose_mode = verbose_mode
         self.flaky = flaky
         self.on_step = on_step
+        self.use_default_decision_models = use_default_decision_models
         self.evaluation_template = evaluation_template
         self.target: Optional[EvaluatorTarget] = None
         self.steps: List[Dict[str, Any]] = []
