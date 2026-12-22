@@ -82,6 +82,29 @@ class TestSaveAndLoad:
         assert no_tools.expected_tools == []
         assert unspecified.expected_tools is None
 
+    @pytest.mark.parametrize("file_type", ["json", "jsonl", "csv"])
+    def test_turn_tool_lists_round_trip(self, tmp_path, file_type):
+        golden = ConversationalGolden(
+            scenario="Look up shipping",
+            turns=[
+                Turn(role="user", content="Where is my order?"),
+                Turn(role="assistant", content="Checking", tools_called=[]),
+                Turn(
+                    role="assistant",
+                    content="In transit",
+                    tools_called=[ToolCall(name="lookup")],
+                ),
+            ],
+        )
+        path = EvaluationDataset([golden]).save_as(file_type, tmp_path)
+        reloaded = EvaluationDataset()
+        getattr(reloaded, f"add_goldens_from_{file_type}_file")(path)
+
+        unspecified, empty, populated = reloaded.goldens[0].turns
+        assert unspecified.tools_called is None
+        assert empty.tools_called == []
+        assert [tool.name for tool in populated.tools_called] == ["lookup"]
+
     def test_dataset_save_load_conversational_goldens(self):
         """Load ConversationalGoldens from both CSV and JSON and check their count and a sample field."""
         current_dir = os.path.dirname(os.path.abspath(__file__))
