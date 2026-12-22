@@ -65,6 +65,42 @@ def check_if_valid_file(test_file_or_directory: str):
     raise ValueError("Provided path is neither a valid file nor a directory.")
 
 
+def _export_junit_report(
+    path: str, identifier: Optional[str], run_duration: float
+):
+    # `wrap_up_test_run` deletes the temporary test run file, so read the
+    # test run that it kept in memory instead of calling `get_test_run()`.
+    test_run = global_test_run_manager.test_run
+    if test_run is None:
+        return
+    api_test_cases = test_run.test_cases + test_run.conversational_test_cases
+    if not api_test_cases:
+        return
+
+    from deepeval.evaluate.execute._common import filter_duplicate_results
+    from deepeval.evaluate.junit import export_junit_xml
+    from deepeval.evaluate.utils import (
+        create_test_result,
+        extract_trace_test_results,
+    )
+
+    test_results = []
+    for tc in api_test_cases:
+        result = create_test_result(tc)
+        test_results.append(result)
+        trace = getattr(tc, "trace", None)
+        if trace is not None:
+            components = extract_trace_test_results(trace)
+            test_results.extend(filter_duplicate_results(result, components))
+    written = export_junit_xml(
+        test_results,
+        path,
+        suite_name=identifier,
+        run_duration=run_duration,
+    )
+    print(f"✅ JUnit XML report saved to: {written}")
+
+
 # Allow extra args and ignore unknown options allow extra args to be passed to pytest
 @app.command(
     context_settings={"allow_extra_args": True, "ignore_unknown_options": True}
@@ -141,6 +177,14 @@ def run(
         "--official",
         "-o",
         help="Mark this test run as the official baseline on Confident AI.",
+    ),
+    junit_report: Optional[str] = typer.Option(
+        None,
+        "--junit-report",
+        help=(
+            "Write a JUnit XML report with one entry per metric of each "
+            "test case to this path, for CI test reports."
+        ),
     ),
 ):
     """Run a test"""
@@ -226,6 +270,9 @@ def run(
         link_test_run_to_github_repository(
             confident_test_run_id, int(pytest_retcode)
         )
+
+    if junit_report:
+        _export_junit_report(junit_report, identifier, run_duration)
 
     invoke_test_run_end_hook()
 

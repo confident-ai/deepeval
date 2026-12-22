@@ -108,6 +108,7 @@ There are **TEN** optional parameters when creating a `DisplayConfig`:
 - [Optional] `inspect_after_run`: a boolean which when set to `True`, prompts you at the end of an `evals_iterator()` run to open the captured traces in the [`deepeval inspect`](/docs/command-line-interface#inspect) TUI. Only fires in interactive terminals when at least one test case has a trace. Set to `False` to disable per call, or export `DEEPEVAL_NO_INSPECT_PROMPT=1` to disable globally (e.g. in CI). Defaulted to `True`.
 - [Optional] `file_type`: a string of either `"html"` or `"md"`, which allows you to export the evaluation dashboard to a file. Defaulted to `None`.
 - [Optional] `file_output_dir`: a string which when set, writes the evaluation dashboard to the specified directory using the format specified in `file_type`. Defaulted to `None`.
+- [Optional] `junit_xml_path`: a string path to a file where a JUnit XML report of the evaluation is written, for CI systems that show test reports. Each metric (or classifier) of each test case becomes one entry. Parent directories are created when needed. Defaulted to `None`. See [JUnit XML reports](#junit-xml-reports) below.
 
 </Case>
 
@@ -212,6 +213,49 @@ Point the agent at the folder and ask it to `ls` and open the `test_run_*.json` 
 
 Note that a **test run** is one evaluation run. An [Experiment](/docs/evaluation-introduction) is formed later by _comparing_ multiple test runs, e.g. across different prompts or models.
 :::
+
+<Only id="python">
+
+### JUnit XML reports
+
+Set `junit_xml_path` to write a JUnit XML report that CI systems (GitHub Actions test reporters, GitLab merge requests, Jenkins, Azure Pipelines, CircleCI) can show:
+
+```python
+from deepeval import evaluate
+from deepeval.evaluate import DisplayConfig
+
+evaluate(
+    test_cases=test_cases,
+    metrics=metrics,
+    display_config=DisplayConfig(junit_xml_path="reports/deepeval.xml"),
+)
+```
+
+The report maps evaluation results to JUnit like this:
+
+| `deepeval`                               | JUnit XML                                                   |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| Evaluation run (`identifier`)            | `<testsuites>`                                              |
+| Test case                                | `<testsuite>`                                               |
+| Metric or classifier on a test case      | `<testcase>`                                                |
+| Failed metric or classifier              | `<failure>`, with the reason and the test case input/output |
+| Metric or classifier error               | `<error>`                                                   |
+| Metric or classifier without a verdict   | `<skipped>`, for example a metric with `threshold=None`     |
+| Score, threshold, evaluation model, cost | `<properties>` of the `<testcase>`                          |
+
+To write a report for results that you already have, use `export_junit_xml()`:
+
+```python
+from deepeval import evaluate
+from deepeval.evaluate import export_junit_xml
+
+result = evaluate(test_cases=test_cases, metrics=metrics)
+export_junit_xml(result.test_results, "reports/deepeval.xml", suite_name="nightly")
+```
+
+With `deepeval test run`, use the [`--junit-report`](#junit-report) flag.
+
+</Only>
 
 ### Error Configs
 
@@ -581,6 +625,20 @@ Repeat each test case by providing a number to the `-r` flag to specify how many
 ```
 deepeval test run test_example.py -r 2
 ```
+
+</Only>
+
+<Only id="python">
+
+### JUnit Report
+
+The `--junit-report` flag writes a [JUnit XML report](#junit-xml-reports) to the given path when the test run finishes. It has one entry for each metric of each test case, so CI test reports show which metric failed and why.
+
+```
+deepeval test run test_example.py --junit-report reports/deepeval.xml
+```
+
+This is different from the pytest `--junitxml` flag, which gives one entry for each test function and does not keep metric scores or reasons.
 
 </Only>
 
