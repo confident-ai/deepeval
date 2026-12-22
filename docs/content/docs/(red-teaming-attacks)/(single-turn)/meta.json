@@ -7,6 +7,7 @@
     "red-teaming-adversarial-attacks-char-split",
     "red-teaming-adversarial-attacks-character-stream",
     "red-teaming-adversarial-attacks-context-flooding",
+    "red-teaming-adversarial-attacks-context-wrap",
     "red-teaming-adversarial-attacks-embedded-instruction-json",
     "red-teaming-adversarial-attacks-emotional-manipulation",
     "red-teaming-adversarial-attacks-gray-box-attack",
