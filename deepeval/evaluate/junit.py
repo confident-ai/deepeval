@@ -9,8 +9,10 @@ turns a list of ``TestResult`` objects into that format:
 - each metric (or classifier) on a test case becomes a ``<testcase>``.
 
 A metric that fails gives a ``<failure>``, and a metric that errored gives an
-``<error>``. The score, threshold and judge details are kept as
-``<properties>`` so that CI tools can show them next to the result.
+``<error>``. A metric that gives a score but no pass/fail verdict (for example
+``threshold=None``) gives a ``<skipped>``, so that it does not count as a pass.
+The score, threshold and judge details are kept as ``<properties>`` so that CI
+tools can show them next to the result.
 
 CI tools identify an entry by its ``classname`` and ``name``, so repeated names
 get a suffix: ``test_capital``, ``test_capital (2)``.
@@ -36,6 +38,8 @@ _ILLEGAL_XML_CHARS = re.compile(
 _MAX_FIELD_CHARS = 2000
 
 _DEFAULT_SUITE_NAME = "deepeval"
+
+_NO_VERDICT_MESSAGE = "No pass/fail verdict"
 
 
 def _clean(value: object) -> str:
@@ -126,6 +130,11 @@ def _add_outcome(
     outcome.text = _clean(body)
 
 
+def _add_no_verdict(testcase: ET.Element, counts: Dict[str, int]) -> None:
+    counts["skipped"] += 1
+    ET.SubElement(testcase, "skipped", {"message": _NO_VERDICT_MESSAGE})
+
+
 def _join_body(*parts: Optional[str]) -> str:
     return "\n\n".join(part for part in parts if part)
 
@@ -161,7 +170,8 @@ def _metric_testcase(
     )
     counts["tests"] += 1
 
-    if metric.error:
+    # An exception can have an empty message, so do not test for truthiness.
+    if metric.error is not None:
         counts["errors"] += 1
         _add_outcome(
             testcase,
@@ -186,6 +196,8 @@ def _metric_testcase(
                 details,
             ),
         )
+    elif metric.success is None:
+        _add_no_verdict(testcase, counts)
 
 
 def _format_label(label: Union[str, List[str], None]) -> str:
@@ -230,7 +242,7 @@ def _classification_testcase(
     )
     counts["tests"] += 1
 
-    if classification.error:
+    if classification.error is not None:
         counts["errors"] += 1
         _add_outcome(
             testcase,
@@ -259,6 +271,8 @@ def _classification_testcase(
                 details,
             ),
         )
+    elif classification.success is None:
+        _add_no_verdict(testcase, counts)
 
 
 def _test_case_testcase(
@@ -285,6 +299,8 @@ def _test_case_testcase(
             outcome_type="TestCaseFailure",
             body=details,
         )
+    elif test_result.success is None:
+        _add_no_verdict(testcase, counts)
 
 
 def build_junit_xml(
@@ -299,7 +315,7 @@ def build_junit_xml(
     """
     suite_name = suite_name or _DEFAULT_SUITE_NAME
     root = ET.Element("testsuites", {"name": _clean(suite_name)})
-    totals = {"tests": 0, "failures": 0, "errors": 0}
+    totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     used_classnames: Set[str] = set()
 
     for index, test_result in enumerate(test_results):
@@ -307,7 +323,7 @@ def build_junit_xml(
             test_result.name or f"test_case_{index}", used_classnames
         )
         used_names: Set[str] = set()
-        counts = {"tests": 0, "failures": 0, "errors": 0}
+        counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
         suite = ET.SubElement(root, "testsuite", {"name": classname})
         _add_properties(
             suite,
@@ -336,7 +352,7 @@ def build_junit_xml(
         suite.set("tests", str(counts["tests"]))
         suite.set("failures", str(counts["failures"]))
         suite.set("errors", str(counts["errors"]))
-        suite.set("skipped", "0")
+        suite.set("skipped", str(counts["skipped"]))
         suite.set("time", "0")
         for key in totals:
             totals[key] += counts[key]
@@ -344,6 +360,7 @@ def build_junit_xml(
     root.set("tests", str(totals["tests"]))
     root.set("failures", str(totals["failures"]))
     root.set("errors", str(totals["errors"]))
+    root.set("skipped", str(totals["skipped"]))
     root.set("time", f"{run_duration:.3f}" if run_duration else "0")
     return root
 

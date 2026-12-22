@@ -240,6 +240,7 @@ The report maps evaluation results to JUnit like this:
 | Metric or classifier on a test case      | `<testcase>`                                                |
 | Failed metric or classifier              | `<failure>`, with the reason and the test case input/output |
 | Metric or classifier error               | `<error>`                                                   |
+| Metric or classifier without a verdict   | `<skipped>`, for example a metric with `threshold=None`     |
 | Score, threshold, evaluation model, cost | `<properties>` of the `<testcase>`                          |
 
 To write a report for results that you already have, use `export_junit_xml()`:

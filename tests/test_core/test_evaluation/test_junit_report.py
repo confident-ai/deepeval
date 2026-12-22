@@ -17,7 +17,7 @@ from deepeval.evaluate import (
 )
 from deepeval.evaluate.junit import build_junit_xml, to_junit_xml_string
 from deepeval.evaluate.types import TestResult as EvalTestResult
-from deepeval.metrics import ExactMatchMetric
+from deepeval.metrics import ExactMatchMetric, PatternMatchMetric
 from deepeval.test_case import LLMTestCase
 from deepeval.test_run.api import Classification, MetricData, TurnApi
 from deepeval.tracing import observe, update_current_trace
@@ -137,21 +137,72 @@ def test_one_testcase_per_metric_with_pass_fail_and_error():
     assert "Rate limit exceeded" in error.get("message")
 
 
-def test_metric_without_verdict_counts_as_passed():
+def test_rows_without_verdict_are_skipped():
     root = build_junit_xml(
         [
             _result(
                 "no_threshold",
                 success=None,
-                metrics_data=[_metric("Custom", success=None, threshold=None)],
+                metrics_data=[
+                    _metric("Custom", success=None, score=0.4, threshold=None),
+                    _metric("Decided"),
+                ],
+                classifications=[
+                    Classification(name="Topic", label="billing", success=None)
+                ],
+            ),
+            _result("no_metrics", success=None),
+            _result("decided", metrics_data=[_metric("Decided")]),
+        ]
+    )
+    testcases = _testcases(root)
+
+    for key in (
+        ("no_threshold", "Custom"),
+        ("no_threshold", "Topic"),
+        ("no_metrics", "no_metrics"),
+    ):
+        testcase = testcases[key]
+        assert testcase.find("failure") is None
+        assert testcase.find("error") is None
+        assert testcase.find("skipped").get("message") == "No pass/fail verdict"
+        assert "success" not in _properties(testcase)
+    assert _properties(testcases[("no_threshold", "Custom")])["score"] == "0.4"
+    assert (
+        _properties(testcases[("no_threshold", "Topic")])["label"] == "billing"
+    )
+    assert testcases[("no_threshold", "Decided")].find("skipped") is None
+
+    assert [
+        (s.get("tests"), s.get("skipped")) for s in root.findall("testsuite")
+    ] == [("3", "2"), ("1", "1"), ("1", "0")]
+    assert root.get("tests") == "5"
+    assert root.get("skipped") == "3"
+    assert root.get("failures") == "0"
+    assert root.get("errors") == "0"
+
+
+def test_error_with_empty_message_is_still_an_error():
+    root = build_junit_xml(
+        [
+            _result(
+                "empty_error",
+                success=False,
+                metrics_data=[
+                    _metric("Undecided", success=None, score=None, error=""),
+                    _metric("Failed", success=False, score=None, error=""),
+                ],
+                classifications=[Classification(name="Tone", error="")],
             )
         ]
     )
-    testcase = next(root.iter("testcase"))
-    assert testcase.find("failure") is None
-    assert testcase.find("error") is None
-    assert "success" not in _properties(testcase)
+    for testcase in root.iter("testcase"):
+        assert testcase.find("error") is not None
+        assert testcase.find("failure") is None
+        assert testcase.find("skipped") is None
+    assert root.get("errors") == "3"
     assert root.get("failures") == "0"
+    assert root.get("skipped") == "0"
 
 
 def test_classifiers_become_testcases():
@@ -422,6 +473,38 @@ def test_display_config_writes_junit_report(tmp_path: Path, run):
     assert len(failures) == 1
     assert "Actual output: Milan" in failures[0].text
     assert "Expected output: Rome" in failures[0].text
+
+
+@pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+def test_evaluate_reports_scores_without_threshold_as_skipped(
+    tmp_path: Path, run_async
+):
+    path = tmp_path / "junit.xml"
+    evaluate(
+        test_cases=[
+            LLMTestCase(
+                input="2+2?", actual_output="five", expected_output="4"
+            ),
+            LLMTestCase(input="2+3?", actual_output="5", expected_output="5"),
+        ],
+        metrics=[
+            ExactMatchMetric(),
+            PatternMatchMetric(pattern="[0-9]+", threshold=None),
+        ],
+        async_config=AsyncConfig(run_async=run_async),
+        display_config=DisplayConfig(
+            print_results=False,
+            show_indicator=False,
+            junit_xml_path=str(path),
+        ),
+    )
+
+    root = ET.parse(path).getroot()
+    assert root.get("tests") == "4"
+    assert root.get("failures") == "1"
+    assert root.get("errors") == "0"
+    assert root.get("skipped") == "2"
+    assert [s.get("skipped") for s in root.findall("testsuite")] == ["1", "1"]
 
 
 def test_cli_test_run_writes_junit_report(tmp_path: Path):
