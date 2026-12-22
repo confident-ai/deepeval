@@ -742,13 +742,31 @@ def extract_trace_test_results(trace_api: TraceApi) -> List[TestResult]:
     return test_results
 
 
+def _span_success(span_api: BaseApiSpan) -> Optional[bool]:
+    # status is stored as the enum value ("SUCCESS"), not the member.
+    # Errored spans normally return before metrics_data is set; this keeps
+    # them failed if one ever gets here.
+    if TraceSpanApiStatus(span_api.status) != TraceSpanApiStatus.SUCCESS:
+        return False
+    # Same folding as ``LLMApiTestCase.update_metric_data``.
+    success = None
+    for metric_data in span_api.metrics_data:
+        if metric_data.flaky:
+            continue
+        if success is None:
+            success = metric_data.success
+        elif metric_data.success is False:
+            success = False
+    return success
+
+
 def extract_span_test_results(span_api: BaseApiSpan) -> List[TestResult]:
     test_results: List[TestResult] = []
     if span_api.metrics_data:
         test_results.append(
             TestResult(
                 name=span_api.name,
-                success=span_api.status == TraceSpanApiStatus.SUCCESS,
+                success=_span_success(span_api),
                 metrics_data=span_api.metrics_data,
                 input=span_api.input,
                 actual_output=span_api.output,
