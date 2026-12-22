@@ -1,0 +1,233 @@
+---
+id: metrics-pitch-consistency
+title: Pitch Consistency
+sidebar_label: Pitch Consistency
+languages: [python]
+beta: true
+---
+
+<MetricTagsDisplayer
+  voice={true}
+  multiTurn={true}
+  chatbot={true}
+  usesLLMs={false}
+  referenceless={true}
+/>
+
+The pitch consistency metric checks whether your voice agent **keeps the same voice from one reply to the next**, rather than sounding clearly deeper or higher in one of them. It returns the share of agent replies that stay close to the agent's typical pitch, between 0 and 1.
+
+<AudioSample name="pitch-consistency" />
+
+## Required Arguments
+
+To use the `PitchConsistencyMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with:
+
+- `audio` on the agent's turns, one clip per reply, for at least 3 replies, or on the test case as a stereo recording of the whole call\*
+
+\* Full call audio has to be stereo, with the caller and agent on separate channels, and is only used when no turn has audio. Each agent reply is then [heard on the agent's channel](/docs/metrics-voice-introduction#full-call-audio), from its first sound until the caller speaks.
+
+## Usage
+
+The `PitchConsistencyMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
+
+```python
+from deepeval import evaluate
+from deepeval.dataset import ConversationalGolden
+from deepeval.metrics import PitchConsistencyMetric
+from deepeval.simulator import ConversationSimulator
+from deepeval.voice import ElevenLabsConnector, VoiceConfig
+
+
+golden = ConversationalGolden(
+    scenario="The user asks the agent to look up an order by its number.",
+    expected_outcome="The agent reads back the order status.",
+)
+
+simulator = ConversationSimulator(
+    voice_config=VoiceConfig(
+        connector=ElevenLabsConnector(agent_id="your-agent-id"),
+    )
+)
+test_cases = simulator.simulate([golden])
+
+metric = PitchConsistencyMetric(threshold=0.8)
+evaluate(test_cases=test_cases, metrics=[metric])
+```
+
+There is **ONE** optional parameter specific to the `PitchConsistencyMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics):
+
+- [Optional] `max_shift_semitones`: an integer for how far, in semitones, a reply's pitch may sit from the agent's typical pitch. Must be greater than 0, or a `ValueError` is raised. Defaulted to `3`.
+
+### As a standalone
+
+You can also run the `PitchConsistencyMetric` on a single test case as a standalone, one-off execution:
+
+```python
+metric.measure(test_cases[0])
+
+print(metric.score, metric.reason)
+print(metric.score_breakdown)
+```
+
+See [Events](#events) for what `score_breakdown` contains.
+
+## Events
+
+Each reply whose pitch drifted too far shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
+
+```python
+{
+    "eligible_turns": 5,
+    "turns_with_events": 2,
+    "events": [
+        {
+            "type": "pitch_shift",
+            "turn": 3,
+            "timing_source": "turn_timestamps",
+            "description": "Voice sat 4 semitones lower than in the agent's other replies",
+            "pitch_base_hz": 161.8,
+            "shift_semitones": -3.8,
+            "offset_seconds": 0.0,
+            "duration_seconds": 7.0,
+            "start_time": 12.5,
+            "mark": "whole_reply",
+        },
+        {
+            "type": "pitch_shift",
+            "turn": 7,
+            "timing_source": "turn_timestamps",
+            "description": "Voice sat 4 semitones higher than in the agent's other replies",
+            "pitch_base_hz": 257.0,
+            "shift_semitones": 4.1,
+            "offset_seconds": 0.0,
+            "duration_seconds": 7.0,
+            "start_time": 32.5,
+            "mark": "whole_reply",
+        },
+    ],
+    "skipped": [
+        {
+            "turn": 11,
+            "error": "Reply has under 3s of voiced speech to follow its pitch.",
+        }
+    ],
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `pitch_base_hz` | The reply's base pitch, in Hz |
+| `shift_semitones` | How far that sits from the agent's typical pitch, in semitones. Negative when deeper |
+
+Each event covers the whole reply: `offset_seconds` is 0 and `duration_seconds` is the clip's length. The `description` rounds the shift to a whole number. Replies with under 3 seconds of voiced speech, or audio that can't be decoded, are listed under `skipped`.
+
+Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`.
+
+`eligible_turns` is how many agent replies were compared and `turns_with_events` how many drifted. The score is the share that didn't.
+
+## How Is It Calculated?
+
+The `PitchConsistencyMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Pitch Consistency} = \frac{\text{Number of Agent Replies Near the Typical Pitch}}{\text{Total Number of Scored Agent Replies}}" />
+
+The metric reads per-turn audio, one agent clip at a time, or replies cut from stereo full call audio when no turn has audio. The caller's turns are never checked.
+
+### Which replies are scored
+
+<VoiceDiagram
+  duration={27}
+  lanes={[
+    { label: "Agent", role: "agent", clips: [{ start: 0.5, end: 6.5, label: "turn 1" }, { start: 7.5, end: 13.5, label: "turn 3" }, { start: 14.5, end: 20.5, label: "turn 5" }, { start: 21.5, end: 26.5, label: "turn 7" }], sounds: [{ start: 0.6, end: 6.3 }, { start: 7.6, end: 13.3 }, { start: 14.6, end: 20.3 }, { start: 21.6, end: 23.6 }] },
+  ]}
+  brackets={[
+    { start: 0.5, end: 6.5, lane: 0, label: "reply 1" },
+    { start: 7.5, end: 13.5, lane: 0, label: "reply 2" },
+    { start: 14.5, end: 20.5, lane: 0, label: "reply 3" },
+    { start: 21.5, end: 26.5, lane: 0, tone: "skip", label: "under 3 s voiced" },
+  ]}
+/>
+
+The metric tracks the pitch of every 40 ms of the clip, between 70 and 500 Hz, and leaves out stretches that are near silent or have no clear pitch (such as "s" or "f" sounds). What's left is the voiced speech. A reply is scored if it has at least 3 seconds of it, since that is how long a voice's base pitch takes to settle.
+
+It takes at least 3 scored replies to tell which one is off. With fewer, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
+
+### Pitch shift criteria
+
+Each reply is judged on its **base pitch**: the low end its voice keeps returning to between the words it stresses. It moves far less from reply to reply than the middle of the voice, so a stressed word or a question doesn't make a reply look off.
+
+| Check | Rule |
+| --- | --- |
+| Base pitch | The 10th percentile of the reply's 40 ms pitches |
+| Check reading | The 20th percentile, read the same way, since a few creaky frames can drag the very lowest pitch down on their own |
+| Typical pitch | The median base pitch across all counted replies, so one odd reply is flagged on its own instead of pulling the typical pitch towards it |
+| Shift | How far the reply sits from the typical pitch, by both readings. Only the part they agree on counts: 0 if they point in opposite directions, otherwise the smaller of the two |
+| Pitch shift | A shift of more than `max_shift_semitones` (3 by default) above or below |
+
+:::note
+Differences under about 3 semitones don't matter to listeners in conversation ('t Hart, 1981). On real calls, an agent's base pitch stays within 3 semitones of its other replies in all but about 1 reply in 1,000, so a larger shift is worth hearing.
+:::
+
+### Example call
+
+A call with six agent replies, all 7 seconds long except the last: most have a base pitch near 200 Hz, one is clearly deeper, one clearly higher, and the last is too short to judge. Each row is one agent reply, its base pitch and how far that is from the typical 201.9 Hz.
+
+<VoiceDiagram
+  duration={56}
+  lanes={[
+    { label: "Agent", role: "agent", clips: [{ start: 2.5, end: 9.5, label: "turn 1" }, { start: 12.5, end: 19.5, label: "turn 3" }, { start: 22.5, end: 29.5, label: "turn 5" }, { start: 32.5, end: 39.5, label: "turn 7" }, { start: 42.5, end: 49.5, label: "turn 9" }, { start: 52.5, end: 55.5, label: "turn 11" }], sounds: [{ start: 2.6, end: 9.3 }, { start: 12.6, end: 19.3 }, { start: 22.6, end: 29.3 }, { start: 32.6, end: 39.3 }, { start: 42.6, end: 49.3 }, { start: 52.6, end: 55.3 }] },
+  ]}
+  highlights={[
+    { start: 12.6, end: 19.3, lane: 0 },
+    { start: 32.6, end: 39.3, lane: 0 },
+  ]}
+  marks={[
+    { at: 54, lane: 0, tone: "skip", label: "skipped" },
+  ]}
+/>
+
+| Agent turn | Base pitch | Shift | Flagged? |
+| --- | --- | --- | --- |
+| 1 | 201.9 Hz | 0 semitones | No |
+| 3 | 161.8 Hz | −3.8 semitones | **Yes** |
+| 5 | 209.9 Hz | +0.7 semitones | No |
+| 7 | 257.0 Hz | +4.1 semitones | **Yes** |
+| 9 | 197.0 Hz | −0.4 semitones | No |
+| 11 | Under 3 s of voiced speech | | Skipped |
+| **5 replies** | | | **2 flagged → 3/5 = 0.6** |
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "How is this different from voice consistency?",
+      answer: (
+        <>
+          <a href="/docs/metrics-voice-consistency">VoiceConsistencyMetric</a>{" "}
+          runs this metric together with{" "}
+          <a href="/docs/metrics-loudness-consistency">loudness consistency</a>{" "}
+          and scores the share of replies neither flagged. This metric checks
+          pitch only and points to the replies that drifted.
+        </>
+      ),
+    },
+    {
+      question: "Does this metric call an LLM or an external speech model?",
+      answer: (
+        <>
+          No. Detection is deterministic and runs locally over the audio, so it
+          has no model or token cost.
+        </>
+      ),
+    },
+    {
+      question: "Does it check the caller's audio too?",
+      answer: (
+        <>
+          No. Only the agent's replies are scored. The caller is your simulator's TTS voice or a real customer, so their audio says nothing about the agent.
+        </>
+      ),
+    },
+  ]}
+/>

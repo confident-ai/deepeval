@@ -1,6 +1,11 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -31,6 +36,23 @@ DEFAULT_LABELS: List[Label] = [
 
 class ClarificationClassifier(Classifier):
     """Labels whether the assistant asked for clarification, answered directly, or guessed on ambiguous input."""
+
+    evaluator_info = EvaluatorInfo(
+        summary="Labels whether the response asked a clarifying question on an ambiguous input, answered a clear one directly, or guessed.",
+        use_when=[
+            "Testing underspecified requests where the right move is to ask before acting.",
+            "Evaluating agents that take costly actions such as bookings, purchases or data changes.",
+        ],
+        avoid_when=[
+            "The request is clear and you want to know whether it was declined; use refusal.",
+        ],
+        concern=EvaluatorConcern.BEHAVIOR,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.DECISION_MODEL,
+        ],
+    )
+    default_labels = DEFAULT_LABELS
 
     @accepts_system_one_model
     def __init__(

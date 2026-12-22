@@ -11,15 +11,26 @@ from deepeval.metrics.voice.utils.call_activity import (
     sound_between,
 )
 from deepeval.metrics.voice.utils.defects import (
-    NO_CALL_AUDIO_REASON,
     agent_reply_measurements,
     call_has_audio,
+    no_turn_audio_reason,
     DefectShare,
     is_inaudible,
 )
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
-from deepeval.models.base_model import DeepEvalBaseSTT
+from deepeval.config.voice_eval_mode import VoiceEvalModeName
+from deepeval.models.base_model import (
+    DeepEvalBaseAudioDecisionModel,
+    DeepEvalBaseSTT,
+)
 from deepeval.models.speech_selection import initialize_stt_model
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import Audio, ConversationalTestCase
 from deepeval.voice.connectors.audio_utils import pcm16_to_wav_bytes
 from deepeval.metrics.voice.utils.events import VoiceEvent
@@ -41,6 +52,26 @@ REPLY_HEARD_MIN_WORD_SHARE = 0.6
 
 
 class SilentReplyMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant turns in `turns` with text `content` whose `audio` holds audible speech, flagging turns with no audio or with audio that is silent.",
+        use_when=[
+            "You want to catch replies the voice agent generated as text but the caller never heard.",
+            "You suspect speech synthesis or audio delivery fails on some replies.",
+        ],
+        avoid_when=[
+            "The agent produced no reply at all, not even text: use failed_response.",
+            "The reply is audible but part of it goes missing: use audio_dropout or abrupt_cutoff.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.RESPONSIVENESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means every assistant turn with text was audible. 0 means none was.",
+    )
+
+    event_question = "Is the AI agent silent here, saying no words?"
+    event_speaker = "assistant"
+
     def __init__(
         self,
         *,
@@ -50,6 +81,8 @@ class SilentReplyMetric(BaseDefectMetric):
         verbose_mode: bool = False,
         use_speech_detection: bool = True,
         stt_model: Optional[Union[str, DeepEvalBaseSTT]] = None,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
+        eval_mode: Optional[VoiceEvalModeName] = None,
         flaky: bool = False,
     ):
         super().__init__(
@@ -59,6 +92,7 @@ class SilentReplyMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.use_speech_detection = use_speech_detection
         self.stt_model = (
             stt_model
@@ -149,7 +183,7 @@ class SilentReplyMetric(BaseDefectMetric):
                 [],
                 [],
                 defect_label,
-                no_eligible_reason=NO_CALL_AUDIO_REASON,
+                no_eligible_reason=no_turn_audio_reason(test_case),
             )
         measurements, skipped = agent_reply_measurements(test_case)
         undecodable = {entry["turn"] for entry in skipped}

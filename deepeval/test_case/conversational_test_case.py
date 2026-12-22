@@ -304,6 +304,9 @@ class ConversationalTestCase(BaseModel):
     _dataset_alias: Optional[str] = PrivateAttr(default=None)
     _dataset_id: Optional[str] = PrivateAttr(default=None)
     _dataset_version: Optional[str] = PrivateAttr(default=None)
+    # Set when the conversation was simulated into a streamed test run, so
+    # evaluating it continues that run's row instead of adding another.
+    _stream_uuid: Optional[str] = PrivateAttr(default=None)
 
     @property
     def additional_metadata(self) -> Optional[Dict]:

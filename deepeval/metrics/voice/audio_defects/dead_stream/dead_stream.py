@@ -6,6 +6,7 @@ from deepeval.metrics.voice.speech_quality.transcription_accuracy.utils import (
 )
 from deepeval.metrics.voice.utils.analysis import get_numpy
 from deepeval.metrics.voice.utils.call_activity import (
+    agent_replies,
     call_activity,
     read_call_recording,
     sound_between,
@@ -15,11 +16,22 @@ from deepeval.metrics.voice.utils.defects import (
     DefectShare,
 )
 from deepeval.metrics.voice.base_metric import BaseDefectMetric
-from deepeval.models.base_model import DeepEvalBaseSTT
+from deepeval.config.voice_eval_mode import VoiceEvalModeName
+from deepeval.models.base_model import (
+    DeepEvalBaseAudioDecisionModel,
+    DeepEvalBaseSTT,
+)
 from deepeval.models.speech_selection import initialize_stt_model
 from deepeval.test_case import Audio, ConversationalTestCase
 from deepeval.voice.connectors.audio_utils import pcm16_to_wav_bytes
 from deepeval.metrics.voice.utils.events import VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 # The agent going quiet while the caller talks is the agent listening, even
 # when all the caller says is "yes".
@@ -41,7 +53,7 @@ def dead_streams(
 ) -> List[VoiceEvent]:
     """The holes in the agent's replies: its audio goes dead and then carries
     on. Dead air to the end of a reply is left to Abrupt Cut-off."""
-    _, events, _ = agent_glitch_events(test_case)
+    _, events, _ = agent_glitch_events(test_case, use_speech_detection)
     holes = [
         event
         for event in events
@@ -69,6 +81,26 @@ def _ends_a_sentence(word: str) -> bool:
 
 
 class DeadStreamMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of the agent's replies with no hole where the audio goes completely dead partway through and then carries on, read from the audio on assistant `turns` or the call recording in the test case's `audio`.",
+        use_when=[
+            "Finding voice agent replies where the stream drops to dead silence mid-reply and then resumes.",
+            "Telling a broken stream apart from natural pauses in the agent's speech.",
+        ],
+        avoid_when=[
+            "The audio stops and does not come back: use abrupt_cutoff.",
+            "The gaps are short dropouts well under half a second: use audio_dropout.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.AUDIO_QUALITY,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means no agent reply had a dead stretch; 0 means every agent reply did. Stretches where the caller is talking are not counted, since the agent is listening.",
+    )
+
+    event_question = "Does the speaker's audio go completely dead partway through, as if the line dropped?"
+    event_speaker = "assistant"
+
     def __init__(
         self,
         *,
@@ -78,6 +110,8 @@ class DeadStreamMetric(BaseDefectMetric):
         verbose_mode: bool = False,
         use_speech_detection: bool = True,
         stt_model: Optional[Union[str, DeepEvalBaseSTT]] = None,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
+        eval_mode: Optional[VoiceEvalModeName] = None,
         flaky: bool = False,
     ):
         super().__init__(
@@ -87,6 +121,7 @@ class DeadStreamMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self._use_audio_decision_model(audio_decision_model, eval_mode)
         self.use_speech_detection = use_speech_detection
         self.stt_model = (
             stt_model
@@ -151,7 +186,10 @@ class DeadStreamMetric(BaseDefectMetric):
         return _ends_a_sentence(across[last_block.a + last_block.size - 1])
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
-        eligible_turns, _, skipped = agent_glitch_events(test_case)
+        replies = agent_replies(test_case, self.use_speech_detection)
+        eligible_turns, _, skipped = agent_glitch_events(
+            test_case, self.use_speech_detection
+        )
         defects = [
             event.model_copy(
                 update={
@@ -162,7 +200,12 @@ class DeadStreamMetric(BaseDefectMetric):
             for event in dead_streams(test_case, self.use_speech_detection)
             if not self._after_a_finished_sentence(test_case, event)
         ]
-        return DefectShare(eligible_turns, defects, skipped, "a dead stream")
+        return replies.share(
+            eligible_turns,
+            defects,
+            skipped,
+            "a dead stream",
+        )
 
     @property
     def __name__(self):

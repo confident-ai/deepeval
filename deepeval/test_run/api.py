@@ -87,6 +87,10 @@ class LLMApiTestCase(BaseModel):
     metadata: Optional[Dict] = Field(None)
     comments: Optional[str] = Field(None)
     trace: Optional[TraceApi] = Field(None)
+    # Identifies the test case in a test run streamed to Confident AI. Kept on
+    # disk so xdist workers' cases reach the controller with it, but never
+    # part of a test case upload.
+    stream_uuid: Optional[str] = Field(None, alias="streamUuid")
 
     model_config = make_model_config(arbitrary_types_allowed=True)
     # metric_collection: Optional[str] = Field(None, alias="metricCollection")
@@ -181,6 +185,7 @@ class ConversationalApiTestCase(BaseModel):
     )
     tags: Optional[List[str]] = Field(None)
     flaky: bool = False
+    stream_uuid: Optional[str] = Field(None, alias="streamUuid")
 
     def update_metric_data(self, metrics_data: MetricData):
         if self.metrics_data is None:
