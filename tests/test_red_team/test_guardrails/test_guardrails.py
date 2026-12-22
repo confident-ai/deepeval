@@ -1,5 +1,6 @@
 import pytest
 
+from deepeval.models.llms.constants import DEFAULT_GPT_MODEL
 from deepeval.red_team.guardrails import Guardrails, GuardResult
 from deepeval.red_team.guardrails.guards import (
     PromptInjectionGuard,
@@ -190,3 +191,18 @@ class TestSampleRateAccuracy:
 
     def test_sampling_is_deterministic(self):
         assert self._sampled(0.3) == self._sampled(0.3)
+
+
+class TestDefaultEvaluationModel:
+    """Guardrails and its guards default to the library's default GPT model.
+    Constructing the client needs a key but sends no request."""
+
+    def test_guardrails_default_follows_default_gpt_model(self, monkeypatch):
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-not-a-real-key")
+        guardrails = Guardrails(
+            input_guards=[PromptInjectionGuard()],
+            output_guards=[ToxicityGuard()],
+        )
+        assert guardrails.evaluation_model == DEFAULT_GPT_MODEL
+        for guard in guardrails.input_guards + guardrails.output_guards:
+            assert guard.evaluation_model == DEFAULT_GPT_MODEL

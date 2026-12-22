@@ -7,6 +7,7 @@ import re
 import traceback
 
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.models.llms.constants import DEFAULT_GPT_MODEL
 from deepeval.metrics.utils import initialize_model
 from deepeval.telemetry import record_guard
 from deepeval.red_team.guardrails.types import GuardType
@@ -29,7 +30,7 @@ class BaseGuard(ABC):
     guard_type: GuardType
     evaluation_cost: Optional[float] = None
 
-    def __init__(self, model: Union[str, DeepEvalBaseLLM] = "gpt-4.1"):
+    def __init__(self, model: Union[str, DeepEvalBaseLLM] = DEFAULT_GPT_MODEL):
         self.model, self.using_native_model = initialize_model(model)
         self.evaluation_model = self.model.get_model_name()
 

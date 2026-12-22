@@ -4,6 +4,7 @@ import asyncio
 from typing import Literal
 from pydantic import BaseModel
 
+from deepeval.models.llms.constants import DEFAULT_GPT_MODEL
 from deepeval.red_team.guardrails.guards.base_guard import BaseGuard
 
 
@@ -49,7 +50,7 @@ class Guardrails:
         self,
         input_guards: List[BaseGuard],
         output_guards: List[BaseGuard],
-        evaluation_model: str = "gpt-4.1",
+        evaluation_model: str = DEFAULT_GPT_MODEL,
         sample_rate: float = 1.0,
     ):
         """
@@ -58,7 +59,7 @@ class Guardrails:
         Args:
             input_guards: List of guards to check inputs before they reach your LLM
             output_guards: List of guards to check outputs before they reach your users
-            evaluation_model: OpenAI model to use for guard evaluation (default: gpt-4.1)
+            evaluation_model: OpenAI model to use for guard evaluation (default: DEFAULT_GPT_MODEL)
             sample_rate: Fraction of requests to actually guard (0.0 to 1.0, default: 1.0)
         """
         # Validate sample_rate

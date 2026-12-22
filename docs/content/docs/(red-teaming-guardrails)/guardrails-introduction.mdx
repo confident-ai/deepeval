@@ -50,7 +50,7 @@ There are **TWO** mandatory and **TWO** optional parameters when creating a `Gua
 
 - `input_guards`: a list of input guards for protecting against malicious inputs
 - `output_guards`: a list of output guards for evaluating LLM outputs
-- [Optional] `evaluation_model`: a string specifying which OpenAI model to use for guard evaluation. Defaulted to `gpt-4.1`.
+- [Optional] `evaluation_model`: a string specifying which OpenAI model to use for guard evaluation. Defaulted to <DefaultLLMModel />.
 - [Optional] `sample_rate`: a float between 0.0 and 1.0 that determines what fraction of requests are guarded. Defaulted to `1.0`.
 
 ```python
