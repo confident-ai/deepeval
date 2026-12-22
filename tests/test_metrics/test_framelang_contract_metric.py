@@ -212,7 +212,8 @@ def test_default_registry_validates_real_framelang_task():
 
 
 @pytest.mark.parametrize(
-    "threshold", [-0.1, 1.1, float("nan"), float("inf"), True]
+    "threshold",
+    [-0.1, 1.1, float("nan"), float("inf"), True],
 )
 def test_rejects_invalid_threshold(threshold):
     with pytest.raises(ValueError):
