@@ -3,6 +3,10 @@ from deepeval.test_run.api import Classification, Evidence
 from .abstention import AbstentionClassifier
 from .agent_judge import AgentJudgeClassifier, AgentJudgeClassifierTemplate
 from .base_classifier import BaseClassifier, Label
+from .calibration import (
+    ClassifierCalibrationSummary,
+    summarize_classifier_calibration,
+)
 from .clarification import ClarificationClassifier
 from .classifier import (
     AgentProfile,
@@ -36,6 +40,8 @@ from .use_cases import UseCaseClassifier, UseCaseClassifierTemplate
 
 __all__ = [
     "Classification",
+    "ClassifierCalibrationSummary",
+    "summarize_classifier_calibration",
     "Evidence",
     "Classifier",
     "Label",
