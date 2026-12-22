@@ -251,7 +251,7 @@ class BigBenchHard(DeepEvalBaseBenchmark):
             used_schema = True
         except TypeError:
             prompts = [
-                prompt + "Make sure to output only the numerical answer."
+                prompt + self.confinement_instructions_dict[task]
                 for prompt in prompts
             ]
             predictions = model.batch_generate(prompts)
