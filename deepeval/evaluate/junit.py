@@ -11,12 +11,15 @@ turns a list of ``TestResult`` objects into that format:
 A metric that fails gives a ``<failure>``, and a metric that errored gives an
 ``<error>``. The score, threshold and judge details are kept as
 ``<properties>`` so that CI tools can show them next to the result.
+
+CI tools identify an entry by its ``classname`` and ``name``, so repeated names
+get a suffix: ``test_capital``, ``test_capital (2)``.
 """
 
 import os
 import re
 import xml.etree.ElementTree as ET
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Dict, List, Optional, Sequence, Set, Tuple, Union
 
 from deepeval.evaluate.types import TestResult
 from deepeval.test_run.api import Classification, MetricData
@@ -37,6 +40,18 @@ _DEFAULT_SUITE_NAME = "deepeval"
 
 def _clean(value: object) -> str:
     return _ILLEGAL_XML_CHARS.sub("", str(value))
+
+
+def _unique_name(value: object, used: Set[str]) -> str:
+    """Return ``value`` as a name that is not in ``used`` yet, and add it."""
+    base = _clean(value)
+    name = base
+    number = 2
+    while name in used:
+        name = f"{base} ({number})"
+        number += 1
+    used.add(name)
+    return name
 
 
 def _truncate(value: str, limit: int = _MAX_FIELD_CHARS) -> str:
@@ -121,11 +136,16 @@ def _metric_testcase(
     metric: MetricData,
     details: str,
     counts: Dict[str, int],
+    used_names: Set[str],
 ) -> None:
     testcase = ET.SubElement(
         suite,
         "testcase",
-        {"classname": classname, "name": _clean(metric.name), "time": "0"},
+        {
+            "classname": classname,
+            "name": _unique_name(metric.name, used_names),
+            "time": "0",
+        },
     )
     _add_properties(
         testcase,
@@ -182,13 +202,14 @@ def _classification_testcase(
     classification: Classification,
     details: str,
     counts: Dict[str, int],
+    used_names: Set[str],
 ) -> None:
     testcase = ET.SubElement(
         suite,
         "testcase",
         {
             "classname": classname,
-            "name": _clean(classification.name),
+            "name": _unique_name(classification.name, used_names),
             "time": "0",
         },
     )
@@ -279,9 +300,13 @@ def build_junit_xml(
     suite_name = suite_name or _DEFAULT_SUITE_NAME
     root = ET.Element("testsuites", {"name": _clean(suite_name)})
     totals = {"tests": 0, "failures": 0, "errors": 0}
+    used_classnames: Set[str] = set()
 
     for index, test_result in enumerate(test_results):
-        classname = _clean(test_result.name or f"test_case_{index}")
+        classname = _unique_name(
+            test_result.name or f"test_case_{index}", used_classnames
+        )
+        used_names: Set[str] = set()
         counts = {"tests": 0, "failures": 0, "errors": 0}
         suite = ET.SubElement(root, "testsuite", {"name": classname})
         _add_properties(
@@ -298,10 +323,12 @@ def build_junit_xml(
         classifications = test_result.classifications or []
 
         for metric in metrics_data:
-            _metric_testcase(suite, classname, metric, details, counts)
+            _metric_testcase(
+                suite, classname, metric, details, counts, used_names
+            )
         for classification in classifications:
             _classification_testcase(
-                suite, classname, classification, details, counts
+                suite, classname, classification, details, counts, used_names
             )
         if not metrics_data and not classifications:
             _test_case_testcase(suite, classname, test_result, details, counts)

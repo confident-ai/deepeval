@@ -199,6 +199,46 @@ def test_classifiers_become_testcases():
     assert root.get("errors") == "1"
 
 
+def test_repeated_names_get_distinct_identifiers():
+    # Two pytest files can contain the same test function, a metric can run
+    # twice on a test case, and a multi-label classifier gives one
+    # classification per label.
+    labels = [
+        Classification(name="Topic", label=label, success=None)
+        for label in ("billing", "refund")
+    ]
+    results = [
+        _result(
+            "test_capital",
+            metrics_data=[_metric("Correctness"), _metric("Correctness")],
+            classifications=labels,
+        ),
+        _result("test_capital", metrics_data=[_metric("Correctness")]),
+        _result("test_capital (2)", metrics_data=[_metric("Correctness")]),
+        _result("test_capital"),
+    ]
+
+    root = build_junit_xml(results)
+
+    assert [s.get("name") for s in root.findall("testsuite")] == [
+        "test_capital",
+        "test_capital (2)",
+        "test_capital (2) (2)",
+        "test_capital (3)",
+    ]
+    assert [
+        (tc.get("classname"), tc.get("name")) for tc in root.iter("testcase")
+    ] == [
+        ("test_capital", "Correctness"),
+        ("test_capital", "Correctness (2)"),
+        ("test_capital", "Topic"),
+        ("test_capital", "Topic (2)"),
+        ("test_capital (2)", "Correctness"),
+        ("test_capital (2) (2)", "Correctness"),
+        ("test_capital (3)", "test_capital (3)"),
+    ]
+
+
 def test_test_case_without_metrics_keeps_its_verdict():
     root = build_junit_xml(
         [
