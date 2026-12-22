@@ -20,6 +20,10 @@ _chroma_mod = None
 _langchain_import_error = None
 _chroma_import_error = None
 
+# ContextGenerator reads `1 - distance` as a cosine similarity, which only holds
+# for Chroma's cosine space. The default space is squared L2.
+_COLLECTION_METADATA = {"hnsw:space": "cosine"}
+
 
 def _get_langchain():
     """Return a namespace of langchain classes, or raise ImportError with root cause."""
@@ -151,7 +155,9 @@ class DocumentChunker:
                 chunk_size=chunk_size, chunk_overlap=chunk_overlap
             )
             # Collection doesn't exist, so create it and then add documents
-            collection = client.create_collection(name=collection_name)
+            collection = client.create_collection(
+                name=collection_name, metadata=_COLLECTION_METADATA
+            )
 
             langchain_chunks = text_splitter.split_documents(self.sections)
             contents = [rc.page_content for rc in langchain_chunks]
@@ -217,7 +223,9 @@ class DocumentChunker:
                 chunk_size=chunk_size, chunk_overlap=chunk_overlap
             )
             # Collection doesn't exist, so create it and then add documents
-            collection = client.create_collection(name=collection_name)
+            collection = client.create_collection(
+                name=collection_name, metadata=_COLLECTION_METADATA
+            )
 
             langchain_chunks = text_splitter.split_documents(self.sections)
             contents = [rc.page_content for rc in langchain_chunks]

@@ -5,6 +5,7 @@ from itertools import chain
 from types import SimpleNamespace
 
 from deepeval.synthesizer.chunking.context_generator import ContextGenerator
+from deepeval.synthesizer.config import ContextConstructionConfig
 from deepeval.models.base_model import DeepEvalBaseLLM
 from deepeval.models.embedding_models.openai_embedding_model import (
     OpenAIEmbeddingModel,
@@ -137,7 +138,7 @@ class _CapturingClient:
             raise RuntimeError("not found")
         return self.collections[name]
 
-    def create_collection(self, name):
+    def create_collection(self, name, metadata=None):
         collection = _CapturingCollection(
             name=name, count_value=self._count_value
         )
@@ -627,3 +628,91 @@ def test_sync_deletes_one_collection_per_doc(monkeypatch, tmp_path):
     assert len(contexts) == num_docs
     # one delete per doc
     assert len(cap_client.delete_calls) == num_docs
+
+
+_CHUNK_VECTORS = {
+    # cosine similarity to "refund": returns 0.6, careers 0.2
+    "refund": [1.0, 0.0],
+    "returns": [0.6, 0.8],
+    "careers": [0.2, -0.9798],
+}
+
+
+class _ScaledEmbedder:
+    """Embeds each chunk as a fixed direction with a configurable length."""
+
+    def __init__(self, scale):
+        self.scale = scale
+
+    def embed_text(self, text):
+        return [self.scale * x for x in _CHUNK_VECTORS[text]]
+
+    def embed_texts(self, texts):
+        return [self.embed_text(text) for text in texts]
+
+    async def a_embed_text(self, text):
+        return self.embed_text(text)
+
+    async def a_embed_texts(self, texts):
+        return self.embed_texts(texts)
+
+
+class _ThreeChunkSplitter(_FakeSplitter):
+    def split_documents(self, docs):
+        return [SimpleNamespace(page_content=text) for text in _CHUNK_VECTORS]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("scale", [0.1, 1.0, 10.0])
+async def test_contexts_are_grouped_by_cosine_similarity(
+    monkeypatch, tmp_path, scale, async_mode
+):
+    """
+    `similarity_threshold` is a cosine similarity, so grouping must depend only
+    on the direction of the embeddings and not on their length. Runs against a
+    real Chroma collection, because the distance metric is set there.
+    """
+    pytest.importorskip("chromadb")
+    _patch_langchain(monkeypatch)
+    monkeypatch.setattr(
+        "deepeval.synthesizer.chunking.doc_chunker._langchain_ns.TokenTextSplitter",
+        _ThreeChunkSplitter,
+    )
+    path = tmp_path / "help.md"
+    path.write_text("unused", encoding="utf-8")
+
+    generator = ContextGenerator(
+        document_paths=[str(path)],
+        embedder=_ScaledEmbedder(scale),
+        model=_StubLLM(),
+        similarity_threshold=0.5,
+    )
+    generator.evaluate_chunk = lambda chunk: 1.0
+
+    async def a_evaluate_chunk(chunk):
+        return 1.0
+
+    generator.a_evaluate_chunk = a_evaluate_chunk
+
+    kwargs = dict(
+        max_contexts_per_source_file=3, min_contexts_per_source_file=1
+    )
+    if async_mode:
+        contexts, _, _ = await generator.a_generate_contexts(**kwargs)
+    else:
+        contexts, _, _ = generator.generate_contexts(**kwargs)
+
+    assert sorted(sorted(context) for context in contexts) == [
+        ["careers"],
+        ["refund", "returns"],
+        ["refund", "returns"],
+    ]
+
+
+def test_context_similarity_threshold_defaults_to_documented_value():
+    config = ContextConstructionConfig(
+        embedder=OpenAIEmbeddingModel(api_key="unused"),
+        critic_model=_StubLLM(),
+    )
+    assert config.context_similarity_threshold == 0.5

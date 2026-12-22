@@ -62,7 +62,7 @@ class ContextConstructionConfig:
     chunk_size: int = 1024
     chunk_overlap: int = 0
     context_quality_threshold: float = 0.5
-    context_similarity_threshold: float = 0.0
+    context_similarity_threshold: float = 0.5
     max_retries: int = 3
     allow_cross_file_contexts: bool = False
     target_files_per_context: Optional[int] = None
