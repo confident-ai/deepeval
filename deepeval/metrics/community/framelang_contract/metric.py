@@ -36,10 +36,7 @@ def _cache_safe_value(value: Any) -> Any:
     if isinstance(value, Mapping):
         if not all(isinstance(key, str) for key in value):
             raise TypeError("cacheable mappings must use string keys")
-        return {
-            key: _cache_safe_value(value[key])
-            for key in sorted(value)
-        }
+        return {key: _cache_safe_value(value[key]) for key in sorted(value)}
     if isinstance(value, (list, tuple)):
         return [_cache_safe_value(item) for item in value]
     if isinstance(value, Enum):
@@ -159,9 +156,7 @@ class FrameLangContractMetric(BaseMetric):
                     return None
                 validator = get_validator(name)
                 if validator is None:
-                    validator_configs.append(
-                        {"name": name, "missing": True}
-                    )
+                    validator_configs.append({"name": name, "missing": True})
                     continue
                 validator_type = type(validator)
                 validator_configs.append(
