@@ -339,6 +339,19 @@ def test_fails_outside_a_github_repository(repo):
     assert "isn't on GitHub" in result.output
 
 
+def test_an_absolute_test_path_outside_the_repository_is_named_as_given(
+    repo, tmp_path
+):
+    outside = tmp_path / "test_elsewhere.py"
+    outside.write_text("")
+
+    result = runner.invoke(app, ["link-ci", "--yes", str(outside)])
+
+    assert result.exit_code == 1
+    output = "".join(result.output.split())
+    assert f"{outside}isoutsidetherepository" in output
+
+
 def test_fails_when_no_test_run_was_recorded_and_no_path_is_given(repo):
     result = runner.invoke(app, ["link-ci"])
 

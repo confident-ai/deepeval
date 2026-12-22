@@ -411,9 +411,12 @@ def _plan(
         raise LinkCiError(f"{test_path} doesn't exist in {cwd}.")
     # The workflow runs on another machine, where this directory doesn't exist.
     if Path(test_path).is_absolute():
-        relative = Path(
-            os.path.relpath(Path(test_path).resolve(), cwd.resolve())
-        ).as_posix()
+        absolute = Path(test_path).resolve()
+        if not absolute.is_relative_to(context.root):
+            raise LinkCiError(
+                f"{test_path} is outside the repository at {context.root}."
+            )
+        relative = Path(os.path.relpath(absolute, cwd.resolve())).as_posix()
         test_run_args = [
             relative + test_run_args[0][len(test_path) :],
             *test_run_args[1:],
