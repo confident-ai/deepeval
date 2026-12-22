@@ -31,6 +31,21 @@ def trim_and_load_json(
         raise Exception(f"An unexpected error occurred: {str(e)}")
 
 
+def parsed_structured_output(completion):
+    """Return the parsed result of a Structured Outputs chat completion.
+
+    When the model refuses, OpenAI returns no parsed result and puts the
+    explanation in `message.refusal`. Raise it here, so the caller sees the
+    refusal instead of an invalid JSON error further down.
+    """
+    message = completion.choices[0].message
+    if message.parsed is None and getattr(message, "refusal", None):
+        raise DeepEvalError(
+            f"Evaluation LLM refused to respond: {message.refusal}"
+        )
+    return message.parsed
+
+
 def safe_asyncio_run(coro):
     """
     Run an async coroutine safely.
