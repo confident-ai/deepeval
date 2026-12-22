@@ -50,7 +50,13 @@ class GSM8KTemplate:
     def format_answer(data: dict):
         raw_answer = data["answer"]
         answer = re.findall(r"#### (.*)", raw_answer)[0]
-        return answer
+        return GSM8KTemplate.normalize_answer(answer)
+
+    @staticmethod
+    def normalize_answer(answer: str) -> str:
+        # Some reference answers have thousands separators ("2,125"), which
+        # NumberSchema's integers never have.
+        return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", answer)
 
     def format_subject(subject: str):
         return
