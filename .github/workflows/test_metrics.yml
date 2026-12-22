@@ -67,11 +67,16 @@ jobs:
       - name: Install metric dependencies
         run: poetry run pip install Pillow mcp["cli"] numpy onnxruntime
 
+      # FrameLang remains an optional runtime dependency for DeepEval users.
+      # Install it in this test job so the real integration test is exercised.
+      - name: Install FrameLang integration dependency
+        run: poetry run pip install framelang-ai
+
       #----------------------------------------------
       #              run test suite
       #----------------------------------------------
 
       - name: Run metric tests
         run: |
-          poetry run pytest -vv -rA --maxfail=1 --capture=tee-sys -o faulthandler_timeout=300 \
+          poetry run pytest -vv -rA --maxfail=1 --capture=tee-sys -o faulthandler_timeout=300 \\
           tests/test_metrics/
