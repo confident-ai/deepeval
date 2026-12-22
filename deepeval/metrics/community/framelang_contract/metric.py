@@ -131,8 +131,15 @@ class FrameLangContractMetric(BaseMetric):
         """
         try:
             registry_type = type(self.validator_registry)
-            validators = getattr(self.validator_registry, "_validators")
-            if not isinstance(validators, Mapping):
+            names_for = getattr(self.validator_registry, "names_for", None)
+            get_validator = getattr(self.validator_registry, "get", None)
+            if not callable(names_for) or not callable(get_validator):
+                return None
+
+            validator_names = names_for(self.task)
+            if isinstance(validator_names, (str, bytes)) or not isinstance(
+                validator_names, (list, tuple)
+            ):
                 return None
 
             registry_state = {
@@ -141,7 +148,15 @@ class FrameLangContractMetric(BaseMetric):
                 if key != "_validators"
             }
             validator_configs = []
-            for name, validator in sorted(validators.items()):
+            for name in validator_names:
+                if not isinstance(name, str):
+                    return None
+                validator = get_validator(name)
+                if validator is None:
+                    validator_configs.append(
+                        {"name": name, "missing": True}
+                    )
+                    continue
                 validator_type = type(validator)
                 validator_configs.append(
                     {
