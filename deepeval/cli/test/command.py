@@ -52,10 +52,21 @@ def _export_junit_report(
     if not api_test_cases:
         return
 
+    from deepeval.evaluate.execute._common import filter_duplicate_results
     from deepeval.evaluate.junit import export_junit_xml
-    from deepeval.evaluate.utils import create_test_result
+    from deepeval.evaluate.utils import (
+        create_test_result,
+        extract_trace_test_results,
+    )
 
-    test_results = [create_test_result(tc) for tc in api_test_cases]
+    test_results = []
+    for tc in api_test_cases:
+        result = create_test_result(tc)
+        test_results.append(result)
+        trace = getattr(tc, "trace", None)
+        if trace is not None:
+            components = extract_trace_test_results(trace)
+            test_results.extend(filter_duplicate_results(result, components))
     written = export_junit_xml(
         test_results,
         path,

@@ -450,3 +450,43 @@ def test_cli_test_run_writes_junit_report(tmp_path: Path):
     failure = next(root.iter("failure"))
     assert failure.get("message").startswith("Exact Match failed")
     assert "Actual output: Milan" in failure.text
+
+
+def test_cli_exports_component_failure_with_passing_main_metric(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from deepeval.cli.test.command import _export_junit_report
+    from deepeval.test_run import global_test_run_manager
+    from deepeval.test_run.api import LLMApiTestCase
+    from deepeval.tracing.api import BaseApiSpan, TraceApi
+
+    span = BaseApiSpan(
+        uuid="span",
+        name="retrieve",
+        type="base",
+        status="SUCCESS",
+        startTime="0",
+        endTime="1",
+        metricsData=[_metric("relevance", success=False, score=0)],
+    )
+    case = LLMApiTestCase(
+        name="answer",
+        input="question",
+        success=False,
+        metricsData=[_metric("accuracy")],
+        trace=TraceApi(
+            uuid="trace", startTime="0", endTime="1", baseSpans=[span]
+        ),
+    )
+    run = SimpleNamespace(test_cases=[case], conversational_test_cases=[])
+    monkeypatch.setattr(global_test_run_manager, "test_run", run)
+    path = tmp_path / "report.xml"
+    _export_junit_report(str(path), None, 1.0)
+    root = ET.parse(path).getroot()
+    assert root.get("tests") == "2"
+    assert root.get("failures") == "1"
+    assert (
+        _testcases(root)[("retrieve", "relevance")].find("failure") is not None
+    )
