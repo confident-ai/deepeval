@@ -86,27 +86,33 @@ class FrameLangContractMetric(BaseMetric):
         validator_registry: Any = None,
     ):
         if task is None:
-            raise ValueError("FrameLangContractMetric requires a FrameLang TaskSpec.")
+            raise ValueError(
+                "FrameLangContractMetric requires a FrameLang TaskSpec."
+            )
         if threshold is not None and (
             isinstance(threshold, bool)
             or not isinstance(threshold, (int, float))
             or not math.isfinite(threshold)
             or not 0.0 <= threshold <= 1.0
         ):
-            raise ValueError("threshold must be None or a finite number in [0, 1].")
+            raise ValueError(
+                "threshold must be None or a finite number in [0, 1]."
+            )
 
         if validator_registry is None:
             try:
                 from framelang import ValidatorRegistry
             except ImportError as exc:
                 raise ImportError(
-                    "FrameLangContractMetric requires the optional 'framelang-ai' "
+                    "FrameLangContractMetric needs optional 'framelang-ai' "
                     "package. Install it with: pip install framelang-ai"
                 ) from exc
             validator_registry = ValidatorRegistry()
 
         if not callable(getattr(validator_registry, "validate", None)):
-            raise TypeError("validator_registry must provide validate(output, task).")
+            raise TypeError(
+                "validator_registry must provide validate(output, task)."
+            )
 
         self.task = task
         self.validator_registry = validator_registry
@@ -166,14 +172,18 @@ class FrameLangContractMetric(BaseMetric):
                     }
                 )
 
-            root_module = sys.modules.get(registry_type.__module__.split(".")[0])
+            root_module = sys.modules.get(
+                registry_type.__module__.split(".")[0]
+            )
             payload = {
                 "task": _cache_safe_value(self.task),
                 "task_type": _class_cache_source(type(self.task)),
                 "registry": {
                     "class": _class_cache_source(registry_type),
                     "state": _cache_safe_value(registry_state),
-                    "package_version": getattr(root_module, "__version__", None),
+                    "package_version": getattr(
+                        root_module, "__version__", None
+                    ),
                 },
                 "validators": validator_configs,
             }
@@ -186,7 +196,8 @@ class FrameLangContractMetric(BaseMetric):
             )
         except Exception:
             # A custom registry may contain closures, native objects, or
-            # dynamically defined classes whose behavior cannot be fingerprinted.
+            # dynamically defined classes whose behavior cannot be
+            # fingerprinted.
             return None
 
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
