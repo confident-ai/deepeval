@@ -1207,7 +1207,9 @@ class EvaluationDataset:
 
         golden._prepare_for_api()
         try:
-            golden_body = golden.model_dump(by_alias=True, exclude_none=True)
+            golden_body = golden.model_dump(
+                mode="json", by_alias=True, exclude_none=True
+            )
         except AttributeError:
             # Pydantic version below 2.0
             golden_body = golden.dict(by_alias=True, exclude_none=True)
