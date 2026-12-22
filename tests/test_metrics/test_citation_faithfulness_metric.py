@@ -6,12 +6,17 @@ that does not support it, even though another passage would) and PASSES the
 correctly-cited case.
 """
 
+import pytest
+
 from deepeval.metrics.community import CitationFaithfulnessMetric
 from deepeval.metrics.community.citation_faithfulness.schema import (
     CitationFaithfulnessVerdict,
 )
+from deepeval.metrics.community.citation_faithfulness.template import (
+    CitationFaithfulnessTemplate,
+)
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from deepeval.test_case import LLMTestCase, RetrievedContextData
 
 
 class FakeJudge(DeepEvalBaseLLM):
@@ -108,3 +113,45 @@ def test_async_measure_matches_sync():
 
     assert metric.score == 0.0
     assert metric.is_successful() is False
+
+
+def test_structured_retrieval_context_uses_context_serializer():
+    passages = [
+        "First passage",
+        RetrievedContextData(source="archive", context="Completed in 1889."),
+    ]
+
+    assert CitationFaithfulnessTemplate.number_passages(passages) == (
+        "[1] First passage\n\n[2] archive: Completed in 1889."
+    )
+    assert CitationFaithfulnessTemplate.number_passage_list(passages) == [
+        "[1] First passage",
+        "[2] archive: Completed in 1889.",
+    ]
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_metric_prompt_renders_mixed_structured_context(async_mode):
+    judge = FakeJudge(
+        CitationFaithfulnessVerdict(
+            verdict="faithful",
+            reasoning="The cited passage supports the claim.",
+        )
+    )
+    metric = CitationFaithfulnessMetric(model=judge, async_mode=async_mode)
+    test_case = LLMTestCase(
+        input="When was it completed?",
+        actual_output="It was completed in 1889 [2].",
+        retrieval_context=[
+            "First passage",
+            RetrievedContextData(
+                source="archive", context="Completed in 1889."
+            ),
+        ],
+    )
+
+    metric.measure(test_case)
+
+    assert "[2] archive: Completed in 1889." in judge.last_prompt
+    assert "context='Completed in 1889.'" not in judge.last_prompt
+    assert "source='archive'" not in judge.last_prompt
