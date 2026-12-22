@@ -38,6 +38,8 @@ export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
         inputTokenCount: llmTestCase.inputTokenCount,
         outputTokenCount: llmTestCase.outputTokenCount,
         additionalMetadata: llmTestCase.additionalMetadata,
+        name: llmTestCase.name,
+        comments: llmTestCase.comments,
       }),
     );
   }
@@ -93,6 +95,8 @@ export function convertConvoTestCasesToConvoGoldens(
         ? new Persona({ characteristics: testCase.userDescription })
         : undefined,
       context: testCase.context,
+      name: testCase.name,
+      comments: testCase.comments,
       additionalMetadata: testCase.additionalMetadata,
     });
   });

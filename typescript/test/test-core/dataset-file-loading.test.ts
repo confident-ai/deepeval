@@ -3,7 +3,13 @@ import * as os from "os";
 import * as path from "path";
 
 import { EvaluationDataset, Golden, ConversationalGolden } from "@/dataset";
-import { LLMTestCase, RetrievedContextData, ToolCall, Turn } from "@/test-case";
+import {
+  ConversationalTestCase,
+  LLMTestCase,
+  RetrievedContextData,
+  ToolCall,
+  Turn,
+} from "@/test-case";
 
 describe("Dataset file loading", () => {
   let tempDir: string;
@@ -435,6 +441,62 @@ describe("Dataset file loading", () => {
     await reloaded.addGoldensFromJSON({ filePath });
     expect((reloaded.goldens[0] as Golden).actualOutput).toBe("Pong.");
   });
+
+  test.each(["json", "jsonl", "csv"] as const)(
+    "keeps test case names and comments when saving test cases through %s",
+    async (fileType) => {
+      const directory = path.join(tempDir, "saved");
+      const load = async (filePath: string) => {
+        const reloaded = new EvaluationDataset();
+        if (fileType === "json")
+          await reloaded.addGoldensFromJSON({ filePath });
+        else if (fileType === "jsonl")
+          await reloaded.addGoldensFromJSONL({ filePath });
+        else await reloaded.addGoldensFromCSV({ filePath });
+        return reloaded.goldens[0];
+      };
+
+      const singleTurn = new EvaluationDataset();
+      singleTurn.addTestCase(
+        new LLMTestCase({
+          input: "Ping?",
+          actualOutput: "Pong.",
+          name: "ping",
+          comments: "smoke test",
+        }),
+      );
+      const golden = await load(
+        await singleTurn.saveAs({
+          fileType,
+          directory,
+          fileName: `single-turn-cases-${fileType}`,
+          includeTestCases: true,
+        }),
+      );
+      expect(golden.name).toBe("ping");
+      expect(golden.comments).toBe("smoke test");
+
+      const multiTurn = new EvaluationDataset();
+      multiTurn.addTestCase(
+        new ConversationalTestCase({
+          scenario: "A user says hello.",
+          turns: [new Turn({ role: "user", content: "Hello" })],
+          name: "greeting",
+          comments: "first contact",
+        }),
+      );
+      const convoGolden = await load(
+        await multiTurn.saveAs({
+          fileType,
+          directory,
+          fileName: `multi-turn-cases-${fileType}`,
+          includeTestCases: true,
+        }),
+      );
+      expect(convoGolden.name).toBe("greeting");
+      expect(convoGolden.comments).toBe("first contact");
+    },
+  );
 
   test("rejects an unsupported file type", async () => {
     const dataset = new EvaluationDataset({
