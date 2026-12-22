@@ -274,7 +274,7 @@ def format_turns(turns: List[Turn]) -> str:
     for turn in turns:
         # Safely convert nested Pydantic models (ToolCall/MCP calls) to dicts
         def _dump_list(models):
-            if not models:
+            if models is None:
                 return None
             dumped = []
             for m in models:
@@ -288,7 +288,7 @@ def format_turns(turns: List[Turn]) -> str:
                     dumped.append(m.dict(exclude_none=True))
                 else:
                     dumped.append(m)
-            return dumped if len(dumped) > 0 else None
+            return dumped
 
         cur_turn = {
             "role": turn.role,
