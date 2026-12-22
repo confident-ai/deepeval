@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import pytest
+from opentelemetry.sdk.trace.id_generator import IdGenerator
 from opentelemetry.trace import set_span_in_context
 
 from deepeval.config.settings import reset_settings
@@ -357,6 +358,51 @@ def test_an_owned_native_trace_gets_its_content_from_its_spans(
     (agent,) = collected.root_spans
     # The agent lists the tool its intermediate step ran.
     assert [call.name for call in agent.tools_called] == ["lookup"]
+
+
+class _CountdownIds(IdGenerator):
+    """Span IDs that shrink as spans start, so ID order is the reverse of
+    start order (real OTel span IDs are random)."""
+
+    def __init__(self):
+        self._next_span_id = 0xFFFF
+
+    def generate_span_id(self):
+        self._next_span_id -= 1
+        return self._next_span_id
+
+    def generate_trace_id(self):
+        return 0x1234
+
+
+def test_tool_calls_keep_the_order_the_tools_ran(
+    provider, exporter, async_evaluation, monkeypatch
+):
+    monkeypatch.setattr(provider, "id_generator", _CountdownIds())
+    tracer = provider.get_tracer("test")
+
+    with tracer.start_as_current_span(
+        "invoke_agent planner",
+        attributes={
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.agent.name": "planner",
+        },
+    ):
+        for name in ("first", "second"):
+            with tracer.start_as_current_span(
+                f"execute_tool {name}",
+                attributes={
+                    "gen_ai.operation.name": "execute_tool",
+                    "gen_ai.tool.name": name,
+                },
+            ):
+                pass
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    assert [call.name for call in collected.tools_called] == [
+        "first",
+        "second",
+    ]
 
 
 def test_a_deepeval_trace_fills_only_what_its_code_left_unset(tracer, ended):

@@ -676,6 +676,6 @@ def _derive_tool_call(trace: Trace, state: _TraceState, span: ToolSpan) -> None:
 
 
 def _depth_first(spans: Sequence[BaseSpan]) -> Iterator[BaseSpan]:
-    for span in sorted(spans, key=lambda span: span.uuid):
+    for span in sorted(spans, key=lambda span: (span.start_time, span.uuid)):
         yield span
         yield from _depth_first(span.children)
