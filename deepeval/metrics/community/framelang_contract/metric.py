@@ -1,4 +1,5 @@
 """Deterministic DeepEval metric backed by FrameLang task contracts."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -202,8 +203,7 @@ class FrameLangContractMetric(BaseMetric):
         task_name = getattr(self.task, "name", "unnamed")
         fingerprint = self._cache_fingerprint()
         cache_identity = (
-            fingerprint
-            or f"uncacheable-{self._uncacheable_cache_identity}"
+            fingerprint or f"uncacheable-{self._uncacheable_cache_identity}"
         )
         return f"FrameLang Contract ({task_name}) [{cache_identity}]"
 
