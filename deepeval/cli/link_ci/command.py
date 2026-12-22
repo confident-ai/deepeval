@@ -5,6 +5,7 @@ runs `deepeval test run` on every pull request; with `--dataset` or
 on a dataset with an evaluator collection and compares it to the default
 branch."""
 
+import os
 import re
 import shlex
 import shutil
@@ -408,6 +409,19 @@ def _plan(
     test_path = test_run_args[0].split("::", 1)[0]
     if not (cwd / test_path).exists():
         raise LinkCiError(f"{test_path} doesn't exist in {cwd}.")
+    # The workflow runs on another machine, where this directory doesn't exist.
+    if Path(test_path).is_absolute():
+        absolute = Path(test_path).resolve()
+        if not absolute.is_relative_to(context.root):
+            raise LinkCiError(
+                f"{test_path} is outside the repository at {context.root}."
+            )
+        relative = Path(os.path.relpath(absolute, cwd.resolve())).as_posix()
+        test_run_args = [
+            relative + test_run_args[0][len(test_path) :],
+            *test_run_args[1:],
+        ]
+        test_path = relative
 
     root = context.root
     default_branch = context.default_branch
