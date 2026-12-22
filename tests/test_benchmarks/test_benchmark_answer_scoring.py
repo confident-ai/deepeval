@@ -13,6 +13,8 @@ from deepeval.benchmarks.schema import MultipleChoiceSchemaLower
 from deepeval.benchmarks.drop.template import DROPTemplate
 from deepeval.benchmarks.drop.drop import DELIMITER
 from deepeval.benchmarks.big_bench_hard.big_bench_hard import BigBenchHard
+from deepeval.benchmarks.gsm8k.gsm8k import GSM8K
+from deepeval.benchmarks.gsm8k.template import GSM8KTemplate
 from deepeval.benchmarks.tasks import BigBenchHardTask
 from deepeval.dataset import Golden
 
@@ -101,3 +103,53 @@ def test_bbh_batch_predict_scores_schema_answer_correctly(enable_cot):
     # schema answer, turning "(A)" into "(A)" -> "(A" and scoring it 0.
     assert result[0]["prediction"] == "(A)"
     assert result[0]["score"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# GSM8K: reference answers with thousands separators must be reachable
+# --------------------------------------------------------------------------- #
+
+
+class _FakeNumberModel:
+    """A schema model that always answers with the same number."""
+
+    def __init__(self, answer):
+        self.answer = answer
+
+    def generate(self, prompt, schema=None):
+        return schema(answer=self.answer)
+
+
+class _FakeTextModel:
+    """A model without schema support that always answers with the same text."""
+
+    def __init__(self, answer):
+        self.answer = answer
+
+    def generate(self, prompt):
+        return self.answer
+
+
+@pytest.mark.parametrize(
+    "model, score",
+    [
+        (_FakeNumberModel(1450000), 1),
+        (_FakeTextModel("1450000"), 1),
+        (_FakeTextModel("1,450,000"), 1),
+        (_FakeNumberModel(1450), 0),
+    ],
+)
+def test_gsm8k_reference_with_thousands_separators(model, score):
+    # 14 of the 1,319 test answers are written like this one. NumberSchema's
+    # answers never have separators, so these items were always scored 0.
+    bench = GSM8K.__new__(GSM8K)
+    bench.n_shots = 0
+    bench.enable_cot = False
+    bench.shots_dataset = []
+    bench.confinement_instructions = ""
+    bench.scorer = Scorer()
+    expected = GSM8KTemplate.format_answer({"answer": "...\n#### 1,450,000"})
+
+    result = bench.predict(model, Golden(input="q", expected_output=expected))
+
+    assert result["score"] == score

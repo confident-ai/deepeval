@@ -122,7 +122,7 @@ class GSM8K(DeepEvalBaseBenchmark):
         prediction = str(prediction)
 
         score = self.scorer.exact_match_score(
-            golden.expected_output, prediction
+            golden.expected_output, GSM8KTemplate.normalize_answer(prediction)
         )
 
         return {"prediction": prediction, "score": score}
