@@ -184,9 +184,10 @@ def test_default_registry_validates_real_framelang_task():
     )
     metric = FrameLangContractMetric(task)
 
-    assert metric.measure(
-        _case('{"invoice_id": "INV-104", "total": 149.50}')
-    ) == 1.0
+    assert (
+        metric.measure(_case('{"invoice_id": "INV-104", "total": 149.50}'))
+        == 1.0
+    )
     assert metric.measure(_case('{"invoice_id": "INV-105"}')) == 0.0
     assert "schema_required" in metric.reason
 
