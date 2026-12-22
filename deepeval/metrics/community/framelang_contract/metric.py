@@ -154,6 +154,7 @@ class FrameLangContractMetric(BaseMetric):
             root_module = sys.modules.get(registry_type.__module__.split(".")[0])
             payload = {
                 "task": _cache_safe_value(self.task),
+                "task_type": _class_cache_source(type(self.task)),
                 "registry": {
                     "class": _class_cache_source(registry_type),
                     "state": _cache_safe_value(registry_state),
@@ -179,7 +180,9 @@ class FrameLangContractMetric(BaseMetric):
     def __name__(self) -> str:
         task_name = getattr(self.task, "name", "unnamed")
         fingerprint = self._cache_fingerprint()
-        cache_identity = fingerprint or f"uncacheable-{self._uncacheable_cache_identity}"
+        cache_identity = fingerprint or (
+            f"uncacheable-{self._uncacheable_cache_identity}"
+        )
         return f"FrameLang Contract ({task_name}) [{cache_identity}]"
 
     def measure(
