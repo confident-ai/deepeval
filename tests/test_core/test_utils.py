@@ -263,7 +263,9 @@ def test_convert_keys_to_snake_case_keeps_keys_the_user_chose():
 def test_clean_nested_dict_strips_nul_from_keys_and_values():
     from deepeval.utils import clean_nested_dict
 
-    assert clean_nested_dict({"bad\x00key": [{"inner\x00k": "v\x00al"}], 1: "x\x00y"}) == {
+    assert clean_nested_dict(
+        {"bad\x00key": [{"inner\x00k": "v\x00al"}], 1: "x\x00y"}
+    ) == {
         "badkey": [{"innerk": "val"}],
         1: "xy",
     }
