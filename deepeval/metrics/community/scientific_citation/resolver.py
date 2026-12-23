@@ -335,6 +335,16 @@ def _strip_non_bibtex_code(text: str) -> str:
     return INLINE_CODE_RE.sub(" ", cleaned)
 
 
+def _normalize_author(raw: str) -> str:
+    return " ".join(
+        re.findall(
+            r"[^\W\d_]+",
+            _strip_accents(_clean_latex(raw)).casefold(),
+            flags=re.UNICODE,
+        )
+    )
+
+
 def _entries_compatible(a: CitationEntry, b: CitationEntry) -> bool:
     """Return True when two entries for the same DOI have no conflicting metadata."""
     if (
@@ -346,7 +356,8 @@ def _entries_compatible(a: CitationEntry, b: CitationEntry) -> bool:
     if (
         a.first_author
         and b.first_author
-        and not is_name_match(a.first_author, b.first_author)
+        and _normalize_author(a.first_author)
+        != _normalize_author(b.first_author)
     ):
         return False
     if a.year is not None and b.year is not None and a.year != b.year:
@@ -397,7 +408,7 @@ def extract_citations(
             return
         sig = (
             normalize_title(entry.title),
-            _name_parts(entry.first_author)[0] if entry.first_author else "",
+            _normalize_author(entry.first_author),
             entry.year,
         )
         if sig in seen_title_keys:

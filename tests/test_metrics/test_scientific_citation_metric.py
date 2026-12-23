@@ -619,3 +619,79 @@ def test_deepeval_result_cache_distinguishes_settings_and_citation_metadata(
     mgr.cache_test_case(tc_a, cached_row, hyperparameters=None, to_temp=False)
     assert mgr.get_cached_test_case(tc_a, hyperparameters=None) is not None
     assert mgr.get_cached_test_case(tc_b, hyperparameters=None) is None
+
+    # Non-JSON-serializable extra fields inside metadata["citations"] must not
+    # crash cache serialization (and ignored fields must not break cache lookup).
+    tc_dt = LLMTestCase(
+        input="Cite.",
+        actual_output="Summary.",
+        metadata={
+            "citations": [
+                {
+                    "doi": "10.1038/nature14539",
+                    "retrieved_at": datetime(2026, 12, 23, tzinfo=timezone.utc),
+                }
+            ]
+        },
+    )
+    mgr.cache_test_case(tc_dt, cached_row, hyperparameters=None, to_temp=False)
+    assert mgr.get_cached_test_case(tc_dt, hyperparameters=None) is not None
+
+
+def test_same_surname_different_given_name_citations_are_not_collapsed():
+    resolver = FakeResolver(
+        by_doi={LECUN_RECORD.doi: LECUN_RECORD},
+        by_title={"Deep learning": [LECUN_RECORD]},
+    )
+    # Two title-only citations sharing a surname ('LeCun') with different given
+    # names must both be checked so a wrong author never escapes behind a right one.
+    tc_no_doi = LLMTestCase(
+        input="Cite papers.",
+        actual_output="""
+        @article{lecun_right,
+          title = {Deep learning},
+          author = {Yann LeCun},
+          year = {2015}
+        }
+        @article{lecun_wrong_given,
+          title = {Deep learning},
+          author = {Bob LeCun},
+          year = {2015}
+        }
+        """,
+    )
+    metric = ScientificCitationMetric(resolver=resolver)
+    assert metric.measure(tc_no_doi, _show_indicator=False) == 0.5
+    assert [r.status for r in metric.results] == [
+        CitationStatus.VERIFIED,
+        CitationStatus.MISMATCH,
+    ]
+
+    # Repeated DOI where first entry has surname-only and second has wrong given name.
+    tc_doi = LLMTestCase(
+        input="Cite papers.",
+        actual_output="""
+        @article{lecun_wrong_given,
+          title = {Deep learning},
+          author = {Bob LeCun},
+          year = {2015},
+          doi = {10.1038/nature14539}
+        }
+        """,
+        metadata={
+            "citations": [
+                {
+                    "doi": "10.1038/nature14539",
+                    "title": "Deep learning",
+                    "first_author": "LeCun",
+                    "year": 2015,
+                }
+            ]
+        },
+    )
+    metric_doi = ScientificCitationMetric(resolver=resolver)
+    assert metric_doi.measure(tc_doi, _show_indicator=False) == 0.5
+    assert [r.status for r in metric_doi.results] == [
+        CitationStatus.VERIFIED,
+        CitationStatus.MISMATCH,
+    ]
