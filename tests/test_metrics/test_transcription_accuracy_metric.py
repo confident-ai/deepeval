@@ -698,6 +698,9 @@ def _measure_without_llm(turns, **metric_kwargs):
         ("It costs €3.50 today", "it costs 3.50 € today"),
         ("Version two point five point one", "version 2.5.1"),
         ("It is .50€ today", "it is €.50 today"),
+        ("Version two point five point one", "version 2.5 point 1"),
+        ("Pay €7.50 2.5 times", "pay 7.50€ 2.5 times"),
+        ("Pay €7.50 3 times", "pay 7.50 € 3 times"),
     ],
 )
 def test_harmless_differences_are_not_misheard_words(spoken, transcribed):
@@ -727,6 +730,8 @@ def test_a_missing_decimal_point_is_one_misheard_word():
 
 def test_a_written_decimal_is_not_merged_with_the_next_number():
     assert word_errors("take 2.5 two tablets", "take 2.52 tablets") == (2, 4)
+    assert word_errors("from 2.5 - 3.5 now", "from 2.53.5 now") == (2, 4)
+    assert word_errors("take 2.5 $3 pills", "take 2.53 pills") == (2, 4)
 
 
 def test_a_wrong_letter_in_a_spelled_word_is_one_misheard_word():

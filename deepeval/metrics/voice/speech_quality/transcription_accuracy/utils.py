@@ -22,11 +22,13 @@ NUMBER_TENS = {
     )
 }
 NUMBER_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
-# A decimal such as "2.5", or else a run of punctuation. A number beside a
-# currency sign is no decimal: "three fifty" is "$3.50".
-DECIMAL_OR_PUNCTUATION = re.compile(
-    r"(?<![\d.$€£])(\d+\.\d+)(?!\d|\.\d|\s*[$€£])|[^\w']+"
+# An amount such as "$3.50" or "3.50 €". In "2.5 $3" the sign belongs to the
+# "3", in "2$ 3.5" to the "2".
+CURRENCY_AMOUNT = re.compile(
+    r"(?<!\d)[$€£][\s-]*\d*(?:\.\d+)+|\d*(?:\.\d+)+(?=\s*[$€£](?!\.?\d))"
 )
+# A decimal such as "2.5", or else a run of punctuation.
+DECIMAL_OR_PUNCTUATION = re.compile(r"(?<![\d.])(\d+\.\d+)(?!\d|\.\d)|[^\w']+")
 
 
 def _number_words_to_digits(words: List[str]) -> List[str]:
@@ -78,14 +80,19 @@ def _number_words_to_digits(words: List[str]) -> List[str]:
             merged[-1] += word
         else:
             merged.append(word)
+    return merged
 
-    def join_points(match):
-        parts = match.group().split(" point ")
-        # "two point five" is "2.5". A version "2.5.1" is written "251".
+
+def _with_points_joined(words: List[str]) -> List[str]:
+    """ "two point five" is "2.5". A chain is read like the version "2.5.1",
+    which is "251"."""
+
+    def join(match):
+        parts = re.split(r" point |\.", match.group())
         return (".".join if len(parts) == 2 else "".join)(parts)
 
     return re.sub(
-        r"(?<!\S)\d+(?: point \d+)+(?!\S)", join_points, " ".join(merged)
+        r"(?<!\S)\d[\d.]*(?: point \d[\d.]*)+(?!\S)", join, " ".join(words)
     ).split()
 
 
@@ -130,7 +137,9 @@ def _with_spellings_joined(words: List[str]) -> List[str]:
     return joined
 
 
-def words_for_error_rate(text: str) -> List[str]:
+def words_for_error_rate(text: str, keep_decimals: bool = True) -> List[str]:
+    """The words of a text in one spelling. Without `keep_decimals`, "2.5" is
+    "25", also when each word is passed on its own."""
     text = text.lower().replace("’", "'").replace("‘", "'")
     text = re.sub(r"(?<=\d),(?=\d)", "", text)
     # "U.S." is the word "US".
@@ -140,21 +149,26 @@ def words_for_error_rate(text: str) -> List[str]:
     # An address written out reads as spoken: "a@b.com" is "a at b dot com".
     text = text.replace("@", " at ")
     text = re.sub(r"(?<=[a-z0-9])\.(?=[a-z])", " dot ", text)
-    # "$ 3.50" is "$3.50".
-    text = re.sub(r"(?<=[$€£])\s+(?=\.?\d)", "", text)
-    text = re.sub(r"(?<![\w.$€£])\.(?!\d+\s*[$€£])(?=\d)", "0.", text)
-    # Keep a decimal point, or "2.5" reads as "25".
-    text = DECIMAL_OR_PUNCTUATION.sub(
-        lambda match: f" {match[1]} " if match[1] else " ", text
-    )
+    if keep_decimals:
+        # "three fifty" is "$3.50", so an amount is read without its point.
+        text = CURRENCY_AMOUNT.sub(
+            lambda match: match.group().replace(".", ""), text
+        )
+        text = re.sub(r"(?<![\w.])\.(?=\d)", "0.", text)
+        text = DECIMAL_OR_PUNCTUATION.sub(
+            lambda match: f" {match[1]} " if match[1] else " ", text
+        )
+    else:
+        text = re.sub(r"[^\w']+", " ", text)
     words = [
         word.strip("'")
         for word in text.split()
         if word.strip("'") and word.strip("'") not in FILLER_WORDS
     ]
-    return _without_repeated_phrases(
-        _with_spellings_joined(_number_words_to_digits(words))
-    )
+    words = _number_words_to_digits(words)
+    if keep_decimals:
+        words = _with_points_joined(words)
+    return _without_repeated_phrases(_with_spellings_joined(words))
 
 
 def word_errors(spoken: str, transcribed: str) -> Tuple[int, int]:
