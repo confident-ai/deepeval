@@ -73,7 +73,10 @@ def _number_words_to_digits(words: List[str]) -> List[str]:
             merged[-1] += word
         else:
             merged.append(word)
-    return merged
+    # "two point five" is the number written "2.5".
+    return re.sub(
+        r"(?<!\S)(\d+) point (?=\d+(?!\S))", r"\1.", " ".join(merged)
+    ).split()
 
 
 def _without_repeated_phrases(words: List[str]) -> List[str]:
@@ -127,6 +130,12 @@ def words_for_error_rate(text: str) -> List[str]:
     # An address written out reads as spoken: "a@b.com" is "a at b dot com".
     text = text.replace("@", " at ")
     text = re.sub(r"(?<=[a-z0-9])\.(?=[a-z])", " dot ", text)
+    # Keep a decimal point, or "2.5" reads as "25". Amounts with a currency
+    # sign stay as they are: "three fifty" is "$3.50".
+    text = re.sub(r"(?<![\w.$€£])\.(?=\d)", "0.", text)
+    text = re.sub(
+        r"(?<![\d.$€£])(\d+)\.(\d+)(?!\d|\.\d)", r" \1 point \2 ", text
+    )
     text = re.sub(r"[^\w']+", " ", text)
     words = [
         word.strip("'")

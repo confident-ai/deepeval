@@ -317,7 +317,7 @@ With `use_llm=False`, no judge is used. Each exchange is a line, scored by its w
 | --- | --- |
 | Line passes | At most `max_word_error_percent` of its words misheard, 20% by default |
 | Not counted as errors | Capitals, punctuation, curly or straight apostrophes, the fillers "um", "uh", "er", "ah", "hmm" and "mm", and a phrase of two or more words said twice in a row |
-| Numbers | Number words become digits first, so "one hundred and five" matches "105", "1,000" matches "1000" and "five five five" matches "555" |
+| Numbers | Number words become digits first, so "one hundred and five" matches "105", "1,000" matches "1000", "five five five" matches "555" and "two point five" matches "2.5" |
 | Left out | A line with under 3 spoken words after the above, such as "Yes, please." If every line is left out, the score is 1 |
 | Heard nearby | With `compare_against="audio"`, a line over the limit is transcribed again with 5 seconds more of its speaker's audio on each side, cut from the full call audio, since turn timestamps are often a few seconds off. Without full call audio, what the same speaker was heard saying in the turns just before and after stands in. If the transcript matches a stretch of that within the limit, the line passes |
 
