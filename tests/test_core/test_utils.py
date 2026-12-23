@@ -220,3 +220,12 @@ def test_update_pbar_noops_when_task_removed_between_callbacks():
     n = len(progress.records)
     update_pbar(progress, pbar_id=123, remove=True)  # should no-op after fix
     assert len(progress.records) == n
+
+
+def test_clean_nested_dict_strips_nul_from_keys_and_values():
+    from deepeval.utils import clean_nested_dict
+
+    assert clean_nested_dict({"bad\x00key": [{"inner\x00k": "v\x00al"}], 1: "x\x00y"}) == {
+        "badkey": [{"innerk": "val"}],
+        1: "xy",
+    }
