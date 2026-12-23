@@ -83,13 +83,16 @@ function readCache(): CacheFile {
 
 /** Identity for a test case: every field a metric can read. */
 export function testCaseCacheKey(testCase: AnyTestCase): string {
-  if (testCase.expectations)
-    return JSON.stringify({
-      expectations: testCase.expectations.toJSON(),
-      evidence: expectationEvidence(testCase),
-    });
+  const expectations = testCase.expectations && {
+    expectations: testCase.expectations.toJSON(),
+    evidence: expectationEvidence(testCase),
+  };
+  return JSON.stringify({ ...testCaseCacheFields(testCase), ...expectations });
+}
+
+function testCaseCacheFields(testCase: AnyTestCase) {
   if (testCase instanceof ConversationalTestCase) {
-    return JSON.stringify({
+    return {
       turns: testCase.turns.map((turn) => ({
         role: turn.role,
         content: turn.content,
@@ -97,9 +100,10 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
       })),
       scenario: testCase.scenario,
       expectedOutcome: testCase.expectedOutcome,
-    });
+      expectedTools: testCase.expectedTools,
+    };
   }
-  return JSON.stringify({
+  return {
     input: testCase.input,
     actualOutput: testCase.actualOutput,
     expectedOutput: testCase.expectedOutput,
@@ -107,7 +111,7 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
     retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
     toolsCalled: testCase.toolsCalled,
     expectedTools: testCase.expectedTools,
-  });
+  };
 }
 
 /**
