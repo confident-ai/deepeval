@@ -135,9 +135,13 @@ try:
             self.rich_manager.change_spinner_text(
                 self.task_descriptions["generating"]
             )
+            # transformers 5 removed Trainer.tokenizer.
+            tokenizer = getattr(self.trainer, "processing_class", None)
+            if tokenizer is None:
+                tokenizer = getattr(self.trainer, "tokenizer", None)
             test_cases = generate_test_cases(
                 self.trainer.model,
-                self.trainer.tokenizer,
+                tokenizer,
                 self.tokenizer_args,
                 self.evaluation_dataset,
             )

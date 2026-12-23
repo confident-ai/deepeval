@@ -67,7 +67,6 @@ training_args = TrainingArguments(
     per_device_train_batch_size=4,
     warmup_steps=500,
     weight_decay=0.01,
-    logging_dir="./logs",
     logging_steps=10,
 )
 ```
@@ -91,6 +90,7 @@ trainer = Trainer(
     model=llm,
     args=training_args,
     train_dataset=tokenized_dataset["train"],
+    processing_class=tokenizer,  # "tokenizer=" in transformers 4.45
 )
 ```
 
