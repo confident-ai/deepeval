@@ -4,7 +4,7 @@ import warnings
 
 import pytest
 from deepeval import evaluate
-from deepeval.metrics import DAGMetric, GEval
+from deepeval.metrics import BaseMetric, DAGMetric, ExactMatchMetric, GEval
 from deepeval.metrics.dag import (
     TaskNode,
     BinaryJudgementNode,
@@ -1113,7 +1113,7 @@ class GEvalLeafTemplate(GEvalTemplate):
 
 
 class GEvalLeafModel(DeepEvalBaseLLM):
-    """Deterministic judge: top verdict, and a raw score of 5 either way.
+    """Deterministic judge with a true verdict and a default raw score of 5.
 
     ``score_range`` is both the range the prompt asks for and the divisor
     ``GEval`` applies afterwards, so a judge that tracked the requested
@@ -1122,8 +1122,9 @@ class GEvalLeafModel(DeepEvalBaseLLM):
     as a score.
     """
 
-    def __init__(self, name: str = "geval-leaf-model"):
+    def __init__(self, name: str = "geval-leaf-model", *, score: int = 5):
         self.schema_calls = []
+        self.score = score
         super().__init__(model=name)
 
     def load_model(self):
@@ -1136,7 +1137,7 @@ class GEvalLeafModel(DeepEvalBaseLLM):
         if schema.__name__ == "BinaryJudgementVerdict":
             return schema(verdict=True, reason="mocked")
         if schema.__name__ == "ReasonScore":
-            return schema(score=5, reason="mocked")
+            return schema(score=self.score, reason="mocked")
 
         raise AssertionError(f"Unexpected schema: {schema.__name__}")
 
@@ -1148,7 +1149,7 @@ class GEvalLeafModel(DeepEvalBaseLLM):
         return self.name
 
 
-def build_geval_leaf(model: DeepEvalBaseLLM, **kwargs) -> GEval:
+def build_geval_leaf(model: str | DeepEvalBaseLLM | None, **kwargs) -> GEval:
     return GEval(
         name="Writing Quality",
         evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
@@ -1170,7 +1171,7 @@ class TestGEvalLeaf:
         )
 
     @staticmethod
-    def _build_metric(leaf: GEval, model, async_mode: bool) -> DAGMetric:
+    def _build_metric(leaf: BaseMetric, model, async_mode: bool) -> DAGMetric:
         judge = BinaryJudgementNode(
             criteria="Is the output non-empty?",
             evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
@@ -1215,11 +1216,50 @@ class TestGEvalLeaf:
 
         assert dag_score == standalone_score
 
-    def test_child_metric_keeps_its_own_settings_and_the_dag_judge(self):
-        """Only the judge is the DAG's; the rest belongs to the leaf."""
+    @pytest.mark.parametrize("model_name", [None, "leaf-judge"])
+    def test_leaf_judge_survives_a_json_round_trip(
+        self, model_name, monkeypatch
+    ):
+        from deepeval.metrics.utils import initialize_model
+
+        default = GEvalLeafModel("default-judge")
+        leaf_judge = GEvalLeafModel("leaf-judge")
+        dag_judge = GEvalLeafModel("dag-judge")
+
+        def resolve(model):
+            if model is None:
+                model = default
+            elif model == "leaf-judge":
+                model = leaf_judge
+            return initialize_model(model)
+
+        monkeypatch.setattr(
+            "deepeval.metrics.g_eval.g_eval.initialize_model",
+            resolve,
+        )
+        leaf = build_geval_leaf(model_name)
+        dag = self._build_metric(leaf, dag_judge, async_mode=False).dag
+        metric = DAGMetric(
+            name="Writing Quality",
+            dag=DeepAcyclicGraph.from_json(dag.to_json()),
+            model=dag_judge,
+            include_reason=False,
+            async_mode=False,
+        )
+
+        metric.measure(self._test_case(), _show_indicator=False)
+
+        assert ("ReasonScore" in leaf_judge.schema_calls) == (
+            model_name is not None
+        )
+        assert ("ReasonScore" in dag_judge.schema_calls) == (model_name is None)
+        assert default.schema_calls == []
+
+    def test_child_metric_keeps_its_own_settings(self):
         dag_model = GEvalLeafModel("dag-judge")
+        leaf_model = GEvalLeafModel("leaf-judge")
         leaf = build_geval_leaf(
-            GEvalLeafModel("leaf-judge"),
+            leaf_model,
             strict_mode=True,
             top_logprobs=5,
             async_mode=False,
@@ -1228,11 +1268,6 @@ class TestGEvalLeaf:
             _include_g_eval_suffix=False,
             evaluation_template=GEvalLeafTemplate,
         )
-        # A custom judge is never native, so flip the flag by hand to stand in for
-        # a leaf that carries a native one. Building a real native model here would
-        # drag in an optional provider package that CI does not install.
-        leaf.using_native_model = True
-
         copied = self._copy_leaf(leaf, dag_model)
 
         assert copied.rubric == GEVAL_LEAF_RUBRIC
@@ -1245,14 +1280,155 @@ class TestGEvalLeaf:
         assert copied.evaluation_template is GEvalLeafTemplate
         # The leaf asked to be verbose; the DAG silences it on purpose.
         assert copied.verbose_mode is False
-        # The DAG's judge replaces the leaf's own model and 'using_native_model'
-        # is re-derived from it. Overriding an *explicit* model is a known
-        # defect that this fix deliberately leaves alone, not behaviour worth
-        # wanting; the assertions stay because they are the only thing pinning
-        # the injection a leaf without a model of its own depends on.
-        assert copied.model is dag_model
-        assert copied.evaluation_model == "dag-judge"
+        assert copied.model is leaf_model
+        assert copied.evaluation_model == "leaf-judge"
         assert copied.using_native_model is False
+
+    def test_custom_metric_owns_its_judge_configuration(self):
+        class CustomMetric(ExactMatchMetric):
+            def __init__(self, **kwargs):
+                super().__init__(**kwargs)
+                self._judge_model_args = {"temperature": 0}
+
+        metric = self._build_metric(
+            CustomMetric(), GEvalLeafModel(), async_mode=False
+        )
+        case = LLMTestCase(
+            input="Repeat X", actual_output="X", expected_output="X"
+        )
+        assert metric.measure(case, _show_indicator=False) == 1.0
+
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_cache_distinguishes_explicit_leaf_judges(
+        self, nested, monkeypatch
+    ):
+        from deepeval.metrics.utils import initialize_model
+        from deepeval.models import LocalModel
+        from deepeval.test_run.cache import Cache, MetricConfiguration
+
+        parent = GEvalLeafModel("dag")
+        monkeypatch.setattr(
+            "deepeval.metrics.g_eval.g_eval.initialize_model",
+            lambda model: initialize_model(parent if model is None else model),
+        )
+
+        def build(branches):
+            root = BinaryJudgementNode(criteria="Is the reply helpful?")
+            for verdict, name in branches:
+                leaf = build_geval_leaf(
+                    LocalModel(
+                        model=name,
+                        base_url="http://judge.example/v1",
+                        api_key="test-key",
+                    )
+                    if name
+                    else None
+                )
+                root.add_verdict(verdict, then=leaf)
+            dag = DAGMetric(
+                name="Quality", dag=DeepAcyclicGraph([root]), model=parent
+            )
+            return (
+                self._build_metric(dag, parent, async_mode=False)
+                if nested
+                else dag
+            )
+
+        inherited = ((True, None), (False, None))
+        choices = [
+            inherited,
+            ((True, "first"), (False, None)),
+            ((True, "first"), (False, "second")),
+            ((True, "second"), (False, "first")),
+            ((False, "first"), (True, "second")),
+        ]
+        for cached in choices:
+            config = Cache.create_metric_configuration(build(cached))
+            serialized = config.model_dump_json(exclude_none=True)
+            if cached == inherited:
+                # Older cache files have no leaf model information.
+                assert "dag_judge_key" not in serialized
+            stored = MetricConfiguration.model_validate_json(serialized)
+            for current in choices:
+                assert Cache.same_metric_configs(build(current), stored) == (
+                    current == cached
+                )
+
+    @pytest.mark.parametrize("provider", ["local", "azure", "anthropic"])
+    def test_cache_distinguishes_leaf_judge_routes(self, provider):
+        from deepeval.models import AnthropicModel, AzureOpenAIModel, LocalModel
+        from deepeval.test_run.cache import Cache
+
+        def metric(route, api_key):
+            if provider == "local":
+                model = LocalModel(
+                    model="judge",
+                    base_url=f"http://{route}.example/v1",
+                    api_key=api_key,
+                )
+            elif provider == "anthropic":
+                model = AnthropicModel(
+                    base_url=f"https://{route}.example", api_key=api_key
+                )
+            else:
+                model = AzureOpenAIModel(
+                    model="gpt-4o",
+                    base_url="https://example.openai.azure.com",
+                    deployment_name=route,
+                    api_version="2024-10-21",
+                    api_key=api_key,
+                )
+            return self._build_metric(
+                build_geval_leaf(model), GEvalLeafModel(), False
+            )
+
+        cached = Cache.create_metric_configuration(metric("first", "test-key"))
+        assert Cache.same_metric_configs(metric("first", "rotated-key"), cached)
+        assert not Cache.same_metric_configs(
+            metric("second", "test-key"), cached
+        )
+
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_cache_remeasures_custom_leaf_judges(self, nested):
+        from deepeval.evaluate.utils import create_metric_data
+        from deepeval.test_run.cache import (
+            Cache,
+            CachedMetricData,
+            CachedTestCase,
+        )
+
+        parent = GEvalLeafModel("dag")
+
+        def build(backend_score):
+            leaf = build_geval_leaf(
+                GEvalLeafModel("shared-judge", score=backend_score)
+            )
+            metric = self._build_metric(leaf, parent, async_mode=False)
+            if nested:
+                return self._build_metric(metric, parent, async_mode=False)
+            return metric
+
+        case = self._test_case()
+        first = build(5)
+        assert first.measure(case, _show_indicator=False) == 1.0
+        recorded = CachedTestCase(
+            cached_metrics_data=[
+                CachedMetricData(
+                    metric_data=create_metric_data(first),
+                    metric_configuration=Cache.create_metric_configuration(
+                        first
+                    ),
+                )
+            ]
+        )
+        cached_case = CachedTestCase.model_validate_json(
+            recorded.model_dump_json()
+        )
+
+        second = build(1)
+        assert Cache.get_metric_data(second, cached_case) is None
+        assert second.measure(case, _show_indicator=False) == 0.0
+        assert Cache.get_metric_data(first, cached_case) is None
 
     def test_child_metric_keeps_a_threshold_strict_mode_did_not_set(self):
         """'threshold' has to survive the copy on its own, not via strict_mode."""

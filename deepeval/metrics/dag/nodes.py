@@ -14,7 +14,6 @@ from deepeval.metrics.g_eval.g_eval import GEval
 from deepeval.metrics.g_eval.utils import G_EVAL_PARAMS
 from deepeval.metrics.utils import (
     copy_metrics,
-    initialize_model,
     a_generate_with_schema_and_extract,
     generate_with_schema_and_extract,
     generate_binary_judgement,
@@ -107,22 +106,8 @@ class VerdictNode(BaseNode):
         )
 
     def _build_child_metric(self, metric: BaseMetric):
-        copied = copy_metrics([self.child])[0]
+        copied = copy_metrics([self.child], fallback_model=metric.model)[0]
         copied.verbose_mode = False
-        if isinstance(copied, GEval):
-            # A GEval leaf usually carries no 'model' of its own, so the
-            # DAG's judge drives it. Override the judge on the copy instead
-            # of rebuilding the metric from a subset of its arguments, which
-            # dropped 'rubric', 'strict_mode', 'top_logprobs',
-            # 'evaluation_template', 'async_mode', 'flaky' and
-            # '_include_g_eval_suffix'.
-            # TODO: a leaf that was given an explicit 'model' still has it
-            # overridden here. Only a leaf without one should fall back to
-            # the DAG's judge.
-            copied.model, copied.using_native_model = initialize_model(
-                metric.model
-            )
-            copied.evaluation_model = copied.model.get_model_name()
         return copied
 
     def _run_child_metric(self, metric: BaseMetric, test_case: LLMTestCase):
