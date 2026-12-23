@@ -1217,19 +1217,37 @@ def observe(
                     it = iter(original_gen)
                     last_yielded_value = None
                     return_value = None
+                    # What the caller passed in with send() or throw(), to
+                    # hand to the wrapped generator as `yield from` would.
+                    sent = None
+                    thrown = None
                     try:
                         while True:
                             observer.activate()
                             try:
                                 # 1. Pull the next chunk
-                                value = next(it)
+                                if thrown is not None:
+                                    try:
+                                        value = it.throw(thrown)
+                                    finally:
+                                        # Drop the reference so the
+                                        # exception's traceback does not
+                                        # keep this frame alive.
+                                        thrown = None
+                                else:
+                                    value = it.send(sent)
                                 last_yielded_value = value
                             except StopIteration as e:
                                 return_value = e.value
                                 break
                             finally:
                                 observer.deactivate()
-                            yield value
+                            try:
+                                sent = yield value
+                            except GeneratorExit:
+                                raise
+                            except BaseException as e:
+                                thrown = e
                             # After resume (potentially in a new thread),
                             # restore ContextVars before the next iteration
                             # runs user code that may create child spans.
@@ -1242,6 +1260,7 @@ def observe(
                             if return_value is not None
                             else last_yielded_value
                         )
+                        return return_value
                     except Exception as e:
                         current_span_context.set(_span)
                         if _trace is not None:
