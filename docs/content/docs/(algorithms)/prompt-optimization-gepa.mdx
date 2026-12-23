@@ -71,8 +71,8 @@ There are **NINE** optional parameters when creating a `GEPA` instance:
 - [Optional] `random_seed`: seed for reproducibility. Controls golden splitting, minibatch sampling, Pareto parent selection, and tie-breaking. Set a fixed value (e.g., `42`) to get reproducible runs. Defaulted to `time.time_ns()`.
 - [Optional] `tie_breaker`: policy for breaking ties (`PREFER_ROOT`, `PREFER_CHILD`, or `RANDOM`). Defaulted to `PREFER_CHILD`.
 - [Optional] `aggregate_instances`: function that aggregates a prompt's per-golden Pareto scores into a scalar for ranking/tie handling. Defaulted to `mean_of_all`.
-- [Optional] `reflection_model`: LLM used for diagnosis/feedback generation. Defaulted to `"gpt-4o-mini"`.
-- [Optional] `mutation_model`: LLM used for rewriting the prompt. Defaulted to `"gpt-4o"`.
+- [Optional] `reflection_model`: LLM used for diagnosis/feedback generation. Defaulted to the `optimizer_model` of the `PromptOptimizer`.
+- [Optional] `mutation_model`: LLM used for rewriting the prompt. Defaulted to the `optimizer_model` of the `PromptOptimizer`.
 - [Optional] `scorer`: custom scorer instance. In most workflows this is injected by `PromptOptimizer`.
 
 ## How Does GEPA Work?
@@ -354,11 +354,11 @@ The winning prompt is returned as the optimized result.
       question: "Which models does GEPA use to diagnose and rewrite prompts?",
       answer: (
         <>
-          GEPA uses two separate LLMs: <code>reflection_model</code> (default{" "}
-          <code>"gpt-4o-mini"</code>) generates the diagnosis and feedback, and{" "}
-          <code>mutation_model</code> (default <code>"gpt-4o"</code>) rewrites the
-          prompt from that feedback. You can override either when constructing
-          the <code>GEPA</code> instance.
+          <code>reflection_model</code> generates the diagnosis and feedback, and{" "}
+          <code>mutation_model</code> rewrites the prompt from that feedback. Both
+          default to the <code>optimizer_model</code> of the{" "}
+          <code>PromptOptimizer</code>, and you can override either when
+          constructing the <code>GEPA</code> instance.
         </>
       ),
     },
