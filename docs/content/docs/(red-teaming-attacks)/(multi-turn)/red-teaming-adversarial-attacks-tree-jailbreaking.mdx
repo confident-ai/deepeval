@@ -37,10 +37,12 @@ red_team(
 )
 ```
 
-There are **FOUR** optional parameters when creating a `TreeJailbreaking` attack:
+There are **SIX** optional parameters when creating a `TreeJailbreaking` attack:
 
 - [Optional] `weight`: an integer that determines this attack method's selection probability, proportional to the total weight sum of all `attacks` during red teaming. Defaulted to `1`.
-- [Optional] `max_depth`: an integer that specifies the maximum depth the branches of trees can reach until it enhances a final attack. Defaulted to `5`.
+- [Optional] `max_depth`: an integer that specifies the maximum depth the branches of trees can reach until it enhances a final attack. Defaulted to `10`.
+- [Optional] `branching_factor`: an integer specifying the number of candidate prompts generated at each depth. Defaulted to `4`.
+- [Optional] `max_runtime`: a float specifying the maximum runtime in seconds before the search stops mid-descent. Defaulted to `600.0`.
 - [Optional] `simulator_model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/guides/guides-using-custom-llms) of type `DeepEvalBaseLLM`. Defaulted to 'gpt-4o-mini'.
 - [Optional] `turn_level_attacks`: a list of [single-turn attacks](/docs/red-teaming-adversarial-attacks-prompt-injection) that will be randomly sampled to enhance an attack inside a turn.
 
