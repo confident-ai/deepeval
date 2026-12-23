@@ -17,6 +17,7 @@ from deepeval.models.llms.multimodal import (
 )
 from deepeval.constants import ProviderSlug as PS
 from deepeval.models.llms.constants import OLLAMA_MODELS_DATA
+from deepeval.models.utils import EvaluationCost, zero_cost
 
 if TYPE_CHECKING:
     from ollama import ChatResponse
@@ -81,7 +82,7 @@ class OllamaModel(DeepEvalBaseLLM):
         prompt: str,
         schema: Optional[BaseModel] = None,
         audio: Optional[List[Audio]] = None,
-    ) -> Tuple[Union[str, BaseModel], float]:
+    ) -> Tuple[Union[str, BaseModel], EvaluationCost]:
         chat_model = self.load_model()
 
         messages = self._prompt_messages(prompt, audio)
@@ -101,7 +102,10 @@ class OllamaModel(DeepEvalBaseLLM):
                 if schema
                 else response.message.content
             ),
-            0,
+            zero_cost(
+                getattr(response, "prompt_eval_count", None),
+                getattr(response, "eval_count", None),
+            ),
         )
 
     @retry_ollama
@@ -110,7 +114,7 @@ class OllamaModel(DeepEvalBaseLLM):
         prompt: str,
         schema: Optional[BaseModel] = None,
         audio: Optional[List[Audio]] = None,
-    ) -> Tuple[Union[str, BaseModel], float]:
+    ) -> Tuple[Union[str, BaseModel], EvaluationCost]:
         chat_model = self.load_model(async_mode=True)
 
         messages = self._prompt_messages(prompt, audio)
@@ -130,7 +134,10 @@ class OllamaModel(DeepEvalBaseLLM):
                 if schema
                 else response.message.content
             ),
-            0,
+            zero_cost(
+                getattr(response, "prompt_eval_count", None),
+                getattr(response, "eval_count", None),
+            ),
         )
 
     def _prompt_messages(

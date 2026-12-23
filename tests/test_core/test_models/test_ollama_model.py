@@ -108,3 +108,127 @@ def test_ollama_generate_returns_zero_cost(mock_require_dep, settings):
     output, cost = model.generate("test prompt")
     assert cost == 0
     assert output == "test output"
+
+
+def _ollama_model_with_response(mock_require_dep, settings, response):
+    from unittest.mock import AsyncMock, MagicMock
+
+    reset_settings(reload_dotenv=False)
+    with settings.edit(persist=False):
+        settings.LOCAL_MODEL_BASE_URL = "http://localhost:11434"
+    mock_require_dep.return_value = make_fake_ollama_module(_RecordingClient)
+
+    model = OllamaModel(model="llama3")
+    sync_client = MagicMock()
+    sync_client.chat.return_value = response
+    async_client = MagicMock()
+    async_client.chat = AsyncMock(return_value=response)
+    model.load_model = lambda async_mode=False: (
+        async_client if async_mode else sync_client
+    )
+    return model
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_generate_cost_carries_token_counts(mock_require_dep, settings):
+    from types import SimpleNamespace
+
+    response = SimpleNamespace(
+        message=SimpleNamespace(content="test output"),
+        prompt_eval_count=120,
+        eval_count=30,
+    )
+    model = _ollama_model_with_response(mock_require_dep, settings, response)
+
+    output, cost = model.generate("test prompt")
+
+    assert output == "test output"
+    assert cost == 0
+    assert (cost.input_tokens, cost.output_tokens) == (120, 30)
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+async def test_ollama_a_generate_cost_carries_token_counts(
+    mock_require_dep, settings
+):
+    from types import SimpleNamespace
+
+    response = SimpleNamespace(
+        message=SimpleNamespace(content="test output"),
+        prompt_eval_count=120,
+        eval_count=30,
+    )
+    model = _ollama_model_with_response(mock_require_dep, settings, response)
+
+    output, cost = await model.a_generate("test prompt")
+
+    assert output == "test output"
+    assert cost == 0
+    assert (cost.input_tokens, cost.output_tokens) == (120, 30)
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_generate_leaves_unreported_token_counts_unknown(
+    mock_require_dep, settings
+):
+    from types import SimpleNamespace
+
+    # Ollama leaves prompt_eval_count out when the whole prompt was cached.
+    response = SimpleNamespace(
+        message=SimpleNamespace(content="test output"),
+        prompt_eval_count=None,
+        eval_count=30,
+    )
+    model = _ollama_model_with_response(mock_require_dep, settings, response)
+
+    _, cost = model.generate("test prompt")
+
+    assert cost == 0
+    assert (cost.input_tokens, cost.output_tokens) == (None, 30)
+
+
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_metric_with_ollama_judge_records_token_counts(
+    mock_require_dep, settings
+):
+    from types import SimpleNamespace
+
+    from pydantic import BaseModel
+
+    from deepeval.metrics import BaseMetric
+    from deepeval.metrics.utils import generate_with_schema_and_extract
+
+    class Verdict(BaseModel):
+        verdict: str
+
+    class _Metric(BaseMetric):
+        def measure(self, test_case, *args, **kwargs):
+            return 0.0
+
+        async def a_measure(self, test_case, *args, **kwargs):
+            return 0.0
+
+        def is_successful(self):
+            return True
+
+    response = SimpleNamespace(
+        message=SimpleNamespace(content='{"verdict": "yes"}'),
+        prompt_eval_count=120,
+        eval_count=30,
+    )
+    model = _ollama_model_with_response(mock_require_dep, settings, response)
+    metric = _Metric()
+    metric.model, metric.using_native_model = model, True
+    metric.evaluation_cost, metric.input_tokens, metric.output_tokens = 0, 0, 0
+
+    for _ in range(2):
+        generate_with_schema_and_extract(
+            metric,
+            "prompt",
+            Verdict,
+            extract_schema=lambda s: s.verdict,
+            extract_json=lambda d: d["verdict"],
+        )
+
+    assert metric.evaluation_cost == 0
+    assert (metric.input_tokens, metric.output_tokens) == (240, 60)
