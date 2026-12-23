@@ -13,7 +13,9 @@ from deepeval.models.llms.utils import trim_and_load_json
 from deepeval.models.llms.multimodal import to_openai_content
 from deepeval.test_case import Audio
 from deepeval.models.utils import (
+    EvaluationCost,
     require_secret_api_key,
+    zero_cost,
 )
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.constants import ProviderSlug as PS
@@ -87,7 +89,7 @@ class LocalModel(DeepEvalBaseLLM):
         prompt: str,
         schema: Optional[BaseModel] = None,
         audio: Optional[List[Audio]] = None,
-    ) -> Tuple[Union[str, BaseModel], float]:
+    ) -> Tuple[Union[str, BaseModel], EvaluationCost]:
 
         content = to_openai_content(
             prompt,
@@ -104,12 +106,13 @@ class LocalModel(DeepEvalBaseLLM):
             **self.generation_kwargs,
         )
         res_content = response.choices[0].message.content
+        cost = self._token_cost(response)
 
         if schema:
             json_output = trim_and_load_json(res_content)
-            return schema.model_validate(json_output), 0.0
+            return schema.model_validate(json_output), cost
         else:
-            return res_content, 0.0
+            return res_content, cost
 
     @retry_local
     async def a_generate(
@@ -117,7 +120,7 @@ class LocalModel(DeepEvalBaseLLM):
         prompt: str,
         schema: Optional[BaseModel] = None,
         audio: Optional[List[Audio]] = None,
-    ) -> Tuple[Union[str, BaseModel], float]:
+    ) -> Tuple[Union[str, BaseModel], EvaluationCost]:
 
         content = to_openai_content(
             prompt,
@@ -134,12 +137,23 @@ class LocalModel(DeepEvalBaseLLM):
             **self.generation_kwargs,
         )
         res_content = response.choices[0].message.content
+        cost = self._token_cost(response)
 
         if schema:
             json_output = trim_and_load_json(res_content)
-            return schema.model_validate(json_output), 0.0
+            return schema.model_validate(json_output), cost
         else:
-            return res_content, 0.0
+            return res_content, cost
+
+    @staticmethod
+    def _token_cost(response: ChatCompletion) -> EvaluationCost:
+        # A local server is free to call, but its token counts still belong
+        # on the metric.
+        usage = getattr(response, "usage", None)
+        return zero_cost(
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
 
     ###############################################
     # Model
