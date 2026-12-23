@@ -741,7 +741,12 @@ def batcher(iterator, batch_size=4, progress=False):
 
 def clean_nested_dict(data):
     if isinstance(data, dict):
-        return {key: clean_nested_dict(value) for key, value in data.items()}
+        return {
+            (
+                key.replace("\x00", "") if isinstance(key, str) else key
+            ): clean_nested_dict(value)
+            for key, value in data.items()
+        }
     elif isinstance(data, list):
         return [clean_nested_dict(item) for item in data]
     elif isinstance(data, str):

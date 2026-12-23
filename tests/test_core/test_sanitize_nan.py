@@ -97,6 +97,12 @@ class TestMakeJsonSerializable:
         circular.append(circular)
         assert make_json_serializable(circular) == ["<circular>"]
 
+    def test_nul_bytes_stripped_from_dict_keys_and_values(self):
+        result = make_json_serializable(
+            {"bad\x00key": {"inner\x00k": "v\x00al"}}
+        )
+        assert result == {"badkey": {"innerk": "val"}}
+
     def test_trace_tools_called_types_serialize_as_function(self):
         tools_called = [
             ToolCall(name="lookup_fund"),
@@ -194,6 +200,12 @@ class TestMakeJsonSerializableForMetadata:
         circular = []
         circular.append(circular)
         assert make_json_serializable_for_metadata(circular) == ["<circular>"]
+
+    def test_nul_bytes_stripped_from_dict_keys_and_values(self):
+        result = make_json_serializable_for_metadata(
+            {"bad\x00key": {"inner\x00k": "v\x00al"}}
+        )
+        assert result == {"badkey": {"innerk": "val"}}
 
 
 # ---------------------------------------------------------------------------
