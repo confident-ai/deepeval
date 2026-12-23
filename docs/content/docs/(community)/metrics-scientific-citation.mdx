@@ -1,0 +1,101 @@
+---
+id: metrics-scientific-citation
+title: Scientific Citation
+sidebar_label: Scientific Citation
+languages: [python]
+---
+
+<MetricTagsDisplayer community={true} singleTurn={true} usesLLMs={false} referenceless={true} />
+
+The `ScientificCitationMetric` deterministically verifies scientific references in `actual_output` — bare DOIs, `doi.org` links, BibTeX entries, and optional structured citation records — against Crossref and OpenAlex without calling an LLM judge.
+
+:::info
+The `ScientificCitationMetric` is a **community metric**. Community metrics are not exported from `deepeval.metrics` — import it explicitly from `deepeval.metrics.community` instead.
+:::
+
+:::note
+This metric complements [`CitationFaithfulnessMetric`](/docs/metrics-citation-faithfulness). `CitationFaithfulnessMetric` checks whether `[N]` markers point to the right passage inside `retrieval_context`. `ScientificCitationMetric` checks whether cited scientific papers actually exist in Crossref/OpenAlex and whether their titles, first authors, and publication years match canonical bibliographic records — catching ghost DOIs and bibliographic drift with zero LLM cost.
+:::
+
+## Required Arguments
+
+To use `ScientificCitationMetric`, provide the following argument on [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `actual_output`
+
+You may optionally pass structured references in `metadata={"citations": [...]}` (each item supporting `key`, `doi`, `title`, `first_author`, and `year`).
+
+## Usage
+
+```python
+from deepeval import evaluate
+from deepeval.test_case import LLMTestCase
+from deepeval.metrics.community import ScientificCitationMetric
+
+metric = ScientificCitationMetric(
+    threshold=1.0,
+    cache_dir=".citation-cache",  # optional atomic JSON cache with negative TTL
+)
+
+test_case = LLMTestCase(
+    input="Summarize foundational deep learning papers with BibTeX.",
+    actual_output="""
+    @article{lecun2015,
+      title = {Deep learning},
+      author = {LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey},
+      year = {2015},
+      doi = {10.1038/nature14539}
+    }
+    """,
+)
+
+# Standalone usage
+# metric.measure(test_case)
+# print(metric.score, metric.reason)
+
+evaluate(test_cases=[test_case], metrics=[metric])
+```
+
+### Offline & Air-Gapped CI
+
+Populate `cache_dir` once online, then replay deterministically with zero network requests:
+
+```python
+metric = ScientificCitationMetric(
+    cache_dir=".citation-cache",
+    offline=True,
+    fail_on_unverified=True,
+)
+```
+
+## Parameters
+
+- [Optional] `threshold`: minimum passing score, or `None` for score-only mode. Defaults to `1.0`.
+- [Optional] `cache_dir`: path to an atomic on-disk JSON lookup cache. Defaults to `None` (in-memory cache for the metric instance).
+- [Optional] `offline`: when `True`, never issues network requests and replays only cached results. Defaults to `False`.
+- [Optional] `negative_ttl_days`: number of days before cached negative (`not_found`) lookups are re-queried online. Defaults to `30.0`.
+- [Optional] `timeout`: per-request HTTP timeout in seconds for Crossref/OpenAlex. Defaults to `15.0`.
+- [Optional] `title_threshold`: minimum normalized title similarity required to count a title match as verified. Defaults to `0.90`.
+- [Optional] `title_found_threshold`: minimum title similarity required to treat a title-search candidate as the same work. Defaults to `0.75`.
+- [Optional] `fail_on_unverified`: when `True`, entries that could not be checked due to network errors or offline cache misses count against the score. Defaults to `False`.
+- [Optional] `score_when_no_citations`: score returned when `actual_output` contains no extractable citations. Defaults to `1.0` (set to `0.0` when citations are mandatory).
+- [Optional] `resolver`: custom `ReferenceResolver` implementation for private catalogs or deterministic unit tests.
+- [Optional] `include_reason`: whether to populate `metric.reason`. Defaults to `True`.
+- [Optional] `strict_mode`: enforces a binary `1.0` / `0.0` score with threshold `1.0`. Defaults to `False`.
+- [Optional] `verbose_mode`: prints intermediate extraction and verification logs. Defaults to `False`.
+- [Optional] `flaky`: marks the metric as flaky. Defaults to `False`.
+
+## How Is It Calculated?
+
+Each extracted citation receives one of four explicit verdicts:
+
+| Verdict | Meaning |
+| --- | --- |
+| `verified` | DOI or title resolved and every supplied field (title, first author, year) matches the canonical record. |
+| `mismatch` | A work matched, but the title, first author, publication year, or cited DOI disagrees with the canonical record. |
+| `not_found` | Lookup succeeded across Crossref and OpenAlex and no matching DOI or title exists. |
+| `unverified` | A transient network failure or offline cache miss prevented verification (never mislabeled as `not_found`). |
+
+<Equation formula="\text{Scientific Citation Score} = \frac{\text{Verified Citations}}{\text{Evaluated Citations}}" />
+
+When `fail_on_unverified=False`, `unverified` entries are excluded from the denominator and flagged in `reason`. When `fail_on_unverified=True`, `unverified` entries are included in the denominator so CI fails closed.
