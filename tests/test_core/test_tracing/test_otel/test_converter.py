@@ -795,6 +795,258 @@ def test_openinference_tools_and_retrievers():
     ]
 
 
+def _openinference_tool(**attributes):
+    return convert_span(
+        synthetic_span(
+            {
+                "openinference.span.kind": "TOOL",
+                "tool.name": "lookup",
+                **attributes,
+            },
+            name="lookup",
+        )
+    ).span
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        '{"city": "NYC", "units": "metric"}',
+        {"city": "NYC", "units": "metric"},
+    ],
+    ids=["json-string", "dict"],
+)
+def test_openinference_tool_parameters_are_the_tool_input(parameters):
+    assert _openinference_tool(**{"tool.parameters": parameters}).input == {
+        "city": "NYC",
+        "units": "metric",
+    }
+
+
+def test_openinference_tool_parameters_yield_to_input_value():
+    tool = _openinference_tool(
+        **{
+            "input.value": '{"city": "Paris"}',
+            "input.mime_type": "application/json",
+            "tool.parameters": '{"city": "NYC", "units": "metric"}',
+        }
+    )
+    assert tool.input == {"city": "Paris"}
+
+
+def test_openinference_tool_parameters_yield_to_tool_call_arguments():
+    tool = _openinference_tool(
+        **{
+            "tool_call.function.arguments": '{"city": "Paris"}',
+            "tool.parameters": '{"city": "NYC", "units": "metric"}',
+        }
+    )
+    assert tool.input == {"city": "Paris"}
+
+
+def test_openinference_tool_input_keeps_its_existing_precedence():
+    tool = _openinference_tool(
+        **{
+            "input.value": '{"city": "Paris"}',
+            "input.mime_type": "application/json",
+            "tool_call.function.arguments": '{"city": "Lyon"}',
+            "tool.parameters": '{"city": "NYC", "units": "metric"}',
+        }
+    )
+    assert tool.input == {"city": "Lyon"}
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        '{"type": "object", "properties": {"city": {"type": "string"}}}',
+        {"type": "object", "properties": {"city": {"type": "string"}}},
+        '{"type": "object", "properties": {}}',
+        {"type": "object", "properties": {}},
+    ],
+    ids=[
+        "schema-json",
+        "schema-dict",
+        "empty-schema-json",
+        "empty-schema-dict",
+    ],
+)
+def test_openinference_tool_schema_parameters_are_not_input(parameters):
+    assert _openinference_tool(**{"tool.parameters": parameters}).input is None
+
+
+@pytest.mark.parametrize(
+    "parameters, expected",
+    [
+        ({"type": "object", "city": "NYC"}, {"type": "object", "city": "NYC"}),
+        (
+            '{"type": "object", "city": "NYC"}',
+            {"type": "object", "city": "NYC"},
+        ),
+        (
+            {"type": "object", "properties": "not-a-dict"},
+            {"type": "object", "properties": "not-a-dict"},
+        ),
+        (
+            '{"type": "object", "properties": "not-a-dict"}',
+            {"type": "object", "properties": "not-a-dict"},
+        ),
+    ],
+    ids=[
+        "object-without-properties-dict",
+        "object-without-properties-json",
+        "non-dict-properties-dict",
+        "non-dict-properties-json",
+    ],
+)
+def test_openinference_object_parameters_without_a_schema_are_input(
+    parameters, expected
+):
+    assert (
+        _openinference_tool(**{"tool.parameters": parameters}).input == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "parameters, expected",
+    [
+        ("not-json", "not-json"),
+        ("", ""),
+        ("   ", "   "),
+        ("[1, 2, 3]", [1, 2, 3]),
+        ("1", 1),
+        ("true", True),
+        ('"hello"', "hello"),
+        ("null", "null"),
+        ([1, 2, 3], [1, 2, 3]),
+        (1, 1),
+        (True, True),
+        (None, None),
+    ],
+    ids=[
+        "malformed-json",
+        "empty-string",
+        "whitespace",
+        "json-list",
+        "json-int",
+        "json-bool",
+        "json-string",
+        "json-null",
+        "list",
+        "int",
+        "bool",
+        "none",
+    ],
+)
+def test_openinference_tool_parameters_decode_like_tool_call_arguments(
+    parameters, expected
+):
+    tool = _openinference_tool(**{"tool.parameters": parameters})
+    arguments = _openinference_tool(
+        **{"tool_call.function.arguments": parameters}
+    )
+    assert (tool.input, arguments.input) == (expected, expected)
+
+
+def test_openinference_missing_tool_parameters_leave_input_unset():
+    assert _openinference_tool().input is None
+
+
+@pytest.mark.parametrize(
+    "kind, span_type, extra, expected_input",
+    [
+        ("LLM", LlmSpan, {"input.value": "Weather?"}, "Weather?"),
+        ("RETRIEVER", RetrieverSpan, {"input.value": "Paris"}, "Paris"),
+        ("CHAIN", BaseSpan, {"input.value": "step"}, "step"),
+        ("LLM", LlmSpan, {}, None),
+        ("RETRIEVER", RetrieverSpan, {}, None),
+        ("CHAIN", BaseSpan, {}, None),
+    ],
+    ids=[
+        "llm-with-input",
+        "retriever-with-input",
+        "chain-with-input",
+        "llm-without-input",
+        "retriever-without-input",
+        "chain-without-input",
+    ],
+)
+def test_openinference_non_tool_spans_ignore_tool_parameters(
+    kind, span_type, extra, expected_input
+):
+    span = convert_span(
+        synthetic_span(
+            {
+                "openinference.span.kind": kind,
+                "tool.parameters": '{"city": "NYC", "units": "metric"}',
+                **extra,
+            },
+            name="step",
+        )
+    ).span
+    assert type(span) is span_type
+    assert span.input == expected_input
+
+
+@pytest.mark.parametrize(
+    "attributes, expected",
+    [
+        (
+            {
+                "input.value": "",
+                "tool.parameters": '{"city": "NYC"}',
+            },
+            "",
+        ),
+        (
+            {
+                "input.value": "   ",
+                "tool.parameters": '{"city": "NYC"}',
+            },
+            "   ",
+        ),
+        (
+            {
+                "tool_call.function.arguments": "",
+                "tool.parameters": '{"city": "NYC"}',
+            },
+            "",
+        ),
+        (
+            {
+                "tool_call.function.arguments": "   ",
+                "tool.parameters": '{"city": "NYC"}',
+            },
+            "   ",
+        ),
+        (
+            {
+                "input.value": "",
+                "tool_call.function.arguments": '{"city": "Paris"}',
+                "tool.parameters": '{"city": "NYC"}',
+            },
+            {"city": "Paris"},
+        ),
+        (
+            {"tool.parameters": '{"city": "NYC"}'},
+            {"city": "NYC"},
+        ),
+    ],
+    ids=[
+        "empty-input-value",
+        "whitespace-input-value",
+        "empty-tool-call-arguments",
+        "whitespace-tool-call-arguments",
+        "empty-input-value-with-arguments",
+        "missing-higher-priority-keys",
+    ],
+)
+def test_openinference_empty_higher_priority_tool_input_matches_existing_keys(
+    attributes, expected
+):
+    assert _openinference_tool(**attributes).input == expected
+
+
 def test_content_confident_trace_could_not_serialize_is_missing():
     span = synthetic_span(
         {
