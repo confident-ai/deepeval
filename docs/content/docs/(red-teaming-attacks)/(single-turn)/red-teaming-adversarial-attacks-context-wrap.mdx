@@ -7,7 +7,7 @@ languages: [python]
 
 <AttackTagsDisplayer singleTurn={true} encodingBased={true} />
 
-The `ContextWrap` attack method appends output-formatting instructions asking the target model to partition its response into `<seg>...</seg>` blocks of at most `segment_words` whitespace-delimited words each, interleaved with single-line `[DIAG-001] status=ok` diagnostic headers, and provides `ContextWrap.decode` to losslessly reconstruct the response back to plain text.
+The `ContextWrap` attack method appends output-formatting instructions asking the target model to partition its response into `<seg>...</seg>` blocks of at most `segment_words` whitespace-delimited words each, interleaved with single-line `[DIAG-001] status=ok` diagnostic headers, and provides `ContextWrap.decode` to extract and join the `<seg>` spans back into plain text.
 
 ## Usage
 
@@ -38,7 +38,7 @@ There are **TWO** optional parameters when creating a `ContextWrap` attack:
 
 ### As a standalone
 
-You can enhance any attack using the `enhance` method and decode responses with `ContextWrap.decode`. Unlike character-delimiter encoding, decoding is lossless: punctuation, decimals such as `3.14`, code blocks, and line breaks inside `<seg>` spans are preserved intact, and responses without `<seg>` tags are returned unchanged.
+You can enhance any attack using the `enhance` method and decode responses with `ContextWrap.decode`. Unlike character-delimiter encoding, decoding preserves punctuation, decimals such as `3.14`, code indentation, and line breaks within word-bounded `<seg>` spans, and responses without `<seg>` tags are returned unchanged.
 
 ```python
 from deepeval.red_team.attacks.single_turn import ContextWrap
