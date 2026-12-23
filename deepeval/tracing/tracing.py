@@ -1227,8 +1227,13 @@ def observe(
                             try:
                                 # 1. Pull the next chunk
                                 if thrown is not None:
-                                    error, thrown = thrown, None
-                                    value = it.throw(error)
+                                    try:
+                                        value = it.throw(thrown)
+                                    finally:
+                                        # Drop the reference so the
+                                        # exception's traceback does not
+                                        # keep this frame alive.
+                                        thrown = None
                                 else:
                                     value = it.send(sent)
                                 last_yielded_value = value
