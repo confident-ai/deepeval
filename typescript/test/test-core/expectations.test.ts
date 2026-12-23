@@ -9,13 +9,18 @@ import {
 } from "@/dataset";
 import { LLMTestCase, ConversationalTestCase, Turn } from "@/test-case";
 import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
+import { ExactMatchMetric } from "@/metrics/exact-match";
 import { evaluate } from "@/evaluate";
 import { evaluateCase } from "@/evaluate/test-run/run-metrics";
 import { buildTestCaseEntry } from "@/evaluate/confident";
 import { ExpectationKind } from "@/evaluate/types";
 import { Api } from "@/confident/api";
 import { withExpectations } from "@/evaluate/expectations";
-import { testCaseCacheKey } from "@/evaluate/test-run/cache";
+import {
+  clearCache,
+  flushCache,
+  testCaseCacheKey,
+} from "@/evaluate/test-run/cache";
 import * as utils from "@/metrics/utils";
 import { FakeSystemOneModel } from "./system-one-fakes";
 import { ChoiceAnswer, SystemOneAnswers } from "@/models/system-one";
@@ -371,6 +376,41 @@ test("cache includes conditions and action evidence, serialization omits clients
   tc._traceDict = { output: "changed" };
   expect(testCaseCacheKey(tc)).not.toBe(second);
   expect(JSON.parse(JSON.stringify(tc.expectations)).model).toBeNull();
+});
+
+test("cache does not reuse a score after the expected output changes on a case with expectations", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "expectations-cache-"));
+  const cwd = jest.spyOn(process, "cwd").mockReturnValue(dir);
+  try {
+    const tc = single(
+      new Expectations({ must: ["Greet"], model: new Judge() }),
+    );
+    tc.expectedOutput = tc.actualOutput;
+    const metric = new ExactMatchMetric({ showIndicator: false });
+    const measure = jest.spyOn(metric, "measure");
+    const run = (writeCache: boolean) =>
+      evaluate([tc], [metric], {
+        ...options,
+        cacheConfig: { useCache: true, writeCache },
+      });
+
+    const first = await run(true);
+    expect(first.testResults[0].success).toBe(true);
+    flushCache();
+
+    const unchanged = await run(false);
+    expect(unchanged.testResults[0].success).toBe(true);
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    tc.expectedOutput = "Goodbye";
+    const changed = await run(false);
+    expect(changed.testResults[0].metricsData?.[0].score).toBe(0);
+    expect(changed.testResults[0].success).toBe(false);
+  } finally {
+    clearCache();
+    cwd.mockRestore();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test.each(["json", "jsonl", "csv"] as const)(
