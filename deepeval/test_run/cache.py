@@ -58,6 +58,7 @@ class MetricConfiguration(BaseModel):
     assessment_questions: Optional[List[str]] = None
     rubric: Optional[List[Dict[str, Any]]] = None
     expected_schema: Optional[Dict[str, Any]] = None
+    cache_options: Optional[Dict[str, Any]] = None
     embeddings: Optional[str] = None
     evaluation_params: Optional[
         Union[List[SingleTurnParams], List[ToolCallParams]]
@@ -172,6 +173,11 @@ class TestRunCacheManager:
                 mode="json"
             )
             cache_dict["expectation_evidence"] = expectation_evidence(test_case)
+        if (
+            isinstance(test_case.metadata, dict)
+            and "citations" in test_case.metadata
+        ):
+            cache_dict["citations_metadata"] = test_case.metadata["citations"]
         test_case_cache_key = serialize(cache_dict)
         cached_test_case = cached_test_run.get_cached_api_test_case(
             test_case_cache_key
@@ -207,6 +213,11 @@ class TestRunCacheManager:
                 mode="json"
             )
             cache_dict["expectation_evidence"] = expectation_evidence(test_case)
+        if (
+            isinstance(test_case.metadata, dict)
+            and "citations" in test_case.metadata
+        ):
+            cache_dict["citations_metadata"] = test_case.metadata["citations"]
         test_case_cache_key = serialize(cache_dict)
         cached_test_run = self.get_cached_test_run(from_temp=to_temp)
         cached_test_run.test_cases_lookup_map[test_case_cache_key] = (
@@ -391,6 +402,7 @@ class Cache:
             "evaluation_steps",
             "rubric",
             "expected_schema",
+            "cache_options",
         ]
 
         for field in config_fields:
@@ -539,6 +551,7 @@ class Cache:
             "assessment_questions",  # checked
             "rubric",  # checked
             "expected_schema",  # checked
+            "cache_options",  # checked
         ]
         for field in config_fields:
             value = getattr(metric, field, None)

@@ -150,6 +150,17 @@ class ScientificCitationMetric(BaseMetric):
         self.results: List[CitationCheckResult] = []
         self.summary: Dict[str, int] = {}
 
+    @property
+    def cache_options(self) -> Dict[str, object]:
+        return {
+            "offline": self.offline,
+            "negative_ttl_days": self.negative_ttl_days,
+            "title_threshold": self.title_threshold,
+            "title_found_threshold": self.title_found_threshold,
+            "fail_on_unverified": self.fail_on_unverified,
+            "score_when_no_citations": self.score_when_no_citations,
+        }
+
     def _evaluate(self, test_case: LLMTestCase) -> float:
         metadata = test_case.metadata or {}
         structured = (

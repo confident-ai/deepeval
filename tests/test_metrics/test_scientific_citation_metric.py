@@ -409,3 +409,213 @@ def test_semantic_layer_descriptor_and_parameter_validation():
     with pytest.raises(ValueError):
         ScientificCitationMetric(timeout=0)
     assert extract_bibtex_entries("@comment{ignored}") == []
+
+
+def test_markdown_doi_link_extracts_clean_doi():
+    entries = extract_citations(
+        "See [10.1038/nature14539](https://doi.org/10.1038/nature14539)."
+    )
+    assert [e.doi for e in entries] == ["10.1038/nature14539"]
+
+
+def test_repeated_doi_merges_richer_fields_and_keeps_conflicting_claims():
+    resolver = FakeResolver(by_doi={LECUN_RECORD.doi: LECUN_RECORD})
+    # DOI-only metadata entry followed by a BibTeX entry with a fabricated title
+    # for the same DOI must check the BibTeX title instead of hiding it.
+    tc = LLMTestCase(
+        input="Cite LeCun 2015.",
+        actual_output="""
+        @article{lecun_fake,
+          title = {Completely Fabricated Title},
+          author = {LeCun, Yann},
+          year = {2015},
+          doi = {10.1038/nature14539}
+        }
+        """,
+        metadata={"citations": [{"doi": "10.1038/nature14539"}]},
+    )
+    metric = ScientificCitationMetric(resolver=resolver)
+    assert metric.measure(tc, _show_indicator=False) == 0.0
+    assert metric.results[0].status == CitationStatus.MISMATCH
+
+    # Conflicting claims for the same DOI are both retained and checked.
+    conflict_tc = LLMTestCase(
+        input="Cite LeCun 2015.",
+        actual_output="""
+        @article{lecun_good,
+          title = {Deep learning},
+          author = {LeCun, Yann},
+          year = {2015},
+          doi = {10.1038/nature14539}
+        }
+        @article{lecun_bad,
+          title = {Wrong Title For Same DOI},
+          author = {LeCun, Yann},
+          year = {2015},
+          doi = {10.1038/nature14539}
+        }
+        """,
+    )
+    conflict_metric = ScientificCitationMetric(resolver=resolver)
+    assert conflict_metric.measure(conflict_tc, _show_indicator=False) == 0.5
+    assert [r.status for r in conflict_metric.results] == [
+        CitationStatus.VERIFIED,
+        CitationStatus.MISMATCH,
+    ]
+
+
+def test_unchecked_supplied_fields_return_unverified_not_verified():
+    sparse_record = BibliographicRecord(
+        source="crossref",
+        doi="10.1038/nature14539",
+        title="Deep learning",
+        first_author="",
+        years=[],
+    )
+    resolver = FakeResolver(by_doi={sparse_record.doi: sparse_record})
+    tc = LLMTestCase(
+        input="Cite LeCun 2015.",
+        actual_output="""
+        @article{lecun2015,
+          title = {Deep learning},
+          author = {LeCun, Yann},
+          year = {2015},
+          doi = {10.1038/nature14539}
+        }
+        """,
+    )
+    metric = ScientificCitationMetric(
+        resolver=resolver, fail_on_unverified=True
+    )
+    assert metric.measure(tc, _show_indicator=False) == 0.0
+    assert metric.results[0].status == CitationStatus.UNVERIFIED
+    assert "first_author, year" in metric.results[0].notes[0]
+
+
+def test_non_latin_titles_and_authors_match_accurately():
+    assert title_similarity("深度学习方法综述", "深度学习方法综述") == 1.0
+    assert title_similarity("Квантовая механика", "квантовая механика") == 1.0
+    assert is_name_match("Иванов, И.", "Иван Иванов") is True
+    assert is_name_match("李明", "李明") is True
+    assert is_name_match("李明", "王伟") is False
+
+
+def test_confirmed_missing_doi_is_not_erased_by_failed_title_search():
+    resolver = FakeResolver(
+        by_doi={},
+        failing_titles={"Ghost Paper Title"},
+    )
+    tc = LLMTestCase(
+        input="Cite ghost paper.",
+        actual_output="""
+        @article{ghost,
+          title = {Ghost Paper Title},
+          author = {Doe, Jane},
+          year = {2025},
+          doi = {10.9999/does-not-exist}
+        }
+        """,
+    )
+    metric = ScientificCitationMetric(
+        resolver=resolver, fail_on_unverified=False
+    )
+    assert metric.measure(tc, _show_indicator=False) == 0.0
+    assert metric.results[0].status == CitationStatus.NOT_FOUND
+
+
+def test_by_title_queries_both_crossref_and_openalex_for_author_match(
+    monkeypatch,
+):
+    from deepeval.metrics.community.scientific_citation.resolver import (
+        CrossrefOpenAlexResolver,
+    )
+
+    cr_wrong_author = {
+        "source": "crossref",
+        "doi": "10.1000/wrong-author",
+        "title": "Introduction",
+        "first_author": "Alice Smith",
+        "years": [2010],
+    }
+    oa_right_author = {
+        "source": "openalex",
+        "doi": "10.1000/right-author",
+        "title": "Introduction",
+        "first_author": "Bob Jones",
+        "years": [2024],
+    }
+    resolver = CrossrefOpenAlexResolver()
+    monkeypatch.setattr(
+        resolver, "_crossref_search", lambda _t: [cr_wrong_author]
+    )
+    monkeypatch.setattr(
+        resolver, "_openalex_search", lambda _t: [oa_right_author]
+    )
+
+    tc = LLMTestCase(
+        input="Cite Bob Jones 2024.",
+        actual_output="""
+        @article{jones2024,
+          title = {Introduction},
+          author = {Jones, Bob},
+          year = {2024}
+        }
+        """,
+    )
+    metric = ScientificCitationMetric(resolver=resolver)
+    assert metric.measure(tc, _show_indicator=False) == 1.0
+    assert metric.results[0].status == CitationStatus.VERIFIED
+    assert metric.results[0].matched.doi == "10.1000/right-author"
+
+
+def test_deepeval_result_cache_distinguishes_settings_and_citation_metadata(
+    tmp_path: Path,
+):
+    from deepeval.test_run.cache import (
+        Cache,
+        CachedMetricData,
+        CachedTestCase,
+        TestRunCacheManager,
+    )
+    from deepeval.test_run.api import MetricData
+
+    lenient = ScientificCitationMetric(
+        resolver=FakeResolver(), fail_on_unverified=False
+    )
+    strict = ScientificCitationMetric(
+        resolver=FakeResolver(), fail_on_unverified=True
+    )
+    lenient_cfg = Cache.create_metric_configuration(lenient)
+    assert Cache.same_metric_configs(lenient, lenient_cfg) is True
+    assert Cache.same_metric_configs(strict, lenient_cfg) is False
+
+    mgr = TestRunCacheManager()
+    mgr.cache_file_name = str(tmp_path / "cache.json")
+    mgr.temp_cache_file_name = str(tmp_path / "temp_cache.json")
+    tc_a = LLMTestCase(
+        input="Cite.",
+        actual_output="Summary.",
+        metadata={"citations": [{"doi": "10.1038/nature14539"}]},
+    )
+    tc_b = LLMTestCase(
+        input="Cite.",
+        actual_output="Summary.",
+        metadata={"citations": [{"doi": "10.9999/ghost"}]},
+    )
+    cached_row = CachedTestCase(
+        cached_metrics_data=[
+            CachedMetricData(
+                metric_data=MetricData(
+                    name=lenient.__name__,
+                    threshold=1.0,
+                    success=True,
+                    score=1.0,
+                    strictMode=False,
+                ),
+                metric_configuration=lenient_cfg,
+            )
+        ]
+    )
+    mgr.cache_test_case(tc_a, cached_row, hyperparameters=None, to_temp=False)
+    assert mgr.get_cached_test_case(tc_a, hyperparameters=None) is not None
+    assert mgr.get_cached_test_case(tc_b, hyperparameters=None) is None

@@ -46,8 +46,10 @@ DEFAULT_TITLE_FOUND = 0.75
 DEFAULT_NEGATIVE_TTL_DAYS = 30.0
 DEFAULT_TIMEOUT = 15.0
 
-# Matches standard DOIs, including LaTeX-escaped special characters (\_, \%, \&, \#).
-DOI_RE = re.compile(r'10\.\d{4,9}/(?:[^\s"{}\\]|\\[_%&#])+')
+# Matches standard DOIs, including LaTeX-escaped special characters (\_, \%, \&, \#),
+# while stopping before Markdown link boundaries `](` so `[10.x/y](https://doi.org/10.x/y)`
+# yields two clean DOI tokens instead of merging the label and URL.
+DOI_RE = re.compile(r'10\.\d{4,9}/(?:(?!\]\()[^\s"{}\\]|\\[_%&#])+')
 FENCED_CODE_RE = re.compile(r"(```[^\n]*\n.*?```|~~~[^\n]*\n.*?~~~)", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 BIBTEX_START_RE = re.compile(r"@([a-zA-Z]+)\s*\{\s*([^,\s{}]+)\s*,")
@@ -151,16 +153,19 @@ def _clean_latex(text: str) -> str:
 
 
 def _strip_accents(text: str) -> str:
-    return "".join(
+    decomposed = "".join(
         ch
         for ch in unicodedata.normalize("NFKD", text)
         if not unicodedata.combining(ch)
     )
+    return unicodedata.normalize("NFKC", decomposed)
 
 
 def normalize_title(text: str) -> str:
-    cleaned = _strip_accents(_clean_latex(text)).lower()
-    cleaned = re.sub(r"[^a-z0-9]+", " ", cleaned)
+    cleaned = _strip_accents(_clean_latex(text)).casefold()
+    cleaned = re.sub(r"[^\w]+", " ", cleaned, flags=re.UNICODE).replace(
+        "_", " "
+    )
     return " ".join(cleaned.split())
 
 
@@ -175,14 +180,14 @@ def title_similarity(cited: str, record: str) -> float:
 
 def _name_parts(raw: str) -> Tuple[str, List[str]]:
     """Extract ``(surname, given_tokens)`` from ``'First Last'`` or ``'Last, First'``."""
-    text = _strip_accents(_clean_latex(raw)).lower().strip()
+    text = _strip_accents(_clean_latex(raw)).casefold().strip()
     if "," in text:
         last, rest = text.split(",", 1)
-        last_toks = re.findall(r"[a-z]+", last)
-        given_toks = re.findall(r"[a-z]+", rest)
+        last_toks = re.findall(r"[^\W\d_]+", last, flags=re.UNICODE)
+        given_toks = re.findall(r"[^\W\d_]+", rest, flags=re.UNICODE)
         surname = last_toks[-1] if last_toks else ""
         return surname, given_toks
-    toks = re.findall(r"[a-z]+", text)
+    toks = re.findall(r"[^\W\d_]+", text, flags=re.UNICODE)
     if not toks:
         return "", []
     if len(toks) == 1:
@@ -330,23 +335,74 @@ def _strip_non_bibtex_code(text: str) -> str:
     return INLINE_CODE_RE.sub(" ", cleaned)
 
 
+def _entries_compatible(a: CitationEntry, b: CitationEntry) -> bool:
+    """Return True when two entries for the same DOI have no conflicting metadata."""
+    if (
+        a.title
+        and b.title
+        and normalize_title(a.title) != normalize_title(b.title)
+    ):
+        return False
+    if (
+        a.first_author
+        and b.first_author
+        and not is_name_match(a.first_author, b.first_author)
+    ):
+        return False
+    if a.year is not None and b.year is not None and a.year != b.year:
+        return False
+    return True
+
+
+def _merge_entry(target: CitationEntry, incoming: CitationEntry) -> None:
+    """Merge non-conflicting richer fields from ``incoming`` into ``target``."""
+    if incoming.title and not target.title:
+        target.title = incoming.title
+    if incoming.first_author and not target.first_author:
+        target.first_author = incoming.first_author
+    if incoming.year is not None and target.year is None:
+        target.year = incoming.year
+    if (
+        target.key == target.doi
+        and incoming.key
+        and incoming.key != incoming.doi
+    ):
+        target.key = incoming.key
+
+
 def extract_citations(
     text: str,
     structured_citations: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> List[CitationEntry]:
-    """Collect deduplicated citation entries from BibTeX, bare DOIs, and metadata."""
+    """Collect citation entries from BibTeX, bare DOIs, and metadata.
+
+    Repeated references to the same DOI are merged when compatible (so a bare
+    DOI never hides BibTeX metadata), and kept as separate entries when their
+    claimed title, author, or year conflict (so every conflicting claim is
+    checked independently).
+    """
     entries: List[CitationEntry] = []
-    seen_dois: set[str] = set()
-    seen_keys: set[str] = set()
+    entries_by_doi: Dict[str, List[CitationEntry]] = {}
+    seen_title_keys: set[Tuple[str, str, Optional[int]]] = set()
 
     def _add(entry: CitationEntry) -> None:
-        if entry.doi and entry.doi in seen_dois:
-            return
-        if not entry.doi and entry.key in seen_keys:
-            return
         if entry.doi:
-            seen_dois.add(entry.doi)
-        seen_keys.add(entry.key)
+            existing_list = entries_by_doi.setdefault(entry.doi, [])
+            for existing in existing_list:
+                if _entries_compatible(existing, entry):
+                    _merge_entry(existing, entry)
+                    return
+            existing_list.append(entry)
+            entries.append(entry)
+            return
+        sig = (
+            normalize_title(entry.title),
+            _name_parts(entry.first_author)[0] if entry.first_author else "",
+            entry.year,
+        )
+        if sig in seen_title_keys:
+            return
+        seen_title_keys.add(sig)
         entries.append(entry)
 
     # 1. Explicit structured citations from additional_metadata["citations"].
@@ -736,11 +792,6 @@ class CrossrefOpenAlexResolver:
                 notes.append(str(exc))
                 continue
             found.extend(BibliographicRecord(**item) for item in raw_list)
-            if any(
-                title_similarity(title, rec.title) >= DEFAULT_TITLE_OK
-                for rec in found
-            ):
-                break
         return found
 
 
@@ -754,7 +805,7 @@ def score_citation_fields(
     record: BibliographicRecord,
     *,
     title_threshold: float = DEFAULT_TITLE_OK,
-) -> Tuple[CitationFieldScores, List[str]]:
+) -> Tuple[CitationFieldScores, List[str], List[str]]:
     title_sim = (
         title_similarity(entry.title, record.title)
         if entry.title and record.title
@@ -776,19 +827,42 @@ def score_citation_fields(
         year=year_ok,
     )
     mismatches: List[str] = []
-    if title_sim is not None and title_sim < title_threshold:
+    unchecked: List[str] = []
+    if entry.title and not record.title:
+        unchecked.append("title")
+    elif title_sim is not None and title_sim < title_threshold:
         mismatches.append(
             f"title differs ({title_sim:.2f}); record: {record.title!r}"
         )
-    if author_ok is False:
+    if entry.first_author and not record.first_author:
+        unchecked.append("first_author")
+    elif author_ok is False:
         mismatches.append(
             f"first author differs; record: {record.first_author!r}"
         )
-    if year_ok is False:
+    if entry.year is not None and not record.years:
+        unchecked.append("year")
+    elif year_ok is False:
         mismatches.append(
             f"year differs; record: {', '.join(map(str, record.years))}"
         )
-    return scores, mismatches
+    return scores, mismatches, unchecked
+
+
+def _verdict_for_record(
+    mismatches: List[str], unchecked: List[str], notes: List[str]
+) -> CitationStatus:
+    notes.extend(mismatches)
+    if unchecked:
+        notes.append(
+            "could not verify supplied field(s) missing from record: "
+            + ", ".join(unchecked)
+        )
+    if mismatches:
+        return CitationStatus.MISMATCH
+    if unchecked:
+        return CitationStatus.UNVERIFIED
+    return CitationStatus.VERIFIED
 
 
 def verify_citation(
@@ -799,21 +873,18 @@ def verify_citation(
     title_found_threshold: float = DEFAULT_TITLE_FOUND,
 ) -> CitationCheckResult:
     notes: List[str] = []
+    doi_confirmed_missing = False
 
     if entry.doi:
         rec = resolver.by_doi(entry.doi, notes)
         if rec is not None:
-            scores, mismatches = score_citation_fields(
+            scores, mismatches, unchecked = score_citation_fields(
                 entry, rec, title_threshold=title_threshold
             )
-            notes.extend(mismatches)
+            status = _verdict_for_record(mismatches, unchecked, notes)
             return CitationCheckResult(
                 key=entry.key,
-                status=(
-                    CitationStatus.MISMATCH
-                    if mismatches
-                    else CitationStatus.VERIFIED
-                ),
+                status=status,
                 doi=entry.doi,
                 title=entry.title or None,
                 matched=rec,
@@ -828,6 +899,7 @@ def verify_citation(
                 title=entry.title or None,
                 notes=notes,
             )
+        doi_confirmed_missing = True
         notes.append("DOI not found in Crossref or OpenAlex")
 
     if not entry.title:
@@ -845,37 +917,44 @@ def verify_citation(
     candidates = resolver.by_title(entry.title, notes)
     unanswered = len(notes) > prior_notes
 
-    best = max(
-        candidates,
-        default=None,
-        key=lambda r: (
-            min(title_similarity(entry.title, r.title), title_threshold),
-            -len(
-                score_citation_fields(
-                    entry, r, title_threshold=title_threshold
-                )[1]
-            ),
-            title_similarity(entry.title, r.title),
-        ),
-    )
+    def _candidate_rank(r: BibliographicRecord):
+        sim = title_similarity(entry.title, r.title)
+        _, mismatches, unchecked = score_citation_fields(
+            entry, r, title_threshold=title_threshold
+        )
+        return (
+            min(sim, title_threshold),
+            -len(mismatches),
+            -len(unchecked),
+            sim,
+        )
+
+    best = max(candidates, default=None, key=_candidate_rank)
     if (
         best is None
         or title_similarity(entry.title, best.title) < title_found_threshold
     ):
         notes.append("no record with a matching title")
-        return CitationCheckResult(
-            key=entry.key,
-            status=(
+        # Preserve a confirmed-missing DOI verdict even if the fallback title
+        # search encountered a transient lookup failure.
+        status = (
+            CitationStatus.NOT_FOUND
+            if doi_confirmed_missing
+            else (
                 CitationStatus.UNVERIFIED
                 if unanswered
                 else CitationStatus.NOT_FOUND
-            ),
+            )
+        )
+        return CitationCheckResult(
+            key=entry.key,
+            status=status,
             doi=entry.doi or None,
             title=entry.title,
             notes=notes,
         )
 
-    scores, mismatches = score_citation_fields(
+    scores, mismatches, unchecked = score_citation_fields(
         entry, best, title_threshold=title_threshold
     )
     if entry.doi:
@@ -883,12 +962,10 @@ def verify_citation(
             0,
             f"cited DOI does not resolve; title matches DOI {best.doi or '(none)'}",
         )
-    notes.extend(mismatches)
+    status = _verdict_for_record(mismatches, unchecked, notes)
     return CitationCheckResult(
         key=entry.key,
-        status=(
-            CitationStatus.MISMATCH if mismatches else CitationStatus.VERIFIED
-        ),
+        status=status,
         doi=entry.doi or None,
         title=entry.title,
         matched=best,
