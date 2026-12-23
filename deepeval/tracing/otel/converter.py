@@ -105,6 +105,7 @@ def convert_span(
     adapters = detect_adapters(span)
     span_type = span_type or resolve_span_type(span, adapters)
     converted = _BUILDERS.get(span_type, _base_span)(span)
+    converted._otel_trace_id = to_hex_string(span.context.trace_id, 32)
     trace_fields = _trace_fields(span)
     if isinstance(converted, LlmSpan) and converted.provider in {
         provider for adapter in adapters for provider in adapter.self_providers

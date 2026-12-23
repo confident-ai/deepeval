@@ -422,6 +422,14 @@ class Settings(BaseSettings):
         description="SQLite store: also keep the full JSON object on every test case, trace and span row (payload_json). Larger database; off by default.",
     )
 
+    # When truthy, every metric score and classifier label of a finished test
+    # run is also emitted as an OpenTelemetry `gen_ai.evaluation.result` event.
+    # See deepeval.evaluate.otel_export.
+    DEEPEVAL_OTEL_EXPORT_RESULTS: Optional[bool] = Field(
+        None,
+        description="Export evaluation results as OpenTelemetry gen_ai.evaluation.result events, over OTLP as configured by OTEL_EXPORTER_OTLP_*. Off by default.",
+    )
+
     # When set, overrides the default DeepEval cache directory
     DEEPEVAL_CACHE_FOLDER: Optional[Path] = Field(
         ".deepeval",
@@ -1245,6 +1253,7 @@ class Settings(BaseSettings):
         "DEEPEVAL_UPDATE_WARNING_OPT_IN",
         "ENABLE_DEEPEVAL_CACHE",
         "DEEPEVAL_SQLITE_INCLUDE_ROW_JSON",
+        "DEEPEVAL_OTEL_EXPORT_RESULTS",
         "GOOGLE_GENAI_USE_VERTEXAI",
         "IGNORE_DEEPEVAL_ERRORS",
         "SKIP_DEEPEVAL_MISSING_PARAMS",

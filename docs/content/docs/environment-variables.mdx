@@ -69,6 +69,7 @@ These are the core settings for controlling `deepeval`'s behavior, file paths, a
 
 | Variable                          | Values            | Effect                                                                                                                                                                          |
 | --------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEEPEVAL_OTEL_EXPORT_RESULTS`    | `1` / `0` / unset | Export every metric score and classifier label as an OpenTelemetry event when a test run finishes. Off by default. See [OpenTelemetry export](#opentelemetry-export). |
 | `DEEPEVAL_DISABLE_LEGACY_KEYFILE` | `1` / `0` / unset | Disable reading the legacy `.deepeval/.deepeval` JSON keystore into the environment.                                                                                            |
 | `DEEPEVAL_NO_INSPECT_PROMPT`      | `1` / `0` / unset | Disable the post-run prompt that offers to open the latest `evals_iterator()` run in [`deepeval inspect`](/docs/command-line-interface#inspect). Useful in CI or non-interactive scripts. |
 
@@ -164,6 +165,55 @@ The store uses only Node's built-in `node:sqlite` module, so there is no native 
 </Switch>
 
 Writes are single transactions with a 30-second busy timeout, and any storage failure (read-only filesystem, locked database) is reported as a warning rather than failing the evaluation. `DEEPEVAL_FILE_SYSTEM=READ_ONLY` disables it entirely, like every other local write.
+
+#### OpenTelemetry export
+
+<Switch>
+
+<Case id="python">
+
+Set `DEEPEVAL_OTEL_EXPORT_RESULTS=1` to send your evaluation results to any OpenTelemetry backend. When a test run finishes, `deepeval` emits one [`gen_ai.evaluation.result`](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/evaluation.md) event, which is an OpenTelemetry log record, for each metric score and classifier label. It works with `evaluate()`, `evals_iterator()` and `deepeval test run`.
+
+```bash
+export DEEPEVAL_OTEL_EXPORT_RESULTS=1
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+
+deepeval test run test_llm_app.py
+# Exported 12 evaluation results to OpenTelemetry
+```
+
+Results are sent over OTLP, configured by the [standard `OTEL_EXPORTER_OTLP_*` variables](https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/), with `http/protobuf` (default) or `grpc` as the protocol. If your application has already set a global `LoggerProvider`, `deepeval` emits through it instead. A failed export prints a warning and never fails the run.
+
+| Attribute                       | Value                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `gen_ai.evaluation.name`        | Name of the metric or classifier.                                                       |
+| `gen_ai.evaluation.score.value` | Score of the metric.                                                                    |
+| `gen_ai.evaluation.score.label` | `pass` or `fail` for a metric, or the label a classifier gave. Unset for a metric that errored. |
+| `gen_ai.evaluation.explanation` | Reason for the score or label.                                                          |
+| `error.type`                    | `_OTHER` when the metric or classifier errored.                                         |
+| `deepeval.evaluation.error`     | The error message.                                                                      |
+| `deepeval.evaluation.threshold` | Passing threshold of the metric.                                                        |
+| `deepeval.evaluation.model`     | Evaluation model used.                                                                  |
+| `deepeval.test_case.name`       | Name of the test case.                                                                  |
+| `deepeval.test_run.identifier`  | Identifier of the test run, when it has one.                                            |
+
+Test case inputs and outputs are not exported, but reasons are, and a reason can quote them.
+
+When you evaluate traces of a framework integration such as [Pydantic AI](/integrations/frameworks/pydanticai), each event carries the trace and span ID of the span it evaluates, so a backend that also receives your framework's spans shows the scores next to them. `deepeval` doesn't send `@observe` spans to your backend, so events that evaluate them carry no IDs.
+
+:::note
+The GenAI semantic conventions are still in development, so attribute names may change in a future release.
+:::
+
+</Case>
+
+<Case id="typescript">
+
+Exporting evaluation results to OpenTelemetry is only available in Python.
+
+</Case>
+
+</Switch>
 
 #### DeepEval mode
 
