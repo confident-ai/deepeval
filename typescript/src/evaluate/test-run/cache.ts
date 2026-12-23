@@ -100,6 +100,7 @@ function testCaseCacheFields(testCase: AnyTestCase) {
       })),
       scenario: testCase.scenario,
       expectedOutcome: testCase.expectedOutcome,
+      expectedTools: testCase.expectedTools,
     };
   }
   return {

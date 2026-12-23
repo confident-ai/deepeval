@@ -7,7 +7,12 @@ import {
   ConversationalGolden,
   EvaluationDataset,
 } from "@/dataset";
-import { LLMTestCase, ConversationalTestCase, Turn } from "@/test-case";
+import {
+  LLMTestCase,
+  ConversationalTestCase,
+  ToolCall,
+  Turn,
+} from "@/test-case";
 import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
 import { ExactMatchMetric } from "@/metrics/exact-match";
 import { evaluate } from "@/evaluate";
@@ -378,6 +383,17 @@ test("cache includes conditions and action evidence, serialization omits clients
   tc._traceDict = { output: "changed" };
   expect(testCaseCacheKey(tc)).not.toBe(second);
   expect(JSON.parse(JSON.stringify(tc.expectations)).model).toBeNull();
+});
+
+test("cache key changes with expected tools on a conversation with expectations", () => {
+  const tc = new ConversationalTestCase({
+    turns: [new Turn({ role: "user", content: "Hi" })],
+    expectedTools: [new ToolCall({ name: "search" })],
+    expectations: new Expectations({ must: ["Greet"], model: new Judge() }),
+  });
+  const initial = testCaseCacheKey(tc);
+  tc.expectedTools = [new ToolCall({ name: "book" })];
+  expect(testCaseCacheKey(tc)).not.toBe(initial);
 });
 
 test("cache does not reuse a score after the expected output changes on a case with expectations", async () => {
