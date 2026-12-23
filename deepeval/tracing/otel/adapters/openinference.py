@@ -79,6 +79,10 @@ class OpenInferenceAdapter(Adapter):
                 fields["input"] = first_defined(
                     structured_value(arguments), arguments
                 )
+            elif fields["input"] is None:
+                parameters = _tool_parameters(attributes.get("tool.parameters"))
+                if parameters is not None:
+                    fields["input"] = parameters
             fields["description"] = attr_string(attributes, "tool.description")
         elif span_type == SpanType.RETRIEVER:
             documents = [
@@ -131,6 +135,20 @@ def _value(attributes: Attributes, prefix: str) -> Any:
     ):
         return first_defined(structured_value(value), value)
     return value
+
+
+def _tool_parameters(value: Any) -> Any:
+    """``tool.parameters`` as call arguments, unless it is a tool schema."""
+    if value is None:
+        return None
+    decoded = first_defined(structured_value(value), value)
+    if (
+        isinstance(decoded, dict)
+        and decoded.get("type") == "object"
+        and isinstance(decoded.get("properties"), dict)
+    ):
+        return None
+    return decoded
 
 
 def _messages(
