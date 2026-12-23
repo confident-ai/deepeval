@@ -11,6 +11,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set
 
 GITHUB_COM_HOST = "github.com"
+# GitHub's SSH endpoint on port 443, for networks that block port 22. It
+# serves git only, so links and `gh --hostname` need github.com.
+GITHUB_COM_SSH_OVER_HTTPS_HOST = "ssh.github.com"
 GHE_COM_HOST_SUFFIX = ".ghe.com"
 GH_TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN")
 GH_ENTERPRISE_TOKEN_VARIABLES = (
@@ -58,6 +61,8 @@ def parse_github_remote(url: str) -> Optional[GitHubRepository]:
         if not match:
             continue
         host = match.group("host").lower()
+        if host == GITHUB_COM_SSH_OVER_HTTPS_HOST:
+            host = GITHUB_COM_HOST
         path = match.group("path").rstrip("/")
         if path.endswith(".git"):
             path = path[: -len(".git")]

@@ -346,6 +346,10 @@ def test_fails_when_no_test_run_was_recorded_and_no_path_is_given(repo):
             "ssh://git@github.example.com:22/acme/support-bot.git",
             ("github.example.com", "acme", "support-bot"),
         ),
+        (
+            "ssh://git@ssh.github.com:443/acme/support-bot.git",
+            ("github.com", "acme", "support-bot"),
+        ),
         ("https://gitlab.com/acme/support-bot.git", None),
         ("https://github.com/acme", None),
     ],
