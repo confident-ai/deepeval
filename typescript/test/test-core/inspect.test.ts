@@ -212,6 +212,29 @@ describe("inspect target resolution", () => {
     );
   });
 
+  it("does not fall back to the latest JSON run when a run id is set", () => {
+    const dir = tempDir();
+    const latest = path.join(".deepeval", ".latest_test_run.json");
+    writeJson(path.join(dir, latest), {});
+    const cwd = process.cwd();
+    const resultsFolder = process.env.DEEPEVAL_RESULTS_FOLDER;
+    delete process.env.DEEPEVAL_RESULTS_FOLDER;
+    process.chdir(dir);
+    try {
+      expect(resolveInspectTarget()).toBe(path.join(process.cwd(), latest));
+      expect(() =>
+        resolveInspectTarget(undefined, undefined, { runId: 1 }),
+      ).toThrow(
+        `SQLite store not found: ${path.join(".deepeval", "deepeval.db")}`,
+      );
+    } finally {
+      process.chdir(cwd);
+      if (resultsFolder !== undefined) {
+        process.env.DEEPEVAL_RESULTS_FOLDER = resultsFolder;
+      }
+    }
+  });
+
   it("reports a missing path rather than falling back", () => {
     expect(() => resolveInspectTarget("/no/such/run.json")).toThrow(
       InspectLoadError,
