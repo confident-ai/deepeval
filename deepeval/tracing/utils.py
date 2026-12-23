@@ -187,7 +187,7 @@ def make_json_serializable(obj):
                 result = {}
                 for key, value in o.items():
                     # Convert key to string (JSON only allows string keys)
-                    result[str(key)] = _serialize(value)
+                    result[_strip_nul(str(key))] = _serialize(value)
                 return result
             finally:
                 seen.remove(oid)
@@ -264,7 +264,7 @@ def make_json_serializable_for_metadata(obj):
                 result = {}
                 for key, value in o.items():
                     # Convert key to string (JSON only allows string keys)
-                    result[str(key)] = _serialize(value)
+                    result[_strip_nul(str(key))] = _serialize(value)
                 return result
             finally:
                 seen.remove(oid)
