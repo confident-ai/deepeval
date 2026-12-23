@@ -633,6 +633,47 @@ class TestAzureModelTemperature:
         )
         assert model.temperature is None
 
+    def test_unknown_deployment_name_temperature_is_none(self):
+        """Unrecognised deployment names should not force temperature=0.0."""
+        model = AzureOpenAIModel(model="gpt5-prod-eu", **_AZURE_KWARGS)
+        assert model.temperature is None
+
+    def test_unknown_deployment_name_explicit_temperature_preserved(self):
+        """Explicit temperature is kept for unrecognised model names."""
+        model = AzureOpenAIModel(
+            model="my-custom-deployment", temperature=0.7, **_AZURE_KWARGS
+        )
+        assert model.temperature == pytest.approx(0.7)
+
+    def test_unknown_deployment_name_settings_temperature_preserved(
+        self, settings
+    ):
+        """Explicit settings.TEMPERATURE is kept for unrecognised models."""
+        with settings.edit(persist=False):
+            settings.TEMPERATURE = 0.4
+        model = AzureOpenAIModel(model="my-custom-deployment", **_AZURE_KWARGS)
+        assert model.temperature == pytest.approx(0.4)
+
+    @patch("deepeval.models.llms.azure_model.AzureOpenAIModel.load_model")
+    def test_unknown_deployment_name_omits_temperature_on_wire(
+        self, mock_load_model
+    ):
+        """Requests for unrecognised deployment names omit unset temperature."""
+        mock_client = Mock()
+        mock_load_model.return_value = mock_client
+        mock_completion = Mock()
+        mock_completion.choices = [Mock(message=Mock(content="ok"))]
+        mock_completion.usage.prompt_tokens = 10
+        mock_completion.usage.completion_tokens = 5
+        mock_client.chat.completions.create.return_value = mock_completion
+
+        model = AzureOpenAIModel(model="gpt5-prod-eu", **_AZURE_KWARGS)
+        output, _ = model.generate("test prompt")
+
+        assert output == "ok"
+        call_kwargs = mock_client.chat.completions.create.call_args.kwargs
+        assert "temperature" not in call_kwargs
+
 
 ##############################
 # calculate_cost unit tests  #
