@@ -52,6 +52,7 @@ class VolumeVarianceMetric(BaseDefectMetric):
         strict_mode: bool = False,
         verbose_mode: bool = False,
         max_drift_db: int = 15,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if max_drift_db <= 0:
@@ -63,6 +64,7 @@ class VolumeVarianceMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self.max_drift_db = max_drift_db
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:

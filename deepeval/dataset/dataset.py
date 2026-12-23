@@ -13,6 +13,7 @@ import ast
 from deepeval.confident.api import Api, Endpoints, HttpMethods
 from deepeval.dataset.utils import (
     DELIMITER,
+    _open_export_file,
     TOOLS_DELIMITER,
     coerce_to_task,
     convert_test_cases_to_goldens,
@@ -40,7 +41,7 @@ from deepeval.dataset.api import (
 )
 from deepeval.dataset.golden import Golden, ConversationalGolden
 from deepeval.prompt import Prompt
-from deepeval.evaluate.console_report import EvaluationConsoleReport
+from deepeval.evaluate.console_report import render_and_export_report
 from deepeval.metrics.base_metric import BaseMetric
 from deepeval.telemetry import (
     Entrypoint,
@@ -58,6 +59,7 @@ from deepeval.test_run.hyperparameters import (
 from deepeval.test_run.test_run import TEMP_FILE_PATH
 from deepeval.utils import (
     convert_keys_to_snake_case,
+    get_is_running_deepeval,
     get_or_create_event_loop,
     open_browser,
 )
@@ -92,7 +94,7 @@ def _dump_expected_tools(golden: ConversationalGolden) -> Optional[List[Dict]]:
     if golden.expected_tools is None:
         return None
     return [
-        tool.model_dump(by_alias=True, exclude_none=True)
+        tool.model_dump(mode="json", by_alias=True, exclude_none=True)
         for tool in golden.expected_tools
     ]
 
@@ -161,6 +163,7 @@ class EvaluationDataset:
     ):
         goldens_list = self._goldens
         conversational_goldens_list = self._conversational_goldens
+        multi_turn = self._multi_turn
         self._goldens = []
         self._conversational_goldens = []
         try:
@@ -183,6 +186,7 @@ class EvaluationDataset:
         except Exception as e:
             self._goldens = goldens_list
             self._conversational_goldens = conversational_goldens_list
+            self._multi_turn = multi_turn
             raise e
 
     @property
@@ -594,11 +598,7 @@ class EvaluationDataset:
             tools_called_col_name,
             lambda value: parse_tools(value, tools_called_col_delimiter),
         )
-        expected_tools = _parse_column(
-            df,
-            expected_tools_col_name,
-            lambda value: parse_tools(value, expected_tools_col_delimiter),
-        )
+        expected_tools_cells = get_column_data(df, expected_tools_col_name)
         token_costs = get_column_data(df, token_cost_col_name)
         input_token_counts = get_column_data(df, input_token_count_col_name)
         output_token_counts = get_column_data(df, output_token_count_col_name)
@@ -662,7 +662,7 @@ class EvaluationDataset:
             contexts,
             retrieval_contexts,
             tools_called,
-            expected_tools,
+            expected_tools_cells,
             token_costs,
             input_token_counts,
             output_token_counts,
@@ -684,6 +684,11 @@ class EvaluationDataset:
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
+                        expected_tools=(
+                            trimAndLoadJson(expected_tools)
+                            if expected_tools
+                            else None
+                        ),
                         user_description=user_description,
                         context=context,
                         comments=comments,
@@ -702,7 +707,13 @@ class EvaluationDataset:
                         context=context,
                         retrieval_context=retrieval_context,
                         tools_called=tools_called,
-                        expected_tools=expected_tools,
+                        expected_tools=(
+                            parse_tools(
+                                expected_tools, expected_tools_col_delimiter
+                            )
+                            if expected_tools_col_name in df.columns
+                            else None
+                        ),
                         token_cost=token_cost,
                         input_token_count=input_token_count,
                         output_token_count=output_token_count,
@@ -768,7 +779,7 @@ class EvaluationDataset:
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
-                        expected_tools=json_obj.get("expected_tools"),
+                        expected_tools=json_obj.get(expected_tools_key_name),
                         **persona_kwargs(
                             json_obj.get(persona_key_name), user_description
                         ),
@@ -860,7 +871,7 @@ class EvaluationDataset:
             )
 
         def parse_tools(value):
-            if not value:
+            if value is None or value == "":
                 return None
             if isinstance(value, str):
                 value = trimAndLoadJson(value)
@@ -906,7 +917,7 @@ class EvaluationDataset:
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
-                        expected_tools=json_obj.get("expected_tools"),
+                        expected_tools=json_obj.get(expected_tools_key_name),
                         **persona_kwargs(
                             json_obj.get(persona_key_name), user_description
                         ),
@@ -1380,7 +1391,7 @@ class EvaluationDataset:
         full_file_path = os.path.join(directory, new_filename)
 
         if file_type == "json":
-            with open(full_file_path, "w", encoding="utf-8") as file:
+            with _open_export_file(full_file_path) as file:
                 if self._multi_turn:
                     json_data = []
                     for golden in goldens:
@@ -1415,7 +1426,7 @@ class EvaluationDataset:
                     for golden in goldens:
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1431,7 +1442,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         json_data.append(
                             {
@@ -1465,9 +1476,7 @@ class EvaluationDataset:
                         )
                 json.dump(json_data, file, indent=4, ensure_ascii=False)
         elif file_type == "csv":
-            with open(
-                full_file_path, "w", newline="", encoding="utf-8"
-            ) as file:
+            with _open_export_file(full_file_path, newline="") as file:
                 writer = csv.writer(file)
                 if self._multi_turn:
                     writer.writerow(
@@ -1482,6 +1491,7 @@ class EvaluationDataset:
                             "additional_metadata",
                             "custom_column_key_values",
                             "expectations",
+                            "expected_tools",
                         ]
                     )
                     for golden in goldens:
@@ -1520,6 +1530,11 @@ class EvaluationDataset:
                                 (
                                     golden.expectations.model_dump_json()
                                     if golden.expectations is not None
+                                    else None
+                                ),
+                                (
+                                    json.dumps(_dump_expected_tools(golden))
+                                    if golden.expected_tools is not None
                                     else None
                                 ),
                             ]
@@ -1613,7 +1628,7 @@ class EvaluationDataset:
                             ]
                         )
         elif file_type == "jsonl":
-            with open(full_file_path, "w", encoding="utf-8") as file:
+            with _open_export_file(full_file_path) as file:
                 for golden in goldens:
                     if self._multi_turn:
                         turns = (
@@ -1647,7 +1662,7 @@ class EvaluationDataset:
 
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1663,7 +1678,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         record = {
                             "input": golden.input,
@@ -1737,62 +1752,58 @@ class EvaluationDataset:
             raise ValueError("Unable to evaluate dataset with no goldens.")
         goldens = self.goldens
         with capture_evaluation_run(Entrypoint.EVALS_ITERATOR):
-            global_test_run_manager.reset()
+            # Under `deepeval test run` the CLI owns the run, as it does for
+            # `evaluate()`: resetting here would cancel its live stream, so
+            # these goldens join its run and the CLI wraps it up.
+            running_deepeval = get_is_running_deepeval()
+            if not running_deepeval:
+                global_test_run_manager.reset()
+            owns_stream = (
+                not running_deepeval
+                and global_test_run_manager.start_stream(identifier=identifier)
+            )
             start_time = time.perf_counter()
             test_results: List[TestResult] = []
 
-            if async_config.run_async:
-                loop = get_or_create_event_loop()
-                for golden in a_execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    identifier=identifier,
-                    loop=loop,
-                    trace_metrics=metrics,
-                    test_results=test_results,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    async_config=async_config,
-                ):
-                    yield golden
+            try:
+                if async_config.run_async:
+                    loop = get_or_create_event_loop()
+                    for golden in a_execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        identifier=identifier,
+                        loop=loop,
+                        trace_metrics=metrics,
+                        test_results=test_results,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        async_config=async_config,
+                    ):
+                        yield golden
 
-            else:
-                for golden in execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    trace_metrics=metrics,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    test_results=test_results,
-                    identifier=identifier,
-                ):
-                    yield golden
+                else:
+                    for golden in execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        trace_metrics=metrics,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        test_results=test_results,
+                        identifier=identifier,
+                    ):
+                        yield golden
+            except BaseException as error:
+                # Ctrl+C, an error, or the caller leaving the loop early
+                # stopped the run: end it on Confident AI with what it has.
+                # Anything the caller's loop body raises reaches this
+                # generator as GeneratorExit, so it ends the run as cancelled.
+                if owns_stream:
+                    global_test_run_manager.end_interrupted_stream(error)
+                raise
 
             end_time = time.perf_counter()
             run_duration = end_time - start_time
-            if display_config.print_results:
-                console_report = EvaluationConsoleReport(test_results)
-                console_report.render_to_terminal(
-                    truncate_passing_cases=display_config.truncate_passing_cases
-                )
-
-                # Handle full, un-truncated file exports
-                if display_config.file_output_dir is not None:
-                    if display_config.file_type == "html":
-                        console_report.export_to_html(
-                            output_dir=display_config.file_output_dir,
-                            evaluation_name=identifier,
-                            theme_mode="dark",
-                        )
-                    elif display_config.file_type == "md":
-                        console_report.export_to_markdown(
-                            output_dir=display_config.file_output_dir,
-                            evaluation_name=identifier,
-                        )
-                    else:
-                        raise ValueError(
-                            f"Invalid file type: {display_config.file_type}"
-                        )
+            render_and_export_report(test_results, display_config, identifier)
 
             test_run = global_test_run_manager.get_test_run()
             if hyperparameters is not None or test_run.hyperparameters is None:
@@ -1807,6 +1818,13 @@ class EvaluationDataset:
             )
             # save test run
             global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+
+            if running_deepeval:
+                return EvaluationResult(
+                    test_results=test_results,
+                    confident_link=None,
+                    test_run_id=None,
+                )
 
             res = global_test_run_manager.wrap_up_test_run(
                 run_duration, display_table=False

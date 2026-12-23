@@ -1,5 +1,6 @@
 from typing import List, Optional, Union
 
+from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.metrics.voice.base_metric import (
     BaseDefectMetric,
     BaseExchangeRollUpMetric,
@@ -24,6 +25,7 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorTarget,
 )
 from deepeval.models.base_model import (
+    DeepEvalBaseAudioDecisionModel,
     DeepEvalBaseSTT,
     DeepEvalBaseSystemOneModel,
 )
@@ -60,6 +62,8 @@ class AgentResponsivenessMetric(BaseExchangeRollUpMetric):
             Union[str, DeepEvalBaseSystemOneModel]
         ] = None,
         stt_model: Optional[Union[str, DeepEvalBaseSTT]] = None,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
+        eval_mode: Optional[VoiceEvalModeName] = None,
         flaky: bool = False,
     ):
         super().__init__(
@@ -68,6 +72,8 @@ class AgentResponsivenessMetric(BaseExchangeRollUpMetric):
             strict_mode=strict_mode,
             verbose_mode=verbose_mode,
             flaky=flaky,
+            audio_decision_model=audio_decision_model,
+            eval_mode=eval_mode,
         )
         self.use_speech_detection = use_speech_detection
         self.system_one_model = system_one_model
@@ -80,11 +86,13 @@ class AgentResponsivenessMetric(BaseExchangeRollUpMetric):
     def _parts(self) -> List[BaseDefectMetric]:
         return [
             FailedResponseMetric(
-                use_speech_detection=self.use_speech_detection
+                use_speech_detection=self.use_speech_detection,
+                **self._hybrid_options(),
             ),
             SilentReplyMetric(
                 use_speech_detection=self.use_speech_detection,
                 stt_model=self.stt_model,
+                **self._hybrid_options(),
             ),
             UnexpectedCallEndMetric(),
             RepromptMetric(

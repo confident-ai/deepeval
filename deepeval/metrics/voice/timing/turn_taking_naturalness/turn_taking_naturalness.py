@@ -79,9 +79,10 @@ class TurnTakingNaturalnessMetric(BaseRollUpMetric):
             strict_mode=strict_mode,
             verbose_mode=verbose_mode,
             flaky=flaky,
+            audio_decision_model=audio_decision_model,
+            eval_mode=eval_mode,
         )
         self.use_speech_detection = use_speech_detection
-        self._use_audio_decision_model(audio_decision_model, eval_mode)
 
     def _parts(self) -> List[BaseDefectMetric]:
         return [

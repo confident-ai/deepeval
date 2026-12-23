@@ -53,6 +53,7 @@ class PitchConsistencyMetric(BaseDefectMetric):
         strict_mode: bool = False,
         verbose_mode: bool = False,
         max_shift_semitones: int = 3,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         if max_shift_semitones <= 0:
@@ -64,6 +65,7 @@ class PitchConsistencyMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self.max_shift_semitones = max_shift_semitones
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:

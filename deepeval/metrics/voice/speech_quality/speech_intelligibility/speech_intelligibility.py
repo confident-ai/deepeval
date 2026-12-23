@@ -37,16 +37,16 @@ class SpeechIntelligibilityMetric(BaseRollUpMetric):
         systems=[EvaluatorSystem.VOICE],
         concern=EvaluatorConcern.SPEECH_QUALITY,
         targets=[EvaluatorTarget.MULTI_TURN],
-        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
         score_meaning="1 means no agent reply had a noise, loudness, clipping or dropout problem; 0 means every agent reply had at least one.",
     )
 
     def _parts(self) -> List[BaseDefectMetric]:
         return [
-            BackgroundNoiseMetric(),
+            BackgroundNoiseMetric(**self._hybrid_options()),
             LoudnessMetric(),
             AudioClippingMetric(),
-            AudioDropoutMetric(),
+            AudioDropoutMetric(**self._hybrid_options()),
         ]
 
     @property

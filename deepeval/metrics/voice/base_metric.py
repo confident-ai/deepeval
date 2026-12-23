@@ -34,6 +34,7 @@ from deepeval.metrics.voice.utils.defects import (
     untimed_call_reason,
 )
 from deepeval.metrics.voice.utils.decision_check import (
+    audio_clip,
     EventSpeaker,
     confirm_defects,
     event_clip,
@@ -153,8 +154,10 @@ class BaseVoiceMetric(BaseConversationalMetric):
         include_reason: bool = True,
         strict_mode: bool = False,
         verbose_mode: bool = False,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
+        self.use_speech_detection = use_speech_detection
         self.threshold = 1.0 if strict_mode else threshold
         self.include_reason = include_reason
         self.strict_mode = strict_mode
@@ -269,7 +272,27 @@ class BaseDefectMetric(BaseVoiceMetric):
         event: VoiceEvent,
         recording: Optional[Tuple[Any, Any, int]],
     ) -> Optional[bytes]:
-        return event_clip(test_case, event, self.event_speaker, recording)
+        clip = event_clip(test_case, event, self.event_speaker, recording)
+        if (
+            clip is None
+            and self.event_speaker == "assistant"
+            and event.start_time is None
+            and event.turn is None
+        ):
+            # An event about a whole reply heard on the call recording names
+            # the reply by where it starts, and has no place on the call yet.
+            clip = audio_clip(
+                _reply_audio(
+                    event.to_dict(), test_case, self.use_speech_detection
+                )
+            )
+        return clip
+
+    def _counts_unheard(self, event: VoiceEvent) -> bool:
+        """Whether a flagged event the audio decision model could not hear
+        still counts. It does, unless the metric only flagged it for the
+        model to confirm."""
+        return True
 
     @abstractmethod
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
@@ -282,6 +305,28 @@ class BaseRollUpMetric(BaseVoiceMetric):
 
     counted: Tuple[str, str] = AGENT_REPLIES
     reports_timing_source = False
+    # Whether any part can have an audio decision model double-check it.
+    has_hybrid_parts = True
+
+    def __init__(
+        self,
+        *,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
+        eval_mode: Optional[VoiceEvalModeName] = None,
+        **options: Any,
+    ):
+        super().__init__(**options)
+        if self.has_hybrid_parts:
+            self._use_audio_decision_model(audio_decision_model, eval_mode)
+        else:
+            self.eval_mode = VoiceEvalMode.DETERMINISTIC
+
+    def _hybrid_options(self) -> Dict[str, Any]:
+        """What a part that takes an audio decision model is built with."""
+        return {
+            "audio_decision_model": self.audio_decision_model,
+            "eval_mode": self.eval_mode,
+        }
 
     @abstractmethod
     def _parts(self) -> List[BaseDefectMetric]:

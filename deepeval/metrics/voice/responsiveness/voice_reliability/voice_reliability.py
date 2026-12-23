@@ -1,12 +1,18 @@
 from typing import List, Optional, Union
 
+from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.metrics.voice.base_metric import (
     BaseDefectMetric,
     BaseExchangeRollUpMetric,
 )
 from deepeval.metrics.voice.utils.events import VoiceEvent
 from deepeval.metrics.voice.utils.roll_up import agent_audio_critical_events
-from deepeval.models.base_model import DeepEvalBaseSystemOneModel
+from deepeval.models.base_model import (
+    DeepEvalBaseSTT,
+    DeepEvalBaseAudioDecisionModel,
+    DeepEvalBaseSystemOneModel,
+)
+from deepeval.models.speech_selection import initialize_stt_model
 from deepeval.semantic_layer.evaluator import (
     EvaluatorConcern,
     EvaluatorEvalMode,
@@ -48,6 +54,9 @@ class VoiceReliabilityMetric(BaseExchangeRollUpMetric):
         system_one_model: Optional[
             Union[str, DeepEvalBaseSystemOneModel]
         ] = None,
+        stt_model: Optional[Union[str, DeepEvalBaseSTT]] = None,
+        audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
+        eval_mode: Optional[VoiceEvalModeName] = None,
         flaky: bool = False,
     ):
         super().__init__(
@@ -56,9 +65,16 @@ class VoiceReliabilityMetric(BaseExchangeRollUpMetric):
             strict_mode=strict_mode,
             verbose_mode=verbose_mode,
             flaky=flaky,
+            audio_decision_model=audio_decision_model,
+            eval_mode=eval_mode,
         )
         self.use_speech_detection = use_speech_detection
         self.system_one_model = system_one_model
+        self.stt_model = (
+            stt_model
+            if stt_model is None or isinstance(stt_model, DeepEvalBaseSTT)
+            else initialize_stt_model(stt_model)
+        )
 
     def _parts(self) -> List[BaseDefectMetric]:
         # Audio Integrity imports this package, so a top-level import is
@@ -75,9 +91,13 @@ class VoiceReliabilityMetric(BaseExchangeRollUpMetric):
             *AgentResponsivenessMetric(
                 use_speech_detection=self.use_speech_detection,
                 system_one_model=self.system_one_model,
+                stt_model=self.stt_model,
+                **self._hybrid_options(),
             )._parts(),
             *AudioIntegrityMetric(
-                use_speech_detection=self.use_speech_detection
+                use_speech_detection=self.use_speech_detection,
+                stt_model=self.stt_model,
+                **self._hybrid_options(),
             )._parts(),
         ]:
             if all(part.__name__ != kept.__name__ for kept in parts):

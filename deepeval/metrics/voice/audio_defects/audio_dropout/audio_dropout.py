@@ -49,6 +49,7 @@ class AudioDropoutMetric(BaseDefectMetric):
         verbose_mode: bool = False,
         audio_decision_model: Optional[DeepEvalBaseAudioDecisionModel] = None,
         eval_mode: Optional[VoiceEvalModeName] = None,
+        use_speech_detection: bool = True,
         flaky: bool = False,
     ):
         super().__init__(
@@ -58,6 +59,7 @@ class AudioDropoutMetric(BaseDefectMetric):
             verbose_mode=verbose_mode,
             flaky=flaky,
         )
+        self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
