@@ -9,6 +9,8 @@ from deepeval.test_case import (
     ConversationalTestCase,
     MCPServer,
     MCPToolCall,
+    ToolCall,
+    ToolCallType,
     Turn,
 )
 
@@ -128,6 +130,35 @@ async def test_multi_turn_mcp_use_a_measure_uses_async_reason_and_current_succes
     assert score2 == 0.0
     assert model.sync_calls == 0
     assert "Success: False" in model.reason_prompts[-1]
+
+
+@pytest.mark.parametrize(
+    "metric_cls", [MCPTaskCompletionMetric, MultiTurnMCPUseMetric]
+)
+@pytest.mark.parametrize(
+    "field", ["mcp_tools_called", "mcp_resources_called", "mcp_prompts_called"]
+)
+def test_empty_mcp_lists_preserve_assistant_response(metric_cls, field):
+    convo = _mcp_convo()
+    reply = convo.turns[-1].content
+    convo.turns[-1] = Turn(role="assistant", content=reply, **{field: []})
+    metric = metric_cls(model=_FakeMCPLLM(allow_sync=True), async_mode=False)
+
+    metric.measure(convo, _show_indicator=False)
+
+    steps = metric.tasks[0].steps_taken
+    assert "get_weather" in steps[0]
+    assert reply in steps[-1]
+
+
+def test_empty_mcp_tools_do_not_hide_classified_calls():
+    call = ToolCall(name="get_weather", type=ToolCallType.MCP)
+    turn = Turn(
+        role="assistant", content="", mcp_tools_called=[], tools_called=[call]
+    )
+
+    assert turn._mcp_interaction is True
+    assert turn._mcp_tool_calls == [call]
 
 
 def test_mcp_metrics_sync_measure_computes_success_before_reason():

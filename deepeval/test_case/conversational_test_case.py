@@ -127,7 +127,7 @@ class Turn(BaseModel):
 
     @property
     def _mcp_tool_calls(self) -> List:
-        if self.mcp_tools_called is not None:
+        if self.mcp_tools_called:
             return self.mcp_tools_called
         return [
             tool
@@ -137,13 +137,10 @@ class Turn(BaseModel):
 
     @property
     def _mcp_interaction(self) -> bool:
-        has_mcp_tools = self.mcp_tools_called is not None or any(
-            tool.type == ToolCallType.MCP for tool in (self.tools_called or [])
-        )
-        return (
-            has_mcp_tools
-            or self.mcp_resources_called is not None
-            or self.mcp_prompts_called is not None
+        return bool(
+            self._mcp_tool_calls
+            or self.mcp_resources_called
+            or self.mcp_prompts_called
         )
 
     def __repr__(self):
