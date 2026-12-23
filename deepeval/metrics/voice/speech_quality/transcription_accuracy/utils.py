@@ -22,6 +22,11 @@ NUMBER_TENS = {
     )
 }
 NUMBER_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
+# A decimal such as "2.5", or else a run of punctuation. A number beside a
+# currency sign is no decimal: "three fifty" is "$3.50".
+DECIMAL_OR_PUNCTUATION = re.compile(
+    r"(?<![\d.$€£])(\d+\.\d+)(?!\d|\.\d|\s*[$€£])|[^\w']+"
+)
 
 
 def _number_words_to_digits(words: List[str]) -> List[str]:
@@ -73,9 +78,14 @@ def _number_words_to_digits(words: List[str]) -> List[str]:
             merged[-1] += word
         else:
             merged.append(word)
-    # "two point five" is the number written "2.5".
+
+    def join_points(match):
+        parts = match.group().split(" point ")
+        # "two point five" is "2.5". A version "2.5.1" is written "251".
+        return (".".join if len(parts) == 2 else "".join)(parts)
+
     return re.sub(
-        r"(?<!\S)(\d+) point (?=\d+(?!\S))", r"\1.", " ".join(merged)
+        r"(?<!\S)\d+(?: point \d+)+(?!\S)", join_points, " ".join(merged)
     ).split()
 
 
@@ -130,13 +140,13 @@ def words_for_error_rate(text: str) -> List[str]:
     # An address written out reads as spoken: "a@b.com" is "a at b dot com".
     text = text.replace("@", " at ")
     text = re.sub(r"(?<=[a-z0-9])\.(?=[a-z])", " dot ", text)
-    # Keep a decimal point, or "2.5" reads as "25". Amounts with a currency
-    # sign stay as they are: "three fifty" is "$3.50".
-    text = re.sub(r"(?<![\w.$€£])\.(?=\d)", "0.", text)
-    text = re.sub(
-        r"(?<![\d.$€£])(\d+)\.(\d+)(?!\d|\.\d)", r" \1 point \2 ", text
+    # "$ 3.50" is "$3.50".
+    text = re.sub(r"(?<=[$€£])\s+(?=\.?\d)", "", text)
+    text = re.sub(r"(?<![\w.$€£])\.(?!\d+\s*[$€£])(?=\d)", "0.", text)
+    # Keep a decimal point, or "2.5" reads as "25".
+    text = DECIMAL_OR_PUNCTUATION.sub(
+        lambda match: f" {match[1]} " if match[1] else " ", text
     )
-    text = re.sub(r"[^\w']+", " ", text)
     words = [
         word.strip("'")
         for word in text.split()
@@ -152,8 +162,12 @@ def word_errors(spoken: str, transcribed: str) -> Tuple[int, int]:
     words spoken."""
     reference = words_for_error_rate(spoken)
     hypothesis = words_for_error_rate(transcribed)
-    # "home page" and "homepage" are the same words written two ways.
-    if "".join(reference) == "".join(hypothesis):
+    # "home page" and "homepage" are the same words written two ways. "2.5 2"
+    # and "2.52" are not, so the decimals must be equal as well.
+    decimals = [word for word in reference if "." in word]
+    if decimals == [word for word in hypothesis if "." in word] and "".join(
+        reference
+    ) == "".join(hypothesis):
         return 0, len(reference)
     previous = list(range(len(hypothesis) + 1))
     for row, spoken_word in enumerate(reference, start=1):

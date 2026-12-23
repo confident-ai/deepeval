@@ -694,6 +694,10 @@ def _measure_without_llm(turns, **metric_kwargs):
         ("Call 555-123-4567", "call 555.123.4567"),
         ("Take 0.5 milligrams", "take .5 milligrams"),
         ("Open file 1.2.txt now", "open file 1.2 dot txt now"),
+        ("It costs $3.50 today", "it costs $ 3.50 today"),
+        ("It costs €3.50 today", "it costs 3.50 € today"),
+        ("Version two point five point one", "version 2.5.1"),
+        ("It is .50€ today", "it is €.50 today"),
     ],
 )
 def test_harmless_differences_are_not_misheard_words(spoken, transcribed):
@@ -719,6 +723,10 @@ def test_a_missing_decimal_point_is_one_misheard_word():
     assert word_errors(
         "take .5 milligrams daily", "take 5 milligrams daily"
     ) == (1, 4)
+
+
+def test_a_written_decimal_is_not_merged_with_the_next_number():
+    assert word_errors("take 2.5 two tablets", "take 2.52 tablets") == (2, 4)
 
 
 def test_a_wrong_letter_in_a_spelled_word_is_one_misheard_word():
