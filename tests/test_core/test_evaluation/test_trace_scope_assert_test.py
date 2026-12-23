@@ -1,5 +1,7 @@
 from time import perf_counter
 
+import pytest
+
 from deepeval.dataset import Golden
 from deepeval.constants import PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
 from deepeval.evaluate.configs import DisplayConfig, ErrorConfig
@@ -7,9 +9,22 @@ from deepeval.evaluate.execute import trace_scope as trace_scope_mod
 from deepeval.evaluate.execute.trace_scope import (
     _assert_test_from_current_trace,
 )
-from deepeval.metrics import BaseMetric
+from deepeval.metrics import (
+    AgentLoopDetectionMetric,
+    BaseMetric,
+    PatternMatchMetric,
+)
+from deepeval.test_run import global_test_run_manager
+from deepeval.tracing import observe
 from deepeval.tracing.context import current_trace_context
-from deepeval.tracing.types import BaseSpan, Trace, TraceSpanStatus
+from deepeval.tracing.tracing import Observer, trace_manager
+from deepeval.tracing.types import (
+    BaseSpan,
+    EvalMode,
+    EvalSession,
+    Trace,
+    TraceSpanStatus,
+)
 from tests.test_core.stubs import make_span_api_like
 
 
@@ -179,3 +194,49 @@ def test_assert_test_uses_observe_metrics_for_span_level_evals(monkeypatch):
     assert result.success is True
     assert result.metrics_data == []
     assert api_test_case.trace.base_spans[0].metrics_data[0].success is True
+
+
+@pytest.fixture
+def observed_test():
+    previous_session = trace_manager.eval_session
+    trace_manager.eval_session = EvalSession(mode=EvalMode.EVALUATE)
+    global_test_run_manager.reset()
+    try:
+        with Observer("custom", func_name=PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME):
+            yield
+    finally:
+        trace_manager.eval_session = previous_session
+        global_test_run_manager.reset()
+
+
+def test_assert_test_scores_each_observed_call(observed_test):
+    @observe(type="tool", metrics=[PatternMatchMetric(pattern=r"\d+")])
+    def normalize_id(value):
+        return value.strip()
+
+    normalize_id(" 457 ")
+    normalize_id(" #457 ")
+    result = _assert_test_from_current_trace(
+        golden=Golden(input="Normalize IDs")
+    )
+
+    assert result.success is False
+    trace = global_test_run_manager.get_test_run().test_cases[-1].trace
+    assert [s.metrics_data[0].score for s in trace.tool_spans] == [1, 0]
+    assert all(s.parent_uuid is None for s in trace.tool_spans)
+
+
+def test_trace_metric_sees_repeated_sibling_tools(observed_test):
+    @observe(type="tool")
+    def count_words(text):
+        return len(text.split())
+
+    count_words("DeepEval")
+    count_words("DeepEval")
+    metric = AgentLoopDetectionMetric(repetition_threshold=2, strict_mode=True)
+    result = _assert_test_from_current_trace(
+        golden=Golden(input="Count words"), metrics=[metric]
+    )
+
+    assert metric.score_breakdown["tool_repetition"] == 0.5
+    assert result.success is False
