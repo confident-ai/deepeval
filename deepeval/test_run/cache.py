@@ -58,6 +58,7 @@ class MetricConfiguration(BaseModel):
     assessment_questions: Optional[List[str]] = None
     rubric: Optional[List[Dict[str, Any]]] = None
     expected_schema: Optional[Dict[str, Any]] = None
+    cache_options: Optional[Dict[str, Any]] = None
     embeddings: Optional[str] = None
     evaluation_params: Optional[
         Union[List[SingleTurnParams], List[ToolCallParams]]
@@ -137,6 +138,44 @@ class CachedTestRun(BaseModel):
         return self.test_cases_lookup_map.get(key, None)
 
 
+def _json_safe_citation_metadata(raw: Any) -> Any:
+    """Extract JSON-safe citation fields for cache keys without failing on arbitrary objects."""
+    if isinstance(raw, list):
+        safe_items = []
+        for item in raw:
+            if isinstance(item, dict):
+                safe_items.append(
+                    {
+                        k: (
+                            item[k]
+                            if isinstance(
+                                item[k], (str, int, float, bool, type(None))
+                            )
+                            else str(item[k])
+                        )
+                        for k in (
+                            "key",
+                            "doi",
+                            "title",
+                            "first_author",
+                            "author",
+                            "year",
+                        )
+                        if k in item
+                    }
+                )
+            else:
+                safe_items.append(
+                    item
+                    if isinstance(item, (str, int, float, bool, type(None)))
+                    else str(item)
+                )
+        return safe_items
+    if isinstance(raw, (str, int, float, bool, type(None))):
+        return raw
+    return str(raw)
+
+
 class TestRunCacheManager:
     def __init__(self):
         self.disable_write_cache: Optional[bool] = None
@@ -172,6 +211,13 @@ class TestRunCacheManager:
                 mode="json"
             )
             cache_dict["expectation_evidence"] = expectation_evidence(test_case)
+        if (
+            isinstance(test_case.metadata, dict)
+            and "citations" in test_case.metadata
+        ):
+            cache_dict["citations_metadata"] = _json_safe_citation_metadata(
+                test_case.metadata["citations"]
+            )
         test_case_cache_key = serialize(cache_dict)
         cached_test_case = cached_test_run.get_cached_api_test_case(
             test_case_cache_key
@@ -207,6 +253,13 @@ class TestRunCacheManager:
                 mode="json"
             )
             cache_dict["expectation_evidence"] = expectation_evidence(test_case)
+        if (
+            isinstance(test_case.metadata, dict)
+            and "citations" in test_case.metadata
+        ):
+            cache_dict["citations_metadata"] = _json_safe_citation_metadata(
+                test_case.metadata["citations"]
+            )
         test_case_cache_key = serialize(cache_dict)
         cached_test_run = self.get_cached_test_run(from_temp=to_temp)
         cached_test_run.test_cases_lookup_map[test_case_cache_key] = (
@@ -391,6 +444,7 @@ class Cache:
             "evaluation_steps",
             "rubric",
             "expected_schema",
+            "cache_options",
         ]
 
         for field in config_fields:
@@ -539,6 +593,7 @@ class Cache:
             "assessment_questions",  # checked
             "rubric",  # checked
             "expected_schema",  # checked
+            "cache_options",  # checked
         ]
         for field in config_fields:
             value = getattr(metric, field, None)
