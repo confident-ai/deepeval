@@ -23,8 +23,7 @@ class CitationFaithfulnessTemplate:
     ) -> str:
         passages = retrieval_context_to_strings(retrieval_context)
         return "\n\n".join(
-            f"[{index + 1}] {passage}"
-            for index, passage in enumerate(passages)
+            f"[{index + 1}] {passage}" for index, passage in enumerate(passages)
         )
 
     @staticmethod
@@ -66,8 +65,7 @@ JSON:
     ) -> List[str]:
         passages = retrieval_context_to_strings(retrieval_context)
         return [
-            f"[{index + 1}] {passage}"
-            for index, passage in enumerate(passages)
+            f"[{index + 1}] {passage}" for index, passage in enumerate(passages)
         ]
 
     @staticmethod
