@@ -108,3 +108,22 @@ def test_async_measure_matches_sync():
 
     assert metric.score == 0.0
     assert metric.is_successful() is False
+
+
+def test_number_passages_serializes_retrieved_context_data():
+    from deepeval.metrics.community.citation_faithfulness.template import (
+        CitationFaithfulnessTemplate,
+    )
+    from deepeval.test_case import RetrievedContextData
+
+    passages = [
+        "First passage",
+        RetrievedContextData(source="archive", context="Completed in 1889."),
+    ]
+    assert CitationFaithfulnessTemplate.number_passages(passages) == (
+        "[1] First passage\n\n[2] archive: Completed in 1889."
+    )
+    assert CitationFaithfulnessTemplate.number_passage_list(passages) == [
+        "[1] First passage",
+        "[2] archive: Completed in 1889.",
+    ]

@@ -1,4 +1,9 @@
-from typing import List
+from typing import List, Union
+
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
+from deepeval.test_case.llm_test_case import RetrievedContextData
 
 
 class CitationFaithfulnessTemplate:
@@ -13,10 +18,13 @@ class CitationFaithfulnessTemplate:
     """
 
     @staticmethod
-    def number_passages(retrieval_context: List[str]) -> str:
+    def number_passages(
+        retrieval_context: List[Union[str, RetrievedContextData]],
+    ) -> str:
+        passages = retrieval_context_to_strings(retrieval_context)
         return "\n\n".join(
             f"[{index + 1}] {passage}"
-            for index, passage in enumerate(retrieval_context)
+            for index, passage in enumerate(passages)
         )
 
     @staticmethod
@@ -53,10 +61,13 @@ JSON:
 """
 
     @staticmethod
-    def number_passage_list(retrieval_context: List[str]) -> List[str]:
+    def number_passage_list(
+        retrieval_context: List[Union[str, RetrievedContextData]],
+    ) -> List[str]:
+        passages = retrieval_context_to_strings(retrieval_context)
         return [
             f"[{index + 1}] {passage}"
-            for index, passage in enumerate(retrieval_context)
+            for index, passage in enumerate(passages)
         ]
 
     @staticmethod
