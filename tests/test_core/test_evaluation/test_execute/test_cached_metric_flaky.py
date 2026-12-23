@@ -30,7 +30,11 @@ def test_sync_cache_uses_current_flaky_flag(tmp_path, monkeypatch, flaky):
             display_config=DisplayConfig(show_indicator=False),
         )[0]
 
+    def fail_on_rescore(*args, **kwargs):
+        pytest.fail("Changing flaky should reuse the cached Exact Match score")
+
     assert run(not flaky, use_cache=False).success is not flaky
+    monkeypatch.setattr(ExactMatchMetric, "measure", fail_on_rescore)
     result = run(flaky, use_cache=True)
     exact = next(m for m in result.metrics_data if m.name == "Exact Match")
     assert exact.score == 0
