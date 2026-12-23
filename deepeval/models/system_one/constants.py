@@ -68,3 +68,9 @@ HUME_DECISION_MODELS_DATA = ModelDataRegistry(
 )
 
 DEFAULT_OPENAI_AUDIO_DECISION_MODEL = "gpt-audio"
+
+# Nace serves Drex through the same Decisions API shape as OpenAI.
+NACE_BASE_URL = "https://console.nace.ai/v1"
+DEFAULT_NACE_MODEL = "drex-latest"
+# Nace bills input tokens only, at one price for every Drex model.
+DREX_INPUT_PRICE = 0.04 / 1e6
