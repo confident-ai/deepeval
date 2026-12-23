@@ -217,8 +217,13 @@ async def _measure_then_report(
     measurement: Awaitable[None],
     metric: Union[BaseMetric, BaseConversationalMetric],
     on_metric_measured: Optional[MetricMeasuredCallback],
+    semaphore: Optional[asyncio.Semaphore] = None,
 ):
-    await measurement
+    if semaphore is None:
+        await measurement
+    else:
+        async with semaphore:
+            await measurement
     if on_metric_measured is not None:
         on_metric_measured(metric)
 
@@ -234,6 +239,7 @@ async def measure_metrics_with_indicator(
     pbar_eval_id: Optional[int] = None,
     _in_component: bool = False,
     on_metric_measured: Optional[MetricMeasuredCallback] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ):
     """``on_metric_measured`` is called with each metric as soon as it has a
     result, so callers can report metrics one by one."""
@@ -266,6 +272,7 @@ async def measure_metrics_with_indicator(
                         ),
                         metric,
                         on_metric_measured,
+                        semaphore=semaphore,
                     )
                 )
             await asyncio.gather(*tasks)
@@ -314,6 +321,7 @@ async def measure_metrics_with_indicator(
                         ),
                         metric,
                         on_metric_measured,
+                        semaphore=semaphore,
                     )
                 )
 
