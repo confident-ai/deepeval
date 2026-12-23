@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from deepeval.errors import MissingTestCaseParamsError
+from deepeval.errors import DeepEvalError, MissingTestCaseParamsError
 from deepeval.metrics import GEval
 from deepeval.metrics.g_eval import Rubric
 from deepeval.metrics.g_eval.utils import (
@@ -205,6 +205,76 @@ class _LogprobJudge(DeepEvalBaseLLM):
         self, prompt, top_logprobs=None, **kwargs
     ):
         return self._raw_response(), 0.0
+
+
+def _measure_score_mode(judge, async_mode, **options):
+    metric = GEval(
+        name="Quality",
+        evaluation_steps=["Rate the answer."],
+        evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+        model=judge,
+        async_mode=async_mode,
+        **options,
+    )
+    return metric.measure(
+        LLMTestCase(input="q", actual_output="a"), _show_indicator=False
+    )
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_geval_explicit_score_modes(async_mode, monkeypatch):
+    judge = _LogprobJudge(
+        '{"reason": "ok", "score": 8}',
+        create_logprob_token(
+            "8", math.log(0.5), [("8", math.log(0.5)), ("4", math.log(0.5))]
+        ),
+    )
+    assert _measure_score_mode(
+        judge, async_mode, score_mode="logprobs_weighted"
+    ) == pytest.approx(0.6)
+
+    monkeypatch.setattr(
+        judge, "_raw_response", lambda: pytest.fail("requested logprobs")
+    )
+    assert _measure_score_mode(
+        judge, async_mode, score_mode="top_token"
+    ) == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "token", [None, create_token("?", "?"), create_token("8", "?")]
+)
+def test_geval_requires_usable_probabilities_only_in_weighted_mode(
+    async_mode, token
+):
+    judge = _LogprobJudge('{"reason": "ok", "score": 8}', token)
+    with pytest.warns(UserWarning, match="reported score"):
+        assert _measure_score_mode(judge, async_mode) == 0.8
+    with pytest.raises(DeepEvalError, match="top_token"):
+        _measure_score_mode(judge, async_mode, score_mode="logprobs_weighted")
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.filterwarnings("error:.*log probabilities.*:UserWarning")
+def test_geval_weighted_mode_rejects_unsupported_judge(async_mode, monkeypatch):
+    judge = _LogprobJudge('{"reason": "ok", "score": 8}', None)
+    monkeypatch.setattr(judge, "supports_log_probs", lambda: False)
+    assert _measure_score_mode(judge, async_mode) == 0.8
+    with pytest.raises(DeepEvalError, match="top_token"):
+        _measure_score_mode(judge, async_mode, score_mode="logprobs_weighted")
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"score_mode": "unknown"},
+        {"score_mode": "logprobs_weighted", "strict_mode": True},
+    ],
+)
+def test_geval_rejects_invalid_scoring_options(options):
+    with pytest.raises(ValueError, match="score_mode|strict_mode"):
+        GEval(name="Quality", **options)
 
 
 @pytest.mark.parametrize("async_mode", [False, True])

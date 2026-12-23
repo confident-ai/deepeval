@@ -9,14 +9,10 @@ from deepeval.test_case import (
     LLMTestCase,
     ToolCall,
 )
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from deepeval.models.llms.constants import OPENAI_MODELS_DATA
 
 from deepeval.test_case.conversational_test_case import ConversationalTestCase
-
-
-from pydantic import BaseModel, Field
-from typing import Optional, List, Tuple
 
 
 class APIRubric(BaseModel):
@@ -371,14 +367,20 @@ def calculate_weighted_summed_score(
     raw_response: ChatCompletion,
     score_max: int = 10,
     score_min: int = 0,
+    *,
+    require_logprobs: bool = False,
 ) -> Union[int, float]:
     """Average the scores the judge considered, weighted by their probability.
     Alternative scores outside ``score_min``..``score_max`` are ignored; the
     emitted ``raw_score`` itself is kept as is. Falls back to ``raw_score``
-    when there is nothing to weight."""
+    when there is nothing to weight unless log probabilities are required."""
     tokens = raw_response.choices[0].logprobs.content
     span = _find_score_span(tokens, raw_score)
     if span is None:
+        if require_logprobs:
+            raise ValueError(
+                "Log probabilities do not contain the emitted score."
+            )
         return raw_score
     start, length = span
     score_token = tokens[start]
@@ -411,6 +413,8 @@ def calculate_weighted_summed_score(
         total_prob += prob
 
     if total_prob == 0:
+        if require_logprobs:
+            raise ValueError("No score tokens have usable probabilities.")
         return raw_score
     return weighted_sum / total_prob
 
