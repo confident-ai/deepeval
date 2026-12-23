@@ -42,6 +42,13 @@ class COPROProposer:
     def _accrue_cost(self, cost: float) -> None:
         pass
 
+    def _accrue_tokens(
+        self,
+        input_tokens: Optional[int],
+        output_tokens: Optional[int],
+    ) -> None:
+        pass
+
     def _format_history(self, history: List[Tuple[Prompt, float, str]]) -> str:
         """Formats the history of evaluated prompts, their scores, and metric feedback."""
         if not history:

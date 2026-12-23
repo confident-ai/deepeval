@@ -120,3 +120,10 @@ class Rewriter:
 
     def _accrue_cost(self, cost: float) -> None:
         pass
+
+    def _accrue_tokens(
+        self,
+        input_tokens: Optional[int],
+        output_tokens: Optional[int],
+    ) -> None:
+        pass

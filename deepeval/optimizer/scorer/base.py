@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Union, List
+from typing import Union, List, Optional
 
 from deepeval.optimizer.scorer.schema import ScorerDiagnosisResult
 from deepeval.optimizer.types import PromptConfiguration, ScoreVector
@@ -74,4 +74,11 @@ class BaseScorer(ABC):
         raise NotImplementedError
 
     def _accrue_cost(self, cost: float) -> None:
+        pass
+
+    def _accrue_tokens(
+        self,
+        input_tokens: Optional[int],
+        output_tokens: Optional[int],
+    ) -> None:
         pass
