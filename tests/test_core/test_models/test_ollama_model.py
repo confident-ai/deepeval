@@ -173,7 +173,7 @@ def test_ollama_generate_leaves_unreported_token_counts_unknown(
 ):
     from types import SimpleNamespace
 
-    # Ollama leaves prompt_eval_count out when the whole prompt was cached.
+    # prompt_eval_count is optional in the Ollama response.
     response = SimpleNamespace(
         message=SimpleNamespace(content="test output"),
         prompt_eval_count=None,
