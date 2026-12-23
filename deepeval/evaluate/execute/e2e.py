@@ -302,7 +302,9 @@ def execute_test_cases(
                                     metric, cached_test_case
                                 )
                                 if cached_metric_data:
-                                    metric_data = cached_metric_data.metric_data
+                                    metric_data = cached_metric_data.metric_data.model_copy(
+                                        update={"flaky": metric.flaky}
+                                    )
 
                             if metric_data is None:
                                 if id(metric) in batched_ids:
