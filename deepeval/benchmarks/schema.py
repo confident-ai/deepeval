@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import List, Literal
+from pydantic import BaseModel, Field
+from typing import List, Literal, Union
 
 
 class MultipleChoiceSchema(BaseModel):
@@ -55,7 +55,9 @@ class DROPStringSchema(BaseModel):
 
 
 class DROPNumberSchema(BaseModel):
-    answer: int
+    # Many DROP answers are decimals. `int` is tried first so that a whole number
+    # stays an `int`: as a `float`, 127 would be scored as "127.0".
+    answer: Union[int, float] = Field(union_mode="left_to_right")
 
 
 class DROPDateSchema(BaseModel):
