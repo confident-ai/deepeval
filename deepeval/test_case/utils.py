@@ -59,4 +59,4 @@ def process_mcp_servers(
                 classify_tool_call_types(turn.tools_called, mcp_tool_names)
         else:
             classify_tool_call_types(test_case.tools_called, mcp_tool_names)
-            classify_tool_call_types(test_case.expected_tools, mcp_tool_names)
+        classify_tool_call_types(test_case.expected_tools, mcp_tool_names)
