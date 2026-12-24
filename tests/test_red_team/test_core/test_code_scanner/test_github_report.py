@@ -73,6 +73,19 @@ class TestGithubReport:
         monkeypatch.setenv("GITHUB_REF", "refs/pull/77/merge")
         assert gr._pr_number() == 77
 
+    def test_pr_number_from_non_ascii_event(self, monkeypatch, tmp_path):
+        event = tmp_path / "event.json"
+        event.write_text(
+            json.dumps(
+                {"pull_request": {"number": 42, "title": "修复安全漏洞 🔒"}},
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+        monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+        assert gr._pr_number() == 42
+
     def test_raises_without_oidc(self, monkeypatch, tmp_path):
         _setup_env(monkeypatch, tmp_path)
         monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", raising=False)

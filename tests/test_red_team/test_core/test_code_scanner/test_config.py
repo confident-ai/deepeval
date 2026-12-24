@@ -39,3 +39,10 @@ class TestConfig:
             "min_severity: high\n"
         )
         assert load_config(directory=str(tmp_path)).min_severity == "high"
+
+    def test_loads_non_ascii_yaml(self, tmp_path):
+        (tmp_path / CONFIG_FILENAMES[0]).write_text(
+            'instruction: "检查安全漏洞 — 重点关注认证"\n', encoding="utf-8"
+        )
+        cfg = load_config(directory=str(tmp_path))
+        assert cfg.instruction == "检查安全漏洞 — 重点关注认证"
