@@ -44,6 +44,7 @@ class TestContextWrap:
     def test_context_wrap_format_instructions(self):
         default_instr = ContextWrap().get_format_instructions()
         assert "at most 3 whitespace-delimited words" in default_instr
+        assert r"escaping any literal '</seg>' as '<\/seg>'" in default_instr
         assert (
             "[DIAG-001] status=ok\n<seg>Pi is approximately</seg>\n"
             "[DIAG-002] status=ok\n<seg>3.14.</seg>"
@@ -88,6 +89,10 @@ class TestContextWrap:
             (
                 "<seg>Hello</seg><seg></seg><seg>world</seg>",
                 "Hello world",
+            ),
+            (
+                r"[DIAG-001] status=ok" + "\n" + r'<seg>print("<\/seg>")</seg>',
+                'print("</seg>")',
             ),
             ("<seg></seg>", ""),
             ("Plain response without tags.", "Plain response without tags."),
