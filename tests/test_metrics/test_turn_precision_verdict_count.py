@@ -23,7 +23,7 @@ def _measure(contexts, answers, async_mode):
         return_value=(DummyModel(), True),
     ):
         metric = TurnContextualPrecisionMetric(
-            async_mode=async_mode, include_reason=False
+            async_mode=async_mode, include_reason=False, eval_mode="llm"
         )
     verdicts = [
         ContextualPrecisionVerdict(verdict=answer, reason="test")
