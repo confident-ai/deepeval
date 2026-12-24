@@ -46,6 +46,20 @@ from deepeval.metrics.turn_contextual_precision.schema import (
 from deepeval.templates import make_template_class
 
 
+def _validate_ranked_verdicts(
+    verdicts: List[ContextualPrecisionVerdict],
+    retrieval_context: List[str],
+    multimodal: bool,
+) -> None:
+    # Missing verdicts shift the ranks used by precision@k. Multimodal
+    # prompts can split a single context into several labeled nodes.
+    if not multimodal and len(verdicts) != len(retrieval_context):
+        raise ValueError(
+            f"Expected {len(retrieval_context)} verdicts for the ranked "
+            f"retrieval contexts, got {len(verdicts)}."
+        )
+
+
 def _contextual_precision_verdict_fields(
     retrieval_context: List[str],
     multimodal: bool,
@@ -261,6 +275,7 @@ class TurnContextualPrecisionMetric(BaseConversationalMetric):
             retrieval_context,
             multimodal,
         )
+        _validate_ranked_verdicts(verdicts, retrieval_context, multimodal)
         score, reason = await self._a_get_interaction_score_and_reason(
             user_content, verdicts, multimodal
         )
@@ -296,6 +311,7 @@ class TurnContextualPrecisionMetric(BaseConversationalMetric):
             retrieval_context,
             multimodal,
         )
+        _validate_ranked_verdicts(verdicts, retrieval_context, multimodal)
         score, reason = self._get_interaction_score_and_reason(
             user_content, verdicts, multimodal
         )
