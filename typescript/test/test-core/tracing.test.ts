@@ -3,7 +3,9 @@ import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 
 import {
   getCurrentSpan,
+  LlmSpan,
   observe,
+  RetrieverSpan,
   traceManager,
   updateCurrentSpan,
   updateCurrentTrace,
@@ -89,12 +91,39 @@ describe("Tracing Module", () => {
           inputTokenCount: 10,
           outputTokenCount: 20,
         });
+        const span = getCurrentSpan();
+        expect(span?.type).toBe(SpanType.LLM);
+        expect((span as LlmSpan).inputTokenCount).toBe(10);
+        expect((span as LlmSpan).outputTokenCount).toBe(20);
         return response;
       },
     });
     const result = await llmFunction("Test prompt");
 
     expect(result).toBe("Response to: Test prompt");
+  });
+
+  test("Should ignore updateLlmSpan on a non-LLM span", async () => {
+    const agentFunction = observe({
+      type: SpanType.AGENT,
+      name: "agentFunction",
+      availableTools: ["tool1"],
+      fn: async () => {
+        updateLlmSpan({
+          model: "gpt-5-nano",
+          inputTokenCount: 10,
+          outputTokenCount: 20,
+        });
+        const span = getCurrentSpan();
+        expect(span?.type).toBe(SpanType.AGENT);
+        expect(span).not.toHaveProperty("model");
+        expect(span).not.toHaveProperty("inputTokenCount");
+        expect(span).not.toHaveProperty("outputTokenCount");
+        return "ok";
+      },
+    });
+
+    await expect(agentFunction()).resolves.toBe("ok");
   });
 
   // test("Should track tool span with ToolCall attributes", async () => {
@@ -155,12 +184,40 @@ describe("Tracing Module", () => {
           topK: 8,
           chunkSize: 10,
         });
+        const span = getCurrentSpan();
+        expect(span?.type).toBe(SpanType.RETRIEVER);
+        expect((span as RetrieverSpan).embedder).toBe("test-embedder");
+        expect((span as RetrieverSpan).topK).toBe(8);
+        expect((span as RetrieverSpan).chunkSize).toBe(10);
         return docs;
       },
     });
     const result = await retrieverFunction("test query");
 
     expect(result).toEqual(["Doc 1", "Doc 2", "test query"]);
+  });
+
+  test("Should ignore updateRetrieverSpan on a non-retriever span", async () => {
+    const agentFunction = observe({
+      type: SpanType.AGENT,
+      name: "agentFunction",
+      availableTools: ["tool1"],
+      fn: async () => {
+        updateRetrieverSpan({
+          embedder: "test-embedder",
+          topK: 8,
+          chunkSize: 10,
+        });
+        const span = getCurrentSpan();
+        expect(span?.type).toBe(SpanType.AGENT);
+        expect(span).not.toHaveProperty("embedder");
+        expect(span).not.toHaveProperty("topK");
+        expect(span).not.toHaveProperty("chunkSize");
+        return "ok";
+      },
+    });
+
+    await expect(agentFunction()).resolves.toBe("ok");
   });
 
   test("Should track agent span with attributes", async () => {
