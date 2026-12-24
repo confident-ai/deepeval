@@ -234,6 +234,7 @@ def execute_agentic_test_cases_from_loop(
                 trace=trace_api,
                 index=count if not _is_assert_test else None,
             )
+            test_run_manager.start_streamed_test_case(api_test_case)
 
             # Run DFS to calculate metrics synchronously
             def dfs(

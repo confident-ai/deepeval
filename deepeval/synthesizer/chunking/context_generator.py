@@ -579,7 +579,7 @@ class ContextGenerator:
                 similar_chunk_texts = similar_chunk_texts[1:]
             for j, similar_chunk_text in enumerate(similar_chunk_texts):
                 similar_chunk_similarity_score = (
-                    1 - similar_chunks["distances"][num_query_docs][j]
+                    1 - similar_chunks["distances"][num_query_docs][j + 1]
                 )
                 if (
                     similar_chunk_text not in context
@@ -685,7 +685,7 @@ class ContextGenerator:
 
             for j, similar_chunk_text in enumerate(similar_chunk_texts):
                 similar_chunk_similarity_score = (
-                    1 - similar_chunks["distances"][num_query_docs][j]
+                    1 - similar_chunks["distances"][num_query_docs][j + 1]
                 )
                 if (
                     similar_chunk_text not in context
@@ -837,7 +837,7 @@ class ContextGenerator:
         prompt = FilterTemplate.evaluate_context(chunk)
         if self.using_native_model:
             res, cost = self.model.generate(prompt, schema=ContextScore)
-            self.total_cost += cost
+            self.total_cost += cost or 0
             return (res.clarity + res.depth + res.structure + res.relevance) / 4
         else:
             try:
@@ -862,7 +862,7 @@ class ContextGenerator:
         prompt = FilterTemplate.evaluate_context(chunk)
         if self.using_native_model:
             res, cost = await self.model.a_generate(prompt, schema=ContextScore)
-            self.total_cost += cost
+            self.total_cost += cost or 0
             return (res.clarity + res.depth + res.structure + res.relevance) / 4
         else:
 

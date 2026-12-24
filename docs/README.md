@@ -1,45 +1,33 @@
-# .
+# DeepEval docs
 
-This is a Next.js application generated with
-[Create Fumadocs](https://github.com/fuma-nama/fumadocs).
+The pages behind [deepeval.com](https://deepeval.com). This folder holds the writing only; the site that renders it is built separately and picks up changes once they are merged to `main`.
 
-Run development server:
-
-```bash
-npm run dev
-# or
-pnpm dev
-# or
-yarn dev
+```
+docs/
+├── content/     pages (MDX) and sidebar order (meta.json)
+│   ├── docs/ guides/ tutorials/ integrations/
+│   ├── changelog/
+│   └── blog/    <yyyy_mmm>/<slug>/article.mdx
+├── snippets/    MDX partials shared by several pages
+└── media/       images, listed in each folder's _index.json
 ```
 
-Open http://localhost:3000 with your browser to see the result.
+## Editing a page
 
-## Explore
+- Find the page under `content/` and edit the MDX. The URL follows the file name: `content/docs/metrics-g-eval.mdx` is `/docs/metrics-g-eval`.
+- A new page also needs an entry in the nearest `meta.json`, which sets its place in the sidebar.
+- Pages under `content/docs` and `content/integrations` must declare `languages` in their frontmatter (`python`, `typescript`, or both).
+- Link other pages with relative paths (`/docs/...`), not full URLs.
 
-In the project, you can see:
+## Images
 
-- `lib/source.ts`: Code for content source adapter, [`loader()`](https://fumadocs.dev/docs/headless/source-api) provides the interface to access your content.
-- `lib/layout.shared.tsx`: Shared options for layouts, optional but preferred to keep.
+- Add the file to a folder under `media/` and list it in that folder's `_index.json` (file, title, alt, width, height, source).
+- Use it with `<ImageDisplayer id="<folder>/<name>" />`. Remote image URLs are not allowed.
 
-| Route                     | Description                                            |
-| ------------------------- | ------------------------------------------------------ |
-| `app/(home)`              | The route group for your landing page and other pages. |
-| `app/docs`                | The documentation layout and pages.                    |
-| `app/api/search/route.ts` | The Route Handler for search.                          |
+## Snippets
 
-### Fumadocs MDX
+Content repeated across pages lives in `snippets/` and is pulled in with `<include cwd>snippets/<path>.mdx</include>`.
 
-A `source.config.ts` config file has been included, you can customise different options like frontmatter schema.
+## Components
 
-Read the [Introduction](https://fumadocs.dev/docs/mdx) for further details.
-
-## Learn More
-
-To learn more about Next.js and Fumadocs, take a look at the following
-resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js
-  features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-- [Fumadocs](https://fumadocs.dev) - learn about Fumadocs
+Pages can only use the components the site already provides (the ones you see in existing pages). A tag the site does not know fails its build, so copy usage from a nearby page instead of inventing one.

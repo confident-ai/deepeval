@@ -9,7 +9,7 @@ from deepeval.benchmarks.base_benchmark import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.squad.task import SQuADTask
 from deepeval.benchmarks.squad.template import SQuADTemplate
-from deepeval.benchmarks.utils import should_use_batch
+from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import StringSchema
 from deepeval.telemetry import capture_benchmark_run
 from deepeval.metrics.utils import initialize_model
@@ -177,6 +177,7 @@ class SQuAD(DeepEvalBaseBenchmark):
             res: StringSchema = model.generate(
                 prompt=prompt, schema=StringSchema
             )
+            res = unwrap_model_response(res)
             prediction = res.answer
         except TypeError:
             prompt += f"\n\n{self.confinement_instructions}"

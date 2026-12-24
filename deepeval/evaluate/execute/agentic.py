@@ -141,6 +141,7 @@ async def _a_execute_agentic_test_case(
             trace=trace_api,
             index=count if not _is_assert_test else None,
         )
+        test_run_manager.start_streamed_test_case(api_test_case)
 
         await _a_execute_trace_test_case(
             trace=current_trace,
@@ -379,7 +380,7 @@ async def _a_execute_span_test_case(
     requires_trace = any(metric.requires_trace for metric in metrics)
 
     llm_test_case = None
-    if span.input:
+    if span.input is not None:
         llm_test_case = LLMTestCase(
             input=str(span.input),
             actual_output=str(span.output) if span.output is not None else None,
@@ -476,7 +477,7 @@ async def _a_execute_trace_test_case(
     requires_trace = any(metric.requires_trace for metric in metrics)
 
     llm_test_case = None
-    if trace.input or api_test_case.expectations:
+    if trace.input is not None or api_test_case.expectations:
         llm_test_case = LLMTestCase(
             input=(
                 str(trace.input)
