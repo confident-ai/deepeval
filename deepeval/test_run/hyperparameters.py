@@ -89,12 +89,15 @@ def process_prompts(
     prompt_objects = [
         value for value in hyperparameters.values() if isinstance(value, Prompt)
     ]
+    connected = is_confident()
     for prompt in prompt_objects:
-        prompt_hash = prompt.hash if is_confident() else None
-        prompt_key = f"{prompt.alias}_{prompt_hash}"
-        if prompt_key in seen_prompts:
-            continue
-        seen_prompts.add(prompt_key)
+        prompt_hash = prompt.hash if connected else None
+        has_remote_commit = bool(prompt_hash) and prompt_hash != "latest"
+        if has_remote_commit:
+            prompt_key = f"{prompt.alias}_{prompt_hash}"
+            if prompt_key in seen_prompts:
+                continue
+            seen_prompts.add(prompt_key)
         prompt_data = PromptData(
             alias=prompt.alias,
             hash=prompt_hash,
@@ -105,5 +108,9 @@ def process_prompts(
             output_type=prompt.output_type,
             interpolation_type=prompt.interpolation_type,
         )
+        # Without a concrete remote commit, only identical snapshots are
+        # duplicates, not every prompt with the same (possibly unset) alias.
+        if not has_remote_commit and prompt_data in prompts:
+            continue
         prompts.append(prompt_data)
     return prompts
