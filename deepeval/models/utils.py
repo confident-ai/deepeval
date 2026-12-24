@@ -1,5 +1,5 @@
 import logging
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple
 from pydantic import SecretStr
 
 from deepeval.errors import DeepEvalError
@@ -61,6 +61,22 @@ def token_cost(
             input_cost + output_cost, input_tokens, output_tokens
         )
     return None
+
+
+def chat_completion_cost(
+    completion: Any,
+    calculate_cost: Callable[[int, int, int], Optional[EvaluationCost]],
+) -> Optional[EvaluationCost]:
+    usage = getattr(completion, "usage", None)
+    input_tokens = getattr(usage, "prompt_tokens", None)
+    output_tokens = getattr(usage, "completion_tokens", None)
+    if input_tokens is None and output_tokens is None:
+        return None
+    if input_tokens is None or output_tokens is None:
+        return EvaluationCost(None, input_tokens, output_tokens)
+    return calculate_cost(
+        input_tokens, output_tokens, prompt_audio_tokens(usage)
+    )
 
 
 def prompt_audio_tokens(usage: Any) -> int:
