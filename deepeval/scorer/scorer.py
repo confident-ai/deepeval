@@ -1,3 +1,4 @@
+import re
 from typing import Union, List, Optional, Any
 import textwrap
 import unicodedata
@@ -192,6 +193,73 @@ class Scorer:
         if not prediction:
             return 0
         return 1 if normalize_text(prediction) in normalized_targets else 0
+
+    @classmethod
+    def quasi_contains_all_parts_score(
+        cls, targets: List[List[str]], prediction: str
+    ) -> int:
+        """Score a prediction against alternative answers that can each have
+        several parts.
+
+        Args:
+            targets (List[List[str]]): The alternative answers, each one given as the list of its parts.
+            prediction (str): The predicted answer, with its parts in any order.
+
+        Returns:
+            int: 1 if the prediction is made up of every part of at least one answer and nothing else, 0 otherwise.
+        """
+        if not prediction:
+            return 0
+        normalized_prediction = normalize_text(prediction)
+        for parts in targets:
+            # A part can be empty once normalized, for example "the"
+            normalized_parts = [
+                part for part in map(normalize_text, parts) if part
+            ] or [""]
+            if len(normalized_parts) == 1:
+                if normalized_prediction == normalized_parts[0]:
+                    return 1
+                continue
+
+            if cls._is_made_up_of(normalized_parts, prediction):
+                return 1
+        return 0
+
+    @staticmethod
+    def _is_made_up_of(normalized_parts: List[str], text: str) -> bool:
+        """Whether the text lists exactly these parts, in any order."""
+        # Split at every separator, then try to group neighbouring pieces into
+        # the parts, since a part can contain a separator ("New York, New York")
+        separators = re.finditer(r"[,;/&\n]|\band\b", text, re.IGNORECASE)
+        bounds = [0, *(i for m in separators for i in m.span()), len(text)]
+        pieces = [
+            (start, end)
+            for start, end in zip(bounds[::2], bounds[1::2])
+            if normalize_text(text[start:end])
+        ]
+
+        # No piece starts or ends with "and", so the parts can't either
+        parts = [
+            re.sub(r"^(and\b ?)+|( ?\band)+$", "", part)
+            for part in normalized_parts
+        ]
+
+        def matches(first: int, remaining: List[str]) -> bool:
+            if first == len(pieces) or not remaining:
+                return first == len(pieces) and not remaining
+            longest = max(len(part) for part in remaining)
+            for last in range(first, len(pieces)):
+                group = normalize_text(text[pieces[first][0] : pieces[last][1]])
+                if len(group) > longest:
+                    return False
+                if group in remaining:
+                    rest = remaining.copy()
+                    rest.remove(group)
+                    if matches(last + 1, rest):
+                        return True
+            return False
+
+        return matches(0, [part for part in parts if part])
 
     # Todo: More mode based metrics to be added
 
