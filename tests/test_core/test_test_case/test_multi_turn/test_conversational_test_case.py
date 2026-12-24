@@ -307,6 +307,23 @@ class TestConversationalTestCaseEdgeCases:
         assert api_test_case.flaky is True
         assert api_test_case.model_dump(by_alias=True)["flaky"] is True
 
+    def test_api_test_case_keeps_turn_user_id(self):
+        test_case = ConversationalTestCase(
+            turns=[
+                Turn(role="user", content="Hello", user_id="user-42"),
+                Turn(role="assistant", content="Hi"),
+            ]
+        )
+
+        api_test_case = create_api_test_case(test_case)
+
+        assert api_test_case.turns[0].user_id == "user-42"
+        turns = api_test_case.model_dump(by_alias=True, exclude_none=True)[
+            "turns"
+        ]
+        assert turns[0]["userId"] == "user-42"
+        assert "userId" not in turns[1]
+
 
 class TestConversationalTestCaseEquality:
 
