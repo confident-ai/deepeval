@@ -55,3 +55,29 @@ def test_a_platform_agent_hangup_counts_like_the_simulators():
         UnexpectedCallEndMetric(), turns, {"endReason": "AGENT_HANGUP"}
     )
     assert metric.score == 0.0
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [AGENT_HUNG_UP, {"endReason": "AGENT_HANGUP"}],
+)
+@pytest.mark.parametrize(
+    ("caller_text", "expected_score"),
+    [
+        ("Wait, what is my order number?", 0.0),
+        ("Great, thanks, bye", 1.0),
+    ],
+)
+def test_agent_farewell_does_not_hide_a_reopened_call(
+    metadata, caller_text, expected_score
+):
+    turns = clean_turns() + [
+        agent_turn("Thanks for calling, goodbye!"),
+        caller_turn(caller_text),
+    ]
+    metric = measure(UnexpectedCallEndMetric(), turns, metadata)
+    assert metric.score == expected_score
+    if expected_score == 0:
+        [event] = metric.score_breakdown["events"]
+        assert event["type"] == "unexpected_end"
+        assert event["turn"] == len(turns) - 1
