@@ -138,7 +138,7 @@ The agent hanging up is only a problem if the call hadn't wrapped up. Above, a h
 | Check | Rule |
 | --- | --- |
 | Error or timeout | The `metadata` `end_reason` (or `endReason`) is `ERROR` or `IDLE_TIMEOUT`, in any letter case. Always unexpected, however the call went |
-| Wrapped up | The caller's last line ends in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", ignoring trailing periods and exclamation marks, or the agent's last line contains the word "bye" or "goodbye". Then the end is normal |
+| Wrapped up | The caller's last line ends in "bye", "goodbye", "thank you", "thanks", "that's all" or "that is all", ignoring trailing periods and exclamation marks, or the last speaking turn is from the agent and contains the word "bye" or "goodbye". Then the end is normal |
 | Agent hung up | The `metadata` `"Stop reason"` is "The agent ended the call", or `end_reason` is `AGENT_HANGUP`. Unexpected |
 
 A call with none of these, such as a simulation that ran its full number of turns, ended normally. If neither the turns nor the test case have audio, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats).
