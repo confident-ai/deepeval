@@ -191,6 +191,36 @@ def test_pushes_a_branch_with_the_workflow_and_the_uncommitted_test_file_and_lea
     )
 
 
+def test_a_test_path_of_dot_adds_only_files_that_are_not_on_the_default_branch(
+    repo,
+):
+    _write_test_file(repo)
+    (repo.work / "README.md").write_text("local edit\n")
+    save_test_run_args(["."])
+
+    result = runner.invoke(app, ["link-ci", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert _remote_file(repo, BRANCH, "tests/test_example.py") is not None
+    assert _remote_file(repo, BRANCH, "README.md") == "support bot\n"
+
+
+def test_a_test_folder_on_the_default_branch_still_adds_its_new_test_files(
+    repo,
+):
+    _write_test_file(repo)
+    _git(repo.work, "add", "tests")
+    _git(repo.work, "commit", "-m", "tests")
+    _git(repo.work, "push")
+    (repo.work / "tests" / "test_new.py").write_text("def test_y(): pass\n")
+    save_test_run_args(["tests"])
+
+    result = runner.invoke(app, ["link-ci", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert _remote_file(repo, BRANCH, "tests/test_new.py") is not None
+
+
 def test_with_gh_sets_secrets_from_local_keys_before_opening_the_pull_request(
     repo, monkeypatch
 ):

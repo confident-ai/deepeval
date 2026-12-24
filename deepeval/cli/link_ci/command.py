@@ -286,10 +286,13 @@ def _uncommitted_files(
         relative = absolute.relative_to(root).as_posix()
     except ValueError as e:
         raise LinkCiError(f"{path} is outside the repository at {root}.") from e
-    if exists_on_ref(root, default_ref, relative):
-        return []
     if absolute.is_file():
-        return [relative]
+        return [] if exists_on_ref(root, default_ref, relative) else [relative]
+    on_ref = set(
+        run_git(
+            ["ls-tree", "-r", "--name-only", default_ref, "--", relative], root
+        ).splitlines()
+    )
     listed = run_git(
         [
             "ls-files",
@@ -301,7 +304,7 @@ def _uncommitted_files(
         ],
         root,
     )
-    return [line for line in listed.splitlines() if line]
+    return [line for line in listed.splitlines() if line and line not in on_ref]
 
 
 def _working_directory(cwd: Path, root: Path) -> str:
