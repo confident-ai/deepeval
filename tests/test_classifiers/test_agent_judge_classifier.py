@@ -232,6 +232,15 @@ def test_conversations_and_traces_get_their_own_tools():
     assert "query_span" in model.prompts[0]
 
 
+def test_non_ascii_fields_reach_the_agent_unescaped():
+    clf, model = classifier([call("read_test_case"), label("Right")])
+    clf.classify(
+        LLMTestCase(input="返品の条件は？", actual_output="三十日以内"),
+        _show_indicator=False,
+    )
+    assert "三十日以内" in model.prompts[-1]
+
+
 def test_copy_rebuilds_the_same_classifier():
     clf, _ = classifier([label("Right")], allow_none=True, max_steps=7)
     clone = clf.copy()

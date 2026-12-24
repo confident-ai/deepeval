@@ -253,6 +253,30 @@ def test_a_long_field_is_read_in_pieces():
     assert "next_offset" not in second and "note" not in second
 
 
+JAPANESE_ANSWER = "未使用の商品は三十日以内であれば返品できます。" * 50
+
+
+def test_non_ascii_fields_reach_the_agent_whole():
+    test_case = LLMTestCase(
+        input="返品の条件は？",
+        actual_output=JAPANESE_ANSWER,
+        expected_output="三十日以内",
+    )
+
+    metric, model = judge([call("read_test_case"), verdict(1.0)])
+    metric.measure(test_case, _show_indicator=False)
+    assert json.loads(_steps(model)[0]["result"])["expected_output"] == (
+        "三十日以内"
+    )
+    assert JAPANESE_ANSWER in model.prompts[-1]
+
+    metric, model = native_judge([[use("read_test_case")], [give(1.0)]])
+    metric.measure(test_case, _show_indicator=False)
+    result = model.requests[-1]["messages"][-1]["content"]
+    assert json.loads(result)["expected_output"] == "三十日以内"
+    assert JAPANESE_ANSWER in result
+
+
 def test_only_the_fields_the_test_case_has_are_offered():
     metric, model = judge(
         [call("read_test_case", field="context"), verdict(0.5)]
@@ -417,6 +441,32 @@ def test_a_span_list_is_queried_exactly():
     assert [f["no"] for f in basic["items"]] == ["B2", "D4"]
     assert "keys here: results" in not_list["error"]
     assert "No 'nope'" in missing["error"]
+
+
+def test_a_span_query_finds_non_ascii_text_inside_nested_values():
+    hotels = [
+        {"no": 1, "address": {"city": "東京"}},
+        {"no": 2, "address": {"city": "大阪"}},
+    ]
+    traced = LLMTestCase(input="q", actual_output="a")
+    traced._trace_dict = {
+        "name": "search",
+        "type": "tool",
+        "output": hotels,
+        "children": [],
+    }
+    where = [{"key": "address", "op": "contains", "value": "東京"}]
+    metric, model = judge(
+        [
+            call("query_span", id="0", field="output", where=where),
+            verdict(1.0),
+        ]
+    )
+    metric.measure(traced, _show_indicator=False)
+
+    result = json.loads(_steps(model)[0]["result"])
+    assert result["matched"] == 1
+    assert result["items"] == hotels[:1]
 
 
 def test_a_passing_verdict_cannot_follow_a_recorded_mismatch():
