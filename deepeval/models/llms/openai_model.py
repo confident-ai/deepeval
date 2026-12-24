@@ -24,7 +24,7 @@ from deepeval.models.utils import (
     require_secret_api_key,
     normalize_kwargs_and_extract_aliases,
     EvaluationCost,
-    prompt_audio_tokens,
+    chat_completion_cost,
     token_cost,
 )
 from deepeval.models.retry_policy import (
@@ -176,11 +176,7 @@ class OpenAIModel(DeepEvalBaseLLM):
                 structured_output: BaseModel = completion.choices[
                     0
                 ].message.parsed
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 self._update_llm_span_from_completion(completion, messages)
                 return structured_output, cost
             if self.supports_json_mode() is True:
@@ -194,11 +190,7 @@ class OpenAIModel(DeepEvalBaseLLM):
                 json_output = trim_and_load_json(
                     completion.choices[0].message.content
                 )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 self._update_llm_span_from_completion(completion, messages)
                 return schema.model_validate(json_output), cost
 
@@ -209,11 +201,7 @@ class OpenAIModel(DeepEvalBaseLLM):
             **self.generation_kwargs,
         )
         output = completion.choices[0].message.content
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
         self._update_llm_span_from_completion(completion, messages)
         if schema:
             json_output = trim_and_load_json(output)
@@ -246,11 +234,7 @@ class OpenAIModel(DeepEvalBaseLLM):
                 structured_output: BaseModel = completion.choices[
                     0
                 ].message.parsed
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 self._update_llm_span_from_completion(completion, messages)
                 return structured_output, cost
             if self.supports_json_mode() is True:
@@ -264,11 +248,7 @@ class OpenAIModel(DeepEvalBaseLLM):
                 json_output = trim_and_load_json(
                     completion.choices[0].message.content
                 )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 self._update_llm_span_from_completion(completion, messages)
                 return schema.model_validate(json_output), cost
 
@@ -279,11 +259,7 @@ class OpenAIModel(DeepEvalBaseLLM):
             **self.generation_kwargs,
         )
         output = completion.choices[0].message.content
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
         self._update_llm_span_from_completion(completion, messages)
         if schema:
             json_output = trim_and_load_json(output)
@@ -330,13 +306,7 @@ class OpenAIModel(DeepEvalBaseLLM):
             top_logprobs=top_logprobs,
             **self.generation_kwargs,
         )
-        input_tokens = completion.usage.prompt_tokens
-        output_tokens = completion.usage.completion_tokens
-        cost = self.calculate_cost(
-            input_tokens,
-            output_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
         self._update_llm_span_from_completion(completion, messages)
 
         return completion, cost
@@ -369,13 +339,7 @@ class OpenAIModel(DeepEvalBaseLLM):
             top_logprobs=top_logprobs,
             **self.generation_kwargs,
         )
-        input_tokens = completion.usage.prompt_tokens
-        output_tokens = completion.usage.completion_tokens
-        cost = self.calculate_cost(
-            input_tokens,
-            output_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
         self._update_llm_span_from_completion(completion, messages)
 
         return completion, cost
