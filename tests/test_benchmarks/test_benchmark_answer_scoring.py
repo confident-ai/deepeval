@@ -11,7 +11,7 @@ import pytest
 from deepeval.scorer.scorer import Scorer
 from deepeval.benchmarks.schema import MultipleChoiceSchemaLower
 from deepeval.benchmarks.drop.template import DROPTemplate
-from deepeval.benchmarks.drop.drop import DELIMITER
+from deepeval.benchmarks.drop.drop import DELIMITER, DROP
 from deepeval.benchmarks.big_bench_hard.big_bench_hard import BigBenchHard
 from deepeval.benchmarks.tasks import BigBenchHardTask
 from deepeval.dataset import Golden
@@ -57,6 +57,56 @@ def test_drop_multi_span_still_splits():
 def test_drop_delimiter_is_not_a_character_that_occurs_in_answers():
     # The separator must not be something that can appear inside a DROP answer.
     assert DELIMITER not in "0123456789,.- abcdefghijklmnopqrstuvwxyz"
+
+
+class _FakeJsonModel:
+    """Answers with a JSON number that is validated against the schema."""
+
+    def __init__(self, answer: str):
+        self.answer_json = f'{{"answer": {answer}}}'
+
+    def get_model_name(self):
+        return "fake"
+
+    def generate(self, prompt, schema):
+        return schema.model_validate_json(self.answer_json)
+
+    def batch_generate(self, prompts, schemas):
+        return [self.generate(p, s) for p, s in zip(prompts, schemas)]
+
+
+@pytest.mark.parametrize("use_batch", [False, True])
+@pytest.mark.parametrize(
+    "answer, expected_output, prediction",
+    [
+        ("5.2", "5.2", "5.2"),
+        ("127", "127", "127"),
+        # a whole number must not be compared as "127.0"
+        ("127.0", "127", "127"),
+    ],
+)
+def test_drop_number_answer_can_be_a_decimal(
+    answer, expected_output, prediction, use_batch
+):
+    # DROPNumberSchema.answer was an int, so a correct decimal answer raised a
+    # ValidationError and stopped the evaluation.
+    bench = DROP.__new__(DROP)  # __init__ needs the optional `pandas` package
+    bench.n_shots = 0
+    bench.shots_dataset = []
+    bench.scorer = Scorer()
+    golden = Golden(
+        input="How many percent?",
+        expected_output=expected_output,
+        context=["number"],
+    )
+
+    model = _FakeJsonModel(answer)
+    if use_batch:
+        result = bench.batch_predict(model, [golden])[0]
+    else:
+        result = bench.predict(model, golden)
+
+    assert result == {"prediction": prediction, "score": 1}
 
 
 # --------------------------------------------------------------------------- #
