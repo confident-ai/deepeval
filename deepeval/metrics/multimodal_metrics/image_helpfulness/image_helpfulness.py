@@ -189,7 +189,7 @@ class ImageHelpfulnessMetric(BaseMetric):
                         else []
                     ),
                 )
-                return self.score
+            return self.score
 
     async def a_measure(
         self,
