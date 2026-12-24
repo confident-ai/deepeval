@@ -193,6 +193,46 @@ class Scorer:
             return 0
         return 1 if normalize_text(prediction) in normalized_targets else 0
 
+    @classmethod
+    def quasi_contains_all_parts_score(
+        cls, targets: List[List[str]], prediction: str
+    ) -> int:
+        """Score a prediction against alternative answers that can each have
+        several parts.
+
+        Args:
+            targets (List[List[str]]): The alternative answers, each one given as the list of its parts.
+            prediction (str): The predicted answer, with its parts in any order.
+
+        Returns:
+            int: 1 if the prediction is made up of every part of at least one answer and nothing else, 0 otherwise.
+        """
+        if not prediction:
+            return 0
+        normalized_prediction = normalize_text(prediction)
+        for parts in targets:
+            # A part can be empty once normalized, for example "the"
+            normalized_parts = [
+                part for part in map(normalize_text, parts) if part
+            ] or [""]
+            if len(normalized_parts) == 1:
+                if normalized_prediction == normalized_parts[0]:
+                    return 1
+                continue
+
+            # Take out each part once, longest first so that a part contained
+            # in another one ("York" in "New York") can't break it up. The "|"
+            # keeps the words on both sides of a removed part separate.
+            remaining = f" {normalized_prediction} "
+            for part in sorted(normalized_parts, key=len, reverse=True):
+                if f" {part} " not in remaining:
+                    break
+                remaining = remaining.replace(f" {part} ", " | ", 1)
+            else:
+                if set(remaining.split()) <= {"|", "and"}:
+                    return 1
+        return 0
+
     # Todo: More mode based metrics to be added
 
     @classmethod

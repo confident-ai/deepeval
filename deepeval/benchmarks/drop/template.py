@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Tuple
 
 
 class DROPTemplate:
@@ -28,8 +28,43 @@ class DROPTemplate:
         prompt += "Question: " + data["question"] + "\n"
         prompt += "Answer: "
         if include_answer:
-            prompt += data["answers_spans"]["spans"][0] + "\n"
+            _, parts = DROPTemplate.parse_answers(data)[0]
+            prompt += ", ".join(parts) + "\n"
         return prompt
+
+    @staticmethod
+    def parse_answers(data: dict) -> List[Tuple[str, List[str]]]:
+        """Return the accepted answers as (type, parts) pairs, one for each
+        annotator. An answer only has several parts if it is made of spans."""
+        validated = data["validated_answers"]
+        answers = [
+            DROPTemplate._parse_answer(number, date, spans)
+            for number, date, spans in zip(
+                validated["number"], validated["date"], validated["spans"]
+            )
+        ]
+        answers = [(type_, parts) for type_, parts in answers if parts]
+        if answers:
+            return answers
+
+        # Training questions were not validated by other annotators
+        answer = data["answer"]
+        return [
+            DROPTemplate._parse_answer(
+                answer["number"], answer["date"], answer["spans"]
+            )
+        ]
+
+    @staticmethod
+    def _parse_answer(
+        number: str, date: dict, spans: List[str]
+    ) -> Tuple[str, List[str]]:
+        if number:
+            return "number", [number]
+        date_parts = [date[key] for key in ("day", "month", "year")]
+        if any(date_parts):
+            return "date", [" ".join(part for part in date_parts if part)]
+        return "span", list(spans)
 
     @staticmethod
     def parse_list_to_str(input_list: List, DELIMITER: str) -> str:
