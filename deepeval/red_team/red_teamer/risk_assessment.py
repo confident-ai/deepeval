@@ -10,6 +10,9 @@ from deepeval.red_team.vulnerabilities.types import VulnerabilityType
 from deepeval.red_team.test_case import RTTestCase
 
 
+_MAX_SAVE_ATTEMPTS = 10_000
+
+
 class TestCasesList(list):
 
     def to_df(self) -> "pd.DataFrame":
@@ -149,24 +152,31 @@ class RiskAssessment(BaseModel):
 
     def save(self, to: str) -> str:
         try:
-            new_filename = (
-                datetime.datetime.now().strftime("%Y%m%d_%H%M%S") + ".json"
-            )
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
-            if not os.path.exists(to):
-                try:
-                    os.makedirs(to)
-                except OSError as e:
-                    raise OSError(f"Cannot create directory '{to}': {e}")
+            try:
+                os.makedirs(to, exist_ok=True)
+            except OSError as e:
+                raise OSError(f"Cannot create directory '{to}': {e}")
 
-            full_file_path = os.path.join(to, new_filename)
-
-            # Convert model to a dictionary
             data = self.model_dump(by_alias=True)
 
-            # Write to JSON file
-            with open(full_file_path, "w") as f:
-                json.dump(data, f, indent=2, cls=EnumEncoder)
+            # Reserve a filename exclusively so simultaneous or repeated
+            # reports in the same second cannot overwrite an earlier one.
+            for index in range(1, _MAX_SAVE_ATTEMPTS + 1):
+                suffix = "" if index == 1 else f"_{index}"
+                full_file_path = os.path.join(to, f"{timestamp}{suffix}.json")
+                try:
+                    f = open(full_file_path, "x")
+                except FileExistsError:
+                    continue
+                with f:
+                    json.dump(data, f, indent=2, cls=EnumEncoder)
+                break
+            else:
+                raise FileExistsError(
+                    f"No unused risk assessment filename for timestamp {timestamp}."
+                )
 
             print(
                 f"🎉 Success! 🎉 Your risk assessment file has been saved to:\n📁 {full_file_path} ✅"
