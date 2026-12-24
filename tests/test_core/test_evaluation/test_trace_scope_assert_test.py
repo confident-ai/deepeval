@@ -1,5 +1,8 @@
 from time import perf_counter
 
+import pytest
+
+from deepeval.classifiers.classifier.steps.trace import construct_trace_dict
 from deepeval.dataset import Golden
 from deepeval.constants import PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
 from deepeval.evaluate.configs import DisplayConfig, ErrorConfig
@@ -7,9 +10,23 @@ from deepeval.evaluate.execute import trace_scope as trace_scope_mod
 from deepeval.evaluate.execute.trace_scope import (
     _assert_test_from_current_trace,
 )
-from deepeval.metrics import BaseMetric
+from deepeval.metrics import (
+    AgentLoopDetectionMetric,
+    BaseMetric,
+    PatternMatchMetric,
+)
+from deepeval.metrics.agent_judge.agent_judge import _walk_spans
+from deepeval.test_run import global_test_run_manager
+from deepeval.tracing import observe
 from deepeval.tracing.context import current_trace_context
-from deepeval.tracing.types import BaseSpan, Trace, TraceSpanStatus
+from deepeval.tracing.tracing import Observer, trace_manager
+from deepeval.tracing.types import (
+    BaseSpan,
+    EvalMode,
+    EvalSession,
+    Trace,
+    TraceSpanStatus,
+)
 from tests.test_core.stubs import make_span_api_like
 
 
@@ -33,6 +50,7 @@ class CapturingMetric(BaseMetric):
         return "CapturingMetric"
 
     def measure(self, test_case, *args, **kwargs):
+        self.test_case = test_case
         self.reason = f"{test_case.input} -> {test_case.actual_output}"
         self.score = float(
             test_case.input == self.expected_input
@@ -179,3 +197,88 @@ def test_assert_test_uses_observe_metrics_for_span_level_evals(monkeypatch):
     assert result.success is True
     assert result.metrics_data == []
     assert api_test_case.trace.base_spans[0].metrics_data[0].success is True
+
+
+@pytest.fixture
+def observed_test():
+    previous_session = trace_manager.eval_session
+    trace_manager.eval_session = EvalSession(mode=EvalMode.EVALUATE)
+    global_test_run_manager.reset()
+    try:
+        with Observer("custom", func_name=PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME):
+            yield
+    finally:
+        trace_manager.eval_session = previous_session
+        global_test_run_manager.reset()
+
+
+def test_assert_test_scores_each_observed_call(observed_test):
+    @observe(type="tool", metrics=[PatternMatchMetric(pattern=r"\d+")])
+    def normalize_id(value):
+        return value.strip()
+
+    normalize_id(" 457 ")
+    normalize_id(" #457 ")
+    result = _assert_test_from_current_trace(
+        golden=Golden(input="Normalize IDs")
+    )
+
+    assert result.success is False
+    trace = global_test_run_manager.get_test_run().test_cases[-1].trace
+    assert [s.metrics_data[0].score for s in trace.tool_spans] == [1, 0]
+    assert all(s.parent_uuid is None for s in trace.tool_spans)
+
+
+def test_trace_metric_sees_repeated_sibling_tools(observed_test):
+    @observe(type="tool")
+    def count_words(text):
+        return len(text.split())
+
+    count_words("DeepEval")
+    count_words("DeepEval")
+    metric = AgentLoopDetectionMetric(repetition_threshold=2, strict_mode=True)
+    result = _assert_test_from_current_trace(
+        golden=Golden(input="Count words"), metrics=[metric]
+    )
+
+    assert metric.score_breakdown["tool_repetition"] == 0.5
+    assert result.success is False
+
+
+@pytest.mark.parametrize("with_sibling", [False, True])
+def test_trace_readers_keep_real_roots_and_depths(observed_test, with_sibling):
+    @observe(type="tool")
+    def normalize_id(value):
+        return value.strip()
+
+    @observe(type="agent")
+    def normalize(value):
+        return normalize_id(value)
+
+    normalize(" 457 ")
+    if with_sibling:
+        normalize_id(" 463 ")
+
+    metric = CapturingMetric("Normalize IDs", "457")
+    metric.requires_trace = True
+    result = _assert_test_from_current_trace(
+        golden=Golden(input="Normalize IDs"), metrics=[metric]
+    )
+    assert result.success
+    case = metric.test_case
+    trace = case._trace_dict
+    expected = [("0", 0, "normalize"), ("0.0", 1, "normalize_id")]
+    if with_sibling:
+        assert [span["output"] for span in trace["children"]] == ["457", "463"]
+        expected.append(("1", 0, "normalize_id"))
+    else:
+        assert trace["name"] == "normalize"
+
+    assert [
+        (key, depth, span.get("name"))
+        for key, depth, span in _walk_spans(trace)
+    ] == expected
+    spans = construct_trace_dict(case)["spans"]
+    assert [(s["index"], s["name"]) for s in spans] == [
+        (i, name) for i, (_, _, name) in enumerate(expected, start=1)
+    ]
