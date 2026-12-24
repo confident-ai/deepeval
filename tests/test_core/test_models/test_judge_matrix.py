@@ -13,6 +13,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import BaseModel
 
+from deepeval.metrics.dag.schema import TaskNodeOutput
+from deepeval.metrics.knowledge_retention.schema import Knowledge
 from deepeval.models.llms.anthropic_model import AnthropicModel
 from deepeval.models.llms.gemini_model import GeminiModel
 from deepeval.models.llms.openai_model import OpenAIModel
@@ -270,16 +272,17 @@ ANTHROPIC_LEGACY_JUDGES = [
 
 
 class _Messages:
-    def __init__(self, reject_output_config=False):
+    def __init__(self, reject_output_config=False, text=_JSON):
         self.calls = []
         self.reject_output_config = reject_output_config
+        self.text = text
 
     def _respond(self, kwargs):
         self.calls.append(kwargs)
         if self.reject_output_config and "output_config" in kwargs:
             raise _BadRequest("output_config not supported")
         return SimpleNamespace(
-            content=[SimpleNamespace(type="text", text=_JSON)],
+            content=[SimpleNamespace(type="text", text=self.text)],
             stop_reason="end_turn",
             usage=SimpleNamespace(
                 input_tokens=INPUT_TOKENS, output_tokens=OUTPUT_TOKENS
@@ -382,6 +385,40 @@ async def test_anthropic_rejected_schema_falls_back_once(
         False,
         False,
     ]
+
+
+@sync_and_async
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+async def test_anthropic_requests_arbitrary_keys_as_text(
+    mock_require_dep, is_async, settings
+):
+    # Claude can only return `{}` for the object the SDK builds from a `Dict`
+    # field, which left KnowledgeRetentionMetric with no knowledge to check.
+    messages = _Messages(text='{"data": {"allergy": "peanuts"}}')
+    model = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5-5", messages
+    )
+
+    output, _ = await _call(model, is_async, schema=Knowledge)
+
+    (kwargs,) = messages.calls
+    assert "output_config" not in kwargs
+    assert output == Knowledge(data={"allergy": "peanuts"})
+
+
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+def test_anthropic_keeps_output_schema_when_arbitrary_keys_are_optional(
+    mock_require_dep, settings
+):
+    messages = _Messages(text='{"output": "done"}')
+    model = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5-5", messages
+    )
+
+    output, _ = model.generate("prompt", TaskNodeOutput)
+
+    assert "output_config" in messages.calls[0]
+    assert output == TaskNodeOutput(output="done")
 
 
 @patch("deepeval.models.llms.anthropic_model.require_dependency")
