@@ -3,6 +3,7 @@ from pydantic import (
     Field,
     BaseModel,
     model_validator,
+    ValidationInfo,
     PrivateAttr,
     AliasChoices,
     model_serializer,
@@ -513,7 +514,7 @@ class LLMTestCase(BaseModel):
         return self
 
     @model_validator(mode="before")
-    def validate_input(cls, data):
+    def validate_input(cls, data, info: ValidationInfo):
         input = data.get("input")
         actual_output = data.get("actual_output")
         context = data.get("context")
@@ -550,8 +551,9 @@ class LLMTestCase(BaseModel):
                     "'retrieval_context' must be None or a list of strings or RetrievedContextData"
                 )
 
-        # Ensure `tools_called` is None or a list of strings
-        if tools_called is not None:
+        # JSON contains mappings; Pydantic validates them as ToolCalls.
+        # Python constructors must still receive actual ToolCall instances.
+        if tools_called is not None and info.mode != "json":
             if not isinstance(tools_called, list) or not all(
                 isinstance(item, ToolCall) for item in tools_called
             ):
@@ -559,8 +561,7 @@ class LLMTestCase(BaseModel):
                     "'tools_called' must be None or a list of `ToolCall`"
                 )
 
-        # Ensure `expected_tools` is None or a list of strings
-        if expected_tools is not None:
+        if expected_tools is not None and info.mode != "json":
             if not isinstance(expected_tools, list) or not all(
                 isinstance(item, ToolCall) for item in expected_tools
             ):
