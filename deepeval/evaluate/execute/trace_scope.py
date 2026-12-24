@@ -287,9 +287,11 @@ def _assert_test_from_current_trace(
                 trace_manager.create_nested_spans_dict(root)
                 for root in user_roots
             ]
-            # Trace metrics take one tree. Keep sibling calls at the same depth.
+            # Trace metrics take one dict. The wrapper isn't an observed span.
             llm_test_case_for_trace._trace_dict = (
-                roots[0] if len(roots) == 1 else {"children": roots}
+                roots[0]
+                if len(roots) == 1
+                else {"_synthetic_root": True, "children": roots}
             )
         _attach_span_tree(llm_test_case_for_trace, current_trace, None)
 

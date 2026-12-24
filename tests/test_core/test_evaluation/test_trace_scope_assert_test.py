@@ -2,6 +2,7 @@ from time import perf_counter
 
 import pytest
 
+from deepeval.classifiers.classifier.steps.trace import construct_trace_dict
 from deepeval.dataset import Golden
 from deepeval.constants import PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
 from deepeval.evaluate.configs import DisplayConfig, ErrorConfig
@@ -14,6 +15,7 @@ from deepeval.metrics import (
     BaseMetric,
     PatternMatchMetric,
 )
+from deepeval.metrics.agent_judge.agent_judge import _walk_spans
 from deepeval.test_run import global_test_run_manager
 from deepeval.tracing import observe
 from deepeval.tracing.context import current_trace_context
@@ -48,6 +50,7 @@ class CapturingMetric(BaseMetric):
         return "CapturingMetric"
 
     def measure(self, test_case, *args, **kwargs):
+        self.test_case = test_case
         self.reason = f"{test_case.input} -> {test_case.actual_output}"
         self.score = float(
             test_case.input == self.expected_input
@@ -240,3 +243,42 @@ def test_trace_metric_sees_repeated_sibling_tools(observed_test):
 
     assert metric.score_breakdown["tool_repetition"] == 0.5
     assert result.success is False
+
+
+@pytest.mark.parametrize("with_sibling", [False, True])
+def test_trace_readers_keep_real_roots_and_depths(observed_test, with_sibling):
+    @observe(type="tool")
+    def normalize_id(value):
+        return value.strip()
+
+    @observe(type="agent")
+    def normalize(value):
+        return normalize_id(value)
+
+    normalize(" 457 ")
+    if with_sibling:
+        normalize_id(" 463 ")
+
+    metric = CapturingMetric("Normalize IDs", "457")
+    metric.requires_trace = True
+    result = _assert_test_from_current_trace(
+        golden=Golden(input="Normalize IDs"), metrics=[metric]
+    )
+    assert result.success
+    case = metric.test_case
+    trace = case._trace_dict
+    expected = [("0", 0, "normalize"), ("0.0", 1, "normalize_id")]
+    if with_sibling:
+        assert [span["output"] for span in trace["children"]] == ["457", "463"]
+        expected.append(("1", 0, "normalize_id"))
+    else:
+        assert trace["name"] == "normalize"
+
+    assert [
+        (key, depth, span.get("name"))
+        for key, depth, span in _walk_spans(trace)
+    ] == expected
+    spans = construct_trace_dict(case)["spans"]
+    assert [(s["index"], s["name"]) for s in spans] == [
+        (i, name) for i, (_, _, name) in enumerate(expected, start=1)
+    ]

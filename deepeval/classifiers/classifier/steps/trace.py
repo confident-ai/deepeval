@@ -44,6 +44,10 @@ def construct_trace_dict(test_case: LLMTestCase) -> Dict[str, Any]:
 def _flatten_span_tree(span: Optional[Dict], spans: List[Dict]) -> List[Dict]:
     if not isinstance(span, dict):
         return spans
+    if span.get("_synthetic_root"):
+        for root in span["children"]:
+            _flatten_span_tree(root, spans)
+        return spans
     flattened_span: Dict[str, Any] = {
         "name": span.get("name") or "",
         "type": _to_jsonable(span.get("type")),
