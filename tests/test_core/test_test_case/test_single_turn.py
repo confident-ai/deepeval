@@ -882,3 +882,36 @@ class TestIntegrationScenarios:
         assert test_case.tools_called[0].name == "web_search"
         assert test_case.tools_called[1].name == "calculator"
         assert len(test_case.expected_tools) == 1
+
+
+@pytest.mark.parametrize("field", ["tools_called", "expected_tools"])
+@pytest.mark.parametrize("by_alias", [False, True])
+def test_tool_call_fields_survive_json_round_trip(field, by_alias):
+    tool = ToolCall(
+        name="get_weather",
+        input_parameters={"city": "Oslo", "options": {"units": "metric"}},
+        output={"temperature": 12},
+    )
+    case = LLMTestCase(input="Weather?", **{field: [tool]})
+    restored = LLMTestCase.model_validate_json(
+        case.model_dump_json(by_alias=by_alias)
+    )
+    [restored_tool] = getattr(restored, field)
+    assert isinstance(restored_tool, ToolCall)
+    assert restored_tool.model_dump() == tool.model_dump()
+
+
+@pytest.mark.parametrize("field", ["tools_called", "expected_tools"])
+def test_invalid_tool_json_is_rejected(field):
+    import json
+
+    with pytest.raises((TypeError, ValidationError)):
+        LLMTestCase.model_validate_json(
+            json.dumps({"input": "test", field: [{"output": "no name"}]})
+        )
+
+
+@pytest.mark.parametrize("field", ["tools_called", "expected_tools"])
+def test_python_constructor_still_requires_tool_call_instances(field):
+    with pytest.raises(TypeError, match="must be None or a list of `ToolCall`"):
+        LLMTestCase(input="test", **{field: [{"name": "tool"}]})
