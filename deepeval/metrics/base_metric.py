@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from deepeval.config.eval_mode import EvalMode
     from deepeval.metrics.utils.system_one import SystemOneEvalSpec
     from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
+    from deepeval.semantic_layer.evaluator import EvaluatorInfo
 
 
 ###############################################
@@ -110,6 +111,8 @@ class PromptMixin:
 
 class BaseMetric(PromptMixin):
     _required_params = List[SingleTurnParams]
+    # What it measures and when to use it; see `deepeval.semantic_layer.evaluator`.
+    evaluator_info: Optional[EvaluatorInfo] = None
     threshold: Optional[float] = None
     score: Optional[float] = None
     score_breakdown: Dict = None
@@ -204,6 +207,8 @@ class BaseMetric(PromptMixin):
 
 
 class BaseConversationalMetric(PromptMixin):
+    # What it measures and when to use it; see `deepeval.semantic_layer.evaluator`.
+    evaluator_info: Optional[EvaluatorInfo] = None
     threshold: Optional[float] = None
     score: Optional[float] = None
     score_breakdown: Dict = None
@@ -294,6 +299,8 @@ class BaseConversationalMetric(PromptMixin):
 
 
 class BaseArenaMetric(PromptMixin):
+    # What it measures and when to use it; see `deepeval.semantic_layer.evaluator`.
+    evaluator_info: Optional[EvaluatorInfo] = None
     reason: Optional[str] = None
     evaluation_model: Optional[str] = None
     async_mode: bool = True

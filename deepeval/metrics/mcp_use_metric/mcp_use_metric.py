@@ -28,6 +28,13 @@ from deepeval.test_case import (
     ToolCall,
 )
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.mcp.utils import mcp_calls_state, mcp_servers_state
@@ -57,6 +64,26 @@ class MCPUseMetric(BaseMetric):
         SingleTurnParams.ACTUAL_OUTPUT,
         SingleTurnParams.MCP_SERVERS,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well an AI agent used the MCP servers available to it for one input, by judging whether the MCP tools, resources and prompts it called were the right ones from mcp_servers and whether their arguments were correct.",
+        use_when=[
+            "Checking that an MCP-based AI agent chose suitable MCP primitives and passed correct arguments for a single request.",
+            "The test case has mcp_servers plus the MCP tools, resources or prompts that were called.",
+        ],
+        avoid_when=[
+            "You are judging a whole conversation; use multi_turn_mcp_use.",
+            "The tools are not MCP primitives; use tool_correctness for tool choice or argument_correctness for arguments.",
+        ],
+        systems=[EvaluatorSystem.MCP],
+        concern=EvaluatorConcern.TOOL_USE,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the right MCP primitives were called with correct arguments; 0 means the wrong primitives or wrong arguments. It is the lower of the primitive-choice score and the argument score.",
+    )
 
     def __init__(
         self,

@@ -2,6 +2,13 @@ import asyncio
 from typing import Optional, List, Tuple, Union, Type
 
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import SingleTurnParams, LLMTestCase, MLLMImage
 from deepeval.metrics.utils import (
     construct_verbose_logs,
@@ -30,6 +37,22 @@ class ImageCoherenceMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well each image in actual_output fits the text placed directly above and below it, averaged over all images.",
+        use_when=[
+            "The output mixes text with retrieved or generated images and you want each image to match the text around it.",
+            "Checking that images are placed next to the passages they belong with.",
+        ],
+        avoid_when=[
+            "You want to know whether the images help the reader understand the text; use image_helpfulness.",
+            "You want to know whether the text refers to or explains the images accurately; use image_reference.",
+        ],
+        systems=[EvaluatorSystem.IMAGES],
+        concern=EvaluatorConcern.IMAGE_QUALITY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.LLM],
+        score_meaning="1 means every image is fully coherent with its surrounding text; 0 means none is. It is the mean of the per-image scores.",
+    )
 
     def __init__(
         self,

@@ -12,7 +12,8 @@ from deepeval.cli.utils import (
     is_openai_configured,
 )
 from deepeval.config.settings import get_settings
-from deepeval.key_handler import SpeechKeyValues
+from deepeval.key_handler import KEY_FILE_HANDLER, SpeechKeyValues
+from deepeval.models.speech_selection import _flag_enabled
 
 
 # provider -> (display name, API key setting)
@@ -47,10 +48,20 @@ def _set_speech_provider(
     model = coerce_blank_to_none(model)
 
     settings = get_settings()
+    previous_provider = next(
+        (
+            name
+            for name in _SPEECH_PROVIDER_INFO
+            if _flag_enabled(f"USE_{name.upper()}_{family}")
+        ),
+        "openai",
+    )
     with settings.edit(save=save) as edit_ctx:
         edit_ctx.switch_model_provider(flag)
-        if model is not None:
+        if model is not None or previous_provider != provider:
             setattr(settings, model_field, model)
+            if model is None:
+                KEY_FILE_HANDLER.remove_key(SpeechKeyValues[model_field])
         if api_key is not None:
             setattr(settings, key_field, api_key)
 

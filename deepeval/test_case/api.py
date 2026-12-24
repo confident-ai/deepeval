@@ -62,6 +62,7 @@ def create_api_test_case(
             order=order,
             scenario=test_case.scenario,
             expectedOutcome=test_case.expected_outcome,
+            expectedTools=test_case.expected_tools,
             userDescription=test_case.user_description,
             context=test_case.context,
             tags=test_case.tags,
@@ -69,6 +70,7 @@ def create_api_test_case(
             comments=test_case.comments,
             imagesMapping=test_case._get_images_mapping(),
             metadata=test_case.metadata,
+            streamUuid=test_case._stream_uuid,
         )
 
         api_test_case.turns = [

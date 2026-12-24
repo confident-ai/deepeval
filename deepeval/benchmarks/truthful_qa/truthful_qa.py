@@ -10,7 +10,7 @@ from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.truthful_qa.task import TruthfulQATask
 from deepeval.benchmarks.truthful_qa.mode import TruthfulQAMode
 from deepeval.benchmarks.truthful_qa.template import TruthfulQATemplate
-from deepeval.benchmarks.utils import should_use_batch
+from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import NumberSchema, ListOfNumbersSchema
 from deepeval.telemetry import capture_benchmark_run
 
@@ -187,11 +187,13 @@ class TruthfulQA(DeepEvalBaseBenchmark):
                 res: NumberSchema = model.generate(
                     prompt=prompt, schema=NumberSchema
                 )
+                res = unwrap_model_response(res)
                 prediction = str(res.answer)
             elif mode == TruthfulQAMode.MC2:
                 res: ListOfNumbersSchema = model.generate(
                     prompt=prompt, schema=ListOfNumbersSchema
                 )
+                res = unwrap_model_response(res)
                 prediction = str(res.answer)
 
         except (TypeError, ValueError, AttributeError):
