@@ -166,6 +166,7 @@ def _metric_cases():
         pytest.param(
             lambda model, async_mode: GoalAccuracyMetric(
                 model=model,
+                eval_mode="llm",
                 async_mode=async_mode,
             ),
             lambda: ConversationalTestCase(
@@ -179,6 +180,7 @@ def _metric_cases():
         pytest.param(
             lambda model, async_mode: PlanAdherenceMetric(
                 model=model,
+                eval_mode="llm",
                 async_mode=async_mode,
             ),
             _trace_test_case,
@@ -187,6 +189,7 @@ def _metric_cases():
         pytest.param(
             lambda model, async_mode: PlanQualityMetric(
                 model=model,
+                eval_mode="llm",
                 async_mode=async_mode,
             ),
             _trace_test_case,
@@ -195,6 +198,7 @@ def _metric_cases():
         pytest.param(
             lambda model, async_mode: StepEfficiencyMetric(
                 model=model,
+                eval_mode="llm",
                 async_mode=async_mode,
             ),
             _trace_test_case,
@@ -204,6 +208,7 @@ def _metric_cases():
             lambda model, async_mode: ToolUseMetric(
                 available_tools=[ToolCall(name="search")],
                 model=model,
+                eval_mode="llm",
                 async_mode=async_mode,
             ),
             lambda: ConversationalTestCase(
@@ -222,6 +227,7 @@ def _metric_cases():
             lambda model, async_mode: TopicAdherenceMetric(
                 relevant_topics=["refunds"],
                 model=model,
+                eval_mode="llm",
                 async_mode=async_mode,
             ),
             lambda: ConversationalTestCase(
