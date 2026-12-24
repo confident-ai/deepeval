@@ -177,7 +177,7 @@ class GoalAccuracyMetric(BaseConversationalMetric):
                     ],
                 )
 
-                return self.score
+            return self.score
 
     async def a_measure(
         self,
