@@ -157,6 +157,7 @@ def convert_test_cases_to_goldens(
             "output_token_count": test_case.output_token_count,
             "additional_metadata": test_case.metadata,
             "expectations": test_case.expectations,
+            "custom_column_key_values": test_case.custom_column_key_values,
         }
         goldens.append(Golden(**golden))
     return goldens
@@ -184,6 +185,7 @@ def convert_goldens_to_test_cases(
             name=golden.name,
             comments=golden.comments,
             metadata=golden.additional_metadata,
+            custom_column_key_values=golden.custom_column_key_values,
             expected_labels=golden.expected_labels,
             expectations=golden.expectations,
         )
