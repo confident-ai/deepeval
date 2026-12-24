@@ -174,10 +174,40 @@ def test_drop_annotators_can_disagree_on_the_number_of_parts(prediction, score):
         (["Lee"], "Lee and", 0),
         (["the", "Broncos"], "the, Broncos", 1),
         (["the", "Broncos"], "the", 0),
+        (
+            ["New York", "City Hall", "New York City"],
+            "New York, City Hall, New York City",
+            1,
+        ),
+        (["Jews", "and the workers"], "Jews, and the workers", 1),
+        (["Jews", "and the workers"], "the workers and Jews", 1),
+        (["Jews", "and the workers"], "and the workers", 0),
+        (["Andes", "Grand"], "Grand, Andes", 1),
+        (["1,000", "5,000"], "1,000,5,000", 1),
+        (["1,000", "5,000"], "1000 and 5000", 1),
     ],
 )
 def test_drop_parts_that_overlap(parts, prediction, score):
     assert Scorer.quasi_contains_all_parts_score([parts], prediction) == score
+
+
+@pytest.mark.parametrize(
+    "separator",
+    [",", ", ", ";", "/", "\n", " & ", " and ", " AND ", ", and "],
+)
+def test_drop_parts_can_be_separated_in_different_ways(separator):
+    parts = ["Paris", "New York"]
+    for prediction in (separator.join(parts), separator.join(parts[::-1])):
+        assert Scorer.quasi_contains_all_parts_score([parts], prediction) == 1
+    assert (
+        Scorer.quasi_contains_all_parts_score([parts], f"Paris{separator}") == 0
+    )
+
+
+def test_drop_long_runaway_prediction_is_rejected():
+    parts = ["Paris", "New York"]
+    for prediction in ("Paris, " * 5000, "," * 5000):
+        assert Scorer.quasi_contains_all_parts_score([parts], prediction) == 0
 
 
 def test_drop_number_and_date_answers():

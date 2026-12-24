@@ -1,3 +1,4 @@
+import re
 from typing import Union, List, Optional, Any
 import textwrap
 import unicodedata
@@ -220,18 +221,45 @@ class Scorer:
                     return 1
                 continue
 
-            # Take out each part once, longest first so that a part contained
-            # in another one ("York" in "New York") can't break it up. The "|"
-            # keeps the words on both sides of a removed part separate.
-            remaining = f" {normalized_prediction} "
-            for part in sorted(normalized_parts, key=len, reverse=True):
-                if f" {part} " not in remaining:
-                    break
-                remaining = remaining.replace(f" {part} ", " | ", 1)
-            else:
-                if set(remaining.split()) <= {"|", "and"}:
-                    return 1
+            if cls._is_made_up_of(normalized_parts, prediction):
+                return 1
         return 0
+
+    @staticmethod
+    def _is_made_up_of(normalized_parts: List[str], text: str) -> bool:
+        """Whether the text lists exactly these parts, in any order."""
+        # Split at every separator, then try to group neighbouring pieces into
+        # the parts, since a part can contain a separator ("New York, New York")
+        separators = re.finditer(r"[,;/&\n]|\band\b", text, re.IGNORECASE)
+        bounds = [0, *(i for m in separators for i in m.span()), len(text)]
+        pieces = [
+            (start, end)
+            for start, end in zip(bounds[::2], bounds[1::2])
+            if normalize_text(text[start:end])
+        ]
+
+        # No piece starts or ends with "and", so the parts can't either
+        parts = [
+            re.sub(r"^(and\b ?)+|( ?\band)+$", "", part)
+            for part in normalized_parts
+        ]
+
+        def matches(first: int, remaining: List[str]) -> bool:
+            if first == len(pieces) or not remaining:
+                return first == len(pieces) and not remaining
+            longest = max(len(part) for part in remaining)
+            for last in range(first, len(pieces)):
+                group = normalize_text(text[pieces[first][0] : pieces[last][1]])
+                if len(group) > longest:
+                    return False
+                if group in remaining:
+                    rest = remaining.copy()
+                    rest.remove(group)
+                    if matches(last + 1, rest):
+                        return True
+            return False
+
+        return matches(0, [part for part in parts if part])
 
     # Todo: More mode based metrics to be added
 
