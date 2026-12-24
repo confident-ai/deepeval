@@ -599,6 +599,30 @@ class TestSaveAndLoad:
             dataset.add_test_cases_from_csv_file(path, "input", "actual_output")
             assert dataset.test_cases[0].context == []
 
+    @pytest.mark.parametrize("prefix", [b'{"input":"first"}\n', b"{\n"])
+    def test_jsonl_decode_error_leaves_existing_goldens_unchanged(
+        self, tmp_path, prefix
+    ):
+        path = tmp_path / "goldens.jsonl"
+        # Place the invalid byte beyond the first read buffer.
+        path.write_bytes(prefix + b" " * 131072 + b"\xff")
+        dataset = EvaluationDataset([Golden(input="existing")])
+
+        with pytest.raises(UnicodeDecodeError):
+            dataset.add_goldens_from_jsonl_file(str(path))
+
+        assert [g.input for g in dataset.goldens] == ["existing"]
+
+    def test_jsonl_reports_physical_line_after_blank_lines(self, tmp_path):
+        path = tmp_path / "goldens.jsonl"
+        path.write_text('\n{"input":"first"}\n  \n{', encoding="utf-8")
+        dataset = EvaluationDataset()
+
+        with pytest.raises(ValueError, match="invalid JSON on line 4"):
+            dataset.add_goldens_from_jsonl_file(str(path))
+
+        assert [g.input for g in dataset.goldens] == ["first"]
+
     def test_add_goldens_from_jsonl_file_rejects_mixed_variations(self):
         dataset = EvaluationDataset()
 

@@ -877,17 +877,9 @@ class EvaluationDataset:
                 value = trimAndLoadJson(value)
             return [ToolCall(**tool) for tool in value]
 
-        try:
-            with open(file_path, "r", encoding=encoding_type) as file:
-                json_lines = [
-                    (line_number, line.strip())
-                    for line_number, line in enumerate(file, start=1)
-                    if line.strip()
-                ]
-        except FileNotFoundError:
-            raise FileNotFoundError(f"The file {file_path} was not found.")
+        pending: List[Union[Golden, ConversationalGolden]] = []
 
-        for line_number, line in json_lines:
+        def parse_line(line_number: int, line: str) -> None:
             try:
                 json_obj = json.loads(line)
             except json.JSONDecodeError:
@@ -911,7 +903,7 @@ class EvaluationDataset:
                     custom_column_key_values_key_name
                 )
 
-                self.add_golden(
+                pending.append(
                     ConversationalGolden(
                         expectations=json_obj.get("expectations"),
                         scenario=scenario,
@@ -956,7 +948,7 @@ class EvaluationDataset:
                     custom_column_key_values_key_name
                 )
 
-                self.add_golden(
+                pending.append(
                     Golden(
                         expectations=json_obj.get("expectations"),
                         input=input,
@@ -976,6 +968,28 @@ class EvaluationDataset:
                         source_file=source_file,
                     )
                 )
+
+        # Keep only parsed goldens. A decoding error must leave the dataset
+        # untouched, but a malformed record still adds the valid prefix.
+        parse_error = None
+        try:
+            with open(file_path, "r", encoding=encoding_type) as file:
+                for line_number, line in enumerate(file, start=1):
+                    line = line.strip()
+                    if parse_error is not None or not line:
+                        continue
+                    try:
+                        parse_line(line_number, line)
+                    except Exception as exc:
+                        # Finish decoding in case a later row cannot be read.
+                        parse_error = exc
+        except FileNotFoundError:
+            raise FileNotFoundError(f"The file {file_path} was not found.")
+
+        for golden in pending:
+            self.add_golden(golden)
+        if parse_error is not None:
+            raise parse_error
 
     def push(
         self,
