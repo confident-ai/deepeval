@@ -297,6 +297,7 @@ def build_dag_from_payload(payload: dict, *, multiturn: bool):
         _collect_referenced_ids,
         _judgement_kwargs,
         _task_kwargs,
+        _validate_reachability,
     )
     from deepeval.metrics.dag.serialization.types import ChildType, NodeType
 
@@ -405,6 +406,7 @@ def build_dag_from_payload(payload: dict, *, multiturn: bool):
 
     with suppress_bottom_up_deprecation():
         root_nodes = [build(rid, set()) for rid in root_ids]
+    _validate_reachability(nodes_spec, built)
     return DeepAcyclicGraph(root_nodes=root_nodes)
 
 
