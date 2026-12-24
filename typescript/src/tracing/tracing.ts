@@ -1495,6 +1495,7 @@ function shouldUpdateSpanType(expected: SpanType): boolean {
   return activeUpdateSpanType() === expected;
 }
 
+/** No-op unless the active span is an LLM span. */
 export const updateLlmSpan = ({
   model,
   costPerInputToken,
@@ -1546,6 +1547,7 @@ interface UpdateRetrieverSpanParams {
   chunkSize?: number;
 }
 
+/** No-op unless the active span is a retriever span. */
 export const updateRetrieverSpan = ({
   embedder,
   topK,
