@@ -360,7 +360,9 @@ class Cache:
     def get_metric_data(
         metric: BaseMetric, cached_test_case: Optional[CachedTestCase]
     ) -> Optional[CachedMetricData]:
-        if not cached_test_case:
+        # The test case key has no execution trace. Identical text can come
+        # from different agent runs, even with the same metric configuration.
+        if not cached_test_case or getattr(metric, "requires_trace", False):
             return None
         for cached_metric_data in cached_test_case.cached_metrics_data:
             if (
