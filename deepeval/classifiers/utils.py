@@ -50,6 +50,11 @@ logger = logging.getLogger(__name__)
 
 
 def normalize_labels(labels: Sequence[Union[str, Label]]) -> List[Label]:
+    if isinstance(labels, str):
+        raise TypeError(
+            "Expected a sequence of labels, got a single string. "
+            "Wrap a single label in a list."
+        )
     if not labels:
         raise ValueError(
             "A classifier needs at least one label, or a label_discovery_config to discover them."
