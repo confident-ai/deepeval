@@ -178,9 +178,9 @@ def update_current_span(
         current_span.expected_tools = test_case.expected_tools
     if metadata:
         current_span.metadata = metadata
-    if input:
+    if input is not None:
         current_span.input = input
-    if output:
+    if output is not None:
         current_span.output = output
     if retrieval_context:
         current_span.retrieval_context = retrieval_context
@@ -248,9 +248,9 @@ def update_current_trace(
         current_trace.metadata = metadata
     if thread_id:
         current_trace.thread_id = thread_id
-    if input:
+    if input is not None:
         current_trace.input = input
-    if output:
+    if output is not None:
         current_trace.output = output
     if retrieval_context:
         current_trace.retrieval_context = retrieval_context

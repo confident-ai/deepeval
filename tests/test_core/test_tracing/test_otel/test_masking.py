@@ -170,6 +170,42 @@ def test_each_value_is_masked_once_and_only_when_set(
     assert (span.input, span.output) == ("<q>", "<a>")
 
 
+@pytest.mark.parametrize(
+    "update, scope",
+    [(update_current_span, "span"), (update_current_trace, "trace")],
+)
+def test_a_value_masked_to_nothing_is_kept(
+    update, scope, monkeypatch, exporter, ended
+):
+    # Not replaced by the arguments and result that ``@observe`` captures.
+    monkeypatch.setattr(
+        trace_manager,
+        "custom_mask_fn",
+        lambda data: "" if isinstance(data, str) else data,
+    )
+
+    @observe()
+    def call(prompt):
+        update(input=QUESTION, output=ANSWER)
+        return {"text": prompt}
+
+    call("hello")
+
+    assert exported_content(exporter, scope) == ("", "")
+    kept = ended[0].root_spans[0] if scope == "span" else ended[0]
+    assert (kept.input, kept.output) == ("", "")
+
+
+def test_the_trace_context_manager_masks_each_value_once(monkeypatch):
+    calls = []
+    monkeypatch.setattr(trace_manager, "custom_mask_fn", calls.append)
+
+    with trace(input="q", output="a"):
+        pass
+
+    assert calls == ["q", "a"]
+
+
 def test_masking_leaves_the_callers_test_case_alone(exporter):
     test_case = LLMTestCase(input=QUESTION, actual_output=ANSWER)
 
