@@ -13,12 +13,16 @@ class DotenvHandler:
         self.path = Path(path)
 
     def _quote_if_needed(self, val: str) -> str:
-        # keep existing quoting if present; add quotes for spaces/#
-        if (val.startswith('"') and val.endswith('"')) or (
-            val.startswith("'") and val.endswith("'")
+        # keep existing quoting if present; add quotes for spaces/#/quotes
+        if len(val) >= 2 and (
+            (val.startswith('"') and val.endswith('"'))
+            or (val.startswith("'") and val.endswith("'"))
         ):
             return val
-        return f'"{val}"' if any(c in val for c in " #\t") else val
+        if any(c in val for c in ' #\t"\''):
+            escaped = val.replace("\\", "\\\\").replace('"', '\\"')
+            return f'"{escaped}"'
+        return val
 
     def upsert(self, updates: Dict[str, str]) -> None:
         """
