@@ -4,6 +4,7 @@ import errno
 import json
 import os
 import stat
+import struct
 from pathlib import Path
 
 import pytest
@@ -91,12 +92,12 @@ def test_invalid_file_is_reported_once_when_settings_load(key_file, capsys):
     assert capsys.readouterr().err.count("not valid JSON") == 1
 
 
-@pytest.mark.parametrize("refused", ["replace", "chown"])
+@pytest.mark.parametrize("refused", ["replace", "chown", "chmod"])
 def test_update_when_the_file_cannot_be_replaced(
     key_file, monkeypatch, refused
 ):
     # As with a file that is bind-mounted into a container, open in another
-    # process on Windows, or owned by another user.
+    # process on Windows, owned by another user, or whose mode can't be copied.
     monkeypatch.setattr(os, refused, _refuse, raising=False)
     inode = key_file.stat().st_ino
     _write()
@@ -124,6 +125,42 @@ def test_update_keeps_the_file_mode(key_file, mode):
     key_file.chmod(mode)
     _write()
     assert stat.S_IMODE(key_file.stat().st_mode) == mode
+
+
+def _set_acl(path, name):
+    # user::rw-, user:1234:r--, group::---, mask::r--, other::---
+    entries = [(1, 6, -1), (2, 4, 1234), (4, 0, -1), (16, 4, -1), (32, 0, -1)]
+    acl = struct.pack("<I", 2) + b"".join(
+        struct.pack("<HHi", *entry) for entry in entries
+    )
+    try:
+        os.setxattr(path, name, acl)
+    except (AttributeError, OSError):
+        pytest.skip("no POSIX ACL on this system")
+    return acl
+
+
+@pytest.mark.parametrize("text", [json.dumps(STORED), INVALID])
+def test_update_keeps_the_access_control_list(key_file, text):
+    key_file.write_text(text)
+    acl = _set_acl(key_file, "system.posix_acl_access")
+
+    _write()
+
+    for path in key_file.parent.iterdir():  # With INVALID, two files
+        assert os.getxattr(path, "system.posix_acl_access") == acl
+
+
+@pytest.mark.parametrize("text", [json.dumps(STORED), INVALID])
+def test_update_adds_no_access_control_list(key_file, text):
+    """A folder can have an ACL for new files, which the stored one lacks."""
+    key_file.write_text(text)
+    _set_acl(key_file.parent, "system.posix_acl_default")
+
+    _write()
+
+    for path in key_file.parent.iterdir():
+        assert "system.posix_acl_access" not in os.listxattr(path)
 
 
 @posix_only

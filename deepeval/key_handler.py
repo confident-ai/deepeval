@@ -225,6 +225,17 @@ class SpeechKeyValues(Enum):
     ELEVENLABS_API_KEY = "ELEVENLABS_API_KEY"
 
 
+def _copy_access(source: str, target: str):
+    """Gives a new file the mode of `source` and, on Linux, its ACL. The mode
+    alone would turn the mask of that ACL into access for the whole group."""
+    acl = "system.posix_acl_access"
+    with contextlib.suppress(AttributeError, OSError):  # Not supported here
+        os.removexattr(target, acl)  # The folder can have given it one
+    with contextlib.suppress(AttributeError, OSError):  # Nothing to copy
+        os.setxattr(target, acl, os.getxattr(source, acl))
+    shutil.copymode(source, target)
+
+
 class KeyFileHandler:
     def __init__(self):
         self.data = {}
@@ -246,7 +257,8 @@ class KeyFileHandler:
             if e.doc.strip():  # An empty file holds nothing to keep
                 backup = f"{path}.corrupt"
                 # Not renamed: the file can be a symlink or a mount point
-                shutil.copy(path, backup)
+                shutil.copyfile(path, backup)
+                _copy_access(path, backup)
                 self._save()
                 print(
                     f"Warning: moved {path} to {backup} because it is not "
@@ -274,15 +286,15 @@ class KeyFileHandler:
                 os.fsync(f.fileno())
             # Like open(path, "w"): default mode if new, an error if read-only
             open(path, "a").close()
-            shutil.copymode(path, temp)
             try:
+                _copy_access(path, temp)
                 if hasattr(os, "chown"):  # Not on Windows
                     stored = os.stat(path)
                     os.chown(temp, stored.st_uid, stored.st_gid)
                 os.replace(temp, path)
             except OSError:
-                # Owned by another user, bind-mounted into a container or, on
-                # Windows, open elsewhere
+                # Owned by another user, bind-mounted into a container, with a mode
+                # that can't be copied or, on Windows, open elsewhere
                 shutil.copyfile(temp, path)
         finally:
             with contextlib.suppress(OSError):
