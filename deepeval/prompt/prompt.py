@@ -492,7 +492,7 @@ class Prompt:
 
         with self._lock:
             self._version = cached_prompt.version
-            self._hash = hash
+            self._hash = cached_prompt.hash
             self.label = cached_prompt.label
             self.branch = cached_prompt.branch
             self.text_template = cached_prompt.template
@@ -579,7 +579,7 @@ class Prompt:
                 if cached_prompt:
                     with self._lock:
                         self._version = cached_prompt.version
-                        self._hash = hash
+                        self._hash = cached_prompt.hash
                         self.label = cached_prompt.label
                         self.text_template = cached_prompt.template
                         self.messages_template = cached_prompt.messages_template
@@ -1139,7 +1139,7 @@ class Prompt:
                 with self._lock:
                     self._version = response.version
                     self.label = response.label
-                    self._hash = hash
+                    self._hash = response.hash
                     self.branch = response.branch
                     self.text_template = response.text
                     self.messages_template = response.messages
