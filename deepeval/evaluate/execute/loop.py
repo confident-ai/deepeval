@@ -614,7 +614,9 @@ def a_execute_agentic_test_cases_from_loop(
                                 root.end_time = now
 
                     if exc is not None:
-                        msg = format_error_text(exc)
+                        msg = trace_manager.mask_error(
+                            exc, format_error_text(exc)
+                        )
                         trace, root = _resolve_trace_and_root_for_task(t)
                         resolved_trace_from_task = bool(trace)
                         resolved_root_from_task = bool(root)
