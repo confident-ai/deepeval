@@ -3,7 +3,7 @@ import { z } from "zod";
 // Mirrors deepeval/metrics/hallucination/schema.py.
 
 export const HallucinationVerdictSchema = z.object({
-  verdict: z.enum(["yes", "no"]),
+  verdict: z.enum(["yes", "no", "borderline", "idk"]),
   reason: z.string(),
 });
 

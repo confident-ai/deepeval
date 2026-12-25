@@ -12,7 +12,7 @@ from deepeval.test_case import (
 )
 from deepeval.metrics import BaseMetric
 from deepeval.utils import get_or_create_event_loop, prettify_list
-from deepeval.metrics.base_metric import Verdict, YES_NO
+from deepeval.metrics.base_metric import Verdict, YES_NO_BORDERLINE
 from deepeval.metrics.utils import (
     prepare_measure,
     generate_qag_verdicts,
@@ -67,7 +67,7 @@ class HallucinationMetric(BaseMetric):
             EvaluatorEvalMode.HYBRID,
             EvaluatorEvalMode.SYSTEM_ONE,
         ],
-        score_meaning="1 means the actual_output agrees with every document in context; 0 means it contradicts every one.",
+        score_meaning="1 means the actual_output contradicts no document in context (omissions do not count against it); 0 means it contradicts every one.",
     )
 
     def __init__(
@@ -193,7 +193,7 @@ class HallucinationMetric(BaseMetric):
         for verdict in self.verdicts:
             if verdict.verdict == Verdict.YES:
                 factual_alignments.append(verdict.reason)
-            else:
+            elif verdict.verdict == Verdict.NO:
                 contradictions.append(verdict.reason)
 
         prompt: dict = self._get_prompt(
@@ -220,7 +220,7 @@ class HallucinationMetric(BaseMetric):
         for verdict in self.verdicts:
             if verdict.verdict == Verdict.YES:
                 factual_alignments.append(verdict.reason)
-            else:
+            elif verdict.verdict == Verdict.NO:
                 contradictions.append(verdict.reason)
 
         prompt: dict = self._get_prompt(
@@ -252,7 +252,7 @@ class HallucinationMetric(BaseMetric):
             prompt=prompt,
             verdict_cls=HallucinationVerdict,
             verdicts_cls=Verdicts,
-            allowed=YES_NO,
+            allowed=YES_NO_BORDERLINE,
             system_one=self._experimental_system_one_spec(
                 actual_output, contexts
             ),
@@ -272,7 +272,7 @@ class HallucinationMetric(BaseMetric):
             prompt=prompt,
             verdict_cls=HallucinationVerdict,
             verdicts_cls=Verdicts,
-            allowed=YES_NO,
+            allowed=YES_NO_BORDERLINE,
             system_one=self._experimental_system_one_spec(
                 actual_output, contexts
             ),
@@ -309,7 +309,7 @@ class HallucinationMetric(BaseMetric):
         return score_qag_verdicts(
             self,
             self.verdicts,
-            passing=(Verdict.YES,),
+            passing=(Verdict.YES, Verdict.BORDERLINE),
         )
 
     @property
