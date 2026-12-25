@@ -7,6 +7,7 @@ from enum import Enum
 import os
 from tenacity import (
     retry,
+    stop_after_attempt,
     wait_exponential_jitter,
     retry_if_exception_type,
     RetryCallState,
@@ -23,6 +24,11 @@ CONFIDENT_API_KEY_ENV_VAR = "CONFIDENT_API_KEY"
 API_BASE_URL = "https://api.confident-ai.com"
 API_BASE_URL_EU = "https://eu.api.confident-ai.com"
 retryable_exceptions = requests.exceptions.SSLError
+# Same as the TypeScript client.
+MAX_REQUEST_ATTEMPTS = 5
+# Same value as aiohttp's default in `a_send_request`. `requests` applies it to
+# connecting, to sending the body and to each read, not to the whole call.
+DEFAULT_TIMEOUT_SECONDS = 300.0
 
 
 def _infer_region_from_api_key(api_key: Optional[str]) -> Optional[str]:
@@ -253,9 +259,11 @@ class Api:
         self.verify_ssl = verify_ssl
 
     @retry(
+        stop=stop_after_attempt(MAX_REQUEST_ATTEMPTS),
         wait=wait_exponential_jitter(initial=1, exp_base=2, jitter=2, max=10),
         retry=retry_if_exception_type(retryable_exceptions),
-        after=log_retry_error,
+        before_sleep=log_retry_error,
+        reraise=True,
     )
     def _http_request(
         self,
@@ -264,7 +272,7 @@ class Api:
         headers=None,
         json=None,
         params=None,
-        timeout: Optional[float] = None,
+        timeout: Optional[float] = DEFAULT_TIMEOUT_SECONDS,
     ):
         session = requests.Session()
         return session.request(
@@ -307,7 +315,7 @@ class Api:
         body=None,
         params=None,
         url_params=None,
-        timeout: Optional[float] = None,
+        timeout: Optional[float] = DEFAULT_TIMEOUT_SECONDS,
     ) -> Tuple[Any, Optional[str]]:
         url = f"{self.base_api_url}{endpoint.value}"
 
