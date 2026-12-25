@@ -421,3 +421,39 @@ def test_pinned_tools_in_different_turns_hold_back_calls_together(calls):
     )
     assert score == pytest.approx(5 / 6)
     assert [c["score"] for c in metric.check_scores] == [1, 1, 0.5]
+
+
+@pytest.mark.parametrize("first", [("x", "y"), ("y", "x")])
+def test_several_pinned_tools_move_their_hold_backs_at_once(first):
+    pins = [_pinned(ToolCall(name="search_flights"), i) for i in (1, 3, 5)]
+    test_case = _conversation(
+        [_search(d) for d in first],
+        [_search("x"), _search("z")],
+        [_search("y"), _search("w")],
+        expected_tools=pins + [_search(d) for d in "xyz"],
+    )
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    assert metric.measure(test_case, _show_indicator=False) == 1
+
+
+def test_a_call_a_pinned_tool_needs_is_not_left_for_any_turn():
+    # Three expected tools, two calls: the pinned search("x") needs the only
+    # search("x"), so nothing is left for the unpinned one.
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    score = metric.measure(
+        _conversation(
+            [_search("x"), _search("y")],
+            expected_tools=[
+                _pinned(ToolCall(name="search_flights"), 1),
+                _pinned(_search("x"), 1),
+                _search("x"),
+            ],
+        ),
+        _show_indicator=False,
+    )
+    assert score == 0.5
+    assert [c["score"] for c in metric.check_scores] == [1, 0]
