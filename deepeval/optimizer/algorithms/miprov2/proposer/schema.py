@@ -1,5 +1,7 @@
+from typing import List, Union
 from pydantic import BaseModel
-from typing import Union, List, Dict
+
+from deepeval.prompt.api import PromptMessage
 
 
 class DatasetSummarySchema(BaseModel):
@@ -8,4 +10,4 @@ class DatasetSummarySchema(BaseModel):
 
 class InstructionProposalSchema(BaseModel):
     thought_process: str
-    revised_instruction: Union[str, List[Dict[str, str]]]
+    revised_instruction: Union[str, List[PromptMessage]]
