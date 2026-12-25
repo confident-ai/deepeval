@@ -17,6 +17,13 @@ def tool(
     Patched version of langchain_core.tools.tool that prints inputs and outputs
     """
 
+    if args and callable(args[0]) and hasattr(args[0], "__name__"):
+        # Used without parentheses (``@tool``), as LangChain allows.
+        func, *rest = args
+        return original_tool(
+            _patch_tool_decorator(func, metrics), *rest, **kwargs
+        )
+
     # original_tool returns a decorator function, so we need to return a decorator
     def decorator(func: Callable) -> BaseTool:
         func = _patch_tool_decorator(func, metrics)
