@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { YesNoBorderlineSchema } from "@/metrics/verdict";
 
 // Mirrors deepeval/metrics/turn_faithfulness/schema.py.
 
@@ -6,7 +7,7 @@ export const TruthsSchema = z.object({ truths: z.array(z.string()) });
 export const ClaimsSchema = z.object({ claims: z.array(z.string()) });
 
 export const FaithfulnessVerdictSchema = z.object({
-  verdict: z.enum(["yes", "no", "idk"]),
+  verdict: YesNoBorderlineSchema,
   reason: z.string().nullish(),
 });
 

@@ -231,7 +231,7 @@ export class SummarizationMetric extends BaseMetric {
       items: this.claims,
       itemKey: "summary_claim",
       state: { original_text: this.truths },
-      borderline: "idk",
+      borderline: "borderline",
     };
   }
 
@@ -294,7 +294,7 @@ export class SummarizationMetric extends BaseMetric {
     for (const v of this.alignmentVerdicts) {
       const vd = v.verdict.trim().toLowerCase();
       if (vd === "no") contradictions.push(v.reason);
-      else if (vd === "idk") redundancies.push(v.reason);
+      else if (vd === "borderline") redundancies.push(v.reason);
     }
     const questions: string[] = [];
     for (const v of this.coverageVerdicts) {
@@ -325,7 +325,7 @@ export class SummarizationMetric extends BaseMetric {
     return reason;
   }
 
-  // --- scoring (alignment penalizes idk; coverage = answerable-by-both / answerable-by-original) ---
+  // --- scoring (alignment penalizes borderline; coverage = answerable-by-both / answerable-by-original) ---
 
   private calculateAlignmentScore(): number {
     const total = this.alignmentVerdicts.length;

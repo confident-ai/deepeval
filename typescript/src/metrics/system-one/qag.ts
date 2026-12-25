@@ -34,7 +34,7 @@ export function splitSentences(text: string | undefined | null): string[] {
     .filter((s) => s.length > 0);
 }
 
-/** `"yes"`, `"no"`, or the metric's own borderline token (e.g. `"idk"`). */
+/** `"yes"`, `"no"`, or the metric's own borderline token (e.g. `"borderline"`). */
 export type SystemOneVerdict = string;
 
 export interface SystemOneVerdictSpec<Item = unknown, V = any> {
@@ -47,7 +47,7 @@ export interface SystemOneVerdictSpec<Item = unknown, V = any> {
   state?: Record<string, unknown>;
   criteria?: [unknown, unknown];
   /**
-   * The metric's borderline token (`"idk"`). When set, P(yes) in
+   * The metric's borderline token (e.g. `"borderline"`). When set, P(yes) in
    * [0.35, 0.65] maps to it; otherwise the verdict is yes/no at 0.5.
    */
   borderline?: string;

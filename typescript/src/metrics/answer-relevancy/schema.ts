@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { YesNoBorderlineSchema } from "@/metrics/verdict";
 
 export const StatementsSchema = z.object({
   statements: z.array(z.string()),
 });
 
 export const AnswerRelevancyVerdictSchema = z.object({
-  verdict: z.enum(["yes", "no", "idk"]),
+  verdict: YesNoBorderlineSchema,
   reason: z.string().nullish(),
 });
 
