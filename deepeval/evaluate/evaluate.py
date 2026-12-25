@@ -294,6 +294,12 @@ def evaluate(
                     )
                 )
 
+        # Cache lookups occur during execution, so set these beforehand.
+        test_run = global_test_run_manager.get_test_run()
+        if hyperparameters is not None or test_run.hyperparameters is None:
+            test_run.hyperparameters = process_hyperparameters(hyperparameters)
+            test_run.prompts = process_prompts(hyperparameters)
+
         with capture_evaluation_run(Entrypoint.EVALUATE):
             try:
                 if async_config.run_async:
@@ -330,11 +336,6 @@ def evaluate(
         end_time = time.perf_counter()
         run_duration = end_time - start_time
         render_and_export_report(test_results, display_config, identifier)
-
-        test_run = global_test_run_manager.get_test_run()
-        if hyperparameters is not None or test_run.hyperparameters is None:
-            test_run.hyperparameters = process_hyperparameters(hyperparameters)
-            test_run.prompts = process_prompts(hyperparameters)
 
         global_test_run_manager.configure_local_store(
             results_folder=display_config.results_folder,
