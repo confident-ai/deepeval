@@ -4,7 +4,7 @@ import {
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
-import { parseBool } from "@/config/utils";
+import { parseBool, parseNumber } from "@/config/utils";
 import { extractJson, importOptional, requireApiKey } from "@/models/utils";
 import { anthropicContent } from "@/models/multimodal";
 import { defaultModelName, type ModelNamespace } from "@/models/registry";
@@ -22,12 +22,18 @@ const ADAPTIVE_THINKING_PREFIXES = [
   "claude-opus-5",
   "claude-sonnet-5",
 ];
+// `@anthropic-ai/sdk` 1.0 moved to API version 2026-10-21, which rejects these
+// with a 400 even at their default values.
+const SAMPLING_PARAMS = ["temperature", "top_p", "top_k"];
 
 /** Any other key is forwarded to `messages.create(...)`. */
 export interface AnthropicModelOptions extends ExtraGenerationParams {
   model?: string;
   apiKey?: string;
-  /** Defaults to `0`. Pass `null` to omit it from the request entirely. */
+  /**
+   * Defaults to `0`. Pass `null` to omit it from the request entirely. Never
+   * sent with `@anthropic-ai/sdk` 1.0 and later, whose API version rejects it.
+   */
   temperature?: number | null;
   maxTokens?: number;
   costPerInputToken?: number;
@@ -40,6 +46,8 @@ export class AnthropicModel extends DeepEvalBaseLLM {
   private readonly extraParams: ExtraGenerationParams;
   private client?: any;
   protected registryNamespace: ModelNamespace = "anthropic";
+  private sdkRejectsSampling = false;
+  private warnedSamplingDropped = false;
 
   constructor(options: AnthropicModelOptions = {}) {
     const {
@@ -71,6 +79,11 @@ export class AnthropicModel extends DeepEvalBaseLLM {
         "@anthropic-ai/sdk",
         "Anthropic",
       );
+      const { VERSION } = await importOptional(
+        "@anthropic-ai/sdk/version",
+        "Anthropic",
+      );
+      this.sdkRejectsSampling = Number.parseInt(VERSION, 10) >= 1;
       this.client = new Anthropic({
         apiKey: requireApiKey(this.apiKey, "Anthropic", "ANTHROPIC_API_KEY"),
       });
@@ -145,13 +158,17 @@ export class AnthropicModel extends DeepEvalBaseLLM {
       thinking?.type === "enabled" || thinking?.type === "adaptive"
         ? undefined
         : this.resolveTemperature();
+    const params: Record<string, unknown> = {
+      ...(temperature !== undefined && { temperature }),
+      ...this.extraParams,
+    };
+    if (this.sdkRejectsSampling) this.dropSamplingParams(params);
     const message = await client.messages.create({
       model: this.modelName,
       max_tokens: maxTokens,
-      ...(temperature !== undefined && { temperature }),
       ...(thinking !== undefined && { thinking }),
       messages: [{ role: "user", content: anthropicContent(prompt) }],
-      ...this.extraParams,
+      ...params,
     });
 
     const text: string = (message.content ?? [])
@@ -167,6 +184,27 @@ export class AnthropicModel extends DeepEvalBaseLLM {
       return { output: schema.parse(extractJson(text)), cost };
     }
     return { output: text as T, cost };
+  }
+
+  /** Warns once when the caller configured a parameter, not for defaults. */
+  private dropSamplingParams(params: Record<string, unknown>): void {
+    const temperatureConfigured =
+      this.temperature != null ||
+      parseNumber(process.env.TEMPERATURE) !== undefined;
+    const configured = SAMPLING_PARAMS.filter(
+      (key) =>
+        params[key] !== undefined &&
+        (key !== "temperature" || temperatureConfigured),
+    );
+    for (const key of SAMPLING_PARAMS) delete params[key];
+    if (configured.length > 0 && !this.warnedSamplingDropped) {
+      this.warnedSamplingDropped = true;
+      console.warn(
+        `Not sending ${configured.join(", ")} to Anthropic: the API version ` +
+          `used by @anthropic-ai/sdk 1.0 and later rejects sampling ` +
+          `parameters, so the API defaults apply.`,
+      );
+    }
   }
 
   getModelName(): string {
