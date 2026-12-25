@@ -90,6 +90,47 @@ def _is_rejected_param(error: Exception, hints: Tuple[str, ...]) -> bool:
     return any(hint in message for hint in hints)
 
 
+def _requires_arbitrary_keys(
+    json_schema: Any, defs: Optional[Dict] = None
+) -> bool:
+    """Whether a JSON schema requires an object with arbitrary keys (e.g. a
+    `Dict[str, str]` field).
+
+    Strict structured outputs force `additionalProperties: false` on every
+    object node, which leaves `{}` as the only valid response for a free-form
+    mapping. A union that also accepts another type is left alone so providers
+    can still constrain decoding through that branch.
+    """
+    if not isinstance(json_schema, dict):
+        return False
+    if defs is None:
+        defs = dict(json_schema.get("$defs", {}))
+    if "$ref" in json_schema:
+        # Popped so a self-referential model is followed at most once.
+        target = defs.pop(json_schema["$ref"].rsplit("/", 1)[-1], None)
+        return _requires_arbitrary_keys(target, defs)
+    options = json_schema.get("anyOf") or json_schema.get("oneOf")
+    if options:
+        options = [o for o in options if o.get("type") != "null"]
+        return bool(options) and all(
+            _requires_arbitrary_keys(option, dict(defs)) for option in options
+        )
+    if json_schema.get("type") == "object":
+        properties = json_schema.get("properties")
+        if not properties:
+            return bool(
+                json_schema.get("additionalProperties")
+                or json_schema.get("patternProperties")
+            )
+        return any(
+            _requires_arbitrary_keys(value, dict(defs))
+            for value in properties.values()
+        )
+    if json_schema.get("type") == "array":
+        return _requires_arbitrary_keys(json_schema.get("items"), defs)
+    return False
+
+
 def _request_timeout_seconds() -> float:
     timeout = float(get_settings().DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS or 0)
     return timeout if timeout > 0 else 30.0
@@ -432,8 +473,12 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
         client = self.load_model(async_mode=True)
         messages = self._build_messages(prompt, audio)
 
-        if schema:
+        if schema and not _requires_arbitrary_keys(schema.model_json_schema()):
             # Try the gateway's native JSON-Schema structured output first.
+            # Schemas that require arbitrary object keys (e.g. `Dict[str, str]`
+            # in KnowledgeRetentionMetric) would have `additionalProperties`
+            # forced to `false` under `strict: true`, leaving `{}` as the only
+            # valid output, so fall through to plain JSON generation instead.
             try:
                 completion = await client.chat.completions.create(
                     model=self.name,
