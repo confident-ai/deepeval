@@ -1,5 +1,5 @@
 from typing import Optional, Tuple, Union, Dict, List
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr, ValidationError
 
 from deepeval.errors import DeepEvalError
 from deepeval.models import DeepEvalBaseLLM
@@ -335,8 +335,21 @@ class AnthropicModel(DeepEvalBaseLLM):
         text = self._extract_text(message)
         if schema is None:
             return text, cost
-        json_output = trim_and_load_json(text)
-        return schema.model_validate(json_output), cost
+        try:
+            json_output = trim_and_load_json(text)
+            return schema.model_validate(json_output), cost
+        except (DeepEvalError, ValidationError):
+            if getattr(message, "stop_reason", None) == "max_tokens":
+                # The reply was cut off, so say that instead of blaming the
+                # judge model for "invalid JSON".
+                raise DeepEvalError(
+                    f"Anthropic stopped at max_tokens={self._max_tokens} "
+                    "before the response was complete, so the JSON is "
+                    "truncated. Raise max_tokens (for example "
+                    "AnthropicModel(max_tokens=...)); with thinking enabled "
+                    "it also covers the reasoning tokens."
+                ) from None
+            raise
 
     @staticmethod
     def _anthropic_module():
