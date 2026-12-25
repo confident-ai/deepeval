@@ -833,3 +833,65 @@ class TestDatasetVersion:
 
         assert test_cases[0]._dataset_id == "dataset-id"
         assert test_cases[0]._dataset_version == "00.00.03"
+
+
+class TestSaveAsKeepsTokenFields:
+    """A saved dataset keeps the token cost and token counts a golden carries;
+    the JSON, JSONL and CSV loaders all accept those fields, so dropping them
+    on save loses data the loaders are able to restore."""
+
+    def _dataset(self):
+        return EvaluationDataset(
+            goldens=[
+                Golden(
+                    input="Ask",
+                    actual_output="Ans",
+                    expected_output="Ans",
+                    token_cost=0.002,
+                    input_token_count=12,
+                    output_token_count=3,
+                )
+            ]
+        )
+
+    def test_json_round_trip(self):
+        dataset = self._dataset()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = dataset.save_as(
+                "json", directory=tmpdir, file_name="token_fields"
+            )
+            loaded = EvaluationDataset()
+            loaded.add_goldens_from_json_file(file_path=path)
+
+        golden = loaded.goldens[0]
+        assert golden.token_cost == 0.002
+        assert golden.input_token_count == 12
+        assert golden.output_token_count == 3
+
+    def test_jsonl_round_trip(self):
+        dataset = self._dataset()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = dataset.save_as(
+                "jsonl", directory=tmpdir, file_name="token_fields"
+            )
+            loaded = EvaluationDataset()
+            loaded.add_goldens_from_jsonl_file(file_path=path)
+
+        golden = loaded.goldens[0]
+        assert golden.token_cost == 0.002
+        assert golden.input_token_count == 12
+        assert golden.output_token_count == 3
+
+    def test_csv_round_trip(self):
+        dataset = self._dataset()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = dataset.save_as(
+                "csv", directory=tmpdir, file_name="token_fields"
+            )
+            loaded = EvaluationDataset()
+            loaded.add_goldens_from_csv_file(file_path=path)
+
+        golden = loaded.goldens[0]
+        assert golden.token_cost == 0.002
+        assert golden.input_token_count == 12
+        assert golden.output_token_count == 3
