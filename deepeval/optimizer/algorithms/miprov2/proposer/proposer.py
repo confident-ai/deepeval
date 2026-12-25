@@ -136,11 +136,7 @@ class InstructionProposer:
         candidates: List[Prompt] = [prompt]
 
         # 1. Format inputs using the global utility
-        is_list = (
-            prompt.type.value == "list"
-            if hasattr(prompt.type, "value")
-            else prompt.type == "list"
-        )
+        is_list = prompt.type == PromptType.LIST
         prompt_text = _parse_prompt(prompt)
         examples_text = self._format_examples(goldens, max_examples=5)
 
@@ -231,11 +227,7 @@ class InstructionProposer:
     ) -> List[Prompt]:
         candidates: List[Prompt] = [prompt]
 
-        is_list = (
-            prompt.type.value == "list"
-            if hasattr(prompt.type, "value")
-            else prompt.type == "list"
-        )
+        is_list = prompt.type == PromptType.LIST
         prompt_text = _parse_prompt(prompt)
         examples_text = self._format_examples(goldens, max_examples=5)
 
