@@ -56,7 +56,6 @@ from deepeval.test_run.hyperparameters import (
     process_hyperparameters,
     process_prompts,
 )
-from deepeval.test_run.test_run import TEMP_FILE_PATH
 from deepeval.utils import (
     convert_keys_to_snake_case,
     get_is_running_deepeval,
@@ -1817,7 +1816,9 @@ class EvaluationDataset:
                 results_subfolder=display_config.results_subfolder,
             )
             # save test run
-            global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+            global_test_run_manager.save_test_run(
+                global_test_run_manager.temp_file_path
+            )
 
             if running_deepeval:
                 return EvaluationResult(

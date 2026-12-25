@@ -32,7 +32,6 @@ from deepeval.test_run.hyperparameters import (
     process_hyperparameters,
     process_prompts,
 )
-from deepeval.test_run.test_run import TEMP_FILE_PATH
 from deepeval.utils import (
     get_or_create_event_loop,
     open_browser,
@@ -343,14 +342,18 @@ def evaluate(
 
         if _skip_reset:
             test_run.run_duration += run_duration
-            global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+            global_test_run_manager.save_test_run(
+                global_test_run_manager.temp_file_path
+            )
             return EvaluationResult(
                 test_results=test_results,
                 confident_link=None,
                 test_run_id=None,
             )
 
-        global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+        global_test_run_manager.save_test_run(
+            global_test_run_manager.temp_file_path
+        )
 
         # In CLI mode (`deepeval test run`), the CLI owns finalization and will
         # call `wrap_up_test_run()` once after pytest finishes. Finalizing here
