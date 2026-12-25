@@ -1073,7 +1073,10 @@ def test_a_phrase_said_three_times_is_dropped_to_one():
 
 
 def test_a_longer_repeat_is_dropped_before_a_shorter_one():
-    assert _without_repeated_phrases("a b c a b c a b".split()) == "a b c a b".split()
+    assert (
+        _without_repeated_phrases("a b c a b c a b".split())
+        == "a b c a b".split()
+    )
 
 
 def test_a_repeat_split_by_other_words_is_not_a_repeated_phrase():
