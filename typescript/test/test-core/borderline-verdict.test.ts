@@ -8,6 +8,7 @@ import {
 } from "@/metrics";
 import { ConversationalTestCase, LLMTestCase, Turn } from "@/test-case";
 import metricsBundle from "@/templates/metrics/templates.json";
+import { toJsonSchema } from "@/models/utils";
 import { AnswerRelevancyVerdictSchema } from "@/metrics/answer-relevancy/schema";
 import { FaithfulnessVerdictSchema } from "@/metrics/faithfulness/schema";
 import { SummarizationAlignmentVerdictSchema } from "@/metrics/summarization/schema";
@@ -18,7 +19,10 @@ import { FaithfulnessVerdictSchema as TurnFaithfulnessVerdictSchema } from "@/me
  * so the verdict word comes from the prompt text. One reply satisfies every
  * schema these metrics request; only the ambiguous verdict word varies.
  */
-function judgeReplyingWith(ambiguousVerdict: string): AnthropicModel {
+function judgeReplyingWith(
+  ambiguousVerdict: string,
+  prompts: string[] = [],
+): AnthropicModel {
   const reply = JSON.stringify({
     truths: ["The store sells shoes."],
     claims: ["The store sells shoes.", "The store opens at 9am."],
@@ -37,10 +41,13 @@ function judgeReplyingWith(ambiguousVerdict: string): AnthropicModel {
   });
   Reflect.set(model, "client", {
     messages: {
-      create: async () => ({
-        content: [{ type: "text", text: reply }],
-        usage: { input_tokens: 1, output_tokens: 1 },
-      }),
+      create: async (request: { messages: { content: unknown }[] }) => {
+        prompts.push(JSON.stringify(request.messages[0].content));
+        return {
+          content: [{ type: "text", text: reply }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        };
+      },
     },
   });
   return model;
@@ -143,6 +150,37 @@ describe.each(cases)("%s", (_name, measure, expected) => {
   });
 });
 
+describe.each(["borderline", "idk"])(
+  "an ambiguous ('%s') verdict reaches the reason prompt",
+  (verdict) => {
+    test("FaithfulnessMetric (penalizeAmbiguousClaims) lists it", async () => {
+      const prompts: string[] = [];
+      await new FaithfulnessMetric({
+        model: judgeReplyingWith(verdict, prompts),
+        penalizeAmbiguousClaims: true,
+        showIndicator: false,
+      }).measure(ragCase);
+      expect(prompts.at(-1)).toContain("(Ambiguous) Not in the source.");
+    });
+
+    test("SummarizationMetric lists it as a redundancy", async () => {
+      const prompts: string[] = [];
+      await new SummarizationMetric({
+        model: judgeReplyingWith(verdict, prompts),
+        assessmentQuestions: ["Does the store sell shoes?"],
+        showIndicator: false,
+      }).measure(summaryCase);
+      expect(prompts.at(-1)).toContain("Not in the source.");
+    });
+  },
+);
+
+test("the verdict JSON schema sent to providers is a plain enum", () => {
+  expect(JSON.stringify(toJsonSchema(FaithfulnessVerdictSchema))).toContain(
+    '"enum":["yes","no","borderline"]',
+  );
+});
+
 /**
  * Every verdict word a bundled prompt asks the judge for: quoted words on a
  * line that also offers 'yes', plus definition bullets like `- "borderline" =`.
@@ -181,7 +219,7 @@ test.each(promptSchemas)(
   "%s.%s: every verdict word the prompt asks for parses",
   (metric, template, schema) => {
     const words = verdictWordsIn(bundle[metric][template]);
-    expect(words).toEqual(expect.arrayContaining(["no", "yes"]));
+    expect(words).toEqual(expect.arrayContaining(["borderline", "no", "yes"]));
     for (const verdict of words) {
       expect(schema.safeParse({ verdict, reason: null }).success).toBe(true);
     }
