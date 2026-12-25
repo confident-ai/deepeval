@@ -126,6 +126,21 @@ def test_input_parameters_are_compared_when_asked():
     )
 
 
+def test_half_matching_parameters_pass_at_default_threshold():
+    expected = {f"key{i}": i for i in range(12)}
+    called = {f"key{i}": i for i in range(6)}
+    case = _conversation(
+        [ToolCall(name="update", input_parameters=called)],
+        expected_tools=[ToolCall(name="update", input_parameters=expected)],
+    )
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+
+    assert metric.measure(case, _show_indicator=False) == 0.5
+    assert metric.success is True
+
+
 def test_strict_mode_zeroes_a_partial_score():
     metric = ConversationToolCorrectnessMetric(strict_mode=True)
     score = metric.measure(
