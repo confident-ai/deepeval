@@ -28,6 +28,7 @@ from typing import (
     Tuple,
 )
 
+from opentelemetry import context as otel_context
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.trace import Span as OtelSpan
@@ -154,7 +155,7 @@ class DeepEvalSpanBridge(SpanProcessor):
             return
         with self._lock:
             try:
-                claim = self._claim(span)
+                claim = self._claim(span, parent_context)
             except Exception:
                 logger.debug(
                     "Failed to claim span %s", span.name, exc_info=True
@@ -219,7 +220,9 @@ class DeepEvalSpanBridge(SpanProcessor):
         state = self._traces.get(trace_uuid)
         return state.open_spans if state is not None else 0
 
-    def _claim(self, span: Span) -> Optional[_Claim]:
+    def _claim(self, span: Span, parent_context=None) -> Optional[_Claim]:
+        # What an integration staged for the trace its run starts, or joins.
+        staged = pop_pending_trace()
         parent = span.parent
         if parent is not None and not parent.is_remote:
             parent_key = _key(parent)
@@ -227,6 +230,13 @@ class DeepEvalSpanBridge(SpanProcessor):
                 parent_claim = self._claims[parent_key]
                 if parent_claim is None:
                     return None
+                if staged:
+                    # The run joins a deepeval trace whose entry, already open,
+                    # carries its exported fields: fill only those still unset.
+                    _set_unset_attributes(
+                        _trace_entry(parent_context) or span,
+                        trace_field_attributes(staged),
+                    )
                 parent_uuid = parent_claim.placeholder.uuid
                 # deepeval code opened inside the parent, such as an
                 # ``@observe`` function, encloses this span.
@@ -235,9 +245,9 @@ class DeepEvalSpanBridge(SpanProcessor):
                     enclosing, parent_uuid
                 ):
                     parent_uuid = enclosing.uuid
-                return self._open(span, parent_claim.trace_uuid, parent_uuid)
-        # A root span: the trace it starts takes what an integration staged.
-        staged = pop_pending_trace()
+                claim = self._open(span, parent_claim.trace_uuid, parent_uuid)
+                _apply_trace_defaults(claim.trace_uuid, staged)
+                return claim
         scope = _deepeval_scope()
         if scope is not None:
             claim = self._open(span, *scope, owned=False)
@@ -249,11 +259,7 @@ class DeepEvalSpanBridge(SpanProcessor):
             # On an exported root, ahead of the defaults confident-trace adds.
             span.set_attributes(trace_field_attributes(staged))
             return None
-        # Staged values are defaults: what deepeval code set on the trace wins.
-        trace = trace_manager.get_trace_by_uuid(claim.trace_uuid)
-        for key, value in staged.items():
-            if hasattr(trace, key) and getattr(trace, key) is None:
-                setattr(trace, key, value)
+        _apply_trace_defaults(claim.trace_uuid, staged)
         return claim
 
     def _open(
@@ -466,6 +472,29 @@ class RemoteSpanExporter(SpanExporter):
 
 def _key(context: SpanContext) -> Tuple[int, int]:
     return context.trace_id, context.span_id
+
+
+def _apply_trace_defaults(trace_uuid: str, staged: Dict[str, Any]) -> None:
+    """Staged values are defaults: what deepeval code set on the trace wins."""
+    trace = trace_manager.get_trace_by_uuid(trace_uuid)
+    for key, value in staged.items():
+        if hasattr(trace, key) and getattr(trace, key) is None:
+            setattr(trace, key, value)
+
+
+def _trace_entry(parent_context) -> Optional[OtelSpan]:
+    """The span confident-trace writes a trace's own fields onto, if open."""
+    from confident_trace._core.spans import _ENTRY
+
+    entry = otel_context.get_value(_ENTRY, parent_context)
+    return entry if entry is not None and entry.is_recording() else None
+
+
+def _set_unset_attributes(span: OtelSpan, attributes: Dict[str, Any]) -> None:
+    present = getattr(span, "attributes", None) or {}
+    span.set_attributes(
+        {key: value for key, value in attributes.items() if key not in present}
+    )
 
 
 def _deepeval_scope() -> Optional[Tuple[str, Optional[str]]]:
