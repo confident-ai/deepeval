@@ -6,6 +6,8 @@ get paired into an exchange, what reaches the prompt, the score arithmetic,
 and the refusal to run on a conversation that carries no transcription at all.
 """
 
+import time
+
 import pytest
 
 from deepeval.metrics import TranscriptionAccuracyMetric
@@ -23,6 +25,7 @@ from deepeval.metrics.voice.speech_quality.transcription_accuracy.transcription_
     get_transcribed_exchanges,
 )
 from deepeval.metrics.voice.speech_quality.transcription_accuracy.utils import (
+    _without_repeated_phrases,
     word_errors,
     words_for_error_rate,
 )
@@ -1051,3 +1054,54 @@ def test_under_hybrid_a_timing_slip_reaches_no_model():
     metric.measure(ConversationalTestCase(turns=turns))
     assert metric.score == 1.0
     assert system_one.calls == []
+
+
+def test_a_repeated_phrase_is_dropped_and_the_words_around_it_kept():
+    assert words_for_error_rate("thank you thank you for calling") == [
+        "thank",
+        "you",
+        "for",
+        "calling",
+    ]
+
+
+def test_a_phrase_said_three_times_is_dropped_to_one():
+    assert words_for_error_rate("no problem no problem no problem") == [
+        "no",
+        "problem",
+    ]
+
+
+def test_a_longer_repeat_is_dropped_before_a_shorter_one():
+    assert _without_repeated_phrases("a b c a b c a b".split()) == "a b c a b".split()
+
+
+def test_a_repeat_split_by_other_words_is_not_a_repeated_phrase():
+    assert words_for_error_rate("the gate was the gate open") == [
+        "the",
+        "gate",
+        "was",
+        "the",
+        "gate",
+        "open",
+    ]
+
+
+def test_a_single_repeated_word_is_not_a_repeated_phrase():
+    assert words_for_error_rate("no no") == ["no", "no"]
+
+
+def test_normalising_a_transcript_does_not_change_the_list_it_was_given():
+    words = ["a", "b", "a", "b", "c"]
+    _without_repeated_phrases(words)
+    assert words == ["a", "b", "a", "b", "c"]
+
+
+def test_a_long_repetition_free_transcript_is_normalised_quickly():
+    # Every candidate phrase length is tried at every offset, so a transcript
+    # with no repeated phrase used to cost quadratic slice comparisons and
+    # cubic copying: around 7 seconds for this input before the early return.
+    words = [f"word{index}" for index in range(4000)]
+    started = time.perf_counter()
+    assert _without_repeated_phrases(words) == words
+    assert time.perf_counter() - started < 1.0
