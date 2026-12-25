@@ -1,3 +1,4 @@
+import base64
 import json
 from pydantic import BaseModel, SecretStr
 from typing import TYPE_CHECKING, Optional, Dict, List, Union, Tuple
@@ -33,6 +34,73 @@ if TYPE_CHECKING:
 
 # consistent retry rules
 retry_gemini = create_retry_decorator(PS.GOOGLE)
+
+_INTERACTIONS_TOP_LEVEL_KEYS = frozenset(
+    {
+        "system_instruction",
+        "generation_config",
+        "safety_settings",
+        "response_format",
+        "store",
+        "background",
+        "previous_interaction_id",
+        "service_tier",
+        "tools",
+        "response_modalities",
+        "stream",
+        "agent",
+        "agent_config",
+        "api_version",
+    }
+)
+_DEFAULT_INTERACTIONS_SAFETY_SETTINGS = (
+    {"type": "dangerous_content", "threshold": "block_none"},
+    {"type": "harassment", "threshold": "block_none"},
+    {"type": "hate_speech", "threshold": "block_none"},
+    {"type": "sexually_explicit", "threshold": "block_none"},
+)
+_INTERACTIONS_CATEGORY_ALIASES = {
+    "dangerous": "dangerous_content",
+}
+
+
+def _convert_safety_setting_for_interactions(
+    setting,
+) -> Optional[Dict[str, str]]:
+    if isinstance(setting, dict):
+        raw_type = setting.get("type")
+        raw_category = setting.get("category")
+        raw_threshold = setting.get("threshold")
+    else:
+        raw_type = None
+        raw_category = getattr(setting, "category", None)
+        raw_threshold = getattr(setting, "threshold", None)
+
+    threshold_val = getattr(raw_threshold, "value", raw_threshold)
+    if not isinstance(threshold_val, str):
+        return None
+    threshold = threshold_val.lower()
+
+    if raw_type is not None:
+        type_val = getattr(raw_type, "value", raw_type)
+        if not isinstance(type_val, str):
+            return None
+        return {"type": type_val, "threshold": threshold}
+
+    category_val = getattr(raw_category, "value", raw_category)
+    if not isinstance(category_val, str):
+        return None
+    category = category_val.lower().removeprefix("harm_category_")
+    category = _INTERACTIONS_CATEGORY_ALIASES.get(category, category)
+    return {"type": category, "threshold": threshold}
+
+
+def _usage_field(usage, key: str):
+    if usage is None:
+        return None
+    if isinstance(usage, dict):
+        return usage.get(key)
+    return getattr(usage, key, None)
 
 
 class GeminiModel(DeepEvalBaseLLM):
@@ -73,6 +141,7 @@ class GeminiModel(DeepEvalBaseLLM):
         location: Optional[str] = None,
         service_account_key: Optional[Union[str, Dict[str, str]]] = None,
         use_vertexai: Optional[bool] = None,
+        use_interactions_api: bool = False,
         generation_kwargs: Optional[Dict] = None,
         cost_per_input_token: Optional[float] = None,
         cost_per_output_token: Optional[float] = None,
@@ -124,6 +193,7 @@ class GeminiModel(DeepEvalBaseLLM):
             if use_vertexai is not None
             else settings.GOOGLE_GENAI_USE_VERTEXAI
         )
+        self.use_interactions_api = bool(use_interactions_api)
 
         self.service_account_key: Optional[SecretStr] = None
         if service_account_key is None:
@@ -240,6 +310,140 @@ class GeminiModel(DeepEvalBaseLLM):
 
         return content
 
+    def _interactions_input(
+        self, prompt: str, audio: Optional[List[Audio]] = None
+    ) -> Union[str, List[Dict]]:
+        parts = multimodal_parts(prompt, audio)
+        if parts is None:
+            return prompt
+
+        content = []
+        for element in parts:
+            if isinstance(element, str):
+                content.append({"type": "text", "text": element})
+            elif isinstance(element, MLLMImage):
+                if element.url and not element.local:
+                    image_data, mime_type = fetch_remote_image(element)
+                else:
+                    image_data = decode_image(element)
+                    mime_type = element.mimeType or "image/jpeg"
+                content.append(
+                    {
+                        "type": "image",
+                        "data": base64.b64encode(image_data).decode("utf-8"),
+                        "mime_type": mime_type,
+                    }
+                )
+            elif isinstance(element, Audio):
+                content.append(
+                    {
+                        "type": "audio",
+                        "data": base64.b64encode(element.get_bytes()).decode(
+                            "utf-8"
+                        ),
+                        "mime_type": f"audio/{audio_format(element)}",
+                    }
+                )
+            else:
+                raise DeepEvalError(f"Invalid input type: {type(element)}")
+
+        return content
+
+    def _interactions_safety_settings(self, override=None) -> List:
+        source = (
+            override if override is not None else self.model_safety_settings
+        )
+        converted = []
+        for setting in source:
+            mapped = _convert_safety_setting_for_interactions(setting)
+            if mapped is not None:
+                converted.append(mapped)
+            elif override is not None:
+                converted.append(setting)
+            else:
+                return [
+                    dict(item) for item in _DEFAULT_INTERACTIONS_SAFETY_SETTINGS
+                ]
+        return converted
+
+    def _build_interactions_request(
+        self,
+        prompt: str,
+        schema: Optional[BaseModel] = None,
+        audio: Optional[List[Audio]] = None,
+    ) -> Dict:
+        request: Dict = {
+            "model": self.name,
+            "input": self._interactions_input(prompt, audio),
+        }
+        generation_config: Dict = dict(self._temperature_kwargs())
+        explicit_gen_config: Optional[Dict] = None
+
+        for key, value in self.generation_kwargs.items():
+            if key == "generation_config" and isinstance(value, dict):
+                explicit_gen_config = dict(value)
+            elif key == "safety_settings":
+                request["safety_settings"] = self._interactions_safety_settings(
+                    value
+                )
+            elif key in _INTERACTIONS_TOP_LEVEL_KEYS:
+                request[key] = value
+            else:
+                generation_config[key] = value
+
+        if explicit_gen_config is not None:
+            generation_config.update(explicit_gen_config)
+        if generation_config:
+            request["generation_config"] = generation_config
+        if "safety_settings" not in request:
+            request["safety_settings"] = self._interactions_safety_settings()
+        if schema is not None and "response_format" not in request:
+            request["response_format"] = {
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": schema.model_json_schema(),
+            }
+        if "store" not in request:
+            request["store"] = bool(
+                request.get("background")
+                or request.get("previous_interaction_id")
+            )
+        return request
+
+    def _get_interactions_create(self, client, *, is_async: bool):
+        if is_async:
+            aio = getattr(client, "aio", None)
+            interactions = getattr(aio, "interactions", None)
+            method_path = "client.aio.interactions.create()"
+        else:
+            interactions = getattr(client, "interactions", None)
+            method_path = "client.interactions.create()"
+        create = getattr(interactions, "create", None)
+        if not callable(create):
+            raise DeepEvalError(
+                "GeminiModel with use_interactions_api=True requires a "
+                f"google-genai SDK version that supports `{method_path}`. "
+                "Upgrade with `pip install -U google-genai` (v3.x recommended) "
+                "or set `use_interactions_api=False` to use `generate_content`."
+            )
+        return create
+
+    def _interaction_text(self, response) -> str:
+        output_text = getattr(response, "output_text", None)
+        if isinstance(output_text, str):
+            return output_text
+        outputs = getattr(response, "outputs", None)
+        if isinstance(outputs, list):
+            texts = [
+                item.text
+                for item in outputs
+                if getattr(item, "type", None) == "text"
+                and isinstance(getattr(item, "text", None), str)
+            ]
+            if texts:
+                return "".join(texts)
+        return ""
+
     ###############################################
     # Generate functions
     ###############################################
@@ -262,6 +466,22 @@ class GeminiModel(DeepEvalBaseLLM):
             Generated text response or structured output as Pydantic model
         """
         client = self.load_model()
+
+        if self.use_interactions_api:
+            create = self._get_interactions_create(client, is_async=False)
+            request = self._build_interactions_request(
+                prompt, schema=schema, audio=audio
+            )
+            response = create(**request)
+            if schema is not None:
+                return (
+                    self._structured_output(response, schema),
+                    self._token_cost(response),
+                )
+            return (
+                self._interaction_text(response),
+                self._token_cost(response),
+            )
 
         contents = self._prompt_contents(prompt, audio)
 
@@ -312,6 +532,22 @@ class GeminiModel(DeepEvalBaseLLM):
         """
         client = self.load_model()
 
+        if self.use_interactions_api:
+            create = self._get_interactions_create(client, is_async=True)
+            request = self._build_interactions_request(
+                prompt, schema=schema, audio=audio
+            )
+            response = await create(**request)
+            if schema is not None:
+                return (
+                    self._structured_output(response, schema),
+                    self._token_cost(response),
+                )
+            return (
+                self._interaction_text(response),
+                self._token_cost(response),
+            )
+
         contents = self._prompt_contents(prompt, audio)
 
         if schema is not None:
@@ -347,6 +583,10 @@ class GeminiModel(DeepEvalBaseLLM):
     ###############################################
 
     def _structured_output(self, response, schema):
+        if self.use_interactions_api:
+            return schema.model_validate(
+                trim_and_load_json(self._interaction_text(response))
+            )
         parsed = response.parsed
         if parsed is not None:
             return parsed
@@ -367,7 +607,35 @@ class GeminiModel(DeepEvalBaseLLM):
             self.model_data, input_tokens, output_tokens, audio_input_tokens
         )
 
+    def _interactions_token_cost(self, response) -> EvaluationCost:
+        usage = getattr(response, "usage", None)
+        input_tokens = _usage_field(usage, "total_input_tokens")
+        output_tokens = _usage_field(usage, "total_output_tokens")
+        # Thinking tokens are billed at the output rate but reported separately.
+        thoughts_tokens = _usage_field(usage, "total_thought_tokens")
+        if isinstance(thoughts_tokens, int) and thoughts_tokens > 0:
+            output_tokens = (output_tokens or 0) + thoughts_tokens
+        modality_details = _usage_field(usage, "input_tokens_by_modality")
+        audio_input_tokens = 0
+        if isinstance(modality_details, list):
+            for detail in modality_details:
+                modality = _usage_field(detail, "modality")
+                modality_val = getattr(modality, "value", modality)
+                if isinstance(modality_val, str) and (
+                    modality_val.lower() == "audio"
+                ):
+                    audio_input_tokens += _usage_field(detail, "tokens") or 0
+        if input_tokens is not None and output_tokens is not None:
+            cost = self.calculate_cost(
+                input_tokens, output_tokens, audio_input_tokens
+            )
+            if cost is not None:
+                return cost
+        return EvaluationCost(None, input_tokens, output_tokens)
+
     def _token_cost(self, response) -> EvaluationCost:
+        if self.use_interactions_api:
+            return self._interactions_token_cost(response)
         usage = getattr(response, "usage_metadata", None)
         input_tokens = getattr(usage, "prompt_token_count", None)
         output_tokens = getattr(usage, "candidates_token_count", None)

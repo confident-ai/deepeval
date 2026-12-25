@@ -5,17 +5,60 @@ import {
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
-import { extractJson, importOptional, requireApiKey } from "@/models/utils";
-import { geminiContents } from "@/models/multimodal";
+import {
+  extractJson,
+  importOptional,
+  requireApiKey,
+  toJsonSchema,
+} from "@/models/utils";
+import { geminiContents, geminiInteractionsInput } from "@/models/multimodal";
 import { defaultModelName, type ModelNamespace } from "@/models/registry";
 
-/** Any other key is merged into the `generateContent` request `config`. */
+const INTERACTIONS_TOP_LEVEL_KEYS = new Set([
+  "system_instruction",
+  "generation_config",
+  "safety_settings",
+  "response_format",
+  "store",
+  "background",
+  "previous_interaction_id",
+  "service_tier",
+  "tools",
+  "response_modalities",
+  "stream",
+  "agent",
+  "agent_config",
+  "api_version",
+]);
+
+function extractInteractionText(interaction: any): string {
+  if (typeof interaction?.output_text === "string") {
+    return interaction.output_text;
+  }
+  if (Array.isArray(interaction?.outputs)) {
+    const texts = interaction.outputs
+      .filter(
+        (item: any) => item?.type === "text" && typeof item?.text === "string",
+      )
+      .map((item: any) => item.text);
+    if (texts.length > 0) return texts.join("");
+  }
+  return "";
+}
+
+/**
+ * Any other key is merged into the `generateContent` request `config` (or into
+ * the Interactions API request / `generation_config` when `useInteractionsApi`
+ * is `true`).
+ */
 export interface GeminiModelOptions extends ExtraGenerationParams {
   model?: string;
   apiKey?: string;
   /** Defaults to `0`. Pass `null` to omit it from the request entirely. */
   temperature?: number | null;
   useVertexAI?: boolean;
+  /** Opt in to the Gemini Interactions API (`client.interactions.create()`). */
+  useInteractionsApi?: boolean;
   project?: string;
   location?: string;
   costPerInputToken?: number;
@@ -25,6 +68,7 @@ export interface GeminiModelOptions extends ExtraGenerationParams {
 export class GeminiModel extends DeepEvalBaseLLM {
   private readonly apiKey: string;
   private readonly useVertexAI: boolean;
+  private readonly useInteractionsApi: boolean;
   private readonly project?: string;
   private readonly location?: string;
   private readonly extraParams: ExtraGenerationParams;
@@ -37,6 +81,7 @@ export class GeminiModel extends DeepEvalBaseLLM {
       apiKey,
       temperature,
       useVertexAI: useVertexAIOption,
+      useInteractionsApi = false,
       project,
       location,
       costPerInputToken,
@@ -60,6 +105,7 @@ export class GeminiModel extends DeepEvalBaseLLM {
       apiKey ?? process.env.GOOGLE_API_KEY ?? process.env.GEMINI_API_KEY ?? "";
     this.temperature = temperature;
     this.useVertexAI = useVertexAI;
+    this.useInteractionsApi = useInteractionsApi;
     this.project = project ?? process.env.GOOGLE_CLOUD_PROJECT;
     this.location = location ?? process.env.GOOGLE_CLOUD_LOCATION;
     this.costPerInputToken = costPerInputToken;
@@ -96,11 +142,91 @@ export class GeminiModel extends DeepEvalBaseLLM {
     return this.resolveTemperature();
   }
 
+  private async generateWithInteractions<T>(
+    client: any,
+    prompt: string,
+    schema?: ZodType<T>,
+  ): Promise<GenerationResult<T>> {
+    const create = client.interactions?.create;
+    if (typeof create !== "function") {
+      throw new Error(
+        "GeminiModel with useInteractionsApi: true requires a @google/genai SDK version that supports client.interactions.create(). Upgrade with: npm install @google/genai@latest (v3.x recommended) or set useInteractionsApi: false to use generateContent.",
+      );
+    }
+
+    const temperature = this.resolveGeminiTemperature();
+    const request: Record<string, unknown> = {
+      model: this.modelName,
+      input: await geminiInteractionsInput(prompt),
+    };
+    const generationConfig: Record<string, unknown> = {
+      ...(temperature !== undefined && { temperature }),
+    };
+    let explicitGenerationConfig: Record<string, unknown> | undefined;
+
+    for (const [key, value] of Object.entries(this.extraParams)) {
+      if (
+        key === "generation_config" &&
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value)
+      ) {
+        explicitGenerationConfig = { ...(value as Record<string, unknown>) };
+      } else if (INTERACTIONS_TOP_LEVEL_KEYS.has(key)) {
+        request[key] = value;
+      } else {
+        generationConfig[key] = value;
+      }
+    }
+
+    if (explicitGenerationConfig) {
+      Object.assign(generationConfig, explicitGenerationConfig);
+    }
+    if (Object.keys(generationConfig).length > 0) {
+      request.generation_config = generationConfig;
+    }
+    if (schema && request.response_format === undefined) {
+      request.response_format = {
+        type: "text",
+        mime_type: "application/json",
+        schema: toJsonSchema(schema),
+      };
+    }
+    if (request.store === undefined) {
+      request.store = Boolean(
+        request.background || request.previous_interaction_id,
+      );
+    }
+
+    const interaction = await create.call(client.interactions, request);
+    const text = extractInteractionText(interaction);
+    const usage = interaction?.usage;
+    const inputTokens = usage?.total_input_tokens ?? usage?.totalInputTokens;
+    const baseOutputTokens =
+      usage?.total_output_tokens ?? usage?.totalOutputTokens;
+    const thoughtTokens =
+      usage?.total_thought_tokens ?? usage?.totalThoughtTokens;
+    const outputTokens =
+      typeof thoughtTokens === "number" && thoughtTokens > 0
+        ? (baseOutputTokens ?? 0) + thoughtTokens
+        : baseOutputTokens;
+    const cost = this.resolveCost(inputTokens, outputTokens);
+
+    if (schema) {
+      return { output: schema.parse(extractJson(text)), cost };
+    }
+    return { output: text as T, cost };
+  }
+
   async generate<T = string>(
     prompt: string,
     schema?: ZodType<T>,
   ): Promise<GenerationResult<T>> {
     const client = await this.getClient();
+
+    if (this.useInteractionsApi) {
+      return this.generateWithInteractions(client, prompt, schema);
+    }
 
     const temperature = this.resolveGeminiTemperature();
     const config: Record<string, unknown> = {

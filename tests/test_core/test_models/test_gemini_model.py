@@ -644,3 +644,447 @@ def test_gemini_structured_output_raises_on_invalid_json_text(
 
     with pytest.raises(DeepEvalError):
         run(model, _Schema)
+
+
+#################################
+# Interactions API (opt-in)     #
+#################################
+
+
+def _build_interactions_model(
+    mock_require_dep,
+    settings,
+    fake_interaction=None,
+    *,
+    model_name="gemini-2.5-flash",
+    use_interactions_api=True,
+    has_sync_interactions=True,
+    has_async_interactions=True,
+    use_real_safety_enums=False,
+    **model_kwargs,
+):
+    fake_genai = _make_fake_genai_module()
+    fake_genai.types.GenerateContentConfig = lambda **kwargs: kwargs
+    if use_real_safety_enums:
+        fake_genai.types.SafetySetting = lambda category, threshold: (
+            SimpleNamespace(category=category, threshold=threshold)
+        )
+        fake_genai.types.HarmCategory = SimpleNamespace(
+            HARM_CATEGORY_DANGEROUS_CONTENT=SimpleNamespace(
+                value="HARM_CATEGORY_DANGEROUS_CONTENT"
+            ),
+            HARM_CATEGORY_HARASSMENT=SimpleNamespace(
+                value="HARM_CATEGORY_HARASSMENT"
+            ),
+            HARM_CATEGORY_HATE_SPEECH=SimpleNamespace(
+                value="HARM_CATEGORY_HATE_SPEECH"
+            ),
+            HARM_CATEGORY_SEXUALLY_EXPLICIT=SimpleNamespace(
+                value="HARM_CATEGORY_SEXUALLY_EXPLICIT"
+            ),
+        )
+        fake_genai.types.HarmBlockThreshold = SimpleNamespace(
+            BLOCK_NONE=SimpleNamespace(value="BLOCK_NONE"),
+            BLOCK_ONLY_HIGH=SimpleNamespace(value="BLOCK_ONLY_HIGH"),
+        )
+
+    fake_client = MagicMock()
+    fake_client.models.generate_content = MagicMock()
+    fake_client.aio.models.generate_content = AsyncMock()
+    if has_sync_interactions:
+        fake_client.interactions.create = MagicMock(
+            return_value=fake_interaction
+        )
+    else:
+        del fake_client.interactions
+    if has_async_interactions:
+        fake_client.aio.interactions.create = AsyncMock(
+            return_value=fake_interaction
+        )
+    else:
+        del fake_client.aio.interactions
+
+    def _fake_require_dependency(name, *args, **kwargs):
+        if name == "google.genai":
+            return fake_genai
+        raise AssertionError(f"Unexpected dependency requested: {name}")
+
+    mock_require_dep.side_effect = _fake_require_dependency
+
+    with settings.edit(persist=False):
+        settings.GOOGLE_API_KEY = "test-key"
+        settings.TEMPERATURE = None
+
+    model = GeminiModel(
+        model=model_name,
+        use_interactions_api=use_interactions_api,
+        **model_kwargs,
+    )
+    model.load_model = lambda *a, **kw: fake_client
+    return model, fake_client
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_default_path_still_calls_generate_content(
+    mock_require_dep, settings
+):
+    fake_response = SimpleNamespace(
+        text="legacy path",
+        usage_metadata=SimpleNamespace(
+            prompt_token_count=10, candidates_token_count=5
+        ),
+    )
+    model, client = _build_interactions_model(
+        mock_require_dep, settings, use_interactions_api=False
+    )
+    client.models.generate_content.return_value = fake_response
+
+    output, cost = model.generate("hello")
+
+    assert output == "legacy path"
+    assert cost.input_tokens == 10
+    assert cost.output_tokens == 5
+    client.models.generate_content.assert_called_once()
+    client.interactions.create.assert_not_called()
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_generate_text_and_cost_with_thought_and_audio(
+    mock_require_dep, settings
+):
+    fake_interaction = SimpleNamespace(
+        output_text="Interactions reply",
+        usage=SimpleNamespace(
+            total_input_tokens=1000,
+            total_output_tokens=200,
+            total_thought_tokens=300,
+            input_tokens_by_modality=[
+                SimpleNamespace(modality="text", tokens=600),
+                SimpleNamespace(modality="audio", tokens=400),
+            ],
+        ),
+    )
+    model, client = _build_interactions_model(
+        mock_require_dep,
+        settings,
+        fake_interaction,
+        model_name="gemini-2.5-flash",
+        use_real_safety_enums=True,
+        generation_kwargs={
+            "system_instruction": "Be concise.",
+            "service_tier": "flex",
+            "max_output_tokens": 128,
+        },
+    )
+
+    output, cost = model.generate("hello world")
+
+    assert output == "Interactions reply"
+    client.models.generate_content.assert_not_called()
+    kwargs = client.interactions.create.call_args.kwargs
+    assert kwargs["model"] == "gemini-2.5-flash"
+    assert kwargs["input"] == "hello world"
+    assert kwargs["system_instruction"] == "Be concise."
+    assert kwargs["service_tier"] == "flex"
+    assert kwargs["store"] is False
+    assert kwargs["generation_config"] == {
+        "temperature": 0.0,
+        "max_output_tokens": 128,
+    }
+    assert kwargs["safety_settings"] == [
+        {"type": "dangerous_content", "threshold": "block_none"},
+        {"type": "harassment", "threshold": "block_none"},
+        {"type": "hate_speech", "threshold": "block_none"},
+        {"type": "sexually_explicit", "threshold": "block_none"},
+    ]
+
+    registry = GEMINI_MODELS_DATA.get("gemini-2.5-flash")
+    expected = (
+        600 * registry.input_price
+        + 400 * registry.audio_input_price
+        + 500 * registry.output_price
+    )
+    assert isinstance(cost, EvaluationCost)
+    assert cost == pytest.approx(expected)
+    assert cost.input_tokens == 1000
+    assert cost.output_tokens == 500
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_async_structured_output(
+    mock_require_dep, settings
+):
+    fake_interaction = SimpleNamespace(
+        output_text='```json\n{"field": 42}\n```',
+        usage={
+            "total_input_tokens": 50,
+            "total_output_tokens": 10,
+            "total_thought_tokens": 5,
+            "input_tokens_by_modality": [],
+        },
+    )
+    model, client = _build_interactions_model(
+        mock_require_dep,
+        settings,
+        fake_interaction,
+        model_name="gemini-3.8-flash",
+    )
+
+    output, cost = asyncio.run(model.a_generate("give json", schema=_Schema))
+
+    assert isinstance(output, _Schema)
+    assert output.field == 42
+    assert cost.input_tokens == 50
+    assert cost.output_tokens == 15
+    client.aio.models.generate_content.assert_not_called()
+    kwargs = client.aio.interactions.create.call_args.kwargs
+    assert kwargs["store"] is False
+    assert "generation_config" not in kwargs
+    assert kwargs["response_format"] == {
+        "type": "text",
+        "mime_type": "application/json",
+        "schema": _Schema.model_json_schema(),
+    }
+
+
+@pytest.mark.parametrize(
+    "extra_kwargs, expected_store",
+    [
+        ({}, False),
+        ({"background": True}, True),
+        ({"previous_interaction_id": "int_123"}, True),
+        ({"store": True}, True),
+        ({"store": False, "background": True}, False),
+    ],
+)
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_store_defaults(
+    mock_require_dep, settings, extra_kwargs, expected_store
+):
+    fake_interaction = SimpleNamespace(output_text="ok", usage=None)
+    model, client = _build_interactions_model(
+        mock_require_dep,
+        settings,
+        fake_interaction,
+        generation_kwargs=extra_kwargs,
+    )
+
+    output, cost = model.generate("ping")
+
+    assert output == "ok"
+    assert cost.value is None
+    assert client.interactions.create.call_args.kwargs["store"] is expected_store
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_multimodal_and_audio_input(
+    mock_require_dep, settings
+):
+    import base64
+    from deepeval.test_case import Audio, MLLMImage
+
+    img_bytes = b"\x89PNG\r\n\x1a\n"
+    img_b64 = base64.b64encode(img_bytes).decode("utf-8")
+    audio_bytes = b"RIFFfakewav"
+    audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+
+    fake_img = MLLMImage(url=f"data:image/png;base64,{img_b64}", local=True)
+    fake_img.dataBase64 = img_b64
+    fake_img.mimeType = "image/png"
+    fake_audio = Audio(
+        dataBase64=audio_b64,
+        mimeType="audio/x-wav",
+    )
+
+    fake_interaction = SimpleNamespace(output_text="described", usage=None)
+    model, client = _build_interactions_model(
+        mock_require_dep, settings, fake_interaction
+    )
+
+    with patch(
+        "deepeval.models.llms.gemini_model.multimodal_parts",
+        return_value=["Describe:", fake_img, fake_audio],
+    ):
+        output, _ = model.generate("Describe:", audio=[fake_audio])
+
+    assert output == "described"
+    blocks = client.interactions.create.call_args.kwargs["input"]
+    assert blocks == [
+        {"type": "text", "text": "Describe:"},
+        {"type": "image", "data": img_b64, "mime_type": "image/png"},
+        {"type": "audio", "data": audio_b64, "mime_type": "audio/wav"},
+    ]
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_missing_sdk_method_raises_actionable_error(
+    mock_require_dep, settings
+):
+    sync_model, _ = _build_interactions_model(
+        mock_require_dep, settings, has_sync_interactions=False
+    )
+    with pytest.raises(DeepEvalError, match="client\\.interactions\\.create"):
+        sync_model.generate("hello")
+
+    async_model, _ = _build_interactions_model(
+        mock_require_dep, settings, has_async_interactions=False
+    )
+    with pytest.raises(
+        DeepEvalError, match="client\\.aio\\.interactions\\.create"
+    ):
+        asyncio.run(async_model.a_generate("hello"))
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_invalid_json_raises_deepeval_error(
+    mock_require_dep, settings
+):
+    fake_interaction = SimpleNamespace(output_text="not valid json", usage=None)
+    model, _ = _build_interactions_model(
+        mock_require_dep, settings, fake_interaction
+    )
+
+    with pytest.raises(DeepEvalError):
+        model.generate("give json", schema=_Schema)
+
+
+@patch("deepeval.models.llms.gemini_model.require_dependency")
+def test_gemini_interactions_outputs_fallback_and_vertexai_client(
+    mock_require_dep, settings
+):
+    fake_interaction = SimpleNamespace(
+        output_text=None,
+        outputs=[
+            SimpleNamespace(type="thought", text="hidden reasoning"),
+            SimpleNamespace(type="text", text="Part 1 "),
+            SimpleNamespace(type="text", text="Part 2"),
+        ],
+        usage=None,
+    )
+    model, _ = _build_interactions_model(
+        mock_require_dep,
+        settings,
+        fake_interaction,
+        use_vertexai=True,
+        project="my-project",
+        location="us-central1",
+        service_account_key=None,
+    )
+
+    assert model.model.kwargs.get("vertexai") is True
+    assert model.model.kwargs.get("project") == "my-project"
+    assert model.model.kwargs.get("location") == "us-central1"
+    output, _ = model.generate("hello")
+    assert output == "Part 1 Part 2"
+
+
+def test_google_retry_policy_handles_interactions_errors():
+    import importlib
+    import sys
+    import types
+    import deepeval.models.retry_policy as rp
+
+    class ClientError(Exception):
+        pass
+
+    class ServerError(Exception):
+        pass
+
+    class GeminiNextGenAPIClientError(Exception):
+        pass
+
+    class InteractionsAPIError(GeminiNextGenAPIClientError):
+        status_code = None
+
+    class APIStatusError(InteractionsAPIError):
+        def __init__(self, msg, status_code):
+            super().__init__(msg)
+            self.status_code = status_code
+
+    class AuthenticationError(APIStatusError):
+        pass
+
+    class PermissionDeniedError(APIStatusError):
+        pass
+
+    class RateLimitError(APIStatusError):
+        pass
+
+    class BadRequestError(APIStatusError):
+        pass
+
+    class NotFoundError(APIStatusError):
+        pass
+
+    class InternalServerError(APIStatusError):
+        pass
+
+    class APIConnectionError(InteractionsAPIError):
+        pass
+
+    class APITimeoutError(APIConnectionError):
+        pass
+
+    fake_errors = types.ModuleType("google.genai.errors")
+    fake_errors.ClientError = ClientError
+    fake_errors.ServerError = ServerError
+
+    fake_interactions_errors = types.ModuleType(
+        "google.genai._interactions_errors"
+    )
+    fake_interactions_errors.APIStatusError = APIStatusError
+    fake_interactions_errors.AuthenticationError = AuthenticationError
+    fake_interactions_errors.PermissionDeniedError = PermissionDeniedError
+    fake_interactions_errors.RateLimitError = RateLimitError
+    fake_interactions_errors.APIConnectionError = APIConnectionError
+    fake_interactions_errors.APITimeoutError = APITimeoutError
+    fake_interactions_errors.InternalServerError = InternalServerError
+
+    fake_google = types.ModuleType("google")
+    fake_genai = types.ModuleType("google.genai")
+    fake_genai.errors = fake_errors
+    fake_google.genai = fake_genai
+
+    with patch.dict(
+        sys.modules,
+        {
+            "google": fake_google,
+            "google.genai": fake_genai,
+            "google.genai.errors": fake_errors,
+            "google.genai._interactions_errors": fake_interactions_errors,
+        },
+    ):
+        reloaded = importlib.reload(rp)
+        pred = reloaded.make_is_transient(reloaded.GOOGLE_ERROR_POLICY)
+        assert pred(RateLimitError("Error code: 429 - rate limit", 429)) is True
+        assert pred(InternalServerError("server error", 500)) is True
+        assert pred(APIStatusError("bad gateway", 502)) is True
+        assert pred(APIConnectionError("conn failed")) is True
+        assert pred(APITimeoutError("timeout")) is True
+        assert pred(AuthenticationError("401 unauthorized", 401)) is False
+        assert pred(PermissionDeniedError("403 forbidden", 403)) is False
+        assert pred(BadRequestError("400 bad request", 400)) is False
+        assert pred(NotFoundError("404 not found", 404)) is False
+        assert pred(ClientError("429 resource_exhausted")) is True
+        assert pred(ClientError("400 invalid argument")) is False
+        assert pred(ServerError("503 unavailable")) is True
+
+    # Older google-genai SDKs without _interactions_errors still load cleanly
+    with patch.dict(
+        sys.modules,
+        {
+            "google": fake_google,
+            "google.genai": fake_genai,
+            "google.genai.errors": fake_errors,
+            "google.genai._interactions_errors": None,
+        },
+    ):
+        reloaded = importlib.reload(rp)
+        assert reloaded.GOOGLE_ERROR_POLICY is not None
+        pred = reloaded.make_is_transient(reloaded.GOOGLE_ERROR_POLICY)
+        assert pred(ClientError("429 resource_exhausted")) is True
+        assert pred(ClientError("400 invalid argument")) is False
+        assert pred(ServerError("503 unavailable")) is True
+
+    # Ensure module returns to clean state after reload
+    importlib.reload(rp)
