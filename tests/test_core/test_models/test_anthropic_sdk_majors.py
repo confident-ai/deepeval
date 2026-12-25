@@ -213,3 +213,28 @@ async def test_anthropic_top_p_and_top_k_follow_the_sdk_major(
     else:
         assert (sent["top_p"], sent["top_k"]) == (0.9, 5)
         assert caught == []
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("sdk_version", list(_SENT_TEMPERATURE))
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+async def test_anthropic_caller_extra_body_wins_on_every_sdk_major(
+    mock_require_dep, settings, sdk_version, async_mode
+):
+    # The SDK lays `extra_body` over the named arguments, so on 0.x a
+    # caller's `extra_body` temperature beats `temperature=`. Keep that.
+    module, messages = _fake_anthropic_sdk(sdk_version, async_mode)
+    mock_require_dep.return_value = module
+    _set_test_keys(settings)
+    model = AnthropicModel(
+        model="claude-sonnet-4-6",
+        temperature=0,
+        generation_kwargs={"extra_body": {"temperature": 0.7}},
+    )
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        await _generate(model, async_mode)
+
+    assert messages.sent[-1]["temperature"] == 0.7
+    assert caught == []
