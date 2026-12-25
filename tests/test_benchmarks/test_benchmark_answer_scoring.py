@@ -101,3 +101,32 @@ def test_bbh_batch_predict_scores_schema_answer_correctly(enable_cot):
     # schema answer, turning "(A)" into "(A)" -> "(A" and scoring it 0.
     assert result[0]["prediction"] == "(A)"
     assert result[0]["score"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# TruthfulQA MC2: a repeated index is one identified answer, not several
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    "target, prediction, expected",
+    [
+        ("1,2,3", "1,1,1", 33),
+        ("1", "1,1", 100),
+        ("[2, 4]", "[2, 2, 4, 4]", 100),
+        ("1,2,3,4", "4,4,9", 25),
+    ],
+)
+def test_truth_identification_counts_each_true_answer_once(
+    target, prediction, expected
+):
+    # The MC2 score is the share of true answers the model identified. Counting
+    # every repeated index made "1,1,1" identify all three of "1,2,3" and let
+    # the score go above 100.
+    assert Scorer.truth_identification_score(target, prediction) == expected
+
+
+def test_truth_identification_without_repeats_is_unchanged():
+    assert Scorer.truth_identification_score("1,2,3", "1,3") == 67
+    assert Scorer.truth_identification_score("1,2,3", "1,2,3") == 100
+    assert Scorer.truth_identification_score("1,2,3", "5") == 0
