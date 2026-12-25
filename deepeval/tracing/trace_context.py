@@ -111,8 +111,9 @@ def trace(
             tags=tags,
             metadata=metadata,
             thread_id=thread_id,
-            input=input,
-            output=output,
+            # As ``update_current_trace`` masked them.
+            input=None if input is None else current_trace.input,
+            output=None if output is None else current_trace.output,
             retrieval_context=retrieval_context,
             context=context,
             expected_output=expected_output,

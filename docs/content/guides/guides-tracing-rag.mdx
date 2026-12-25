@@ -116,6 +116,10 @@ By default, all function inputs and outputs are captured verbatim. If your appli
 
 ```python title="main.py"
 def redact_pii(data):
+    if isinstance(data, dict):
+        return {key: redact_pii(value) for key, value in data.items()}
+    if isinstance(data, list):
+        return [redact_pii(item) for item in data]
     if isinstance(data, str) and "@" in data:
         return "[EMAIL REDACTED]"
     return data
@@ -125,7 +129,7 @@ trace_manager.configure(
 )
 ```
 
-The mask function is applied to all span inputs and outputs before they leave your application. It receives the raw value and should return the sanitized version.
+The mask function is applied to the inputs and outputs that `@observe` or a patched client captures, and to the ones you set with `update_current_span()` or `update_current_trace()`, before they leave your application. It receives the raw value and should return the sanitized version. Function arguments arrive as a dictionary and chat messages as a list, so mask nested values too. Other fields you set, such as the retrieval context, expected output, tool calls and metadata, are sent without going through it.
 
 ## Instrumenting Your LLM Pipeline
 
