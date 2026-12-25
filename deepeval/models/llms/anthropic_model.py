@@ -346,13 +346,14 @@ class AnthropicModel(DeepEvalBaseLLM):
             for key in _SAMPLING_PARAMS
             if key in create_kwargs
         }
+        # A caller's own `extra_body` is sent as given and wins over the
+        # named value, as the SDK does on 0.x.
+        extra_body = create_kwargs.get("extra_body") or {}
+        sampling = {k: v for k, v in sampling.items() if k not in extra_body}
         if not sampling:
             return
         if sdk_major == 1:
-            create_kwargs["extra_body"] = {
-                **(create_kwargs.get("extra_body") or {}),
-                **sampling,
-            }
+            create_kwargs["extra_body"] = {**sampling, **extra_body}
         elif not self._warned_sampling_dropped:
             self._warned_sampling_dropped = True
             warnings.warn(
