@@ -534,7 +534,9 @@ class TestGatewaySchemaResponseFormat:
         mock_client = MagicMock()
         mock_async_openai_class.return_value = mock_client
         mock_completion = Mock()
-        mock_completion.choices = [Mock(message=Mock(content='{"output": "ok"}'))]
+        mock_completion.choices = [
+            Mock(message=Mock(content='{"output": "ok"}'))
+        ]
         mock_completion.usage.prompt_tokens = 8
         mock_completion.usage.completion_tokens = 5
 
@@ -555,3 +557,44 @@ class TestGatewaySchemaResponseFormat:
         assert len(calls) == 1
         assert "response_format" in calls[0]
         assert output == TaskNodeOutput(output="ok")
+
+    @patch("deepeval.models.llms.gateway_model.AsyncOpenAI")
+    def test_schema_json_generation_error_falls_back_to_plain_json(
+        self, mock_async_openai_class, settings
+    ):
+        class BrokenJsonSchema(BaseModel):
+            field1: str
+
+            @classmethod
+            def model_json_schema(cls, *args, **kwargs):
+                raise ValueError("cannot build json schema")
+
+        mock_client = MagicMock()
+        mock_async_openai_class.return_value = mock_client
+        mock_completion = Mock()
+        mock_completion.choices = [
+            Mock(message=Mock(content='{"field1": "recovered"}'))
+        ]
+        mock_completion.usage.prompt_tokens = 6
+        mock_completion.usage.completion_tokens = 4
+
+        calls = []
+
+        async def async_create(*args, **kwargs):
+            calls.append(kwargs)
+            return mock_completion
+
+        mock_client.chat.completions.create = async_create
+
+        with settings.edit(persist=False):
+            settings.OPENROUTER_API_KEY = "test-key"
+
+        model = OpenRouterModel(model="openai/gpt-4o-mini")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            output, _cost = model.generate("prompt", schema=BrokenJsonSchema)
+
+        assert len(calls) == 1
+        assert "response_format" not in calls[0]
+        assert len(caught) == 1
+        assert output == BrokenJsonSchema(field1="recovered")

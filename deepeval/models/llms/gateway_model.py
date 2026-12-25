@@ -473,29 +473,33 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
         client = self.load_model(async_mode=True)
         messages = self._build_messages(prompt, audio)
 
-        if schema and not _requires_arbitrary_keys(schema.model_json_schema()):
-            # Try the gateway's native JSON-Schema structured output first.
-            # Schemas that require arbitrary object keys (e.g. `Dict[str, str]`
-            # in KnowledgeRetentionMetric) would have `additionalProperties`
-            # forced to `false` under `strict: true`, leaving `{}` as the only
-            # valid output, so fall through to plain JSON generation instead.
+        if schema:
+            # Try the gateway's native JSON-Schema structured output first,
+            # unless the schema requires arbitrary object keys (e.g.
+            # `Dict[str, str]` in KnowledgeRetentionMetric), where
+            # `additionalProperties: false` under `strict: true` leaves `{}` as
+            # the only valid output.
             try:
-                completion = await client.chat.completions.create(
-                    model=self.name,
-                    messages=messages,
-                    response_format=self._schema_response_format(schema),
-                    temperature=self.temperature,
-                    **self.generation_kwargs,
-                )
-                json_output = trim_and_load_json(
-                    completion.choices[0].message.content
-                )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    response=completion,
-                )
-                return schema.model_validate(json_output), cost
+                json_schema = schema.model_json_schema()
+                if not _requires_arbitrary_keys(json_schema):
+                    completion = await client.chat.completions.create(
+                        model=self.name,
+                        messages=messages,
+                        response_format=self._schema_response_format(
+                            schema, json_schema=json_schema
+                        ),
+                        temperature=self.temperature,
+                        **self.generation_kwargs,
+                    )
+                    json_output = trim_and_load_json(
+                        completion.choices[0].message.content
+                    )
+                    cost = self.calculate_cost(
+                        completion.usage.prompt_tokens,
+                        completion.usage.completion_tokens,
+                        response=completion,
+                    )
+                    return schema.model_validate(json_output), cost
             except Exception as e:
                 warnings.warn(
                     f"Structured outputs not supported for model '{self.name}'. "
@@ -652,8 +656,11 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
     @staticmethod
     def _schema_response_format(
         schema: Union[Type[BaseModel], BaseModel],
+        *,
+        json_schema: Optional[Dict] = None,
     ) -> Dict:
-        json_schema = schema.model_json_schema()
+        if json_schema is None:
+            json_schema = schema.model_json_schema()
         schema_name = (
             schema.__name__
             if inspect.isclass(schema)
