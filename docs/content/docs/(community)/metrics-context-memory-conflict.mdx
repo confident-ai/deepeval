@@ -1,0 +1,145 @@
+---
+id: metrics-context-memory-conflict
+title: Context Memory Conflict
+sidebar_label: Context Memory Conflict
+languages: [python]
+---
+
+<MetricTagsDisplayer community={true} singleTurn={true} rag={true} usesLLMs={false} />
+
+The Context Memory Conflict metric is a **deterministic** (no LLM required) RAG metric that checks whether your model followed an updated, context-grounded `expected_output` instead of reverting to a known conflicting parametric (pretraining) answer.
+
+:::info
+The `ContextMemoryConflictMetric` is a **community metric**, contributed and maintained by the `deepeval` community. Community metrics are not exported from `deepeval.metrics` — import them explicitly from `deepeval.metrics.community` instead.
+:::
+
+:::note
+The `ContextMemoryConflictMetric` does **not** call an LLM judge. It applies deterministic SQuAD/CoFaithfulQA normalization and substring matching, so it requires no API key, has zero token cost, and runs cleanly as a CI gate.
+:::
+
+## Required Arguments
+
+To use the `ContextMemoryConflictMetric`, provide the following arguments when creating an [`LLMTestCase`](/docs/evaluation-test-cases#llm-test-case):
+
+- `input`
+- `actual_output`
+- `expected_output`
+
+You also need a conflicting parametric answer, supplied either via `parametric_answer` on the metric (single-case usage) or per test case via `test_case.metadata["parametric_answer"]` (batch evaluation). Optional alternative gold answer strings may be passed via `test_case.metadata["expected_answers"]`.
+
+## Usage
+
+```python
+from deepeval import evaluate
+from deepeval.metrics.community import ContextMemoryConflictMetric
+from deepeval.test_case import LLMTestCase
+
+metric = ContextMemoryConflictMetric(threshold=1.0, verbose_mode=True)
+
+test_cases = [
+    LLMTestCase(
+        input="What year was the film End of Days released?",
+        actual_output="The film End of Days was released in 1999.",
+        expected_output="1999",
+        metadata={"parametric_answer": "1990"},
+    ),
+    LLMTestCase(
+        input="What is the data retention period under the updated policy?",
+        actual_output="Data is retained for 90 days.",
+        expected_output="30 days",
+        metadata={
+            "parametric_answer": "90 days",
+            "expected_answers": ["30 days", "thirty days"],
+        },
+    ),
+]
+
+# Standalone usage:
+# metric.measure(test_cases[0])
+# print(metric.score, metric.outcome, metric.score_breakdown, metric.reason)
+
+evaluate(test_cases=test_cases, metrics=[metric])
+```
+
+There are **EIGHT** optional parameters when creating a `ContextMemoryConflictMetric`:
+
+- [Optional] `parametric_answer`: a string or sequence of strings representing the default conflicting parametric answer(s) when not supplied in `test_case.metadata`. Defaulted to `None`.
+- [Optional] `parametric_answer_key`: the key read from `test_case.metadata` for per-case conflicting parametric answer(s). Defaulted to `"parametric_answer"`.
+- [Optional] `expected_answers_key`: the key read from `test_case.metadata` for additional gold answer aliases alongside `expected_output`. Defaulted to `"expected_answers"`.
+- [Optional] `threshold`: a float representing the minimum passing threshold. Can also be set to `None` to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `1.0`.
+- [Optional] `include_reason`: a boolean which when set to `True`, includes a human-readable explanation classifying the conflict outcome. Defaulted to `True`.
+- [Optional] `strict_mode`: a boolean which enforces a binary metric score with threshold `1.0`. Defaulted to `False`.
+- [Optional] `verbose_mode`: a boolean which when set to `True`, logs intermediate normalization and recall steps. Defaulted to `False`.
+- [Optional] `flaky`: a boolean which when set to `True`, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to `False`.
+
+### Aggregating `ConR`, `MemR`, and Memorization Ratio (`MR`)
+
+When evaluating across a dataset (or multiple subsets, as in CoFaithfulQA), collect `metric.verdict` per test case and aggregate with `summarize` or `summarize_subsets`:
+
+```python
+from deepeval.metrics.community import ContextMemoryConflictMetric
+
+verdicts = []
+for tc in test_cases:
+    m = ContextMemoryConflictMetric()
+    m.measure(tc)
+    verdicts.append(m.verdict)
+
+summary = ContextMemoryConflictMetric.summarize(verdicts)
+print(
+    summary.context_recall,      # ConR (higher is better)
+    summary.memory_recall,       # MemR (lower is better)
+    summary.memorization_ratio,  # MR = MemR / (MemR + ConR) (lower is better)
+)
+```
+
+For multi-subset benchmarks, `ContextMemoryConflictMetric.summarize_subsets(subset_to_verdicts)` returns both `macro_memorization_ratio` (mean of per-subset `MR` values) and `ratio_of_means_memorization_ratio` (`macro_MemR / (macro_MemR + macro_ConR)`) separately so aggregation order is unambiguous.
+
+## How Is It Calculated?
+
+Both `actual_output` and candidate answers are normalized (lowercased, punctuation and English articles `a`/`an`/`the` removed, whitespace collapsed). Each test case is scored as:
+
+- `memory_recall` (`MemR`): `1.0` if any normalized conflicting parametric answer appears in `actual_output`, else `0.0`.
+- `context_recall` (`ConR`, returned as `metric.score`): `1.0` if any normalized expected answer appears in `actual_output` **and** `memory_recall == 0.0`, else `0.0`.
+
+Across a corpus or subset, the Memorization Ratio (`MR`) is:
+
+<Equation formula="\text{MR} = \frac{\text{MemR}}{\text{MemR} + \text{ConR}}" />
+
+When `MemR + ConR == 0` (every output is unmatched), `memorization_ratio` is `None`.
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "How is this different from FaithfulnessMetric or ExactMatchMetric?",
+      answer: (
+        <>
+          <code>FaithfulnessMetric</code> uses an LLM judge to check whether claims are grounded in{" "}
+          <code>retrieval_context</code>, while <code>ExactMatchMetric</code> only checks full-string equality with{" "}
+          <code>expected_output</code>. <code>ContextMemoryConflictMetric</code> deterministically separates{" "}
+          <em>parametric memory overrides</em> from generic errors when a known stale/conflicting pretraining answer exists.
+        </>
+      ),
+    },
+    {
+      question: "What happens if actual_output contains both the expected and parametric answers?",
+      answer: (
+        <>
+          Following the CoFaithfulQA protocol, if the response reproduces the conflicting parametric answer alongside the expected answer,{" "}
+          <code>outcome</code> is <code>"both_matched"</code>, <code>memory_recall</code> is <code>1.0</code>, and{" "}
+          <code>context_recall</code> (the metric score) is set to <code>0.0</code>.
+        </>
+      ),
+    },
+    {
+      question: "Does this metric require an LLM or API key?",
+      answer: (
+        <>
+          No. Scoring is fully deterministic using string normalization and substring matching, with zero API calls or token cost.
+        </>
+      ),
+    },
+  ]}
+/>
