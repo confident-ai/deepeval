@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import {
   Expectations,
   ExpectationsOptions,
@@ -73,8 +74,16 @@ export class ToolCall {
 
   /** Mirrors Python's `ToolCall.__repr__`, which GEval puts in the judge prompt. */
   toString(): string {
+    // JSON.stringify throws on a bigint or a circular reference.
+    const json = (value: unknown, indent?: number) => {
+      try {
+        return String(JSON.stringify(value, null, indent));
+      } catch {
+        return inspect(value);
+      }
+    };
     const nested = (name: string, value: unknown) =>
-      `${name}=` + JSON.stringify(value, null, 4).split("\n").join("\n    ");
+      `${name}=` + json(value, 4).split("\n").join("\n    ");
     const fields: string[] = [];
     if (this.name) fields.push(`name="${this.name}"`);
     if (this.type) fields.push(`type="${this.type}"`);
@@ -88,7 +97,7 @@ export class ToolCall {
       fields.push(
         typeof this.output === "object" && !Array.isArray(this.output)
           ? nested("output", this.output)
-          : `output=${JSON.stringify(this.output)}`,
+          : `output=${json(this.output)}`,
       );
     }
     return `ToolCall(\n    ${fields.join(",\n    ")}\n)`;

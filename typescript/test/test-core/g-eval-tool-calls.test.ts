@@ -25,4 +25,23 @@ describe("GEval test case string", () => {
       expect(text).toContain('"start": 48');
     }
   });
+
+  it("renders values that JSON cannot represent", () => {
+    const circular: Record<string, unknown> = { id: 7n };
+    circular.self = circular;
+    const testCase = new LLMTestCase({
+      input: "Count",
+      actualOutput: "Done",
+      toolsCalled: [
+        new ToolCall({ name: "count", output: 42n }),
+        new ToolCall({ name: "node", inputParameters: circular }),
+      ],
+    });
+    const text = constructTestCaseString(
+      [SingleTurnParams.TOOLS_CALLED],
+      testCase,
+    );
+    expect(text).toContain("output=42n");
+    expect(text).toContain("self: [Circular");
+  });
 });
