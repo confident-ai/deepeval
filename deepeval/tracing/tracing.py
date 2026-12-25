@@ -56,7 +56,9 @@ from deepeval.tracing.types import (
 )
 from deepeval.tracing.utils import (
     Environment,
+    exported_text,
     prepare_tool_call_input_parameters,
+    replace_objects,
     replace_self_with_class_name,
     make_json_serializable,
     normalize_trace_api_span_providers,
@@ -204,10 +206,42 @@ class TraceManager:
         return self.eval_session.is_iterator
 
     def mask(self, data: Any):
-        if self.custom_mask_fn is not None:
-            return self.custom_mask_fn(data)
-        else:
+        if self.custom_mask_fn is None:
             return data
+        given = set()
+
+        def note(item):
+            given.add(exported_text(item))
+            return item
+
+        def mask_given(item):
+            if exported_text(item) not in given:
+                return item
+            return self._mask_exported(item, replace_self_with_class_name(item))
+
+        # Noted first, as the mask may change its argument in place.
+        replace_objects(data, note)
+        masked = self.custom_mask_fn(data)
+        # A mask for strings, dicts and lists leaves the objects and tuples of a
+        # raw value as they are, so it also gets those as they are exported. What
+        # it changed is final: nothing is masked twice.
+        return replace_objects(masked, mask_given) if given else masked
+
+    def mask_error(self, error: BaseException, text: str) -> str:
+        """Mask the ``text`` recorded for ``error``, which may quote an input."""
+        if self.custom_mask_fn is None:
+            return text
+        name = type(error).__name__
+        masked = self._mask_exported(text, name)
+        return masked if isinstance(masked, str) else name
+
+    def _mask_exported(self, value: Any, fallback: str) -> Any:
+        """Mask ``value`` as it is exported, or give ``fallback`` if the mask
+        can't handle that form: it must not fail the traced code."""
+        try:
+            return self.custom_mask_fn(make_json_serializable(value))
+        except Exception:
+            return fallback
 
     def configure(
         self,
@@ -986,7 +1020,8 @@ class Observer:
             return
         self._otel_span = None
         if error is not None:
-            otel_span.set_status(Status(StatusCode.ERROR, str(error)))
+            error_text = trace_manager.mask_error(error, str(error))
+            otel_span.set_status(Status(StatusCode.ERROR, error_text))
         function_input = trace_manager.mask(self.function_kwargs)
         function_output = trace_manager.mask(self.result)
         if span is not None:
@@ -996,7 +1031,7 @@ class Observer:
                 else TraceSpanStatus.SUCCESS
             )
             if error is not None:
-                span.error = str(error)
+                span.error = error_text
             if self.update_span_properties is not None:
                 self.update_span_properties(span)
             if span.input is None:

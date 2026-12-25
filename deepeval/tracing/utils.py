@@ -1,8 +1,9 @@
 import asyncio
+import json
 import math
 import os
 import re
-from typing import Dict, Any, Optional, TYPE_CHECKING
+from typing import Any, Callable, Dict, Optional, TYPE_CHECKING
 from datetime import datetime, timezone
 from enum import Enum
 from time import perf_counter
@@ -208,6 +209,39 @@ def make_json_serializable(obj):
         return _strip_nul(str(o))
 
     return _serialize(obj)
+
+
+def exported_text(obj: Any) -> str:
+    """``obj`` as it is exported, to tell whether a mask changed it."""
+    try:
+        return json.dumps(make_json_serializable(obj))
+    except Exception:
+        return replace_self_with_class_name(obj)
+
+
+def replace_objects(data: Any, replace: Callable[[Any], Any]) -> Any:
+    """Copy the dicts and lists of ``data`` with ``replace(item)`` for each item
+    JSON has no type for. A tuple that it returns as is becomes a list."""
+    seen = set()  # As in make_json_serializable
+
+    def _copy(item):
+        if item is None or isinstance(item, (str, int, float)):
+            return item
+        if not isinstance(item, (dict, list)):
+            replaced = replace(item)
+            if replaced is not item or not isinstance(item, tuple):
+                return replaced
+        if id(item) in seen:
+            return "<circular>"
+        seen.add(id(item))
+        try:
+            if isinstance(item, dict):
+                return {key: _copy(value) for key, value in item.items()}
+            return [_copy(value) for value in item]
+        finally:
+            seen.remove(id(item))
+
+    return _copy(data)
 
 
 def make_json_serializable_for_metadata(obj):
