@@ -5,6 +5,7 @@ import asyncio
 import copy
 import json
 import re
+import sys
 from dataclasses import dataclass
 
 import pytest
@@ -245,6 +246,32 @@ def test_each_value_is_masked_once(mask, value, masked, use_mask, exporter):
     assert exported_content(exporter, "output") == masked
 
 
+@pytest.mark.parametrize(
+    "restructure",
+    [
+        lambda messages: messages[1:],
+        lambda messages: messages[::-1],
+        lambda messages: {"messages": messages},
+    ],
+    ids=["drops one", "reorders", "wraps"],
+)
+def test_objects_that_the_mask_copies_and_moves_are_masked(
+    restructure, use_mask, exporter
+):
+    def mask(data):
+        if isinstance(data, list):
+            data = restructure(copy.deepcopy(data))
+        return redact(data)
+
+    messages = [Message("hi"), Message(QUESTION), Message(ANSWER)]
+    use_mask(mask)
+    call_async("hi", lambda: messages)
+
+    assert exported_content(exporter, "output") == restructure(
+        [{"text": "hi"}, {"text": MASKED[0]}, {"text": MASKED[1]}]
+    )
+
+
 def test_a_mask_that_rejects_the_exported_form_does_not_fail_the_call(
     use_mask, exporter
 ):
@@ -348,6 +375,41 @@ def test_exception_text_is_masked_in_evaluations(run_async, exporter):
 
     (span,) = traces[0].root_spans
     assert f"no answer for: {MASKED[0]}" in span.error
+
+
+@pytest.mark.parametrize(
+    "mask, question, answer",
+    [
+        (lambda data: "[PRIVATE]", "[PRIVATE]", "[PRIVATE]"),
+        (lambda data: data, "<dict>", "<list>"),
+    ],
+    ids=["masked", "left as it is"],
+)
+def test_a_deeply_nested_value_does_not_fail_the_call(
+    mask, question, answer, use_mask, exporter
+):
+    deep = [Message(QUESTION)]
+    for _ in range(sys.getrecursionlimit()):
+        deep = [deep]
+
+    use_mask(mask)
+    call_async(deep, lambda: deep)
+
+    assert exported_content(exporter, "input") == question
+    assert exported_content(exporter, "output") == answer
+
+
+def test_a_value_that_another_thread_changes_does_not_fail_the_call(
+    use_mask, exporter
+):
+    class Changing(dict):
+        def items(self):
+            raise RuntimeError("dictionary changed size during iteration")
+
+    use_mask(lambda data: "[PRIVATE]")
+    call_async("hi", lambda: Changing(message=Message(ANSWER)))
+
+    assert exported_content(exporter, "output") == "[PRIVATE]"
 
 
 def test_circular_containers_are_masked(use_mask, exporter):

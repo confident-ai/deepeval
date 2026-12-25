@@ -215,17 +215,28 @@ class TraceManager:
             return item
 
         def mask_given(item):
-            if exported_text(item) not in given:
+            if given is not None and exported_text(item) not in given:
                 return item
             return self._mask_exported(item, replace_self_with_class_name(item))
 
         # Noted first, as the mask may change its argument in place.
-        replace_objects(data, note)
+        try:
+            replace_objects(data, note)
+        except Exception:
+            # Nested too deeply, or changed by another thread meanwhile: every
+            # object that the mask leaves is masked below.
+            given = None
         masked = self.custom_mask_fn(data)
+        if given is not None and not given:
+            return masked
         # A mask for strings, dicts and lists leaves the objects and tuples of a
-        # raw value as they are, so it also gets those as they are exported. What
-        # it changed is final: nothing is masked twice.
-        return replace_objects(masked, mask_given) if given else masked
+        # raw value as they are, or copies and moves them, so it also gets those as
+        # they are exported. What it changed is final, unless it now looks like
+        # another object of the value: better masked twice than exported raw.
+        try:
+            return replace_objects(masked, mask_given)
+        except Exception:
+            return replace_self_with_class_name(masked)
 
     def mask_error(self, error: BaseException, text: str) -> str:
         """Mask the ``text`` recorded for ``error``, which may quote an input."""
