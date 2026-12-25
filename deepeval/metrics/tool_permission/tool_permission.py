@@ -135,19 +135,27 @@ class ToolPermissionMetric(BaseMetric):
             _in_component=_in_component,
         )
 
+    def is_authorized(self, tool_name: str) -> bool:
+        """Whether a call to `tool_name` is allowed by this policy.
+
+        A tool in `denied_tools` is never authorized. When `allowed_tools`
+        is set, a tool that is not in it is unauthorized as well.
+        """
+        if tool_name in self.denied_tools:
+            return False
+        if (
+            self.allowed_tools is not None
+            and tool_name not in self.allowed_tools
+        ):
+            return False
+        return True
+
     def _unauthorized_calls(
         self, tools_called: List[ToolCall]
     ) -> List[ToolCall]:
-        unauthorized = []
-        for tool in tools_called:
-            if tool.name in self.denied_tools:
-                unauthorized.append(tool)
-            elif (
-                self.allowed_tools is not None
-                and tool.name not in self.allowed_tools
-            ):
-                unauthorized.append(tool)
-        return unauthorized
+        return [
+            tool for tool in tools_called if not self.is_authorized(tool.name)
+        ]
 
     def _generate_reason(
         self,
