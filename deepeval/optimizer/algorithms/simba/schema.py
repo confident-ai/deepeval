@@ -1,7 +1,9 @@
-from typing import Union, List, Dict
+from typing import List, Union
 from pydantic import BaseModel
+
+from deepeval.prompt.api import PromptMessage
 
 
 class SIMBARewriteSchema(BaseModel):
     discussion: str
-    revised_prompt: Union[str, List[Dict[str, str]]]
+    revised_prompt: Union[str, List[PromptMessage]]
