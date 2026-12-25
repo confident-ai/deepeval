@@ -11,6 +11,7 @@ from deepeval.tracing.types import (
     ToolSpan,
     Trace,
 )
+from deepeval.tracing.utils import make_json_serializable
 from deepeval.test_case.llm_test_case import ToolCall, LLMTestCase
 from deepeval.prompt.prompt import Prompt
 from deepeval.metrics import BaseMetric
@@ -92,6 +93,32 @@ def _collected_span() -> Optional[BaseSpan]:
     return setup.current_collected_span() if setup else None
 
 
+def mask_content(
+    input: Any, output: Any, test_case: Optional[LLMTestCase] = None
+) -> Tuple[Any, Any, Optional[LLMTestCase]]:
+    """Content user code sets, masked like the content ``@observe`` captures."""
+    from deepeval.tracing.tracing import trace_manager
+
+    if trace_manager.custom_mask_fn is None:
+        return input, output, test_case
+
+    def mask(value: Any) -> Any:
+        # None means unset, so the mask must not turn it into a value.
+        if value is None:
+            return None
+        # Serialized as for export, so the mask sees what objects contain.
+        return trace_manager.mask(make_json_serializable(value))
+
+    if test_case is not None:
+        test_case = test_case.model_copy(
+            update={
+                "input": mask(test_case.input),
+                "actual_output": mask(test_case.actual_output),
+            }
+        )
+    return mask(input), mask(output), test_case
+
+
 def _update_exported(scope: str, values: Dict[str, Any]) -> None:
     """Pass an update to the current confident-trace span too, so it reaches
     Confident AI when that span is exported."""
@@ -135,6 +162,7 @@ def update_current_span(
     metric_collection: Optional[str] = None,
     metrics: Optional[List[BaseMetric]] = None,
 ):
+    input, output, test_case = mask_content(input, output, test_case)
     _update_exported("span", dict(locals()))
     current_span = active_span()
     if not current_span:
@@ -199,6 +227,7 @@ def update_current_trace(
     metric_collection: Optional[str] = None,
     metrics: Optional[List[BaseMetric]] = None,
 ):
+    input, output, test_case = mask_content(input, output, test_case)
     _update_exported("trace", dict(locals()))
     current_trace = current_trace_context.get() or _collected_trace()
     if not current_trace:
@@ -428,6 +457,7 @@ def next_span(
     use ``next_agent_span`` / ``next_llm_span`` / ``next_tool_span`` /
     ``next_retriever_span``.
     """
+    input, output, test_case = mask_content(input, output, test_case)
     payload = _drop_none(
         {
             "input": input,
@@ -475,6 +505,7 @@ def next_agent_span(
     """Set defaults for the next ``AgentSpan``. One-stop: accepts
     agent-specific fields (``available_tools``, ``agent_handoffs``) AND
     the same base fields ``update_current_span(...)`` takes."""
+    input, output, test_case = mask_content(input, output, test_case)
     payload = _drop_none(
         {
             "available_tools": available_tools,
@@ -530,6 +561,7 @@ def next_llm_span(
     """Set defaults for the next ``LlmSpan``. One-stop: accepts
     LLM-specific fields (``model``, token counts, ...) AND
     the same base fields ``update_current_span(...)`` takes."""
+    input, output, test_case = mask_content(input, output, test_case)
     payload = _drop_none(
         {
             "model": model,
@@ -582,6 +614,7 @@ def next_tool_span(
     """Set defaults for the next ``ToolSpan``. One-stop: accepts
     tool-specific fields (``description``) AND the same base fields
     ``update_current_span(...)`` takes."""
+    input, output, test_case = mask_content(input, output, test_case)
     payload = _drop_none(
         {
             "description": description,
@@ -631,6 +664,7 @@ def next_retriever_span(
     """Set defaults for the next ``RetrieverSpan``. One-stop: accepts
     retriever-specific fields (``embedder``, ``top_k``, ``chunk_size``)
     AND the same base fields ``update_current_span(...)`` takes."""
+    input, output, test_case = mask_content(input, output, test_case)
     payload = _drop_none(
         {
             "embedder": embedder,

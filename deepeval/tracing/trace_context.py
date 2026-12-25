@@ -6,7 +6,11 @@ from typing import Optional, List, Dict, Any
 from deepeval.metrics import BaseMetric
 from deepeval.prompt import Prompt
 from deepeval.test_case.llm_test_case import ToolCall
-from deepeval.tracing.context import current_trace_context, update_current_trace
+from deepeval.tracing.context import (
+    current_trace_context,
+    mask_content,
+    update_current_trace,
+)
 from deepeval.tracing.tracing import trace_manager
 from deepeval.tracing.types import TraceWorkerStatus
 from deepeval.tracing.utils import is_async_context
@@ -73,6 +77,8 @@ def trace(
             description="Wrapping an async method with the synchronous 'trace' context manager may lead to unexpected behavior.",
         )
 
+    # ``update_current_trace`` masks what it is given; the export doesn't.
+    masked_input, masked_output, _ = mask_content(input, output)
     current_trace = current_trace_context.get()
     started_new_trace = False
 
@@ -111,8 +117,8 @@ def trace(
             tags=tags,
             metadata=metadata,
             thread_id=thread_id,
-            input=input,
-            output=output,
+            input=masked_input,
+            output=masked_output,
             retrieval_context=retrieval_context,
             context=context,
             expected_output=expected_output,
