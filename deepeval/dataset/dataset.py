@@ -133,7 +133,6 @@ class EvaluationDataset:
         self._goldens = []
         self._conversational_goldens = []
         for golden in goldens:
-            golden._dataset_rank = len(goldens)
             if self._multi_turn:
                 self._add_conversational_golden(golden)
             else:
@@ -178,7 +177,6 @@ class EvaluationDataset:
                 golden._dataset_alias = self._alias
                 golden._dataset_id = self._id
                 golden._dataset_version = self._version
-                golden._dataset_rank = len(goldens)
                 if self._multi_turn:
                     self._add_conversational_golden(golden)
                 else:
@@ -264,6 +262,7 @@ class EvaluationDataset:
 
     def _add_golden(self, golden: Union[Golden, ConversationalGolden]):
         if isinstance(golden, Golden):
+            golden._dataset_rank = len(self._goldens)
             self._goldens.append(golden)
         else:
             raise TypeError(
@@ -274,6 +273,7 @@ class EvaluationDataset:
         self, golden: Union[Golden, ConversationalGolden]
     ):
         if isinstance(golden, ConversationalGolden):
+            golden._dataset_rank = len(self._conversational_goldens)
             self._conversational_goldens.append(golden)
         else:
             raise TypeError(
