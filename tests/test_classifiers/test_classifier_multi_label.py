@@ -6,6 +6,7 @@ from deepeval.classifiers import (
     Label,
     LabelDiscoveryConfig,
 )
+from deepeval.classifiers.utils import validate_classifiers
 from deepeval.test_case import LLMTestCase
 from tests.test_classifiers.fakes import ReplyModel
 
@@ -225,3 +226,23 @@ def test_a_list_is_rejected_for_a_single_label_classifier():
             ],
             [classifier],
         )
+
+
+@pytest.mark.parametrize("expected", ["Pricing", " pricing ", ["PRICING"]])
+def test_expected_labels_validation_ignores_case_like_scoring_does(expected):
+    classifier = Classifier(
+        name="topic",
+        labels=LABELS,
+        model=ReplyModel(None),
+        async_mode=False,
+        multi_label=True,
+    )
+    test_case = LLMTestCase(
+        input="q", actual_output="a", expected_labels={"topic": expected}
+    )
+
+    validate_classifiers([test_case], [classifier])
+
+    classifier.classifications = None
+    classifier.label = "pricing"
+    assert classifier.is_successful(expected) is True
