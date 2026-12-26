@@ -1,4 +1,6 @@
 import re
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from typing import List, Tuple
 
 # Differences the LLM judge is told are harmless are normalised away first,
@@ -77,21 +79,52 @@ def _number_words_to_digits(words: List[str]) -> List[str]:
 
 
 def _without_repeated_phrases(words: List[str]) -> List[str]:
-    """Drop a phrase said twice in a row, which some speech-to-text engines
-    emit for one utterance."""
+    """Drop adjacent repeated phrases, longest first and leftmost first."""
     words = list(words)
-    length = len(words) // 2
-    while length >= 2:
-        start = 0
-        while start + 2 * length <= len(words):
-            if (
-                words[start : start + length]
-                == words[start + length : start + 2 * length]
-            ):
-                del words[start + length : start + 2 * length]
-            else:
-                start += 1
-        length -= 1
+    if len(words) == len(set(words)):
+        return words
+
+    ceiling = len(words) // 2
+    start = 0
+    while ceiling >= 2:
+        n = len(words)
+        groups = defaultdict(list)
+        for i in range(n - 1):
+            groups[(words[i], words[i + 1])].append(i)
+
+        # Every repeated phrase of length >= 2 starts with equal bigrams.
+        # Select the next match in the original scan order.
+        best = None
+        for positions in groups.values():
+            for t, i in enumerate(positions):
+                lo = bisect_left(positions, i + 2, t + 1)
+                hi = bisect_right(
+                    positions, i + min(ceiling, (n - i) // 2), lo
+                )
+                for z in range(hi - 1, lo - 1, -1):
+                    length = positions[z] - i
+                    if best is not None:
+                        if (length, -i) <= (best[0], -best[1]):
+                            break
+                    if length == ceiling and i < start:
+                        continue
+                    if (
+                        words[i + length - 2 : i + length]
+                        != words[i + 2 * length - 2 : i + 2 * length]
+                    ):
+                        continue
+                    if (
+                        words[i : i + length]
+                        == words[i + length : i + 2 * length]
+                    ):
+                        best = (length, i)
+                        break
+        if best is None:
+            break
+        # Deletion can create new adjacencies. Rebuild the index, but
+        # never revisit lengths or positions already passed by the scan.
+        ceiling, start = best
+        del words[start + ceiling : start + 2 * ceiling]
     return words
 
 
