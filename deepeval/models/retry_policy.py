@@ -895,15 +895,48 @@ try:
         "422": ("422", "failed_precondition", "unprocessable"),
     }
 
+    _gerrors = getattr(module, "errors", None) or getattr(
+        module, "gerrors", None
+    )
+    if _gerrors is None:
+        raise AttributeError("google.genai.errors not found")
+
+    try:
+        import google.genai._interactions_errors as _interactions_errors
+    except Exception:
+        _interactions_errors = None
+
+    def _optional_exc_tuple(mod, *names: str) -> tuple[type, ...]:
+        if mod is None:
+            return ()
+        return tuple(
+            cls
+            for name in names
+            if isinstance((cls := getattr(mod, name, None)), type)
+        )
+
     GOOGLE_ERROR_POLICY = ErrorPolicy(
-        auth_excs=(),  # we will classify 401/403 via markers below (see non-retryable codes)
-        rate_limit_excs=(
-            module.gerrors.ClientError,
+        auth_excs=_optional_exc_tuple(
+            _interactions_errors,
+            "AuthenticationError",
+            "PermissionDeniedError",
+        ),
+        rate_limit_excs=(_gerrors.ClientError,)
+        + _optional_exc_tuple(
+            _interactions_errors, "RateLimitError"
         ),  # includes 429; markers decide retry vs not
-        network_excs=(module.gerrors.ServerError,)
+        network_excs=(_gerrors.ServerError,)
+        + _optional_exc_tuple(
+            _interactions_errors,
+            "APIConnectionError",
+            "APITimeoutError",
+            "InternalServerError",
+        )
         + _HTTPX_NET_EXCS
-        + _REQUESTS_EXCS,  # treat 5xx as transient
-        http_excs=(),  # no reliable .status_code on exceptions; handled above
+        + _REQUESTS_EXCS,  # treat 5xx and transport errors as transient
+        http_excs=_optional_exc_tuple(
+            _interactions_errors, "APIStatusError"
+        ),  # Interactions API errors expose .status_code
         # Non-retryable codes for *ClientError*. Anything else is retried.
         non_retryable_codes=frozenset({"400", "401", "403", "404", "422"}),
         message_markers=GOOGLE_MESSAGE_MARKERS,

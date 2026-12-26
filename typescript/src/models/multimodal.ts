@@ -84,6 +84,23 @@ export async function geminiContents(prompt: string): Promise<unknown> {
   return [{ role: "user", parts }];
 }
 
+/** Gemini Interactions API `input` (raw prompt string when no images; else content blocks). */
+export async function geminiInteractionsInput(
+  prompt: string,
+): Promise<unknown> {
+  if (!checkIfMultimodal(prompt)) return prompt;
+  const parts: Part[] = [];
+  for (const p of convertToMultiModalArray(prompt)) {
+    if (typeof p === "string") {
+      parts.push({ type: "text", text: p });
+    } else {
+      const { mimeType, data } = await imageBytes(p);
+      parts.push({ type: "image", data, mime_type: mimeType });
+    }
+  }
+  return parts;
+}
+
 /**
  * Ollama `messages` — one message per part, images carried in their own
  * message's `images` array as base64 (mirrors `generate_messages` in Python's
