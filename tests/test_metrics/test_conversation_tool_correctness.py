@@ -101,6 +101,22 @@ def test_ordering_is_across_the_conversation():
     assert metric.measure(reversed_order, _show_indicator=False) < 1
 
 
+def test_ordered_match_skips_extra_calls_without_reusing_a_call():
+    metric = ConversationToolCorrectnessMetric(
+        should_consider_ordering=True,
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+    )
+    expected = [_search("123"), _search("123")]
+    case = _conversation(
+        [_search("123"), _search("999")],
+        [_search("123")],
+        expected_tools=expected,
+    )
+    assert metric.measure(case, _show_indicator=False) == 1
+    case.turns[-1].tools_called = []
+    assert metric.measure(case, _show_indicator=False) == 0.5
+
+
 def test_exact_match_rejects_extra_calls():
     metric = ConversationToolCorrectnessMetric(should_exact_match=True)
     score = metric.measure(
