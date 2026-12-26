@@ -210,7 +210,7 @@
     "@babel/preset-env": "^7.29.7",
     "@babel/preset-typescript": "^7.29.7",
     "@eslint/js": "^9.38.0",
-    "@google/genai": "^3.0.0",
+    "@google/genai": "^2.32.0",
     "@jest/globals": "^29.5.0",
     "@langchain/core": "^1.2.9",
     "@langchain/openai": "^1.2.9",
