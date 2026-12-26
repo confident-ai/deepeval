@@ -186,7 +186,7 @@ Results are sent over OTLP, configured by the [standard `OTEL_EXPORTER_OTLP_*` v
 
 | Attribute                       | Value                                                                                   |
 | ------------------------------- | --------------------------------------------------------------------------------------- |
-| `gen_ai.evaluation.name`        | Name of the metric or classifier.                                                       |
+| `gen_ai.evaluation.name`        | Name of the metric or classifier, or `Expectations` for a test case's expectations.     |
 | `gen_ai.evaluation.score.value` | Score of the metric.                                                                    |
 | `gen_ai.evaluation.score.label` | `pass` or `fail` for a metric, or the label a classifier gave. Unset for a metric that errored. |
 | `gen_ai.evaluation.explanation` | Reason for the score or label.                                                          |
@@ -199,7 +199,7 @@ Results are sent over OTLP, configured by the [standard `OTEL_EXPORTER_OTLP_*` v
 
 Test case inputs and outputs are not exported, but reasons are, and a reason can quote them.
 
-When you evaluate traces of a framework integration such as [Pydantic AI](/integrations/frameworks/pydanticai), each event carries the trace and span ID of the span it evaluates, so a backend that also receives your framework's spans shows the scores next to them. `deepeval` doesn't send `@observe` spans to your backend, so events that evaluate them carry no IDs.
+When you evaluate traces of a framework such as [Pydantic AI](/integrations/frameworks/pydanticai) that creates its spans on your application's own `TracerProvider`, each event carries the trace and span ID of the span it evaluates, so your backend can show the scores next to it. Spans `deepeval` creates itself, such as those of `@observe`, aren't sent to your backend, so events that evaluate them carry no IDs.
 
 :::note
 The GenAI semantic conventions are still in development, so attribute names may change in a future release.

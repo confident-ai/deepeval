@@ -102,8 +102,8 @@ class BaseSpan(BaseModel):
     metrics: Optional[List[BaseMetric]] = None
     integration: Optional[str] = None
 
-    # The span's OpenTelemetry trace id. ``trace_uuid`` is deepeval's own id
-    # when deepeval, and not a framework, started the trace.
+    # The span's OpenTelemetry trace id, when the span also reaches the
+    # application's exporters. ``trace_uuid`` can be an id of deepeval's own.
     _otel_trace_id: Optional[str] = PrivateAttr(default=None)
 
     # Don't serialize these

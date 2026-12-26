@@ -14,16 +14,22 @@ set one, and otherwise sent over OTLP as configured by the standard
 from __future__ import annotations
 
 import os
-import re
 import sys
 from typing import Any, Dict, Iterator, List, Optional, Union
 
 from opentelemetry import trace as otel_trace
-from opentelemetry._logs import SeverityNumber, get_logger_provider
 from opentelemetry.context import Context
-from opentelemetry.sdk._logs import LoggerProvider
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
+
+try:
+    from opentelemetry.logs import SeverityNumber, get_logger_provider
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+except ImportError:
+    # Their names before OpenTelemetry 1.46, which deprecates them.
+    from opentelemetry._logs import SeverityNumber, get_logger_provider
+    from opentelemetry.sdk._logs import LoggerProvider
+    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 
 from deepeval._version import __version__
 from deepeval.test_run.api import (
@@ -32,7 +38,12 @@ from deepeval.test_run.api import (
     LLMApiTestCase,
 )
 from deepeval.test_run.test_run import TestRun
-from deepeval.tracing.api import BaseApiSpan, MetricData, TraceApi
+from deepeval.tracing.api import (
+    BaseApiSpan,
+    ExpectationsData,
+    MetricData,
+    TraceApi,
+)
 
 
 EVENT_NAME = "gen_ai.evaluation.result"
@@ -41,9 +52,6 @@ _SCOPE_NAME = "deepeval"
 # OpenTelemetry's default queue size and batch size for log records.
 _MIN_QUEUE_SIZE = 2048
 _FLUSH_EVERY = 512
-
-_TRACE_ID = re.compile(r"[0-9a-f]{32}")
-_SPAN_ID = re.compile(r"[0-9a-f]{16}")
 
 
 class EvaluationAttr:
@@ -112,9 +120,16 @@ def _emit_to_application(
 ) -> None:
     # Flushing as we go keeps a large run from overflowing the application's
     # queue, which silently drops what does not fit.
+    flushed = True
     for start in range(0, len(events), _FLUSH_EVERY):
         _emit(provider, events[start : start + _FLUSH_EVERY])
-        provider.force_flush()
+        flushed = provider.force_flush() and flushed
+    if not flushed:
+        print(
+            "Warning: the application's OpenTelemetry LoggerProvider didn't "
+            "confirm the export of all evaluation results.",
+            file=sys.stderr,
+        )
 
 
 def _emit_over_otlp(events: List[_ResultEvent]) -> None:
@@ -193,13 +208,23 @@ def _create_otlp_exporter():
         or "http/protobuf"
     ).strip()
     if protocol == "grpc":
-        from opentelemetry.exporter.otlp.proto.grpc._log_exporter import (
-            OTLPLogExporter,
-        )
+        try:
+            from opentelemetry.exporter.otlp.proto.grpc.log_exporter import (
+                OTLPLogExporter,
+            )
+        except ImportError:
+            from opentelemetry.exporter.otlp.proto.grpc._log_exporter import (
+                OTLPLogExporter,
+            )
     elif protocol == "http/protobuf":
-        from opentelemetry.exporter.otlp.proto.http._log_exporter import (
-            OTLPLogExporter,
-        )
+        try:
+            from opentelemetry.exporter.otlp.proto.http.log_exporter import (
+                OTLPLogExporter,
+            )
+        except ImportError:
+            from opentelemetry.exporter.otlp.proto.http._log_exporter import (
+                OTLPLogExporter,
+            )
     else:
         raise ValueError(
             f"unsupported OTLP protocol {protocol!r}, "
@@ -236,12 +261,23 @@ def _iter_test_case_events(
     spans = _trace_spans(trace) if trace is not None else []
     root = next((span for span in spans if span.parent_uuid is None), None)
     trace_ids = getattr(test_case, "otel_trace_ids", None) or {}
-    context = _span_context(trace, root, trace_ids)
+    context = _span_context(root, trace_ids)
 
     # A trace's own metrics are already part of its test case's.
     for metric_data in test_case.metrics_data or []:
+        # Expectations are only listed here until the run is saved and loaded.
+        if metric_data.expectations_data is not None:
+            continue
         yield _ResultEvent(
             {**_metric_attributes(metric_data), **common}, context
+        )
+    if test_case.expectations_data is not None:
+        yield _ResultEvent(
+            {
+                **_expectations_attributes(test_case.expectations_data),
+                **common,
+            },
+            context,
         )
     for classification in test_case.classifications or []:
         yield _ResultEvent(
@@ -251,7 +287,7 @@ def _iter_test_case_events(
         for metric_data in span.metrics_data or []:
             yield _ResultEvent(
                 {**_metric_attributes(metric_data), **common},
-                _span_context(trace, span, trace_ids),
+                _span_context(span, trace_ids),
             )
 
 
@@ -268,6 +304,20 @@ def _metric_attributes(metric_data: MetricData) -> Dict[str, Any]:
         EvaluationAttr.MODEL: metric_data.evaluation_model,
         **_error_attributes(metric_data.error),
     }
+
+
+def _expectations_attributes(data: ExpectationsData) -> Dict[str, Any]:
+    return _metric_attributes(
+        MetricData(
+            name="Expectations",
+            threshold=1.0,
+            success=data.success,
+            score=data.score,
+            reason=data.reason,
+            evaluationModel=data.evaluation_model,
+            error=data.error,
+        )
+    )
 
 
 def _classification_attributes(
@@ -312,17 +362,13 @@ def _trace_spans(trace: TraceApi) -> List[BaseApiSpan]:
 
 
 def _span_context(
-    trace: Optional[TraceApi],
     span: Optional[BaseApiSpan],
     trace_ids: Dict[str, str],
 ) -> Optional[Context]:
     """Context that parents an event to the evaluated span, or `None` when
-    its OpenTelemetry ids aren't known."""
-    if trace is None or span is None:
-        return None
-    # A trace a framework started keeps its OpenTelemetry id as its uuid.
-    trace_id = trace_ids.get(span.uuid, trace.uuid)
-    if not _TRACE_ID.fullmatch(trace_id) or not _SPAN_ID.fullmatch(span.uuid):
+    that span doesn't reach the application's own exporters."""
+    trace_id = trace_ids.get(span.uuid) if span is not None else None
+    if trace_id is None:
         return None
     return otel_trace.set_span_in_context(
         otel_trace.NonRecordingSpan(

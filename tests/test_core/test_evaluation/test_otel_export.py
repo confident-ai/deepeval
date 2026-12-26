@@ -1,13 +1,26 @@
 """Tests for deepeval/evaluate/otel_export.py."""
 
 import pytest
-from opentelemetry.sdk._logs import LoggerProvider
-from opentelemetry.sdk._logs.export import (
-    BatchLogRecordProcessor,
-    InMemoryLogRecordExporter,
-    LogRecordExportResult,
-)
 from opentelemetry.sdk.resources import SERVICE_NAME
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+    InMemorySpanExporter,
+)
+
+try:
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import (
+        BatchLogRecordProcessor,
+        InMemoryLogRecordExporter,
+        LogRecordExportResult,
+    )
+except ImportError:
+    from opentelemetry.sdk._logs import LoggerProvider
+    from opentelemetry.sdk._logs.export import (
+        BatchLogRecordProcessor,
+        InMemoryLogRecordExporter,
+        LogRecordExportResult,
+    )
 
 from deepeval import evaluate
 from deepeval.evaluate import otel_export
@@ -28,10 +41,17 @@ from deepeval.test_run.test_run import (
 )
 from deepeval.tracing.api import (
     BaseApiSpan,
+    ExpectationsData,
     MetricData,
     SpanApiType,
     TraceApi,
     TraceSpanApiStatus,
+)
+from deepeval.tracing import observe
+from deepeval.tracing.context import current_trace_context
+from deepeval.tracing.otel.setup import (
+    ensure_confident_trace,
+    shutdown_confident_trace,
 )
 
 TRACE_ID = "0af7651916cd43dd8448eb211c80319c"
@@ -194,11 +214,44 @@ class TestEventAttributes:
         assert "secret" not in str(dict(record.attributes))
         assert record.body is None
 
+    @pytest.mark.parametrize("saved_and_loaded", [False, True])
+    def test_expectations(self, app_exporter, saved_and_loaded):
+        """Saving a run drops their row from the metrics data."""
+        test_case = _test_case([_metric()])
+        test_case.update_metric_data(
+            _metric(
+                "Expectations",
+                score=0,
+                success=False,
+                expectationsData=ExpectationsData(
+                    success=False, score=0, reason="Missed one"
+                ),
+            )
+        )
+        test_run = _test_run(test_case)
+        if saved_and_loaded:
+            test_run = _TestRun.model_validate_json(
+                test_run.model_dump_json(by_alias=True, exclude_none=True)
+            )
+        export_test_run_to_otel(test_run)
+
+        relevancy, expectations = _records(app_exporter)
+        assert relevancy.attributes["gen_ai.evaluation.name"] == "Relevancy"
+        assert dict(expectations.attributes) == {
+            "gen_ai.evaluation.name": "Expectations",
+            "gen_ai.evaluation.score.value": 0.0,
+            "gen_ai.evaluation.score.label": "fail",
+            "gen_ai.evaluation.explanation": "Missed one",
+            "deepeval.evaluation.threshold": 1.0,
+            "deepeval.test_case.name": "case",
+        }
+
 
 class TestSpanCorrelation:
     def test_events_are_parented_to_the_evaluated_span(self, app_exporter):
         metric = _metric("Trace metric")
         test_case = _test_case([metric], trace=_trace(metrics_data=[metric]))
+        test_case.otel_trace_ids = {ROOT_ID: TRACE_ID, CHILD_ID: TRACE_ID}
         export_test_run_to_otel(_test_run(test_case))
 
         # The trace's own copy of its metric isn't exported a second time.
@@ -211,9 +264,29 @@ class TestSpanCorrelation:
         }
         assert len(_records(app_exporter)) == 2
 
-    def test_trace_deepeval_started(self, monkeypatch, tmp_path, app_exporter):
-        """Its uuid is deepeval's own, so the spans' trace id is used, which
-        has to survive the run's round trip through disk."""
+    @pytest.mark.parametrize("on_application_provider", [True, False])
+    def test_only_spans_on_the_application_provider_keep_their_trace_id(
+        self, shutdown_confident_trace_after, on_application_provider
+    ):
+        shutdown_confident_trace()
+        application = TracerProvider(shutdown_on_exit=False)
+        assert ensure_confident_trace(
+            exporter=InMemorySpanExporter(),
+            tracer_provider=application if on_application_provider else None,
+        )
+        collected = []
+
+        @observe()
+        def app():
+            collected.append(current_trace_context.get())
+
+        app()
+        (span,) = collected[0].root_spans
+        assert (span._otel_trace_id is not None) == on_application_provider
+
+    def test_ids_survive_saving_the_run(
+        self, monkeypatch, tmp_path, app_exporter
+    ):
         monkeypatch.setenv("DEEPEVAL_OTEL_EXPORT_RESULTS", "1")
         trace = _trace(uuid=DEEPEVAL_TRACE_ID)
         for span in [*trace.llm_spans, *trace.agent_spans]:
@@ -239,10 +312,10 @@ class TestSpanCorrelation:
         ]
         assert TRACE_ID not in str(uploads)
 
-    def test_ids_that_are_not_opentelemetry_ones_are_left_out(
+    def test_spans_the_application_never_exports_are_not_referenced(
         self, app_exporter
     ):
-        trace = _trace(uuid=DEEPEVAL_TRACE_ID)
+        trace = _trace()
         export_test_run_to_otel(_test_run(_test_case([_metric()], trace=trace)))
 
         records = _records(app_exporter)
@@ -276,6 +349,11 @@ class TestDelivery:
         err = capsys.readouterr().err
         assert "exported 0 of 2000" in err
         assert error is None or str(error) in err
+
+    def test_unconfirmed_flush_warns(self, monkeypatch, app_exporter, capsys):
+        monkeypatch.setattr(LoggerProvider, "force_flush", lambda self: False)
+        export_test_run_to_otel(_test_run(_test_case([_metric()])))
+        assert "didn't confirm" in capsys.readouterr().err
 
     def test_unsupported_protocol_warns(self, monkeypatch, capsys):
         monkeypatch.setattr(otel_export, "get_logger_provider", lambda: None)
