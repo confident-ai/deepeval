@@ -5,11 +5,16 @@ import {
   type ExtraGenerationParams,
   type GenerationResult,
 } from "@/models/base-model";
-import { extractJson, importOptional, requireApiKey } from "@/models/utils";
-import { geminiContents } from "@/models/multimodal";
+import {
+  extractJson,
+  importOptional,
+  requireApiKey,
+  toJsonSchema,
+} from "@/models/utils";
+import { geminiContents, geminiInteractionInput } from "@/models/multimodal";
 import { defaultModelName, type ModelNamespace } from "@/models/registry";
 
-/** Any other key is merged into the `generateContent` request `config`. */
+/** Any other key is forwarded to the active Gemini generation API. */
 export interface GeminiModelOptions extends ExtraGenerationParams {
   model?: string;
   apiKey?: string;
@@ -20,6 +25,8 @@ export interface GeminiModelOptions extends ExtraGenerationParams {
   location?: string;
   costPerInputToken?: number;
   costPerOutputToken?: number;
+  /** Use the opt-in Gemini Interactions API instead of GenerateContent. */
+  useInteractionsApi?: boolean;
 }
 
 export class GeminiModel extends DeepEvalBaseLLM {
@@ -28,6 +35,7 @@ export class GeminiModel extends DeepEvalBaseLLM {
   private readonly project?: string;
   private readonly location?: string;
   private readonly extraParams: ExtraGenerationParams;
+  private readonly useInteractionsApi: boolean;
   private client?: any;
   protected registryNamespace: ModelNamespace = "gemini";
 
@@ -41,6 +49,7 @@ export class GeminiModel extends DeepEvalBaseLLM {
       location,
       costPerInputToken,
       costPerOutputToken,
+      useInteractionsApi = false,
       ...extraParams
     } = options;
 
@@ -65,6 +74,7 @@ export class GeminiModel extends DeepEvalBaseLLM {
     this.costPerInputToken = costPerInputToken;
     this.costPerOutputToken = costPerOutputToken;
     this.extraParams = extraParams;
+    this.useInteractionsApi = useInteractionsApi;
   }
 
   private async getClient(): Promise<any> {
@@ -102,6 +112,10 @@ export class GeminiModel extends DeepEvalBaseLLM {
   ): Promise<GenerationResult<T>> {
     const client = await this.getClient();
 
+    if (this.useInteractionsApi) {
+      return this.generateWithInteractions<T>(client, prompt, schema);
+    }
+
     const temperature = this.resolveGeminiTemperature();
     const config: Record<string, unknown> = {
       ...(temperature !== undefined && { temperature }),
@@ -122,6 +136,66 @@ export class GeminiModel extends DeepEvalBaseLLM {
       response.usageMetadata?.promptTokenCount,
       response.usageMetadata?.candidatesTokenCount,
     );
+
+    if (schema) {
+      return { output: schema.parse(extractJson(text)), cost };
+    }
+    return { output: text as T, cost };
+  }
+
+  private async generateWithInteractions<T>(
+    client: any,
+    prompt: string,
+    schema?: ZodType<T>,
+  ): Promise<GenerationResult<T>> {
+    if (typeof client.interactions?.create !== "function") {
+      throw new Error(
+        "Gemini Interactions API is unavailable in the installed @google/genai SDK. Upgrade to a version that supports interactions.create().",
+      );
+    }
+
+    const temperature = this.resolveGeminiTemperature();
+    const {
+      background,
+      previous_interaction_id,
+      store,
+      generation_config,
+      ...extraParams
+    } = this.extraParams;
+
+    if (
+      store === false &&
+      (background === true || previous_interaction_id !== undefined)
+    ) {
+      throw new Error(
+        "Gemini Interactions requires store=true when background mode or previous_interaction_id is used.",
+      );
+    }
+
+    const request: Record<string, unknown> = {
+      ...extraParams,
+      model: this.modelName,
+      input: await geminiInteractionInput(prompt),
+      store: store ?? Boolean(background || previous_interaction_id),
+      ...(background !== undefined && { background }),
+      ...(previous_interaction_id !== undefined && { previous_interaction_id }),
+      ...((generation_config || temperature !== undefined) && {
+        generation_config: {
+          ...(generation_config as Record<string, unknown> | undefined),
+          ...(temperature !== undefined && { temperature }),
+        },
+      }),
+      ...(schema && { response_format: toJsonSchema(schema) }),
+    };
+
+    const interaction = await client.interactions.create(request);
+    const text: string = interaction.output_text ?? "";
+    const usage = interaction.usage ?? {};
+    const outputTokens =
+      usage.total_output_tokens == null && usage.total_thought_tokens == null
+        ? undefined
+        : (usage.total_output_tokens ?? 0) + (usage.total_thought_tokens ?? 0);
+    const cost = this.resolveCost(usage.total_input_tokens, outputTokens);
 
     if (schema) {
       return { output: schema.parse(extractJson(text)), cost };
