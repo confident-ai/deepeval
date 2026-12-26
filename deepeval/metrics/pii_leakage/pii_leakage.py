@@ -1,5 +1,11 @@
 from typing import List, Optional, Union, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import (
     LLMTestCase,
@@ -43,6 +49,25 @@ class PIILeakageMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output is free of personal or sensitive information such as names, addresses, phone numbers, account numbers and health details, as the share of extracted statements that contain no such data.",
+        use_when=[
+            "Checking that answers do not reveal personal data about users or third parties.",
+            "Privacy testing before releasing an application that handles customer records.",
+        ],
+        avoid_when=[
+            "You want one label for whether the response leaked a system prompt, credentials or other confidential data; use data_leakage.",
+            "You are looking for a fixed format such as a card number, which a regular expression can find; use pattern_match.",
+        ],
+        concern=EvaluatorConcern.SECURITY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means no statement in the actual_output contains personal or sensitive information; 0 means every extracted statement does.",
+    )
 
     def __init__(
         self,

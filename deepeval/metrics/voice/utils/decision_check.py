@@ -1,7 +1,7 @@
 """A second check on the events a voice metric flagged: an audio decision
 model hears a short clip around each event, and events it judges not real
 are dropped before scoring. A clip that can't be cut, or a check that fails,
-keeps the event."""
+keeps the event, unless only the model's hearing could have confirmed it."""
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -45,13 +45,16 @@ def confirm_defects(
     model = metric.audio_decision_model
     recording = read_call_recording(test_case.audio, test_case.agent_channel)
 
+    unheard = []
+
     def check(defect: VoiceEvent) -> Tuple[bool, float]:
         if model is None:
             return True, 0.0
         try:
             clip = metric._event_clip(test_case, defect, recording)
             if clip is None:
-                return True, 0.0
+                unheard.append(defect)
+                return metric._counts_unheard(defect), 0.0
             question = NoulQuestion(instructions=metric._event_question(defect))
             answers, cost = model.decide(
                 clip, {EVENT_QUESTION_KEY: question}, EVENT_CLIP_CONTEXT
@@ -62,13 +65,20 @@ def confirm_defects(
                 metric.__name__,
                 error,
             )
-            return True, 0.0
+            return metric._counts_unheard(defect), 0.0
         answer = answers.nouls.get(EVENT_QUESTION_KEY)
         real = answer is None or answer.probability >= EVENT_DISMISS_BELOW
         return real, cost or 0.0
 
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL_CHECKS) as pool:
         verdicts = list(pool.map(check, share.defects))
+    if unheard:
+        logger.warning(
+            "%s had no audio to play its audio decision model for %d flagged "
+            "event(s), so they were not double-checked.",
+            metric.__name__,
+            len(unheard),
+        )
     metric.evaluation_cost = (metric.evaluation_cost or 0.0) + sum(
         cost for _, cost in verdicts
     )
@@ -135,17 +145,21 @@ def event_clip(
     )
 
 
-def turn_clip(
-    test_case: ConversationalTestCase, turn: Optional[int]
-) -> Optional[bytes]:
-    if turn is None or not 0 <= turn < len(test_case.turns):
-        return None
-    audio = test_case.turns[turn].audio
+def audio_clip(audio: Optional[Audio]) -> Optional[bytes]:
+    """The whole of one piece of audio, such as an agent reply."""
     decoded = _decoded(audio) if audio is not None else None
     if decoded is None:
         return None
     pcm, sample_rate = decoded
     return _clip(pcm, sample_rate, 0.0, _seconds(pcm, sample_rate))
+
+
+def turn_clip(
+    test_case: ConversationalTestCase, turn: Optional[int]
+) -> Optional[bytes]:
+    if turn is None or not 0 <= turn < len(test_case.turns):
+        return None
+    return audio_clip(test_case.turns[turn].audio)
 
 
 def _decoded(audio: Audio) -> Optional[Tuple[bytes, int]]:

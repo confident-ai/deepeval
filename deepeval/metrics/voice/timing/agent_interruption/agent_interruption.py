@@ -17,6 +17,13 @@ from deepeval.config.voice_eval_mode import VoiceEvalModeName
 from deepeval.models.base_model import DeepEvalBaseAudioDecisionModel
 from deepeval.test_case import ConversationalTestCase
 from deepeval.metrics.voice.utils.events import VoiceEvent
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 
 
 def is_false_start(
@@ -63,6 +70,23 @@ AGENT_DESCRIPTIONS = {
 
 
 class AgentInterruptionMetric(BaseDefectMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how often the agent interrupts the caller, as the share of times the agent started speaking, after its opening line, that were not a false start over the caller or a talk-over of 1 second or more.",
+        use_when=[
+            "Checking whether the agent cuts the caller off or starts speaking before the caller has finished.",
+            "Tuning end-of-turn detection on calls whose turns carry timed audio or that have a stereo call recording.",
+        ],
+        avoid_when=[
+            "You are checking whether the caller interrupts the agent; use user_interruption.",
+            "You want one score for all turn-taking problems; use turn_taking_naturalness.",
+        ],
+        systems=[EvaluatorSystem.VOICE],
+        concern=EvaluatorConcern.TIMING,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC, EvaluatorEvalMode.HYBRID],
+        score_meaning="1 means the agent never interrupted the caller; 0 means every time the agent started speaking it interrupted the caller.",
+    )
+
     event_question = "Is a person speaking in this clip, rather than only background noise, breathing or silence?"
     event_speaker = "user"
 

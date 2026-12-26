@@ -1,5 +1,11 @@
 from typing import List, Optional
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
     check_llm_test_case_params,
@@ -15,6 +21,21 @@ class ExactMatchMetric(BaseMetric):
         SingleTurnParams.ACTUAL_OUTPUT,
         SingleTurnParams.EXPECTED_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output is identical to the expected_output after surrounding whitespace is removed.",
+        use_when=[
+            "The correct answer is a single known string, such as a label, an ID or a number.",
+            "You need a free, repeatable check with no model call.",
+        ],
+        avoid_when=[
+            "The answer can be worded in more than one correct way; use g_eval with expected_output in its criteria.",
+            "The output must fit a format rather than equal one string; use pattern_match or json_correctness.",
+        ],
+        concern=EvaluatorConcern.CORRECTNESS,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="The score is binary: 1 means the actual_output equals the expected_output exactly, 0 means it differs in any way.",
+    )
 
     def __init__(
         self,

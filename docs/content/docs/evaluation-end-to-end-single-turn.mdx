@@ -244,6 +244,8 @@ Keep your metrics tight — **no more than 5 per run**, made up of:
 See [the metrics section](/docs/metrics-introduction) for the 50+ built-in metrics, or ask for tailored recommendations on [Discord](https://discord.com/invite/a3K9c8GRGt).
 :::
 
+When you pass metrics to `evaluate()`, it returns an `EvaluationResult`. Read <Term py="test_results" ts="testResults"/> to see which test cases passed and how each metric scored. For runs saved to Confident AI, the result also includes <Term py="test_run_id" ts="testRunId"/> and <Term py="confident_link" ts="confidentLink"/>.
+
 <Switch>
 
 <Case id="python">
@@ -253,10 +255,15 @@ from deepeval import evaluate
 from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
 ...
 
-evaluate(
-    test_cases=test_cases,
+result = evaluate(
+    test_cases=dataset.test_cases,
     metrics=[AnswerRelevancyMetric(), FaithfulnessMetric()],
 )
+
+for case in result.test_results:
+    print(case.name, case.success)
+    for metric in case.metrics_data or []:
+        print(metric.name, metric.score)
 ```
 
 There are **TWO** mandatory and **SIX** optional parameters when calling `evaluate()` for end-to-end evaluation:
@@ -278,10 +285,17 @@ There are **TWO** mandatory and **SIX** optional parameters when calling `evalua
 import { evaluate } from "deepeval";
 import { AnswerRelevancyMetric, FaithfulnessMetric } from "deepeval/metrics";
 
-await evaluate(dataset.testCases, [
+const result = await evaluate(dataset.testCases, [
   new AnswerRelevancyMetric(),
   new FaithfulnessMetric(),
 ]);
+
+for (const testCase of result.testResults) {
+  console.log(testCase.name, testCase.success);
+  for (const metric of testCase.metricsData ?? []) {
+    console.log(metric.name, metric.score);
+  }
+}
 ```
 
 There are **TWO** mandatory and **FIVE** optional parameters when calling `evaluate()` for end-to-end evaluation. The two mandatory ones are positional; the optional ones go in a third options object:

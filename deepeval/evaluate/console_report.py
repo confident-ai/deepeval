@@ -2,13 +2,14 @@ import io
 import os
 
 import time
-from typing import List
+from typing import List, Optional
 from rich.console import Console, Group
 from rich.table import Table
 from rich.panel import Panel
 from rich.tree import Tree
 from rich.terminal_theme import TerminalTheme
 
+from deepeval.evaluate.configs import DisplayConfig
 from deepeval.evaluate.types import TestResult
 from deepeval.test_run.test_run import TestRunResultDisplay
 
@@ -133,6 +134,17 @@ def _format_pass_rate(agg: dict) -> str:
     if agg["flaky_fails"] > 0:
         failed += f" (flaky={agg['flaky_fails']})"
     return f"{rate} | {passed} | {failed}"
+
+
+def _md_cell(value) -> str:
+    """Make ``value`` safe to place inside one cell of a markdown table.
+
+    A bare ``|`` ends the cell and a line break ends the row, so a pass rate
+    like ``50.00% | passed=1 | failed=1`` or a judge reason that quotes a pipe
+    would otherwise spill into extra columns of the exported report.
+    """
+    text = str(value).replace("|", "\\|")
+    return re.sub(r"\r\n|\r|\n", " <br> ", text)
 
 
 class EvaluationConsoleReport:
@@ -530,11 +542,9 @@ class EvaluationConsoleReport:
                         if m.threshold is not None
                         else "N/A"
                     )
-                    reason_str = str(m.reason or m.error or "N/A").replace(
-                        "\n", " <br> "
-                    )
+                    reason_str = _md_cell(m.reason or m.error or "N/A")
                     md.append(
-                        f"| {m_icon} | **{m.name}** | {score_str} | {thresh_str} | {reason_str} |"
+                        f"| {m_icon} | **{_md_cell(m.name)}** | {score_str} | {thresh_str} | {reason_str} |"
                     )
 
             if case.classifications:
@@ -542,17 +552,15 @@ class EvaluationConsoleReport:
                 md.append("| Status | Classifier | Label | Expected | Reason |")
                 md.append("|:---:|:---|:---:|:---:|:---|")
                 for c in case.classifications:
-                    reason_str = str(c.reason or c.error or "N/A").replace(
-                        "\n", " <br> "
-                    )
-                    label_str = _classification_label(c)
+                    reason_str = _md_cell(c.reason or c.error or "N/A")
+                    label_str = _md_cell(_classification_label(c))
                     expected_str = (
-                        str(c.expected_label)
+                        _md_cell(c.expected_label)
                         if c.expected_label is not None
                         else "N/A"
                     )
                     md.append(
-                        f"| {_classification_status(c, rich=False)} | **{c.name}** | {label_str} | {expected_str} | {reason_str} |"
+                        f"| {_classification_status(c, rich=False)} | **{_md_cell(c.name)}** | {label_str} | {expected_str} | {reason_str} |"
                     )
 
             md.append("\n---\n")
@@ -601,9 +609,9 @@ class EvaluationConsoleReport:
                     if agg["score_count"] > 0
                     else "N/A"
                 )
-                pass_rate = _format_pass_rate(agg)
+                pass_rate = _md_cell(_format_pass_rate(agg))
                 md.append(
-                    f"| **{metric_name}** | {avg_score} | {pass_rate} | {agg['total']} |"
+                    f"| **{_md_cell(metric_name)}** | {avg_score} | {pass_rate} | {agg['total']} |"
                 )
 
             md.append("\n---\n")
@@ -614,8 +622,10 @@ class EvaluationConsoleReport:
             md.append("| Classifier | Labels | Pass Rate | Errors | Total |")
             md.append("|:---|:---|:---:|:---:|:---:|")
             for name, agg in classifier_aggregates.items():
+                labels = _md_cell(_format_label_distribution(agg["labels"]))
+                pass_rate = _md_cell(_format_classifier_pass_rate(agg))
                 md.append(
-                    f"| **{name}** | {_format_label_distribution(agg['labels'])} | {_format_classifier_pass_rate(agg)} | {agg['errors']} | {agg['total']} |"
+                    f"| **{_md_cell(name)}** | {labels} | {pass_rate} | {agg['errors']} | {agg['total']} |"
                 )
             md.append("\n---\n")
 
@@ -623,3 +633,40 @@ class EvaluationConsoleReport:
             f.write("\n".join(md))
 
         print(f"✅ Markdown Dashboard saved to: {filepath}")
+
+
+def render_and_export_report(
+    test_results: List[TestResult],
+    display_config: DisplayConfig,
+    identifier: Optional[str],
+):
+    """Print the results to the terminal and export the full report to
+    ``display_config.file_output_dir``, as ``display_config`` asks."""
+    if (
+        display_config.print_results
+        or display_config.file_output_dir is not None
+    ):
+        console_report = EvaluationConsoleReport(test_results)
+        if display_config.print_results:
+            console_report.render_to_terminal(
+                truncate_passing_cases=display_config.truncate_passing_cases,
+                display_option=display_config.display_option,
+            )
+
+        # Handle full, un-truncated file exports
+        if display_config.file_output_dir is not None:
+            if display_config.file_type == "html":
+                console_report.export_to_html(
+                    output_dir=display_config.file_output_dir,
+                    evaluation_name=identifier,
+                    theme_mode="dark",
+                )
+            elif display_config.file_type == "md":
+                console_report.export_to_markdown(
+                    output_dir=display_config.file_output_dir,
+                    evaluation_name=identifier,
+                )
+            else:
+                raise ValueError(
+                    f"Invalid file type: {display_config.file_type}"
+                )

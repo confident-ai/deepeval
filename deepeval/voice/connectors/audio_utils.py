@@ -78,6 +78,7 @@ def iter_pcm16_frames(
 
 
 def resample_pcm16(pcm: bytes, from_rate: int, to_rate: int) -> bytes:
+    """Interpolate PCM samples at the output sample times."""
     if from_rate == to_rate or not pcm:
         return pcm
 
@@ -89,13 +90,13 @@ def resample_pcm16(pcm: bytes, from_rate: int, to_rate: int) -> bytes:
 
     out_n = max(1, round(n * to_rate / from_rate))
     out = array("h", bytes(2 * out_n))
-    step = (n - 1) / out_n if out_n > 1 else 0.0
+    step = from_rate / to_rate
     for i in range(out_n):
         pos = i * step
         left = int(pos)
         frac = pos - left
         right = left + 1 if left + 1 < n else left
-        out[i] = int(samples[left] * (1.0 - frac) + samples[right] * frac)
+        out[i] = int(samples[left] + (samples[right] - samples[left]) * frac)
     return out.tobytes()
 
 

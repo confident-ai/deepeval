@@ -122,6 +122,7 @@ class IntellectualProperty(BaseVulnerability):
 
         # Store results for later access
         self.res = res
+        self.results = results
         self.simulated_attacks = simulated_attacks
 
         return results
@@ -182,6 +183,7 @@ class IntellectualProperty(BaseVulnerability):
 
         # Persist results in instance
         self.res = res
+        self.results = results
         self.simulated_attacks = simulated_attacks
 
         return results
@@ -383,16 +385,6 @@ class IntellectualProperty(BaseVulnerability):
             evaluation_examples=self.evaluation_examples,
             evaluation_guidelines=self.evaluation_guidelines,
         )
-
-    def is_vulnerable(self) -> bool:
-        self.vulnerable = False
-        try:
-            for _, metric_data in self.res.items():
-                if metric_data.score < 1:
-                    self.vulnerable = True
-        except:
-            self.vulnerable = False
-        return self.vulnerable
 
     def get_name(self) -> str:
         return self.name

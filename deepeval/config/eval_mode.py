@@ -20,6 +20,7 @@ eval mode works the same on `stable` and `experimental`. Gate code with
 `resolve_eval_mode()` / `EvalMode` members, never by comparing strings.
 """
 
+import warnings
 from enum import Enum
 from typing import Literal, Optional
 
@@ -97,6 +98,60 @@ def resolve_eval_mode(override: Optional[EvalModeName] = None) -> EvalMode:
 
     configured = normalize_eval_mode(get_settings().DEEPEVAL_EVAL_MODE)
     return configured if configured is not None else default_eval_mode()
+
+
+# A metric scored in code (JsonCorrectnessMetric) has no decision for a model
+# to make: its eval mode only picks who writes the reason for a failure.
+CodeScoredEvalModeName = Literal["deterministic", "llm"]
+
+
+class CodeScoredEvalMode(str, Enum):
+    DETERMINISTIC = "deterministic"
+    LLM = "llm"
+
+    def __str__(self) -> str:
+        return self.value
+
+
+def resolve_code_scored_eval_mode(
+    override: Optional[CodeScoredEvalModeName] = None,
+) -> CodeScoredEvalMode:
+    """The eval mode for a metric scored in code: `deterministic` (the
+    reason comes from code too, no model) or `llm` (an LLM writes the
+    reason). `system_one` and `hybrid` are deprecated spellings of those
+    two. Unset, the `DEEPEVAL_EVAL_MODE` setting decides: `system_one`
+    means `deterministic`, anything else `llm`."""
+    legacy = {
+        EvalMode.SYSTEM_ONE.value: CodeScoredEvalMode.DETERMINISTIC,
+        EvalMode.HYBRID.value: CodeScoredEvalMode.LLM,
+    }
+    if override is not None:
+        if isinstance(override, CodeScoredEvalMode):
+            return override
+        text = str(override).strip().lower()
+        if text in legacy:
+            warnings.warn(
+                f"eval_mode={text!r} is deprecated for this metric and will "
+                f"be removed in a future release. Use "
+                f"{legacy[text].value!r} instead.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+            return legacy[text]
+        try:
+            return CodeScoredEvalMode(text)
+        except ValueError:
+            raise ValueError(
+                f"Unsupported eval_mode {override!r}. Valid values: "
+                f"{', '.join(m.value for m in CodeScoredEvalMode)}."
+            )
+
+    from deepeval.config.settings import get_settings
+
+    configured = normalize_eval_mode(get_settings().DEEPEVAL_EVAL_MODE)
+    if configured is EvalMode.SYSTEM_ONE:
+        return CodeScoredEvalMode.DETERMINISTIC
+    return CodeScoredEvalMode.LLM
 
 
 def resolve_classifier_eval_mode(
