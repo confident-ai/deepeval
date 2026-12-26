@@ -107,7 +107,7 @@ def _mcp_tool_result_text(result: object) -> str:
         # mcp<2 exposed the field as `structuredContent`.
         structured = getattr(result, "structuredContent", None)
     if isinstance(structured, dict):
-        if "result" in structured:
+        if len(structured) == 1 and "result" in structured:
             return str(structured["result"])
         return str(structured)
     if structured is not None:
