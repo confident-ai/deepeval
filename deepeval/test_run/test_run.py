@@ -62,18 +62,17 @@ def _print_plain(message: str, *, stderr: bool = False) -> None:
     through this instead, so a long path is not broken across lines in a CI
     log and a folder named `[run 3]` is not dropped from it.
     """
-    Console(
-        stderr=stderr, soft_wrap=True, markup=False, highlight=False
-    ).print(message)
+    Console(stderr=stderr, soft_wrap=True, markup=False, highlight=False).print(
+        message
+    )
+
 
 portalocker = None
 if not is_read_only_env():
     try:
         import portalocker
     except Exception as e:
-        _print_plain(
-            f"Warning: failed to import portalocker: {e}", stderr=True
-        )
+        _print_plain(f"Warning: failed to import portalocker: {e}", stderr=True)
 else:
     print(
         "Warning: DeepEval is configured for read only environment. Test runs will not be written to disk."
