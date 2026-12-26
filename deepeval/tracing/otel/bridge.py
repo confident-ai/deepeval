@@ -28,6 +28,7 @@ from typing import (
     Tuple,
 )
 
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.trace import Span as OtelSpan
@@ -148,6 +149,10 @@ class DeepEvalSpanBridge(SpanProcessor):
         self._claims: Dict[Tuple[int, int], Optional[_Claim]] = {}
         self._traces: Dict[str, _TraceState] = {}
         self._closed = False
+        # Resource of the provider deepeval created for itself, whose spans
+        # never reach the application's exporters. ``None`` when deepeval runs
+        # on the application's provider.
+        self.private_resource: Optional[Resource] = None
 
     def on_start(self, span: Span, parent_context=None) -> None:
         if self._closed:
@@ -334,6 +339,8 @@ class DeepEvalSpanBridge(SpanProcessor):
         collected = converted.span
         collected.trace_uuid = claim.trace_uuid
         collected.parent_uuid = parent_uuid
+        if span.resource is not self.private_resource:
+            collected._otel_trace_id = to_hex_string(span.context.trace_id, 32)
         for key, value in claim.overrides().items():
             if hasattr(collected, key):
                 setattr(collected, key, value)

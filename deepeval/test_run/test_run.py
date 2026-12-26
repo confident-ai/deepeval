@@ -76,9 +76,10 @@ LATEST_TEST_RUN_LINK_KEY = "testRunLink"
 console = Console()
 logger = logging.getLogger(__name__)
 
-# The stream's identifier for a test case is never part of a test case upload.
+# The stream's identifier for a test case and the OpenTelemetry ids of its spans
+# are never part of a test case upload.
 UPLOAD_EXCLUDED_TEST_CASE_FIELDS = {
-    "test_cases": {"__all__": {"stream_uuid"}},
+    "test_cases": {"__all__": {"stream_uuid", "otel_trace_ids"}},
     "conversational_test_cases": {"__all__": {"stream_uuid"}},
 }
 
@@ -871,6 +872,12 @@ class TestRunManager:
         ):
             return
 
+        if get_settings().DEEPEVAL_OTEL_EXPORT_RESULTS:
+            from deepeval.evaluate.otel_export import keep_otel_trace_ids
+
+            # Before the round trip through disk, which drops them.
+            keep_otel_trace_ids(api_test_case)
+
         if portalocker and self.save_to_disk:
             try:
                 with portalocker.Lock(
@@ -1485,6 +1492,21 @@ class TestRunManager:
                 file=sys.stderr,
             )
 
+    def export_test_run_to_otel(self):
+        """Emit the current TestRun's results as OpenTelemetry events.
+
+        No-op unless `DEEPEVAL_OTEL_EXPORT_RESULTS` is on.
+        """
+        if (
+            self.test_run is None
+            or not get_settings().DEEPEVAL_OTEL_EXPORT_RESULTS
+        ):
+            return
+
+        from deepeval.evaluate.otel_export import export_test_run_to_otel
+
+        export_test_run_to_otel(self.test_run)
+
     def _save_test_run_to_sqlite(self):
         """SQLite branch of `save_test_run_locally`.
 
@@ -1610,6 +1632,7 @@ class TestRunManager:
                 self._render_prompts_panels(prompts=test_run.prompts)
 
         self.save_test_run_locally()
+        self.export_test_run_to_otel()
         delete_file_if_exists(self.temp_file_path)
         confident_enabled = is_confident()
         if confident_enabled and self.disable_request is False:

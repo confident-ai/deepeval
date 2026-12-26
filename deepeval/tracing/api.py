@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Annotated, Dict, List, Optional, Union, Literal, Any
-from pydantic import BaseModel, Field, WrapSerializer
+from pydantic import BaseModel, Field, PrivateAttr, WrapSerializer
 
 from deepeval.test_case import ToolCall
 from deepeval.utils import make_model_config
@@ -101,6 +101,9 @@ class BaseApiSpan(BaseModel):
     model_config = make_model_config(
         use_enum_values=True, validate_assignment=True
     )
+
+    # See ``BaseSpan._otel_trace_id``.
+    _otel_trace_id: Optional[str] = PrivateAttr(default=None)
 
     uuid: str
     name: str = None
