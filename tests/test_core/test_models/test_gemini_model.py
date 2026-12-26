@@ -873,7 +873,9 @@ def test_gemini_interactions_store_defaults(
 
     assert output == "ok"
     assert cost.value is None
-    assert client.interactions.create.call_args.kwargs["store"] is expected_store
+    assert (
+        client.interactions.create.call_args.kwargs["store"] is expected_store
+    )
 
 
 @patch("deepeval.models.llms.gemini_model.require_dependency")
@@ -888,9 +890,7 @@ def test_gemini_interactions_multimodal_and_audio_input(
     audio_bytes = b"RIFFfakewav"
     audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
 
-    fake_img = MLLMImage(url=f"data:image/png;base64,{img_b64}", local=True)
-    fake_img.dataBase64 = img_b64
-    fake_img.mimeType = "image/png"
+    fake_img = MLLMImage(dataBase64=img_b64, mimeType="image/png")
     fake_audio = Audio(
         dataBase64=audio_b64,
         mimeType="audio/x-wav",
@@ -979,10 +979,18 @@ def test_gemini_interactions_outputs_fallback_and_vertexai_client(
 
 
 def test_google_retry_policy_handles_interactions_errors():
-    import importlib
+    import importlib.util
     import sys
     import types
     import deepeval.models.retry_policy as rp
+
+    def _load_isolated_retry_policy(modules_patch):
+        mod_name = "_deepeval_retry_policy_test_isolated"
+        spec = importlib.util.spec_from_file_location(mod_name, rp.__file__)
+        mod = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {**modules_patch, mod_name: mod}):
+            spec.loader.exec_module(mod)
+        return mod
 
     class ClientError(Exception):
         pass
@@ -1045,46 +1053,39 @@ def test_google_retry_policy_handles_interactions_errors():
     fake_genai.errors = fake_errors
     fake_google.genai = fake_genai
 
-    with patch.dict(
-        sys.modules,
+    reloaded = _load_isolated_retry_policy(
         {
             "google": fake_google,
             "google.genai": fake_genai,
             "google.genai.errors": fake_errors,
             "google.genai._interactions_errors": fake_interactions_errors,
-        },
-    ):
-        reloaded = importlib.reload(rp)
-        pred = reloaded.make_is_transient(reloaded.GOOGLE_ERROR_POLICY)
-        assert pred(RateLimitError("Error code: 429 - rate limit", 429)) is True
-        assert pred(InternalServerError("server error", 500)) is True
-        assert pred(APIStatusError("bad gateway", 502)) is True
-        assert pred(APIConnectionError("conn failed")) is True
-        assert pred(APITimeoutError("timeout")) is True
-        assert pred(AuthenticationError("401 unauthorized", 401)) is False
-        assert pred(PermissionDeniedError("403 forbidden", 403)) is False
-        assert pred(BadRequestError("400 bad request", 400)) is False
-        assert pred(NotFoundError("404 not found", 404)) is False
-        assert pred(ClientError("429 resource_exhausted")) is True
-        assert pred(ClientError("400 invalid argument")) is False
-        assert pred(ServerError("503 unavailable")) is True
+        }
+    )
+    pred = reloaded.make_is_transient(reloaded.GOOGLE_ERROR_POLICY)
+    assert pred(RateLimitError("Error code: 429 - rate limit", 429)) is True
+    assert pred(InternalServerError("server error", 500)) is True
+    assert pred(APIStatusError("bad gateway", 502)) is True
+    assert pred(APIConnectionError("conn failed")) is True
+    assert pred(APITimeoutError("timeout")) is True
+    assert pred(AuthenticationError("401 unauthorized", 401)) is False
+    assert pred(PermissionDeniedError("403 forbidden", 403)) is False
+    assert pred(BadRequestError("400 bad request", 400)) is False
+    assert pred(NotFoundError("404 not found", 404)) is False
+    assert pred(ClientError("429 resource_exhausted")) is True
+    assert pred(ClientError("400 invalid argument")) is False
+    assert pred(ServerError("503 unavailable")) is True
 
     # Older google-genai SDKs without _interactions_errors still load cleanly
-    with patch.dict(
-        sys.modules,
+    reloaded = _load_isolated_retry_policy(
         {
             "google": fake_google,
             "google.genai": fake_genai,
             "google.genai.errors": fake_errors,
             "google.genai._interactions_errors": None,
-        },
-    ):
-        reloaded = importlib.reload(rp)
-        assert reloaded.GOOGLE_ERROR_POLICY is not None
-        pred = reloaded.make_is_transient(reloaded.GOOGLE_ERROR_POLICY)
-        assert pred(ClientError("429 resource_exhausted")) is True
-        assert pred(ClientError("400 invalid argument")) is False
-        assert pred(ServerError("503 unavailable")) is True
-
-    # Ensure module returns to clean state after reload
-    importlib.reload(rp)
+        }
+    )
+    assert reloaded.GOOGLE_ERROR_POLICY is not None
+    pred = reloaded.make_is_transient(reloaded.GOOGLE_ERROR_POLICY)
+    assert pred(ClientError("429 resource_exhausted")) is True
+    assert pred(ClientError("400 invalid argument")) is False
+    assert pred(ServerError("503 unavailable")) is True
