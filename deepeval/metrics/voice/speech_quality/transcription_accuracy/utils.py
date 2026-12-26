@@ -80,12 +80,19 @@ def _without_repeated_phrases(words: List[str]) -> List[str]:
     """Drop a phrase said twice in a row, which some speech-to-text engines
     emit for one utterance."""
     words = list(words)
+    # A repeated phrase necessarily contains a repeated word. Most transcripts
+    # contain no repeated words, so avoid the quadratic candidate scan entirely
+    # for that common case.
+    if len(words) < 4 or len(set(words)) == len(words):
+        return words
+
     length = len(words) // 2
     while length >= 2:
         start = 0
         while start + 2 * length <= len(words):
             if (
-                words[start : start + length]
+                words[start] == words[start + length]
+                and words[start : start + length]
                 == words[start + length : start + 2 * length]
             ):
                 del words[start + length : start + 2 * length]
