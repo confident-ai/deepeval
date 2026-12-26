@@ -59,6 +59,7 @@ from deepeval.test_run.hyperparameters import (
 from deepeval.test_run.test_run import TEMP_FILE_PATH
 from deepeval.utils import (
     convert_keys_to_snake_case,
+    get_is_running_deepeval,
     get_or_create_event_loop,
     open_browser,
 )
@@ -1751,36 +1752,54 @@ class EvaluationDataset:
             raise ValueError("Unable to evaluate dataset with no goldens.")
         goldens = self.goldens
         with capture_evaluation_run(Entrypoint.EVALS_ITERATOR):
-            global_test_run_manager.reset()
+            # Under `deepeval test run` the CLI owns the run, as it does for
+            # `evaluate()`: resetting here would cancel its live stream, so
+            # these goldens join its run and the CLI wraps it up.
+            running_deepeval = get_is_running_deepeval()
+            if not running_deepeval:
+                global_test_run_manager.reset()
+            owns_stream = (
+                not running_deepeval
+                and global_test_run_manager.start_stream(identifier=identifier)
+            )
             start_time = time.perf_counter()
             test_results: List[TestResult] = []
 
-            if async_config.run_async:
-                loop = get_or_create_event_loop()
-                for golden in a_execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    identifier=identifier,
-                    loop=loop,
-                    trace_metrics=metrics,
-                    test_results=test_results,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    async_config=async_config,
-                ):
-                    yield golden
+            try:
+                if async_config.run_async:
+                    loop = get_or_create_event_loop()
+                    for golden in a_execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        identifier=identifier,
+                        loop=loop,
+                        trace_metrics=metrics,
+                        test_results=test_results,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        async_config=async_config,
+                    ):
+                        yield golden
 
-            else:
-                for golden in execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    trace_metrics=metrics,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    test_results=test_results,
-                    identifier=identifier,
-                ):
-                    yield golden
+                else:
+                    for golden in execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        trace_metrics=metrics,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        test_results=test_results,
+                        identifier=identifier,
+                    ):
+                        yield golden
+            except BaseException as error:
+                # Ctrl+C, an error, or the caller leaving the loop early
+                # stopped the run: end it on Confident AI with what it has.
+                # Anything the caller's loop body raises reaches this
+                # generator as GeneratorExit, so it ends the run as cancelled.
+                if owns_stream:
+                    global_test_run_manager.end_interrupted_stream(error)
+                raise
 
             end_time = time.perf_counter()
             run_duration = end_time - start_time
@@ -1799,6 +1818,13 @@ class EvaluationDataset:
             )
             # save test run
             global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+
+            if running_deepeval:
+                return EvaluationResult(
+                    test_results=test_results,
+                    confident_link=None,
+                    test_run_id=None,
+                )
 
             res = global_test_run_manager.wrap_up_test_run(
                 run_duration, display_table=False
