@@ -487,7 +487,8 @@ class BaseRollUpMetric(BaseVoiceMetric):
         if self.reports_timing_source and timing_source == TURN_TIMESTAMPS:
             reason += TURN_TIMESTAMPS_NOTE
         reason += dismissed_note(dismissed)
-        return 1.0 - len(flagged_by) / len(eligible), reason, breakdown
+        total = len(eligible)
+        return (total - len(flagged_by)) / total, reason, breakdown
 
 
 class BaseExchangeRollUpMetric(BaseRollUpMetric):

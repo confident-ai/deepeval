@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from deepeval.metrics import (
@@ -5,6 +7,7 @@ from deepeval.metrics import (
     ResponseDelayConsistencyMetric,
     ResponseLatencyMetric,
     TimeToFirstResponseMetric,
+    TurnTakingNaturalnessMetric,
     UserInterruptionMetric,
 )
 from deepeval.test_case import Turn
@@ -76,6 +79,27 @@ def test_score_is_the_share_of_agent_replies_without_the_issue(
     [event] = metric.score_breakdown["events"]
     assert event["type"] == event_type
     assert event["turn"] == 4
+
+
+@pytest.mark.parametrize(
+    "metric_class", [ResponseLatencyMetric, TurnTakingNaturalnessMetric]
+)
+@pytest.mark.parametrize(
+    "gaps,threshold,expected_score,passes",
+    [
+        ([3.5, 5.0, 5.0, 5.0, 5.0], 0.2, 1 / 5, True),
+        ([3.5, 3.5, 5.0], math.nextafter(2 / 3, 1.0), 2 / 3, False),
+    ],
+)
+def test_threshold_applies_to_the_share_of_on_time_replies(
+    metric_class, gaps, threshold, expected_score, passes
+):
+    metric = measure(
+        metric_class(threshold=threshold, use_speech_detection=False),
+        timed_call(gaps),
+    )
+    assert metric.success is passes
+    assert metric.score == expected_score
 
 
 @pytest.mark.parametrize("metric_class", METRICS)
