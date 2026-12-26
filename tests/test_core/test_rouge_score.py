@@ -99,3 +99,30 @@ def test_zero_width_joiners_stay_inside_words():
     ]
     # A joiner outside a word is not a token.
     assert tokenizer.tokenize("\u200c a") == ["a"]
+
+
+@pytest.mark.parametrize("score_type", SCORE_TYPES)
+def test_different_emoji_do_not_match(score_type):
+    # The invisible variation selector after each emoji used to be kept as a word.
+    text, other = "\u2600\ufe0f", "\u2708\ufe0f"
+    assert Scorer.rouge_score(text, other, score_type) == 0.0
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("\u2600\ufe0fhello\u2600\ufe0f", ["hello"]),
+        ("press 1\ufe0f\u20e3 now", ["press", "1", "now"]),  # keycap digit
+        (
+            "\u2764\ufe0f\u200d\U0001f525 hot",
+            ["hot"],
+        ),  # emoji joined with a ZWJ
+        ("a \u25cc\u0301 b", ["a", "b"]),  # accent on a symbol
+        (
+            "\u845b\U000e0100\u57ce",
+            ["\u845b", "\u57ce"],
+        ),  # Han + variation selector
+    ],
+)
+def test_marks_without_a_letter_are_not_words(text, expected):
+    assert _UnicodeRougeTokenizer().tokenize(text) == expected
