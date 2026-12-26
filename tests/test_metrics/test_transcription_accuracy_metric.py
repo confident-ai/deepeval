@@ -23,6 +23,7 @@ from deepeval.metrics.voice.speech_quality.transcription_accuracy.transcription_
     get_transcribed_exchanges,
 )
 from deepeval.metrics.voice.speech_quality.transcription_accuracy.utils import (
+    _without_repeated_phrases,
     word_errors,
     words_for_error_rate,
 )
@@ -672,6 +673,22 @@ def _measure_without_llm(turns, **metric_kwargs):
     )
     metric.measure(ConversationalTestCase(turns=turns))
     return metric
+
+
+@pytest.mark.parametrize(
+    "words, expected",
+    [
+        (["hello", "world", "hello", "world"], ["hello", "world"]),
+        (["a", "b", "a", "b", "c"], ["a", "b", "c"]),
+        (["a", "b", "a", "b", "a", "b"], ["a", "b"]),
+        (["a", "b", "c", "d"], ["a", "b", "c", "d"]),
+    ],
+)
+def test_repeated_phrases_are_removed_without_changing_other_words(words, expected):
+    original = list(words)
+
+    assert _without_repeated_phrases(words) == expected
+    assert words == original
 
 
 @pytest.mark.parametrize(
