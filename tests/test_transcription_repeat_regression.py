@@ -38,7 +38,9 @@ def test_random_repetitions():
         if n >= 4:
             length = rng.randrange(2, n // 2 + 1)
             start = rng.randrange(n - 2 * length + 1)
-            words[start + length : start + 2 * length] = words[start : start + length]
+            words[start + length : start + 2 * length] = words[
+                start : start + length
+            ]
         assert _without_repeated_phrases(words) == _reference(words)
 
 
