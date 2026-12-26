@@ -5,6 +5,8 @@ def test_quote_if_needed_preserves_already_quoted_values(tmp_path):
     handler = DotenvHandler(tmp_path / ".env.local")
     assert handler._quote_if_needed('"already quoted"') == '"already quoted"'
     assert handler._quote_if_needed("'already quoted'") == "'already quoted'"
+    assert handler._quote_if_needed('"a\\"b"') == '"a\\"b"'
+    assert handler._quote_if_needed('"a\\\\"') == '"a\\\\"'
     assert handler._quote_if_needed("plain") == "plain"
 
 
@@ -18,6 +20,14 @@ def test_quote_if_needed_escapes_inner_double_quotes_and_backslashes(tmp_path):
     handler = DotenvHandler(tmp_path / ".env.local")
     assert handler._quote_if_needed('hello "world"') == '"hello \\"world\\""'
     assert handler._quote_if_needed("a\\b c") == '"a\\\\b c"'
+
+
+def test_quote_if_needed_escapes_malformed_outer_quoted_values(tmp_path):
+    handler = DotenvHandler(tmp_path / ".env.local")
+    assert handler._quote_if_needed('"a" "b"') == '"\\"a\\" \\"b\\""'
+    assert handler._quote_if_needed("'a' 'b'") == "\"'a' 'b'\""
+    assert handler._quote_if_needed('"a""b"') == '"\\"a\\"\\"b\\""'
+    assert handler._quote_if_needed('"a\\"') == '"\\"a\\\\\\""'
 
 
 def test_upsert_writes_valid_quoted_values(tmp_path):
