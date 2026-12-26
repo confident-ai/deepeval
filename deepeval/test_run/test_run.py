@@ -52,15 +52,27 @@ from deepeval.prompt import (
 from rich.panel import Panel
 from rich.columns import Columns
 
+
+def _print_plain(message: str, *, stderr: bool = False) -> None:
+    """Print `message` exactly as it is.
+
+    `print` here is rich's: it wraps at the console width, which is 80
+    columns whenever the stream is not a terminal, and it reads `[...]` in
+    the text as markup. Messages that carry a path or an exception go
+    through this instead, so a long path is not broken across lines in a CI
+    log and a folder named `[run 3]` is not dropped from it.
+    """
+    Console(stderr=stderr, soft_wrap=True, markup=False, highlight=False).print(
+        message
+    )
+
+
 portalocker = None
 if not is_read_only_env():
     try:
         import portalocker
     except Exception as e:
-        print(
-            f"Warning: failed to import portalocker: {e}",
-            file=sys.stderr,
-        )
+        _print_plain(f"Warning: failed to import portalocker: {e}", stderr=True)
 else:
     print(
         "Warning: DeepEval is configured for read only environment. Test runs will not be written to disk."
@@ -809,9 +821,9 @@ class TestRunManager:
                 json.JSONDecodeError,
                 portalocker.exceptions.LockException,
             ) as e:
-                print(
+                _print_plain(
                     f"Warning: Could not load test run from disk: {e}",
-                    file=sys.stderr,
+                    stderr=True,
                 )
 
         return self.test_run
@@ -894,9 +906,9 @@ class TestRunManager:
                 json.JSONDecodeError,
                 portalocker.exceptions.LockException,
             ) as e:
-                print(
+                _print_plain(
                     f"Warning: Could not update test run on disk: {e}",
-                    file=sys.stderr,
+                    stderr=True,
                 )
                 if self.test_run is None:
                     # guarantee a valid in-memory run so the update can proceed.
@@ -1469,7 +1481,7 @@ class TestRunManager:
             return
 
         if target_dir.exists() and target_dir.is_file():
-            print(
+            _print_plain(
                 f"❌ Error: results_folder={target_dir} already exists and is a file.\n"
                 "Detailed results won't be saved. Please specify a folder or an available path."
             )
@@ -1478,11 +1490,11 @@ class TestRunManager:
         try:
             path = write_test_run(target_dir, self.test_run)
             self.last_saved_path = path
-            print(f"Test run saved at {path}")
+            _print_plain(f"Test run saved at {path}")
         except Exception as e:
-            print(
+            _print_plain(
                 f"Warning: failed to save test run to {target_dir}: {e}",
-                file=sys.stderr,
+                stderr=True,
             )
 
     def _save_test_run_to_sqlite(self):
@@ -1505,15 +1517,15 @@ class TestRunManager:
         try:
             run_id = sqlite_store.write_test_run(self.test_run, db_path)
         except Exception as e:
-            print(
+            _print_plain(
                 f"Warning: failed to save test run to {db_path}: {e}",
-                file=sys.stderr,
+                stderr=True,
             )
             return
 
         self.last_saved_path = db_path
         self.last_saved_run_id = run_id
-        print(f"Test run saved to {db_path} (run id {run_id})")
+        _print_plain(f"Test run saved to {db_path} (run id {run_id})")
 
     def _record_confident_test_run_id(
         self, confident_test_run_id: Optional[str]
@@ -1534,10 +1546,10 @@ class TestRunManager:
                 confident_test_run_id,
             )
         except Exception as e:
-            print(
+            _print_plain(
                 f"Warning: could not record Confident AI test run id in "
                 f"{self.last_saved_path}: {e}",
-                file=sys.stderr,
+                stderr=True,
             )
 
     def wrap_up_test_run(
