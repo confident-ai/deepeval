@@ -17,7 +17,7 @@ def test_quote_if_needed_quotes_single_quote_chars(tmp_path):
 def test_quote_if_needed_escapes_inner_double_quotes_and_backslashes(tmp_path):
     handler = DotenvHandler(tmp_path / ".env.local")
     assert handler._quote_if_needed('hello "world"') == '"hello \\"world\\""'
-    assert handler._quote_if_needed('a\\b c') == '"a\\\\b c"'
+    assert handler._quote_if_needed("a\\b c") == '"a\\\\b c"'
 
 
 def test_upsert_writes_valid_quoted_values(tmp_path):

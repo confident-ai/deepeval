@@ -19,7 +19,7 @@ class DotenvHandler:
             or (val.startswith("'") and val.endswith("'"))
         ):
             return val
-        if any(c in val for c in ' #\t"\''):
+        if any(c in val for c in " #\t\"'"):
             escaped = val.replace("\\", "\\\\").replace('"', '\\"')
             return f'"{escaped}"'
         return val
