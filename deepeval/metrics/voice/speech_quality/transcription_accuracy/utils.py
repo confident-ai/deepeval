@@ -103,7 +103,10 @@ def _without_repeated_phrases(words: List[str]) -> List[str]:
                 )
                 for z in range(hi - 1, lo - 1, -1):
                     length = positions[z] - i
-                    if best is not None and (length, -i) <= (best[0], -best[1]):
+                    if best is not None and (length, -i) <= (
+                        best[0],
+                        -best[1],
+                    ):
                         break
                     if length == ceiling and i < start:
                         continue
@@ -112,7 +115,10 @@ def _without_repeated_phrases(words: List[str]) -> List[str]:
                         != words[i + 2 * length - 2 : i + 2 * length]
                     ):
                         continue
-                    if words[i : i + length] == words[i + length : i + 2 * length]:
+                    if (
+                        words[i : i + length]
+                        == words[i + length : i + 2 * length]
+                    ):
                         best = (length, i)
                         break
         if best is None:
