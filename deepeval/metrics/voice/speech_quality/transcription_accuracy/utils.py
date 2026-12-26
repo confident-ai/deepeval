@@ -1,4 +1,5 @@
 import re
+from itertools import accumulate
 from typing import List, Tuple
 
 # Differences the LLM judge is told are harmless are normalised away first,
@@ -166,6 +167,18 @@ def word_errors_within(transcribed: str, nearby: str) -> Tuple[int, int]:
     speech heard nearby, and the number of words in the transcript."""
     hypothesis = words_for_error_rate(transcribed)
     reference = words_for_error_rate(nearby)
+    # As in word_errors, "home page" matches "homepage". The stretch
+    # still has to start and end at word boundaries in the nearby speech.
+    transcript = "".join(hypothesis)
+    speech = "".join(reference)
+    boundaries = set(accumulate(map(len, reference), initial=0))
+    if any(
+        start + len(transcript) in boundaries
+        and speech.startswith(transcript, start)
+        for start in boundaries
+    ):
+        return 0, len(hypothesis)
+
     # The transcript may start anywhere in the speech and stop anywhere.
     previous = [0] * (len(reference) + 1)
     for row, written_word in enumerate(hypothesis, start=1):
