@@ -83,21 +83,28 @@ def test_generate_test_cases_requests_tensors(
     assert golden.actual_output == "decoded"
 
 
-def test_callback_uses_the_processing_class_of_the_trainer(
-    callback_module, monkeypatch
+# A transformers 5 Trainer has no `tokenizer` attribute, and an older one has
+# no `processing_class` attribute.
+@pytest.mark.parametrize(
+    "attributes",
+    [("processing_class",), ("tokenizer",), ("processing_class", "tokenizer")],
+    ids=["processing_class", "tokenizer_only", "processing_class_is_none"],
+)
+def test_callback_reads_the_tokenizer_of_the_trainer(
+    callback_module, monkeypatch, attributes
 ):
     generate_test_cases = Mock(return_value=[])
     monkeypatch.setattr(
         callback_module, "generate_test_cases", generate_test_cases
     )
     tokenizer = FakeTokenizer()
-    # A transformers 5 Trainer has no `tokenizer` attribute.
     trainer = SimpleNamespace(
         model=object(),
-        processing_class=tokenizer,
         args=SimpleNamespace(num_train_epochs=1),
         remove_callback=Mock(),
+        **dict.fromkeys(attributes),
     )
+    setattr(trainer, attributes[-1], tokenizer)
     callback = callback_module.DeepEvalHuggingFaceCallback(
         trainer=trainer, evaluation_dataset=SimpleNamespace()
     )
