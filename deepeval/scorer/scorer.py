@@ -22,6 +22,11 @@ def _is_cjk_char(ch: str) -> bool:
     )
 
 
+def _is_variation_selector(ch: str) -> bool:
+    """Invisible characters that select a glyph for the previous character, e.g. the emoji form of a symbol."""
+    return 0xFE00 <= ord(ch) <= 0xFE0F or 0xE0100 <= ord(ch) <= 0xE01EF
+
+
 _JOINERS = "\u200c\u200d"  # zero width non-joiner, zero width joiner
 
 
@@ -52,11 +57,16 @@ class _UnicodeRougeTokenizer:
 
         # NFC so that composed and decomposed spellings of the same text ("café", "cafe\u0301") match.
         for ch in unicodedata.normalize("NFC", text.lower()):
-            if ch in _JOINERS:
-                # ZWNJ/ZWJ shape how letters join (Persian, Indic scripts) and do not end a word.
+            category = unicodedata.category(ch)
+            if _is_variation_selector(ch):
+                continue
+            if ch in _JOINERS or category in ("Mn", "Mc"):
+                # Combining marks and ZWNJ/ZWJ (which shape how letters join in Persian and
+                # Indic scripts) belong to the word they follow; after a symbol they are
+                # part of an emoji, not a word.
                 if word:
                     word.append(ch)
-            elif unicodedata.category(ch)[0] not in "LMN":
+            elif category[0] not in "LN":
                 flush()
             elif _is_cjk_char(ch):
                 flush()
