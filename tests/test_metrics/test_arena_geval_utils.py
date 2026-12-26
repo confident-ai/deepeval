@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from deepeval.metrics.arena_g_eval.utils import format_arena_test_case
 from deepeval.test_case import (
     ArenaTestCase,
@@ -102,3 +104,51 @@ def test_arena_prompt_keeps_non_ascii_text_readable():
     assert korean_input in prompt_section
     assert korean_output in prompt_section
     assert "\\u" not in prompt_section
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        [SingleTurnParams.METADATA],
+        [SingleTurnParams.TAGS],
+        [SingleTurnParams.METADATA, SingleTurnParams.TAGS],
+        [SingleTurnParams.ACTUAL_OUTPUT],
+    ],
+)
+def test_arena_prompt_contains_only_selected_contestant_fields(params):
+    contestants = [
+        Contestant(
+            name=name,
+            test_case=LLMTestCase(
+                input="Recommend a route.",
+                actual_output="Take the train.",
+                metadata=metadata,
+                tags=tags,
+            ),
+        )
+        for name, metadata, tags in [
+            (
+                "baseline",
+                {"route": {"transfers": 2, "city": "Zürich"}},
+                ["直通"],
+            ),
+            ("candidate", {}, []),
+        ]
+    ]
+    formatted, names = format_arena_test_case(
+        params, ArenaTestCase(contestants=contestants)
+    )
+    payload = repr(formatted)
+    if SingleTurnParams.METADATA in params:
+        assert "Zürich" in payload
+    if SingleTurnParams.TAGS in params:
+        assert "直通" in payload
+    entries = json.loads(payload)["arena_test_cases"]
+    by_name = {
+        names[alias]: json.loads(entry) for alias, entry in entries.items()
+    }
+    for contestant in contestants:
+        assert by_name[contestant.name] == {
+            param.value: getattr(contestant.test_case, param.value)
+            for param in params
+        }
