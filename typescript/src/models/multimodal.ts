@@ -146,3 +146,17 @@ export async function bedrockContent(prompt: string): Promise<Part[]> {
   }
   return content;
 }
+
+/** Gemini Interactions API input. Text stays a string; images use typed blocks. */
+export async function geminiInteractionInput(prompt: string): Promise<string | Part[]> {
+  if (!checkIfMultimodal(prompt)) return prompt;
+  const input: Part[] = [];
+  for (const part of convertToMultiModalArray(prompt)) {
+    if (typeof part === "string") input.push({ type: "text", text: part });
+    else {
+      const { mimeType, data } = await imageBytes(part);
+      input.push({ type: "image", data, mime_type: mimeType });
+    }
+  }
+  return input;
+}
