@@ -20,23 +20,19 @@ class DotenvHandler:
         ):
             quote = val[0]
             inner = val[1:-1]
-            if quote == "'":
-                if "'" not in inner:
-                    return val
-            else:
-                i = 0
-                valid = True
-                while i < len(inner):
-                    ch = inner[i]
-                    if ch == "\\":
-                        i += 2
-                        continue
-                    if ch == '"':
-                        valid = False
-                        break
-                    i += 1
-                if valid and i == len(inner):
-                    return val
+            i = 0
+            valid = True
+            while i < len(inner):
+                ch = inner[i]
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == quote:
+                    valid = False
+                    break
+                i += 1
+            if valid and i == len(inner):
+                return val
         if any(c in val for c in " #\t\"'"):
             escaped = val.replace("\\", "\\\\").replace('"', '\\"')
             return f'"{escaped}"'
