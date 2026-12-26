@@ -684,7 +684,9 @@ def _measure_without_llm(turns, **metric_kwargs):
         (["a", "b", "c", "d"], ["a", "b", "c", "d"]),
     ],
 )
-def test_repeated_phrases_are_removed_without_changing_other_words(words, expected):
+def test_repeated_phrases_are_removed_without_changing_other_words(
+    words, expected
+):
     original = list(words)
 
     assert _without_repeated_phrases(words) == expected
