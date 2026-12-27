@@ -11,7 +11,13 @@ from deepeval.metrics.agent_judge import AgentJudge
 from deepeval.metrics.g_eval import Rubric
 from deepeval.models import LLMToolCall, LLMToolResponse
 from deepeval.semantic_layer.evaluator import EvaluatorEvalMode, EvaluatorTarget
-from deepeval.test_case import Audio, ConversationalTestCase, LLMTestCase, Turn
+from deepeval.test_case import (
+    Audio,
+    ConversationalTestCase,
+    LLMTestCase,
+    ToolCall,
+    Turn,
+)
 from tests.test_metrics.system_one_fakes import (
     CannedLLM,
     FakeSystemOneModel,
@@ -192,6 +198,104 @@ def test_find_evaluators_hides_ones_the_test_case_cannot_feed():
     )
 
 
+@pytest.mark.parametrize(
+    "called, expected, score",
+    [
+        ([], [], 1.0),
+        ([ToolCall(name="search")], [], 0.0),
+        ([], [ToolCall(name="search")], 0.0),
+    ],
+)
+def test_empty_tool_lists_still_allow_tool_correctness(called, expected, score):
+    case = LLMTestCase(
+        input="Find my order.",
+        actual_output="Done.",
+        tools_called=called,
+        expected_tools=expected,
+    )
+    metric, model = judge(
+        [
+            call("read_test_case"),
+            call("find_evaluators", concern="tool_use"),
+            call("run_evaluator", name="tool_correctness"),
+            verdict(score),
+        ]
+    )
+    metric.measure(case, _show_indicator=False)
+
+    read, found, ran = (json.loads(s["result"]) for s in _steps(model))
+    assert [t["name"] for t in read["tools_called"]] == [t.name for t in called]
+    assert [t["name"] for t in read["expected_tools"]] == [
+        t.name for t in expected
+    ]
+    assert "tool_correctness" in [e["name"] for e in found["evaluators"]]
+    assert ran["score"] == score
+
+
+@pytest.mark.parametrize(
+    "expected",
+    [[], [ToolCall(name="lookup", input_parameters={"id": "B2"}, turn=1)]],
+)
+def test_read_conversation_includes_expected_tools(expected):
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="Where is my order?"),
+            Turn(role="assistant", content="Shipped."),
+        ],
+        expected_tools=expected,
+    )
+    metric, model = judge([call("read_conversation"), verdict(0.8)])
+    metric.measure(convo, _show_indicator=False)
+
+    read = json.loads(_steps(model)[0]["result"])
+    assert read["expected_tools"] == [
+        tool.model_dump(mode="json", exclude_none=True) for tool in expected
+    ]
+
+
+def test_read_conversation_pages_expected_tools_past_the_preview():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="Where is my order?"),
+            Turn(role="assistant", content="Shipped."),
+        ],
+        expected_tools=[
+            ToolCall(name="search", input_parameters={"query": "x" * 5000}),
+            ToolCall(name="track_shipment", turn=1),
+        ],
+    )
+    metric, model = judge(
+        [
+            call("read_conversation"),
+            call("read_conversation", field="expected_tools"),
+            verdict(0.5),
+        ]
+    )
+    metric.measure(convo, _show_indicator=False)
+    listing, first = (json.loads(s["result"]) for s in _steps(model))
+    assert "track_shipment" not in listing["expected_tools"]
+    assert "expected_tools" in listing["note"]
+    assert "track_shipment" not in first["text"]
+
+    metric, model = judge(
+        [
+            call(
+                "read_conversation",
+                field="expected_tools",
+                offset=first["next_offset"],
+            ),
+            verdict(0.5),
+        ]
+    )
+    metric.measure(convo, _show_indicator=False)
+    second = json.loads(_steps(model)[0]["result"])
+    assert "next_offset" not in second
+    assert json.loads(first["text"] + second["text"]) == [
+        tool.model_dump(mode="json", exclude_none=True)
+        for tool in convo.expected_tools
+    ]
+
+
 def test_conversation_gets_conversation_tools():
     convo = ConversationalTestCase(
         turns=[
@@ -208,6 +312,7 @@ def test_conversation_gets_conversation_tools():
     assert read["total_turns"] == 2
     assert [t["content"] for t in read["turns"]] == ["hello"]
     assert read["scenario"] == "greeting"
+    assert "expected_tools" not in read
     assert '"read_test_case"' not in model.prompts[0]
 
 
@@ -222,10 +327,18 @@ def test_conversation_turns_leave_out_their_audio():
             Turn(role="user", content="hi"),
         ]
     )
-    metric, model = judge([call("read_conversation"), verdict(0.8)])
+    metric, model = judge(
+        [
+            call("read_conversation"),
+            call("read_conversation", field="turns"),
+            verdict(0.8),
+        ]
+    )
     metric.measure(convo, _show_indicator=False)
 
-    voiced, silent = json.loads(_steps(model)[0]["result"])["turns"]
+    listing, missing = (json.loads(s["result"]) for s in _steps(model))
+    assert "error" in missing
+    voiced, silent = listing["turns"]
     assert "audio" not in voiced and voiced["has_audio"] is True
     assert "has_audio" not in silent
 
