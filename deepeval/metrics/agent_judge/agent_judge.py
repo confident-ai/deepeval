@@ -427,9 +427,12 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                 [
                     JudgeTool(
                         name="list_spans",
-                        description="List the spans in the AI agent's trace, as an outline: each span's id, depth, name and type, and when they are known its start time and status. The first span's start time is when the trace ran.",
-                        parameters={"type": "object", "properties": {}},
-                        fn=lambda args: self._list_spans(test_case),
+                        description="List the spans in the AI agent's trace in depth-first order: id, depth, name, type and, when known, start time and status. The first span's start time is when the trace ran. Long outlines return pages of `spans`. Pass `next_offset` as `offset` to read on.",
+                        parameters={
+                            "type": "object",
+                            "properties": {"offset": {"type": "integer"}},
+                        },
+                        fn=lambda args: self._list_spans(test_case, args),
                     ),
                     JudgeTool(
                         name="read_span",
@@ -1189,9 +1192,21 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                 result[name] = _preview(_jsonable(value))
         return result
 
-    def _list_spans(self, test_case: LLMTestCase) -> List[Dict[str, Any]]:
-        return [
-            {
+    def _list_spans(
+        self, test_case: LLMTestCase, args: Dict[str, Any]
+    ) -> Union[List[Dict[str, Any]], Dict[str, Any]]:
+        offset = max(int(args.get("offset") or 0), 0)
+        spans = []
+        size = 2  # JSON list brackets
+        # Count encoded characters as _render does. Reserve room for the
+        # cursor only when we need a page instead of the complete list.
+        page_end = 0
+        for index, (span_id, depth, span) in enumerate(
+            _walk_spans(test_case._trace_dict)
+        ):
+            if index < offset:
+                continue
+            row = {
                 "id": span_id,
                 "depth": depth,
                 "name": span.get("name"),
@@ -1202,8 +1217,31 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                     if span.get(key) is not None
                 },
             }
-            for span_id, depth, span in _walk_spans(test_case._trace_dict)
-        ]
+            size += len(json.dumps(row, default=str)) + (2 if spans else 0)
+            spans.append(row)
+            if size <= _MAX_PAGE_CHARS:
+                page_end = len(spans)
+            elif size > _MAX_RESULT_CHARS and len(spans) > 1:
+                # Look one past an oversized first span to tell if it has
+                # a successor, without materializing the entire trace.
+                break
+
+        # Preserve the existing list whenever the entire outline fits.
+        if not offset and size <= _MAX_RESULT_CHARS:
+            return spans
+        if spans and not page_end:
+            # Even a single oversized name must leave a usable id and let
+            # the judge advance to the next span.
+            spans[0] = {
+                "id": spans[0]["id"],
+                "depth": spans[0]["depth"],
+                "note": "Long span. Use read_span with this id for details.",
+            }
+            page_end = 1
+        result: Dict[str, Any] = {"spans": spans[:page_end]}
+        if page_end < len(spans):
+            result["next_offset"] = offset + page_end
+        return result
 
     def _read_span(
         self, test_case: LLMTestCase, args: Dict[str, Any]

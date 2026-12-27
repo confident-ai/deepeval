@@ -316,6 +316,93 @@ def test_the_span_outline_shows_times_and_status_when_the_trace_has_them():
     assert outline[1]["status"] == "ERRORED" and "start_time" not in outline[1]
 
 
+def test_span_outline_stays_a_list_when_it_fits_without_a_cursor():
+    traced = LLMTestCase(input="q", actual_output="a")
+    # Larger than the page budget but below the final tool result limit.
+    traced._trace_dict = {"name": "a" * 5000, "type": "agent"}
+    metric, model = judge([call("list_spans"), verdict(1)])
+    metric.measure(traced, _show_indicator=False)
+
+    [span] = json.loads(_steps(model)[0]["result"])
+    assert span["name"] == traced._trace_dict["name"]
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_long_span_outline_preserves_nested_ids_and_late_failures(native):
+    traced = LLMTestCase(input="q", actual_output="a")
+    traced._trace_dict = {
+        "name": "agent",
+        "type": "agent",
+        "children": [
+            {
+                "name": "a" * 3200,
+                "type": "agent",
+                "children": [{"name": "b" * 3200, "type": "tool"}],
+            },
+            {
+                "name": "verify",
+                "type": "tool",
+                "status": "ERRORED",
+                "output": "Missing citation",
+            },
+        ],
+    }
+    if native:
+        metric, model = native_judge(
+            [
+                [use("list_spans")],
+                [use("list_spans", offset=2)],
+                [use("read_span", id="0.1")],
+                [give(0)],
+            ]
+        )
+    else:
+        metric, model = judge(
+            [
+                call("list_spans"),
+                call("list_spans", offset=2),
+                call("read_span", id="0.1"),
+                verdict(0),
+            ]
+        )
+    metric.measure(traced, _show_indicator=False)
+
+    if native:
+        results = [
+            m["content"]
+            for m in model.requests[-1]["messages"]
+            if m["role"] == "tool"
+        ]
+    else:
+        results = [s["result"] for s in _steps(model)]
+    first, last, detail = map(json.loads, results)
+    assert first["next_offset"] == 2
+    assert "next_offset" not in last
+    spans = first["spans"] + last["spans"]
+    assert [s["id"] for s in spans] == ["0", "0.0", "0.0.0", "0.1"]
+    assert spans[-1]["status"] == "ERRORED"
+    assert detail["output"] == "Missing citation"
+
+
+def test_single_oversized_span_does_not_block_the_rest_of_the_trace():
+    traced = LLMTestCase(input="q", actual_output="a")
+    traced._trace_dict = {
+        "name": "検索" * 3200,
+        "type": "agent",
+        "children": [{"name": "verify", "type": "tool"}],
+    }
+    metric, model = judge(
+        [call("list_spans"), call("list_spans", offset=1), verdict(0)]
+    )
+    metric.measure(traced, _show_indicator=False)
+
+    first, last = (json.loads(s["result"]) for s in _steps(model))
+    assert first["spans"][0]["id"] == "0"
+    assert "read_span" in first["spans"][0]["note"]
+    assert first["next_offset"] == 1
+    assert last["spans"][0]["id"] == "0.0"
+
+
 def test_a_long_span_field_is_read_in_pieces():
     results = [{"flight": i, "price": 100 + i} for i in range(400)]
     traced = LLMTestCase(input="q", actual_output="a")
