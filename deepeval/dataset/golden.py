@@ -17,21 +17,14 @@ from deepeval.test_case import (
     MLLMImage,
     RetrievedContextData,
 )
-from deepeval.test_case.llm_test_case import _MLLM_IMAGE_REGISTRY
+from deepeval.test_case.llm_test_case import collect_images_mapping
 from .expectations import Expectations
 
-
-InterruptionLevel = Literal["rare", "normal", "frequent"]
 OverlapBehavior = Literal["yield", "adaptive", "insist"]
 
-_INTERRUPTION_LEVELS = ("rare", "normal", "frequent")
 _OVERLAP_BEHAVIORS = ("yield", "adaptive", "insist")
 
-_FREQUENCY_PROSE = {
-    "rare": "You rarely cut in while the agent is still speaking.",
-    "normal": "You sometimes cut in while the agent is still speaking.",
-    "frequent": "You often cut in while the agent is still speaking.",
-}
+_INTERRUPTION_PROSE = "You sometimes cut in while the agent is still speaking."
 _OVERLAP_PROSE = {
     "yield": "If you both end up talking at once, you back off and let the agent finish.",
     "adaptive": "If you both end up talking at once, you hold on briefly and then back off.",
@@ -39,27 +32,40 @@ _OVERLAP_PROSE = {
 }
 
 
+def _turn_range(every: Union[int, Tuple[int, int]]) -> Tuple[int, int]:
+    pair = tuple(every) if isinstance(every, (tuple, list)) else (every, every)
+    lo, hi = pair if len(pair) == 2 else (0, 0)
+    if (
+        any(isinstance(n, bool) or not isinstance(n, int) for n in (lo, hi))
+        or lo < 1
+        or lo > hi
+    ):
+        raise ValueError(
+            f"Invalid interruption cadence {every!r}; expected a whole number "
+            "of agent turns of at least 1, or a (fewest, most) pair of them."
+        )
+    return lo, hi
+
+
 @dataclass
 class InterruptionBehavior:
-    """How readily the simulated caller talks over the agent.
+    """When the simulated caller talks over the agent.
 
     Set on ``Persona(interruption_behavior=...)`` to enable duplex barge-in;
     leaving it ``None`` keeps the half-duplex turn-based path.
 
-    ``frequency`` controls how readily the caller interrupts. ``overlap``
-    controls whether they yield, adapt, or insist when both sides keep talking.
-    Floor-control timing is selected internally as a coordinated preset.
+    ``every`` is how many agent turns pass between interruptions: a number for
+    a fixed cadence, or a ``(fewest, most)`` pair to pick at random from each
+    time. ``overlap`` controls whether the caller yields, adapts, or insists
+    when both sides keep talking. Floor-control timing is selected internally
+    as a coordinated preset.
     """
 
-    frequency: InterruptionLevel = "normal"
+    every: Union[int, Tuple[int, int]] = (2, 3)
     overlap: OverlapBehavior = "adaptive"
 
     def __post_init__(self) -> None:
-        if self.frequency not in _INTERRUPTION_LEVELS:
-            raise ValueError(
-                f"Invalid interruption frequency {self.frequency!r}; expected "
-                "'rare', 'normal', or 'frequent'."
-            )
+        self.every = _turn_range(self.every)
         if self.overlap not in _OVERLAP_BEHAVIORS:
             raise ValueError(
                 f"Invalid overlap behavior {self.overlap!r}; expected "
@@ -123,9 +129,7 @@ class Persona(BaseModel):
 
         behavior: List[str] = []
         if self.interruption_behavior is not None:
-            behavior.append(
-                _FREQUENCY_PROSE[self.interruption_behavior.frequency]
-            )
+            behavior.append(_INTERRUPTION_PROSE)
             behavior.append(_OVERLAP_PROSE[self.interruption_behavior.overlap])
         if not self.speaks_first:
             behavior.append(
@@ -219,12 +223,16 @@ class Golden(BaseModel):
     source_file: Optional[str] = Field(
         default=None, serialization_alias="sourceFile"
     )
+    source_files: Optional[List[str]] = Field(
+        default=None, serialization_alias="sourceFiles"
+    )
+    tags: Optional[List[str]] = Field(default=None)
     name: Optional[str] = Field(default=None)
     custom_column_key_values: Optional[Dict[str, str]] = Field(
         default=None, serialization_alias="customColumnKeyValues"
     )
     expectations: Optional[Expectations] = Field(default=None)
-    expected_labels: Optional[Dict[str, str]] = Field(
+    expected_labels: Optional[Dict[str, Union[str, List[str]]]] = Field(
         default=None,
         serialization_alias="expectedLabels",
         validation_alias=AliasChoices("expectedLabels", "expected_labels"),
@@ -277,39 +285,18 @@ class Golden(BaseModel):
         return self
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.input)
-        extract_ids_from_string(self.actual_output)
-        extract_ids_from_string(self.expected_output)
-        extract_ids_from_list(self.context)
-        if self.retrieval_context:
-            extract_ids_from_list(
-                [
+        return collect_images_mapping(
+            [
+                self.input,
+                self.actual_output,
+                self.expected_output,
+                *(self.context or []),
+                *(
                     c.context if isinstance(c, RetrievedContextData) else c
-                    for c in self.retrieval_context
-                ]
-            )
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+                    for c in self.retrieval_context or []
+                ),
+            ]
+        )
 
     def _prepare_for_api(self) -> None:
         self.name = None
@@ -337,15 +324,24 @@ class ConversationalGolden(BaseModel):
         default=None, serialization_alias="additionalMetadata"
     )
     comments: Optional[str] = Field(default=None)
+    source_files: Optional[List[str]] = Field(
+        default=None, serialization_alias="sourceFiles"
+    )
+    tags: Optional[List[str]] = Field(default=None)
     name: Optional[str] = Field(default=None)
     custom_column_key_values: Optional[Dict[str, str]] = Field(
         default=None, serialization_alias="customColumnKeyValues"
     )
     expectations: Optional[Expectations] = Field(default=None)
-    expected_labels: Optional[Dict[str, str]] = Field(
+    expected_labels: Optional[Dict[str, Union[str, List[str]]]] = Field(
         default=None,
         serialization_alias="expectedLabels",
         validation_alias=AliasChoices("expectedLabels", "expected_labels"),
+    )
+    expected_tools: Optional[List[ToolCall]] = Field(
+        default=None,
+        serialization_alias="expectedTools",
+        validation_alias=AliasChoices("expectedTools", "expected_tools"),
     )
     turns: Optional[List[Turn]] = Field(default=None)
     multimodal: bool = Field(False, exclude=True)
@@ -410,46 +406,19 @@ class ConversationalGolden(BaseModel):
         return self
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.scenario)
-        extract_ids_from_string(self.expected_outcome)
-        extract_ids_from_list(self.context)
-        extract_ids_from_string(self.user_description)
-        if self.turns:
-            for turn in self.turns:
-                extract_ids_from_string(turn.content)
-                if turn.retrieval_context:
-                    extract_ids_from_list(
-                        [
-                            (
-                                c.context
-                                if isinstance(c, RetrievedContextData)
-                                else c
-                            )
-                            for c in turn.retrieval_context
-                        ]
-                    )
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+        texts = [
+            self.scenario,
+            self.expected_outcome,
+            *(self.context or []),
+            self.user_description,
+        ]
+        for turn in self.turns or []:
+            texts.append(turn.content)
+            texts.extend(
+                c.context if isinstance(c, RetrievedContextData) else c
+                for c in turn.retrieval_context or []
+            )
+        return collect_images_mapping(texts)
 
     def _prepare_for_api(self) -> None:
         self.name = None

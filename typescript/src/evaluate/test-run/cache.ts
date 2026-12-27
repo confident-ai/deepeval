@@ -5,11 +5,13 @@ import { expectationEvidence } from "@/evaluate/expectations";
 
 import * as fs from "fs";
 import * as path from "path";
+import type { ZodType } from "zod";
 import { CACHE_FILE, HIDDEN_DIR } from "@/constants";
 import { isReadOnlyFileSystem } from "@/config/utils";
 import { getLogger } from "@/logger";
 import { ConversationalTestCase, resolveRetrievalContext } from "@/test-case";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
+import { toJsonSchema } from "@/models/utils";
 import type { AnyTestCase, MetricData } from "@/evaluate/types";
 
 const logger = getLogger("deepeval.cache");
@@ -22,6 +24,25 @@ interface MetricConfiguration {
   evaluationModel?: string;
   strictMode: boolean;
   includeReason: boolean;
+  criteria?: string | null;
+  evaluationSteps?: string[] | null;
+  evaluationParams?: string[] | null;
+  rubric?: unknown[] | null;
+  expectedSchema?: Record<string, unknown> | null;
+  topLogprobs?: number | null;
+  /** Fingerprint of the user's prompt overrides, never the functions. */
+  evaluationTemplate?: string | null;
+}
+
+/** Read off a metric without importing the metric classes into the cache. */
+interface MetricDefinition {
+  criteria?: string;
+  evaluationSteps?: string[];
+  evaluationParams?: string[];
+  rubric?: unknown[];
+  expectedSchema?: ZodType;
+  topLogprobs?: number;
+  evaluationTemplate?: unknown;
 }
 
 interface CachedMetric {
@@ -89,14 +110,48 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
   });
 }
 
+/**
+ * Prompt overrides change what the judge is asked, so a cached score is only
+ * reused for the same overrides. Functions are keyed on their source text
+ * (same `String(fn)` per key), stored as JSON-ready strings — mirroring how
+ * `expectedSchema` is stored JSON-ready rather than as a Zod object.
+ */
+function templateFingerprint(override: unknown): string | null {
+  if (override == null) return null;
+  if (typeof override !== "object") return String(override);
+  return JSON.stringify(
+    Object.keys(override as Record<string, unknown>)
+      .sort()
+      .map((key) => [key, String((override as Record<string, unknown>)[key])]),
+  );
+}
+
 function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
+  const definition = metric as BaseMetricCore & MetricDefinition;
   return {
     evalMode: metric.evalMode,
     threshold: metric.threshold,
     evaluationModel: metric.evaluationModel,
     strictMode: metric.strictMode,
     includeReason: metric.includeReason,
+    criteria: definition.criteria ?? null,
+    evaluationSteps:
+      definition.criteria == null ? (definition.evaluationSteps ?? null) : null,
+    evaluationParams: definition.evaluationParams ?? null,
+    rubric: definition.rubric ?? null,
+    expectedSchema: definition.expectedSchema
+      ? toJsonSchema(definition.expectedSchema)
+      : null,
+    // GEval's score is the log-prob weighted expectation over these
+    // alternatives (g-eval/utils.ts), so it belongs beside the other knobs.
+    topLogprobs: definition.topLogprobs ?? null,
+    evaluationTemplate: templateFingerprint(definition.evaluationTemplate),
   };
+}
+
+/** Compares JSON values, so a configuration read back from disk still matches. */
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
 function sameConfiguration(
@@ -108,7 +163,14 @@ function sameConfiguration(
     a.threshold === b.threshold &&
     a.evaluationModel === b.evaluationModel &&
     a.strictMode === b.strictMode &&
-    a.includeReason === b.includeReason
+    a.includeReason === b.includeReason &&
+    sameValue(a.criteria, b.criteria) &&
+    sameValue(a.evaluationSteps, b.evaluationSteps) &&
+    sameValue(a.evaluationParams, b.evaluationParams) &&
+    sameValue(a.rubric, b.rubric) &&
+    sameValue(a.expectedSchema, b.expectedSchema) &&
+    sameValue(a.topLogprobs, b.topLogprobs) &&
+    sameValue(a.evaluationTemplate, b.evaluationTemplate)
   );
 }
 

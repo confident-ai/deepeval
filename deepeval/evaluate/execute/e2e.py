@@ -75,8 +75,9 @@ from deepeval.test_run.cache import (
 )
 from deepeval.evaluate.types import TestResult
 from deepeval.evaluate.utils import (
+    attach_classifications,
     create_metric_data,
-    create_classification,
+    create_classifications,
     create_test_result,
 )
 from deepeval.utils import add_pbar, update_pbar, custom_console
@@ -101,6 +102,7 @@ def _reset_classifiers(classifiers: List[BaseClassifier]) -> None:
         classifier.label = None
         classifier.reason = None
         classifier.success = None
+        classifier.classifications = []
 
 
 def _collect_classifications(
@@ -108,23 +110,32 @@ def _collect_classifications(
     test_case: Union[LLMTestCase, ConversationalTestCase],
     new_cached_test_case: Optional[CachedTestCase],
 ) -> List[Classification]:
-    """Build one ``Classification`` per classifier for the local
-    ``TestResult`` (never attached to the uploaded API test case) and, when a
-    cache bucket is given, record error-free results for reuse."""
+    """Build the ``Classification``s of every classifier and, when a cache
+    bucket is given, record error-free results for reuse."""
     expected_labels = test_case.expected_labels or {}
     classifications: List[Classification] = []
     for classifier in classifiers:
-        classification = create_classification(
+        created = create_classifications(
             classifier, expected_labels.get(classifier.name)
         )
-        classifications.append(classification)
+        classifications.extend(created)
 
-        if new_cached_test_case is not None and classifier.error is None:
-            cached_classification = deepcopy(classification)
-            cached_classification.evaluation_cost = 0
+        if (
+            new_cached_test_case is not None
+            and classifier.error is None
+            and classifier.label_discovery_config is None
+        ):
+            cached_classifications = deepcopy(created)
+            if cached_classifications[0].evaluation_cost is not None:
+                cached_classifications[0].evaluation_cost = 0
             new_cached_test_case.cached_classifications.append(
                 CachedClassification(
-                    classification=cached_classification,
+                    classification=cached_classifications[0],
+                    classifications=(
+                        cached_classifications
+                        if classifier.classifications
+                        else []
+                    ),
                     classifier_configuration=Cache.create_classifier_configuration(
                         classifier
                     ),
@@ -183,9 +194,10 @@ def execute_test_cases(
     llm_metrics: List[BaseMetric] = []
     for metric in metrics:
         metric.async_mode = False
+        # Not elif: a metric that subclasses both runs on both kinds of case.
         if isinstance(metric, BaseMetric):
             llm_metrics.append(metric)
-        elif isinstance(metric, BaseConversationalMetric):
+        if isinstance(metric, BaseConversationalMetric):
             conversational_metrics.append(metric)
     for classifier in classifiers:
         classifier.async_mode = False
@@ -237,6 +249,9 @@ def execute_test_cases(
                     if (isinstance(test_case, LLMTestCase))
                     else (conversational_test_case_count + 1)
                 ),
+            )
+            test_run_manager.start_streamed_test_case(
+                api_test_case, metrics_for_case
             )
             emitted = [False] * len(metrics_for_case)
             index_of = {id(m): i for i, m in enumerate(metrics_for_case)}
@@ -307,6 +322,9 @@ def execute_test_cases(
 
                             # here, we will check for an additional property on the flattened test cases to see if updating is necessary
                             api_test_case.update_metric_data(metric_data)
+                            test_run_manager.stream_metric(
+                                api_test_case, metric, metric_data
+                            )
                             emitted[current_index] = True
                             if metric.error is None:
                                 cache_metric_data = deepcopy(metric_data)
@@ -376,6 +394,9 @@ def execute_test_cases(
 
                             metric_data = create_metric_data(metric)
                             api_test_case.update_metric_data(metric_data)
+                            test_run_manager.stream_metric(
+                                api_test_case, metric, metric_data
+                            )
                             emitted[current_index] = True
                             update_pbar(progress, pbar_test_case_id)
 
@@ -451,10 +472,9 @@ def execute_test_cases(
                     api_test_case.update_run_duration(
                         elapsed if elapsed >= 0 else deadline_timeout
                     )
+                    attach_classifications(api_test_case, case_classifications)
                     test_run_manager.update_test_run(api_test_case, test_case)
-                    test_results.append(
-                        create_test_result(api_test_case, case_classifications)
-                    )
+                    test_results.append(create_test_result(api_test_case))
                     update_pbar(progress, pbar_id)
                 finally:
                     reset_outer_deadline(deadline_token)
@@ -478,6 +498,20 @@ def execute_test_cases(
         evaluate_test_cases()
 
     return test_results
+
+
+async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(*tasks), timeout=get_gather_timeout()
+        )
+    finally:
+        pending_tasks = [task for task in tasks if not task.done()]
+        if pending_tasks:
+            # A failed case leaves its siblings running after gather raises.
+            for task in pending_tasks:
+                task.cancel()
+            await asyncio.gather(*pending_tasks, return_exceptions=True)
 
 
 async def a_execute_test_cases(
@@ -522,9 +556,10 @@ async def a_execute_test_cases(
     llm_metrics: List[BaseMetric] = []
     conversational_metrics: List[BaseConversationalMetric] = []
     for metric in metrics:
+        # Not elif: a metric that subclasses both runs on both kinds of case.
         if isinstance(metric, BaseMetric):
             llm_metrics.append(metric)
-        elif isinstance(metric, BaseConversationalMetric):
+        if isinstance(metric, BaseConversationalMetric):
             conversational_metrics.append(metric)
 
     llm_test_case_counter = -1
@@ -616,16 +651,8 @@ async def a_execute_test_cases(
                 await asyncio.sleep(async_config.throttle_value)
 
             try:
-                await asyncio.wait_for(
-                    asyncio.gather(*tasks),
-                    timeout=get_gather_timeout(),
-                )
+                await _await_test_case_tasks(tasks)
             except (asyncio.TimeoutError, TimeoutError) as e:
-                for t in tasks:
-                    if not t.done():
-                        t.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-
                 _log_gather_timeout(logger, exc=e)
 
                 if not error_config.ignore_errors:
@@ -695,16 +722,8 @@ async def a_execute_test_cases(
             await asyncio.sleep(async_config.throttle_value)
 
         try:
-            await asyncio.wait_for(
-                asyncio.gather(*tasks),
-                timeout=get_gather_timeout(),
-            )
+            await _await_test_case_tasks(tasks)
         except (asyncio.TimeoutError, TimeoutError):
-            # Cancel any still-pending tasks and drain them
-            for t in tasks:
-                if not t.done():
-                    t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
             if not error_config.ignore_errors:
                 raise
 
@@ -755,6 +774,7 @@ async def _a_execute_llm_test_cases(
     api_test_case = create_api_test_case(
         test_case=test_case, index=count if not _is_assert_test else None
     )
+    test_run_manager.start_streamed_test_case(api_test_case, metrics)
     try:
         new_cached_test_case: CachedTestCase = CachedTestCase()
         test_start_time = time.perf_counter()
@@ -770,6 +790,8 @@ async def _a_execute_llm_test_cases(
         )
         if batched:
             update_pbar(progress, pbar_test_case_id, advance=len(batched))
+        for metric in batched:
+            test_run_manager.stream_metric(api_test_case, metric)
         batched_ids = {id(metric) for metric in batched}
         await measure_metrics_with_indicator(
             metrics=[m for m in metrics if id(m) not in batched_ids],
@@ -780,6 +802,9 @@ async def _a_execute_llm_test_cases(
             show_indicator=show_metrics_indicator,
             pbar_eval_id=pbar_test_case_id,
             progress=progress,
+            on_metric_measured=lambda metric: test_run_manager.stream_metric(
+                api_test_case, metric
+            ),
         )
         if classifiers:
             await classify_with_indicator(
@@ -851,6 +876,7 @@ async def _a_execute_llm_test_cases(
         api_test_case.update_run_duration(run_duration)
 
         ### Update Test Run ###
+        attach_classifications(api_test_case, case_classifications)
         test_run_manager.update_test_run(api_test_case, test_case)
 
         ### Cache Test Run ###
@@ -866,9 +892,7 @@ async def _a_execute_llm_test_cases(
             to_temp=True,
         )
 
-        test_results.append(
-            create_test_result(api_test_case, case_classifications)
-        )
+        test_results.append(create_test_result(api_test_case))
         update_pbar(progress, pbar_id)
 
 
@@ -904,6 +928,7 @@ async def _a_execute_conversational_test_cases(
     api_test_case: ConversationalApiTestCase = create_api_test_case(
         test_case=test_case, index=count if not _is_assert_test else None
     )
+    test_run_manager.start_streamed_test_case(api_test_case, metrics)
 
     test_start_time = time.perf_counter()
 
@@ -918,6 +943,8 @@ async def _a_execute_conversational_test_cases(
         )
         if batched:
             update_pbar(progress, pbar_test_case_id, advance=len(batched))
+        for metric in batched:
+            test_run_manager.stream_metric(api_test_case, metric)
         batched_ids = {id(metric) for metric in batched}
         await measure_metrics_with_indicator(
             metrics=[m for m in metrics if id(m) not in batched_ids],
@@ -928,6 +955,9 @@ async def _a_execute_conversational_test_cases(
             show_indicator=show_metrics_indicator,
             pbar_eval_id=pbar_test_case_id,
             progress=progress,
+            on_metric_measured=lambda metric: test_run_manager.stream_metric(
+                api_test_case, metric
+            ),
         )
         if classifiers:
             await classify_with_indicator(
@@ -984,11 +1014,10 @@ async def _a_execute_conversational_test_cases(
             api_test_case.update_run_duration(run_duration)
 
         ### Update Test Run ###
+        attach_classifications(api_test_case, case_classifications)
         test_run_manager.update_test_run(api_test_case, test_case)
 
-        test_results.append(
-            create_test_result(api_test_case, case_classifications)
-        )
+        test_results.append(create_test_result(api_test_case))
         update_pbar(progress, pbar_id)
 
 
@@ -1048,15 +1077,4 @@ async def _evaluate_test_case_pairs(
         tasks.append(asyncio.create_task(task))
         await asyncio.sleep(throttle_value)
 
-    try:
-        await asyncio.wait_for(
-            asyncio.gather(*tasks),
-            timeout=get_gather_timeout(),
-        )
-    except (asyncio.TimeoutError, TimeoutError):
-        # Cancel any still-pending tasks and drain them
-        for t in tasks:
-            if not t.done():
-                t.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        raise
+    await _await_test_case_tasks(tasks)

@@ -7,6 +7,7 @@ from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmarkResult,
 )
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.arc.mode import ARCMode
 from deepeval.benchmarks.arc.template import ARCTemplate
 from deepeval.benchmarks.schema import MultipleChoiceSchema
@@ -111,6 +112,7 @@ class ARC(DeepEvalBaseBenchmark):
             res: MultipleChoiceSchema = model.generate(
                 prompt=prompt, schema=MultipleChoiceSchema
             )
+            res = unwrap_model_response(res)
             prediction = res.answer
         except TypeError:
             prompt += f"\n\n{self.confinement_instructions}"

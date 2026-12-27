@@ -65,10 +65,10 @@ logger = logging.getLogger(__name__)
 
 
 from deepeval.evaluate.execute._common import (
+    _attach_span_tree,
     _skip_metrics_for_error,
     _trace_error,
     filter_duplicate_results,
-    log_prompt,
 )
 
 
@@ -141,6 +141,7 @@ async def _a_execute_agentic_test_case(
             trace=trace_api,
             index=count if not _is_assert_test else None,
         )
+        test_run_manager.start_streamed_test_case(api_test_case)
 
         await _a_execute_trace_test_case(
             trace=current_trace,
@@ -354,7 +355,6 @@ async def _a_execute_span_test_case(
         trace_api.agent_spans.append(api_span)
     elif isinstance(span, LlmSpan):
         trace_api.llm_spans.append(api_span)
-        log_prompt(span, test_run_manager)
     elif isinstance(span, RetrieverSpan):
         trace_api.retriever_spans.append(api_span)
     elif isinstance(span, ToolSpan):
@@ -380,7 +380,7 @@ async def _a_execute_span_test_case(
     requires_trace = any(metric.requires_trace for metric in metrics)
 
     llm_test_case = None
-    if span.input:
+    if span.input is not None:
         llm_test_case = LLMTestCase(
             input=str(span.input),
             actual_output=str(span.output) if span.output is not None else None,
@@ -416,6 +416,7 @@ async def _a_execute_span_test_case(
         if test_case is None:
             test_case = LLMTestCase(input="None")
         test_case._trace_dict = trace_manager.create_nested_spans_dict(span)
+    _attach_span_tree(test_case, current_trace, span)
 
     for metric in metrics:
         metric.skipped = False
@@ -476,7 +477,7 @@ async def _a_execute_trace_test_case(
     requires_trace = any(metric.requires_trace for metric in metrics)
 
     llm_test_case = None
-    if trace.input or api_test_case.expectations:
+    if trace.input is not None or api_test_case.expectations:
         llm_test_case = LLMTestCase(
             input=(
                 str(trace.input)
@@ -524,6 +525,7 @@ async def _a_execute_trace_test_case(
         test_case._trace_dict = trace_manager.create_nested_spans_dict(
             trace.root_spans[0]
         )
+    _attach_span_tree(test_case, trace, None)
 
     for metric in metrics:
         metric.skipped = False

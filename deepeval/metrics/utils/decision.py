@@ -12,6 +12,7 @@ from typing import (
     Union,
 )
 
+import openai
 from tenacity import RetryError
 
 from deepeval.config.eval_mode import (
@@ -19,6 +20,8 @@ from deepeval.config.eval_mode import (
     EvalMode,
     resolve_eval_mode,
 )
+from deepeval.config.voice_eval_mode import VoiceEvalMode
+from deepeval.config.eval_mode import CodeScoredEvalMode
 from deepeval.errors import ContextWindowExceededError, DeepEvalError
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.metrics.base_metric import (
@@ -108,6 +111,10 @@ def effective_eval_mode(metric: Any) -> EvalMode:
     or a user's own subclass) cannot honour `system_one`, so it runs as
     `hybrid`: Jev at its decision points, the LLM covering a failed call."""
     mode = getattr(metric, "eval_mode", None)
+    # Voice and code-scored metrics have their own modes and never run a
+    # System One decision, so they count as `llm` here.
+    if isinstance(mode, (VoiceEvalMode, CodeScoredEvalMode)):
+        return EvalMode.LLM
     mode = mode if isinstance(mode, EvalMode) else resolve_eval_mode(mode)
     if mode is EvalMode.SYSTEM_ONE and not has_whole_metric_form(metric):
         return EvalMode.HYBRID
@@ -188,6 +195,10 @@ def _is_permanent(exc: BaseException) -> bool:
     measure: no SDK, no key, rejected key."""
     if isinstance(exc, ImportError):
         return True
+    if isinstance(
+        exc, (openai.AuthenticationError, openai.PermissionDeniedError)
+    ):
+        return True
     try:
         from typesafe_sdk import (
             TypeSafeAuthenticationError,
@@ -227,6 +238,7 @@ def _system_one_error_types() -> Tuple[type, ...]:
         TimeoutError,
         asyncio.TimeoutError,
         ImportError,
+        openai.APIError,
     ]
     try:
         from typesafe_sdk import TypeSafeError

@@ -44,6 +44,7 @@ from deepeval.metrics import (
 from deepeval.metrics.community.citation_faithfulness.citation_faithfulness import (
     CitationFaithfulnessMetric,
 )
+from deepeval.config.eval_mode import CodeScoredEvalMode
 from deepeval.models import DeepEvalBaseSTT
 from deepeval.models.system_one.schema import ChoiceAnswer
 from deepeval.test_case import (
@@ -246,10 +247,10 @@ class CannedSTT(DeepEvalBaseSTT):
         return self
 
     def transcribe(self, audio, **kwargs):
-        return "uh oh wait", None
+        return "oh wait hold on please", None
 
     async def a_transcribe(self, audio, **kwargs):
-        return "uh oh wait", None
+        return "oh wait hold on please", None
 
     def get_model_name(self):
         return "echo-stt"
@@ -407,6 +408,9 @@ class Case:
     check_state: Optional[Callable[[Dict[str, Any]], None]] = None
     # False when the Jev reason is one part of a composite reason
     reason_is_jev: bool = True
+    # score when Jev is down under hybrid, where it differs from llm_score
+    # because only some decisions go to a model
+    hybrid_fallback_score: Optional[float] = None
 
     def llm(self) -> RoutingLLM:
         return RoutingLLM(self.routes, self.default_reply)
@@ -490,6 +494,8 @@ CASES = [
             )
         ],
         llm_score=0.0,
+        # Only the misheard name goes to a model; the other line passes.
+        hybrid_fallback_score=0.5,
     ),
     Case(
         "TranscriptionAccuracyAudio",
@@ -777,7 +783,11 @@ async def test_hybrid_falls_back_to_llm_when_jev_fails(case: Case, is_async):
     score = await measure(metric, case.test_case(), is_async)
     assert model.calls
     assert llm.was_sent(case.decision_key)
-    assert score == pytest.approx(case.llm_score)
+    assert score == pytest.approx(
+        case.llm_score
+        if case.hybrid_fallback_score is None
+        else case.hybrid_fallback_score
+    )
     assert "down" in metric.system_one_fallback_reason
 
 
@@ -913,13 +923,14 @@ JSON_GOOD = LLMTestCase(input="x", actual_output='{"name": "a"}')
 
 @sync_and_async
 @pytest.mark.asyncio
-async def test_json_correctness_system_one_needs_no_model(is_async):
+async def test_json_correctness_deterministic_needs_no_model(is_async):
     metric = JsonCorrectnessMetric(
         expected_schema=NameSchema,
         model=ExplodingLLM(),
-        eval_mode="system_one",
+        eval_mode="deterministic",
         async_mode=is_async,
     )
+    assert metric.eval_mode is CodeScoredEvalMode.DETERMINISTIC
     assert metric.model is None and metric.evaluation_model is None
     assert metric.system_one_model is None
 
@@ -932,17 +943,62 @@ async def test_json_correctness_system_one_needs_no_model(is_async):
     assert metric.reason == bad_reason
 
 
-@pytest.mark.parametrize("mode", ["hybrid", "llm"])
 @sync_and_async
 @pytest.mark.asyncio
-async def test_json_correctness_llm_writes_reason_without_jev(mode, is_async):
+async def test_json_correctness_llm_writes_reason_without_jev(is_async):
     metric = JsonCorrectnessMetric(
         expected_schema=NameSchema,
         model=CannedLLM(json.dumps({"reason": "llm json reason"})),
-        eval_mode=mode,
+        eval_mode="llm",
         async_mode=is_async,
     )
     assert metric.evaluation_model == "canned-llm"
     assert metric.system_one_model is None
     assert await measure(metric, JSON_BAD, is_async) == 0
     assert metric.reason == "llm json reason"
+
+
+@pytest.mark.parametrize(
+    "legacy, expected",
+    [
+        ("system_one", CodeScoredEvalMode.DETERMINISTIC),
+        ("hybrid", CodeScoredEvalMode.LLM),
+    ],
+)
+def test_json_correctness_legacy_eval_modes_still_work(legacy, expected):
+    with pytest.warns(DeprecationWarning, match=expected.value):
+        metric = JsonCorrectnessMetric(
+            expected_schema=NameSchema,
+            model=CannedLLM(json.dumps({"reason": "llm json reason"})),
+            eval_mode=legacy,
+        )
+    assert metric.eval_mode is expected
+    assert (metric.model is None) is (
+        expected is CodeScoredEvalMode.DETERMINISTIC
+    )
+
+
+@pytest.mark.parametrize(
+    "configured, expected",
+    [
+        (None, CodeScoredEvalMode.LLM),
+        ("llm", CodeScoredEvalMode.LLM),
+        ("hybrid", CodeScoredEvalMode.LLM),
+        ("system_one", CodeScoredEvalMode.DETERMINISTIC),
+    ],
+)
+def test_json_correctness_follows_the_global_eval_mode(
+    monkeypatch, configured, expected
+):
+    if configured is not None:
+        monkeypatch.setenv("DEEPEVAL_EVAL_MODE", configured)
+    metric = JsonCorrectnessMetric(
+        expected_schema=NameSchema,
+        model=CannedLLM(json.dumps({"reason": "llm json reason"})),
+    )
+    assert metric.eval_mode is expected
+
+
+def test_json_correctness_rejects_unknown_eval_mode():
+    with pytest.raises(ValueError, match="deterministic, llm"):
+        JsonCorrectnessMetric(expected_schema=NameSchema, eval_mode="nope")

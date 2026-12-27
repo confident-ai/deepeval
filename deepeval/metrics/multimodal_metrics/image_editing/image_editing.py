@@ -4,6 +4,13 @@ import math
 import textwrap
 
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import SingleTurnParams, LLMTestCase, MLLMImage
 from deepeval.utils import (
     get_or_create_event_loop,
@@ -31,6 +38,22 @@ class ImageEditingMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the quality of an edited image, by judging whether the image in actual_output follows the editing instruction and source image in input (semantic consistency) and whether it looks natural and free of artifacts (perceptual quality).",
+        use_when=[
+            "Evaluating an image editing model, where input holds the instruction and exactly one source image and actual_output holds exactly one edited image.",
+            "You want one score that drops when the edit ignores the instruction, changes too much, or leaves visible artifacts.",
+        ],
+        avoid_when=[
+            "The image was generated from a text prompt with no source image; use text_to_image.",
+            "You are judging images embedded in a text answer; use image_coherence or image_helpfulness.",
+        ],
+        systems=[EvaluatorSystem.IMAGES],
+        concern=EvaluatorConcern.IMAGE_QUALITY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.LLM],
+        score_meaning="1 means the edit follows the instruction and the image looks natural with no artifacts; 0 means it fails on either. It is the square root of the lowest semantic consistency score times the lowest perceptual quality score, scaled to 0-1.",
+    )
 
     def __init__(
         self,
