@@ -72,40 +72,80 @@ async def test_failed_case_drains_in_flight_cases(show_indicator):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("show_indicator", [False, True])
-async def test_cancel_during_throttle_drains_active_case(show_indicator):
-    started = asyncio.get_running_loop().create_future()
-    release = asyncio.Event()
+@pytest.mark.parametrize("mode", ["quiet", "progress", "pairs"])
+@pytest.mark.parametrize("throttle", [0, 0.05])
+async def test_cancel_during_throttle_drains_queued_cases(mode, throttle):
+    from deepeval.evaluate.execute.e2e import _evaluate_test_case_pairs
+    from deepeval.test_run import TestRunManager
+    from deepeval.tracing.types import TestCaseMetricPair
+
+    queued, release = asyncio.Event(), asyncio.Event()
+    started = []
 
     class WaitingExactMatch(ExactMatchMetric):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            # Each new case gets a metric copy before it waits for a slot.
+            if started:
+                queued.set()
+
         async def a_measure(self, *args, **kwargs):
-            started.set_result(asyncio.current_task())
+            started.append(asyncio.current_task())
             await release.wait()
             return await super().a_measure(*args, **kwargs)
 
-    evaluation = asyncio.create_task(
-        execute_module.a_execute_test_cases(
-            test_cases=[
-                LLMTestCase(
-                    input=__file__,
-                    actual_output=__name__,
-                    expected_output=__name__,
-                )
-            ],
-            metrics=[WaitingExactMatch()],
-            display_config=DisplayConfig(show_indicator=show_indicator),
-            cache_config=CacheConfig(write_cache=False),
-            async_config=AsyncConfig(throttle_value=60),
+    cases = [
+        LLMTestCase(
+            input=__file__, actual_output=__name__, expected_output=__name__
         )
-    )
+        for _ in range(16)
+    ]
+    manager = TestRunManager()
+    metrics = [WaitingExactMatch()]
+    if mode == "pairs":
+        run = _evaluate_test_case_pairs(
+            test_case_pairs=[
+                TestCaseMetricPair(case, metrics) for case in cases
+            ],
+            test_run=manager.get_test_run(),
+            test_run_manager=manager,
+            test_results=[],
+            ignore_errors=False,
+            skip_on_missing_params=False,
+            show_indicator=False,
+            verbose_mode=None,
+            _use_bar_indicator=True,
+            _is_assert_test=False,
+            progress=None,
+            pbar_id=None,
+            throttle_value=throttle,
+            max_concurrent=1,
+        )
+    else:
+        run = execute_module.a_execute_test_cases(
+            test_cases=cases,
+            metrics=metrics,
+            test_run_manager=manager,
+            display_config=DisplayConfig(show_indicator=mode == "progress"),
+            cache_config=CacheConfig(write_cache=False),
+            async_config=AsyncConfig(max_concurrent=1, throttle_value=throttle),
+        )
+
+    before = asyncio.all_tasks()
+    evaluation = asyncio.create_task(run)
     try:
-        active_case = await asyncio.wait_for(started, timeout=5)
+        await asyncio.wait_for(queued.wait(), timeout=5)
         evaluation.cancel()
         with pytest.raises(asyncio.CancelledError):
             await evaluation
-        assert active_case.cancelled()
     finally:
+        pending = asyncio.all_tasks() - before
         release.set()
+        if pending:
+            await asyncio.wait(pending, timeout=5)
+    assert len(started) == 1
+    assert started[0].cancelled()
+    assert not pending
 
 
 @pytest.mark.asyncio
