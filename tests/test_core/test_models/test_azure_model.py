@@ -2,7 +2,7 @@
 
 import deepeval.models.llms.azure_model as azure_mod
 
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from pydantic import BaseModel, SecretStr
 import pytest
 from deepeval.config.settings import reset_settings
@@ -632,6 +632,58 @@ class TestAzureModelTemperature:
             model="o3-mini", temperature=0.5, **_AZURE_KWARGS
         )
         assert model.temperature is None
+
+
+##############################
+# top_logprobs cap           #
+##############################
+
+
+_TOP_LOGPROBS_CASES = [
+    ("gpt-5.4", 20, 5),  # above the model's max_log_probs: capped
+    ("gpt-5.4", 3, 3),  # below it: unchanged
+    ("gpt-4o", 20, 20),  # no max_log_probs: unchanged
+]
+
+
+class TestAzureModelTopLogprobs:
+    """Raw responses must respect the model's max_log_probs, as GPTModel does."""
+
+    @staticmethod
+    def _completion():
+        return Mock(usage=Mock(prompt_tokens=10, completion_tokens=20))
+
+    @pytest.mark.parametrize(
+        "model_name, requested, expected", _TOP_LOGPROBS_CASES
+    )
+    @patch("deepeval.models.llms.azure_model.AzureOpenAIModel.load_model")
+    def test_generate_raw_response(
+        self, mock_load_model, model_name, requested, expected
+    ):
+        create = mock_load_model.return_value.chat.completions.create
+        create.return_value = self._completion()
+
+        model = AzureOpenAIModel(model=model_name, **_AZURE_KWARGS)
+        model.generate_raw_response("test prompt", top_logprobs=requested)
+
+        assert create.call_args.kwargs["top_logprobs"] == expected
+
+    @pytest.mark.parametrize(
+        "model_name, requested, expected", _TOP_LOGPROBS_CASES
+    )
+    @patch("deepeval.models.llms.azure_model.AzureOpenAIModel.load_model")
+    async def test_a_generate_raw_response(
+        self, mock_load_model, model_name, requested, expected
+    ):
+        create = AsyncMock(return_value=self._completion())
+        mock_load_model.return_value.chat.completions.create = create
+
+        model = AzureOpenAIModel(model=model_name, **_AZURE_KWARGS)
+        await model.a_generate_raw_response(
+            "test prompt", top_logprobs=requested
+        )
+
+        assert create.call_args.kwargs["top_logprobs"] == expected
 
 
 ##############################
