@@ -1,5 +1,6 @@
 from .base_single_turn_attack import BaseSingleTurnAttack, AttackParameter
 from .adversarial_poetry import AdversarialPoetry
+from .ascii_art import AsciiArt
 from .base64 import Base64
 from .gray_box import GrayBox
 from .leetspeak import Leetspeak
@@ -31,6 +32,7 @@ from .context_poisoning.context_poisoning import ContextPoisoning
 
 __all__ = [
     "AdversarialPoetry",
+    "AsciiArt",
     "AttackParameter",
     "BaseSingleTurnAttack",
     "Base64",
