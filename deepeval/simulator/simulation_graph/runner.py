@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
 from deepeval.dataset import ConversationalGolden
 from deepeval.simulator.simulation_graph.node import SimulationNode
@@ -58,6 +58,41 @@ class _SimulationGraphRunner:
 
     def new_conversation_state(self) -> _GraphConversationState:
         return _GraphConversationState(current=self.root, visits={})
+
+    def export_conversation_state(
+        self, state: _GraphConversationState
+    ) -> Tuple[int, Dict[int, int]]:
+        """The current node and the visit counts, with each node given as its
+        position in the graph, so they mean the same in another process."""
+        positions = {id(node): i for i, node in enumerate(self._nodes())}
+        visits = {
+            positions[node_id]: count for node_id, count in state.visits.items()
+        }
+        return positions[id(state.current)], visits
+
+    def restore_conversation_state(
+        self, current: int, visits: Dict[int, int]
+    ) -> _GraphConversationState:
+        nodes = self._nodes()
+        if any(not 0 <= i < len(nodes) for i in (current, *visits)):
+            raise ValueError(
+                "This simulation state doesn't match the simulation graph. "
+                "Use the same graph for every turn of a conversation."
+            )
+        return _GraphConversationState(
+            current=nodes[current],
+            visits={id(nodes[i]): count for i, count in visits.items()},
+        )
+
+    def _nodes(self) -> List[SimulationNode]:
+        nodes = [self.root]
+        seen = {id(self.root)}
+        for node in nodes:
+            for child, _ in node.edges:
+                if id(child) not in seen:
+                    seen.add(id(child))
+                    nodes.append(child)
+        return nodes
 
     # ------------------------------------------------------------------
     # Sync API
