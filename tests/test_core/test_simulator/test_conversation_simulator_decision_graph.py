@@ -115,6 +115,72 @@ def test_terminal_node_ends_after_assistant_reply():
     assert tc.turns[1].role == "assistant"
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_terminal_node_with_edges_does_not_call_router(async_mode):
+    class UnavailableRouterModel(StaticSimulatorModel):
+        def generate(self, prompt, schema=None):
+            if schema is not None and schema.__name__ == "EdgeChoice":
+                raise RuntimeError("routing judge unavailable")
+            return super().generate(prompt, schema)
+
+    terminal = SimulationNode(action=lambda: "hello", terminal=True)
+    terminal.add_node(
+        SimulationNode(action=lambda: "must not run"), when="assistant replies"
+    )
+    simulator_model = UnavailableRouterModel()
+    simulator = ConversationSimulator(
+        model_callback=async_static_callback if async_mode else static_callback,
+        simulator_model=simulator_model,
+        async_mode=async_mode,
+        simulation_graph=terminal,
+    )
+    completed = []
+    [case] = simulator.simulate(
+        [ConversationalGolden(scenario="Single terminal")],
+        max_user_simulations=5,
+        on_simulation_complete=lambda case, index: completed.append(
+            (case, index)
+        ),
+        stream=False,
+    )
+
+    assert [turn.role for turn in case.turns] == ["user", "assistant"]
+    assert case.turns[0].content == "hello"
+    assert simulator_model.schema_calls == []
+    assert completed == [(case, 0)]
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_seeded_user_turn_can_route_before_terminal_node_emits(async_mode):
+    root = SimulationNode(action=lambda: "not emitted", terminal=True)
+    root.add_node(
+        SimulationNode(action=lambda: "follow-up", terminal=True),
+        when="assistant replies",
+    )
+    simulator_model = StaticSimulatorModel(edge_indices=[1])
+    simulator = ConversationSimulator(
+        model_callback=async_static_callback if async_mode else static_callback,
+        simulator_model=simulator_model,
+        async_mode=async_mode,
+        simulation_graph=root,
+    )
+    [case] = simulator.simulate(
+        [
+            ConversationalGolden(
+                scenario="Seeded user turn",
+                turns=[Turn(role="user", content="seeded")],
+            )
+        ],
+        max_user_simulations=5,
+        stream=False,
+    )
+    assert [turn.content for turn in case.turns if turn.role == "user"] == [
+        "seeded",
+        "follow-up",
+    ]
+    assert simulator_model.schema_calls.count("EdgeChoice") == 1
+
+
 # ---------------------------------------------------------------------------
 # Routing
 # ---------------------------------------------------------------------------

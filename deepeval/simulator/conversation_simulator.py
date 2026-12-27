@@ -744,13 +744,14 @@ class ConversationSimulator:
             turns.append(assistant_turn)
             _dispatch_on_turn_sync(on_turn, turns, index)
 
+            # A terminal emission has no next node to route to.
+            if emission_end:
+                break
+
             # Route to the next graph node based on the assistant reply.
             self._graph_runner.advance(
                 self, graph_state, assistant_turn.content
             )
-
-            if emission_end:
-                break
 
         update_pbar(progress, pbar_id)
         conversational_test_case = ConversationalTestCase(
@@ -1065,6 +1066,10 @@ class ConversationSimulator:
                             )
                             break
 
+                # A terminal emission has no next node to route to.
+                if emission_end:
+                    break
+
                 # Route to the next graph node based on the assistant reply.
                 route_started = time.perf_counter()
                 logger.debug("Simulation graph routing started")
@@ -1075,9 +1080,6 @@ class ConversationSimulator:
                     "Simulation graph routing finished after %.2fs",
                     time.perf_counter() - route_started,
                 )
-
-                if emission_end:
-                    break
 
         update_pbar(progress, pbar_id)
         if voice is not None:
