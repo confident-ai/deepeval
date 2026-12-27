@@ -90,10 +90,16 @@ class ToolPermissionMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
+        # Validation can raise before a new verdict is computed.
+        self.test_case = test_case
+        self.error = None
+        self.score = None
+        self.success = None
+        self.reason = None
+        self.verbose_logs = None
         check_llm_test_case_params(
             test_case, self._required_params, None, None, self
         )
-        self.test_case = test_case
         with metric_progress_indicator(
             self,
             _show_indicator=_show_indicator,

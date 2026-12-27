@@ -21,6 +21,7 @@ from deepeval.metrics.utils import (
 )
 from deepeval.config.eval_mode import EvalMode
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.semantic_layer.evaluator import EvaluatorEvalMode, EvaluatorSystem
 from deepeval.test_case import LLMTestCase
 
 from tests.test_metrics.system_one_fakes import (
@@ -43,9 +44,16 @@ def _clean_env(monkeypatch):
 # Which metrics honour `system_one`
 ###############################################
 
-# Metrics that take a System One model but have no whole-metric form: the
-# DAGs (task nodes need the LLM) and JevEval (Jev by design).
+# These voice metrics use System One for individual decisions, not for
+# evaluating the whole conversation. Only the roll-ups accept eval_mode.
+VOICE_DECISION_METRICS = {
+    "AgentResponsivenessMetric",
+    "RepromptMetric",
+    "VoiceReliabilityMetric",
+}
+
 NO_WHOLE_METRIC_FORM = {
+    *VOICE_DECISION_METRICS,
     "DAGMetric",
     "ConversationalDAGMetric",
     "JevEval",
@@ -68,6 +76,16 @@ def _takes(cls, name):
     return name in inspect.signature(cls.__init__).parameters
 
 
+@pytest.mark.parametrize("name", sorted(VOICE_DECISION_METRICS))
+def test_voice_decision_metrics_are_hybrid_only(name):
+    cls = getattr(metrics_module, name)
+    assert _takes(cls, "system_one_model")
+    assert cls.evaluator_info.systems == [EvaluatorSystem.VOICE]
+    assert cls.evaluator_info.eval_modes == [EvaluatorEvalMode.HYBRID]
+    assert not has_whole_metric_form(object.__new__(cls))
+    assert _takes(cls, "eval_mode") == (name != "RepromptMetric")
+
+
 def test_every_system_one_metric_uses_its_system_one_model():
     missing = [
         cls.__name__
@@ -85,7 +103,8 @@ def test_every_system_one_metric_takes_eval_mode():
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
         and not _takes(cls, "eval_mode")
-        and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
+        and cls.__name__
+        not in {"JevEval", "ConversationalJevEval", "RepromptMetric"}
     ]
     assert missing == []
 
