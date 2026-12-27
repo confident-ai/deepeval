@@ -538,14 +538,18 @@ class Scorer:
         # Generate the score using the model
         if using_native_evaluation_model:
             res, _ = evaluation_model.generate(prompt, schema=NumberSchema)
-            return res.answer
+            answer = res.answer
         else:
             try:
                 res: NumberSchema = evaluation_model.generate(
                     prompt, schema=NumberSchema
                 )
-                return res.answer
+                answer = res.answer
             except TypeError:
                 res = evaluation_model.generate(prompt)
                 data = trimAndLoadJson(res)
-                return int(data["answer"])
+                answer = data["answer"]
+
+        if answer not in (0, 1, "0", "1"):
+            raise ValueError(f"SQuAD judge must return 0 or 1, got {answer!r}")
+        return int(answer)
