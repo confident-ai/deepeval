@@ -323,3 +323,26 @@ def test_classifier_only_evaluate_writes_test_run_with_classifications(
     (test_case,) = body["testCases"]
     (classification,) = test_case["classifications"]
     assert classification["label"] == "greeting"
+
+
+class TestCorruptTempFileRecovers:
+    """A temp file with valid JSON that does not match the TestRun schema
+    (concurrent xdist writers, truncated-then-rewritten files, old schemas)
+    must degrade to a warning, not crash the whole evaluation."""
+
+    def test_get_test_run_warns_on_schema_mismatch(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        temp_file = tmp_path / ".temp_test_run_data.json"
+        temp_file.write_text(json.dumps({"testCases": "not-a-list"}))
+
+        mgr = _TestRunManager()
+        mgr.set_test_run(_make_test_run())
+        monkeypatch.setattr(mgr, "temp_file_path", str(temp_file))
+        mgr.save_to_disk = True
+
+        run = mgr.get_test_run()  # must not raise ValidationError
+
+        assert run is mgr.test_run
+        err = capsys.readouterr().err
+        assert "Could not load test run from disk" in err
