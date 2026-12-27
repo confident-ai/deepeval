@@ -60,8 +60,21 @@ There are **ZERO** mandatory and **SIX** optional parameters when creating a `Lo
 - [Optional] `api_key`: A string specifying the API key for your local server. Defaults to `LOCAL_MODEL_API_KEY` if not passed; raises an error at runtime if unset. Local servers without authentication accept any placeholder string.
 - [Optional] `base_url`: A string specifying the base URL of your local server. Defaults to `LOCAL_MODEL_BASE_URL` if not passed.
 - [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
-- [Optional] `format`: A string specifying the structured-output response format. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset.
+- [Optional] `format`: A string stored on the model instance. Defaults to `LOCAL_MODEL_FORMAT` if not passed; falls back to `"json"` if unset. This option does not automatically set the API request's `response_format`.
 - [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to the local server's `chat.completions.create(...)` call.
+
+If your LM Studio server and model support OpenAI-compatible JSON mode, request it explicitly using `generation_kwargs`:
+
+```python
+model = LocalModel(
+    model="<model_name>",
+    base_url="http://localhost:1234/v1/",
+    api_key="lm-studio",
+    generation_kwargs={"response_format": {"type": "json_object"}},
+)
+```
+
+JSON mode asks the server to return JSON; it does not guarantee conformance to a particular schema. When a metric passes a schema to `LocalModel`, the model wrapper validates the returned JSON against that schema locally.
 
 :::tip
 Any `**kwargs` you would like to use for your model can be passed directly to `LocalModel(...)`; these are forwarded to the underlying OpenAI client constructor.
