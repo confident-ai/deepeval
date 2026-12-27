@@ -34,6 +34,14 @@ class DisplayConfig:
     file_type: Literal["html", "md"] = None
     file_output_dir: Optional[str] = None
 
+    def __post_init__(self):
+        if self.file_output_dir is None:
+            return
+        if self.file_type not in ("html", "md"):
+            raise ValueError(
+                "file_output_dir requires file_type to be 'html' or 'md'"
+            )
+
 
 @dataclass
 class CacheConfig:
