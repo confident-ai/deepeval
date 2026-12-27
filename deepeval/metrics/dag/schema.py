@@ -15,9 +15,7 @@ class TaskNodeOutput(BaseModel):
         if isinstance(value, (list, tuple, set)):
             return "\n".join(str(item) for item in value)
         if isinstance(value, dict):
-            return "\n".join(
-                f"{key}: {item}" for key, item in value.items()
-            )
+            return "\n".join(f"{key}: {item}" for key, item in value.items())
         return value
 
 
