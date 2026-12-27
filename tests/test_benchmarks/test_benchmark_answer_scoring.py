@@ -210,6 +210,21 @@ def test_drop_long_runaway_prediction_is_rejected():
         assert Scorer.quasi_contains_all_parts_score([parts], prediction) == 0
 
 
+@pytest.mark.parametrize(
+    "prediction, score",
+    [
+        ("Matthew Stafford", 1),
+        ("Matthew Stafford, Brett Favre", 1),
+        ("Brett Favre", 0),
+    ],
+)
+def test_drop_main_answer_counts_next_to_validated_ones(prediction, score):
+    # In "nfl_1503" both validators gave two names, the main answer only one.
+    row = _drop_row(["Matthew Stafford", "Brett Favre"])
+    row["answer"] = _drop_row(["Matthew Stafford"])["answer"]
+    assert _score_drop(row, prediction) == score
+
+
 def test_drop_number_and_date_answers():
     date = {"day": "8", "month": "May", "year": "1945"}
     assert _score_drop(_drop_row("35"), 35) == 1

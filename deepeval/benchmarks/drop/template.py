@@ -44,16 +44,16 @@ class DROPTemplate:
             )
         ]
         answers = [(type_, parts) for type_, parts in answers if parts]
-        if answers:
-            return answers
 
-        # Training questions were not validated by other annotators
+        # The main answer is not always among the validated ones. Training
+        # questions have no validated answers at all.
         answer = data["answer"]
-        return [
-            DROPTemplate._parse_answer(
-                answer["number"], answer["date"], answer["spans"]
-            )
-        ]
+        main_answer = DROPTemplate._parse_answer(
+            answer["number"], answer["date"], answer["spans"]
+        )
+        if not answers or (main_answer[1] and main_answer not in answers):
+            answers.append(main_answer)
+        return answers
 
     @staticmethod
     def _parse_answer(
