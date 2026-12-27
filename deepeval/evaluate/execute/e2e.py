@@ -500,18 +500,31 @@ def execute_test_cases(
     return test_results
 
 
+async def _cancel_pending_test_cases(tasks: List[asyncio.Task]) -> None:
+    pending_tasks = [task for task in tasks if not task.done()]
+    if pending_tasks:
+        for task in pending_tasks:
+            task.cancel()
+        await asyncio.gather(*pending_tasks, return_exceptions=True)
+
+
 async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
     try:
         await asyncio.wait_for(
             asyncio.gather(*tasks), timeout=get_gather_timeout()
         )
     finally:
-        pending_tasks = [task for task in tasks if not task.done()]
-        if pending_tasks:
-            # A failed case leaves its siblings running after gather raises.
-            for task in pending_tasks:
-                task.cancel()
-            await asyncio.gather(*pending_tasks, return_exceptions=True)
+        # A failed case leaves its siblings running after gather raises.
+        await _cancel_pending_test_cases(tasks)
+
+
+async def _throttle_test_cases(tasks: List[asyncio.Task], delay: float) -> None:
+    try:
+        await asyncio.sleep(delay)
+    except asyncio.CancelledError:
+        # Cancellation during scheduling never reaches the final gather.
+        await _cancel_pending_test_cases(tasks)
+        raise
 
 
 async def a_execute_test_cases(
@@ -648,7 +661,7 @@ async def a_execute_test_cases(
                     )
                     tasks.append(asyncio.create_task(task))
 
-                await asyncio.sleep(async_config.throttle_value)
+                await _throttle_test_cases(tasks, async_config.throttle_value)
 
             try:
                 await _await_test_case_tasks(tasks)
@@ -719,7 +732,7 @@ async def a_execute_test_cases(
                 )
                 tasks.append(asyncio.create_task((task)))
 
-            await asyncio.sleep(async_config.throttle_value)
+            await _throttle_test_cases(tasks, async_config.throttle_value)
 
         try:
             await _await_test_case_tasks(tasks)
@@ -1075,6 +1088,6 @@ async def _evaluate_test_case_pairs(
             pbar_id=pbar_id,
         )
         tasks.append(asyncio.create_task(task))
-        await asyncio.sleep(throttle_value)
+        await _throttle_test_cases(tasks, throttle_value)
 
     await _await_test_case_tasks(tasks)

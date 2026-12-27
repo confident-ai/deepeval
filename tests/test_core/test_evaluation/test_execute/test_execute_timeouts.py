@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from deepeval.evaluate import execute as execute_module
+from deepeval.metrics import ExactMatchMetric
 from deepeval.metrics.base_metric import BaseMetric
 from deepeval.test_case import LLMTestCase
 from deepeval.evaluate.configs import (
@@ -68,6 +69,43 @@ async def test_failed_case_drains_in_flight_cases(show_indicator):
     finally:
         release.set()
         await asyncio.wait_for(stopped.wait(), timeout=5)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("show_indicator", [False, True])
+async def test_cancel_during_throttle_drains_active_case(show_indicator):
+    started = asyncio.get_running_loop().create_future()
+    release = asyncio.Event()
+
+    class WaitingExactMatch(ExactMatchMetric):
+        async def a_measure(self, *args, **kwargs):
+            started.set_result(asyncio.current_task())
+            await release.wait()
+            return await super().a_measure(*args, **kwargs)
+
+    evaluation = asyncio.create_task(
+        execute_module.a_execute_test_cases(
+            test_cases=[
+                LLMTestCase(
+                    input=__file__,
+                    actual_output=__name__,
+                    expected_output=__name__,
+                )
+            ],
+            metrics=[WaitingExactMatch()],
+            display_config=DisplayConfig(show_indicator=show_indicator),
+            cache_config=CacheConfig(write_cache=False),
+            async_config=AsyncConfig(throttle_value=60),
+        )
+    )
+    try:
+        active_case = await asyncio.wait_for(started, timeout=5)
+        evaluation.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await evaluation
+        assert active_case.cancelled()
+    finally:
+        release.set()
 
 
 @pytest.mark.asyncio
