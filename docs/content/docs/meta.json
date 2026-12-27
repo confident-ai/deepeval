@@ -35,6 +35,7 @@
     "---[Tags]Classifiers---",
     "classifiers-introduction",
     "classifiers-custom",
+    "classifiers-agent-judge",
     "(discovery-classifiers)",
     "(behavioral-classifiers)",
     "(grounding-classifiers)",
