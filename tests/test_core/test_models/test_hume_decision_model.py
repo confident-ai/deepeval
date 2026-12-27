@@ -1,5 +1,6 @@
 import pytest
 
+from deepeval._version import __version__
 from deepeval.errors import DeepEvalError
 from deepeval.models import HumeDecisionModel
 from deepeval.models.speech import SpeechHTTPError
@@ -55,6 +56,12 @@ async def test_a_decide_posts_through_the_async_transport():
         b"wav", {"event": NoulQuestion(instructions="Q?")}
     )
     assert answers.nouls["event"].probability == 0.3
+
+
+def test_names_deepeval_in_the_user_agent():
+    headers = HumeDecisionModel(api_key="hume-key").load_model().headers
+    assert headers["User-Agent"] == f"deepeval/{__version__}"
+    assert headers["X-Hume-Api-Key"] == "hume-key"
 
 
 def test_maps_shortened_choice_names_back():

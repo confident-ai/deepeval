@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from pydantic import SecretStr
 
+from deepeval._version import __version__
 from deepeval.config.settings import get_settings
 from deepeval.constants import ProviderSlug as PS
 from deepeval.errors import DeepEvalError
@@ -76,7 +77,11 @@ class HumeDecisionModel(DeepEvalBaseAudioDecisionModel):
         return SpeechTransport(
             provider_label="Hume",
             base_url=HUME_API_URL,
-            headers={"X-Hume-Api-Key": api_key},
+            headers={
+                "X-Hume-Api-Key": api_key,
+                # Hume identifies the calling integration from the User-Agent.
+                "User-Agent": f"deepeval/{__version__}",
+            },
             timeout=self.timeout,
         )
 
