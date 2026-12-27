@@ -192,6 +192,106 @@ def test_find_evaluators_hides_ones_the_test_case_cannot_feed():
     )
 
 
+def test_find_evaluators_hides_conversation_metrics_missing_retrieval_context():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="hi"),
+            Turn(role="assistant", content="hello"),
+        ]
+    )
+    metric, model = judge(
+        [call("find_evaluators", concern="grounding"), verdict(0.0)]
+    )
+    metric.measure(convo, _show_indicator=False)
+    found = json.loads(_steps(model)[0]["result"])
+    assert "turn_faithfulness" not in [e["name"] for e in found["evaluators"]]
+    assert found["cannot_run_on_this_test_case"]["turn_faithfulness"] == (
+        "needs retrieval_context"
+    )
+
+
+def test_find_evaluators_offers_conversation_tool_correctness_for_empty_expected_tools():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="hi"),
+            Turn(role="assistant", content="hello"),
+        ],
+        expected_tools=[],
+    )
+    metric, model = judge(
+        [call("find_evaluators", concern="tool_use"), verdict(0.0)]
+    )
+    metric.measure(convo, _show_indicator=False)
+    found = json.loads(_steps(model)[0]["result"])
+    assert "conversation_tool_correctness" in [
+        e["name"] for e in found["evaluators"]
+    ]
+    cannot_run = found.get("cannot_run_on_this_test_case", {})
+    assert "conversation_tool_correctness" not in cannot_run
+
+
+def test_find_evaluators_hides_conversation_tool_correctness_without_expected_tools():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="hi"),
+            Turn(role="assistant", content="hello"),
+        ]
+    )
+    metric, model = judge(
+        [call("find_evaluators", concern="tool_use"), verdict(0.0)]
+    )
+    metric.measure(convo, _show_indicator=False)
+    found = json.loads(_steps(model)[0]["result"])
+    assert "conversation_tool_correctness" not in [
+        e["name"] for e in found["evaluators"]
+    ]
+    assert found["cannot_run_on_this_test_case"][
+        "conversation_tool_correctness"
+    ] == ("needs expected_tools")
+
+
+def test_find_evaluators_hides_turn_faithfulness_when_only_user_turn_has_context():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(
+                role="user",
+                content="refund?",
+                retrieval_context=["30 day refund"],
+            ),
+            Turn(role="assistant", content="30 days"),
+        ]
+    )
+    metric, model = judge(
+        [call("find_evaluators", concern="grounding"), verdict(0.0)]
+    )
+    metric.measure(convo, _show_indicator=False)
+    found = json.loads(_steps(model)[0]["result"])
+    assert "turn_faithfulness" not in [e["name"] for e in found["evaluators"]]
+    assert found["cannot_run_on_this_test_case"]["turn_faithfulness"] == (
+        "needs retrieval_context"
+    )
+
+
+def test_find_evaluators_offers_turn_faithfulness_when_a_turn_has_context():
+    convo = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="refund?"),
+            Turn(
+                role="assistant",
+                content="30 days",
+                retrieval_context=["30 day refund"],
+            ),
+        ]
+    )
+    metric, model = judge(
+        [call("find_evaluators", concern="grounding"), verdict(0.0)]
+    )
+    metric.measure(convo, _show_indicator=False)
+    found = json.loads(_steps(model)[0]["result"])
+    assert "turn_faithfulness" in [e["name"] for e in found["evaluators"]]
+    assert "cannot_run_on_this_test_case" not in found
+
+
 def test_conversation_gets_conversation_tools():
     convo = ConversationalTestCase(
         turns=[

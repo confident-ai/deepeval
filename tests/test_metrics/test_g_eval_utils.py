@@ -390,6 +390,61 @@ def test_conversational_geval_uploads_and_pulls_audio():
     )
 
 
+def test_conversational_metrics_require_retrieval_context_on_a_turn():
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="hello"),
+            Turn(role="assistant", content="hi"),
+        ],
+    )
+
+    with pytest.raises(MissingTestCaseParamsError, match="retrieval_context"):
+        check_conversational_test_case_params(
+            test_case,
+            [MultiTurnParams.RETRIEVAL_CONTEXT],
+            DummyConversationalMetric(),
+        )
+
+
+def test_conversational_metrics_reject_retrieval_context_only_on_user_turn():
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(
+                role="user",
+                content="hello",
+                retrieval_context=["refunds take 30 days"],
+            ),
+            Turn(role="assistant", content="hi"),
+        ],
+    )
+
+    with pytest.raises(MissingTestCaseParamsError, match="retrieval_context"):
+        check_conversational_test_case_params(
+            test_case,
+            [MultiTurnParams.RETRIEVAL_CONTEXT],
+            DummyConversationalMetric(),
+        )
+
+
+def test_conversational_metrics_accept_retrieval_context_on_any_turn():
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="hello"),
+            Turn(
+                role="assistant",
+                content="hi",
+                retrieval_context=["refunds take 30 days"],
+            ),
+        ],
+    )
+
+    check_conversational_test_case_params(
+        test_case,
+        [MultiTurnParams.RETRIEVAL_CONTEXT],
+        DummyConversationalMetric(),
+    )
+
+
 def test_conversational_geval_requires_metadata_when_selected():
     test_case = ConversationalTestCase(
         turns=[Turn(role="user", content="hello")],
