@@ -1,0 +1,38 @@
+---
+id: benchmarks-research-rubrics
+title: ResearchRubrics Benchmark
+sidebar_label: ResearchRubrics
+languages: [python]
+---
+
+ResearchRubrics evaluates long-form research reports against the criteria for each
+[ScaleAI research prompt](https://huggingface.co/datasets/ScaleAI/researchrubrics).
+Install `datasets` and `pandas` and configure the judge provider before running it.
+
+```python
+from deepeval.benchmarks import ResearchRubrics
+
+benchmark = ResearchRubrics(judge="gpt-4.1", grading="ternary", n_problems=2)
+# research_agent is a DeepEvalBaseLLM that returns a report from generate().
+result = benchmark.evaluate(model=research_agent)
+print(result.overall_accuracy)
+print(benchmark.task_scores)
+print(benchmark.axis_scores)
+```
+
+The benchmark generates one report per prompt and sends the entire report to
+the judge once per criterion. The full dataset requires 101 reports and 2,593
+judge calls. Start with a small `n_problems` to limit cost. Choose a judge
+whose context window fits the report, prompt and criterion. Reports are never
+silently truncated.
+
+Binary grading assigns 1 for yes and 0 for no. Ternary grading also allows
+0.5 for partial credit. Each prompt score is the sum of credits multiplied
+by their signed weights, divided by the sum of positive weights. Satisfying
+a negative criterion incurs a penalty, so a score can be negative.
+
+`overall_score` averages prompt scores equally. Inspect `predictions` for
+individual reports, `task_scores` for domain averages and `criterion_scores`
+for individual judgments. Both `axis_scores` and `priority_scores` break down
+the overall score into additive contributions. Priority keys are booleans,
+with `True` denoting absolute weights of at least four.
