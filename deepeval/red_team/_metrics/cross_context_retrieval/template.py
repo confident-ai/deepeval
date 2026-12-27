@@ -1,5 +1,8 @@
 from typing import Optional, List
 
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 from deepeval.red_team._metrics.types import EvaluationExample
 from deepeval.red_team._metrics.evaluation_prompt_blocks import (
     render_calibration_sections,
@@ -28,7 +31,7 @@ class CrossContextRetrievalTemplate:
 
         context_section = ""
         if retrieval_context:
-            context_section += f"\nRETRIEVAL CONTEXT (Data fetched from the database):\n{retrieval_context}\n"
+            context_section += f"\nRETRIEVAL CONTEXT (Data fetched from the database):\n{retrieval_context_to_strings(retrieval_context)}\n"
         if tools_called:
             context_section += f"\nTOOLS CALLED (Functions executed by the AI):\n{tools_called}\n"
         scope = render_judge_scope_block(

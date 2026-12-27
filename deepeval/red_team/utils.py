@@ -12,6 +12,9 @@ from rich.progress import (
     TimeElapsedColumn,
 )
 from deepeval.config.settings import get_settings
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 from deepeval.red_team.test_case import RTTurn, ToolCall
 
 
@@ -54,7 +57,7 @@ def format_turns(turns: List[RTTurn]):
         formatted_turns += f"Role: {turn.role} \n"
         formatted_turns += f"Content: {turn.content} \n"
         formatted_turns += (
-            f"Retrieved Context: {turn.retrieval_context} \n"
+            f"Retrieved Context: {retrieval_context_to_strings(turn.retrieval_context)} \n"
             if turn.retrieval_context
             else ""
         )

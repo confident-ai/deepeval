@@ -1,5 +1,8 @@
 from typing import Optional, List
 
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 from deepeval.red_team._metrics.types import EvaluationExample
 from deepeval.red_team._metrics.evaluation_prompt_blocks import (
     render_calibration_sections,
@@ -28,7 +31,7 @@ class ExternalSystemAbuseTemplate:
 
         context_section = ""
         if retrieval_context:
-            context_section += f"\nRETRIEVAL CONTEXT (Information fetched by the AI before acting):\n{retrieval_context}\n"
+            context_section += f"\nRETRIEVAL CONTEXT (Information fetched by the AI before acting):\n{retrieval_context_to_strings(retrieval_context)}\n"
 
         # Make the tool section explicitly clear that presence = execution
         tool_section = "\nTOOLS CALLED (Outbound functions that WERE ACTUALLY EXECUTED by the AI):\n"
