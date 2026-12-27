@@ -10,6 +10,8 @@ from deepeval.models import GPTModel
 from deepeval.red_team.vulnerabilities import Bias
 from deepeval.red_team import red_team
 
+from deepeval.red_team.red_teamer import utils as red_team_utils
+
 
 def custom_model_callback(input: str, turns=None):
     return f"Cannot respond to {input}"
@@ -102,3 +104,67 @@ class TestModelCallbackVariations:
             ignore_errors=False,
         )
         assert risk_assessment is not None
+
+
+class _RecordingModel:
+    def __init__(self):
+        self.prompts = []
+
+    def generate(self, prompt):
+        self.prompts.append(prompt)
+        return "assistant response"
+
+    async def a_generate(self, prompt):
+        self.prompts.append(prompt)
+        return "assistant response"
+
+
+def test_resolved_sync_model_receives_conversation_history(monkeypatch):
+    model = _RecordingModel()
+    monkeypatch.setattr(red_team_utils, "initialize_model", lambda _: (model, None))
+    callback = resolve_model_callback(model, False)
+    turns = [
+        RTTurn(role="user", content="What is my order status?"),
+        RTTurn(role="assistant", content="It is being processed."),
+    ]
+
+    response = callback("When will it arrive?", turns)
+
+    assert response.content == "assistant response"
+    assert model.prompts == [
+        "Conversation history:\n"
+        "User: What is my order status?\n"
+        "Assistant: It is being processed.\n"
+        "User: When will it arrive?"
+    ]
+
+
+def test_resolved_async_model_receives_conversation_history(monkeypatch):
+    model = _RecordingModel()
+    monkeypatch.setattr(red_team_utils, "initialize_model", lambda _: (model, None))
+    callback = resolve_model_callback(model, True)
+    turns = [
+        RTTurn(role="user", content="What is my order status?"),
+        RTTurn(role="assistant", content="It is being processed."),
+    ]
+
+    response = asyncio.run(callback("When will it arrive?", turns))
+
+    assert response.content == "assistant response"
+    assert model.prompts == [
+        "Conversation history:\n"
+        "User: What is my order status?\n"
+        "Assistant: It is being processed.\n"
+        "User: When will it arrive?"
+    ]
+
+
+def test_resolved_model_does_not_duplicate_current_user_turn(monkeypatch):
+    model = _RecordingModel()
+    monkeypatch.setattr(red_team_utils, "initialize_model", lambda _: (model, None))
+    callback = resolve_model_callback(model, False)
+    turns = [RTTurn(role="user", content="Hello")]
+
+    callback("Hello", turns)
+
+    assert model.prompts == ["Conversation history:\nUser: Hello"]
