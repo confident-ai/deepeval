@@ -7,10 +7,16 @@ import pytest
 from deepeval import evaluate
 from deepeval.classifiers.base_classifier import BaseClassifier, Label
 from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
+from deepeval.dataset import ConversationalGolden
+from deepeval.simulator import ConversationSimulator, SimulationNode
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
 from deepeval.test_run import global_test_run_manager
 from deepeval.test_run.api import Classification
+from tests.test_core.test_simulator.helpers import (
+    StaticSimulatorModel,
+    static_callback,
+)
 from deepeval.test_run.test_run import (
     TestRun,
     TestRunManager,
@@ -189,3 +195,49 @@ def test_multi_label_classifier_counts_once_in_the_results_table():
     assert TestRunManager._count_metric_results(
         TestRunManager._classifier_verdicts(classifications)
     ) == (1, 1, 0, 0)
+
+
+class MultiLabelGreeting(Greeting):
+    multi_label = True
+
+    def classify(self, test_case, **kwargs):
+        super().classify(test_case, **kwargs)
+        self.classifications = [
+            Classification(name=self.name, label=self.label, reason=self.reason)
+        ]
+        return self.label
+
+
+@pytest.mark.parametrize("run_async", [False, True])
+@pytest.mark.parametrize(
+    ("expected_labels", "success"),
+    [
+        ({"Greeting": "other"}, False),
+        ({"Greeting": ["greeting", "other"]}, False),
+        ({"Greeting": ["greeting"]}, True),
+        ({}, None),
+        (None, None),
+    ],
+)
+def test_simulated_golden_keeps_classifier_verdict(
+    run_async, expected_labels, success
+):
+    golden = ConversationalGolden(
+        scenario="Greet the assistant", expected_labels=expected_labels
+    )
+    simulator = ConversationSimulator(
+        model_callback=static_callback,
+        simulator_model=StaticSimulatorModel(),
+        simulation_graph=SimulationNode(action=lambda: "hello", terminal=True),
+        async_mode=run_async,
+    )
+    [case] = simulator.simulate([golden], max_user_simulations=1, stream=False)
+    assert [turn.role for turn in case.turns] == ["user", "assistant"]
+    classifier = (
+        MultiLabelGreeting()
+        if isinstance((expected_labels or {}).get("Greeting"), list)
+        else Greeting()
+    )
+    [result] = run([case], run_async, classifiers=[classifier])
+    assert result.success is success
+    assert case.expected_labels == expected_labels
