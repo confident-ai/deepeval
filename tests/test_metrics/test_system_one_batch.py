@@ -22,6 +22,7 @@ from deepeval.metrics.utils.system_one_batch import (
     a_measure_system_one_batch,
     measure_system_one_batch,
 )
+from deepeval.models import OpenAIDecisionModel, TypeSafeModel
 from deepeval.models.system_one.limits import SystemOneContextLimitError
 from deepeval.models.utils import EvaluationCost
 from deepeval.test_case import ConversationalTestCase, LLMTestCase, Turn
@@ -148,6 +149,50 @@ async def test_each_jev_model_gets_its_own_request(is_async):
 
     assert len(first.calls) == 1
     assert len(second.calls) == 1
+
+
+@sync_and_async
+@pytest.mark.asyncio
+async def test_distinct_custom_judges_can_share_a_display_name(is_async):
+    first = FakeSystemOneModel(answer_fn=answer_everything(probability=0.9))
+    second = FakeSystemOneModel(answer_fn=answer_everything(probability=0.1))
+    metrics = [relevancy(first), relevancy(second)]
+
+    await run(metrics, make_case(), is_async)
+
+    assert len(first.calls) == len(second.calls) == 1
+    for model, metric in zip([first, second], metrics):
+        alone = relevancy(model)
+        alone.measure(make_case())
+        assert metric.score == alone.score
+    assert metrics[0].score > metrics[1].score
+
+
+@pytest.mark.parametrize("provider", [TypeSafeModel, OpenAIDecisionModel])
+def test_batching_respects_provider_settings(monkeypatch, provider):
+    monkeypatch.setattr(provider, "load_model", lambda self: None)
+    models = [
+        provider(api_key="test-a"),
+        provider(api_key="test-a"),
+        provider(api_key="test-b"),
+        provider(api_key="test-a", timeout=60),
+    ]
+    if provider is OpenAIDecisionModel:
+        models.append(
+            provider(api_key="test-a", base_url="https://example.org")
+        )
+
+    _, entries = system_one_batch._setup(
+        [relevancy(model) for model in models],
+        make_case(),
+        async_mode=False,
+        ignore_errors=False,
+        skip_on_missing_params=False,
+    )
+    requests = system_one_batch._pack(entries)
+
+    assert requests[0].entries == entries[:2]
+    assert [r.model for r in requests[1:]] == models[2:]
 
 
 @sync_and_async

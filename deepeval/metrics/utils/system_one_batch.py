@@ -30,6 +30,7 @@ from deepeval.config.eval_mode import EvalMode
 from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics.base_metric import BaseConversationalMetric, BaseMetric
 from deepeval.metrics.indicator import start_measure
+from deepeval.models import OpenAIDecisionModel, TypeSafeModel
 from deepeval.models.system_one.limits import (
     SystemOneContextLimitError,
     check_context_budget,
@@ -84,8 +85,7 @@ class _Request:
     def admit(self, entry: _Entry) -> bool:
         """Add `entry` when it asks the same Jev model, its state merges
         without conflict and the merged request still fits Jev's budget."""
-        model_name = entry.metric.system_one_model.get_model_name()
-        if model_name != self.model.get_model_name():
+        if not _can_share_model(self.model, entry.metric.system_one_model):
             return False
         state = _merge_states(self.state, entry.state)
         if state is None:
@@ -119,6 +119,30 @@ class _Request:
             choices=pick(answers.choices),
             scores=pick(answers.scores),
         )
+
+
+def _can_share_model(first: Any, second: Any) -> bool:
+    """The first model handles the entire request. A display name alone
+    cannot identify a custom judge or its endpoint."""
+    if first is second:
+        return True
+    # Metrics can construct separate instances of the same default provider.
+    # Custom models and arbitrary client options require a shared instance.
+    if type(first) is not type(second) or type(first) not in (
+        TypeSafeModel,
+        OpenAIDecisionModel,
+    ):
+        return False
+    return (
+        first.name == second.name
+        and first.api_key == second.api_key
+        and getattr(first, "base_url", None)
+        == getattr(second, "base_url", None)
+        and not first.kwargs
+        and not second.kwargs
+        and first.model_data.input_price == second.model_data.input_price
+        and context_limits(first) == context_limits(second)
+    )
 
 
 def _merge_states(
