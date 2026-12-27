@@ -25,6 +25,12 @@ def _is_cjk_char(ch: str) -> bool:
 _JOINERS = "\u200c\u200d"  # zero width non-joiner, zero width joiner
 
 
+def _is_missing_module(exc: ModuleNotFoundError, root: str) -> bool:
+    return exc.name == root or (
+        exc.name is not None and exc.name.startswith(f"{root}.")
+    )
+
+
 class _UnicodeRougeTokenizer:
     """Tokenizer for `rouge_score` that keeps words in every script.
 
@@ -37,9 +43,20 @@ class _UnicodeRougeTokenizer:
     """
 
     def __init__(self, use_stemmer: bool = True):
-        from nltk.stem import porter
-
-        self._stemmer = porter.PorterStemmer() if use_stemmer else None
+        if use_stemmer:
+            try:
+                from nltk.stem import porter
+            except ModuleNotFoundError as e:
+                if _is_missing_module(e, "nltk"):
+                    raise ImportError(
+                        "The 'nltk' package is required to use stemming in rouge_score. "
+                        "Install it with: pip install nltk",
+                        name=e.name,
+                    ) from e
+                raise
+            self._stemmer = porter.PorterStemmer()
+        else:
+            self._stemmer = None
 
     def tokenize(self, text: str) -> List[str]:
         tokens: List[str] = []
@@ -105,15 +122,27 @@ class Scorer:
         Returns:
             float: The Rouge score for the given target and prediction, based on the specified score type.
         """
-        try:
-            from rouge_score import rouge_scorer
-        except:
-            pass
-
         if score_type not in ["rouge1", "rouge2", "rougeL"]:
             raise ValueError(
                 "score_type can be either rouge1, rouge2 or rougeL"
             )
+
+        try:
+            from rouge_score import rouge_scorer
+        except ModuleNotFoundError as e:
+            if _is_missing_module(e, "rouge_score"):
+                raise ImportError(
+                    "The 'rouge-score' package is required to use rouge_score. "
+                    "Install it with: pip install rouge-score",
+                    name=e.name,
+                ) from e
+            if _is_missing_module(e, "nltk"):
+                raise ImportError(
+                    "The 'nltk' package is required to use rouge_score. "
+                    "Install it with: pip install nltk",
+                    name=e.name,
+                ) from e
+            raise
         scorer = rouge_scorer.RougeScorer(
             [score_type], tokenizer=_UnicodeRougeTokenizer(use_stemmer=True)
         )
@@ -140,16 +169,22 @@ class Scorer:
         Returns:
             float: The BLEU score for the given prediction and references.
         """
-        try:
-            from nltk.tokenize import word_tokenize
-            from nltk.translate.bleu_score import sentence_bleu
-        except ModuleNotFoundError as e:
-            print("Please install nltk module. Command: pip install nltk")
-
         if bleu_type not in ["bleu1", "bleu2", "bleu3", "bleu4"]:
             raise ValueError(
                 "Invalid bleu_type. Options: 'bleu1', 'bleu2', 'bleu3', 'bleu4'"
             )
+
+        try:
+            from nltk.tokenize import word_tokenize
+            from nltk.translate.bleu_score import sentence_bleu
+        except ModuleNotFoundError as e:
+            if _is_missing_module(e, "nltk"):
+                raise ImportError(
+                    "The 'nltk' package is required to use sentence_bleu_score. "
+                    "Install it with: pip install nltk",
+                    name=e.name,
+                ) from e
+            raise
         targets = [references] if isinstance(references, str) else references
         tokenized_targets = [word_tokenize(target) for target in targets]
         tokenized_prediction = word_tokenize(prediction)
