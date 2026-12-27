@@ -45,7 +45,12 @@ def test_request_succeeds_by_auto_routing_eu_key_when_region_unset(monkeypatch):
     # - If it goes to US base URL => return 401 Invalid API key
     # - If it goes to EU base URL => return 200 success
     def fake_http_request(
-        method: str, url: str, headers=None, json=None, params=None
+        method: str,
+        url: str,
+        headers=None,
+        json=None,
+        params=None,
+        timeout=None,
     ):
         if url.startswith(confident_api.API_BASE_URL_EU):
             return _FakeResponse(
