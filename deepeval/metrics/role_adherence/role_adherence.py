@@ -257,13 +257,7 @@ class RoleAdherenceMetric(BaseConversationalMetric):
             )
         )
 
-        for verdict in res.verdicts:
-            try:
-                index = verdict.index
-                verdict.ai_message = f"{turns[index].content} (turn #{index+1})"
-            except Exception:
-                pass
-        return res
+        return self._keep_assistant_turn_verdicts(turns, res)
 
     def _extract_out_of_character_verdicts(
         self, turns: List[Turn], role: str, multimodal: bool
@@ -292,12 +286,28 @@ class RoleAdherenceMetric(BaseConversationalMetric):
             extract_json=lambda data: OutOfCharacterResponseVerdicts(**data),
         )
 
+        return self._keep_assistant_turn_verdicts(turns, res)
+
+    def _keep_assistant_turn_verdicts(
+        self, turns: List[Turn], res: OutOfCharacterResponseVerdicts
+    ) -> OutOfCharacterResponseVerdicts:
+        """Keep one verdict per assistant turn. The judge can repeat an index
+        or point at a user turn or a turn that does not exist; counting those
+        would mark more turns out of character than there are."""
+        verdicts = []
+        seen = set()
         for verdict in res.verdicts:
-            try:
-                index = verdict.index
-                verdict.ai_message = f"{turns[index].content} (turn #{index+1})"
-            except Exception:
-                pass
+            index = verdict.index
+            if (
+                index in seen
+                or not 0 <= index < len(turns)
+                or turns[index].role != "assistant"
+            ):
+                continue
+            seen.add(index)
+            verdict.ai_message = f"{turns[index].content} (turn #{index+1})"
+            verdicts.append(verdict)
+        res.verdicts = verdicts
         return res
 
     def _experimental_system_one_specs(
