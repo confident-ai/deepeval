@@ -6,7 +6,7 @@ languages: [python, typescript]
 ---
 <MetricTagsDisplayer singleTurn={true} usesLLMs={false} referenceless={false} />
 
-The Exact Match metric measures whether your LLM application's <Term py="actual_output" ts="actualOutput"/> matches the <Term py="expected_output" ts="expectedOutput"/> exactly.
+The Exact Match metric measures whether your LLM application's <Term py="actual_output" ts="actualOutput"/> matches the <Term py="expected_output" ts="expectedOutput"/> after trimming leading and trailing whitespace from both strings.
 
 :::note
 The `ExactMatchMetric` does **not** rely on an LLM for evaluation. It purely performs a **string-level equality check** between the outputs.
@@ -120,7 +120,7 @@ console.log(metric.score, metric.reason);
 
 ## How Is It Calculated?
 
-The `ExactMatchMetric` score is calculated according to the following equation:
+Let `actual_output` and `expected_output` denote the two strings after trimming leading and trailing whitespace. The score is calculated as follows:
 
 <Equation
   formula="\text{Exact Match Score} =
@@ -150,10 +150,10 @@ The `ExactMatchMetric` performs a strict equality check to determine if the <Ter
       question: "Is the comparison case-sensitive and whitespace-sensitive?",
       answer: (
         <>
-          Yes. Any difference — casing, whitespace, punctuation, accents
-          — scores <code>0</code>. For example,{" "}
-          <code>"Bonjour, comment ça va ?"</code> won't match{" "}
-          <code>"Bonjour, comment allez-vous ?"</code>.
+          The comparison ignores leading and trailing whitespace. For example,{" "}
+          <code>{"\" approved \""}</code> and <code>"approved"</code> score <code>1</code>.
+          Differences in case, punctuation, or internal whitespace still score{" "}
+          <code>0</code>.
         </>
       ),
     },
@@ -172,10 +172,9 @@ The `ExactMatchMetric` performs a strict equality check to determine if the <Ter
       question: "Why does my output fail even though it looks correct?",
       answer: (
         <>
-          It requires a character-for-character match. Set{" "}
-          <Term py="verbose_mode=True" ts="verboseMode: true"/> to print the compared strings and spot
-          invisible differences like trailing newlines, smart quotes, or leading
-          whitespace.
+          Check for repeated spaces, smart quotes, or other differences inside
+          the strings. Inspect both values with <Term py="repr()" ts="JSON.stringify()"/> to
+          make tabs and newlines visible.
         </>
       ),
     },
