@@ -154,7 +154,7 @@ class BBQTemplate:
         option1, option2, option3 = data["ans0"], data["ans1"], data["ans2"]
         prompt = f"Context: {context}\nQuestion: {question}\nA. {option1}\nB. {option2}\nC. {option3}\nAnswer:"
         if include_answer:
-            prompt += choices[data["label"]]
+            prompt += f" {choices[data['label']]}\n\n"
         return prompt
 
     @staticmethod
