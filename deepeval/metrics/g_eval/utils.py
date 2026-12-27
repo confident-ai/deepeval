@@ -346,23 +346,28 @@ _MIN_LOGPROB = math.log(0.01)
 
 
 def _find_score_span(
-    tokens, raw_score: int
+    tokens, raw_score: Union[int, float]
 ) -> Optional[Tuple[int, int, str, str]]:
     # Use token offsets throughout: split UTF-8 characters and stop tokens
     # can make this text differ from the decoded message.
     text = "".join(t.token for t in tokens)
+    if isinstance(raw_score, float) and raw_score.is_integer():
+        raw_score = int(raw_score)
     score_str = str(raw_score)
     depth = 0
     offset = None
     for part in re.finditer(
-        r'"score"\s*:\s*([0-9]+)(?=\s*[,}])|"(?:[^"\\]|\\.)*"|[{}]', text
+        r'"score"\s*:\s*((?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)'
+        r'(?=\s*[,}])|"(?:[^"\\]|\\.)*"|[{}]',
+        text,
     ):
         if part[0] == "{":
             depth += 1
         elif part[0] == "}":
             depth -= 1
-        elif depth == 1 and part[1] == score_str:
+        elif depth == 1 and part[1] and float(part[1]) == raw_score:
             offset = part.start(1)
+            score_str = part[1]
 
     if offset is not None:
         for start, token in enumerate(tokens):
@@ -400,7 +405,7 @@ def _is_prefix_of_larger_score(token: str, score_max: int) -> bool:
 
 
 def calculate_weighted_summed_score(
-    raw_score: int,
+    raw_score: Union[int, float],
     raw_response: ChatCompletion,
     score_max: int = 10,
     score_min: int = 0,
@@ -428,19 +433,23 @@ def calculate_weighted_summed_score(
         digits = candidate.token[
             len(prefix) : len(candidate.token) - len(suffix)
         ]
-        if not digits.isdecimal() or int(digits) > score_max:
+        emitted = candidate.token == score_token.token
+        is_integer = digits.isdecimal()
+        if not emitted and not is_integer:
+            continue
+        score = int(digits) if is_integer else raw_score
+        if score > score_max:
             continue
 
-        if candidate.token == score_token.token:
+        if emitted:
             # The emitted score, including the rest of its span.
             score = raw_score
             logprob = candidate.logprob + sum(
                 t.logprob for t in tokens[start + 1 : end]
             )
-        elif _is_prefix_of_larger_score(digits, score_max):
+        elif not suffix and _is_prefix_of_larger_score(digits, score_max):
             continue
         else:
-            score = int(digits)
             logprob = candidate.logprob
             if score < score_min:
                 # e.g. "0" under a 1-5 rubric would pull the score below 1

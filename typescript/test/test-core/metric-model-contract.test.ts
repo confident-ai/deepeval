@@ -297,6 +297,42 @@ describe("calculateWeightedSummedScore", () => {
     },
   );
 
+  it("weights a complete candidate with a comma", () => {
+    const tokens = [
+      tokenLogProbs('{"score":', {}),
+      tokenLogProbs("9,", { "9,": 0.6, "1,": 0.4, "1": 1, "1}": 1 }),
+      tokenLogProbs('"reason":"ok"}', {}),
+    ];
+    expect(calculateWeightedSummedScore(9, tokens)).toBeCloseTo(5.8, 10);
+  });
+
+  it.each(["5.0", "5e0"])(
+    "weights JSON %s before a repeated digit",
+    (literal) => {
+      const tokens = [
+        tokenLogProbs('{"score":', {}),
+        tokenLogProbs(literal + ",", { [literal + ","]: 0.6, "3,": 0.4 }),
+        tokenLogProbs('"reason":"Matched ', {}),
+        tokenLogProbs("5", { "5": 1 }),
+        tokenLogProbs(' items"}', {}),
+      ];
+      const { score } = JSON.parse(tokens.map((t) => t.token).join(""));
+      expect(calculateWeightedSummedScore(score, tokens)).toBeCloseTo(4.2, 10);
+    },
+  );
+
+  it("weights a split decimal score", () => {
+    const tokens = [
+      tokenLogProbs('{"score":', {}),
+      tokenLogProbs("5", { "5": 0.6, "3": 0.4 }),
+      tokenLogProbs(".0}", { ".0}": 0.5 }),
+    ];
+    expect(calculateWeightedSummedScore(5, tokens)).toBeCloseTo(
+      (5 * 0.3 + 3 * 0.4) / 0.7,
+      10,
+    );
+  });
+
   it("weights a split score without using nested scores or changing JSON syntax", () => {
     const tokens = [
       tokenLogProbs('```json\n{"sco', {}),

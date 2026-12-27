@@ -265,6 +265,53 @@ def test_weight_score_field(reason, end_marker, score_first):
     assert calculate_weighted_summed_score(5, response) == pytest.approx(4.2)
 
 
+def test_weight_complete_candidate_with_comma():
+    tokens = [
+        create_token('{"score":', ""),
+        create_logprob_token(
+            "9,",
+            math.log(0.6),
+            [("9,", math.log(0.6)), ("1,", math.log(0.4)), ("1", 0), ("1}", 0)],
+        ),
+        create_token('"reason":"ok"}', ""),
+    ]
+    assert calculate_weighted_summed_score(
+        9, create_raw_response(tokens)
+    ) == pytest.approx(5.8)
+
+
+@pytest.mark.parametrize("literal", ["5.0", "5e0"])
+def test_weight_json_number_before_repeated_digit(literal):
+    tokens = [
+        create_token('{"score":', ""),
+        create_logprob_token(
+            literal + ",",
+            math.log(0.6),
+            [(literal + ",", math.log(0.6)), ("3,", math.log(0.4))],
+        ),
+        create_token('"reason":"Matched ', ""),
+        create_token("5", "5"),
+        create_token(' items"}', ""),
+    ]
+    score = json.loads("".join(t.token for t in tokens))["score"]
+    assert calculate_weighted_summed_score(
+        score, create_raw_response(tokens)
+    ) == pytest.approx(4.2)
+
+
+def test_weight_split_decimal_score():
+    tokens = [
+        create_token('{"score":', ""),
+        create_logprob_token(
+            "5", math.log(0.6), [("5", math.log(0.6)), ("3", math.log(0.4))]
+        ),
+        create_logprob_token(".0}", math.log(0.5), []),
+    ]
+    assert calculate_weighted_summed_score(
+        5.0, create_raw_response(tokens)
+    ) == pytest.approx((5 * 0.3 + 3 * 0.4) / 0.7)
+
+
 def test_weight_split_score_with_json_syntax():
     tokens = [
         create_token('```json\n{"sco', ""),
@@ -296,10 +343,11 @@ def test_calculate_weighted_summed_score_uses_final_score_token():
     assert calculate_weighted_summed_score(9, raw_response) == 9
 
 
-def test_calculate_weighted_summed_score_with_single_score_token():
+@pytest.mark.parametrize("score", [6, 6.0])
+def test_calculate_weighted_summed_score_with_single_score_token(score):
     raw_response = create_raw_response([create_token("6", "4")])
 
-    assert calculate_weighted_summed_score(6, raw_response) == 4
+    assert calculate_weighted_summed_score(score, raw_response) == 4
 
 
 def test_geval_accepts_metadata_and_tags():

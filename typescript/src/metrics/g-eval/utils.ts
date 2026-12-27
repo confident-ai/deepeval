@@ -134,15 +134,16 @@ function findScoreSpan(
   // Use token offsets throughout: split UTF-8 characters and stop tokens
   // can make this text differ from the decoded message.
   const text = logProbs.map(({ token }) => token).join("");
-  const scoreStr = String(rawScore);
+  let scoreStr = String(rawScore);
   let depth = 0;
   let offset: number | undefined;
   for (const part of text.matchAll(
-    /"score"\s*:\s*([0-9]+)(?=\s*[,}])|"(?:[^"\\]|\\.)*"|[{}]/g,
+    /"score"\s*:\s*((?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?=\s*[,}])|"(?:[^"\\]|\\.)*"|[{}]/g,
   )) {
     if (part[0] === "{") depth++;
     else if (part[0] === "}") depth--;
-    else if (depth === 1 && part[1] === scoreStr) {
+    else if (depth === 1 && Number(part[1]) === rawScore) {
+      scoreStr = part[1];
       offset = part.index + part[0].length - scoreStr.length;
     }
   }
@@ -217,20 +218,22 @@ export function calculateWeightedSummedScore(
       prefix.length,
       candidate.token.length - suffix.length,
     );
-    if (!/^\d+$/.test(digits) || parseInt(digits, 10) > scoreMax) continue;
+    const emitted = candidate.token === scoreToken.token;
+    const isInteger = /^\d+$/.test(digits);
+    if (!emitted && !isInteger) continue;
+    let score = isInteger ? parseInt(digits, 10) : rawScore;
+    if (score > scoreMax) continue;
 
-    let score: number;
     let logprob = candidate.logprob;
-    if (candidate.token === scoreToken.token) {
+    if (emitted) {
       // The emitted score, including the rest of its span.
       score = rawScore;
       for (const rest of logProbs.slice(start + 1, end)) {
         logprob += rest.logprob;
       }
-    } else if (isPrefixOfLargerScore(digits, scoreMax)) {
+    } else if (!suffix && isPrefixOfLargerScore(digits, scoreMax)) {
       continue;
     } else {
-      score = parseInt(digits, 10);
       // e.g. "0" under a 1-5 rubric would pull the score below 1
       if (score < scoreMin) continue;
     }
