@@ -15,9 +15,22 @@ def _git_changed_files(root: Path, base: str, head: Optional[str]) -> List[str]:
     ref = f"{base}..{head}" if head else base
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), "diff", "--name-only", ref],
+            # quotepath=false: print non-ASCII names as-is instead of
+            # octal-escaped and quoted.
+            [
+                "git",
+                "-C",
+                str(root),
+                "-c",
+                "core.quotepath=false",
+                "diff",
+                "--name-only",
+                ref,
+            ],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            # Names that aren't UTF-8 decode the way os.fsdecode does.
+            errors="surrogateescape",
             check=True,
         ).stdout
     except (subprocess.CalledProcessError, FileNotFoundError) as e:

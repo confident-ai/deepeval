@@ -90,7 +90,7 @@ def scan(
 
     rendered = formatters[output_format](findings)
     if output:
-        with open(output, "w") as f:
+        with open(output, "w", encoding="utf-8") as f:
             f.write(rendered)
         typer.echo(f"Wrote {len(findings)} finding(s) to {output}", err=True)
     else:

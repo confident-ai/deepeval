@@ -95,6 +95,24 @@ class TestScanCli:
         with open(out) as f:
             assert json.load(f)["version"] == "2.1.0"
 
+    def test_markdown_output_file(self, runner, scan_dir, tmp_path):
+        # The Markdown report contains severity emoji, which the Windows
+        # ANSI code page can't encode.
+        out = tmp_path / "out.md"
+        r = runner.invoke(
+            app,
+            [
+                "red-team",
+                "--scan",
+                scan_dir,
+                "--output",
+                str(out),
+                "--no-fail-on-findings",
+            ],
+        )
+        assert r.exit_code == 0, r.output
+        assert "🟠" in out.read_text(encoding="utf-8")
+
     def test_bad_format(self, runner, scan_dir):
         r = runner.invoke(
             app, ["red-team", "--scan", scan_dir, "--format", "xml"]
