@@ -56,6 +56,7 @@ from deepeval.metrics.dag.nodes import (
     VerdictNode,
 )
 from deepeval.metrics.g_eval.g_eval import GEval
+from deepeval.metrics.g_eval.utils import Rubric
 from deepeval.test_case import SingleTurnParams, MultiTurnParams
 
 from .registry import CLASS_TO_NODE_TYPE, NODE_CLASSES
@@ -306,11 +307,20 @@ def _serialize_geval(geval: Any) -> Dict[str, Any]:
         if name == "evaluation_params":
             payload[name] = _serialize_eval_params(value)
             continue
+        if name == "rubric":
+            payload[name] = _serialize_rubric(value)
+            continue
         json_value = _maybe_jsonify(value)
         if json_value is _SKIP:
             continue
         payload[name] = json_value
     return payload
+
+
+def _serialize_rubric(rubric) -> Optional[List[Dict[str, Any]]]:
+    if rubric is None:
+        return None
+    return [item.model_dump(mode="json") for item in rubric]
 
 
 def _serialize_metric(metric: Any) -> Dict[str, Any]:
@@ -501,6 +511,8 @@ def _build_geval(child_spec: Dict[str, Any], multiturn: bool):
         kwargs["evaluation_params"] = _deserialize_eval_params(
             kwargs["evaluation_params"], multiturn
         )
+    if kwargs.get("rubric") is not None:
+        kwargs["rubric"] = [Rubric(**item) for item in kwargs["rubric"]]
     return cls(**kwargs)
 
 
