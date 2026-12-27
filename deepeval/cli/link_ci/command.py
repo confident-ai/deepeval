@@ -408,6 +408,11 @@ def _plan(
     test_path = test_run_args[0].split("::", 1)[0]
     if not (cwd / test_path).exists():
         raise LinkCiError(f"{test_path} doesn't exist in {cwd}.")
+    # The workflow runs on Ubuntu, where a Windows path isn't one.
+    test_run_args = [
+        Path(test_path).as_posix() + test_run_args[0][len(test_path) :],
+        *test_run_args[1:],
+    ]
 
     root = context.root
     default_branch = context.default_branch
