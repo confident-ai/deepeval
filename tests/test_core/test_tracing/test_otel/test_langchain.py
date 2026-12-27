@@ -127,6 +127,22 @@ def test_retrievers_and_tools(langchain, ended):
     assert tool_span.metrics == [tool_metric]
 
 
+def test_a_bare_tool_decorator_makes_a_tool(langchain, ended):
+    # ``@tool`` without parentheses, like LangChain's own decorator.
+    @tool
+    def lookup(city: str) -> str:
+        """Look up the weather."""
+        return "sunny"
+
+    assert lookup.name == "lookup"
+    with trace():
+        assert lookup.invoke({"city": "Paris"}) == "sunny"
+
+    (collected,) = ended
+    (tool_span,) = spans_of(collected, ToolSpan)
+    assert (tool_span.name, tool_span.output) == ("lookup", "sunny")
+
+
 def test_handler_settings_reach_an_exported_trace(langchain, ended):
     handler = CallbackHandler(
         name="capital", thread_id="thread", metadata={"team": "geo"}
