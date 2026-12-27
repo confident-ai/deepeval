@@ -3,8 +3,8 @@ import * as path from "path";
 
 import { config } from "dotenv";
 
-import { EvaluationDataset } from "@/dataset";
-import { LLMTestCase } from "@/test-case";
+import { ConversationalGolden, EvaluationDataset, Golden } from "@/dataset";
+import { ConversationalTestCase, LLMTestCase, Turn } from "@/test-case";
 
 config();
 
@@ -108,5 +108,69 @@ describe("Dataset Module", () => {
     }
 
     expect(inputs).toEqual(["Test input 1", "Test input 2"]);
+  });
+});
+
+describe("assigning dataset.testCases", () => {
+  const conversation = () =>
+    new ConversationalTestCase({
+      turns: [new Turn({ role: "user", content: "Hello" })],
+    });
+
+  test("exposes assigned conversations and can replace them with single-turn cases", () => {
+    const dataset = new EvaluationDataset();
+    const conversations = [conversation(), conversation()];
+    dataset.testCases = conversations;
+    expect(dataset.testCases).toEqual(conversations);
+    expect(conversations.map((c) => c._datasetRank)).toEqual([0, 1]);
+
+    const single = new LLMTestCase({ input: "Hello", actualOutput: "Hi" });
+    dataset.testCases = [single];
+    expect(dataset.testCases).toEqual([single]);
+    expect(single._datasetRank).toBe(0);
+  });
+
+  test("accepts a single-turn case after clearing a conversation-only dataset", () => {
+    const dataset = new EvaluationDataset();
+    dataset.addTestCase(conversation());
+    dataset.testCases = [];
+    const single = new LLMTestCase({ input: "Hello", actualOutput: "Hi" });
+    dataset.addTestCase(single);
+    expect(dataset.testCases).toEqual([single]);
+  });
+
+  test("rejects a mixed replacement before modifying cases or ranks", () => {
+    const dataset = new EvaluationDataset();
+    const original = new LLMTestCase({ input: "Original", actualOutput: "Hi" });
+    dataset.addTestCase(original);
+    const single = new LLMTestCase({
+      input: "Replacement",
+      actualOutput: "Hi",
+    });
+    const mixed = [single, conversation()];
+    expect(() => {
+      // @ts-expect-error JavaScript callers can pass both kinds in one array.
+      dataset.testCases = mixed;
+    }).toThrow(TypeError);
+    expect(dataset.testCases).toEqual([original]);
+    expect(single._datasetRank).toBeUndefined();
+  });
+
+  test("rejects replacements incompatible with existing goldens", () => {
+    const single = new Golden({ input: "Hello" });
+    const singleDataset = new EvaluationDataset({ goldens: [single] });
+    expect(() => {
+      singleDataset.testCases = [conversation()];
+    }).toThrow(TypeError);
+    expect(singleDataset.goldens).toEqual([single]);
+
+    const multi = new ConversationalGolden({ scenario: "Greeting" });
+    const multiDataset = new EvaluationDataset({ goldens: [multi] });
+    expect(() => {
+      multiDataset.testCases = [
+        new LLMTestCase({ input: "Hello", actualOutput: "Hi" }),
+      ];
+    }).toThrow(TypeError);
+    expect(multiDataset.goldens).toEqual([multi]);
   });
 });

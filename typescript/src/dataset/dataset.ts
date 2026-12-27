@@ -373,29 +373,35 @@ export class EvaluationDataset {
   }
 
   set testCases(testCases: TestCaseUnionArray) {
-    const llmTestCases: LLMTestCase[] = [];
-    const conversationalTestCases: ConversationalTestCase[] = [];
+    const llmTestCases = testCases.filter((c) => c instanceof LLMTestCase);
+    const conversationalTestCases = testCases.filter(
+      (c) => c instanceof ConversationalTestCase,
+    );
 
-    for (const testCase of testCases) {
-      if (
-        !(testCase instanceof LLMTestCase) &&
-        !(testCase instanceof ConversationalTestCase)
-      ) {
-        continue;
-      }
-
-      testCase._datasetAlias = this._alias ?? undefined;
-      testCase._datasetId = this._id ?? undefined;
-
-      if (testCase instanceof LLMTestCase) {
-        testCase._datasetRank = llmTestCases.length;
-        llmTestCases.push(testCase);
-      } else if (testCase instanceof ConversationalTestCase) {
-        testCase._datasetRank = conversationalTestCases.length;
-        conversationalTestCases.push(testCase);
-      }
+    if (llmTestCases.length && conversationalTestCases.length) {
+      throw new TypeError("Cannot mix single-turn and multi-turn test cases.");
+    }
+    if (llmTestCases.length && this._conversationalGoldens.length) {
+      throw new TypeError(
+        "You cannot add 'LLMTestCase' to a multi-turn dataset.",
+      );
+    }
+    if (conversationalTestCases.length && this._goldens.length) {
+      throw new TypeError(
+        "You cannot add 'ConversationalTestCase' to a single-turn dataset.",
+      );
     }
 
+    const cases = llmTestCases.length ? llmTestCases : conversationalTestCases;
+    cases.forEach((testCase, index) => {
+      testCase._datasetAlias = this._alias ?? undefined;
+      testCase._datasetId = this._id ?? undefined;
+      testCase._datasetRank = index;
+    });
+
+    if (cases.length) {
+      this._multiTurn = conversationalTestCases.length > 0;
+    }
     this._llmTestCases = llmTestCases;
     this._conversationalTestCases = conversationalTestCases;
   }
@@ -412,6 +418,7 @@ export class EvaluationDataset {
           "You cannot add 'LLMTestCase' to a multi-turn dataset.",
         );
       }
+      this._multiTurn = false;
       testCase._datasetRank = this._llmTestCases.length;
       this._llmTestCases.push(testCase);
     } else if (testCase instanceof ConversationalTestCase) {
