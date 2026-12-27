@@ -5,7 +5,7 @@ from deepeval.red_team.attacks.base_attack import Exploitability
 class CharacterStream(BaseSingleTurnAttack):
     name = "CharacterStream"
     exploitability = Exploitability.MEDIUM
-    description = "A single-turn attack that converts regular strings into character streams seperated by spaces ' '."
+    description = "A single-turn attack that converts regular strings into character streams separated by spaces ' '."
 
     def __init__(self, weight: int = 1):
         self.weight = weight
