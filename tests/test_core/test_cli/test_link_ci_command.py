@@ -1,4 +1,7 @@
+import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Dict, List, Optional
@@ -1556,3 +1559,54 @@ def test_reads_workflows_with_emoji_on_the_default_branch(repo):
     assert link_ci_git.read_workflows_on_ref(repo.work, "origin/main") == {
         ".github/workflows/lint.yml": "name: 🐍 Lint"
     }
+
+
+# Stands in for `gh`, run with Python: sends its input back.
+_ECHO = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"
+
+
+def test_reads_git_and_gh_output_as_utf8_in_an_ascii_locale(repo):
+    (repo.work / "lint.yml").write_text("name: 🐍 Lint", encoding="utf-8")
+    _git(repo.work, "add", "lint.yml")
+    _git(repo.work, "commit", "-m", "lint")
+    # Linux and macOS use UTF-8 by default, so only a child Python with another
+    # locale shows whether the helpers rely on it.
+    script = """
+import json, runpy, sys
+helpers = runpy.run_path(sys.argv[1])
+workflow = helpers["run_git"](["show", "HEAD:lint.yml"], sys.argv[2])
+echoed = helpers["run_gh"](sys.executable, ["-c", sys.argv[3]], "cl\\u00e9")
+print(json.dumps([workflow, echoed.stdout]))
+"""
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            link_ci_git.__file__,
+            str(repo.work),
+            _ECHO,
+        ],
+        env={
+            **os.environ,
+            "LC_ALL": "C",
+            "PYTHONCOERCECLOCALE": "0",
+            "PYTHONUTF8": "0",
+        },
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == ["name: 🐍 Lint", "clé"]
+
+
+def test_run_gh_sends_and_reads_utf8_and_replaces_invalid_bytes():
+    result = link_ci_git.run_gh(
+        sys.executable,
+        ["-c", f"{_ECHO}; sys.stdout.buffer.write(b'\\xff')"],
+        input="clé 🐍",
+    )
+
+    assert result.stdout == "clé 🐍\ufffd"
