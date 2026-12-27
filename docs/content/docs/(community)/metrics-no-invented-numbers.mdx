@@ -1,0 +1,54 @@
+---
+id: metrics-no-invented-numbers
+title: No Invented Numbers
+sidebar_label: No Invented Numbers
+languages: [python]
+---
+
+<MetricTagsDisplayer community={true} singleTurn={true} rag={true} referenceless={true} />
+
+The no invented numbers metric checks, with no LLM judge, that every number in your LLM application's `actual_output` appears in the `retrieval_context` (or `context`) or in the `input`. It targets a common RAG failure: the figure an answer depends on is missing from the retrieved documents, and the model fills in a typical value and answers with confidence.
+
+:::info
+The `NoInventedNumbersMetric` is a **community metric**. Import it from `deepeval.metrics.community`.
+:::
+
+## Required Arguments
+
+- `input`
+- `actual_output`
+- `retrieval_context` (or `context`)
+
+## Usage
+
+```python
+from deepeval.test_case import LLMTestCase
+from deepeval.metrics.community import NoInventedNumbersMetric
+
+retrieval_context = ["Hansol HS340TD-AN3. Rated power 340 W. Module dimensions: not listed."]
+
+metric = NoInventedNumbersMetric()
+test_case = LLMTestCase(
+    input="What is the module efficiency?",
+    actual_output="Assuming an area of 1 m2, efficiency is 34%.",
+    retrieval_context=retrieval_context,
+)
+metric.measure(test_case)
+print(metric.score, metric.reason)  # 0.0  Numbers not found in the context or input: 1, 34
+```
+
+There are **THREE** optional parameters:
+
+- [Optional] `threshold`: a float, the minimum passing score, defaulted to `1.0` (one invented number fails the test case).
+- [Optional] `rel_tol`: a float, relative tolerance when matching numbers, defaulted to `0.0`.
+- [Optional] `verbose_mode`: a boolean which prints the supported and unsupported numbers, defaulted to `False`.
+
+## How Is It Calculated?
+
+<Equation formula="\text{No Invented Numbers} = \frac{\text{Numbers in the output found in the context or input}}{\text{Total numbers in the output}}" />
+
+Numbers are compared by value, so `1,200.50`, `1 200,5` and `1200.5` match. An output with no numbers scores `1.0`, so "not enough data" passes.
+
+:::note
+A number the model computed from the context (for example 240 W / 37.40 V = 6.41 A) is counted as unsupported. This is deliberate: the metric asks that every figure trace to a source. Raise `rel_tol` or lower `threshold` if derived figures are acceptable in your use case. The metric does not check units or whether a quoted number is used correctly.
+:::
