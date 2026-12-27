@@ -692,9 +692,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                 indent=2,
             ),
             history=(
-                json.dumps(run.steps, indent=2, default=str)
-                if run.steps
-                else "(no steps yet)"
+                _dumps(run.steps, indent=2) if run.steps else "(no steps yet)"
             ),
             rubric=self._rubric_text(),
             has_query=target is EvaluatorTarget.TRAJECTORY,
@@ -1313,7 +1311,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             min(int(args.get("limit") or _MAX_QUERY_ROWS), _MAX_QUERY_ROWS), 1
         )
         page = rows[offset : offset + limit]
-        while page and len(json.dumps(page, default=str)) > _MAX_PAGE_CHARS:
+        while page and len(_dumps(page)) > _MAX_PAGE_CHARS:
             page = page[:-1]
         result: Dict[str, Any] = {}
         end = offset + len(page)
@@ -1874,10 +1872,16 @@ def _field_text(test_case: LLMTestCase, field: str) -> str:
     return _as_text(_jsonable(getattr(test_case, field)))
 
 
+def _dumps(value: Any, indent: Optional[int] = None) -> str:
+    """JSON for the agent to read. Non-ASCII text stays as it is: a \\uXXXX
+    escape takes six characters of the result limits for each one."""
+    return json.dumps(value, indent=indent, default=str, ensure_ascii=False)
+
+
 def _as_text(value: Any) -> str:
     if isinstance(value, str):
         return value
-    return json.dumps(value, default=str)
+    return _dumps(value)
 
 
 def _page(text: str, args: Dict[str, Any], call: str) -> Dict[str, Any]:
@@ -1887,8 +1891,8 @@ def _page(text: str, args: Dict[str, Any], call: str) -> Dict[str, Any]:
     piece = text[offset : offset + _MAX_PAGE_CHARS]
     # Quotes and newlines grow when the result is encoded; keep the page
     # inside the result limit once they have.
-    while len(json.dumps(piece)) - 2 > _MAX_PAGE_CHARS:
-        encoded = len(json.dumps(piece)) - 2
+    while len(_dumps(piece)) - 2 > _MAX_PAGE_CHARS:
+        encoded = len(_dumps(piece)) - 2
         piece = piece[: len(piece) * _MAX_PAGE_CHARS // encoded]
     end = offset + len(piece)
     result: Dict[str, Any] = {}
@@ -1941,7 +1945,7 @@ def _preview(value: Any) -> Any:
 
 
 def _render(result: Any) -> str:
-    text = json.dumps(result, default=str)
+    text = _dumps(result)
     if len(text) > _MAX_RESULT_CHARS:
         cut = len(text) - _MAX_RESULT_CHARS
         text = (

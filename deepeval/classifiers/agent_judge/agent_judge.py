@@ -27,6 +27,7 @@ from deepeval.metrics.agent_judge.agent_judge import (
     AnyTestCase,
     JudgeTool,
     OnStep,
+    _dumps,
 )
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import construct_verbose_logs
@@ -94,9 +95,7 @@ class _LabelJudge(AgentJudge):
                 indent=2,
             ),
             history=(
-                json.dumps(run.steps, indent=2, default=str)
-                if run.steps
-                else "(no steps yet)"
+                _dumps(run.steps, indent=2) if run.steps else "(no steps yet)"
             ),
             force_verdict=force,
             mismatches=", ".join(self._mismatches()) or None,
