@@ -284,6 +284,8 @@ actual_output | I've reversed the duplicate charge. | True
 
 `deepeval` then looks each passage up in the content, starting with the parameter it was cited from. Both passages above appear word for word, so both are `matched=True`. Had the judge cited "I refunded both charges", a sentence that appears nowhere, that item would still be returned, but with `matched=False`. A real passage cited from the wrong parameter, turn or span is still matched, and its `field`, `turn_index` and `span_index` are corrected to where it actually appears.
 
+The verifier tolerates escapes and differences in whitespace. If the first match requires adding or removing spaces between words, the verifier looks for a better source containing the full sequence of whitespace-separated words. For example, if the input says "It is nowhere." and the output says "It is now here.", quoting "It is nowhere." points to the input even when the judge cited the output. A partial word in another source (such as `100` in `1000`) cannot displace the first match. Quotes shortened by the verifier keep the first match.
+
 There are **TWO** optional parameters when creating an `EvidenceConfig`:
 
 - [Optional] `max_items`: the most passages the judge cites per label. Defaulted to `3`.
@@ -304,11 +306,11 @@ Evidence(
 
 ```mermaid
 flowchart LR
-    quote[Cited passage<br/>and its parameter] --> find{Appears in<br/>that parameter?}
-    find -- "exactly, or ignoring<br/>whitespace and escapes" --> yes[matched=True]
-    find -- no --> other{Appears<br/>elsewhere?}
-    other -- yes --> moved[matched=True,<br/>location corrected]
-    other -- no --> no[matched=False]
+    quote[Cited passage] --> find{Match found?}
+    find -- yes --> location{At the cited location?}
+    location -- yes --> yes[matched=True]
+    location -- no --> moved[matched=True,<br/>location corrected]
+    find -- no --> no[matched=False]
 ```
 
 ### Label Discovery
