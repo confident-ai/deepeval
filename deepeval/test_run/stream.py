@@ -158,6 +158,7 @@ class TestRunStream:
         self._on_started: Optional[Callable[[str], None]] = None
         # Test cases a simulator streamed into this run before evaluation.
         self.simulated: Set[str] = set()
+        self._claimed_simulations: Set[str] = set()
         # A run a simulator started is cancelled at exit unless an
         # evaluation took it over, so it doesn't stay in progress.
         self.cancel_on_exit = False
@@ -209,7 +210,6 @@ class TestRunStream:
     ) -> None:
         if self._ready.is_set() and not self.active:
             return
-        test_case_uuid = self._ensure_uuid(api_test_case)
         metric_uuids: Dict[int, str] = {}
         placeholders = []
         for metric in metrics:
@@ -227,6 +227,14 @@ class TestRunStream:
                 }
             )
         with self._lock:
+            # Only the first evaluation continues the simulator's row.
+            # Repeats need their own row even after the first one finishes.
+            if api_test_case.stream_uuid is not None:
+                if api_test_case.stream_uuid in self._claimed_simulations:
+                    api_test_case.stream_uuid = None
+                else:
+                    self._claimed_simulations.add(api_test_case.stream_uuid)
+            test_case_uuid = self._ensure_uuid(api_test_case)
             self._metric_uuids[test_case_uuid] = metric_uuids
 
         if isinstance(api_test_case, ConversationalApiTestCase):
@@ -441,6 +449,10 @@ class TestRunStream:
         for api_test_case in unsent:
             self._ensure_uuid(api_test_case)
         by_uuid = {case.stream_uuid: case for case in api_test_cases}
+        # Separate workers may have claimed the same row. Fall back to the
+        # full upload rather than completing a run with fewer results.
+        if len(by_uuid) != len(api_test_cases):
+            return None
         body = {**_to_json(summary), "testCaseUuids": list(by_uuid)}
 
         try:

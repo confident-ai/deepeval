@@ -155,6 +155,56 @@ def test_streams_each_step_of_a_test_case_in_order(fake_api):
     stream.close()
 
 
+def test_repeated_evaluations_continue_the_simulated_row_only_once(fake_api):
+    from deepeval.test_case import ConversationalTestCase, Turn
+
+    simulated = ConversationalTestCase(
+        turns=[Turn(role="user", content="I want a refund")]
+    )
+    simulated._stream_uuid = "simulated-case"
+    first, second, third = [
+        create_api_test_case(simulated, index=i) for i in range(3)
+    ]
+    stream = started_stream()
+    metric = Relevancy()
+
+    # The second evaluation overlaps the first. The third starts after both.
+    stream.test_case_started(first, [metric])
+    stream.test_case_started(second, [metric])
+    metric.measure(None)
+    stream.metric_completed(first, metric)
+    stream.test_case_completed(first)
+    stream.metric_completed(second, metric)
+    stream.test_case_completed(second)
+    stream.test_case_started(third, [])
+    stream.test_case_completed(third)
+    assert stream.complete({}, [first, second, third]) == (RUN_LINK, RUN_ID)
+
+    [body] = fake_api.bodies(Endpoints.TEST_RUN_STREAM_COMPLETE_ENDPOINT)
+    assert first.stream_uuid == simulated._stream_uuid == "simulated-case"
+    ids = [first.stream_uuid, second.stream_uuid, third.stream_uuid]
+    assert len(set(ids)) == 3
+    assert body["testCaseUuids"] == ids
+    events = fake_api.streamed_events()
+    for event_type, expected in [
+        ("CONVERSATIONAL_TEST_CASE_STARTED", ids),
+        ("METRIC_COMPLETED", ids[:2]),
+        ("CONVERSATIONAL_TEST_CASE_COMPLETED", ids),
+    ]:
+        assert [
+            e["testCaseUuid"] for e in events if e["type"] == event_type
+        ] == expected
+
+
+def test_duplicate_ids_from_separate_workers_require_a_full_upload(fake_api):
+    stream = started_stream()
+    first, second = api_test_case("first"), api_test_case("second")
+    first.stream_uuid = second.stream_uuid = "shared"
+
+    assert stream.complete({}, [first, second]) is None
+    assert fake_api.bodies(Endpoints.TEST_RUN_STREAM_COMPLETE_ENDPOINT) == []
+
+
 def test_a_started_test_case_is_only_ever_sent_to_its_own_run(fake_api):
     stream = started_stream()
     stream.test_case_started(api_test_case(), [])
