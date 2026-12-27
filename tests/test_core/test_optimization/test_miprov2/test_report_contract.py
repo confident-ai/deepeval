@@ -1,5 +1,7 @@
-import pytest
+import random
 from types import SimpleNamespace
+
+import pytest
 
 from deepeval.dataset.golden import Golden
 from deepeval.optimizer.algorithms.miprov2.bootstrapper import DemonstrationSet
@@ -91,6 +93,24 @@ def _miprov2_with_stubs(monkeypatch):
         setattr(algo, "bootstrapper", _DummyBootstrapper()),
     )
     return algo
+
+
+def test_miprov2_sampler_seed_uses_supplied_generator(monkeypatch):
+    from deepeval.optimizer.algorithms.miprov2 import miprov2 as miprov2_module
+
+    monkeypatch.setattr(miprov2_module, "OPTUNA_AVAILABLE", True)
+    # Make accidental reads from the global RNG deterministic and distinct.
+    seeds = iter([101, 202])
+    monkeypatch.setattr(random, "randint", lambda a, b: next(seeds))
+
+    first = MIPROV2(random_state=random.Random(42))
+    second = MIPROV2(random_state=random.Random(42))
+
+    assert first.seed == second.seed
+    assert first._sample_minibatch(list(range(50))) == second._sample_minibatch(
+        list(range(50))
+    )
+    assert MIPROV2(random_state=0).seed == 0
 
 
 def test_miprov2_execute_report_contract(_miprov2_with_stubs):

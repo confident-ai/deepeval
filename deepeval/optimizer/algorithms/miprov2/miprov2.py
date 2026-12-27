@@ -90,9 +90,12 @@ class MIPROV2(BaseAlgorithm):
         if isinstance(random_state, int):
             self.seed = random_state
             self.random_state = random.Random(random_state)
+        elif random_state is not None:
+            self.random_state = random_state
+            self.seed = self.random_state.randint(0, 999999)
         else:
             self.seed = random.randint(0, 999999)
-            self.random_state = random_state or random.Random(self.seed)
+            self.random_state = random.Random(self.seed)
 
     def _init_components(self) -> None:
         """Initialize the Proposer and Bootstrapper using the injected models."""
