@@ -144,6 +144,7 @@ class ImageCoherenceMetric(BaseMetric):
                     f"Reason for image {i}: {reason}"
                     for i, reason in enumerate(self.reasons)
                 )
+                self.success = self.is_successful()
                 self.verbose_logs = construct_verbose_logs(
                     self,
                     steps=[
@@ -258,6 +259,7 @@ class ImageCoherenceMetric(BaseMetric):
                 f"Reason for image {i}: {reason}"
                 for i, reason in enumerate(self.reasons)
             )
+            self.success = self.is_successful()
             self.verbose_logs = construct_verbose_logs(
                 self,
                 steps=[
