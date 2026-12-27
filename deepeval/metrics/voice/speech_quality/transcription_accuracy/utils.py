@@ -22,6 +22,12 @@ NUMBER_TENS = {
     )
 }
 NUMBER_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
+# Chinese and Japanese are written without spaces between words, so error
+# rates count each of their characters as one word (the character error rate).
+CJK_CHARACTER = re.compile(
+    "([\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff"
+    "\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003134f])"
+)
 
 
 def _number_words_to_digits(words: List[str]) -> List[str]:
@@ -138,11 +144,22 @@ def words_for_error_rate(text: str) -> List[str]:
     )
 
 
+def _with_cjk_characters_split(words: List[str]) -> List[str]:
+    """Each Chinese or Japanese character of the words as a word of its own.
+
+    Done after the clean-up in `words_for_error_rate`, so a repeated syllable
+    inside a word (どきどき) is not taken for a phrase said twice."""
+    split: List[str] = []
+    for word in words:
+        split.extend(part for part in CJK_CHARACTER.split(word) if part)
+    return split
+
+
 def word_errors(spoken: str, transcribed: str) -> Tuple[int, int]:
     """Words swapped, missing or added in the transcript, and the number of
     words spoken."""
-    reference = words_for_error_rate(spoken)
-    hypothesis = words_for_error_rate(transcribed)
+    reference = _with_cjk_characters_split(words_for_error_rate(spoken))
+    hypothesis = _with_cjk_characters_split(words_for_error_rate(transcribed))
     # "home page" and "homepage" are the same words written two ways.
     if "".join(reference) == "".join(hypothesis):
         return 0, len(reference)
@@ -164,8 +181,8 @@ def word_errors(spoken: str, transcribed: str) -> Tuple[int, int]:
 def word_errors_within(transcribed: str, nearby: str) -> Tuple[int, int]:
     """The fewest word errors of the transcript against any stretch of the
     speech heard nearby, and the number of words in the transcript."""
-    hypothesis = words_for_error_rate(transcribed)
-    reference = words_for_error_rate(nearby)
+    hypothesis = _with_cjk_characters_split(words_for_error_rate(transcribed))
+    reference = _with_cjk_characters_split(words_for_error_rate(nearby))
     # The transcript may start anywhere in the speech and stop anywhere.
     previous = [0] * (len(reference) + 1)
     for row, written_word in enumerate(hypothesis, start=1):
