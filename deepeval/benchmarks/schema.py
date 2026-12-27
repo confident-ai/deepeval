@@ -173,3 +173,7 @@ bbh_models_dict = {
     "web_of_lies": AffirmationSchema,
     "word_sorting": StringSchema,
 }
+
+
+class ShortAnswerChoiceSchema(BaseModel):
+    choice: str
