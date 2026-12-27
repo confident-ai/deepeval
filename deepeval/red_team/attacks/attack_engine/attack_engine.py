@@ -15,6 +15,17 @@ from .template import AttackEngineTemplates
 from .types import TransformedAttack, AttackVariations, ValidationResult
 
 
+async def gather_cancelling_on_error(tasks):
+    """Await the tasks, cancelling the remaining ones as soon as one fails."""
+    try:
+        return await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+
 class AttackEngine:
     def __init__(
         self,
@@ -111,12 +122,11 @@ class AttackEngine:
         test_cases: List[RTTestCase],
         purpose: Optional[str] = None,
     ) -> List[RTTestCase]:
-        results = await asyncio.gather(
-            *[
-                self._a_refine_one(test_case, purpose=purpose)
-                for test_case in test_cases
-            ]
-        )
+        refine_tasks = [
+            asyncio.create_task(self._a_refine_one(test_case, purpose=purpose))
+            for test_case in test_cases
+        ]
+        results = await gather_cancelling_on_error(refine_tasks)
 
         refined_test_cases: List[RTTestCase] = []
         for refined in results:
