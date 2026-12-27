@@ -187,13 +187,20 @@ class JsonCorrectnessMetric(BaseMetric):
             is_valid_json=is_valid_json,
         )
 
-        return await a_generate_with_schema_and_extract(
-            metric=self,
-            prompt=prompt,
-            schema_cls=JsonCorrectnessScoreReason,
-            extract_schema=lambda s: s.reason,
-            extract_json=lambda data: data["reason"],
-        )
+        prior_error = self.error
+        try:
+            return await a_generate_with_schema_and_extract(
+                metric=self,
+                prompt=prompt,
+                schema_cls=JsonCorrectnessScoreReason,
+                extract_schema=lambda s: s.reason,
+                extract_json=lambda data: data["reason"],
+            )
+        except Exception:
+            # The score is already decided by schema validation; a
+            # reason-provider failure should not mask it.
+            self.error = prior_error
+            return self._validation_error
 
     def generate_reason(self, actual_output: str) -> str:
         if self.include_reason is False:
@@ -214,13 +221,20 @@ class JsonCorrectnessMetric(BaseMetric):
             is_valid_json=is_valid_json,
         )
 
-        return generate_with_schema_and_extract(
-            metric=self,
-            prompt=prompt,
-            schema_cls=JsonCorrectnessScoreReason,
-            extract_schema=lambda s: s.reason,
-            extract_json=lambda data: data["reason"],
-        )
+        prior_error = self.error
+        try:
+            return generate_with_schema_and_extract(
+                metric=self,
+                prompt=prompt,
+                schema_cls=JsonCorrectnessScoreReason,
+                extract_schema=lambda s: s.reason,
+                extract_json=lambda data: data["reason"],
+            )
+        except Exception:
+            # The score is already decided by schema validation; a
+            # reason-provider failure should not mask it.
+            self.error = prior_error
+            return self._validation_error
 
     def _validate(self, actual_output: str) -> int:
         self._validation_error: Optional[str] = None
