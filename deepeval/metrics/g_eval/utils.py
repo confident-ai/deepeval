@@ -1,6 +1,8 @@
-from typing import List, Optional, Union, Tuple, Dict
-from openai.types.chat.chat_completion import ChatCompletion
 import math
+import re
+from typing import List, Optional, Union, Tuple, Dict
+
+from openai.types.chat.chat_completion import ChatCompletion
 
 from deepeval.models import DeepEvalBaseLLM, OpenAIModel, AzureOpenAIModel
 from deepeval.test_case import (
@@ -343,17 +345,48 @@ def construct_test_case_string(
 _MIN_LOGPROB = math.log(0.01)
 
 
-def _find_score_span(tokens, raw_score: int) -> Optional[Tuple[int, int]]:
-    """Start and length of the last run of tokens spelling ``raw_score``. The
-    reason may repeat its digits, and some tokenizers split "10" into "1", "0".
-    """
+def _find_score_span(
+    tokens, raw_score: int
+) -> Optional[Tuple[int, int, str, str]]:
+    # Use token offsets throughout: split UTF-8 characters and stop tokens
+    # can make this text differ from the decoded message.
+    text = "".join(t.token for t in tokens)
     score_str = str(raw_score)
+    depth = 0
+    offset = None
+    for part in re.finditer(
+        r'"score"\s*:\s*([0-9]+)(?=\s*[,}])|"(?:[^"\\]|\\.)*"|[{}]', text
+    ):
+        if part[0] == "{":
+            depth += 1
+        elif part[0] == "}":
+            depth -= 1
+        elif depth == 1 and part[1] == score_str:
+            offset = part.start(1)
+
+    if offset is not None:
+        for start, token in enumerate(tokens):
+            if offset < len(token.token):
+                end = start + 1
+                remaining = offset + len(score_str) - len(token.token)
+                while remaining > 0:
+                    remaining -= len(tokens[end].token)
+                    end += 1
+                return (
+                    start,
+                    end,
+                    token.token[:offset],
+                    token.token[offset + len(score_str) :],
+                )
+            offset -= len(token.token)
+
+    # Some providers return only a subset of the logprobs.
     for start in reversed(range(len(tokens))):
         for length in range(len(score_str), 0, -1):
             span = tokens[start : start + length]
             spelled = "".join(t.token for t in span)
             if len(span) == length and spelled == score_str:
-                return start, length
+                return start, start + length, "", ""
     return None
 
 
@@ -380,27 +413,34 @@ def calculate_weighted_summed_score(
     span = _find_score_span(tokens, raw_score)
     if span is None:
         return raw_score
-    start, length = span
+    start, end, prefix, suffix = span
     score_token = tokens[start]
 
     weighted_sum = 0.0
     total_prob = 0.0
     for candidate in score_token.top_logprobs:
-        if candidate.logprob < _MIN_LOGPROB or not candidate.token.isdecimal():
+        if (
+            candidate.logprob < _MIN_LOGPROB
+            or not candidate.token.startswith(prefix)
+            or not candidate.token.endswith(suffix)
+        ):
             continue
-        if int(candidate.token) > score_max:
+        digits = candidate.token[
+            len(prefix) : len(candidate.token) - len(suffix)
+        ]
+        if not digits.isdecimal() or int(digits) > score_max:
             continue
 
         if candidate.token == score_token.token:
             # The emitted score, including the rest of its span.
             score = raw_score
             logprob = candidate.logprob + sum(
-                t.logprob for t in tokens[start + 1 : start + length]
+                t.logprob for t in tokens[start + 1 : end]
             )
-        elif _is_prefix_of_larger_score(candidate.token, score_max):
+        elif _is_prefix_of_larger_score(digits, score_max):
             continue
         else:
-            score = int(candidate.token)
+            score = int(digits)
             logprob = candidate.logprob
             if score < score_min:
                 # e.g. "0" under a 1-5 rubric would pull the score below 1

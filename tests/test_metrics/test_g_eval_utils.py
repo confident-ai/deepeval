@@ -1,3 +1,4 @@
+import json
 import math
 from types import SimpleNamespace
 
@@ -238,6 +239,49 @@ def test_geval_score_stays_in_range_for_rubric_not_starting_at_zero(
 
     # The judge gave the lowest rubric score, so the metric is 0, not -0.075.
     assert score == 0.0
+
+
+@pytest.mark.parametrize("score_first", [True, False])
+@pytest.mark.parametrize("end_marker", ["", "<|im_end|>"])
+@pytest.mark.parametrize("reason", ["Matched 5", "Good", "Great 🎉", "粗糙"])
+def test_weight_score_field(reason, end_marker, score_first):
+    fields = {"score": 5, "reason": reason}
+    if not score_first:
+        fields = dict(reversed(fields.items()))
+    content = json.dumps(fields, ensure_ascii=False)
+    # Decode bytes separately to simulate a tokenizer splitting a character.
+    data = content.encode()
+    tokens = []
+    for byte in data:
+        text = bytes([byte]).decode(errors="replace")
+        tokens.append(create_token(text, text))
+    tokens[data.index(b'"score": ') + len(b'"score": ')] = create_logprob_token(
+        "5", math.log(0.6), [("5", math.log(0.6)), ("3", math.log(0.4))]
+    )
+    if end_marker:
+        tokens.append(create_token(end_marker, ""))
+    response = create_raw_response(tokens)
+    response.choices[0].message = SimpleNamespace(content=content)
+    assert calculate_weighted_summed_score(5, response) == pytest.approx(4.2)
+
+
+def test_weight_split_score_with_json_syntax():
+    tokens = [
+        create_token('```json\n{"sco', ""),
+        create_logprob_token(
+            're": 1',
+            math.log(0.6),
+            [('re": 1', math.log(0.6)), ('re": 8', math.log(0.4)), ("2", 0)],
+        ),
+        create_logprob_token("0,", math.log(0.75), []),
+        create_token(r'"reason":"} \"score\":10","extra":{"score":', ""),
+        create_token("10", "7"),
+        create_token("}}\n```", ""),
+    ]
+    response = create_raw_response(tokens)
+    assert calculate_weighted_summed_score(10, response) == pytest.approx(
+        (10 * 0.6 * 0.75 + 8 * 0.4) / (0.6 * 0.75 + 0.4)
+    )
 
 
 def test_calculate_weighted_summed_score_uses_final_score_token():
