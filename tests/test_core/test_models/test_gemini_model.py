@@ -161,7 +161,7 @@ def test_gemini_model_use_vertexai_param_overrides_settings(
         use_vertexai=False,
     )
     client = model.model
-    assert client.kwargs.get("vertexai") is not True
+    assert client.kwargs.get("vertexai") is False
     assert client.kwargs.get("api_key") == "env-secret-key"
 
     # Case 2: settings says False, ctor forces True -> Vertex client
@@ -183,6 +183,24 @@ def test_gemini_model_use_vertexai_param_overrides_settings(
     assert client.kwargs.get("project") == "test-project"
     assert client.kwargs.get("location") == "us-central1"
     assert client.kwargs.get("credentials") is None
+
+
+def test_gemini_model_use_vertexai_false_ignores_env_var_in_real_client(
+    settings, monkeypatch
+):
+    """
+    With the real google-genai Client, `use_vertexai=False` must give a
+    Gemini API client even when GOOGLE_GENAI_USE_VERTEXAI=true is set in the
+    environment (e.g. by the app under test), instead of Vertex AI express mode.
+    """
+    pytest.importorskip("google.genai")
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+
+    model = GeminiModel(
+        model="gemini-1.5-pro", api_key="fake-key", use_vertexai=False
+    )
+    # `_api_client.vertexai` exists in google-genai 1.x and 2.x
+    assert model.model._api_client.vertexai is False
 
 
 #################################
