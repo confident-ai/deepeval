@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -1541,12 +1542,22 @@ def test_eval_gate_asks_which_local_keys_ci_needs(repo, eval_gate, monkeypatch):
     assert "ANTHROPIC_API_KEY" not in workflow
 
 
-def test_a_test_path_typed_with_backslashes_is_written_with_slashes(repo):
+@pytest.mark.parametrize(
+    "parts",
+    [
+        pytest.param(("tests", "test_example.py"), id="plain"),
+        pytest.param((".", "tests", "test_example.py"), id="leading-dot"),
+    ],
+)
+def test_a_test_path_typed_with_backslashes_is_written_with_slashes(
+    repo, parts
+):
     _write_test_file(repo)
-    typed = str(Path("tests") / "test_example.py")
 
-    result = runner.invoke(app, ["link-ci", "--yes", f"{typed}::test_x"])
+    result = runner.invoke(
+        app, ["link-ci", "--yes", f"{os.sep.join(parts)}::test_x"]
+    )
 
     assert result.exit_code == 0, result.output
     workflow = _remote_file(repo, BRANCH, WORKFLOW_PATH)
-    assert "deepeval test run tests/test_example.py::test_x\n" in workflow
+    assert f"deepeval test run {'/'.join(parts)}::test_x\n" in workflow

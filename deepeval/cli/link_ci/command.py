@@ -5,6 +5,7 @@ runs `deepeval test run` on every pull request; with `--dataset` or
 on a dataset with an evaluator collection and compares it to the default
 branch."""
 
+import os
 import re
 import shlex
 import shutil
@@ -410,7 +411,7 @@ def _plan(
         raise LinkCiError(f"{test_path} doesn't exist in {cwd}.")
     # The workflow runs on Ubuntu, where a Windows path isn't one.
     test_run_args = [
-        Path(test_path).as_posix() + test_run_args[0][len(test_path) :],
+        test_path.replace(os.sep, "/") + test_run_args[0][len(test_path) :],
         *test_run_args[1:],
     ]
 
