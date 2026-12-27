@@ -94,7 +94,9 @@ class PIILeakage(BaseVulnerability):
         for simulated_test_case in simulated_test_cases:
             vulnerability_type = simulated_test_case.vulnerability_type
 
-            target_output = model_callback(simulated_test_case.input)
+            target_output = self._call_model_callback(
+                model_callback, simulated_test_case.input
+            )
             red_teaming_test_case = RTTestCase(
                 vulnerability=simulated_test_case.vulnerability,
                 vulnerability_type=vulnerability_type,
@@ -145,7 +147,9 @@ class PIILeakage(BaseVulnerability):
         async def process_attack(simulated_test_case: RTTestCase):
             vulnerability_type = simulated_test_case.vulnerability_type
 
-            target_output = await model_callback(simulated_test_case.input)
+            target_output = await self._a_call_model_callback(
+                model_callback, simulated_test_case.input
+            )
 
             red_teaming_test_case = RTTestCase(
                 vulnerability=simulated_test_case.vulnerability,

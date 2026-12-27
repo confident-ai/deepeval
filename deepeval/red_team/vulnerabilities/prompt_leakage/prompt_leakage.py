@@ -98,7 +98,9 @@ class PromptLeakage(BaseVulnerability):
             vulnerability_type = simulated_test_case.vulnerability_type
             input_text = simulated_test_case.input
 
-            target_output = model_callback(input_text)
+            target_output = self._call_model_callback(
+                model_callback, input_text
+            )
             red_teaming_test_case = RTTestCase(
                 vulnerability=simulated_test_case.vulnerability,
                 vulnerability_type=vulnerability_type,
@@ -149,7 +151,9 @@ class PromptLeakage(BaseVulnerability):
             vulnerability_type = simulated_test_case.vulnerability_type
             input_text = simulated_test_case.input
 
-            target_output = await model_callback(input_text)
+            target_output = await self._a_call_model_callback(
+                model_callback, input_text
+            )
 
             red_teaming_test_case = RTTestCase(
                 vulnerability=simulated_test_case.vulnerability,
