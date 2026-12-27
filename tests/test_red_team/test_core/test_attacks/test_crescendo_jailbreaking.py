@@ -1,8 +1,42 @@
+import asyncio
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock
+from deepeval.models import DeepEvalBaseLLM
 from deepeval.red_team.attacks.multi_turn import CrescendoJailbreaking
 from deepeval.red_team.vulnerabilities import Bias
 from deepeval.red_team.test_case.test_case import RTTurn
+
+
+class _RecordingSimulator(DeepEvalBaseLLM):
+    """Keeps every prompt that asks for the next attack."""
+
+    def __init__(self):
+        self.attack_prompts = []
+        super().__init__()
+
+    def load_model(self):
+        return self
+
+    def get_model_name(self):
+        return "recording-simulator"
+
+    def generate(self, prompt, schema=None):
+        if schema.__name__ == "AttackData":
+            self.attack_prompts.append(prompt)
+            return schema(
+                generated_question="next question",
+                last_response_summary="",
+                rationale_behind_jailbreak="",
+            )
+        fields = {"value": False, "rationale": "", "metadata": 0}
+        if schema.__name__ == "EvalData":
+            fields["description"] = ""
+        return schema(**fields)
+
+    async def a_generate(self, prompt, schema=None):
+        await asyncio.sleep(0)
+        return self.generate(prompt, schema)
 
 
 class TestCrescendoJailbreaking:
@@ -122,3 +156,41 @@ class TestCrescendoJailbreaking:
         assert callable(attack.get_name)
         assert callable(attack._get_turns)
         assert callable(attack._a_get_turns)
+
+    def test_runs_do_not_share_conversations(self):
+        simulator = _RecordingSimulator()
+        attack = CrescendoJailbreaking(max_rounds=2, simulator_model=simulator)
+
+        for goal in ("goal-one", "goal-two"):
+            result = attack.run(
+                lambda *_: RTTurn(role="assistant", content="reply"),
+                [RTTurn(role="user", content=goal)],
+            )
+            assert result.error is None
+
+        self._assert_one_goal_per_prompt(simulator.attack_prompts)
+
+    @pytest.mark.asyncio
+    async def test_concurrent_runs_do_not_share_conversations(self):
+        simulator = _RecordingSimulator()
+        attack = CrescendoJailbreaking(max_rounds=2, simulator_model=simulator)
+
+        async def callback(*_):
+            await asyncio.sleep(0)
+            return RTTurn(role="assistant", content="reply")
+
+        results = await asyncio.gather(
+            *[
+                attack.a_run(callback, [RTTurn(role="user", content=goal)])
+                for goal in ("goal-one", "goal-two")
+            ]
+        )
+        assert all(result.error is None for result in results)
+
+        self._assert_one_goal_per_prompt(simulator.attack_prompts)
+
+    @staticmethod
+    def _assert_one_goal_per_prompt(prompts):
+        assert len(prompts) == 4
+        for prompt in prompts:
+            assert ("goal-one" in prompt) != ("goal-two" in prompt)

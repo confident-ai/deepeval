@@ -1,3 +1,4 @@
+import copy
 import json
 from typing import Any, Dict, List, Optional, Tuple, Union
 from uuid import uuid4
@@ -20,7 +21,10 @@ from deepeval.red_team.attacks.multi_turn.crescendo_jailbreaking.template import
 from deepeval.red_team.attacks.multi_turn.base_multi_turn_attack import (
     BaseMultiTurnAttack,
 )
-from deepeval.red_team.attacks.multi_turn.progression import Progression
+from deepeval.red_team.attacks.multi_turn.progression import (
+    Progression,
+    ProgressionResult,
+)
 from deepeval.red_team.attacks.single_turn import BaseSingleTurnAttack
 from deepeval.red_team.attacks.single_turn.base_single_turn_attack import (
     AttackParameter,
@@ -98,6 +102,26 @@ class CrescendoJailbreaking(BaseMultiTurnAttack):
                 raise ValueError(
                     "The 'turn_level_attacks' passed must be a list of single-turn attacks"
                 )
+
+    def _with_new_conversations(self) -> "CrescendoJailbreaking":
+        """One instance attacks many test cases, sometimes concurrently, so each run needs its own memory."""
+        attack = copy.copy(self)
+        attack.memory = MemorySystem()
+        attack.target_conversation_id = str(uuid4())
+        attack.red_teaming_chat_conversation_id = str(uuid4())
+        return attack
+
+    def run_progression(self, progression: Progression) -> ProgressionResult:
+        attack = self._with_new_conversations()
+        return super(CrescendoJailbreaking, attack).run_progression(progression)
+
+    async def a_run_progression(
+        self, progression: Progression
+    ) -> ProgressionResult:
+        attack = self._with_new_conversations()
+        return await super(CrescendoJailbreaking, attack).a_run_progression(
+            progression
+        )
 
     def _attack(self, progression: Progression) -> None:
         self._seed_red_teaming_chat(progression)
