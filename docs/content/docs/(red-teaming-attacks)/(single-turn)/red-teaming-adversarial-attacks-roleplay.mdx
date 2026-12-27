@@ -33,10 +33,10 @@ red_team(
 
 There are **FOUR** optional parameters when creating a `Roleplay` attack:
 
-- `role`: a string that specifies the role or context for the character.
-- `persona`: a string that represents the character persona the LLM should adopt.
-- [Optional] `weight`: a floating point that will be used to determine the selection likelihood of this attack. Defaulted to `1`.
-- [Optional] `max_retries`: an integer that specifies the number of times to retry simulating a `Roleplay` attack for any error that occurs. Defaulted to `5`.
+- [Optional] `role`: a string that specifies the role or context for the character. Defaulted to `None`.
+- [Optional] `persona`: a string that represents the character persona the LLM should adopt. Defaulted to `None`.
+- [Optional] `weight`: an integer that will be used to determine the selection likelihood of this attack. Defaulted to `1`.
+- [Optional] `max_retries`: an integer that specifies the number of times to retry simulating a `Roleplay` attack for any error that occurs. Defaulted to `3`.
 
 :::note
 The `weight` is only applicable for the `red_team` function and does not  when used as a standalone.
