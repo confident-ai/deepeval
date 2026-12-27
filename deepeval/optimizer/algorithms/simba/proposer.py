@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Optional
+from typing import Tuple
 
 from deepeval.utils import serialize_to_json
 from deepeval.models.base_model import DeepEvalBaseLLM
@@ -138,10 +138,18 @@ class SIMBAProposer:
         inputs: str,
         outputs: str,
     ) -> Prompt:
-        demo_text = f"\n\n[Example]\nInput: {inputs}\nOutput: {outputs}"
-        return self._inject_text(original_prompt, demo_text)
+        return self.append_demos(original_prompt, ((inputs, outputs),))
 
-    def _inject_text(self, prompt: Prompt, injection: str) -> Prompt:
+    @staticmethod
+    def append_demos(
+        prompt: Prompt, demos: Tuple[Tuple[str, str], ...]
+    ) -> Prompt:
+        if not demos:
+            return prompt
+        injection = "".join(
+            f"\n\n[Example]\nInput: {inputs}\nOutput: {outputs}"
+            for inputs, outputs in demos
+        )
         is_list = prompt.type == PromptType.LIST
 
         if is_list:

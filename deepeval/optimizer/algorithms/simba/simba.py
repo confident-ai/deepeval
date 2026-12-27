@@ -34,6 +34,45 @@ from deepeval.prompt.prompt import Prompt
 from .proposer import SIMBAProposer
 
 
+class _SIMBAConfig(PromptConfiguration):
+    """Keep instructions separate so demos can be held out across rewrites."""
+
+    def __init__(
+        self,
+        instructions: Prompt,
+        parent: Optional[_SIMBAConfig] = None,
+        demo: Optional[Tuple[str, str]] = None,
+    ):
+        self.instructions = instructions
+        self.demos: Tuple[Tuple[str, str], ...] = parent.demos if parent else ()
+        if demo is not None:
+            self.demos += (demo,)
+        super().__init__(
+            id=str(uuid.uuid4()),
+            parent=parent.id if parent else None,
+            prompts={
+                SIMBA.SINGLE_MODULE_ID: SIMBAProposer.append_demos(
+                    instructions, self.demos
+                )
+            },
+        )
+
+    def prompts_for(
+        self, golden: Union[Golden, ConversationalGolden]
+    ) -> Dict[ModuleId, Prompt]:
+        if not self.demos:
+            return self.prompts
+        inputs = SIMBA._extract_inputs(golden)
+        demos = tuple(demo for demo in self.demos if demo[0] != inputs)
+        if len(demos) == len(self.demos):
+            return self.prompts
+        return {
+            SIMBA.SINGLE_MODULE_ID: SIMBAProposer.append_demos(
+                self.instructions, demos
+            )
+        }
+
+
 class SIMBA(BaseAlgorithm):
 
     name = "SIMBA"
@@ -98,21 +137,21 @@ class SIMBA(BaseAlgorithm):
             return golden.expected_output
         return golden.expected_outcome
 
-    def _extract_inputs(
-        self, golden: Union[Golden, ConversationalGolden]
-    ) -> str:
+    @staticmethod
+    def _extract_inputs(golden: Union[Golden, ConversationalGolden]) -> str:
         if isinstance(golden, Golden):
             return golden.input
-        return "\n".join(
-            [t.content for t in (golden.turns or []) if t.role == "user"]
-        )
+        user_turns = [
+            t.content for t in (golden.turns or []) if t.role == "user"
+        ]
+        return "\n".join(user_turns) or golden.scenario
 
     def _execute_trace(
         self,
         config: PromptConfiguration,
         golden: Union[Golden, ConversationalGolden],
     ) -> SimbaTraceRecord:
-        actual = self.scorer.generate(config.prompts, golden)
+        actual = self.scorer.generate(config.prompts_for(golden), golden)
         test_case = self.scorer._golden_to_test_case(golden, actual)
 
         metrics = copy_metrics(self.scorer.metrics)
@@ -137,7 +176,9 @@ class SIMBA(BaseAlgorithm):
         config: PromptConfiguration,
         golden: Union[Golden, ConversationalGolden],
     ) -> SimbaTraceRecord:
-        actual = await self.scorer.a_generate(config.prompts, golden)
+        actual = await self.scorer.a_generate(
+            config.prompts_for(golden), golden
+        )
         test_case = self.scorer._golden_to_test_case(golden, actual)
 
         metrics = copy_metrics(self.scorer.metrics)
@@ -166,9 +207,7 @@ class SIMBA(BaseAlgorithm):
         self._init_components()
         self._iteration_log = []
 
-        root_config = PromptConfiguration.new(
-            prompts={self.SINGLE_MODULE_ID: prompt}
-        )
+        root_config = _SIMBAConfig(prompt)
         self.prompt_configurations_by_id[root_config.id] = root_config
         self.parents_by_id[root_config.id] = None
 
@@ -260,9 +299,7 @@ class SIMBA(BaseAlgorithm):
                 try:
                     if strategy == "rule":
                         new_prompt = self.proposer.rewrite_from_introspection(
-                            original_prompt=current_best_config.prompts[
-                                self.SINGLE_MODULE_ID
-                            ],
+                            original_prompt=current_best_config.instructions,
                             better_inputs=inputs,
                             better_outputs=str(good_trace.output),
                             better_score=good_trace.score,
@@ -272,19 +309,13 @@ class SIMBA(BaseAlgorithm):
                             worse_score=bad_trace.score,
                             worse_feedback=bad_trace.feedback,
                         )
+                        config = _SIMBAConfig(new_prompt, current_best_config)
                     else:
-                        new_prompt = self.proposer.append_a_demo(
-                            original_prompt=current_best_config.prompts[
-                                self.SINGLE_MODULE_ID
-                            ],
-                            inputs=inputs,
-                            outputs=str(good_trace.output),
+                        config = _SIMBAConfig(
+                            current_best_config.instructions,
+                            current_best_config,
+                            demo=(inputs, str(good_trace.output)),
                         )
-
-                    config = PromptConfiguration.new(
-                        prompts={self.SINGLE_MODULE_ID: new_prompt},
-                        parent=current_best_config.id,
-                    )
                     self.prompt_configurations_by_id[config.id] = config
                     candidate_configs.append(config)
                 except Exception:
@@ -408,9 +439,7 @@ class SIMBA(BaseAlgorithm):
         self._init_components()
         self._iteration_log = []
 
-        root_config = PromptConfiguration.new(
-            prompts={self.SINGLE_MODULE_ID: prompt}
-        )
+        root_config = _SIMBAConfig(prompt)
         self.prompt_configurations_by_id[root_config.id] = root_config
         self.parents_by_id[root_config.id] = None
 
@@ -462,7 +491,7 @@ class SIMBA(BaseAlgorithm):
 
             async def process_bucket(
                 bucket: SimbaVarianceBucket,
-            ) -> Optional[PromptConfiguration]:
+            ) -> Optional[_SIMBAConfig]:
                 golden = bucket.golden
                 inputs = self._extract_inputs(golden)
 
@@ -504,34 +533,24 @@ class SIMBA(BaseAlgorithm):
 
                 try:
                     if strategy == "rule":
-                        new_prompt = (
-                            await self.proposer.a_rewrite_from_introspection(
-                                original_prompt=current_best_config.prompts[
-                                    self.SINGLE_MODULE_ID
-                                ],
-                                better_inputs=inputs,
-                                better_outputs=str(good_trace.output),
-                                better_score=good_trace.score,
-                                better_feedback=good_trace.feedback,
-                                worse_inputs=inputs,
-                                worse_outputs=str(bad_trace.output),
-                                worse_score=bad_trace.score,
-                                worse_feedback=bad_trace.feedback,
-                            )
+                        new_prompt = await self.proposer.a_rewrite_from_introspection(
+                            original_prompt=current_best_config.instructions,
+                            better_inputs=inputs,
+                            better_outputs=str(good_trace.output),
+                            better_score=good_trace.score,
+                            better_feedback=good_trace.feedback,
+                            worse_inputs=inputs,
+                            worse_outputs=str(bad_trace.output),
+                            worse_score=bad_trace.score,
+                            worse_feedback=bad_trace.feedback,
                         )
+                        return _SIMBAConfig(new_prompt, current_best_config)
                     else:
-                        new_prompt = self.proposer.append_a_demo(
-                            original_prompt=current_best_config.prompts[
-                                self.SINGLE_MODULE_ID
-                            ],
-                            inputs=inputs,
-                            outputs=str(good_trace.output),
+                        return _SIMBAConfig(
+                            current_best_config.instructions,
+                            current_best_config,
+                            demo=(inputs, str(good_trace.output)),
                         )
-
-                    return PromptConfiguration.new(
-                        prompts={self.SINGLE_MODULE_ID: new_prompt},
-                        parent=current_best_config.id,
-                    )
                 except Exception:
                     return None
 

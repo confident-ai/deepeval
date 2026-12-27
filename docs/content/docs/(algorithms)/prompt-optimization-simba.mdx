@@ -95,7 +95,7 @@ sequenceDiagram
                 Proposer-->>SIMBA: Rewritten prompt candidate
                 deactivate Proposer
             else strategy = demo
-                SIMBA->>Proposer: append_a_demo(inputs, best_output)
+                SIMBA->>Proposer: append_demos(instructions, demos)
                 activate Proposer
                 Proposer-->>SIMBA: Prompt + injected demo
                 deactivate Proposer
@@ -211,7 +211,7 @@ For each of the top `num_candidates` buckets, SIMBA randomly picks one of two im
 
 #### Strategy 1: Rule (Prompt Rewrite)
 
-SIMBA passes the **worse trace** and **better trace** from the bucket to the `SIMBAProposer`, which calls an LLM to perform a deep introspective rewrite of the entire prompt.
+SIMBA passes the **worse trace** and **better trace** from the bucket to the `SIMBAProposer`, which calls an LLM to perform a rewrite of the prompt instructions. SIMBA keeps any demos it added separate and reattaches them after the rewrite.
 
 The LLM is shown:
 
@@ -235,7 +235,9 @@ Input: <the golden's input>
 Output: <the best trajectory's output>
 ```
 
-This is appended to the system message (for list-format prompts) or to the end of the text template (for text prompts). The injected demo is verified — it comes from a real run that scored highly on your metrics, not from `expected_output`.
+This is appended to the system message (for list-format prompts) or to the end of the text template (for text prompts). The demo can also use the golden's expected output or outcome when SIMBA falls back to ground truth.
+
+During trajectory sampling, minibatch evaluation, and full validation, SIMBA leaves out any demos it added that match the current golden's input. This prevents the model from scoring points by copying its own answer. Other demos remain available, and the returned prompt includes all demos from the winning candidate.
 
 #### Strategy Selection
 

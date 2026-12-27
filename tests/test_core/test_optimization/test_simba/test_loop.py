@@ -6,14 +6,18 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from deepeval.dataset.golden import ConversationalGolden, Golden
+from deepeval.metrics import ExactMatchMetric
+from deepeval.models.base_model import DeepEvalBaseLLM
 from deepeval.optimizer.algorithms import SIMBA
+from deepeval.optimizer.algorithms.simba.simba import _SIMBAConfig
+from deepeval.optimizer.scorer import Scorer
 from deepeval.optimizer.types import (
     IterationLogEntry,
     OptimizationReport,
     PromptConfigSnapshot,
     SimbaTraceRecord,
 )
-from deepeval.prompt.prompt import Prompt
+from deepeval.prompt import Prompt, PromptMessage
 from deepeval.test_case import Turn
 
 
@@ -187,3 +191,96 @@ async def test_simba_a_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "CHILD" in (best.text_template or "")
     proposer.a_rewrite_from_introspection.assert_awaited()
     scorer.a_score_pareto.assert_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("run_async", [False, True])
+@pytest.mark.parametrize("messages", [False, True])
+async def test_simba_does_not_score_a_demo_on_itself(
+    run_async: bool, messages: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = SIMBA(
+        iterations=2,
+        num_candidates=1,
+        num_samples=1,
+        minibatch_full_eval_steps=1,
+        random_state=0,
+    )
+    goldens = _goldens(3)
+    # Add q0, then q1, so that the second candidate inherits a demo.
+    batches = iter([goldens, [goldens[1], goldens[0]]])
+    monkeypatch.setattr(runner, "_sample_minibatch", lambda _: next(batches))
+    monkeypatch.setattr(runner.random_state, "choice", lambda _: "demo")
+
+    def text(prompt):
+        return (
+            prompt.messages_template[0].content
+            if messages
+            else prompt.text_template
+        )
+
+    seen = []
+
+    def copy_only(prompt, golden):
+        content = text(prompt)
+        seen.append((golden.input, content))
+        marker = f"Input: {golden.input}\nOutput: "
+        if marker in content:
+            return content.split(marker)[1].splitlines()[0]
+        return "unknown"
+
+    runner.optimizer_model = MagicMock(spec=DeepEvalBaseLLM)
+    runner.scorer = Scorer(
+        model_callback=copy_only,
+        metrics=[ExactMatchMetric()],
+        optimizer_model=runner.optimizer_model,
+        max_concurrent=3,
+        throttle_seconds=0,
+    )
+    prompt = (
+        Prompt(
+            messages_template=[PromptMessage(role="system", content="Answer")]
+        )
+        if messages
+        else Prompt(text_template="Answer")
+    )
+    if run_async:
+        best, report = await runner.a_execute(prompt, goldens)
+    else:
+        best, report = runner.execute(prompt, goldens)
+
+    # One trace and one minibatch score per sampled input, plus full validation.
+    assert len(seen) == 2 * (3 + 2) + 2 * len(goldens)
+    assert list(report.pareto_scores.values()) == [[0.0] * 3] * 2
+    assert all(f"Input: {query}\n" not in content for query, content in seen)
+    assert any(
+        "Input: q0" in content and "Input: q1" in content
+        for query, content in seen
+        if query == "q2"
+    )
+    assert "Input: q0\nOutput: a0" in text(best)
+    assert text(prompt) == "Answer"
+
+
+def test_simba_holds_out_matching_scenarios_after_rewrite() -> None:
+    first = ConversationalGolden(scenario="Book a flight")
+    second = ConversationalGolden(scenario="Cancel a flight")
+    config = _SIMBAConfig(Prompt(text_template="Help the user"))
+    for golden in (first, second, first):
+        config = _SIMBAConfig(
+            config.instructions,
+            config,
+            demo=(SIMBA._extract_inputs(golden), "ok"),
+        )
+
+    rewritten = _SIMBAConfig(Prompt(text_template="Ask for dates"), config)
+    held_out = rewritten.prompts_for(first)[SIMBA.SINGLE_MODULE_ID]
+    assert held_out.text_template == (
+        "Ask for dates\n\n[Example]\nInput: Cancel a flight\nOutput: ok"
+    )
+    assert (
+        rewritten.prompts[SIMBA.SINGLE_MODULE_ID].text_template.count(
+            "[Example]"
+        )
+        == 3
+    )

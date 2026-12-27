@@ -1,12 +1,9 @@
 from __future__ import annotations
 import asyncio
-import copy
 from typing import (
-    Callable,
     Dict,
     List,
     Optional,
-    Tuple,
     Union,
 )
 
@@ -325,7 +322,9 @@ class Scorer(BaseScorer):
     ) -> float:
         # Clone metrics to avoid shared-state
         metrics = copy_metrics(self.metrics)
-        actual = await self.a_generate(prompt_configuration.prompts, golden)
+        actual = await self.a_generate(
+            prompt_configuration.prompts_for(golden), golden
+        )
         test_case = self._golden_to_test_case(golden, actual)
 
         per_metric: Dict[str, float] = {}
@@ -343,7 +342,7 @@ class Scorer(BaseScorer):
         golden: Union[Golden, ConversationalGolden],
     ) -> float:
         metrics = copy_metrics(self.metrics)
-        actual = self.generate(prompt_configuration.prompts, golden)
+        actual = self.generate(prompt_configuration.prompts_for(golden), golden)
         test_case = self._golden_to_test_case(golden, actual)
 
         per_metric: Dict[str, float] = {}

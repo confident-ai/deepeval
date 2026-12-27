@@ -29,6 +29,12 @@ class PromptConfiguration:
     parent: Optional[PromptConfigurationId]
     prompts: Dict[ModuleId, Prompt]
 
+    def prompts_for(
+        self, golden: Union[Golden, ConversationalGolden]
+    ) -> Dict[ModuleId, Prompt]:
+        """Prompts for scoring one golden, which may exclude its own demo."""
+        return self.prompts
+
     @staticmethod
     def new(
         prompts: Dict[ModuleId, Prompt],
