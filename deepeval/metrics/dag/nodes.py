@@ -199,7 +199,9 @@ class TaskNode(BaseNode):
             prompt=prompt,
             schema_cls=TaskNodeOutput,
             extract_schema=lambda s: s.output,
-            extract_json=lambda data: data["output"],
+            extract_json=lambda data: TaskNodeOutput.model_validate(
+                data
+            ).output,
         )
 
     async def _a_execute(
@@ -224,7 +226,9 @@ class TaskNode(BaseNode):
             prompt=prompt,
             schema_cls=TaskNodeOutput,
             extract_schema=lambda s: s.output,
-            extract_json=lambda data: data["output"],
+            extract_json=lambda data: TaskNodeOutput.model_validate(
+                data
+            ).output,
         )
 
 

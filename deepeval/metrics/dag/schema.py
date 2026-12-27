@@ -12,7 +12,7 @@ class TaskNodeOutput(BaseModel):
     @field_validator("output", mode="before")
     @classmethod
     def coerce_output_to_string(cls, value: Any) -> Any:
-        if isinstance(value, list):
+        if isinstance(value, (list, tuple, set)):
             return "\n".join(str(item) for item in value)
         if isinstance(value, dict):
             return "\n".join(
