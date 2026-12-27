@@ -218,13 +218,18 @@ class SQuAD(DeepEvalBaseBenchmark):
             )
             if not isinstance(responses, list):
                 raise TypeError("batch_generate must return List[StringSchema]")
-            predictions = [res.answer for res in responses]
+            predictions = [
+                unwrap_model_response(res).answer for res in responses
+            ]
         except TypeError:
             prompts = [
                 f"{prompt}\n\n{self.confinement_instructions}"
                 for prompt in prompts
             ]
-            predictions = model.batch_generate(prompts)
+            predictions = [
+                unwrap_model_response(res)
+                for res in model.batch_generate(prompts)
+            ]
 
         if len(predictions) != len(goldens):
             raise ValueError(

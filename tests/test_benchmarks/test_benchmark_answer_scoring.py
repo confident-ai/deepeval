@@ -101,3 +101,41 @@ def test_bbh_batch_predict_scores_schema_answer_correctly(enable_cot):
     # schema answer, turning "(A)" into "(A)" -> "(A" and scoring it 0.
     assert result[0]["prediction"] == "(A)"
     assert result[0]["score"] == 1
+
+
+def test_batch_predict_unwraps_individual_schema_cost_pairs():
+    class CostModel(_FakeSchemaBatchModel):
+        def batch_generate(self, prompts, schemas=None):
+            first, second = super().batch_generate(prompts, schemas)
+            return [(first, 0.012), second]
+
+    goldens = [
+        Golden(input="pick", expected_output=choice)
+        for choice in ("(A)", "(B)")
+    ]
+    results = _bbh(False).batch_predict(
+        CostModel(), BigBenchHardTask.HYPERBATON, goldens
+    )
+    assert [r["prediction"] for r in results] == ["(A)", "(A)"]
+    assert [r["score"] for r in results] == [1, 0]
+
+
+@pytest.mark.parametrize("schema_support", [True, False])
+def test_logiqa_batch_with_costs(schema_support):
+    from deepeval.benchmarks.logi_qa.logi_qa import LogiQA
+
+    class CostModel:
+        def batch_generate(self, prompts, schemas=None):
+            if schemas is not None:
+                if not schema_support:
+                    raise TypeError("unsupported schemas")
+                return [(schema(answer="B"), 0.01) for schema in schemas]
+            return [("B", 0.01) for _ in prompts]
+
+    bench = LogiQA.__new__(LogiQA)
+    bench.n_shots = 0
+    bench.scorer = Scorer()
+    result = bench.batch_predict(
+        CostModel(), [Golden(input="pick", expected_output="B")]
+    )
+    assert result == [{"prediction": "B", "score": 1}]

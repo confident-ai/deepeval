@@ -247,7 +247,9 @@ class DROP(DeepEvalBaseBenchmark):
             responses: List[
                 Union[DROPNumberSchema, DROPDateSchema, DROPStringSchema]
             ] = model.batch_generate(prompts=prompts, schemas=schemas)
-            predictions = [str(res.answer) for res in responses]
+            predictions = [
+                str(unwrap_model_response(res).answer) for res in responses
+            ]
         except (AttributeError, NotImplementedError) as e:
             logger.error(
                 "DROP: model %s does not implement batch_generate. Batch evaluation "

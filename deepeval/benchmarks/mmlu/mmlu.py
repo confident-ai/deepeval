@@ -9,7 +9,7 @@ from deepeval.benchmarks.base_benchmark import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.mmlu.task import MMLUTask
 from deepeval.benchmarks.mmlu.template import MMLUTemplate
-from deepeval.benchmarks.utils import should_use_batch
+from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import MultipleChoiceSchema
 from deepeval.telemetry import capture_benchmark_run
 
@@ -229,14 +229,19 @@ class MMLU(DeepEvalBaseBenchmark):
                     "batch_generate must return List[MultipleChoiceSchema]"
                 )
 
-            predictions = [res.answer for res in responses]
+            predictions = [
+                unwrap_model_response(res).answer for res in responses
+            ]
         except TypeError:
             prompts = [
                 prompt
                 + "\n\nOutput 'A', 'B', 'C', or 'D'. Full answer not needed."
                 for prompt in prompts
             ]
-            predictions = model.batch_generate(prompts)
+            predictions = [
+                unwrap_model_response(res)
+                for res in model.batch_generate(prompts)
+            ]
 
         if len(predictions) is not len(goldens):
             raise ValueError(

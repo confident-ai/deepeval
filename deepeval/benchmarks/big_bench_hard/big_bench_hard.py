@@ -247,14 +247,19 @@ class BigBenchHard(DeepEvalBaseBenchmark):
             responses: List = model.batch_generate(
                 prompts=prompts, schemas=[pydantic_model for i in prompts]
             )
-            predictions = [str(res.answer) for res in responses]
+            predictions = [
+                str(unwrap_model_response(res).answer) for res in responses
+            ]
             used_schema = True
         except TypeError:
             prompts = [
                 prompt + "Make sure to output only the numerical answer."
                 for prompt in prompts
             ]
-            predictions = model.batch_generate(prompts)
+            predictions = [
+                unwrap_model_response(res)
+                for res in model.batch_generate(prompts)
+            ]
             predictions = [str(pred) for pred in predictions]
             used_schema = False
 
