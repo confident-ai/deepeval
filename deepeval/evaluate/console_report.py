@@ -1,7 +1,7 @@
 import io
 import os
-
 import time
+from itertools import count
 from typing import List, Optional
 from rich.console import Console, Group
 from rich.table import Table
@@ -145,6 +145,30 @@ def _md_cell(value) -> str:
     """
     text = str(value).replace("|", "\\|")
     return re.sub(r"\r\n|\r|\n", " <br> ", text)
+
+
+def _write_report(
+    output_dir: str,
+    evaluation_name: Optional[str],
+    extension: str,
+    content: str,
+) -> str:
+    safe_name = (
+        str(evaluation_name).replace(" ", "_").lower()
+        if evaluation_name
+        else "evaluation"
+    )
+    stem = f"{safe_name}_{time.strftime('%Y%m%d_%H%M%S')}"
+    for index in count(1):
+        suffix = "" if index == 1 else f"_{index}"
+        filepath = os.path.join(output_dir, f"{stem}{suffix}.{extension}")
+        try:
+            file = open(filepath, "x", encoding="utf-8")
+        except FileExistsError:
+            continue
+        with file:
+            file.write(content)
+        return filepath
 
 
 class EvaluationConsoleReport:
@@ -456,30 +480,20 @@ class EvaluationConsoleReport:
     ):
         os.makedirs(output_dir, exist_ok=True)
 
-        safe_name = (
-            str(evaluation_name).replace(" ", "_").lower()
-            if evaluation_name
-            else "evaluation"
-        )
-        timestamp = time.strftime("%Y%m%d_%H%M%S")
-        filepath = os.path.join(output_dir, f"{safe_name}_{timestamp}.html")
-
         dummy_file = io.StringIO()
         html_console = Console(
             record=True, file=dummy_file, force_terminal=True
         )
         html_console.print(self._build_display_elements(truncate=False))
 
-        html_console.save_html(filepath, theme=LIGHT_THEME)
-
-        with open(filepath, "r", encoding="utf-8") as f:
-            html_content = f.read()
+        html_content = html_console.export_html(theme=LIGHT_THEME)
 
         css_patch = "<style>pre { line-height: 1.1 !important; }</style></head>"
         html_content = html_content.replace("</head>", css_patch)
 
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write(html_content)
+        filepath = _write_report(
+            output_dir, evaluation_name, "html", html_content
+        )
 
         print(f"✅ HTML Dashboard saved to: {filepath}")
 
@@ -487,14 +501,6 @@ class EvaluationConsoleReport:
         self, output_dir: str, evaluation_name: str = "evaluation"
     ):
         os.makedirs(output_dir, exist_ok=True)
-
-        safe_name = (
-            str(evaluation_name).replace(" ", "_").lower()
-            if evaluation_name
-            else "evaluation"
-        )
-        timestamp = time.strftime("%Y%m%d_%H%M%S")
-        filepath = os.path.join(output_dir, f"{safe_name}_{timestamp}.md")
 
         md = ["# 🚀 DeepEval Evaluation Results\n"]
 
@@ -629,8 +635,9 @@ class EvaluationConsoleReport:
                 )
             md.append("\n---\n")
 
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write("\n".join(md))
+        filepath = _write_report(
+            output_dir, evaluation_name, "md", "\n".join(md)
+        )
 
         print(f"✅ Markdown Dashboard saved to: {filepath}")
 
