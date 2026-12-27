@@ -2,8 +2,11 @@ import asyncio
 import logging
 import pytest
 import time
+import types
+import warnings
 
 
+from deepeval.errors import DeepEvalError
 from deepeval.models import retry_policy as rp
 from deepeval.models.retry_policy import (
     create_retry_decorator,
@@ -640,3 +643,92 @@ def test_retry_logging_levels_change_at_runtime(
     assert not any(r.levelno >= logging.ERROR for r in caplog.records)
     assert not any(r.levelno == logging.WARNING for r in caplog.records)
     assert all(r.exc_info is None for r in caplog.records)
+
+
+#############################
+# Anthropic policy building #
+#############################
+
+
+def test_anthropic_policy_is_none_without_warning_when_sdk_missing(monkeypatch):
+    def missing(*args, **kwargs):
+        raise DeepEvalError("anthropic is missing") from ModuleNotFoundError(
+            "No module named 'anthropic'", name="anthropic"
+        )
+
+    monkeypatch.setattr(rp, "require_dependency", missing)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        policy = rp._build_anthropic_error_policy()
+
+    assert policy is None
+    assert caught == []
+
+
+def test_anthropic_policy_warns_when_sdk_import_is_broken(monkeypatch):
+    def broken(*args, **kwargs):
+        raise DeepEvalError("anthropic is broken") from ImportError(
+            "cannot import name 'x'"
+        )
+
+    monkeypatch.setattr(rp, "require_dependency", broken)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        policy = rp._build_anthropic_error_policy()
+
+    assert policy is None
+    assert len(caught) == 1
+    assert "Anthropic" in str(caught[0].message)
+    assert caught[0].category is RuntimeWarning
+    assert "cannot import name" in str(caught[0].message)
+
+
+def test_anthropic_policy_warns_when_build_fails(monkeypatch):
+    # The import works, but the module has none of the names the policy needs.
+    monkeypatch.setattr(
+        rp,
+        "require_dependency",
+        lambda *args, **kwargs: types.SimpleNamespace(),
+    )
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        policy = rp._build_anthropic_error_policy()
+
+    assert policy is None
+    assert len(caught) == 1
+    assert "Anthropic" in str(caught[0].message)
+    assert caught[0].category is RuntimeWarning
+    assert "has no attribute" in str(caught[0].message)
+
+
+def test_anthropic_policy_warns_when_sdk_dependency_is_missing(monkeypatch):
+    def dependency_missing(*args, **kwargs):
+        raise DeepEvalError(
+            "a dependency of anthropic is missing"
+        ) from ModuleNotFoundError("No module named 'httpx'", name="httpx")
+
+    monkeypatch.setattr(rp, "require_dependency", dependency_missing)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        policy = rp._build_anthropic_error_policy()
+
+    assert policy is None
+    assert len(caught) == 1
+    assert caught[0].category is RuntimeWarning
+    assert "Anthropic" in str(caught[0].message)
+    assert "httpx" in str(caught[0].message)
+
+
+def test_anthropic_policy_builds_with_real_sdk():
+    pytest.importorskip("anthropic")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        policy = rp._build_anthropic_error_policy()
+
+    assert policy is not None
+    assert caught == []

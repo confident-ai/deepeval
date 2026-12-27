@@ -40,6 +40,7 @@ import functools
 import threading
 import logging
 import time
+import warnings
 
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Mapping, Optional, Sequence, Tuple, Union
@@ -842,24 +843,38 @@ except Exception:  # botocore not present (aiobotocore optional)
 # Anthropic Policy #
 ####################
 
-try:
 
-    module = require_dependency(
-        "anthropic",
-        provider_label="retry_policy",
-        install_hint="Install it with `pip install anthropic`.",
-    )
+def _build_anthropic_error_policy() -> Optional[ErrorPolicy]:
+    try:
 
-    ANTHROPIC_ERROR_POLICY = ErrorPolicy(
-        auth_excs=(module.AuthenticationError,),
-        rate_limit_excs=(module.RateLimitError,),
-        network_excs=(module.APIConnectionError, module.APITimeoutError),
-        http_excs=(module.APIStatusError,),
-        non_retryable_codes=frozenset(),  # update if we learn of hard quota codes
-        message_markers={},
-    )
-except Exception:  # Anthropic optional
-    ANTHROPIC_ERROR_POLICY = None
+        module = require_dependency(
+            "anthropic",
+            provider_label="retry_policy",
+            install_hint="Install it with `pip install anthropic`.",
+        )
+
+        return ErrorPolicy(
+            auth_excs=(module.AuthenticationError,),
+            rate_limit_excs=(module.RateLimitError,),
+            network_excs=(module.APIConnectionError, module.APITimeoutError),
+            http_excs=(module.APIStatusError,),
+            non_retryable_codes=frozenset(),  # update if we learn of hard quota codes
+            message_markers={},
+        )
+    except Exception as exc:
+        cause = exc.__cause__
+        if isinstance(cause, ModuleNotFoundError) and cause.name == "anthropic":
+            # anthropic isn't installed. It's optional, so stay silent.
+            return None
+        warnings.warn(
+            "The Anthropic retry policy could not be built, so Anthropic "
+            f"retries are disabled: {cause or exc}",
+            RuntimeWarning,
+        )
+        return None
+
+
+ANTHROPIC_ERROR_POLICY = _build_anthropic_error_policy()
 
 
 #####################
