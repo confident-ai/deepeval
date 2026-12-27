@@ -70,6 +70,14 @@ class ToolPermissionMetric(BaseMetric):
                 "`allowed_tools` (an allowlist) or `denied_tools` "
                 "(a denylist)."
             )
+        for name, tools in (
+            ("allowed_tools", allowed_tools),
+            ("denied_tools", denied_tools),
+        ):
+            if isinstance(tools, str):
+                raise TypeError(
+                    f"`{name}` must be a list of tool names, not a string."
+                )
         self.allowed_tools = (
             set(allowed_tools) if allowed_tools is not None else None
         )

@@ -66,6 +66,14 @@ class TestToolPermissionMetric:
         with pytest.raises(ValueError):
             ToolPermissionMetric()
 
+    def test_rejects_allowed_tools_string(self):
+        with pytest.raises(TypeError, match="`allowed_tools`"):
+            ToolPermissionMetric(allowed_tools="search_kb")
+
+    def test_rejects_denied_tools_string(self):
+        with pytest.raises(TypeError, match="`denied_tools`"):
+            ToolPermissionMetric(denied_tools="rm_rf")
+
     @pytest.mark.asyncio
     async def test_async_measure_matches_sync(self):
         metric = ToolPermissionMetric(allowed_tools=["a"])
