@@ -39,6 +39,7 @@ class ProviderSlug(str, Enum):
     LITELLM = "litellm"
     LOCAL = "local"
     OLLAMA = "ollama"
+    VERCEL_AI_GATEWAY = "vercel_ai_gateway"
     OPENROUTER = "openrouter"
     PORTKEY = "portkey"
     # System One (typed decision) provider; not an LLM.

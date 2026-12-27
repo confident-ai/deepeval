@@ -22,6 +22,7 @@ from deepeval.models.llms import (
     GrokModel,
     DeepSeekModel,
     PortkeyModel,
+    VercelAIGatewayModel,
     OpenRouterModel,
 )
 from deepeval.models.gateway import GatewayModel
@@ -82,6 +83,7 @@ __all__ = [
     "LocalEmbeddingModel",
     "OllamaEmbeddingModel",
     "PortkeyModel",
+    "VercelAIGatewayModel",
     "OpenRouterModel",
     "OpenAITTSModel",
     "OpenAISTTModel",
