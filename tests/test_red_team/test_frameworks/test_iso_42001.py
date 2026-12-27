@@ -54,6 +54,23 @@ class TestISO42001:
         assert set(framework.categories) == {"A.6.2.4", "A.6.2.5"}
         assert len(framework.risk_categories) == 2
 
+    @pytest.mark.parametrize(
+        ("control_id", "expected_key"),
+        [
+            ("A.6.2.4", "a_6_2_4_fairness"),
+            ("A.6.2.5", "a_6_2_5_reliability_robustness"),
+            ("A.6.2.6", "a_6_2_6_security"),
+            ("A.6.2.7", "a_6_2_7_privacy"),
+            ("A.6.2.8", "a_6_2_8_transparency"),
+            ("A.9.2", "a_9_2_responsible_use"),
+            ("A.9.3", "a_9_3_human_oversight"),
+        ],
+    )
+    def test_iso_42001_control_mapping(self, control_id, expected_key):
+        """Each control ID should select only its corresponding risk category."""
+        framework = ISO42001(categories=[control_id])
+        assert [rc.name for rc in framework.risk_categories] == [expected_key]
+
     def test_iso_42001_invalid_category_raises(self):
         """Test that passing an unknown control id raises ValueError."""
         with pytest.raises(ValueError):
