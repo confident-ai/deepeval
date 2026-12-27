@@ -1539,3 +1539,20 @@ def test_eval_gate_asks_which_local_keys_ci_needs(repo, eval_gate, monkeypatch):
     workflow = _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH)
     assert "OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}" in workflow
     assert "ANTHROPIC_API_KEY" not in workflow
+
+
+def test_reads_workflows_with_emoji_on_the_default_branch(repo):
+    _write_test_file(repo)
+    workflow = repo.work / ".github" / "workflows" / "lint.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("name: 🐍 Lint\n", encoding="utf-8")
+    _git(repo.work, "add", ".github")
+    _git(repo.work, "commit", "-m", "lint")
+    _git(repo.work, "push")
+
+    result = runner.invoke(app, ["link-ci", "--yes", "tests/test_example.py"])
+
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert link_ci_git.read_workflows_on_ref(repo.work, "origin/main") == {
+        ".github/workflows/lint.yml": "name: 🐍 Lint"
+    }
