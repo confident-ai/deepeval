@@ -57,14 +57,20 @@ def _print_plain(message: str, *, stderr: bool = False) -> None:
     """Print `message` exactly as it is.
 
     `print` here is rich's: it wraps at the console width, which is 80
-    columns whenever the stream is not a terminal, and it reads `[...]` in
-    the text as markup. Messages that carry a path or an exception go
-    through this instead, so a long path is not broken across lines in a CI
-    log and a folder named `[run 3]` is not dropped from it.
+    columns whenever the stream is not a terminal, it reads `[...]` in the
+    text as markup, and it replaces `:name:` with an emoji. Messages that
+    carry a path or an exception go through this instead, so a long path is
+    not broken across lines in a CI log, a folder named `[run 3]` is not
+    dropped from it, and a folder named `a:b:c` keeps its colons instead of
+    having `:b:` replaced by an emoji.
     """
-    Console(stderr=stderr, soft_wrap=True, markup=False, highlight=False).print(
-        message
-    )
+    Console(
+        stderr=stderr,
+        soft_wrap=True,
+        markup=False,
+        highlight=False,
+        emoji=False,
+    ).print(message)
 
 
 portalocker = None

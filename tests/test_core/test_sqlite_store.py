@@ -893,6 +893,21 @@ class TestTestRunManagerIntegration:
 
         assert str(results_folder / "deepeval.db") in capsys.readouterr().out
 
+    def test_saved_path_keeps_colons(self, tmp_path: Path, monkeypatch, capsys):
+        """`rich` replaces `:name:` with an emoji, which rewrote a path whose
+        folder happened to hold one. `a:b:c` came out as the squared latin
+        capital B between `a` and `c`."""
+        monkeypatch.setenv("COLUMNS", "500")
+        monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", "sqlite")
+        results_folder = tmp_path / "a:b:c"
+        mgr = _TestRunManager()
+        mgr.set_test_run(_make_test_run(with_cases=False))
+        mgr.configure_local_store(results_folder=str(results_folder))
+
+        mgr.save_test_run_locally()
+
+        assert str(results_folder / "deepeval.db") in capsys.readouterr().out
+
 
 # --------------------------------------------------------------------------- #
 # Schema parity with the shared `sqlite/schema.sql`
