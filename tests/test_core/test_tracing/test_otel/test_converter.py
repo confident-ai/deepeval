@@ -795,6 +795,29 @@ def test_openinference_tools_and_retrievers():
     ]
 
 
+def test_google_adk_model_thoughts_are_not_the_answer():
+    # What ADK records when a model thinks with ``include_thoughts=True``.
+    response = {
+        "content": {
+            "role": "model",
+            "parts": [
+                {"text": "The user wants the capital.", "thought": True},
+                {"text": "Paris."},
+            ],
+        }
+    }
+    span = synthetic_span(
+        {"gcp.vertex.agent.llm_response": json.dumps(response)},
+        name="call_llm",
+        scope="gcp.vertex.agent",
+    )
+
+    llm = convert_span(span).span
+
+    assert isinstance(llm, LlmSpan)
+    assert llm.output == "Paris."
+
+
 def test_content_confident_trace_could_not_serialize_is_missing():
     span = synthetic_span(
         {
