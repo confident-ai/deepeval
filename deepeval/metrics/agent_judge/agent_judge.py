@@ -2191,7 +2191,34 @@ def _converter(annotation: Any) -> Optional[Tuple[str, Callable[[Any], Any]]]:
             )
 
         return " or ".join(t for t, _ in built), to_union
-    if origin in (list, typing.List, tuple, typing.Sequence) or (
+    if origin is tuple:
+        variadic = len(args) == 2 and args[1] is Ellipsis
+        if variadic or not args:
+            inner = _converter(args[0] if args else Any)
+            if inner is None:
+                return None
+            item_type, convert_item = inner
+
+            def to_tuple(v):
+                if not isinstance(v, list):
+                    raise ValueError(f"expected a list, got {v!r}")
+                return tuple(convert_item(x) for x in v)
+
+            return f"list of {item_type}", to_tuple
+
+        parts = [_converter(arg) for arg in args]
+        if any(part is None for part in parts):
+            return None
+
+        def to_fixed_tuple(v):
+            if not isinstance(v, list) or len(v) != len(parts):
+                raise ValueError(
+                    f"expected a list of length {len(parts)}, got {v!r}"
+                )
+            return tuple(convert(x) for (_, convert), x in zip(parts, v))
+
+        return "[" + ", ".join(t for t, _ in parts) + "]", to_fixed_tuple
+    if origin in (list, typing.List, typing.Sequence) or (
         origin is not None and getattr(origin, "__name__", "") == "Sequence"
     ):
         inner = _converter(args[0]) if args else ("any JSON value", lambda v: v)

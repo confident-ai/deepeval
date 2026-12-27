@@ -1014,3 +1014,21 @@ def test_default_decision_models_can_be_turned_off(monkeypatch):
     assert without.decision_model is None
     assert without.audio_decision_model is None
     assert "jev_eval" not in without.available_evaluators
+
+
+def test_judge_converts_each_tuple_position_using_its_own_type():
+    from typing import Tuple
+    from deepeval.metrics.agent_judge.agent_judge import _constructor_arguments
+
+    class Evaluator:
+        def __init__(self, rule: Tuple[str, float], ranks: Tuple[int, ...]):
+            pass
+
+    specs, unsupported = _constructor_arguments(Evaluator)
+    assert not unsupported
+    assert specs["rule"].convert(["recall", 0.75]) == ("recall", 0.75)
+    assert specs["ranks"].convert(["1", 3, "5"]) == (1, 3, 5)
+    assert specs["ranks"].convert([]) == ()
+    for invalid in (["recall"], ["recall", 0.75, 3], "recall"):
+        with pytest.raises(ValueError):
+            specs["rule"].convert(invalid)
