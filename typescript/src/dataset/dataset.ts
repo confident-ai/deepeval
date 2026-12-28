@@ -156,7 +156,7 @@ const MULTI_TURN_COLUMNS = [
 ];
 
 /** Local-time `YYYYMMDD_HHMMSS`, matching Python's default file name. */
-function fileTimestamp(): string {
+export function fileTimestamp(): string {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
   return (

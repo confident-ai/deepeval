@@ -378,6 +378,11 @@ export const settingsSchema = z.object({
     "Response format requested from the local model (e.g. json).",
   ),
 
+  // Synthesizer
+  DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING: optionalNumber().describe(
+    "The most documents the synthesizer works on at once. Defaults to 2.",
+  ),
+
   // Embeddings
   USE_AZURE_OPENAI_EMBEDDING: optionalBool().describe(
     "Use Azure OpenAI for embeddings.",

@@ -15,6 +15,13 @@ export abstract class DeepEvalBaseEmbeddingModel {
   abstract getModelName(): string;
 }
 
+const dot = (a: number[], b: number[]) =>
+  a.reduce((sum, value, i) => sum + value * b[i], 0);
+
+/** From -1 to 1, or 0 when a vector has no direction. */
+export const cosineSimilarity = (a: number[], b: number[]): number =>
+  dot(a, b) / ((Math.sqrt(dot(a, a)) || 1) * (Math.sqrt(dot(b, b)) || 1));
+
 const DEFAULT_MODEL = "text-embedding-3-small";
 const OPENAI_MODELS = [
   DEFAULT_MODEL,

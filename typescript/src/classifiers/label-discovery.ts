@@ -18,6 +18,7 @@ import {
   type ClassificationResult,
 } from "@/classifiers/schema";
 import { getLogger } from "@/logger";
+import { cosineSimilarity } from "@/models/embeddings";
 import { pythonJson } from "@/models/system-one/limits";
 
 const logger = getLogger("deepeval.classifiers");
@@ -155,14 +156,6 @@ const rank = (labels: Label[], scoreOf: (label: Label) => number) =>
 
 const wordsIn = (name: string) =>
   new Set(name.toLowerCase().match(/[\p{L}\p{N}_]+/gu));
-
-function cosineSimilarity(a: number[], b: number[]): number {
-  const dot = (x: number[], y: number[]) =>
-    x.reduce((sum, value, i) => sum + value * y[i], 0);
-  return (
-    dot(a, b) / ((Math.sqrt(dot(a, a)) || 1) * (Math.sqrt(dot(b, b)) || 1))
-  );
-}
 
 /** Whether every label has a vector now. */
 async function embed(

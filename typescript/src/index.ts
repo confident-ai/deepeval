@@ -44,6 +44,7 @@ export {
   type SimulationTemplate,
   type StoppingController,
 } from "@/simulate";
+export { Evolution, Synthesizer, type SynthesizerOptions } from "@/synthesizer";
 export {
   assessGovernance,
   type GovernanceAssessment,
