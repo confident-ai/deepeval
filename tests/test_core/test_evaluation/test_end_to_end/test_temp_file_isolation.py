@@ -180,26 +180,31 @@ def test_concurrent_evaluate_processes_keep_their_own_test_cases(
     env["PYTHONPATH"] = os.pathsep.join(
         filter(None, [str(_REPO_ROOT), env.get("PYTHONPATH")])
     )
-    runs = {
-        run_name: subprocess.Popen(
-            [
-                sys.executable,
-                str(script),
-                run_name,
-                peer_name,
-                str(tmp_path / f"results-{run_name}"),
-            ],
-            cwd=tmp_path,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        for run_name, peer_name in (("A", "B"), ("B", "A"))
-    }
-    for run in runs.values():
-        output, _ = run.communicate(timeout=_CHILD_TIMEOUT_S)
-        assert run.returncode == 0, output
+    runs = {}
+    try:
+        for run_name, peer_name in (("A", "B"), ("B", "A")):
+            runs[run_name] = subprocess.Popen(
+                [
+                    sys.executable,
+                    str(script),
+                    run_name,
+                    peer_name,
+                    str(tmp_path / f"results-{run_name}"),
+                ],
+                cwd=tmp_path,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+        for run in runs.values():
+            output, _ = run.communicate(timeout=_CHILD_TIMEOUT_S)
+            assert run.returncode == 0, output
+    finally:
+        for run in runs.values():
+            if run.poll() is None:
+                run.kill()
+                run.communicate()
 
     for run_name in runs:
         (saved_run,) = (tmp_path / f"results-{run_name}").glob(
