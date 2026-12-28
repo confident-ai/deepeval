@@ -1,4 +1,5 @@
 import axios from "axios";
+import { createHash } from "crypto";
 import https from "https";
 import { parseBool } from "@/config/utils";
 import { getLogger, retryAfterLevel, retryBeforeLevel } from "@/logger";
@@ -148,6 +149,29 @@ const defaultRetryOptions: RetryOptions = {
   jitter: true,
 };
 
+export interface RequestOptions {
+  maxAttempts?: number;
+  timeoutMs?: number;
+}
+
+/**
+ * Doesn't keep the axios error as its `cause`: that holds the request headers,
+ * so logging it would print the API key.
+ */
+class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly unreachable: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/** Whether a `sendRequest` error means the API was down, not that it said no. */
+export function isApiUnreachable(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.unreachable;
+}
+
 export class Api {
   private apiKey: string;
   private headers: Record<string, string>;
@@ -171,6 +195,14 @@ export class Api {
     };
   }
 
+  /** Identifies the project requests go to, without revealing the API key. */
+  public projectFingerprint(projectId?: string): string {
+    return createHash("sha256")
+      .update(JSON.stringify([this.baseApiUrl, this.apiKey, projectId ?? null]))
+      .digest("hex")
+      .slice(0, 16);
+  }
+
   private static async httpRequest(
     method: string,
     url: string,
@@ -178,6 +210,7 @@ export class Api {
     data?: any,
     params?: Record<string, any>,
     options: RetryOptions = defaultRetryOptions,
+    timeoutMs?: number,
   ): Promise<any> {
     let attempt = 0;
     let delay = options.initialDelay;
@@ -191,6 +224,7 @@ export class Api {
           data,
           params,
           httpsAgent: sslAgent(),
+          timeout: timeoutMs,
         });
         return response;
       } catch (error: any) {
@@ -234,6 +268,7 @@ export class Api {
     endpointString?: string,
     urlParams?: Record<string, string>,
     projectId?: string,
+    requestOptions?: RequestOptions,
   ): Promise<any> {
     let endpointPath = endpointString || endpoint;
 
@@ -249,7 +284,19 @@ export class Api {
 
     const url = `${this.baseApiUrl}${endpointPath}`;
     try {
-      const res = await Api.httpRequest(method, url, headers, body, params);
+      const res = await Api.httpRequest(
+        method,
+        url,
+        headers,
+        body,
+        params,
+        {
+          ...defaultRetryOptions,
+          maxAttempts:
+            requestOptions?.maxAttempts ?? defaultRetryOptions.maxAttempts,
+        },
+        requestOptions?.timeoutMs,
+      );
 
       if (res.status === 200) {
         return res.data;
@@ -319,7 +366,13 @@ export class Api {
         throw new Error(res.data?.error || res.statusText);
       }
     } catch (error: any) {
-      throw new Error(error.response?.data?.error || error.message);
+      const unreachable =
+        axios.isAxiosError(error) &&
+        (error.response === undefined || error.response.status >= 500);
+      throw new ApiRequestError(
+        error.response?.data?.error || error.message,
+        unreachable,
+      );
     }
   }
 }

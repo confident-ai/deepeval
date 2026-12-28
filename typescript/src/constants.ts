@@ -31,5 +31,7 @@ export const ENV_DIR_PATH = "ENV_DIR_PATH";
 export const HIDDEN_DIR = process.env.DEEPEVAL_CACHE_FOLDER || ".deepeval";
 export const KEY_FILE = ".deepeval";
 export const CACHE_FILE = ".deepeval-cache.json";
+/** Not Python's `.deepeval-prompt-cache.json`, whose entries differ. */
+export const PROMPT_CACHE_FILE = ".deepeval-prompt-cache-ts.json";
 export const LATEST_TEST_RUN_FILE = ".latest_test_run.json";
 export const HYPERPARAMETERS_FILE = "hyperparameters.json";

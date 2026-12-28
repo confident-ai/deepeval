@@ -127,6 +127,10 @@ export const PullOptionsSchema = z
     hash: z.string().optional(),
     branch: z.string().optional(),
     projectId: z.string().optional(),
+    /** Seconds between background fetches. `0` stops them. Defaults to 60. */
+    refresh: z.number().min(0).optional(),
+    /** Use the saved copy when there is one. Defaults to true. */
+    defaultToCache: z.boolean().optional(),
   })
   .optional();
 

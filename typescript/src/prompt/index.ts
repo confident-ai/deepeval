@@ -1,4 +1,20 @@
-import { Api, Endpoints, HttpMethods } from "@/confident/api";
+import {
+  Api,
+  Endpoints,
+  HttpMethods,
+  isApiUnreachable,
+  type RequestOptions,
+} from "@/confident/api";
+import { getLogger } from "@/logger";
+import {
+  dropSavedPrompt,
+  keepPromptFresh,
+  promptGeneration,
+  readSavedPrompt,
+  savePrompt,
+  type PromptCacheKey,
+  type PromptSelector,
+} from "@/prompt/cache";
 import {
   interpolateText,
   outputSchemaToJsonSchema,
@@ -28,9 +44,60 @@ import {
   GetCommitsResponseSchema,
   CreateVersionResponseSchema,
   PromptResponseSchema,
+  type PromptResponse,
 } from "@/prompt/types";
 
 export { ToolMode, OutputType, type ModelSettings, type SchemaDefinition };
+export { outputSchemaToJsonSchema };
+
+const logger = getLogger("deepeval.prompt");
+const DEFAULT_REFRESH_SECONDS = 60;
+/** The next refresh is the retry. */
+const BACKGROUND_REQUEST: RequestOptions = {
+  maxAttempts: 1,
+  timeoutMs: 10_000,
+};
+
+async function requestPrompt(
+  api: Api,
+  alias: string,
+  selector: PromptSelector,
+  projectId?: string,
+  requestOptions?: RequestOptions,
+): Promise<PromptResponse> {
+  let endpoint: string;
+  let params: { branch?: string } | undefined;
+
+  if (selector.by === "label") {
+    endpoint = Endpoints.PROMPTS_LABEL_ENDPOINT.replace(
+      ":label",
+      selector.label,
+    );
+  } else if (selector.by === "version") {
+    endpoint = Endpoints.PROMPTS_VERSION_ID_ENDPOINT.replace(
+      ":version",
+      selector.version,
+    );
+  } else {
+    endpoint = Endpoints.PROMPTS_COMMIT_HASH_ENDPOINT.replace(
+      ":hash",
+      selector.by === "commit" ? selector.hash : "latest",
+    );
+    params = { branch: selector.branch };
+  }
+
+  const response = await api.sendRequest(
+    HttpMethods.GET,
+    endpoint.replace(":alias", alias),
+    undefined,
+    params,
+    undefined,
+    undefined,
+    projectId,
+    requestOptions,
+  );
+  return PromptResponseSchema.parse(response);
+}
 
 export class PromptMessage {
   role: string;
@@ -125,6 +192,8 @@ export class Prompt {
   private _modelSettings: ModelSettings | null = null;
   private _outputType: OutputType | null = null;
   private _outputSchema: OutputSchema | null = null;
+  #refreshSelector: PromptSelector | null = null;
+  #stopRefreshing: (() => void) | null = null;
 
   constructor({
     alias,
@@ -168,78 +237,108 @@ export class Prompt {
 
   public async pull(options?: PullOptions): Promise<any> {
     const validatedOptions = PullOptionsSchema.parse(options);
+    const refresh = validatedOptions?.refresh ?? DEFAULT_REFRESH_SECONDS;
+    const defaultToCache = validatedOptions?.defaultToCache ?? true;
+    const projectId = validatedOptions?.projectId;
 
-    let endpoint: string;
+    const selector = this.pullSelector(validatedOptions);
+    const key = this.cacheKey(selector, projectId);
+    // Kept free of `this`: background fetches must not keep a `Prompt` alive.
+    const { api, alias } = this;
+    const fetchPrompt = (requestOptions?: RequestOptions) =>
+      requestPrompt(api, alias, selector, projectId, requestOptions);
 
-    if (validatedOptions?.label) {
-      endpoint = Endpoints.PROMPTS_LABEL_ENDPOINT.replace(
-        ":alias",
-        this.alias,
-      ).replace(":label", validatedOptions.label);
-    } else if (validatedOptions?.version) {
-      endpoint = Endpoints.PROMPTS_VERSION_ID_ENDPOINT.replace(
-        ":alias",
-        this.alias,
-      ).replace(":version", validatedOptions?.version);
-    } else {
-      endpoint = Endpoints.PROMPTS_COMMIT_HASH_ENDPOINT.replace(
-        ":alias",
-        this.alias,
-      ).replace(":hash", validatedOptions?.hash || "latest");
+    let pulled = defaultToCache ? readSavedPrompt(key) : undefined;
+    if (!pulled) {
+      const generation = promptGeneration(key);
+      try {
+        const response = await fetchPrompt();
+        savePrompt(key, response, generation);
+        pulled = { fetchedAt: Date.now(), response };
+      } catch (error) {
+        // An error the API returned, such as a deleted label, isn't hidden.
+        pulled = isApiUnreachable(error) ? readSavedPrompt(key) : undefined;
+        if (!pulled) throw error;
+        logger.warning(
+          `Could not reach Confident AI to pull prompt '${alias}', so the ` +
+            `copy saved at ${new Date(pulled.fetchedAt).toISOString()} is used: ${error}`,
+        );
+      }
     }
 
-    const queryParams = { name: validatedOptions?.branch || this.branch };
+    this.stopRefreshing();
+    this.applyPulled(pulled.response, selector);
+    if (refresh > 0) {
+      this.#refreshSelector = selector;
+      this.#stopRefreshing = keepPromptFresh(key, this, {
+        refreshSeconds: refresh,
+        fetchedAt: pulled.fetchedAt,
+        fetchPrompt: () => fetchPrompt(BACKGROUND_REQUEST),
+      });
+    }
 
-    const response = await this.api.sendRequest(
-      HttpMethods.GET,
-      endpoint,
-      undefined,
-      queryParams,
-      undefined,
-      undefined,
-      validatedOptions?.projectId,
+    return pulled.response;
+  }
+
+  private pullSelector(options?: PullOptions): PromptSelector {
+    if (options?.label) return { by: "label", label: options.label };
+    if (options?.version) return { by: "version", version: options.version };
+    const branch = options?.branch || this.branch;
+    if (options?.hash && options.hash !== "latest")
+      return { by: "commit", hash: options.hash, branch };
+    return { by: "latest", branch: branch || "main" };
+  }
+
+  private cacheKey(
+    selector: PromptSelector,
+    projectId?: string,
+  ): PromptCacheKey {
+    return {
+      scope: this.api.projectFingerprint(projectId),
+      alias: this.alias,
+      selector,
+    };
+  }
+
+  /** @internal Called with each copy a background fetch returns. */
+  public applyRefreshedPrompt(response: PromptResponse): void {
+    if (this.#refreshSelector)
+      this.applyPulled(response, this.#refreshSelector);
+  }
+
+  private stopRefreshing(): void {
+    this.#stopRefreshing?.();
+    this.#stopRefreshing = null;
+    this.#refreshSelector = null;
+  }
+
+  /** The branch has changed, so its saved latest commit is out of date. */
+  private forgetLatest(branch: string | undefined, projectId?: string): void {
+    dropSavedPrompt(
+      this.cacheKey({ by: "latest", branch: branch || "main" }, projectId),
     );
+  }
 
-    // Validate response
-    const validatedResponse = PromptResponseSchema.parse(response);
-
-    // Extract and assign values from the response
+  private applyPulled(
+    response: PromptResponse,
+    selector: PromptSelector,
+  ): void {
+    const { data } = response;
     this.hash =
-      validatedResponse.data.hash || validatedOptions?.hash || "latest";
+      data.hash || (selector.by === "commit" ? selector.hash : "latest");
     this._version =
-      validatedResponse.data.version || validatedOptions?.version || null;
+      data.version || (selector.by === "version" ? selector.version : null);
     this._label =
-      validatedResponse.data.label || validatedOptions?.label || null;
-    this._textTemplate = validatedResponse.data.text || null;
-    this._messagesTemplate = validatedResponse.data.messages || null;
-    this._promptVersionId = validatedResponse.data.promptVersionId || null;
-    this._type = validatedResponse.data.type || null;
-    this._interpolationType = validatedResponse.data.interpolationType || null;
-    this._modelSettings = validatedResponse.data.modelSettings || null;
-    this._outputType = validatedResponse.data.outputType || null;
-    this._outputSchema = validatedResponse.data.outputSchema || null;
-
-    if (
-      validatedResponse.data.tools &&
-      Array.isArray(validatedResponse.data.tools)
-    ) {
-      this._tools = validatedResponse.data.tools.map(
-        (t: NormalizedToolData) => {
-          // Convert NormalizedToolData back to Tool
-          return new Tool({
-            id: t.id,
-            name: t.name,
-            description: t.description,
-            mode: t.mode,
-            structuredSchema: t.structuredSchema,
-          });
-        },
-      );
-    } else {
-      this._tools = null;
-    }
-
-    return validatedResponse;
+      data.label || (selector.by === "label" ? selector.label : null);
+    this._textTemplate = data.text || null;
+    this._messagesTemplate = data.messages || null;
+    this._promptVersionId = data.promptVersionId || null;
+    this._type = data.type || null;
+    this._interpolationType = data.interpolationType || null;
+    this._modelSettings = data.modelSettings || null;
+    this._outputType = data.outputType || null;
+    this._outputSchema = data.outputSchema || null;
+    this._tools = data.tools?.map((tool) => new Tool(tool)) ?? null;
   }
 
   public async createVersion(options?: CreateVersionOptions): Promise<any> {
@@ -268,6 +367,8 @@ export class Prompt {
 
     const validatedResponse = CreateVersionResponseSchema.parse(response);
 
+    // The saved copy says its commit has no version.
+    this.forgetLatest(this.branch, validatedOptions?.projectId);
     if (validatedResponse.data.version) {
       this._version = response.version;
       console.log(
@@ -390,6 +491,17 @@ export class Prompt {
 
     const validatedResponse = PromptResponseSchema.parse(response);
 
+    const pushedBranch = body.branch || "main";
+    this.forgetLatest(pushedBranch, validatedOptions?.projectId);
+    // Otherwise a refresh would replace what was just pushed with the label,
+    // version or other branch this `Prompt` was pulled from.
+    if (
+      this.#refreshSelector?.by !== "latest" ||
+      this.#refreshSelector.branch !== pushedBranch
+    ) {
+      this.stopRefreshing();
+    }
+
     if (validatedResponse.data) {
       this.hash = validatedResponse.data.hash || "latest";
       this._textTemplate = text;
@@ -492,6 +604,8 @@ export class Prompt {
       projectId,
     );
 
+    this.forgetLatest(branchToUpdate, projectId);
+    this.forgetLatest(name, projectId);
     if (branchToUpdate === this.branch) {
       this.branch = name;
     }
@@ -528,6 +642,7 @@ export class Prompt {
       projectId,
     );
 
+    this.forgetLatest(branchToDelete, projectId);
     if (branchToDelete === this.branch) {
       this.branch = "main";
     }
