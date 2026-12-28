@@ -196,11 +196,7 @@ class COPROProposer:
         breadth: int,
     ) -> List[Prompt]:
         """Pass 1 (History Async): Generate ascent variations based on past performance and feedback."""
-        is_list = (
-            original_prompt.type.value == "list"
-            if hasattr(original_prompt.type, "value")
-            else original_prompt.type == "list"
-        )
+        is_list = original_prompt.type == PromptType.LIST
         prompt_text = _parse_prompt(original_prompt)
         history_text = self._format_history(history)
 
