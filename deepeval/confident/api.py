@@ -1,6 +1,8 @@
 import logging
 import math
+import re
 from typing import Dict, Optional, Any, NamedTuple, Union, Tuple
+from urllib.parse import quote
 import aiohttp
 import requests
 from enum import Enum
@@ -30,6 +32,7 @@ CONFIDENT_API_KEY_ENV_VAR = "CONFIDENT_API_KEY"
 API_BASE_URL = "https://api.confident-ai.com"
 API_BASE_URL_EU = "https://eu.api.confident-ai.com"
 retryable_exceptions = requests.exceptions.SSLError
+_URL_PARAM_PATTERN = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
 
 
 def _infer_region_from_api_key(api_key: Optional[str]) -> Optional[str]:
@@ -361,6 +364,23 @@ class Api:
 
         return api_response.data, api_response.link
 
+    def _build_url(
+        self,
+        endpoint: Endpoints,
+        url_params: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        path = endpoint.value
+        if url_params:
+
+            def _replace(match: re.Match) -> str:
+                key = match.group(1)
+                if key not in url_params:
+                    return match.group(0)
+                return quote(str(url_params[key]), safe="")
+
+            path = _URL_PARAM_PATTERN.sub(_replace, path)
+        return f"{self.base_api_url}{path}"
+
     def send_request(
         self,
         method: HttpMethods,
@@ -370,14 +390,7 @@ class Api:
         url_params=None,
         timeout: Optional[float] = None,
     ) -> Tuple[Any, Optional[str]]:
-        url = f"{self.base_api_url}{endpoint.value}"
-
-        # Replace URL parameters if provided
-        if url_params:
-            for key, value in url_params.items():
-                placeholder = f":{key}"
-                if placeholder in url:
-                    url = url.replace(placeholder, str(value))
+        url = self._build_url(endpoint, url_params)
 
         if body is not None:
             body = _sanitize_body(body)
@@ -419,13 +432,7 @@ class Api:
         params=None,
         url_params=None,
     ) -> Tuple[Any, Optional[str]]:
-        url = f"{self.base_api_url}{endpoint.value}"
-
-        if url_params:
-            for key, value in url_params.items():
-                placeholder = f":{key}"
-                if placeholder in url:
-                    url = url.replace(placeholder, str(value))
+        url = self._build_url(endpoint, url_params)
 
         if body is not None:
             body = _sanitize_body(body)
