@@ -12,6 +12,10 @@ class ApiModel(BaseModel):
 
 
 class _Unset:
+    def __deepcopy__(self, memo: Dict[int, Any]) -> "_Unset":
+        # Request builders check for omitted fields by identity.
+        return self
+
     def __repr__(self) -> str:
         return "UNSET"
 
