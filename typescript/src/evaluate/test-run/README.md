@@ -56,7 +56,7 @@ if get_is_running_deepeval():
     return EvaluationResult(test_results=test_results, confident_link=None, test_run_id=None)
 ```
 
-`src/evaluate/evaluate.ts` has no such guard — it calls `postTestRun()`
+`src/evaluate/evaluate.ts` has no such guard — it calls `finishTestRun()`
 unconditionally. Anyone who calls `evaluate()` from inside a test file under
 `deepeval test run` gets a second TestRun on Confident AI, and those cases never
 join the CLI's run. Silent: both runs look plausible.
@@ -70,9 +70,8 @@ routed through `globalResultCollector` instead.
 environment via `env-flags.ts`, so a flaky provider call no longer hard-fails a CI
 run with no escape hatch.
 
-One cross-SDK divergence stands: Python binds `-i` to `--ignore-errors` and `-id`
-to `--identifier`, while the TS CLI keeps `-i` for `--identifier` (changing it
-would break existing invocations) and gives `--ignore-errors` no short form.
+`-i` is `--ignore-errors` and `-id` is `--identifier`, as in Python. `-i` used to
+be `--identifier` here, so `normalizeTestRunArgs` rejects `-i "name"`.
 
 ### 3. The test name is never captured
 
@@ -120,18 +119,14 @@ upload it afterwards. `DEEPEVAL_RESULTS_FOLDER` additionally exports a timestamp
 separate `.latest_run_full.json` snapshot is not needed — traces already ride
 along on each persisted case under `entry.trace`.
 
-### 7. Missing CLI flags
+### 7. CLI flags
 
-`--official`, `--identifier`, `--ignore-errors`, `--skip-on-missing-params`,
-`--verbose`, `--display`, `--max-concurrent` and `--use-cache` are ported. Not
-ported, roughly in order of demand:
+Python's flags are ported, except `--mark` and `--show-warnings`, which are
+pytest's, and passing extra arguments on to the test runner. Vitest parallelizes
+test files, not the tests inside one, so that's what `-n` limits.
 
-- `--repeat`, `--exit-on-first-failure`, `--mark` (pytest-native; Vitest has
-  native equivalents — `--bail=1`, `-t`, `--reporter`)
-- passthrough of extra args to the underlying runner (Python forwards `ctx.args`)
-- `@deepeval.on_test_run_end` hook equivalent
-
-`-n` needs nothing — Vitest is parallel by default.
+`onTestRunEnd()` runs in the worker of the test file that registered it, when that
+file finishes. Python's hook runs after the whole run, in the process that has it.
 
 Hyperparameters are ported. `evaluate()` takes `hyperparameters` (and
 `identifier`) directly, and `logHyperparameters()` covers the test-run path where

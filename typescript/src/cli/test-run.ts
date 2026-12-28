@@ -4,6 +4,7 @@ import {
   DEEPEVAL_IDENTIFIER,
   DEEPEVAL_MAX_CONCURRENT,
   DEEPEVAL_OFFICIAL,
+  DEEPEVAL_REPEAT,
   DEEPEVAL_RESULTS_DIR,
   DEEPEVAL_RUNNING,
   DEEPEVAL_VERBOSE_MODE,
@@ -24,6 +25,9 @@ export interface TestRunOptions {
   display?: TestRunDisplay;
   maxConcurrent?: number;
   useCache?: boolean;
+  numProcesses?: number;
+  repeat?: number;
+  exitOnFirstFailure?: boolean;
 }
 
 export async function runTest(opts: TestRunOptions): Promise<number> {
@@ -38,7 +42,9 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
   if (opts.ignoreErrors) env[IGNORE_DEEPEVAL_ERRORS] = "1";
   if (opts.skipOnMissingParams) env[SKIP_DEEPEVAL_MISSING_PARAMS] = "1";
   if (opts.verbose) env[DEEPEVAL_VERBOSE_MODE] = "1";
-  if (opts.useCache) env[ENABLE_DEEPEVAL_CACHE] = "1";
+  // Cached results would make every repeat the same.
+  if (opts.useCache && opts.repeat == null) env[ENABLE_DEEPEVAL_CACHE] = "1";
+  if (opts.repeat != null) env[DEEPEVAL_REPEAT] = String(opts.repeat);
   if (opts.display) env[DEEPEVAL_DISPLAY] = opts.display;
   if (opts.maxConcurrent != null) {
     env[DEEPEVAL_MAX_CONCURRENT] = String(opts.maxConcurrent);
@@ -59,10 +65,18 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
     env,
     testTimeout: 120_000,
     hookTimeout: 120_000,
+    ...(opts.exitOnFirstFailure && { bail: 1 }),
+    // Before Vitest 4, a `maxWorkers` below the default `minWorkers` fails.
+    ...(opts.numProcesses != null && {
+      maxWorkers: opts.numProcesses,
+      minWorkers: 1,
+    }),
   });
 
   if (!vitest) return 1;
   const failed = vitest.state.getCountOfFailedTests() > 0;
   await vitest.close();
-  return failed ? 1 : 0;
+  // Vitest's own code covers what isn't a failed test, such as a test file that
+  // couldn't be imported.
+  return failed ? 1 : Number(process.exitCode ?? 0);
 }

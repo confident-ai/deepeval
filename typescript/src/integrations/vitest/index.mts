@@ -6,7 +6,12 @@ import {
   endTraceCapture,
 } from "@/evaluate/test-run/trace-scope.js";
 import { toPass } from "@/integrations/vitest/matchers.mjs";
-import type { ToPassOptions } from "@/evaluate/test-run/index.js";
+import {
+  runTestRunEndHooks,
+  type ToPassOptions,
+} from "@/evaluate/test-run/index.js";
+import { DEEPEVAL_REPEAT } from "@/constants.js";
+import { envNumber } from "@/env-flags.js";
 import {
   Entrypoint,
   TELEMETRY_RUN_ID_ENV_VAR,
@@ -32,7 +37,31 @@ beforeAll(() => {
   });
 });
 
-afterAll(() => {
+interface RunnerTask {
+  type: string;
+  tasks?: RunnerTask[];
+  repeats?: number;
+}
+
+function repeatTests(task: RunnerTask, repeats: number): void {
+  if (task.type === "test") task.repeats = repeats;
+  task.tasks?.forEach((child) => repeatTests(child, repeats));
+}
+
+// `--repeat`, which Vitest only has as an option on each test. The file is the
+// last argument in every version, but the first only before Vitest 4.1, and
+// newer ones insist on the first being destructured.
+// eslint-disable-next-line no-empty-pattern
+beforeAll(function ({}) {
+  const repeat = envNumber(DEEPEVAL_REPEAT);
+  if (!getIsRunningDeepEval() || !repeat || repeat <= 1) return;
+  // eslint-disable-next-line prefer-rest-params
+  const file = arguments[arguments.length - 1] as RunnerTask;
+  repeatTests(file, repeat - 1);
+});
+
+afterAll(async () => {
+  if (getIsRunningDeepEval()) await runTestRunEndHooks();
   session?.finish();
   session = null;
   // The worker is about to be torn down, so a buffered event would never leave.
