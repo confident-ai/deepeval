@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { linkCi } from "@/cli/link-ci/command";
+import { linkEvalGate } from "@/cli/link-ci/eval-gate";
 import { parseGitHubRemote } from "@/cli/link-ci/git";
 import { loadInvocation, saveInvocation } from "@/cli/link-ci/invocation";
 import { freeSecretName, workflowsUsingSecret } from "@/cli/link-ci/secrets";
@@ -247,6 +248,7 @@ describe("linkCi", () => {
 echo "$*" >> "${ghLog}"
 case "$*" in
   *actions/secrets*) echo OPENAI_API_KEY ;;
+  "api repos/acme/bot "*) echo 42 ;;
   "secret set"*) echo "stdin: $(cat)" >> "${ghLog}" ;;
   "pr create"*) echo "https://github.com/acme/bot/pull/7" ;;
 esac
@@ -364,6 +366,84 @@ esac
     git(work, "push", "origin", "main:refs/heads/deepeval/link-ci-cd");
     await expect(run()).rejects.toThrow("--branch deepeval/link-ci-cd-2");
     expect(fs.readFileSync(ghLog, "utf-8")).not.toContain("secret set");
+  });
+
+  describe("with a dataset", () => {
+    let send: jest.SpyInstance;
+    const gate = (extra = {}) =>
+      linkEvalGate({
+        dataset: "support",
+        evaluatorCollection: "Quality",
+        yes: true,
+        branch: "deepeval/link-ci-cd",
+        ...extra,
+      });
+    const pushed = (file: string) =>
+      git(remote, "show", `deepeval/link-ci-cd:${file}`);
+
+    beforeEach(() => {
+      send = jest
+        .spyOn(Api.prototype, "sendRequest")
+        .mockResolvedValue({ data: null, link: "https://app/ci-cd" });
+    });
+
+    test("pushes the check and a run() to fill in, and connects the repository", async () => {
+      await gate();
+      const workflow = pushed(".github/workflows/confident-eval-gate.yml");
+      expect(workflow).toContain("actions/eval-gate@v1");
+      expect(workflow).toContain("actions/setup-node@v4");
+      expect(workflow).toContain("run: npm ci");
+      expect(workflow).toContain(
+        "confident_api_key: ${{ secrets.CONFIDENT_API_KEY }}",
+      );
+      expect(workflow).toContain(
+        "OPENAI_API_KEY: ${{ secrets.DEEPEVAL_OPENAI_API_KEY }}",
+      );
+      expect(pushed("confident_eval.ts")).toContain(
+        "export async function run(input: string)",
+      );
+      const bodies = send.mock.calls.map(([, , body]) => body);
+      expect(bodies[1]).toMatchObject({
+        repoId: 42,
+        owner: "acme",
+        datasetAlias: "support",
+        evaluatorCollection: "Quality",
+      });
+      expect(bodies[2]).toMatchObject({ linkPullRequestNumber: 7 });
+    });
+
+    test("adds the run() that's here already", async () => {
+      write("work/confident_eval.js", "export const run = String;");
+      await gate();
+      expect(pushed("confident_eval.js")).toBe("export const run = String;");
+      expect(() => pushed("confident_eval.ts")).toThrow();
+    });
+
+    test("only connects a repository that has the check", async () => {
+      write("work/.github/workflows/confident-eval-gate.yml", "name: x");
+      git(work, "add", ".github");
+      git(work, "commit", "-m", "gate");
+      git(work, "push", "origin", "main");
+      await gate();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(git(remote, "branch", "--list")).toBe("* main");
+    });
+
+    test("changes nothing for one connected through the GitHub App", async () => {
+      send.mockResolvedValue({ data: { source: "INTEGRATION" } });
+      await expect(gate()).rejects.toThrow("GitHub App");
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(fs.readFileSync(ghLog, "utf-8")).not.toContain("secret set");
+    });
+
+    test("needs a dataset for its version, and an API CI can reach", async () => {
+      await expect(
+        gate({ dataset: undefined, datasetVersion: "1" }),
+      ).rejects.toThrow("--dataset too");
+      process.env.CONFIDENT_BASE_URL = "http://localhost:3000";
+      resetSettings();
+      await expect(gate()).rejects.toThrow("can't reach");
+    });
   });
 
   test("needs a test run or a path that exists", async () => {

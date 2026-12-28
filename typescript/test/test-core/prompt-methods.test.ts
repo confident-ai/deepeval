@@ -43,7 +43,7 @@ describe("versions", () => {
   test("createVersion takes a hash, and updates the Prompt", async () => {
     send.mockResolvedValue({ data: { version: "00.00.02", hash: "abc" } });
     const prompt = new Prompt({ alias: "a" });
-    await prompt.createVersion({ hash: "abc" });
+    expect(await prompt.createVersion({ hash: "abc" })).toBe("00.00.02");
     expect(send.mock.calls[0][2]).toEqual({ hash: "abc" });
     expect(prompt.version).toBe("00.00.02");
     expect(prompt.hash).toBe("abc");

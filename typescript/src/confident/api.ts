@@ -131,6 +131,8 @@ export enum Endpoints {
   ANNOTATION_ENDPOINT = "/v1/annotations",
   EXPERIMENT_ENDPOINT = "/v1/experiment",
   EVAL_GATE_UNIT_TEST_RUNS_ENDPOINT = "/v1/eval-gate/unit-test-runs",
+  EVAL_GATE_REPOSITORIES_ENDPOINT = "/v1/eval-gate/repositories",
+  EVAL_GATE_REPOSITORY_ENDPOINT = "/v1/eval-gate/repositories/:repoId",
   GOVERNANCE_ASSESS_ENDPOINT = "/v1/governance/assess",
   V2_PROMPTS_ENDPOINT = "/v2/prompts",
   V2_PROMPT_ENDPOINT = "/v2/prompts/:promptId",

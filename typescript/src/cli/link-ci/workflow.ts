@@ -2,7 +2,11 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { TEST_RUN_COMMAND } from "@/cli/link-ci/constants";
+import {
+  EVAL_GATE_ACTION,
+  EVAL_GATE_NAME,
+  TEST_RUN_COMMAND,
+} from "@/cli/link-ci/constants";
 
 /** The oldest Node `deepeval` runs on. */
 const MINIMUM_NODE = 22;
@@ -154,8 +158,72 @@ export interface WorkflowConfig {
   workingDirectory: string;
 }
 
+function envLines({
+  secretSources,
+  env,
+}: Pick<WorkflowConfig, "secretSources" | "env">): string[] {
+  return [
+    ...Object.entries(secretSources).map(
+      ([name, source]) => `      ${name}: \${{ secrets.${source} }}`,
+    ),
+    ...Object.entries(env).map(
+      ([name, value]) => `      ${name}: ${JSON.stringify(value)}`,
+    ),
+  ];
+}
+
+function setUpNode(project: NodeProject): string[] {
+  return [
+    "      - uses: actions/checkout@v4",
+    "      - uses: actions/setup-node@v4",
+    "        with:",
+    `          node-version: ${JSON.stringify(project.nodeVersion)}`,
+    ...stepsFor(project).setup,
+    "      - name: Install dependencies",
+  ];
+}
+
+export function buildEvalGateWorkflow(
+  config: Omit<WorkflowConfig, "testRunArgs"> & {
+    baseUrl: string;
+    apiKeySecret: string;
+  },
+): string {
+  const env = envLines(config);
+  return [
+    `name: ${EVAL_GATE_NAME}`,
+    "",
+    "on:",
+    "  pull_request:",
+    "  push:",
+    `    branches: [${JSON.stringify(config.defaultBranch)}]`,
+    "",
+    "permissions:",
+    "  contents: read",
+    "",
+    "jobs:",
+    "  eval-gate:",
+    "    runs-on: ubuntu-latest",
+    ...(env.length ? ["    env:", ...env] : []),
+    "    steps:",
+    ...setUpNode(config.project),
+    ...(config.workingDirectory
+      ? [
+          `        working-directory: ${JSON.stringify(config.workingDirectory)}`,
+        ]
+      : []),
+    `        run: ${stepsFor(config.project).install}`,
+    `      - name: ${EVAL_GATE_NAME}`,
+    `        uses: ${EVAL_GATE_ACTION}@v1`,
+    "        with:",
+    `          base_url: ${JSON.stringify(config.baseUrl)}`,
+    `          confident_api_key: \${{ secrets.${config.apiKeySecret} }}`,
+    "",
+  ].join("\n");
+}
+
 export function buildWorkflow(config: WorkflowConfig): string {
-  const { setup, install, run } = stepsFor(config.project);
+  const { install, run } = stepsFor(config.project);
   return [
     "name: DeepEval",
     "",
@@ -172,12 +240,7 @@ export function buildWorkflow(config: WorkflowConfig): string {
     `    name: ${TEST_RUN_COMMAND}`,
     "    runs-on: ubuntu-latest",
     "    env:",
-    ...Object.entries(config.secretSources).map(
-      ([name, source]) => `      ${name}: \${{ secrets.${source} }}`,
-    ),
-    ...Object.entries(config.env).map(
-      ([name, value]) => `      ${name}: ${JSON.stringify(value)}`,
-    ),
+    ...envLines(config),
     ...(config.workingDirectory
       ? [
           "    defaults:",
@@ -186,12 +249,7 @@ export function buildWorkflow(config: WorkflowConfig): string {
         ]
       : []),
     "    steps:",
-    "      - uses: actions/checkout@v4",
-    "      - uses: actions/setup-node@v4",
-    "        with:",
-    `          node-version: ${JSON.stringify(config.project.nodeVersion)}`,
-    ...setup,
-    "      - name: Install dependencies",
+    ...setUpNode(config.project),
     `        run: ${install}`,
     "      - name: Run deepeval tests",
     "        run: |",

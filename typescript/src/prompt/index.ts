@@ -514,7 +514,8 @@ export class Prompt {
     this._tools = data.tools?.map((tool) => new Tool(tool)) ?? null;
   }
 
-  public async createVersion(options?: CreateVersionOptions): Promise<any> {
+  /** Returns the new version, such as `00.00.02`. */
+  public async createVersion(options?: CreateVersionOptions): Promise<string> {
     const validatedOptions = CreateVersionOptionsSchema.parse(options);
     const commitHash =
       validatedOptions?.hash ||
@@ -546,15 +547,11 @@ export class Prompt {
 
     // A saved copy, of whichever branch, says its commit has no version.
     dropSavedPrompts(this.savedCopies(validatedOptions?.projectId));
-    if (validatedResponse.data.version) {
-      this._version = validatedResponse.data.version;
-      this.hash = validatedResponse.data.hash;
-      console.log(
-        `✅ Version ${validatedResponse.data.version} created successfully!`,
-      );
-    }
-
-    return validatedResponse;
+    const { version, hash } = validatedResponse.data;
+    this._version = version;
+    this.hash = hash;
+    console.log(`✅ Version ${version} created successfully!`);
+    return version;
   }
 
   public async getCommits(branch?: string, projectId?: string): Promise<any[]> {

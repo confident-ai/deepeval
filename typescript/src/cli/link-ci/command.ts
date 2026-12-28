@@ -39,6 +39,7 @@ import {
   localApiKeys,
   planSecrets,
   setSecrets,
+  type SecretPlan,
 } from "@/cli/link-ci/secrets";
 import {
   buildWorkflow,
@@ -71,14 +72,14 @@ export function isInteractive(): boolean {
   return Boolean(process.stdin.isTTY && process.stdout.isTTY);
 }
 
-async function confirm(message: string, yes: boolean): Promise<boolean> {
+export async function confirm(message: string, yes: boolean): Promise<boolean> {
   if (yes) return true;
   const answer = (await prompt(`? ${message} [Y/n] `)).toLowerCase();
   return answer === "" || answer === "y" || answer === "yes";
 }
 
 /** Settings CI needs to upload to the same place as this machine. */
-function forwardedEnv(): Record<string, string> {
+export function forwardedEnv(): Record<string, string> {
   const { CONFIDENT_BASE_URL, CONFIDENT_REGION } = getSettings();
   const env: Record<string, string> = {};
   if (CONFIDENT_BASE_URL && isLocalUrl(CONFIDENT_BASE_URL)) {
@@ -111,7 +112,7 @@ function missingPackages(root: string, cwd: string, ref: string): string[] {
   return ["deepeval", "vitest"].filter((name) => !installed.has(name));
 }
 
-function relativeTo(root: string, target: string): string {
+export function relativeTo(root: string, target: string): string {
   return path.relative(root, target).split(path.sep).join("/");
 }
 
@@ -185,7 +186,7 @@ function findOpenPullRequest(
   return ok ? stdout.split(/\s+/)[0] || undefined : undefined;
 }
 
-function assertBranchAvailable(
+export function assertBranchAvailable(
   root: string,
   repository: GitHubRepository,
   branch: string,
@@ -203,7 +204,7 @@ function assertBranchAvailable(
   );
 }
 
-async function canUseGh({ host }: GitHubRepository, yes: boolean) {
+export async function canUseGh({ host }: GitHubRepository, yes: boolean) {
   if (!isGhInstalled()) {
     console.log(
       "» Install the GitHub CLI (https://cli.github.com) and run `gh auth login` to let link-ci set your secrets and open the pull request itself.",
@@ -230,6 +231,14 @@ async function canUseGh({ host }: GitHubRepository, yes: boolean) {
   return false;
 }
 
+export interface Changes {
+  /** The content of each file to write, by its path. */
+  generated: Record<string, string>;
+  /** Files to add as they are here. */
+  localFiles: string[];
+  commitMessage: string;
+}
+
 /**
  * Commit and push from a temporary worktree of the default branch, so the
  * user's own branch, index and uncommitted work aren't touched.
@@ -238,8 +247,7 @@ function pushBranch(
   root: string,
   defaultBranch: string,
   branch: string,
-  workflow: string,
-  localFiles: string[],
+  { generated, localFiles, commitMessage }: Changes,
 ): void {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-link-ci-"));
   const worktree = path.join(parent, "worktree");
@@ -253,11 +261,12 @@ function pushBranch(
       ["worktree", "add", "--detach", worktree, `origin/${defaultBranch}`],
       root,
     );
-    fs.writeFileSync(destination(WORKFLOW_PATH), workflow, "utf-8");
+    for (const [file, content] of Object.entries(generated))
+      fs.writeFileSync(destination(file), content, "utf-8");
     for (const file of localFiles)
       copyForCommit(path.join(root, file), destination(file));
-    runGit(["add", "--", WORKFLOW_PATH, ...localFiles], worktree);
-    runGit(["commit", "-m", COMMIT_MESSAGE], worktree);
+    runGit(["add", "--", ...changedFiles(generated, localFiles)], worktree);
+    runGit(["commit", "-m", commitMessage], worktree);
     runGit(["push", "origin", `HEAD:refs/heads/${branch}`], worktree);
   } finally {
     try {
@@ -282,8 +291,12 @@ function pullRequestBody(command: string, defaultBranch: string): string {
   ].join("\n");
 }
 
-export async function linkCi(options: LinkCiOptions): Promise<void> {
-  const { yes, branch } = options;
+/** The repository in this directory, which has to be on GitHub. */
+export function findRepository(): {
+  cwd: string;
+  root: string;
+  repository: GitHubRepository;
+} {
   const cwd = fs.realpathSync(process.cwd());
   const root = findRepositoryRoot(cwd);
   if (!root)
@@ -295,6 +308,100 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
     throw new LinkCiError(
       "The `origin` remote of this repository isn't on GitHub. `deepeval link-ci` only sets up GitHub Actions for now.",
     );
+  return { cwd, root, repository };
+}
+
+export function fetchDefaultBranch(root: string): {
+  defaultBranch: string;
+  ref: string;
+} {
+  const defaultBranch = findDefaultBranch(root);
+  runGit(["fetch", "origin", defaultBranch], root);
+  return { defaultBranch, ref: `origin/${defaultBranch}` };
+}
+
+export function secretsFor(localKeys: Record<string, string>): string[] {
+  const judgeKeys = Object.keys(localKeys)
+    .filter((name) => name !== CONFIDENT_API_KEY_SECRET)
+    .sort();
+  return [
+    CONFIDENT_API_KEY_SECRET,
+    ...(judgeKeys.length ? judgeKeys : [DEFAULT_JUDGE_SECRET]),
+  ];
+}
+
+const changedFiles = (
+  generated: Record<string, string>,
+  localFiles: string[],
+) => [...Object.keys(generated), ...localFiles];
+
+export interface PullRequest extends Changes {
+  root: string;
+  repository: GitHubRepository;
+  defaultBranch: string;
+  branch: string;
+  body: string;
+  useGh: boolean;
+  /** Secrets the user still has to add. */
+  missingSecrets: string[];
+}
+
+/** Returns its URL, or `undefined` when it's up to the user to open it. */
+export function openPullRequest(request: PullRequest): string | undefined {
+  const { root, repository, defaultBranch, branch } = request;
+  pushBranch(root, defaultBranch, branch, request);
+  console.log(
+    `✓ Pushed ${joinNames(changedFiles(request.generated, request.localFiles))} to ${branch}`,
+  );
+
+  let url: string | undefined;
+  if (request.useGh) {
+    const created = runGh([
+      "pr",
+      "create",
+      "--repo",
+      `${repository.host}/${fullName(repository)}`,
+      "--base",
+      defaultBranch,
+      "--head",
+      branch,
+      "--title",
+      request.commitMessage,
+      "--body",
+      request.body,
+    ]);
+    if (created.ok) url = created.stdout.trim().split("\n").at(-1);
+  }
+
+  if (request.missingSecrets.length)
+    console.log(
+      `\n⚠ Add ${request.missingSecrets.join(", ")} as repository secrets before the first run:\n   ${repositoryUrl(repository)}/settings/secrets/actions`,
+    );
+  console.log(
+    url
+      ? `\n🎉 One step to go: merge the pull request.\n   ${url}`
+      : `\n🎉 One step to go: open the pull request and merge it.\n   ${repositoryUrl(repository)}/compare/${defaultBranch}...${branch}?expand=1`,
+  );
+  return url;
+}
+
+/** Returns the ones the user still has to add. */
+export function applySecrets(
+  repository: GitHubRepository,
+  secrets: SecretPlan,
+): string[] {
+  const failed = setSecrets(repository, secrets.values);
+  const set = Object.keys(secrets.values).filter(
+    (name) => !failed.includes(name),
+  );
+  if (set.length)
+    console.log(`✓ Set ${joinNames(set)} on ${fullName(repository)}`);
+  return [...secrets.missing, ...failed];
+}
+
+export async function linkCi(options: LinkCiOptions): Promise<void> {
+  const { yes, branch } = options;
+  const { cwd, root, repository } = findRepository();
   const invocation = options.path
     ? { paths: [options.path], flags: [] }
     : loadInvocation();
@@ -306,9 +413,7 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
     if (!fs.existsSync(path.resolve(cwd, testPath)))
       throw new LinkCiError(`${testPath} doesn't exist in ${cwd}.`);
 
-  const defaultBranch = findDefaultBranch(root);
-  runGit(["fetch", "origin", defaultBranch], root);
-  const ref = `origin/${defaultBranch}`;
+  const { defaultBranch, ref } = fetchDefaultBranch(root);
   const workflows = readWorkflowsOnRef(root, ref);
   const existing = [...workflows].find(
     ([file, content]) =>
@@ -323,13 +428,7 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
   assertBranchAvailable(root, repository, branch);
 
   const localKeys = localApiKeys();
-  const judgeKeys = Object.keys(localKeys)
-    .filter((name) => name !== CONFIDENT_API_KEY_SECRET)
-    .sort();
-  let secretNames = [
-    CONFIDENT_API_KEY_SECRET,
-    ...(judgeKeys.length ? judgeKeys : [DEFAULT_JUDGE_SECRET]),
-  ];
+  let secretNames = secretsFor(localKeys);
   const testRunArgs = [...invocation.paths, ...invocation.flags];
   const command = `npx ${TEST_RUN_COMMAND} ${shellJoin(testRunArgs)}`;
   const uploadUrl = getBaseApiUrl();
@@ -382,13 +481,7 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
   });
 
   // Every question has been answered. From here on, GitHub is changed.
-  const failed = setSecrets(repository, secrets.values);
-  const set = Object.keys(secrets.values).filter(
-    (name) => !failed.includes(name),
-  );
-  if (set.length)
-    console.log(`✓ Set ${joinNames(set)} on ${fullName(repository)}`);
-
+  const missingSecrets = applySecrets(repository, secrets);
   const workflow = buildWorkflow({
     defaultBranch,
     project: detectNodeProject(cwd, root),
@@ -397,40 +490,18 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
     env,
     workingDirectory: relativeTo(root, cwd),
   });
-  pushBranch(root, defaultBranch, branch, workflow, localFiles);
-  console.log(
-    `✓ Pushed ${joinNames([WORKFLOW_PATH, ...localFiles])} to ${branch}`,
-  );
-
-  let pullRequestUrl: string | undefined;
-  if (useGh) {
-    const created = runGh([
-      "pr",
-      "create",
-      "--repo",
-      `${repository.host}/${fullName(repository)}`,
-      "--base",
-      defaultBranch,
-      "--head",
-      branch,
-      "--title",
-      COMMIT_MESSAGE,
-      "--body",
-      pullRequestBody(command, defaultBranch),
-    ]);
-    if (created.ok) pullRequestUrl = created.stdout.trim().split("\n").at(-1);
-  }
-
-  const toAdd = [...secrets.missing, ...failed];
-  if (toAdd.length)
-    console.log(
-      `\n⚠ Add ${toAdd.join(", ")} as repository secrets before the first run:\n   ${repositoryUrl(repository)}/settings/secrets/actions`,
-    );
-  console.log(
-    pullRequestUrl
-      ? `\n🎉 One step to go: merge the pull request.\n   ${pullRequestUrl}`
-      : `\n🎉 One step to go: open the pull request and merge it.\n   ${repositoryUrl(repository)}/compare/${defaultBranch}...${branch}?expand=1`,
-  );
+  openPullRequest({
+    root,
+    repository,
+    defaultBranch,
+    branch,
+    generated: { [WORKFLOW_PATH]: workflow },
+    localFiles,
+    commitMessage: COMMIT_MESSAGE,
+    body: pullRequestBody(command, defaultBranch),
+    useGh,
+    missingSecrets,
+  });
   console.log(
     "\n   Then every pull request runs your tests, and each run shows on Confident AI's CI/CD page.",
   );

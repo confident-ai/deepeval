@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { linkCi } from "@/cli/link-ci/command";
+import { linkEvalGate } from "@/cli/link-ci/eval-gate";
 import { DEFAULT_BRANCH_NAME } from "@/cli/link-ci/constants";
 import { LinkCiError } from "@/cli/link-ci/git";
 import { PromptCancelledError } from "@/cli/utils";
@@ -15,14 +16,17 @@ export function registerLinkCiCommand(program: Command): void {
       "[path]",
       "The tests to run in CI. Defaults to those of your last `deepeval test run` in this directory, with the same options.",
     )
-    .option("--dataset <alias>", "Not supported for TypeScript projects yet.")
+    .option(
+      "--dataset <alias>",
+      "Add Confident AI's eval gate instead of `deepeval test run`: every pull request runs `run(input)` in confident_eval.ts on this dataset's goldens. Needs the GitHub CLI.",
+    )
     .option(
       "--dataset-version <version>",
-      "Not supported for TypeScript projects yet.",
+      "The version of --dataset to gate on. Defaults to the latest.",
     )
     .option(
       "--evaluator-collection <name>",
-      "Not supported for TypeScript projects yet.",
+      "The evaluator collection Confident AI scores each pull request with. Implies the eval gate, like --dataset.",
     )
     .option(
       "-y, --yes",
@@ -36,19 +40,25 @@ export function registerLinkCiCommand(program: Command): void {
     )
     .action(async (path: string | undefined, options) => {
       try {
-        if (
+        const { yes = false, branch } = options;
+        const isEvalGate =
           options.dataset ||
           options.datasetVersion ||
-          options.evaluatorCollection
-        )
+          options.evaluatorCollection;
+        if (!isEvalGate) {
+          await linkCi({ path, yes, branch });
+          return;
+        }
+        if (path)
           throw new LinkCiError(
-            "Checking pull requests on a dataset isn't supported for TypeScript projects yet: the check can only run a Python app. " +
-              "To run your tests on every pull request instead, use `npx deepeval link-ci <path>`.",
+            "Pass either the tests to run or --dataset/--evaluator-collection, not both.",
           );
-        await linkCi({
-          path,
-          yes: options.yes ?? false,
-          branch: options.branch,
+        await linkEvalGate({
+          dataset: options.dataset,
+          datasetVersion: options.datasetVersion,
+          evaluatorCollection: options.evaluatorCollection,
+          yes,
+          branch,
         });
       } catch (error) {
         if (error instanceof PromptCancelledError)
