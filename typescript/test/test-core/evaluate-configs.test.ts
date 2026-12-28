@@ -1,0 +1,297 @@
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { evaluate, TestRunResultDisplay } from "@/index";
+import { EvaluationDataset, Golden } from "@/dataset";
+import { BaseMetric } from "@/metrics";
+import { canCopyMetric } from "@/metrics/copy";
+import { LLMTestCase } from "@/test-case";
+import { observe, updateCurrentTrace } from "@/tracing";
+import { mapWithConcurrency } from "@/env-flags";
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const QUIET = { showIndicator: false, printResults: false };
+const NO_CACHE = { useCache: false, writeCache: false };
+
+let running = 0;
+let peak = 0;
+
+/** Passes when the answer is the input repeated, after a wait to overlap in. */
+class EchoMetric extends BaseMetric {
+  constructor() {
+    super(1, { showIndicator: false });
+  }
+  async measure(testCase: LLMTestCase): Promise<number> {
+    peak = Math.max(peak, ++running);
+    this.reason = testCase.input;
+    await wait(testCase.input === "0" ? 30 : 5);
+    this.score = testCase.actualOutput === `${this.reason}!` ? 1 : 0;
+    this.isSuccessful();
+    running--;
+    return this.score;
+  }
+  get name() {
+    return "Echo";
+  }
+}
+
+const cases = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, i) => new LLMTestCase({ input: `${i}`, actualOutput: `${i}!` }),
+  );
+
+const originalCwd = process.cwd();
+const originalEnv = { ...process.env };
+let directory: string;
+
+beforeEach(() => {
+  running = peak = 0;
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), "evaluate-configs-"));
+  process.chdir(directory);
+  delete process.env.CONFIDENT_API_KEY;
+  delete process.env.DEEPEVAL_RESULTS_FOLDER;
+  jest.spyOn(console, "log").mockImplementation(() => {});
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  process.chdir(originalCwd);
+  process.env = { ...originalEnv };
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+describe("asyncConfig", () => {
+  test("test cases overlap without mixing up their results", async () => {
+    const metric = new EchoMetric();
+    const { testResults } = await evaluate(cases(6), [metric], {
+      asyncConfig: { maxConcurrent: 3 },
+      displayConfig: QUIET,
+      cacheConfig: NO_CACHE,
+    });
+    expect(peak).toBe(3);
+    expect(testResults.map((r) => r.input)).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+    ]);
+    for (const result of testResults) {
+      expect(result.success).toBe(true);
+      expect(result.metricsData?.[0].reason).toBe(result.input);
+    }
+    expect(metric.reason).toBe("5");
+  });
+
+  test("1 evaluates one at a time", async () => {
+    await evaluate(cases(3), [new EchoMetric()], {
+      asyncConfig: { maxConcurrent: 1 },
+      displayConfig: QUIET,
+      cacheConfig: NO_CACHE,
+    });
+    expect(peak).toBe(1);
+  });
+
+  test("a metric that can't be copied is never run twice at once", async () => {
+    class PrivateMetric extends EchoMetric {
+      #calls = 0;
+      async measure(testCase: LLMTestCase) {
+        this.#calls++;
+        return super.measure(testCase);
+      }
+      get calls() {
+        return this.#calls;
+      }
+    }
+    const metric = new PrivateMetric();
+    expect(canCopyMetric(metric)).toBe(false);
+    expect(canCopyMetric(new EchoMetric())).toBe(true);
+    await evaluate(cases(3), [metric], {
+      displayConfig: QUIET,
+      cacheConfig: NO_CACHE,
+    });
+    expect(peak).toBe(1);
+    expect(metric.calls).toBe(3);
+  });
+
+  test("throttleValue spaces out the starts", async () => {
+    const starts: number[] = [];
+    await mapWithConcurrency(
+      [1, 2, 3],
+      3,
+      async () => void starts.push(Date.now()),
+      40,
+    );
+    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(35);
+    expect(starts[2] - starts[1]).toBeGreaterThanOrEqual(35);
+  });
+
+  test("a failure stops new test cases from starting", async () => {
+    const started: number[] = [];
+    await expect(
+      mapWithConcurrency([0, 1, 2, 3, 4], 2, async (item) => {
+        started.push(item);
+        if (item === 0) throw new Error("no");
+        await wait(5);
+      }),
+    ).rejects.toThrow("no");
+    await wait(20);
+    expect(started).toEqual([0, 1]);
+  });
+
+  test.each([{ maxConcurrent: 0 }, { throttleValue: -1 }])(
+    "%j is rejected",
+    async (asyncConfig) => {
+      await expect(
+        evaluate(cases(1), [new EchoMetric()], { asyncConfig }),
+      ).rejects.toThrow("must be at least");
+      expect(peak).toBe(0);
+    },
+  );
+});
+
+describe("displayConfig", () => {
+  const run = (displayConfig: object) =>
+    evaluate(
+      [...cases(1), new LLMTestCase({ input: "wrong", actualOutput: "<b>" })],
+      [new EchoMetric()],
+      {
+        displayConfig: { ...QUIET, ...displayConfig },
+        cacheConfig: NO_CACHE,
+        identifier: "my/run",
+      },
+    );
+
+  test("resultsFolder and resultsSubfolder save every run", async () => {
+    await run({ resultsFolder: "out", resultsSubfolder: "sub" });
+    await run({ resultsFolder: "out", resultsSubfolder: "sub" });
+    const files = fs.readdirSync(path.join("out", "sub"));
+    expect(files).toHaveLength(2);
+    const saved = JSON.parse(
+      fs.readFileSync(path.join("out", "sub", files[0]), "utf-8"),
+    );
+    expect(saved).toMatchObject({ testPassed: 1, testFailed: 1 });
+  });
+
+  test("the latest run is saved for `deepeval view` and `inspect`", async () => {
+    await run({});
+    expect(fs.existsSync(".deepeval/.latest_test_run.json")).toBe(true);
+  });
+
+  test("displayOption filters what's printed, not what's returned", async () => {
+    const { testResults } = await run({
+      printResults: true,
+      displayOption: TestRunResultDisplay.FAILING,
+    });
+    const printed = (console.log as jest.Mock).mock.calls.flat().join("\n");
+    expect(printed).toContain("test_case_1");
+    expect(printed).not.toContain("test_case_0");
+    expect(testResults).toHaveLength(2);
+  });
+
+  test("the HTML report escapes what the agent said", async () => {
+    await run({ fileOutputDir: "reports", fileType: "html" });
+    const [file] = fs.readdirSync("reports");
+    expect(file).toMatch(/^my_run_.*\.html$/);
+    const html = fs.readFileSync(path.join("reports", file), "utf-8");
+    expect(html).toContain("&#60;b&#62;");
+    expect(html).not.toContain("<b>");
+  });
+
+  test("a report without a file type fails before evaluating", async () => {
+    await expect(run({ fileOutputDir: "reports" })).rejects.toThrow("fileType");
+    expect(peak).toBe(0);
+  });
+});
+
+describe("dataset.evaluate()", () => {
+  const goldens = () =>
+    Array.from({ length: 4 }, (_, i) => new Golden({ input: `${i}` }));
+  let agentsRunning = 0;
+  let agentsPeak = 0;
+
+  const answer = observe({
+    fn: async (question: string) => {
+      // The first is the slowest, so they finish out of order.
+      await wait(question === "0" ? 40 : 5);
+      updateCurrentTrace({ input: question, output: `${question}!` });
+      return `${question}!`;
+    },
+  });
+  const agent = async (question: string) => {
+    agentsPeak = Math.max(agentsPeak, ++agentsRunning);
+    await wait(1);
+    try {
+      return await answer(question);
+    } finally {
+      agentsRunning--;
+    }
+  };
+
+  beforeEach(() => {
+    agentsRunning = agentsPeak = 0;
+  });
+
+  const loop = async (
+    options: object,
+    body: (dataset: EvaluationDataset, golden: Golden) => unknown,
+  ) => {
+    const dataset = new EvaluationDataset({ goldens: goldens() });
+    for await (const golden of dataset.evalsIterator({
+      metrics: [new EchoMetric()],
+      displayConfig: QUIET,
+      cacheConfig: NO_CACHE,
+      ...options,
+    }))
+      await body(dataset, golden as Golden);
+    return dataset;
+  };
+
+  test("runs overlap, and each is judged against its own golden", async () => {
+    const dataset = await loop(
+      { asyncConfig: { maxConcurrent: 2 } },
+      (d, golden) => d.evaluate(agent(golden.input)),
+    );
+    expect(agentsPeak).toBe(2);
+    expect(dataset.evalResults).toHaveLength(4);
+    dataset.evalResults.forEach((result, i) => {
+      expect(result).toMatchObject({ input: `${i}`, actualOutput: `${i}!` });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  test("awaiting the agent still works", async () => {
+    const dataset = await loop({}, (_d, golden) => agent(golden.input));
+    expect(agentsPeak).toBe(1);
+    expect(dataset.evalResults.map((r) => r.actualOutput)).toEqual([
+      "0!",
+      "1!",
+      "2!",
+      "3!",
+    ]);
+  });
+
+  test("a failing agent fails the run, unless errors are ignored", async () => {
+    const failing = (d: EvaluationDataset, golden: Golden) =>
+      d.evaluate(
+        golden.input === "1"
+          ? Promise.reject(new Error("agent down"))
+          : agent(golden.input),
+      );
+    await expect(loop({}, failing)).rejects.toThrow("agent down");
+    const dataset = await loop(
+      { errorConfig: { ignoreErrors: true } },
+      failing,
+    );
+    expect(dataset.evalResults).toHaveLength(3);
+  });
+
+  test("it throws outside of a loop", () => {
+    expect(() => new EvaluationDataset().evaluate(Promise.resolve())).toThrow(
+      "evalsIterator",
+    );
+  });
+});

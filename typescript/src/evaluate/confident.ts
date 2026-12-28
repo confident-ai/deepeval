@@ -251,18 +251,6 @@ async function sendTestRun(
   }
 }
 
-export async function postTestRun(
-  cases: EvaluatedCase[],
-  runDuration: number,
-  options: PostTestRunOptions = {},
-): Promise<{ link: string | null; testRunId: string | null }> {
-  return sendTestRun(
-    cases.map((c, i) => buildTestCaseEntry(c, i)),
-    runDuration,
-    options,
-  );
-}
-
 export async function postPersistedTestRun(
   persisted: PersistedCase[],
   runDuration: number,

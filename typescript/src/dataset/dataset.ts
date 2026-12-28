@@ -28,7 +28,7 @@ import {
   DELIMITER,
   type GoldenKeyNames,
 } from "@/dataset/utils";
-import { isConfident } from "@/utils";
+import { isConfident, wait } from "@/utils";
 
 import { Api, Endpoints, HttpMethods } from "@/confident/api";
 import {
@@ -50,19 +50,31 @@ import {
   primaryTraceFor,
 } from "@/evaluate/trace-eval";
 import { buildTestResult } from "@/evaluate/evaluate";
-import { postTestRun } from "@/evaluate/confident";
+import { buildTestCaseEntry } from "@/evaluate/confident";
+import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
+import { mapWithConcurrency } from "@/env-flags";
+import { canCopyMetric, copyMetric } from "@/metrics/copy";
+import { currentGoldenScope, scopeEachTurn } from "@/dataset/golden-scope";
 import {
   processHyperparameters,
   type Hyperparameters,
 } from "@/evaluate/hyperparameters";
 import {
+  exportReport,
   printResultsTable,
   printCompletionSummary,
   printHyperparametersWarning,
   newProgressMultiBar,
 } from "@/evaluate/console-report";
 import type { TestResult, EvaluatedCase } from "@/evaluate/types";
-import type { ErrorConfig, DisplayConfig } from "@/evaluate/configs";
+import {
+  resolveAsyncConfig,
+  resolveDisplayConfig,
+  type AsyncConfig,
+  type CacheConfig,
+  type DisplayConfig,
+  type ErrorConfig,
+} from "@/evaluate/configs";
 import type { BaseMetric } from "@/metrics/base-metrics";
 import { Entrypoint, beginEvaluationRun, recordGolden } from "@/telemetry";
 
@@ -253,6 +265,8 @@ export class EvaluationDataset {
   private _llmTestCases: LLMTestCase[] = [];
   private _conversationalTestCases: ConversationalTestCase[] = [];
   private _evalResults: TestResult[] = [];
+  /** Set while an `evalsIterator()` loop is running. */
+  private _registerTask?: (task: Promise<unknown>) => void;
 
   constructor(params: { goldens?: GoldenUnionArray } = {}) {
     this._alias = null;
@@ -1067,23 +1081,52 @@ export class EvaluationDataset {
    *   await myAgent(golden.input);
    * }
    */
-  async *evalsIterator(
-    options: {
-      metrics?: BaseMetric[];
-      errorConfig?: ErrorConfig;
-      displayConfig?: DisplayConfig;
-      identifier?: string;
-      hyperparameters?: Hyperparameters;
-    } = {},
+  evalsIterator(
+    options: EvalsIteratorOptions = {},
+  ): AsyncGenerator<GoldenUnion> {
+    return scopeEachTurn((enter, id) => this.iterateEvals(options, enter, id));
+  }
+
+  /**
+   * Inside an `evalsIterator()` loop, hand over a call to your agent instead of
+   * awaiting it, so the loop moves on to the next golden while it runs. At most
+   * `asyncConfig.maxConcurrent` run at once.
+   *
+   * @example
+   * for await (const golden of dataset.evalsIterator({ metrics })) {
+   *   dataset.evaluate(myAgent(golden.input));
+   * }
+   */
+  evaluate(task: Promise<unknown>): void {
+    if (!this._registerTask) {
+      // Nothing will await it, so don't let it crash the process as well.
+      Promise.resolve(task).catch(() => {});
+      throw new Error(
+        "dataset.evaluate() only works inside a `for await (const golden of dataset.evalsIterator())` loop.",
+      );
+    }
+    this._registerTask(task);
+  }
+
+  private async *iterateEvals(
+    options: EvalsIteratorOptions,
+    enterGolden: (index: number) => void,
+    iteratorId: object,
   ): AsyncGenerator<GoldenUnion> {
     const goldens = this.goldens;
+    const display = resolveDisplayConfig(options.displayConfig);
+    const asyncConfig = resolveAsyncConfig(options.asyncConfig);
+    const throttleMs = asyncConfig.throttleValue * 1000;
+    const ignoreErrors = options.errorConfig?.ignoreErrors ?? false;
     const metrics = options.metrics ?? [];
-    const showIndicator = options.displayConfig?.showIndicator ?? true;
+    const { verboseMode } = display;
+    if (verboseMode !== undefined)
+      metrics.forEach((m) => (m.verboseMode = verboseMode));
 
     let multibar: MultiBar | null = null;
     let mainBar: SingleBar | null = null;
     let callbackBar: SingleBar | null = null;
-    if (showIndicator && goldens.length > 0) {
+    if (display.showIndicator && goldens.length > 0) {
       multibar = newProgressMultiBar();
       mainBar = multibar.create(goldens.length, 0, {
         label: "Running Component-Level Evals",
@@ -1093,124 +1136,148 @@ export class EvaluationDataset {
       });
     }
 
-    // Suppress per-metric spinners (the bars are the progress UI).
-    const suppressSpinners = (spans: BaseSpan[]) => {
-      for (const s of spans) {
-        (s.metrics ?? []).forEach((m) => (m.showIndicator = false));
-        suppressSpinners(s.children ?? []);
-      }
-    };
-
-    const captured: Trace[] = [];
-    const unsubscribe = traceManager.addTraceCaptureSink((t) =>
-      captured.push(t),
-    );
+    const captured: CapturedTrace[] = [];
+    const unsubscribe = traceManager.addTraceCaptureSink((trace) => {
+      const scope = currentGoldenScope();
+      captured.push({
+        trace,
+        goldenIndex: scope?.iterator === iteratorId ? scope.index : undefined,
+      });
+    });
     // Tells integrations that spans must be materialised in-process for this run
     // instead of being exported straight to Confident AI.
     const endEvaluation = traceManager.beginEvaluation();
-    const allCases: EvaluatedCase[] = [];
-    /** Span-level cases for the local report, paired with their golden's case. */
-    const componentCases: Array<{ case: EvaluatedCase; parentIndex: number }> =
-      [];
+    const evaluated = new Array<EvaluatedGolden | undefined>(goldens.length);
     const startTime = Date.now();
-    let count = 0;
+
+    /** Goldens whose agent call was handed to `evaluate()`. */
+    const deferred = new Set<number>();
+    const running = new Set<Promise<void>>();
+    const ignoredFailures = new Set<number>();
+    let failure: { error: unknown } | undefined;
+    let current = -1;
+    const registerTask = (task: Promise<unknown>) => {
+      const index = current;
+      deferred.add(index);
+      const settled: Promise<void> = Promise.resolve(task).then(
+        () => {},
+        (error) => {
+          if (!ignoreErrors) {
+            failure ??= { error };
+            return;
+          }
+          ignoredFailures.add(index);
+          console.warn(
+            `Your agent failed on golden #${index + 1}, and the error was ignored: ${error}`,
+          );
+        },
+      );
+      const tracked = settled.then(() => {
+        running.delete(tracked);
+        callbackBar?.increment();
+      });
+      running.add(tracked);
+    };
+    const throwIfFailed = () => {
+      if (failure) throw failure.error;
+    };
+
+    const evaluateTurn = async (index: number, traces: Trace[]) => {
+      const evalBar = multibar?.create(1, 0, {
+        label: `     🎯 Evaluating component(s) (#${index + 1})`,
+      });
+      evaluated[index] = await this.evaluateGolden(goldens[index], traces, {
+        metrics,
+        errorConfig: options.errorConfig,
+        cacheConfig: options.cacheConfig,
+        overlaps: deferred.has(index),
+        onTotal: (total) => evalBar?.setTotal(Math.max(total, 1)),
+        onMetric: () => evalBar?.increment(),
+      });
+      evalBar?.update(evalBar.getTotal());
+      mainBar?.increment();
+    };
+
     // Ambient rather than callback-scoped: the loop body runs in the consumer's
     // async context, which an `AsyncLocalStorage` scope here would not cover.
     const run = beginEvaluationRun(Entrypoint.EVALS_ITERATOR);
     try {
-      for (const golden of goldens) {
+      for (const [index, golden] of goldens.entries()) {
         recordGolden(golden);
         const start = captured.length;
+        current = index;
+        enterGolden(index);
+        this._registerTask = registerTask;
         yield golden;
+        throwIfFailed();
+        if (deferred.has(index)) {
+          if (throttleMs > 0) await wait(throttleMs);
+          while (running.size >= asyncConfig.maxConcurrent)
+            await Promise.race(running);
+          throwIfFailed();
+          continue;
+        }
         // Resumed: the agent ran in the loop body — evaluate the traces it produced.
         await traceManager.awaitSettled();
         callbackBar?.increment();
-        count += 1;
-        const newTraces = captured.slice(start);
-        const traceGolden = golden as Golden;
-
-        const primary = primaryTraceFor(newTraces);
-        if (golden.expectations?.hasConditions && !primary) {
-          throw new Error(
-            "Unable to evaluate expectations: no observed trace was captured.",
-          );
-        }
-
-        for (const trace of newTraces) {
-          // Trace-level metrics judge the turn, so they belong to the reported
-          // trace only — attaching them to every trace would score fragments and
-          // multiply the metric runs.
-          if (metrics.length > 0 && trace === primary) {
-            metrics.forEach((m) => (m.showIndicator = false));
-            trace.metrics = [...(trace.metrics ?? []), ...metrics];
-          }
-          suppressSpinners(trace.rootSpans);
-        }
-        const total = newTraces.reduce(
-          (s, t) =>
-            s + countTraceMetrics(t, t === primary ? traceGolden : undefined),
-          0,
+        const produced = captured.slice(start);
+        await evaluateTurn(
+          index,
+          (deferred.size === 0
+            ? produced
+            : produced.filter(({ goldenIndex }) => goldenIndex === index)
+          ).map(({ trace }) => trace),
         );
-        if (total === 0 && metrics.length === 0)
-          validateExpectationCoverage([golden]);
-        const evalBar = multibar?.create(Math.max(total, 1), 0, {
-          label: `     🎯 Evaluating component(s) (#${count})`,
-        });
-        const parentIndex = allCases.length;
-        for (const trace of newTraces) {
-          // Run all metrics (span + trace); attaches metricsData to each scope.
-          const evaluated = await evaluateTrace(trace, {
-            errorConfig: options.errorConfig,
-            onMetric: () => evalBar?.increment(),
-            golden: trace === primary ? traceGolden : undefined,
-          });
-          // Span-level results are reported locally only — the posted test run
-          // keeps one case per golden, with the per-span scores riding along
-          // inside the embedded trace (mirrors Python).
-          for (const _case of evaluated) {
-            if (_case.isTraceScope || _case.metricsData.length === 0) continue;
-            componentCases.push({ case: _case, parentIndex });
-          }
-        }
+      }
 
-        if (primary) {
-          const rootOutput = primary.output ?? primary.rootSpans?.[0]?.output;
-          const testCase = new LLMTestCase({
-            expectations: traceGolden.expectations,
-            input: traceGolden.input,
-            actualOutput:
-              rootOutput != null
-                ? asTestCaseString(rootOutput)
-                : (traceGolden.actualOutput ?? "None"),
-            expectedOutput: primary.expectedOutput,
-            context: primary.context,
-            retrievalContext: primary.retrievalContext,
-            toolsCalled: asToolCalls(primary.toolsCalled),
-            expectedTools: asToolCalls(primary.expectedTools),
-            // Links the posted run back to the dataset these goldens came from.
-            _datasetAlias: traceGolden._datasetAlias,
-            _datasetId: traceGolden._datasetId,
-            _datasetRank: traceGolden._datasetRank,
-          });
-          const traceApi = traceManager.createTraceApi(primary);
-          allCases.push({
-            testCase,
-            metricsData: primary.metricsData ?? [],
-            runDuration: 0,
-            trace: traceApi,
-          });
+      if (deferred.size > 0) {
+        await Promise.all(running);
+        throwIfFailed();
+        await traceManager.awaitSettled();
+        const turns = [...deferred].map((index) => ({
+          index,
+          traces: [] as Trace[],
+        }));
+        for (const each of captured) {
+          const owner = ownerOf(each, goldens, deferred);
+          turns.find(({ index }) => index === owner)?.traces.push(each.trace);
         }
-        evalBar?.update(Math.max(total, 1));
-        mainBar?.increment();
+        const all = [
+          ...metrics,
+          ...turns.flatMap(({ traces }) => traces.flatMap(attachedMetrics)),
+        ];
+        await mapWithConcurrency(
+          turns,
+          all.every(canCopyMetric) ? asyncConfig.maxConcurrent : 1,
+          async ({ index, traces }) => {
+            // It failed before producing anything to judge.
+            if (!traces.length && ignoredFailures.has(index)) return;
+            await evaluateTurn(index, traces);
+          },
+          throttleMs,
+        );
       }
     } catch (error) {
       run.finish(error);
       throw error;
     } finally {
       run.finish();
+      if (this._registerTask === registerTask) this._registerTask = undefined;
       unsubscribe();
       endEvaluation();
       multibar?.stop();
+    }
+    const allCases: EvaluatedCase[] = [];
+    /** Span-level cases for the local report, paired with their golden's case. */
+    const componentCases: Array<{ case: EvaluatedCase; parentIndex: number }> =
+      [];
+    for (const turn of evaluated) {
+      if (!turn) continue;
+      const parentIndex = allCases.length;
+      componentCases.push(
+        ...turn.components.map((each) => ({ case: each, parentIndex })),
+      );
+      if (turn.main) allCases.push(turn.main);
     }
     const runDuration = (Date.now() - startTime) / 1000;
     const goldenResults: TestResult[] = allCases.map((c, i) =>
@@ -1231,20 +1298,32 @@ export class EvaluationDataset {
     this._evalResults = results;
 
     const hyperparameters = processHyperparameters(options.hyperparameters);
-    const printResults = options.displayConfig?.printResults ?? true;
+    const { printResults } = display;
     if (printResults && results.length > 0) {
       printResultsTable(results, {
-        truncatePassing: options.displayConfig?.truncatePassingCases ?? true,
+        truncatePassing: display.truncatePassingCases,
+        display: display.displayOption,
       });
       printHyperparametersWarning(hyperparameters);
+    }
+    if (display.fileOutputDir && display.fileType && results.length > 0) {
+      exportReport(
+        results,
+        display.fileOutputDir,
+        display.fileType,
+        options.identifier,
+      );
     }
 
     // Post a TestRun to Confident AI (mirrors Python's evals_iterator); silent so
     // we control the wrap-up message below.
-    const { link } = await postTestRun(allCases, runDuration, {
+    const entries = allCases.map(buildTestCaseEntry);
+    const { link, source } = await finishTestRun(entries, runDuration, {
       silent: true,
       identifier: options.identifier,
       hyperparameters,
+      resultsFolder: display.resultsFolder,
+      resultsSubfolder: display.resultsSubfolder,
     });
 
     if (printResults && results.length > 0) {
@@ -1266,5 +1345,173 @@ export class EvaluationDataset {
         });
       }
     }
+    if (display.inspectAfterRun) await offerInspect(source, entries);
   }
+
+  /** Judge the traces one golden's agent call produced. */
+  private async evaluateGolden(
+    golden: GoldenUnion,
+    traces: Trace[],
+    options: {
+      metrics: BaseMetric[];
+      errorConfig?: ErrorConfig;
+      cacheConfig?: CacheConfig;
+      /** Whether other goldens are judged at the same time. */
+      overlaps: boolean;
+      onTotal: (total: number) => void;
+      onMetric: () => void;
+    },
+  ): Promise<EvaluatedGolden> {
+    const { metrics } = options;
+    const traceGolden = golden as Golden;
+    const primary = primaryTraceFor(traces);
+    if (golden.expectations?.hasConditions && !primary) {
+      throw new Error(
+        "Unable to evaluate expectations: no observed trace was captured.",
+      );
+    }
+
+    for (const trace of traces) {
+      // Trace-level metrics judge the turn, so they belong to the reported
+      // trace only — attaching them to every trace would score fragments and
+      // multiply the metric runs.
+      if (metrics.length > 0 && trace === primary)
+        trace.metrics = [...(trace.metrics ?? []), ...metrics];
+      prepareAttachedMetrics(trace, options.overlaps);
+    }
+    const goldenFor = (trace: Trace) =>
+      trace === primary ? traceGolden : undefined;
+    const total = traces.reduce(
+      (sum, trace) => sum + countTraceMetrics(trace, goldenFor(trace)),
+      0,
+    );
+    if (total === 0 && metrics.length === 0)
+      validateExpectationCoverage([golden]);
+    options.onTotal(total);
+
+    const components: EvaluatedCase[] = [];
+    for (const trace of traces) {
+      // Run all metrics (span + trace); attaches metricsData to each scope.
+      const cases = await evaluateTrace(trace, {
+        errorConfig: options.errorConfig,
+        cacheConfig: options.cacheConfig,
+        onMetric: options.onMetric,
+        golden: goldenFor(trace),
+      });
+      // Span-level results are reported locally only — the posted test run
+      // keeps one case per golden, with the per-span scores riding along
+      // inside the embedded trace (mirrors Python).
+      components.push(
+        ...cases.filter((c) => !c.isTraceScope && c.metricsData.length > 0),
+      );
+    }
+    if (!primary) return { components };
+
+    const rootOutput = primary.output ?? primary.rootSpans?.[0]?.output;
+    const testCase = new LLMTestCase({
+      expectations: traceGolden.expectations,
+      input: traceGolden.input,
+      actualOutput:
+        rootOutput != null
+          ? asTestCaseString(rootOutput)
+          : (traceGolden.actualOutput ?? "None"),
+      expectedOutput: primary.expectedOutput,
+      context: primary.context,
+      retrievalContext: primary.retrievalContext,
+      toolsCalled: asToolCalls(primary.toolsCalled),
+      expectedTools: asToolCalls(primary.expectedTools),
+      // Links the posted run back to the dataset these goldens came from.
+      _datasetAlias: traceGolden._datasetAlias,
+      _datasetId: traceGolden._datasetId,
+      _datasetRank: traceGolden._datasetRank,
+    });
+    return {
+      components,
+      main: {
+        testCase,
+        metricsData: primary.metricsData ?? [],
+        runDuration: 0,
+        trace: traceManager.createTraceApi(primary),
+      },
+    };
+  }
+}
+
+export interface EvalsIteratorOptions {
+  /** Judge each golden's whole trace. */
+  metrics?: BaseMetric[];
+  asyncConfig?: AsyncConfig;
+  errorConfig?: ErrorConfig;
+  displayConfig?: DisplayConfig;
+  cacheConfig?: CacheConfig;
+  identifier?: string;
+  hyperparameters?: Hyperparameters;
+}
+
+interface CapturedTrace {
+  trace: Trace;
+  /** The turn whose loop body started it, when that's known. */
+  goldenIndex?: number;
+}
+
+interface EvaluatedGolden {
+  main?: EvaluatedCase;
+  components: EvaluatedCase[];
+}
+
+function spansOf(trace: Trace): BaseSpan[] {
+  const walk = (span: BaseSpan): BaseSpan[] => [
+    span,
+    ...(span.children ?? []).flatMap(walk),
+  ];
+  return trace.rootSpans.flatMap(walk);
+}
+
+function attachedMetrics(trace: Trace): BaseMetric[] {
+  return [trace, ...spansOf(trace)].flatMap((scope) => scope.metrics ?? []);
+}
+
+/**
+ * Turn off the metrics' spinners, as the progress bars take their place. With
+ * `copy`, the trace gets its own metrics: one attached to a function is shared
+ * by every call to it, so calls judged together would mix their results.
+ */
+function prepareAttachedMetrics(trace: Trace, copy: boolean): void {
+  for (const scope of [trace, ...spansOf(trace)]) {
+    scope.metrics = scope.metrics?.map((metric) => {
+      const own = copy && canCopyMetric(metric) ? copyMetric(metric) : metric;
+      own.showIndicator = false;
+      return own;
+    });
+  }
+}
+
+/**
+ * Which deferred golden a trace belongs to. Its scope says so, unless the trace
+ * was closed somewhere that doesn't inherit it, such as a framework's own event
+ * bus. A golden with exactly the trace's input is then the better evidence.
+ */
+function ownerOf(
+  { trace, goldenIndex }: CapturedTrace,
+  goldens: GoldenUnionArray,
+  deferred: Set<number>,
+): number | undefined {
+  const input = trace.input ?? trace.rootSpans[0]?.input;
+  const inputs = [input, ...(Array.isArray(input) ? input : [])];
+  const matches = [...deferred].filter((index) => {
+    const golden = goldens[index];
+    return "input" in golden && inputs.includes(golden.input);
+  });
+  if (
+    goldenIndex !== undefined &&
+    (!matches.length || matches.includes(goldenIndex))
+  )
+    return goldenIndex;
+  if (matches.length === 1) return matches[0];
+  if (goldenIndex === undefined)
+    console.warn(
+      "A trace was left out of the evaluation, because it couldn't be matched to a golden. " +
+        "Await your agent in the loop instead of passing it to `dataset.evaluate()`.",
+    );
+  return goldenIndex;
 }

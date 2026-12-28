@@ -69,18 +69,44 @@ function timestamp(): string {
   );
 }
 
+export interface ExportOptions {
+  /** Takes precedence over `DEEPEVAL_RESULTS_FOLDER`. */
+  resultsFolder?: string;
+  resultsSubfolder?: string;
+}
+
+function resolveResultsFolder(options: ExportOptions): string | undefined {
+  const folder = (
+    options.resultsFolder || process.env[DEEPEVAL_RESULTS_FOLDER]
+  )?.trim();
+  if (!folder) return undefined;
+  return path.join(folder, options.resultsSubfolder ?? "");
+}
+
 /**
- * Returns the path written, or null when `DEEPEVAL_RESULTS_FOLDER` is unset or
- * the file system is read-only.
+ * Returns the path written, or null when no results folder is set or the file
+ * system is read-only.
  */
-export function exportTestRunJson(run: LocalTestRun): string | null {
-  const folder = process.env[DEEPEVAL_RESULTS_FOLDER];
-  if (!folder || folder.trim() === "") return null;
-  if (isReadOnlyFileSystem()) return null;
+export function exportTestRunJson(
+  run: LocalTestRun,
+  options: ExportOptions = {},
+): string | null {
+  const folder = resolveResultsFolder(options);
+  if (!folder || isReadOnlyFileSystem()) return null;
   fs.mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, `test_run_${timestamp()}.json`);
-  fs.writeFileSync(file, JSON.stringify(run, null, 2), "utf-8");
-  return file;
+  const name = `test_run_${timestamp()}`;
+  const content = JSON.stringify(run, null, 2);
+  // Runs in the same second get `_2`, `_3`, … rather than replacing each other.
+  for (let attempt = 1; ; attempt++) {
+    const suffix = attempt === 1 ? "" : `_${attempt}`;
+    const file = path.join(folder, `${name}${suffix}.json`);
+    try {
+      fs.writeFileSync(file, content, { encoding: "utf-8", flag: "wx" });
+      return file;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
 }
 
 export interface ExportedTestRun {
@@ -105,14 +131,17 @@ export interface ExportedTestRun {
  * from `resolveLocalStoreMode` — that is a configuration error, not a
  * storage hiccup, so it is not swallowed here.
  */
-export function exportTestRun(run: LocalTestRun): ExportedTestRun | null {
+export function exportTestRun(
+  run: LocalTestRun,
+  options: ExportOptions = {},
+): ExportedTestRun | null {
   if (resolveLocalStoreMode() !== LOCAL_STORE_SQLITE) {
-    const file = exportTestRunJson(run);
+    const file = exportTestRunJson(run, options);
     return file ? { mode: "json", path: file } : null;
   }
 
   if (isReadOnlyFileSystem()) return null;
-  const dbPath = resolveDbPath();
+  const dbPath = resolveDbPath(resolveResultsFolder(options));
   try {
     const runId = writeTestRun(run, dbPath);
     return { mode: "sqlite", path: dbPath, runId };

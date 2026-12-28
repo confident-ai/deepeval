@@ -52,29 +52,39 @@ export function getMaxConcurrent(): number {
   return value && value > 0 ? Math.floor(value) : 100;
 }
 
-/** `Promise.all(items.map(fn))` bounded to `limit` in flight; order preserved. */
+/**
+ * `Promise.all(items.map(fn))` bounded to `limit` in flight; order preserved.
+ * Starts are at least `throttleMs` apart, and stop once one has failed.
+ */
 export async function mapWithConcurrency<T, R>(
   items: T[],
   limit: number,
   fn: (item: T, index: number) => Promise<R>,
+  throttleMs = 0,
 ): Promise<R[]> {
-  if (items.length <= 1 || limit <= 1) {
-    const results: R[] = [];
-    for (let i = 0; i < items.length; i++) results.push(await fn(items[i], i));
-    return results;
-  }
-
   const results = new Array<R>(items.length);
   let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, () =>
-    (async () => {
-      while (true) {
-        const index = next++;
-        if (index >= items.length) return;
-        results[index] = await fn(items[index], index);
+  let failed = false;
+  let nextStart = 0;
+
+  const work = async () => {
+    while (!failed && next < items.length) {
+      const index = next++;
+      if (throttleMs > 0) {
+        const start = Math.max(Date.now(), nextStart);
+        nextStart = start + throttleMs;
+        await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
+        if (failed) return;
       }
-    })(),
-  );
-  await Promise.all(workers);
+      try {
+        results[index] = await fn(items[index], index);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  const workers = Math.min(Math.max(1, limit), items.length);
+  await Promise.all(Array.from({ length: workers }, work));
   return results;
 }

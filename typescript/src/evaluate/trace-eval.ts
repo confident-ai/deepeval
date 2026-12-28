@@ -9,8 +9,12 @@ import {
   traceManager,
 } from "@/tracing/tracing";
 import { MetricData, EvaluatedCase, TestResult } from "@/evaluate/types";
-import { ErrorConfig, DEFAULT_ERROR_CONFIG } from "@/evaluate/configs";
-import { runMetric } from "@/evaluate/evaluate";
+import {
+  CacheConfig,
+  ErrorConfig,
+  DEFAULT_ERROR_CONFIG,
+} from "@/evaluate/configs";
+import { resolveCacheConfig, runMetric } from "@/evaluate/evaluate";
 import { withComponentScope } from "@/telemetry";
 
 /** Stringify a span's input/output the way the metrics expect (objects → JSON). */
@@ -98,6 +102,7 @@ export function primaryTraceFor(traces: Trace[]): Trace | undefined {
 
 export interface TraceEvalOptions {
   errorConfig?: ErrorConfig;
+  cacheConfig?: CacheConfig;
   /** Called after each metric measures (for progress bars). */
   onMetric?: () => void;
   golden?: Golden;
@@ -139,6 +144,7 @@ export async function evaluateTrace(
     ...DEFAULT_ERROR_CONFIG,
     ...options.errorConfig,
   };
+  const cacheCfg = resolveCacheConfig(options.cacheConfig);
   const cases: EvaluatedCase[] = [];
   if (options.golden?.expectations?.hasConditions && !trace.rootSpans.length) {
     throw new Error(
@@ -206,6 +212,7 @@ export async function evaluateTrace(
             testCase,
             errorCfg,
             options.onMetric ?? (() => {}),
+            cacheCfg,
           ),
         );
       }

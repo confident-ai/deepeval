@@ -27,6 +27,7 @@ export {
   evaluate,
   compare,
   logHyperparameters,
+  TestRunResultDisplay,
   type EvaluationResult,
   type TestResult,
   type EvaluateOptions,

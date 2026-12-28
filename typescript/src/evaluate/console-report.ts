@@ -2,6 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { MultiBar, Presets } from "cli-progress";
 import { TestResult, MetricData } from "@/evaluate/types";
+import type { ReportFileType } from "@/evaluate/configs";
+import { renderHtmlReport } from "@/evaluate/html-report";
+import type { TestRunDisplay } from "@/env-flags";
 import {
   countPrompts,
   type ProcessedHyperparameters,
@@ -249,14 +252,17 @@ function metricStatusCell(m: MetricData): string {
  */
 export function printResultsTable(
   testResults: TestResult[],
-  options: { truncatePassing?: boolean } = {},
+  options: { truncatePassing?: boolean; display?: TestRunDisplay } = {},
 ): void {
   const truncate = options.truncatePassing ?? true;
   const inner = termWidth() - 4;
 
-  const sorted = [...testResults].sort(
-    (a, b) => (a.index ?? Infinity) - (b.index ?? Infinity),
-  );
+  const display = options.display ?? "all";
+  const sorted = testResults
+    .filter(
+      ({ success }) => display === "all" || success === (display === "passing"),
+    )
+    .sort((a, b) => (a.index ?? Infinity) - (b.index ?? Infinity));
 
   console.log();
   panel([`${PURPLE}${BOLD}🚀 DeepEval Evaluation Results${RESET}`]);
@@ -466,16 +472,12 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * Export the results to a Markdown/MDX file (mirrors Python's
- * `export_to_markdown`). Markdown is valid MDX, so both file types share the
- * same content. Returns the written file path.
- */
-export function exportToMarkdown(
+/** Write the full report to a file, and return its path. */
+export function exportReport(
   testResults: TestResult[],
   outputDir: string,
-  fileType: "md" | "mdx" = "md",
-  evaluationName = "evaluation",
+  fileType: ReportFileType,
+  evaluationName?: string,
 ): string {
   fs.mkdirSync(outputDir, { recursive: true });
   const d = new Date();
@@ -483,13 +485,24 @@ export function exportToMarkdown(
     `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}` +
     `_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
   const safe = (evaluationName || "evaluation")
-    .replace(/\s+/g, "_")
+    .replace(/[\s/\\:]+/g, "_")
     .toLowerCase();
   const filepath = path.join(outputDir, `${safe}_${ts}.${fileType}`);
 
   const sorted = [...testResults].sort(
     (a, b) => (a.index ?? Infinity) - (b.index ?? Infinity),
   );
+  const content =
+    fileType === "html"
+      ? renderHtmlReport(sorted, aggregateRows(sorted))
+      : renderMarkdownReport(sorted);
+  fs.writeFileSync(filepath, content, "utf-8");
+  const label = fileType === "html" ? "HTML" : "Markdown";
+  console.log(`✅ ${label} report saved to: ${filepath}`);
+  return filepath;
+}
+
+function renderMarkdownReport(sorted: TestResult[]): string {
   const md: string[] = ["# 🚀 DeepEval Evaluation Results\n"];
 
   for (const tc of sorted) {
@@ -542,7 +555,5 @@ export function exportToMarkdown(
     md.push("\n---\n");
   }
 
-  fs.writeFileSync(filepath, md.join("\n"), "utf-8");
-  console.log(`✅ Markdown report saved to: ${filepath}`);
-  return filepath;
+  return md.join("\n");
 }

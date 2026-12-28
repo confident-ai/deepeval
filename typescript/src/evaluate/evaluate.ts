@@ -27,18 +27,20 @@ import {
   DisplayConfig,
   ErrorConfig,
   CacheConfig,
-  DEFAULT_ASYNC_CONFIG,
-  DEFAULT_DISPLAY_CONFIG,
   DEFAULT_ERROR_CONFIG,
   DEFAULT_CACHE_CONFIG,
+  resolveAsyncConfig,
+  resolveDisplayConfig,
 } from "@/evaluate/configs";
 import {
   printResultsTable,
   printHyperparametersWarning,
   printCompletionSummary,
-  exportToMarkdown,
+  exportReport,
 } from "@/evaluate/console-report";
-import { postTestRun } from "@/evaluate/confident";
+import { buildTestCaseEntry } from "@/evaluate/confident";
+import { finishTestRun } from "@/evaluate/test-run/finish";
+import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import {
   processHyperparameters,
   type Hyperparameters,
@@ -86,7 +88,7 @@ export function metricMatchesCase(
  * only runs on the test-case type it matches.
  *
  * TS port of Python's `evaluate()`. Posts results to Confident AI as a TestRun
- * when logged in. Caching + cross-test-case concurrency are still placeholders.
+ * when logged in.
  */
 export async function evaluate(
   testCases: AnyTestCase[],
@@ -107,34 +109,13 @@ async function runEvaluation(
   if (!testCases.some((c) => c.expectations?.hasConditions))
     checkAtLeastOneMetricHasThreshold(metrics);
 
-  const display: Required<DisplayConfig> = {
-    ...DEFAULT_DISPLAY_CONFIG,
-    ...options.displayConfig,
-  };
+  const display = resolveDisplayConfig(options.displayConfig);
+  const asyncCfg = resolveAsyncConfig(options.asyncConfig);
   const errorCfg: Required<ErrorConfig> = {
     ...DEFAULT_ERROR_CONFIG,
     ...options.errorConfig,
   };
-  const asyncCfg: Required<AsyncConfig> = {
-    ...DEFAULT_ASYNC_CONFIG,
-    ...options.asyncConfig,
-  };
-  const cacheCfg: Required<CacheConfig> = {
-    ...DEFAULT_CACHE_CONFIG,
-    ...resolveCacheConfig(),
-    ...options.cacheConfig,
-  };
-
-  // Per-case work list: only the metrics that match each case's type.
-  const work = testCases.map((testCase, index) => ({
-    index,
-    testCase,
-    metrics: withExpectations(
-      metrics.filter((m) => metricMatchesCase(m, testCase)),
-      testCase,
-    ),
-  }));
-  const total = work.reduce((sum, w) => sum + w.metrics.length, 0);
+  const cacheCfg = resolveCacheConfig(options.cacheConfig);
 
   // Print each metric's description line once (mirrors Python's evaluate()).
   if (display.showIndicator) {
@@ -142,6 +123,37 @@ async function runEvaluation(
       process.stderr.write(metric.describe() + "\n");
     }
   }
+
+  // During batch runs we show the batch bars, not each metric's own spinner.
+  const originalShowIndicator = metrics.map((m) => m.showIndicator);
+  metrics.forEach((m) => {
+    m.showIndicator = false;
+    if (options.displayConfig?.verboseMode !== undefined) {
+      m.verboseMode = options.displayConfig.verboseMode;
+    }
+  });
+
+  // Metrics keep their results on themselves, so test cases that run together
+  // each get copies. The last one uses the originals, which leaves its results
+  // on the metrics that were passed in.
+  const maxConcurrent = metrics.every(canCopyMetric)
+    ? asyncCfg.maxConcurrent
+    : 1;
+  const work = testCases.map((testCase, index) => ({
+    index,
+    testCase,
+    metrics: withExpectations(
+      metrics
+        .filter((m) => metricMatchesCase(m, testCase))
+        .map((m) =>
+          maxConcurrent === 1 || index === testCases.length - 1
+            ? m
+            : copyMetric(m),
+        ),
+      testCase,
+    ),
+  }));
+  const total = work.reduce((sum, w) => sum + w.metrics.length, 0);
 
   // A nested progress: a top "Evaluating N test case(s)" bar + one
   // "🎯 Evaluating test case #i" bar per case (mirrors Python's rich progress).
@@ -186,47 +198,38 @@ async function runEvaluation(
     );
   }
 
-  // During batch runs we show the batch bars, not each metric's own spinner.
-  const originalShowIndicator = metrics.map((m) => m.showIndicator);
-  metrics.forEach((m) => {
-    m.showIndicator = false;
-    if (options.displayConfig?.verboseMode !== undefined) {
-      m.verboseMode = options.displayConfig.verboseMode;
-    }
-  });
-
-  const testResults: TestResult[] = [];
-  const evaluatedCases: EvaluatedCase[] = [];
+  let evaluatedCases: EvaluatedCase[];
   const startTime = Date.now();
   try {
-    // Test cases run sequentially (metric instances are stateful and reused);
-    // matching metrics within a test case run concurrently (distinct instances).
-    // TODO: parallelize across test cases by cloning metrics per case, honoring maxConcurrent.
-    for (const { index, testCase, metrics: applicable } of work) {
-      recordTestCase(testCase);
-      const caseBar = caseBars[index];
-      const caseStart = Date.now();
-      const metricsData = await measureTestCase(testCase, applicable, {
-        errorCfg,
-        cacheCfg,
-        maxConcurrent: asyncCfg.maxConcurrent,
-        onDone: (count) => caseBar?.increment(count),
-        onJevStart: multibar
-          ? (label) => {
-              const jevBar = multibar!.create(1, 0, { label });
-              return () => multibar!.remove(jevBar);
-            }
-          : undefined,
-      });
-      caseBar?.update(Math.max(applicable.length, 1));
-      mainBar?.increment();
-      testResults.push(buildTestResult(index, testCase, metricsData));
-      evaluatedCases.push({
-        testCase,
-        metricsData,
-        runDuration: (Date.now() - caseStart) / 1000,
-      });
-    }
+    evaluatedCases = await mapWithConcurrency(
+      work,
+      maxConcurrent,
+      async ({ index, testCase, metrics: applicable }) => {
+        recordTestCase(testCase);
+        const caseBar = caseBars[index];
+        const caseStart = Date.now();
+        const metricsData = await measureTestCase(testCase, applicable, {
+          errorCfg,
+          cacheCfg,
+          maxConcurrent: applicable.length,
+          onDone: (count) => caseBar?.increment(count),
+          onJevStart: multibar
+            ? (label) => {
+                const jevBar = multibar!.create(1, 0, { label });
+                return () => multibar!.remove(jevBar);
+              }
+            : undefined,
+        });
+        caseBar?.update(Math.max(applicable.length, 1));
+        mainBar?.increment();
+        return {
+          testCase,
+          metricsData,
+          runDuration: (Date.now() - caseStart) / 1000,
+        };
+      },
+      asyncCfg.throttleValue * 1000,
+    );
   } finally {
     multibar?.stop();
     metrics.forEach((m, i) => {
@@ -234,27 +237,40 @@ async function runEvaluation(
     });
   }
   const runDuration = (Date.now() - startTime) / 1000;
+  const testResults = evaluatedCases.map(({ testCase, metricsData }, index) =>
+    buildTestResult(index, testCase, metricsData),
+  );
 
   const hyperparameters = processHyperparameters(options.hyperparameters);
 
   if (display.printResults) {
     printResultsTable(testResults, {
       truncatePassing: display.truncatePassingCases,
+      display: display.displayOption,
     });
     printHyperparametersWarning(hyperparameters);
   }
 
-  // Optionally write the report to a Markdown/MDX file.
-  if (display.fileOutputDir) {
-    exportToMarkdown(testResults, display.fileOutputDir, display.fileType);
+  if (display.fileOutputDir && display.fileType) {
+    exportReport(
+      testResults,
+      display.fileOutputDir,
+      display.fileType,
+      options.identifier,
+    );
   }
 
-  // Post results to Confident AI (no-op + returns nulls unless logged in).
-  const { link, testRunId } = await postTestRun(evaluatedCases, runDuration, {
-    official: options.official,
-    identifier: options.identifier,
-    hyperparameters,
-  });
+  const { link, testRunId } = await finishTestRun(
+    evaluatedCases.map(buildTestCaseEntry),
+    runDuration,
+    {
+      official: options.official,
+      identifier: options.identifier,
+      hyperparameters,
+      resultsFolder: display.resultsFolder,
+      resultsSubfolder: display.resultsSubfolder,
+    },
+  );
 
   if (display.printResults && !link) {
     const tokenCost = testResults
@@ -371,9 +387,13 @@ function recordMetricData(
   return metricData;
 }
 
-/** Writes stay on regardless, so the next run has something to reuse. */
-export function resolveCacheConfig(): Required<CacheConfig> {
-  return { useCache: shouldUseCache(), writeCache: true };
+export function resolveCacheConfig(
+  config: CacheConfig = {},
+): Required<CacheConfig> {
+  return {
+    useCache: config.useCache ?? shouldUseCache(),
+    writeCache: config.writeCache ?? DEFAULT_CACHE_CONFIG.writeCache,
+  };
 }
 
 function buildMetricData(metric: BaseMetricCore): MetricData {

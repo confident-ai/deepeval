@@ -7,6 +7,7 @@ export {
   type EvaluationResult,
 } from "@/evaluate/types";
 export {
+  TestRunResultDisplay,
   type AsyncConfig,
   type DisplayConfig,
   type ErrorConfig,
