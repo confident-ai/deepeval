@@ -72,6 +72,7 @@ class TestCollectFiles:
         (repo / "escape_parent.py").symlink_to(outside)
         (repo / "escape_sibling.py").symlink_to(sibling / "creds.py")
         (repo / "escape_git.yaml").symlink_to(repo / ".git" / "config")
+        (repo / "loop.py").symlink_to(repo / "loop.py")
         (repo / "safe_alias.py").symlink_to(repo / "app.py")
 
         paths = {c.file_path for c in collect_files(str(repo))}
@@ -80,6 +81,7 @@ class TestCollectFiles:
         assert "escape_parent.py" not in paths
         assert "escape_sibling.py" not in paths
         assert "escape_git.yaml" not in paths
+        assert "loop.py" not in paths
 
 
 class TestCollectChangedFiles:
@@ -139,6 +141,7 @@ class TestCollectChangedFiles:
         (repo / "escape_parent.py").symlink_to(outside)
         (repo / "escape_sibling.py").symlink_to(sibling / "creds.py")
         (repo / "escape_git.yaml").symlink_to(repo / ".git" / "config")
+        (repo / "loop.py").symlink_to(repo / "loop.py")
         (repo / "safe_alias.py").symlink_to(repo / "app.py")
         git("add", "-A")
         git("commit", "-m", "symlinks")

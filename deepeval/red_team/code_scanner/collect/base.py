@@ -92,7 +92,7 @@ def _is_within_root(path: Path, resolved_root: Path) -> bool:
     try:
         resolved = path.resolve(strict=True)
         rel = resolved.relative_to(resolved_root)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         return False
     return not any(part in SKIP_DIRS for part in rel.parts[:-1])
 
