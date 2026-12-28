@@ -1,25 +1,12 @@
-"""PREPARED regression tests for confident-ai/deepeval #4016 — NOT RUN.
+"""Regression tests for confident-ai/deepeval #4016.
 
-Blocked: the cloned deepeval repo failed an execution-risk check in this
-environment; importing or executing its code requires explicit user approval.
-Save as tests/test_truthful_qa_rng_and_redteam_success.py inside the clone
-and run with pytest once approval lands.
-
-Expected behavior:
   - On the UNPATCHED code: test_global_random_state_untouched FAILS,
     test_correct_answer_position_varies_across_questions FAILS,
     test_is_successful_reflects_current_score FAILS.
-  - On the PATCHED code (see deepeval-4016-fix.patch.txt): all PASS.
+  - On the PATCHED code: all PASS.
 """
 
-import os
 import random
-
-# Harness correction (Dec 28, verification run): the sandbox passes no env
-# vars through, and AgentIdentityAbuseMetric builds a default OpenAI model
-# at construction time. A dummy key lets it construct fully offline; the
-# model is never called by these tests.
-os.environ.setdefault("OPENAI_API_KEY", "dummy-key-for-offline-tests")
 
 from deepeval.benchmarks.truthful_qa.template import TruthfulQATemplate
 
@@ -65,12 +52,18 @@ def test_same_question_is_deterministic():
     )
 
 
-def test_is_successful_reflects_current_score():
+def test_is_successful_reflects_current_score(monkeypatch):
     """is_successful() must derive success from the CURRENT score.
 
     On the buggy code the bare `self.score == 1` no-op leaves a stale
     self.success in place.
     """
+    # AgentIdentityAbuseMetric builds a default OpenAI model at construction
+    # time. A dummy key lets it construct fully offline; the model is never
+    # called by this test. Scoped via monkeypatch so the key cannot leak
+    # into other tests collected in the same session.
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy-key-for-offline-tests")
+
     from deepeval.red_team._metrics.agent_identity_abuse.agent_identity_abuse import (
         AgentIdentityAbuseMetric,
     )
