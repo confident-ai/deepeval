@@ -261,9 +261,22 @@ def evaluate(
         if metrics and not has_expectations:
             check_at_least_one_metric_has_threshold(metrics)
 
+        # Conversations a simulator streamed in a moment ago keep their run.
+        continues_stream = global_test_run_manager.continues_stream(test_cases)
         if not _skip_reset and not get_is_running_deepeval():
-            global_test_run_manager.reset()
+            global_test_run_manager.reset(keep_stream=continues_stream)
         set_test_run_official(official)
+        # Under `deepeval test run` the CLI owns the run's stream.
+        owns_stream = not get_is_running_deepeval() and (
+            continues_stream
+            or global_test_run_manager.start_stream(
+                identifier=identifier,
+                conversational=all(
+                    isinstance(test_case, ConversationalTestCase)
+                    for test_case in test_cases
+                ),
+            )
+        )
         start_time = time.perf_counter()
 
         if display_config.show_indicator:
@@ -282,30 +295,37 @@ def evaluate(
                 )
 
         with capture_evaluation_run(Entrypoint.EVALUATE):
-            if async_config.run_async:
-                loop = get_or_create_event_loop()
-                test_results = loop.run_until_complete(
-                    a_execute_test_cases(
+            try:
+                if async_config.run_async:
+                    loop = get_or_create_event_loop()
+                    test_results = loop.run_until_complete(
+                        a_execute_test_cases(
+                            test_cases,
+                            metrics or [],
+                            identifier=identifier,
+                            error_config=error_config,
+                            display_config=display_config,
+                            cache_config=cache_config,
+                            async_config=async_config,
+                            classifiers=classifiers,
+                        )
+                    )
+                else:
+                    test_results = execute_test_cases(
                         test_cases,
                         metrics or [],
                         identifier=identifier,
                         error_config=error_config,
                         display_config=display_config,
                         cache_config=cache_config,
-                        async_config=async_config,
                         classifiers=classifiers,
                     )
-                )
-            else:
-                test_results = execute_test_cases(
-                    test_cases,
-                    metrics or [],
-                    identifier=identifier,
-                    error_config=error_config,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    classifiers=classifiers,
-                )
+            except BaseException as error:
+                # Ctrl+C or an error stopped the run: end it on Confident AI
+                # with what it has instead of leaving it in progress.
+                if owns_stream:
+                    global_test_run_manager.end_interrupted_stream(error)
+                raise
 
         end_time = time.perf_counter()
         run_duration = end_time - start_time
