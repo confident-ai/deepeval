@@ -1,5 +1,10 @@
 import { collectTracesFrom } from "@/evaluate/test-run/trace-scope";
-import { observe, SpanType, type Trace } from "@/tracing/tracing";
+import {
+  observe,
+  SpanType,
+  type BaseSpan,
+  type Trace,
+} from "@/tracing/tracing";
 
 const TURN_SPAN = "deepeval.turn";
 
@@ -52,6 +57,11 @@ export function unwrapTurn(
     return true;
   }
 
+  // Until the agent returned, its last model call was the best guess at its
+  // answer. Anything else was set by the user, and stays.
+  if (typeof result === "string" && hasOutput(children, trace.output))
+    trace.output = result;
+
   turn.name = "Agent";
   if (trace.name === TURN_SPAN) trace.name = turn.name;
   turn.input = input;
@@ -61,4 +71,10 @@ export function unwrapTurn(
       .filter((child) => child.output != null)
       .at(-1)?.output;
   return true;
+}
+
+function hasOutput(spans: BaseSpan[], output: unknown): boolean {
+  return spans.some(
+    (span) => span.output === output || hasOutput(span.children ?? [], output),
+  );
 }

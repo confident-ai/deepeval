@@ -4,7 +4,8 @@ import { context } from "@opentelemetry/api";
 import { isTracingSuppressed } from "@opentelemetry/core";
 import { resetSettings } from "@/config/settings";
 import { observe, updateCurrentTrace } from "@/tracing";
-import { collectTurn } from "@/evaluate/test-run/turn";
+import { collectTurn, unwrapTurn } from "@/evaluate/test-run/turn";
+import type { Trace } from "@/tracing/tracing";
 import {
   automaticTracingHook,
   isTracingAutomatically,
@@ -67,6 +68,26 @@ describe("a turn is one trace", () => {
       output: "q!",
       parentUuid: undefined,
     });
+  });
+
+  test("the agent's answer is judged, not its last model call's", () => {
+    const traceWith = (output: string) =>
+      ({
+        output,
+        rootSpans: [
+          {
+            name: "deepeval.turn",
+            output: "It's Paris",
+            children: [{ type: "llm", output: "Paris", children: [] }],
+          },
+        ],
+      }) as unknown as Trace;
+    const guessed = traceWith("Paris");
+    unwrapTurn(guessed, "question", "It's Paris");
+    expect(guessed.output).toBe("It's Paris");
+    const chosen = traceWith("set by the user");
+    unwrapTurn(chosen, "question", "It's Paris");
+    expect(chosen.output).toBe("set by the user");
   });
 
   test("a turn that nothing was traced in has no trace", async () => {
