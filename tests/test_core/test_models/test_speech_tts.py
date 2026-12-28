@@ -152,8 +152,9 @@ async def test_elevenlabs_streams_from_the_stream_endpoint():
 
 
 def test_elevenlabs_does_not_default_to_a_sunsetting_voice():
-    # The legacy "Default" voices (Rachel, Adam, Bella, ...) stop resolving on
-    # 2027-01-01 and already 404 for accounts created after March 2026.
+    # ElevenLabs' "Default" voices (George, Sarah, Adam, Bella, ...) expire on
+    # December 31, 2026 and are missing from accounts created after March 2026.
+    # Older ones such as Rachel were retired before that.
     retired = {
         "21m00Tcm4TlvDq8ikWAM",
         "pNInz6obpgDQGcFmaJgB",
@@ -161,6 +162,25 @@ def test_elevenlabs_does_not_default_to_a_sunsetting_voice():
         "TxGEqnHWrfWFTfGW9XjX",
         "yoZ06aMxZJJ28mfd3POQ",
         "ErXwobaYiN019PkySvjV",
+        "CwhRBWXzGAHq8TQ4Fs17",
+        "FGY2WhTYpPnrIDTdsKH5",
+        "IKne3meq5aSn9XLyUdCD",
+        "JBFqnCBsd6RMkjVDRZzb",
+        "N2lVS1w4EtoT3dr4eOWO",
+        "SAz9YHcvj6GT2YYXdXww",
+        "SOYHLrjzK2X1ezoPC6cr",
+        "TX3LPaxmHKxFdv7VOQHJ",
+        "Xb7hH8MSUJpSbSDYk0k2",
+        "XrExE9yKIg1WjnnlVkGX",
+        "bIHbv24MWmeRgasZH58o",
+        "cgSgspJ2msm6clMCkdW9",
+        "cjVigY5qzO86Huf0OWal",
+        "iP95p4xoKVk53GoZ742B",
+        "nPczCjzI2devNBz1zQrb",
+        "onwK4e9ZLuTAKqWW03F9",
+        "pFZP5JQG7iQjIQuC4Bku",
+        "pqHfZKP75CvOlQylNhV4",
+        "hpp4J3VqNfWAUOO0d1Us",  # Bella, a Default voice with no listed replacement
     }
     assert _elevenlabs().voice not in retired
 
