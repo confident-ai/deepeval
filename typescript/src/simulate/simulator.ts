@@ -260,6 +260,8 @@ export class ConversationSimulator {
       name: golden.name,
       metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
       comments: golden.comments,
+      tags: golden.tags,
+      expectedLabels: golden.expectedLabels,
       _datasetRank: golden._datasetRank,
       _datasetAlias: golden._datasetAlias,
       _datasetId: golden._datasetId,

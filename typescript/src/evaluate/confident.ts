@@ -5,6 +5,7 @@ import {
   Turn,
   resolveRetrievalContext,
 } from "@/test-case";
+import { toApiImages } from "@/test-case/mllm-image";
 import {
   MetricData,
   ApiToolCall,
@@ -125,7 +126,7 @@ export function buildTestCaseEntry(
         metadata: testCase.metadata,
         comments: testCase.comments,
         tags: testCase.tags,
-        imagesMapping: testCase.getImagesMapping(),
+        imagesMapping: toApiImages(testCase.getImagesMapping()),
       },
     };
   }
@@ -159,7 +160,7 @@ export function buildTestCaseEntry(
       runDuration,
       evaluationCost,
       order,
-      imagesMapping: testCase.getImagesMapping(),
+      imagesMapping: toApiImages(testCase.getImagesMapping()),
       trace,
     },
   };

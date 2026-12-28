@@ -6,8 +6,8 @@ import Papa from "papaparse";
 import {
   convertGoldensToTestCases,
   convertConvoGoldensToConvoTestCases,
-  stripLocalExpectationFields,
-  stripPrivateFields,
+  goldenFromApi,
+  serializeGoldenForApi,
   parseDelimited,
   safeJsonParse,
   convertConvoTestCasesToConvoGoldens,
@@ -17,8 +17,6 @@ import {
   joinContext,
   joinRetrievalContext,
   parseToolCalls,
-  parseExpectedTools,
-  parseTurns,
   pickKey,
   reconstructRetrievalContext,
   serializeModels,
@@ -33,12 +31,11 @@ import { isConfident, wait } from "@/utils";
 import { Api, Endpoints, HttpMethods } from "@/confident/api";
 import {
   CreateDatasetVersionResponse,
-  DatasetHttpResponse,
   DatasetVersion,
   GetDatasetVersionsResponse,
 } from "@/dataset/api";
 import { ConversationalGolden, Golden } from "@/dataset/golden";
-import { Persona, serializePersona } from "@/dataset/persona";
+import { serializePersona } from "@/dataset/persona";
 import { ConversationalTestCase, LLMTestCase } from "@/test-case";
 import { asTestCaseString, asToolCalls } from "@/test-case/utils";
 import type { MultiBar, SingleBar } from "cli-progress";
@@ -105,6 +102,9 @@ const SINGLE_TURN_COLUMNS = [
   "name",
   "comments",
   "source_file",
+  "source_files",
+  "tags",
+  "expected_labels",
   "tools_called",
   "expected_tools",
   "token_cost",
@@ -119,10 +119,15 @@ const MULTI_TURN_COLUMNS = [
   "scenario",
   "turns",
   "expected_outcome",
+  "expected_tools",
   "user_description",
+  "persona",
   "context",
   "name",
   "comments",
+  "source_files",
+  "tags",
+  "expected_labels",
   "additional_metadata",
   "custom_column_key_values",
   "expectations",
@@ -160,6 +165,9 @@ function singleTurnRecord(
     name: golden.name ?? null,
     comments: golden.comments ?? null,
     source_file: golden.sourceFile ?? null,
+    source_files: golden.sourceFiles ?? null,
+    tags: golden.tags ?? null,
+    expected_labels: golden.expectedLabels ?? null,
     tools_called: serializeModels(golden.toolsCalled) ?? null,
     expected_tools: serializeModels(golden.expectedTools) ?? null,
     token_cost: golden.tokenCost ?? null,
@@ -186,6 +194,9 @@ function multiTurnRecord(
     context: golden.context ?? null,
     name: golden.name ?? null,
     comments: golden.comments ?? null,
+    source_files: golden.sourceFiles ?? null,
+    tags: golden.tags ?? null,
+    expected_labels: golden.expectedLabels ?? null,
     additional_metadata: golden.additionalMetadata ?? null,
     custom_column_key_values: golden.customColumnKeyValues ?? null,
     expectations: golden.expectations?.toJSON() ?? null,
@@ -202,6 +213,9 @@ function singleTurnCsvRow(golden: Golden): (string | null)[] {
     golden.name ?? null,
     golden.comments ?? null,
     golden.sourceFile ?? null,
+    joinContext(golden.sourceFiles) || null,
+    joinContext(golden.tags) || null,
+    asJsonCell(golden.expectedLabels),
     asJsonCell(serializeModels(golden.toolsCalled)),
     asJsonCell(serializeModels(golden.expectedTools)),
     golden.tokenCost == null ? null : String(golden.tokenCost),
@@ -218,10 +232,17 @@ function multiTurnCsvRow(golden: ConversationalGolden): (string | null)[] {
     golden.scenario ?? null,
     golden.turns ? formatTurns(golden.turns) : null,
     golden.expectedOutcome ?? null,
+    golden.expectedTools
+      ? JSON.stringify(serializeModels(golden.expectedTools) ?? [])
+      : null,
     golden.userDescription ?? null,
+    asJsonCell(serializePersona(golden.persona)),
     joinContext(golden.context) ?? null,
     golden.name ?? null,
     golden.comments ?? null,
+    joinContext(golden.sourceFiles) || null,
+    joinContext(golden.tags) || null,
+    asJsonCell(golden.expectedLabels),
     asJsonCell(golden.additionalMetadata),
     asJsonCell(golden.customColumnKeyValues),
     asJsonCell(golden.expectations),
@@ -253,7 +274,13 @@ async function readJsonArray(
   return parsed as Record<string, unknown>[];
 }
 
-export class EvaluationDataset {
+/**
+ * Its goldens are typed by the ones passed in. To pull or load some, name their
+ * kind instead: `new EvaluationDataset<Golden[]>()`.
+ */
+export class EvaluationDataset<
+  Goldens extends GoldenUnionArray = GoldenUnionArray,
+> {
   private _multiTurn: boolean | null = null;
   private _alias: string | null = null;
   private _id: string | null = null;
@@ -268,7 +295,14 @@ export class EvaluationDataset {
   /** Set while an `evalsIterator()` loop is running. */
   private _registerTask?: (task: Promise<unknown>) => void;
 
-  constructor(params: { goldens?: GoldenUnionArray } = {}) {
+  /** Used for every call to Confident AI about this dataset. */
+  private confidentApiKey?: string;
+
+  /** An empty list says nothing about the kind of golden to come. */
+  constructor(params?: { goldens?: never[]; confidentApiKey?: string });
+  constructor(params: { goldens?: Goldens; confidentApiKey?: string });
+  constructor(params: { goldens?: Goldens; confidentApiKey?: string } = {}) {
+    this.confidentApiKey = params.confidentApiKey;
     this._alias = null;
     this._id = null;
     this._version = null;
@@ -290,6 +324,10 @@ export class EvaluationDataset {
     this._conversationalTestCases = [];
   }
 
+  private api(): Api {
+    return new Api(this.confidentApiKey);
+  }
+
   toString(): string {
     return `${this.constructor.name}(test_cases=${JSON.stringify(
       this.testCases,
@@ -302,11 +340,13 @@ export class EvaluationDataset {
   // Golden Properties
   ////////////////////////////////////////////////////////
 
-  get goldens(): GoldenUnionArray {
-    return this._multiTurn ? this._conversationalGoldens : this._goldens;
+  get goldens(): Goldens {
+    return (
+      this._multiTurn ? this._conversationalGoldens : this._goldens
+    ) as Goldens;
   }
 
-  set goldens(goldens: GoldenUnionArray) {
+  set goldens(goldens: Goldens) {
     const prevGoldens = this._goldens;
     const prevConvGoldens = this._conversationalGoldens;
     this._goldens = [];
@@ -458,12 +498,12 @@ export class EvaluationDataset {
       version,
       projectId,
     } = params;
-    if (!isConfident()) {
+    if (!this.confidentApiKey && !isConfident()) {
       throw new Error("Set CONFIDENT_API_KEY to pull dataset.");
     }
     console.log(`Pulling '${alias}' from Confident AI...`);
 
-    const api = new Api();
+    const api = this.api();
     const startTime = performance.now();
     const queryParams: Record<string, string> = {
       finalized: finalized.toString().toLowerCase(),
@@ -483,97 +523,39 @@ export class EvaluationDataset {
 
     const datasetData = result.data || result;
 
-    const response: DatasetHttpResponse = {
-      goldens: datasetData.goldens
-        ? datasetData.goldens.map(
-            (goldenData: any) =>
-              new Golden({
-                id: goldenData.id,
-                input: goldenData.input,
-                actualOutput: goldenData.actualOutput,
-                expectedOutput: goldenData.expectedOutput,
-                context: goldenData.context,
-                retrievalContext: reconstructRetrievalContext(
-                  goldenData.retrievalContext,
-                ),
-                toolsCalled: parseToolCalls(goldenData.toolsCalled),
-                expectedTools: parseToolCalls(goldenData.expectedTools),
-                additionalMetadata: goldenData.additionalMetadata,
-                sourceFile: goldenData.sourceFile,
-                comments: goldenData.comments,
-                name: goldenData.name,
-                customColumnKeyValues: goldenData.customColumnKeyValues,
-                expectations: goldenData.expectations,
-              }),
-          )
-        : undefined,
-      conversationalGoldens: datasetData.conversationalGoldens
-        ? datasetData.conversationalGoldens.map(
-            (goldenData: any) =>
-              new ConversationalGolden({
-                id: goldenData.id,
-                scenario: goldenData.scenario,
-                expectedOutcome: goldenData.expectedOutcome,
-                expectedTools: parseExpectedTools(goldenData.expectedTools),
-                // Confident AI still stores the flattened string, so rebuild
-                // the persona instead of tripping the deprecation warning.
-                persona: goldenData.userDescription
-                  ? new Persona({
-                      characteristics: goldenData.userDescription,
-                    })
-                  : undefined,
-                context: goldenData.context,
-                additionalMetadata: goldenData.additionalMetadata,
-                comments: goldenData.comments,
-                name: goldenData.name,
-                customColumnKeyValues: goldenData.customColumnKeyValues,
-                expectations: goldenData.expectations,
-                turns: goldenData.turns
-                  ? parseTurns(goldenData.turns)
-                  : undefined,
-                _datasetRank: goldenData._datasetRank,
-                _datasetAlias: goldenData._datasetAlias,
-                _datasetId: goldenData._datasetId,
-              }),
-          )
-        : undefined,
-      id: datasetData.id,
-      version: datasetData.version ?? null,
-    };
+    const multiTurn = datasetData.goldens == null;
+    const goldens = (
+      (multiTurn ? datasetData.conversationalGoldens : datasetData.goldens) ??
+      []
+    ).map((golden: Record<string, any>) =>
+      goldenFromApi(golden, multiTurn),
+    ) as GoldenUnionArray;
 
     this._alias = alias;
-    this._id = response.id;
-    this._version = response.version ?? null;
-    this._multiTurn = datasetData.goldens === undefined;
-    this.goldens = [];
+    this._id = datasetData.id;
+    this._version = datasetData.version ?? null;
+    this._multiTurn = multiTurn;
+    this._goldens = [];
+    this._conversationalGoldens = [];
     this.testCases = [];
 
     if (autoConvertGoldensToTestCases) {
-      if (!this._multiTurn) {
-        const llmTestCases = convertGoldensToTestCases(
-          response.goldens,
+      if (multiTurn) {
+        this._conversationalTestCases = convertConvoGoldensToConvoTestCases(
+          goldens as ConversationalGolden[],
           alias,
-          response.id,
+          datasetData.id,
         );
-        this._llmTestCases.push(...llmTestCases);
       } else {
-        const conversationalTestCases = convertConvoGoldensToConvoTestCases(
-          response.conversationalGoldens,
+        this._llmTestCases = convertGoldensToTestCases(
+          goldens as Golden[],
           alias,
-          response.id,
+          datasetData.id,
         );
-        this._conversationalTestCases.push(...conversationalTestCases);
       }
     } else {
-      if (!this._multiTurn) {
-        this.goldens = response.goldens;
-      } else {
-        this.goldens = response.conversationalGoldens;
-      }
-      for (const golden of this.goldens) {
-        golden._datasetAlias = alias;
-        golden._datasetId = response.id;
-      }
+      // Also marks each golden with the dataset it came from.
+      this.goldens = goldens as Goldens;
     }
 
     const endTime = performance.now();
@@ -593,18 +575,13 @@ export class EvaluationDataset {
         "Unable to push empty dataset to Confident AI, there must be at least one golden in dataset.",
       );
     }
-    const api = new Api();
-    const apiDataset: Record<string, unknown> = {
-      finalized: finalized,
-      goldens: !this._multiTurn ? this.goldens : undefined,
-      conversationalGoldens: this._multiTurn ? this.goldens : undefined,
+    const api = this.api();
+    const goldens = (this.goldens as GoldenUnion[]).map(serializeGoldenForApi);
+    const body = {
+      finalized,
+      ...(this._multiTurn ? { conversationalGoldens: goldens } : { goldens }),
+      ...(version !== undefined ? { version } : {}),
     };
-    if (version !== undefined) {
-      apiDataset.version = version;
-    }
-    const body = stripPrivateFields(JSON.parse(JSON.stringify(apiDataset)));
-    this.stripGoldenIds(body);
-    stripLocalExpectationFields(body.goldens ?? body.conversationalGoldens);
     console.log(`Pushing '${alias}' to Confident AI...`);
     const result = await api.sendRequest(
       HttpMethods.POST,
@@ -632,7 +609,7 @@ export class EvaluationDataset {
     projectId?: string;
   }): Promise<CreateDatasetVersionResponse> {
     const { alias, projectId } = params;
-    const api = new Api();
+    const api = this.api();
     const result = await api.sendRequest(
       HttpMethods.POST,
       Endpoints.DATASET_ALIAS_VERSIONS_ENDPOINT,
@@ -656,7 +633,7 @@ export class EvaluationDataset {
     projectId?: string;
   }): Promise<DatasetVersion[]> {
     const { alias, projectId } = params;
-    const api = new Api();
+    const api = this.api();
     const result = await api.sendRequest(
       HttpMethods.GET,
       Endpoints.DATASET_ALIAS_VERSIONS_ENDPOINT,
@@ -686,16 +663,12 @@ export class EvaluationDataset {
         `Can't queue empty list of goldens to dataset with alias: ${alias} on Confident AI.`,
       );
     }
-    const api = new Api();
-    const isMultiTurn = goldens[0] instanceof ConversationalGolden;
-
-    const apiDataset = {
-      goldens: !isMultiTurn ? goldens : undefined,
-      conversationalGoldens: isMultiTurn ? goldens : undefined,
-    };
-    const body = stripPrivateFields(apiDataset);
-    this.stripGoldenIds(body);
-    stripLocalExpectationFields(body.goldens ?? body.conversationalGoldens);
+    const api = this.api();
+    const bodies = goldens.map(serializeGoldenForApi);
+    const body =
+      goldens[0] instanceof ConversationalGolden
+        ? { conversationalGoldens: bodies }
+        : { goldens: bodies };
 
     console.log(
       `Queueing ${goldens.length} golden(s) to '${alias}' on Confident AI...`,
@@ -720,7 +693,7 @@ export class EvaluationDataset {
   }
 
   async delete(alias: string, projectId?: string): Promise<void> {
-    const api = new Api();
+    const api = this.api();
     await api.sendRequest(
       HttpMethods.DELETE,
       Endpoints.DATASET_ALIAS_ENDPOINT,
@@ -737,17 +710,6 @@ export class EvaluationDataset {
   // Golden Mutation Methods
   ////////////////////////////////////////////////////////
 
-  private stripGoldenIds(body: any): void {
-    for (const key of ["goldens", "conversationalGoldens"]) {
-      const goldens = body?.[key];
-      if (Array.isArray(goldens)) {
-        for (const golden of goldens) {
-          if (golden && typeof golden === "object") delete golden.id;
-        }
-      }
-    }
-  }
-
   async updateGolden(params: {
     golden: GoldenUnion;
     finalized?: boolean;
@@ -761,11 +723,8 @@ export class EvaluationDataset {
         "Cannot update a golden without an id and alias. Pull the dataset first so it carries alias and golden ids assigned by Confident AI, or pass the alias and golden id directly.",
       );
     }
-    const api = new Api();
-    const body = stripPrivateFields(JSON.parse(JSON.stringify(golden)));
-    delete body.id;
-    stripLocalExpectationFields([body]);
-    body.finalized = finalized;
+    const api = this.api();
+    const body = { ...serializeGoldenForApi(golden), finalized };
     await api.sendRequest(
       HttpMethods.PUT,
       Endpoints.GOLDEN_ENDPOINT,
@@ -791,7 +750,7 @@ export class EvaluationDataset {
         "Cannot delete a golden without an id and alias. Pull the dataset first so it carries alias and golden ids assigned by Confident AI, or pass the alias and golden id directly.",
       );
     }
-    const api = new Api();
+    const api = this.api();
     await api.sendRequest(
       HttpMethods.DELETE,
       Endpoints.GOLDEN_ENDPOINT,
@@ -956,12 +915,16 @@ export class EvaluationDataset {
     const jsonColumns = new Set([
       keys.additionalMetadata,
       keys.customColumnKeyValues,
+      keys.expectedLabels,
+      keys.persona,
     ]);
     const records = data.map((row) => {
       const record: Record<string, unknown> = {};
       for (const column of meta.fields ?? []) {
         const value = row[column];
         if (value === "" && !listColumns.has(column)) continue;
+        // Only a persona this SDK saved is JSON.
+        if (column === keys.persona && !value.trim().startsWith("{")) continue;
         record[column] =
           jsonColumns.has(column) && value ? trimAndLoadJson(value) : value;
       }
@@ -1084,7 +1047,7 @@ export class EvaluationDataset {
    */
   evalsIterator(
     options: EvalsIteratorOptions = {},
-  ): AsyncGenerator<GoldenUnion> {
+  ): AsyncGenerator<Goldens[number]> {
     return scopeEachTurn((enter, id) => this.iterateEvals(options, enter, id));
   }
 
@@ -1113,8 +1076,8 @@ export class EvaluationDataset {
     options: EvalsIteratorOptions,
     enterGolden: (index: number) => void,
     iteratorId: object,
-  ): AsyncGenerator<GoldenUnion> {
-    const goldens = this.goldens;
+  ): AsyncGenerator<Goldens[number]> {
+    const goldens: GoldenUnionArray = this.goldens;
     const display = resolveDisplayConfig(options.displayConfig);
     const asyncConfig = resolveAsyncConfig(options.asyncConfig);
     const throttleMs = asyncConfig.throttleValue * 1000;
@@ -1209,7 +1172,7 @@ export class EvaluationDataset {
         current = index;
         enterGolden(index);
         this._registerTask = registerTask;
-        yield golden;
+        yield golden as Goldens[number];
         throwIfFailed();
         if (deferred.has(index)) {
           if (throttleMs > 0) await wait(throttleMs);

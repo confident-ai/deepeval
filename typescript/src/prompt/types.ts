@@ -74,6 +74,7 @@ export const ModelSettingsSchema = z.object({
   temperature: z.number().optional(),
   maxTokens: z.number().optional(),
   topP: z.number().optional(),
+  topK: z.number().optional(),
   frequencyPenalty: z.number().optional(),
   presencePenalty: z.number().optional(),
   stopSequence: z.array(z.string()).optional(),
@@ -83,12 +84,71 @@ export const ModelSettingsSchema = z.object({
 
 export type ModelSettings = z.infer<typeof ModelSettingsSchema>;
 
-export const PromptMessageSchema = z.object({
-  role: z.string(),
-  content: z.string(),
-});
+/** A tool call an assistant message makes, in the OpenAI chat format. */
+export interface PromptToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
 
-export type PromptMessageType = z.infer<typeof PromptMessageSchema>;
+const ToolArgumentsSchema = z
+  .union([z.string(), z.record(z.string(), z.unknown())])
+  .default("{}")
+  .transform((value) =>
+    typeof value === "string" ? value : JSON.stringify(value),
+  );
+
+/** Takes the OpenAI format, or just the `id`, `name` and `arguments`. */
+export const PromptToolCallSchema = z
+  .union([
+    z.object({
+      id: z.string(),
+      type: z.literal("function").optional(),
+      function: z.object({ name: z.string(), arguments: ToolArgumentsSchema }),
+    }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      arguments: ToolArgumentsSchema,
+    }),
+  ])
+  .transform((call): PromptToolCall => {
+    const { name, arguments: args } = "function" in call ? call.function : call;
+    return {
+      id: call.id,
+      type: "function",
+      function: { name, arguments: args },
+    };
+  });
+
+export type PromptToolCallInput = z.input<typeof PromptToolCallSchema>;
+
+/** `tool_calls` and `tool_call_id` keep the names model providers take. */
+export interface PromptMessageType {
+  role: string;
+  content: string;
+  tool_calls?: PromptToolCall[];
+  /** On a `tool` message, the tool call it answers. */
+  tool_call_id?: string;
+}
+
+export const PromptMessageSchema = z
+  .object({
+    role: z.string(),
+    content: z.string(),
+    tool_calls: z.array(PromptToolCallSchema).nullish(),
+    tool_call_id: z.string().nullish(),
+  })
+  .transform(
+    ({ role, content, tool_calls, tool_call_id }): PromptMessageType => ({
+      role,
+      content,
+      ...(tool_calls?.length ? { tool_calls } : {}),
+      ...(tool_call_id ? { tool_call_id } : {}),
+    }),
+  );
+
+export type PromptMessageInput = z.input<typeof PromptMessageSchema>;
 
 export const SchemaDefinitionSchema = z.object({
   name: z.string(),
@@ -105,16 +165,19 @@ export const ToolDataSchema = z.object({
   name: z.string(),
   description: z.string().optional().nullable(),
   mode: ToolModeEnum,
+  /** The version to use, such as `00.00.02`. Defaults to the tool's latest. */
+  version: z.string().optional().nullable(),
   structuredSchema: z.union([OutputSchemaSchema, SchemaDefinitionSchema]),
 });
 
-export type ToolData = z.infer<typeof ToolDataSchema>;
+export type ToolData = z.input<typeof ToolDataSchema>;
 
 export const NormalizedToolDataSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
   mode: ToolModeEnum,
+  version: z.string().optional().nullable(),
   structuredSchema: OutputSchemaSchema,
 });
 
@@ -193,15 +256,19 @@ export const PushOptionsSchema = z
       .optional(),
     tools: z.array(ToolDataSchema).optional(),
     branch: z.string().optional(),
+    /** What changed in this commit. */
+    commitMessage: z.string().optional(),
     projectId: z.string().optional(),
   })
   .optional();
 
-export type PushOptions = z.infer<typeof PushOptionsSchema>;
+export type PushOptions = z.input<typeof PushOptionsSchema>;
 
 export const PromptResponseSchema = z.object({
   data: z.object({
     id: z.string().optional(),
+    /** Only a push returns it. */
+    promptId: z.string().optional(),
     hash: z.string().optional(),
     version: z.string().optional().nullable(),
     label: z.string().optional().nullable(),

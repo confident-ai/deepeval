@@ -34,13 +34,13 @@ export function processHyperparameters(
     if (value == null) continue;
 
     if (value instanceof Prompt) {
-      // An unpulled prompt has no hash or type to reference on the platform.
+      // A prompt that's only in code has no commit to reference on the platform.
       // Python pushes it here; we cannot, because this is a sync path.
-      if (value.type == null) {
+      if (!value.isSynced || value.type == null) {
         console.warn(
           `Hyperparameter '${key}' is a Prompt that has not been pulled or ` +
             `pushed, so it has no version to reference — skipping. Call ` +
-            `await prompt.pull() before passing it as a hyperparameter.`,
+            `await prompt.pull() or prompt.push() before passing it as a hyperparameter.`,
         );
         continue;
       }

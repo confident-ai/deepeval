@@ -13,9 +13,7 @@ import {
 } from "@/test-case/mcp";
 import {
   checkIfMultimodal,
-  extractImageIdsFromList,
-  extractImageIdsFromString,
-  MLLM_IMAGE_REGISTRY,
+  collectImagesMapping,
   MLLMImage,
 } from "@/test-case/mllm-image";
 import type { BaseSpan } from "@/tracing/tracing";
@@ -98,6 +96,13 @@ export function resolveRetrievalContext(
   return retrievalContext?.map((c) =>
     typeof c === "string" ? c : c.toString(),
   );
+}
+
+/** The retrieved text alone, without the source it came from. */
+export function retrievedTexts(
+  retrievalContext: (string | RetrievedContextData)[] | null | undefined,
+): string[] | undefined {
+  return retrievalContext?.map((c) => (typeof c === "string" ? c : c.context));
 }
 
 export class LLMTestCase {
@@ -208,29 +213,13 @@ export class LLMTestCase {
   }
 
   public getImagesMapping(): Record<string, MLLMImage> | undefined {
-    const ids = new Set<string>();
-
-    extractImageIdsFromString(this.input, ids);
-    extractImageIdsFromString(this.actualOutput, ids);
-    extractImageIdsFromString(this.expectedOutput, ids);
-    extractImageIdsFromList(this.context, ids);
-
-    extractImageIdsFromList(
-      this.retrievalContext?.map((c) =>
-        typeof c === "string" ? c : c.context,
-      ),
-      ids,
-    );
-
-    if (ids.size === 0) return undefined;
-
-    const mapping: Record<string, MLLMImage> = {};
-    ids.forEach((id) => {
-      const img = MLLM_IMAGE_REGISTRY.get(id);
-      if (img) mapping[id] = img;
-    });
-
-    return mapping;
+    return collectImagesMapping([
+      this.input,
+      this.actualOutput,
+      this.expectedOutput,
+      ...(this.context ?? []),
+      ...(retrievedTexts(this.retrievalContext) ?? []),
+    ]);
   }
 
   /** Auto-detect multimodality from image slugs in the string fields (mirrors Python). */

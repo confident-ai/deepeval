@@ -183,22 +183,51 @@ export function convertToMultiModalArray(
   return input.flatMap((c) => MLLMImage.parseMultimodalString(c));
 }
 
-export function extractImageIdsFromString(
-  s: string | undefined | null,
-  targetSet: Set<string>,
-): void {
-  if (!s) return;
-  for (const m of s.matchAll(SLUG_PATTERN_G)) {
-    targetSet.add(m[1]);
+/** The registered image or PDF behind each marker in `texts`. */
+export function collectImagesMapping(
+  texts: Iterable<unknown>,
+): Record<string, MLLMImage> | undefined {
+  const mapping: Record<string, MLLMImage> = {};
+  for (const text of texts) {
+    if (typeof text !== "string") continue;
+    for (const [, id] of text.matchAll(SLUG_PATTERN_G)) {
+      const image = MLLM_IMAGE_REGISTRY.get(id);
+      if (image) mapping[id] = image;
+    }
   }
+  return Object.keys(mapping).length > 0 ? mapping : undefined;
 }
 
-export function extractImageIdsFromList(
-  lst: (string | undefined | null)[] | undefined | null,
-  targetSet: Set<string>,
-): void {
-  if (!lst) return;
-  for (const item of lst) {
-    extractImageIdsFromString(item, targetSet);
-  }
+export interface APIImage {
+  url: string;
+  local: boolean;
+  filename?: string;
+  mimeType?: string;
+  dataBase64?: string;
+}
+
+/** The API rejects an image with no `url`, even one sent as Base64 data. */
+export function toApiImages(
+  mapping: Record<string, MLLMImage> | undefined,
+): Record<string, APIImage> | undefined {
+  if (!mapping) return undefined;
+  return Object.fromEntries(
+    Object.entries(mapping).map(([id, image]) => [
+      id,
+      {
+        url: image.url ?? "",
+        local: image.local ?? true,
+        filename: image.filename,
+        mimeType: image.mimeType,
+        dataBase64: image.dataBase64,
+      },
+    ]),
+  );
+}
+
+/** A request's `imagesMapping`. Without it, only the markers are saved. */
+export function serializeImagesMapping(
+  texts: Iterable<unknown>,
+): Record<string, APIImage> | undefined {
+  return toApiImages(collectImagesMapping(texts));
 }

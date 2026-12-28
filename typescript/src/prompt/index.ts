@@ -6,6 +6,7 @@ import {
   type RequestOptions,
 } from "@/confident/api";
 import { getLogger } from "@/logger";
+import { serializeImagesMapping } from "@/test-case/mllm-image";
 import {
   dropSavedPrompt,
   keepPromptFresh,
@@ -17,23 +18,25 @@ import {
 } from "@/prompt/cache";
 import {
   interpolateText,
+  normalizeOutputSchema,
   outputSchemaToJsonSchema,
-  generateOutputSchema,
+  outputSchemaToPushSchema,
 } from "@/prompt/utils";
 import {
   ToolMode,
   OutputType,
   ModelSettings,
+  PromptMessageInput,
   PromptMessageType,
   PromptMessageSchema,
+  PromptToolCall,
+  PromptToolCallInput,
   SchemaDefinition,
-  SchemaDefinitionSchema,
   ToolData,
   ToolDataSchema,
   NormalizedToolData,
   NormalizedToolDataSchema,
   OutputSchema,
-  OutputSchemaSchema,
   PullOptions,
   PullOptionsSchema,
   PushOptions,
@@ -47,7 +50,16 @@ import {
   type PromptResponse,
 } from "@/prompt/types";
 
-export { ToolMode, OutputType, type ModelSettings, type SchemaDefinition };
+export {
+  ToolMode,
+  OutputType,
+  type ModelSettings,
+  type SchemaDefinition,
+  type PromptMessageInput,
+  type PromptMessageType,
+  type PromptToolCall,
+  type PromptToolCallInput,
+};
 export { outputSchemaToJsonSchema };
 
 const logger = getLogger("deepeval.prompt");
@@ -99,14 +111,20 @@ async function requestPrompt(
   return PromptResponseSchema.parse(response);
 }
 
-export class PromptMessage {
+export class PromptMessage implements PromptMessageType {
   role: string;
   content: string;
+  /** What an assistant message calls, in the OpenAI chat format. */
+  tool_calls?: PromptToolCall[];
+  /** On a `tool` message, the id of the tool call it answers. */
+  tool_call_id?: string;
 
-  constructor(params: { role: string; content: string }) {
+  constructor(params: PromptMessageInput) {
     const validated = PromptMessageSchema.parse(params);
     this.role = validated.role;
     this.content = validated.content;
+    this.tool_calls = validated.tool_calls;
+    this.tool_call_id = validated.tool_call_id;
   }
 }
 
@@ -114,33 +132,12 @@ export class Tool {
   private _data: NormalizedToolData;
 
   constructor(data: ToolData) {
-    const validatedInput = ToolDataSchema.parse(data);
-
-    let normalizedSchema: OutputSchema;
-
-    if (
-      "fields" in validatedInput.structuredSchema &&
-      Array.isArray(validatedInput.structuredSchema.fields)
-    ) {
-      normalizedSchema = OutputSchemaSchema.parse(
-        validatedInput.structuredSchema,
-      );
-    } else {
-      const schemaDef = SchemaDefinitionSchema.parse(
-        validatedInput.structuredSchema,
-      );
-      normalizedSchema = {
-        name: schemaDef.name,
-        fields: generateOutputSchema(schemaDef.name, schemaDef.fields),
-      };
-    }
-
+    const { description, structuredSchema, ...rest } =
+      ToolDataSchema.parse(data);
     this._data = NormalizedToolDataSchema.parse({
-      id: validatedInput.id,
-      name: validatedInput.name,
-      description: validatedInput.description,
-      mode: validatedInput.mode,
-      structuredSchema: normalizedSchema,
+      ...rest,
+      description: description ?? "",
+      structuredSchema: normalizeOutputSchema(structuredSchema),
     });
   }
 
@@ -160,6 +157,10 @@ export class Tool {
     return this._data.mode;
   }
 
+  public get version(): string | null | undefined {
+    return this._data.version;
+  }
+
   public get structuredSchema(): OutputSchema {
     return this._data.structuredSchema;
   }
@@ -171,10 +172,39 @@ export class Tool {
   public toJSON(): NormalizedToolData {
     return this._data;
   }
+
+  /**
+   * @internal Known by its name and never by its `id`, which can be made up
+   * here and would be taken for an existing tool's.
+   */
+  public toPushInput(): Record<string, unknown> {
+    return {
+      name: this.name,
+      description: this.description,
+      mode: this.mode,
+      version: this.version ?? undefined,
+      schema: this.inputSchema,
+    };
+  }
+}
+
+export interface PromptParams {
+  alias?: string;
+  /** The branch to push to and pull from. Defaults to `main`. */
+  branch?: string;
+  confidentApiKey?: string;
+  /** For a text prompt written in code. */
+  textTemplate?: string;
+  /** For a messages prompt written in code. */
+  messagesTemplate?: PromptMessageInput[];
+  modelSettings?: ModelSettings;
+  outputType?: OutputType;
+  outputSchema?: OutputSchema | SchemaDefinition;
+  interpolationType?: string;
 }
 
 export class Prompt {
-  private alias: string;
+  public alias: string | undefined;
   private confidentApiKey: string | undefined;
   private _api: Api | null = null;
 
@@ -192,26 +222,59 @@ export class Prompt {
   private _modelSettings: ModelSettings | null = null;
   private _outputType: OutputType | null = null;
   private _outputSchema: OutputSchema | null = null;
+  /** Whether what this holds is a commit on Confident AI. */
+  #synced = false;
   #refreshSelector: PromptSelector | null = null;
   #stopRefreshing: (() => void) | null = null;
 
-  constructor({
-    alias,
-    branch,
-    confidentApiKey,
-  }: {
-    alias: string;
-    branch?: string;
-    confidentApiKey?: string;
-  }) {
-    if (!alias || typeof alias !== "string") {
+  constructor(params: PromptParams = {}) {
+    const { alias, textTemplate, messagesTemplate, outputSchema } = params;
+    if (alias !== undefined && (!alias || typeof alias !== "string")) {
       throw new Error("Alias must be a non-empty string");
     }
+    if (textTemplate != null && messagesTemplate != null) {
+      throw new TypeError(
+        "Cannot create a Prompt with both 'textTemplate' and 'messagesTemplate'. Please provide only one.",
+      );
+    }
     this.alias = alias;
-    this.branch = branch;
+    this.branch = params.branch;
     // Match Python: construct Api only when pull/push (etc.) need it, so
     // Prompt can be used as trace metadata without a Confident API key.
-    this.confidentApiKey = confidentApiKey;
+    this.confidentApiKey = params.confidentApiKey;
+    if (textTemplate != null || messagesTemplate != null)
+      this.setTemplate(textTemplate ?? null, messagesTemplate ?? null);
+    this._interpolationType = params.interpolationType ?? "FSTRING";
+    this._modelSettings = params.modelSettings ?? null;
+    this._outputSchema = outputSchema
+      ? normalizeOutputSchema(outputSchema)
+      : null;
+    this._outputType =
+      params.outputType ?? (outputSchema ? OutputType.SCHEMA : null);
+  }
+
+  private setTemplate(
+    text: string | null,
+    messages: PromptMessageInput[] | null,
+  ): void {
+    this._textTemplate = text;
+    this._messagesTemplate =
+      messages?.map((message) => PromptMessageSchema.parse(message)) ?? null;
+    this._type = messages ? "LIST" : "TEXT";
+  }
+
+  private requireAlias(): string {
+    if (!this.alias?.trim()) {
+      throw new Error(
+        "Prompt alias is not set or is empty. Please set an alias to continue.",
+      );
+    }
+    return this.alias;
+  }
+
+  /** @internal Whether a test run can refer to it by its hash. */
+  public get isSynced(): boolean {
+    return this.#synced;
   }
 
   private get api(): Api {
@@ -244,7 +307,8 @@ export class Prompt {
     const selector = this.pullSelector(validatedOptions);
     const key = this.cacheKey(selector, projectId);
     // Kept free of `this`: background fetches must not keep a `Prompt` alive.
-    const { api, alias } = this;
+    const { api } = this;
+    const alias = this.requireAlias();
     const fetchPrompt = (requestOptions?: RequestOptions) =>
       requestPrompt(api, alias, selector, projectId, requestOptions);
 
@@ -295,7 +359,7 @@ export class Prompt {
   ): PromptCacheKey {
     return {
       scope: this.api.projectFingerprint(projectId),
-      alias: this.alias,
+      alias: this.requireAlias(),
       selector,
     };
   }
@@ -324,6 +388,7 @@ export class Prompt {
     selector: PromptSelector,
   ): void {
     const { data } = response;
+    this.#synced = true;
     this.hash =
       data.hash || (selector.by === "commit" ? selector.hash : "latest");
     this._version =
@@ -352,7 +417,7 @@ export class Prompt {
     // Use the release endpoint
     const endpoint = Endpoints.PROMPTS_VERSIONS_ENDPOINT.replace(
       ":alias",
-      this.alias,
+      this.requireAlias(),
     );
 
     const body = {
@@ -392,7 +457,7 @@ export class Prompt {
       undefined,
       params,
       undefined,
-      { alias: this.alias },
+      { alias: this.requireAlias() },
       projectId,
     );
 
@@ -408,7 +473,7 @@ export class Prompt {
       undefined,
       undefined,
       undefined,
-      { alias: this.alias },
+      { alias: this.requireAlias() },
       projectId,
     );
 
@@ -418,80 +483,76 @@ export class Prompt {
     return textVersions || messagesVersions || [];
   }
 
+  /**
+   * Save a new commit. Anything left out keeps what the prompt already has, so
+   * pulling a prompt and pushing it back with new text loses nothing.
+   */
   public async push(options?: PushOptions): Promise<any> {
-    if (!this.alias || !this.alias.trim()) {
-      throw new Error(
-        "Prompt alias is not set or is empty. Please set an alias to continue.",
-      );
-    }
+    const alias = this.requireAlias();
+    const pushed = PushOptionsSchema.parse(options) ?? {};
 
-    const validatedOptions = PushOptionsSchema.parse(options);
-
-    const text = validatedOptions?.text || this._textTemplate;
-    const messages = validatedOptions?.messages || this._messagesTemplate;
-    const interpolationType =
-      validatedOptions?.interpolationType ||
-      this._interpolationType ||
-      "FSTRING";
-
-    const toolsToUse = validatedOptions?.tools
-      ? this._normalizeTools(validatedOptions.tools)
-      : this._tools;
-
-    if (text && messages) {
+    const text = pushed.text ?? this._textTemplate;
+    const messages = pushed.messages ?? this._messagesTemplate;
+    if (text != null && messages != null) {
       throw new TypeError(
         "Cannot push prompt with both 'text' and 'messages'. Please provide only one.",
       );
     }
-
-    let formattedOutputSchema: OutputSchema | undefined = undefined;
-    if (validatedOptions?.outputSchema) {
-      if (
-        "fields" in validatedOptions.outputSchema &&
-        Array.isArray(validatedOptions.outputSchema.fields)
-      ) {
-        formattedOutputSchema = OutputSchemaSchema.parse(
-          validatedOptions.outputSchema,
-        );
-      } else {
-        const schemaDef = SchemaDefinitionSchema.parse(
-          validatedOptions.outputSchema,
-        );
-        formattedOutputSchema = {
-          name: schemaDef.name,
-          fields: generateOutputSchema(schemaDef.name, schemaDef.fields),
-        };
-      }
+    if (text == null && !messages?.length) {
+      throw new TypeError(
+        "Cannot push a prompt with no 'text' or 'messages'. Please provide one of them.",
+      );
     }
 
+    const interpolationType =
+      pushed.interpolationType || this._interpolationType || "FSTRING";
+    const modelSettings = pushed.modelSettings ?? this._modelSettings;
+    const tools = this._normalizeTools(pushed.tools) ?? this._tools;
+    // The API takes any schema to mean the output type is `SCHEMA`, so one the
+    // prompt already had isn't sent along with another type.
+    const requestedType = pushed.outputType ?? this._outputType;
+    const outputSchema = pushed.outputSchema
+      ? normalizeOutputSchema(pushed.outputSchema)
+      : requestedType === OutputType.SCHEMA
+        ? this._outputSchema
+        : null;
+    const outputType = pushed.outputSchema ? OutputType.SCHEMA : requestedType;
+
     const body = {
-      alias: this.alias,
-      text: text || undefined,
-      messages: messages || undefined,
-      interpolationType: interpolationType,
-      modelSettings: validatedOptions?.modelSettings,
-      outputType: validatedOptions?.outputType,
-      outputSchema: formattedOutputSchema,
-      tools: toolsToUse?.map((t) => t.toJSON()) || undefined,
-      branch: validatedOptions?.branch || this.branch,
+      alias,
+      text: text ?? undefined,
+      messages: messages ?? undefined,
+      interpolationType,
+      modelSettings: modelSettings ?? undefined,
+      outputType: outputType ?? undefined,
+      outputSchema: outputSchema
+        ? outputSchemaToPushSchema(outputSchema)
+        : undefined,
+      tools: tools?.map((tool) => tool.toPushInput()),
+      branch: pushed.branch || this.branch,
+      commitMessage: pushed.commitMessage || undefined,
+      imagesMapping: serializeImagesMapping([
+        text,
+        ...(messages ?? []).map(({ content }) => content),
+      ]),
     };
 
     console.log(`Pushing '${this.alias}' prompt to Confident AI...`);
 
     const response = await this.api.sendRequest(
       HttpMethods.POST,
-      Endpoints.PROMPTS_ENDPOINT,
+      Endpoints.V2_PROMPTS_ENDPOINT,
       body,
       undefined,
       undefined,
       undefined,
-      validatedOptions?.projectId,
+      pushed.projectId,
     );
 
     const validatedResponse = PromptResponseSchema.parse(response);
 
     const pushedBranch = body.branch || "main";
-    this.forgetLatest(pushedBranch, validatedOptions?.projectId);
+    this.forgetLatest(pushedBranch, pushed.projectId);
     // Otherwise a refresh would replace what was just pushed with the label,
     // version or other branch this `Prompt` was pulled from.
     if (
@@ -506,11 +567,15 @@ export class Prompt {
       this._textTemplate = text;
       this._messagesTemplate = messages;
       this._interpolationType = interpolationType;
-      this._type = text ? "TEXT" : "LIST";
-      this._modelSettings = validatedOptions?.modelSettings || null;
-      this._outputType = validatedOptions?.outputType || null;
-      this._outputSchema = formattedOutputSchema || null;
-      this._tools = toolsToUse;
+      this._type = messages ? "LIST" : "TEXT";
+      this._modelSettings = modelSettings;
+      this._outputType = outputType;
+      this._outputSchema = outputSchema;
+      this._tools = tools;
+      // The new commit isn't released, so it has neither.
+      this._version = null;
+      this._label = null;
+      this.#synced = true;
     }
 
     const link = validatedResponse.link;
@@ -530,19 +595,13 @@ export class Prompt {
   public async getBranches(
     projectId?: string,
   ): Promise<{ id: string; name: string }[]> {
-    if (!this.alias) {
-      throw new Error(
-        "Prompt alias is not set. Please set an alias to continue.",
-      );
-    }
-
     const response = await this.api.sendRequest(
       HttpMethods.GET,
       Endpoints.PROMPTS_BRANCHES_ENDPOINT,
       undefined,
       undefined,
       undefined,
-      { alias: this.alias },
+      { alias: this.requireAlias() },
       projectId,
     );
 
@@ -550,12 +609,6 @@ export class Prompt {
   }
 
   public async createBranch(branch: string, projectId?: string): Promise<void> {
-    if (!this.alias) {
-      throw new Error(
-        "Prompt alias is not set. Please set an alias to continue.",
-      );
-    }
-
     const body = { branch };
 
     await this.api.sendRequest(
@@ -564,7 +617,7 @@ export class Prompt {
       body,
       undefined,
       undefined,
-      { alias: this.alias },
+      { alias: this.requireAlias() },
       projectId,
     );
 
@@ -578,12 +631,6 @@ export class Prompt {
     branch?: string,
     projectId?: string,
   ): Promise<void> {
-    if (!this.alias) {
-      throw new Error(
-        "Prompt alias is not set. Please set an alias to continue.",
-      );
-    }
-
     const branchToUpdate = branch || this.branch;
     if (branchToUpdate === "main" || !branchToUpdate) {
       throw new Error(
@@ -599,7 +646,7 @@ export class Prompt {
       body,
       undefined,
       undefined,
-      { alias: this.alias, name: branchToUpdate },
+      { alias: this.requireAlias(), name: branchToUpdate },
       projectId,
     );
 
@@ -618,12 +665,6 @@ export class Prompt {
     branch?: string,
     projectId?: string,
   ): Promise<void> {
-    if (!this.alias) {
-      throw new Error(
-        "Prompt alias is not set. Please set an alias to continue.",
-      );
-    }
-
     const branchToDelete = branch || this.branch;
     if (branchToDelete === "main" || !branchToDelete) {
       throw new Error(
@@ -637,7 +678,7 @@ export class Prompt {
       undefined,
       undefined,
       undefined,
-      { alias: this.alias, name: branchToDelete },
+      { alias: this.requireAlias(), name: branchToDelete },
       projectId,
     );
 
@@ -704,7 +745,7 @@ export class Prompt {
   }
 
   public get _alias(): string | null {
-    return this.alias;
+    return this.alias ?? null;
   }
 
   /**
@@ -729,7 +770,7 @@ export class Prompt {
         );
       }
       return interpolateText(
-        this._interpolationType as string,
+        this._interpolationType ?? "FSTRING",
         this._textTemplate,
         kwargs,
       );
@@ -742,12 +783,12 @@ export class Prompt {
       const interpolatedMessages: PromptMessageType[] = [];
       for (const message of this._messagesTemplate) {
         const interpolatedContent = interpolateText(
-          this._interpolationType as string,
+          this._interpolationType ?? "FSTRING",
           message.content,
           kwargs,
         );
         interpolatedMessages.push({
-          role: message.role,
+          ...structuredClone(message),
           content: interpolatedContent,
         });
       }

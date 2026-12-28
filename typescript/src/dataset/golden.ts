@@ -23,6 +23,10 @@ export class Golden {
   inputTokenCount?: number;
   outputTokenCount?: number;
   sourceFile?: string;
+  sourceFiles?: string[];
+  tags?: string[];
+  /** The label each classifier should give. Never sent to Confident AI. */
+  expectedLabels?: Record<string, string | string[]>;
   customColumnKeyValues?: Record<string, string>;
   _datasetRank?: number;
   _datasetAlias?: string;
@@ -43,6 +47,9 @@ export class Golden {
     outputTokenCount?: number;
     additionalMetadata?: Record<string, any>;
     sourceFile?: string;
+    sourceFiles?: string[];
+    tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     customColumnKeyValues?: Record<string, string>;
     comments?: string;
     name?: string;
@@ -64,6 +71,9 @@ export class Golden {
     this.outputTokenCount = params.outputTokenCount;
     this.additionalMetadata = params.additionalMetadata;
     this.sourceFile = params.sourceFile;
+    this.sourceFiles = params.sourceFiles;
+    this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
     this.comments = params.comments;
     this.name = params.name;
     this._datasetRank = params._datasetRank;
@@ -86,6 +96,10 @@ export class ConversationalGolden {
   additionalMetadata?: Record<string, any>;
   comments?: string;
   name?: string;
+  sourceFiles?: string[];
+  tags?: string[];
+  /** The label each classifier should give. Never sent to Confident AI. */
+  expectedLabels?: Record<string, string | string[]>;
   customColumnKeyValues?: Record<string, string>;
   turns?: Turn[];
   _datasetRank?: number;
@@ -105,6 +119,9 @@ export class ConversationalGolden {
     additionalMetadata?: Record<string, any>;
     comments?: string;
     name?: string;
+    sourceFiles?: string[];
+    tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     customColumnKeyValues?: Record<string, string>;
     turns?: Turn[];
     _datasetRank?: number;
@@ -123,6 +140,9 @@ export class ConversationalGolden {
     this.additionalMetadata = params.additionalMetadata;
     this.comments = params.comments;
     this.name = params.name;
+    this.sourceFiles = params.sourceFiles;
+    this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
     this.customColumnKeyValues = params.customColumnKeyValues;
     this.turns = params.turns;
     this._datasetRank = params._datasetRank;

@@ -12,6 +12,9 @@ import {
   ToolCallType,
 } from "@/test-case";
 import { Turn, resolveRetrievalContext } from "@/test-case";
+import { turnTexts } from "@/test-case/conversational-test-case";
+import { retrievedTexts } from "@/test-case/llm-test-case";
+import { serializeImagesMapping } from "@/test-case/mllm-image";
 
 /**
  * Single source of truth for how a list-valued cell is flattened into a single
@@ -38,6 +41,8 @@ export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
         inputTokenCount: llmTestCase.inputTokenCount,
         outputTokenCount: llmTestCase.outputTokenCount,
         additionalMetadata: llmTestCase.metadata,
+        tags: llmTestCase.tags,
+        expectedLabels: llmTestCase.expectedLabels,
       }),
     );
   }
@@ -65,6 +70,8 @@ export function convertGoldensToTestCases(
       outputTokenCount: golden.outputTokenCount,
       name: golden.name,
       comments: golden.comments,
+      tags: golden.tags,
+      expectedLabels: golden.expectedLabels,
       _datasetRank: index,
       _datasetAlias: alias,
       _datasetId: datasetId,
@@ -94,6 +101,8 @@ export function convertConvoTestCasesToConvoGoldens(
         : undefined,
       context: testCase.context,
       additionalMetadata: testCase.metadata,
+      tags: testCase.tags,
+      expectedLabels: testCase.expectedLabels,
     });
   });
 }
@@ -115,6 +124,8 @@ export function convertConvoGoldensToConvoTestCases(
       name: golden.name,
       metadata: golden.additionalMetadata,
       comments: golden.comments,
+      tags: golden.tags,
+      expectedLabels: golden.expectedLabels,
       _datasetRank: index,
       _datasetAlias: alias,
       _datasetId: datasetId,
@@ -139,6 +150,8 @@ function createLLMTestCase(params: {
   outputTokenCount?: number;
   completionTime?: number;
   name?: string;
+  tags?: string[];
+  expectedLabels?: Record<string, string | string[]>;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
@@ -159,6 +172,7 @@ function createConversationalTestCase(params: {
   metadata?: Record<string, any>;
   comments?: string;
   tags?: string[];
+  expectedLabels?: Record<string, string | string[]>;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
@@ -185,29 +199,104 @@ export function trimAndLoadJson(jsonString: string): any {
   }
 }
 
-const LOCAL_ONLY_EXPECTATION_FIELDS = ["model", "evalMode"];
+/**
+ * Goldens on Confident AI have nowhere to keep these, and it rejects a whole
+ * push over one of them. `userDescription` carries the persona's text.
+ */
+const LOCAL_ONLY_GOLDEN_FIELDS = ["id", "name", "persona", "expectedLabels"];
 
-export function stripLocalExpectationFields(
-  goldenBodies: Record<string, any>[] | undefined,
-): void {
-  for (const goldenBody of goldenBodies ?? []) {
-    for (const field of LOCAL_ONLY_EXPECTATION_FIELDS) {
-      delete goldenBody.expectations?.[field];
-    }
-  }
+/** Everything in a golden that Confident AI stores, images included. */
+export function serializeGoldenForApi(
+  golden: Golden | ConversationalGolden,
+): Record<string, unknown> {
+  const { expectations } = golden;
+  const shared = {
+    ...golden,
+    expectations: expectations && {
+      must: expectations.must,
+      mustNot: expectations.mustNot,
+    },
+  };
+  const body: Record<string, unknown> =
+    golden instanceof ConversationalGolden
+      ? {
+          ...shared,
+          turns: golden.turns?.map((turn) => ({
+            ...turn.toJSON(),
+            retrievalContext: retrievedTexts(turn.retrievalContext),
+          })),
+          imagesMapping: serializeImagesMapping([
+            golden.scenario,
+            golden.expectedOutcome,
+            golden.userDescription,
+            ...(golden.context ?? []),
+            ...turnTexts(golden.turns),
+          ]),
+        }
+      : {
+          ...shared,
+          retrievalContext: retrievedTexts(golden.retrievalContext),
+          imagesMapping: serializeImagesMapping([
+            golden.input,
+            golden.actualOutput,
+            golden.expectedOutput,
+            ...(golden.context ?? []),
+            ...(retrievedTexts(golden.retrievalContext) ?? []),
+          ]),
+        };
+  return Object.fromEntries(
+    Object.entries(body).filter(
+      ([field, value]) =>
+        value != null &&
+        !field.startsWith("_") &&
+        !LOCAL_ONLY_GOLDEN_FIELDS.includes(field),
+    ),
+  );
 }
 
-export function stripPrivateFields(obj: any): any {
-  if (Array.isArray(obj)) {
-    return obj.map(stripPrivateFields);
-  } else if (obj && typeof obj === "object") {
-    return Object.fromEntries(
-      Object.entries(obj)
-        .filter(([key]) => !key.startsWith("_")) // drop private fields
-        .map(([key, value]) => [key, stripPrivateFields(value)]),
-    );
+/** Build a golden from what Confident AI returns for one. */
+export function goldenFromApi(
+  data: Record<string, any>,
+  multiTurn = data.scenario != null,
+): Golden | ConversationalGolden {
+  const shared = {
+    id: data.id,
+    context: data.context ?? undefined,
+    additionalMetadata: data.additionalMetadata ?? undefined,
+    comments: data.comments ?? undefined,
+    name: data.name ?? undefined,
+    sourceFiles: data.sourceFiles ?? undefined,
+    tags: data.tags ?? undefined,
+    customColumnKeyValues: data.customColumnKeyValues ?? undefined,
+    expectations: data.expectations ?? undefined,
+  };
+  if (multiTurn) {
+    return new ConversationalGolden({
+      ...shared,
+      scenario: data.scenario,
+      expectedOutcome: data.expectedOutcome ?? undefined,
+      expectedTools: parseExpectedTools(data.expectedTools),
+      // Confident AI stores the flattened string, so rebuild the persona
+      // instead of tripping the deprecation warning.
+      persona: data.userDescription
+        ? new Persona({ characteristics: data.userDescription })
+        : undefined,
+      turns: data.turns ? parseTurns(data.turns) : undefined,
+    });
   }
-  return obj;
+  return new Golden({
+    ...shared,
+    input: data.input,
+    actualOutput: data.actualOutput ?? undefined,
+    expectedOutput: data.expectedOutput ?? undefined,
+    retrievalContext: reconstructRetrievalContext(data.retrievalContext),
+    toolsCalled: parseToolCalls(data.toolsCalled),
+    expectedTools: parseToolCalls(data.expectedTools),
+    tokenCost: data.tokenCost ?? undefined,
+    inputTokenCount: data.inputTokenCount ?? undefined,
+    outputTokenCount: data.outputTokenCount ?? undefined,
+    sourceFile: data.sourceFile ?? undefined,
+  });
 }
 
 export const parseDelimited = (
@@ -324,7 +413,7 @@ function parseStringList(
   if (Array.isArray(value)) return value as string[];
   if (typeof value === "string") return value ? value.split(delimiter) : [];
   throw new TypeError(
-    "Expected a context field to be an array, a delimited string, or null.",
+    "Expected a list field to be an array, a delimited string, or null.",
   );
 }
 
@@ -460,6 +549,9 @@ export interface GoldenKeyNames {
   comments: string;
   name: string;
   sourceFile: string;
+  sourceFiles?: string;
+  tags?: string;
+  expectedLabels?: string;
   additionalMetadata: string;
   customColumnKeyValues: string;
   scenario: string;
@@ -484,6 +576,9 @@ export const DEFAULT_GOLDEN_KEY_NAMES: GoldenKeyNames = {
   comments: "comments",
   name: "name",
   sourceFile: "source_file",
+  sourceFiles: "source_files",
+  tags: "tags",
+  expectedLabels: "expected_labels",
   additionalMetadata: "additional_metadata",
   customColumnKeyValues: "custom_column_key_values",
   scenario: "scenario",
@@ -520,6 +615,18 @@ export function goldenFromRecord(
     | Record<string, string>
     | undefined;
 
+  const labels = {
+    sourceFiles: parseStringList(
+      pickKey(record, keys.sourceFiles ?? "source_files"),
+      DELIMITER,
+    ),
+    tags: parseStringList(pickKey(record, keys.tags ?? "tags"), DELIMITER),
+    expectedLabels: (pickKey(
+      record,
+      keys.expectedLabels ?? "expected_labels",
+    ) ?? undefined) as Record<string, string | string[]> | undefined,
+  };
+
   const scenario = pickKey(record, keys.scenario);
   if (scenario) {
     const turns = pickKey(record, keys.turns);
@@ -541,6 +648,7 @@ export function goldenFromRecord(
       name,
       additionalMetadata,
       customColumnKeyValues,
+      ...labels,
     });
   }
 
@@ -576,5 +684,6 @@ export function goldenFromRecord(
     comments,
     name,
     sourceFile: pickKey(record, keys.sourceFile) as string | undefined,
+    ...labels,
   });
 }

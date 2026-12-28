@@ -132,6 +132,7 @@ export enum Endpoints {
   EXPERIMENT_ENDPOINT = "/v1/experiment",
   EVAL_GATE_UNIT_TEST_RUNS_ENDPOINT = "/v1/eval-gate/unit-test-runs",
   GOVERNANCE_ASSESS_ENDPOINT = "/v1/governance/assess",
+  V2_PROMPTS_ENDPOINT = "/v2/prompts",
 }
 
 interface RetryOptions {

@@ -4,12 +4,14 @@ import {
   resolveExpectations,
 } from "@/dataset/expectations";
 import { Audio } from "@/test-case/audio";
-import { ToolCall, RetrievedContextData } from "@/test-case/llm-test-case";
+import {
+  ToolCall,
+  RetrievedContextData,
+  retrievedTexts,
+} from "@/test-case/llm-test-case";
 import {
   checkIfMultimodal,
-  extractImageIdsFromList,
-  extractImageIdsFromString,
-  MLLM_IMAGE_REGISTRY,
+  collectImagesMapping,
   MLLMImage,
 } from "@/test-case/mllm-image";
 import {
@@ -144,6 +146,14 @@ export class Turn {
   }
 }
 
+/** Everything in the turns that can hold an image marker. */
+export function turnTexts(turns: Turn[] | null | undefined): string[] {
+  return (turns ?? []).flatMap((turn) => [
+    turn.content,
+    ...(retrievedTexts(turn.retrievalContext) ?? []),
+  ]);
+}
+
 export class ConversationalTestCase {
   expectations?: Expectations;
   turns: Turn[];
@@ -248,34 +258,13 @@ export class ConversationalTestCase {
   }
 
   public getImagesMapping(): Record<string, MLLMImage> | undefined {
-    const ids = new Set<string>();
-
-    extractImageIdsFromString(this.scenario, ids);
-    extractImageIdsFromString(this.expectedOutcome, ids);
-    extractImageIdsFromString(this.userDescription, ids);
-    extractImageIdsFromList(this.context, ids);
-
-    if (this.turns) {
-      this.turns.forEach((turn) => {
-        extractImageIdsFromString(turn.content, ids);
-        extractImageIdsFromList(
-          turn.retrievalContext?.map((c) =>
-            typeof c === "string" ? c : c.context,
-          ),
-          ids,
-        );
-      });
-    }
-
-    if (ids.size === 0) return undefined;
-
-    const mapping: Record<string, MLLMImage> = {};
-    ids.forEach((id) => {
-      const img = MLLM_IMAGE_REGISTRY.get(id);
-      if (img) mapping[id] = img;
-    });
-
-    return mapping;
+    return collectImagesMapping([
+      this.scenario,
+      this.expectedOutcome,
+      this.userDescription,
+      ...(this.context ?? []),
+      ...turnTexts(this.turns),
+    ]);
   }
 
   /** Auto-detect multimodality from image slugs in the fields/turns (mirrors Python). */
