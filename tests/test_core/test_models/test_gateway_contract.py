@@ -9,7 +9,11 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
-from deepeval.errors import DeepEvalError, LogProbsUnsupportedError
+from deepeval.errors import (
+    DeepEvalError,
+    LogProbsUnsupportedError,
+    ToolCallingUnsupportedError,
+)
 from deepeval.metrics import GEval
 from deepeval.metrics.g_eval.utils import no_log_prob_support
 from deepeval.metrics.utils import initialize_model, is_native_model
@@ -479,3 +483,158 @@ def test_infer_provider():
     assert infer_provider("gemini-3-flash") == "gemini"
     assert infer_provider("my-finetune") is None
     assert infer_provider(None) is None
+
+
+##############################################
+# Tool calling
+##############################################
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "lookup",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    }
+]
+MESSAGES = [{"role": "user", "content": "hi"}]
+
+
+def _tool_response(calls=(), content=None):
+    message = SimpleNamespace(
+        content=content,
+        tool_calls=[
+            SimpleNamespace(
+                id=call_id,
+                function=SimpleNamespace(name=name, arguments=arguments),
+            )
+            for call_id, name, arguments in calls
+        ],
+    )
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=message)],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+    )
+
+
+def test_tool_calls_are_sent_and_parsed(litellm):
+    litellm.supported["openai"].append("tools")
+    model = GatewayModel("openai/gpt-x")
+    assert model.supports_tool_calling() is True
+
+    litellm.responses = [
+        _tool_response([("c1", "lookup", '{"q": 1}')], content="checking")
+    ]
+    response, cost = model.generate_with_tools(MESSAGES, TOOLS, "required")
+
+    sent = litellm.calls[-1]
+    assert sent["tools"] == TOOLS and sent["tool_choice"] == "required"
+    assert sent["messages"] == MESSAGES
+    assert [(c.id, c.name, c.arguments) for c in response.tool_calls] == [
+        ("c1", "lookup", '{"q": 1}')
+    ]
+    assert response.content == "checking"
+    assert response.message == {
+        "role": "assistant",
+        "content": "checking",
+        "tool_calls": [
+            {
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "lookup", "arguments": '{"q": 1}'},
+            }
+        ],
+    }
+    assert cost == 0.5
+
+
+def test_a_reply_without_tool_calls_has_none(litellm):
+    litellm.responses = [_tool_response(content="no tools needed")]
+    response, _ = GatewayModel("openai/gpt-x").generate_with_tools(
+        MESSAGES, TOOLS
+    )
+    assert response.tool_calls == []
+    assert response.message == {
+        "role": "assistant",
+        "content": "no tools needed",
+    }
+    assert "tool_choice" not in litellm.calls[-1]
+
+
+def test_provider_fields_survive_into_the_next_turn(litellm):
+    response = _tool_response([("c1", "lookup", "{}")])
+    response.choices[0].message.tool_calls[0].provider_specific_fields = {
+        "thought_signature": "sig"
+    }
+    litellm.responses = [response]
+    reply, _ = GatewayModel("gemini/gemini-x").generate_with_tools(
+        MESSAGES, TOOLS
+    )
+    assert reply.message["tool_calls"][0]["provider_specific_fields"] == {
+        "thought_signature": "sig"
+    }
+
+
+def test_tool_rejection_becomes_unsupported_and_is_remembered(litellm):
+    model = GatewayModel("anthropic/claude-x")
+    assert model.supports_tool_calling() is None
+    litellm.errors = [
+        BadRequestError("anthropic does not support parameters: ['tools']")
+    ]
+    with pytest.raises(ToolCallingUnsupportedError):
+        model.generate_with_tools(MESSAGES, TOOLS)
+    assert model.supports_tool_calling() is False
+
+    calls = len(litellm.calls)
+    with pytest.raises(ToolCallingUnsupportedError):
+        model.generate_with_tools(MESSAGES, TOOLS)
+    assert len(litellm.calls) == calls
+
+
+def test_other_failures_are_not_mistaken_for_missing_tools(litellm):
+    model = GatewayModel("openai/gpt-x")
+    litellm.errors = [RateLimitError("slow down")]
+    with pytest.raises(RateLimitError):
+        model.generate_with_tools(MESSAGES, TOOLS)
+    assert model.supports_tool_calling() is None
+
+
+def test_supports_tool_calling_can_be_forced(litellm):
+    assert GatewayModel("openai/gpt-x").supports_tool_calling() is None
+    on = GatewayModel("openai/gpt-x", supports_tool_calling=True)
+    assert on.supports_tool_calling() is True
+    off = GatewayModel("openai/gpt-x", supports_tool_calling=False)
+    with pytest.raises(ToolCallingUnsupportedError):
+        off.generate_with_tools(MESSAGES, TOOLS)
+    assert litellm.calls == []
+
+
+def test_models_without_tool_calling_say_so():
+    class Custom(DeepEvalBaseLLM):
+        def load_model(self):
+            return None
+
+        def generate(self, prompt):
+            return "x"
+
+        async def a_generate(self, prompt):
+            return "x"
+
+        def get_model_name(self):
+            return "custom"
+
+    assert Custom().supports_tool_calling() is None
+    with pytest.raises(ToolCallingUnsupportedError):
+        Custom().generate_with_tools(MESSAGES, TOOLS)
+
+
+@pytest.mark.asyncio
+async def test_async_tool_calls_match_sync(litellm):
+    litellm.responses = [_tool_response([("c1", "lookup", "{}")])]
+    response, cost = await GatewayModel("openai/gpt-x").a_generate_with_tools(
+        MESSAGES, TOOLS, "required"
+    )
+    assert [c.name for c in response.tool_calls] == ["lookup"]
+    assert litellm.calls[-1]["tool_choice"] == "required"
+    assert cost == 0.5

@@ -331,6 +331,10 @@ class Settings(BaseSettings):
         True,
         description="Open a browser automatically for Confident AI links/flows when available.",
     )
+    CONFIDENT_TEST_RUN_STREAMING: Optional[bool] = Field(
+        True,
+        description="Stream test runs to Confident AI while they run, so results appear live. Set 0 to upload only when the run finishes.",
+    )
 
     #
     # CLI
@@ -504,6 +508,10 @@ class Settings(BaseSettings):
     CONFIDENT_DISABLE_SSL: Optional[bool] = Field(
         None,
         description="Disable SSL/TLS certificate verification for requests to the Confident AI API server (only use for self-hosted endpoints with self-signed certificates).",
+    )
+    CONFIDENT_CI_LINK_OPT_OUT: Optional[bool] = Field(
+        None,
+        description="Don't send the repository, branch, commit and pull request of a `deepeval test run` in GitHub Actions to Confident AI, so the run isn't listed on the CI/CD page.",
     )
 
     # General
@@ -1215,7 +1223,9 @@ class Settings(BaseSettings):
 
     @field_validator(
         "CONFIDENT_OPEN_BROWSER",
+        "CONFIDENT_TEST_RUN_STREAMING",
         "CONFIDENT_DISABLE_SSL",
+        "CONFIDENT_CI_LINK_OPT_OUT",
         "CONFIDENT_TRACE_FLUSH",
         "CONFIDENT_TRACE_INTERNAL",
         "CONFIDENT_TRACE_VERBOSE",
