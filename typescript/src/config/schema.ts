@@ -79,6 +79,9 @@ export const settingsSchema = z.object({
   CONFIDENT_DISABLE_SSL: optionalBool().describe(
     "Skip TLS certificate verification for Confident AI requests. Intended for self-signed certificates; unsafe otherwise.",
   ),
+  CONFIDENT_CI_LINK_OPT_OUT: optionalBool().describe(
+    "Don't send the repository, branch, commit and pull request of a `deepeval test run` in GitHub Actions to Confident AI, so the run isn't listed on the CI/CD page.",
+  ),
   CONFIDENT_OPEN_BROWSER: boolWithDefault(true).describe(
     "Open a browser automatically for Confident AI links and flows.",
   ),

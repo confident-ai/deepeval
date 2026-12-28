@@ -4,6 +4,7 @@ import { registerAuthCommands } from "@/cli/commands/auth";
 import { registerDiagnoseCommand } from "@/cli/commands/diagnose";
 import { registerGateCommand } from "@/cli/commands/gate";
 import { registerInspectCommand } from "@/cli/commands/inspect";
+import { registerLinkCiCommand } from "@/cli/commands/link-ci";
 import { registerProviderCommands } from "@/cli/commands/providers";
 import { registerSettingsCommands } from "@/cli/commands/settings";
 import { registerSetupCommand } from "@/cli/commands/setup";
@@ -27,6 +28,7 @@ export function buildProgram(): Command {
 
   registerTestCommands(program);
   registerGateCommand(program);
+  registerLinkCiCommand(program);
   registerSettingsCommands(program);
   registerDiagnoseCommand(program);
   registerProviderCommands(program);

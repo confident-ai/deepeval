@@ -8,7 +8,7 @@ import {
   printResultsTable,
 } from "@/evaluate/console-report";
 import { readHyperparameters } from "@/evaluate/hyperparameters";
-import { finishTestRun } from "@/evaluate/test-run/finish";
+import { finishTestRun, postedTestRun } from "@/evaluate/test-run/finish";
 import { EvaluatedCase, MetricData, TestResult } from "@/evaluate/types";
 
 export function getResultsDir(): string | null {
@@ -85,11 +85,13 @@ export async function wrapUpTestRun(
     printHyperparametersWarning(hyperparameters);
   }
 
-  return finishTestRun(cases, options.runDuration ?? 0, {
+  const finished = await finishTestRun(cases, options.runDuration ?? 0, {
     official: options.official ?? false,
     identifier: options.identifier,
     hyperparameters,
   });
+  postedTestRun.set(finished.testRunId);
+  return finished;
 }
 
 export function _resetWorkerCaseCount(): void {

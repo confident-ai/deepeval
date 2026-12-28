@@ -130,6 +130,7 @@ export enum Endpoints {
   SIMULATE_ENDPOINT = "/v1/simulate",
   ANNOTATION_ENDPOINT = "/v1/annotations",
   EXPERIMENT_ENDPOINT = "/v1/experiment",
+  EVAL_GATE_UNIT_TEST_RUNS_ENDPOINT = "/v1/eval-gate/unit-test-runs",
   GOVERNANCE_ASSESS_ENDPOINT = "/v1/governance/assess",
 }
 

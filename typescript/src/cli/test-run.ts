@@ -14,6 +14,11 @@ import {
 } from "@/constants";
 import { type TestRunDisplay } from "@/env-flags";
 import { createTestRunResultsDir } from "@/utils";
+import { printLinkCiHint } from "@/cli/link-ci/command";
+import { saveInvocation } from "@/cli/link-ci/invocation";
+import { postedTestRun } from "@/evaluate/test-run/finish";
+import { linkTestRunToRepository } from "@/evaluate/test-run/github-actions";
+import { isInCi } from "@/telemetry/runtime";
 
 export interface TestRunOptions {
   paths: string[];
@@ -28,6 +33,21 @@ export interface TestRunOptions {
   numProcesses?: number;
   repeat?: number;
   exitOnFirstFailure?: boolean;
+}
+
+/** The options that mean the same in CI as they do here. */
+function repeatableFlags(opts: TestRunOptions): string[] {
+  return [
+    ...(opts.exitOnFirstFailure ? ["-x"] : []),
+    ...(opts.identifier ? ["--identifier", opts.identifier] : []),
+    ...(opts.numProcesses != null ? ["-n", String(opts.numProcesses)] : []),
+    ...(opts.repeat != null ? ["-r", String(opts.repeat)] : []),
+    ...(opts.ignoreErrors ? ["-i"] : []),
+    ...(opts.skipOnMissingParams ? ["-s"] : []),
+    ...(opts.maxConcurrent != null
+      ? ["--max-concurrent", String(opts.maxConcurrent)]
+      : []),
+  ];
 }
 
 export async function runTest(opts: TestRunOptions): Promise<number> {
@@ -57,6 +77,7 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
     "../integrations/vitest/global-setup.mjs",
   );
 
+  postedTestRun.set(null);
   const { startVitest } = await import("vitest/node");
   const vitest = await startVitest("test", opts.paths, {
     watch: false,
@@ -78,5 +99,13 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
   await vitest.close();
   // Vitest's own code covers what isn't a failed test, such as a test file that
   // couldn't be imported.
-  return failed ? 1 : Number(process.exitCode ?? 0);
+  const exitCode = failed ? 1 : Number(process.exitCode ?? 0);
+
+  const testRunId = postedTestRun.get();
+  if (testRunId) await linkTestRunToRepository(testRunId, exitCode);
+  if (!isInCi()) {
+    saveInvocation({ paths: opts.paths, flags: repeatableFlags(opts) });
+    printLinkCiHint();
+  }
+  return exitCode;
 }

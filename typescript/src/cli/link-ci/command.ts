@@ -1,0 +1,440 @@
+// `deepeval link-ci`: open a pull request that runs `deepeval test run` with
+// GitHub Actions. The TS counterpart of `deepeval/cli/link_ci/command.py`.
+
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import {
+  COMMIT_MESSAGE,
+  CONFIDENT_API_KEY_SECRET,
+  DEFAULT_JUDGE_SECRET,
+  TEST_RUN_COMMAND,
+  WORKFLOW_PATH,
+} from "@/cli/link-ci/constants";
+import {
+  existsOnRef,
+  findDefaultBranch,
+  findGhTokenVariable,
+  findGitHubRepository,
+  findRepositoryRoot,
+  fullName,
+  isGhInstalled,
+  isGhLoggedIn,
+  LinkCiError,
+  listRemoteBranches,
+  loginGh,
+  readOnRef,
+  readWorkflowsOnRef,
+  repositoryUrl,
+  runGh,
+  runGit,
+  type GitHubRepository,
+} from "@/cli/link-ci/git";
+import { loadInvocation } from "@/cli/link-ci/invocation";
+import {
+  chooseKeys,
+  joinNames,
+  localApiKeys,
+  planSecrets,
+  setSecrets,
+} from "@/cli/link-ci/secrets";
+import {
+  buildWorkflow,
+  detectNodeProject,
+  directoriesUpTo,
+  shellJoin,
+} from "@/cli/link-ci/workflow";
+import { prompt } from "@/cli/utils";
+import { getSettings } from "@/config/settings";
+import { getBaseApiUrl } from "@/confident/api";
+
+export interface LinkCiOptions {
+  path?: string;
+  yes: boolean;
+  branch: string;
+}
+
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
+
+export function isLocalUrl(url: string): boolean {
+  try {
+    return LOCAL_HOSTS.includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function isInteractive(): boolean {
+  return Boolean(process.stdin.isTTY && process.stdout.isTTY);
+}
+
+async function confirm(message: string, yes: boolean): Promise<boolean> {
+  if (yes) return true;
+  const answer = (await prompt(`? ${message} [Y/n] `)).toLowerCase();
+  return answer === "" || answer === "y" || answer === "yes";
+}
+
+/** Settings CI needs to upload to the same place as this machine. */
+function forwardedEnv(): Record<string, string> {
+  const { CONFIDENT_BASE_URL, CONFIDENT_REGION } = getSettings();
+  const env: Record<string, string> = {};
+  if (CONFIDENT_BASE_URL && isLocalUrl(CONFIDENT_BASE_URL)) {
+    console.log(
+      `⚠ CONFIDENT_BASE_URL is ${CONFIDENT_BASE_URL}, which GitHub Actions can't reach, so the workflow leaves it out and CI uploads to Confident AI's hosted backend. ` +
+        "Set CONFIDENT_BASE_URL to a URL CI can reach to use your own backend.",
+    );
+  } else if (CONFIDENT_BASE_URL) {
+    env.CONFIDENT_BASE_URL = CONFIDENT_BASE_URL;
+  }
+  if (CONFIDENT_REGION) env.CONFIDENT_REGION = CONFIDENT_REGION;
+  return env;
+}
+
+/** `npx deepeval` can't run what isn't installed, and `vitest` runs the tests. */
+function missingPackages(root: string, cwd: string, ref: string): string[] {
+  const installed = new Set<string>();
+  for (const directory of directoriesUpTo(cwd, root)) {
+    const file = path.posix.join(relativeTo(root, directory), "package.json");
+    try {
+      const manifest = JSON.parse(readOnRef(root, ref, file) ?? "{}");
+      for (const field of ["dependencies", "devDependencies"])
+        Object.keys(manifest[field] ?? {}).forEach((name) =>
+          installed.add(name),
+        );
+    } catch {
+      // Not valid JSON on that branch.
+    }
+  }
+  return ["deepeval", "vitest"].filter((name) => !installed.has(name));
+}
+
+function relativeTo(root: string, target: string): string {
+  return path.relative(root, target).split(path.sep).join("/");
+}
+
+/** Files of `testPath` that aren't on the default branch yet. */
+function uncommittedFiles(
+  root: string,
+  cwd: string,
+  ref: string,
+  testPath: string,
+): string[] {
+  const absolute = fs.realpathSync(path.resolve(cwd, testPath));
+  const relative = relativeTo(root, absolute);
+  if (relative.startsWith(".."))
+    throw new LinkCiError(`${testPath} is outside the repository at ${root}.`);
+  if (relative && existsOnRef(root, ref, relative)) return [];
+  if (fs.statSync(absolute).isFile()) return [relative];
+  return runGit(
+    [
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      relative || ".",
+    ],
+    root,
+  )
+    .split("\n")
+    .filter((file) => file && fs.existsSync(path.join(root, file)));
+}
+
+function findOpenPullRequest(
+  repository: GitHubRepository,
+  branch: string,
+): string | undefined {
+  if (!isGhInstalled() || !isGhLoggedIn(repository.host)) return undefined;
+  const { ok, stdout } = runGh([
+    "pr",
+    "list",
+    "--repo",
+    `${repository.host}/${fullName(repository)}`,
+    "--head",
+    branch,
+    "--state",
+    "open",
+    "--json",
+    "url",
+    "--jq",
+    ".[].url",
+  ]);
+  return ok ? stdout.split(/\s+/)[0] || undefined : undefined;
+}
+
+function assertBranchAvailable(
+  root: string,
+  repository: GitHubRepository,
+  branch: string,
+): void {
+  const taken = listRemoteBranches(root);
+  if (!taken.has(branch)) return;
+  let suffix = 2;
+  while (taken.has(`${branch}-${suffix}`)) suffix++;
+  const alternative = `for example --branch ${branch}-${suffix}`;
+  const pullRequest = findOpenPullRequest(repository, branch);
+  throw new LinkCiError(
+    pullRequest
+      ? `The branch ${branch} already exists on origin, with the open pull request ${pullRequest}. Merge or close it, or pass another branch, ${alternative}.`
+      : `The branch ${branch} already exists on origin. Delete it if it's left over from an earlier run, or pass another branch, ${alternative}.`,
+  );
+}
+
+async function canUseGh({ host }: GitHubRepository, yes: boolean) {
+  if (!isGhInstalled()) {
+    console.log(
+      "» Install the GitHub CLI (https://cli.github.com) and run `gh auth login` to let link-ci set your secrets and open the pull request itself.",
+    );
+    return false;
+  }
+  if (isGhLoggedIn(host)) return true;
+  const variable = findGhTokenVariable(host);
+  if (variable)
+    throw new LinkCiError(
+      `gh couldn't sign in to ${host} with the ${variable} in your environment, which it uses ahead of your own login. deepeval also loads the .env files in this directory, so it may come from one. Unset or replace ${variable}, then run this again.`,
+    );
+  if (
+    !yes &&
+    isInteractive() &&
+    (await confirm(
+      `The GitHub CLI isn't logged in to ${host}. Log in now?`,
+      false,
+    ))
+  ) {
+    loginGh(host);
+    return isGhLoggedIn(host);
+  }
+  return false;
+}
+
+/**
+ * Commit and push from a temporary worktree of the default branch, so the
+ * user's own branch, index and uncommitted work aren't touched.
+ */
+function pushBranch(
+  root: string,
+  defaultBranch: string,
+  branch: string,
+  workflow: string,
+  localFiles: string[],
+): void {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "deepeval-link-ci-"));
+  const worktree = path.join(parent, "worktree");
+  const destination = (relative: string) => {
+    const file = path.join(worktree, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    return file;
+  };
+  try {
+    runGit(
+      ["worktree", "add", "--detach", worktree, `origin/${defaultBranch}`],
+      root,
+    );
+    fs.writeFileSync(destination(WORKFLOW_PATH), workflow, "utf-8");
+    for (const file of localFiles)
+      fs.copyFileSync(path.join(root, file), destination(file));
+    runGit(["add", "--", WORKFLOW_PATH, ...localFiles], worktree);
+    runGit(["commit", "-m", COMMIT_MESSAGE], worktree);
+    runGit(["push", "origin", `HEAD:refs/heads/${branch}`], worktree);
+  } finally {
+    try {
+      runGit(["worktree", "remove", "--force", worktree], root);
+    } catch {
+      // It was never added.
+    }
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+}
+
+function pullRequestBody(command: string, defaultBranch: string): string {
+  return [
+    `Runs \`${command}\` with GitHub Actions on every pull request and on every push to \`${defaultBranch}\`. A failing test fails the check, and each run is listed under this repository on Confident AI's CI/CD page.`,
+    "",
+    "Before merging:",
+    "- Make sure the tests call your app to produce `actualOutput`. A hard-coded `actualOutput` is scored the same way on every run, so it can't catch a regression.",
+    "- Add any other keys your app needs as repository secrets and to the workflow's `env`.",
+    "- Check that `deepeval` and `vitest` are in your `package.json`.",
+    "",
+    "Pull requests from forks don't get repository secrets, so their runs aren't uploaded to Confident AI.",
+  ].join("\n");
+}
+
+export async function linkCi(options: LinkCiOptions): Promise<void> {
+  const { yes, branch } = options;
+  const cwd = fs.realpathSync(process.cwd());
+  const root = findRepositoryRoot(cwd);
+  if (!root)
+    throw new LinkCiError(
+      "Run `deepeval link-ci` inside the git repository your tests live in.",
+    );
+  const repository = findGitHubRepository(root);
+  if (!repository)
+    throw new LinkCiError(
+      "The `origin` remote of this repository isn't on GitHub. `deepeval link-ci` only sets up GitHub Actions for now.",
+    );
+  const invocation = options.path
+    ? { paths: [options.path], flags: [] }
+    : loadInvocation();
+  if (!invocation)
+    throw new LinkCiError(
+      "No test run found in this directory. Run `npx deepeval test run <path>` first, or pass the path: `npx deepeval link-ci <path>`.",
+    );
+  for (const testPath of invocation.paths)
+    if (!fs.existsSync(path.resolve(cwd, testPath)))
+      throw new LinkCiError(`${testPath} doesn't exist in ${cwd}.`);
+
+  const defaultBranch = findDefaultBranch(root);
+  runGit(["fetch", "origin", defaultBranch], root);
+  const ref = `origin/${defaultBranch}`;
+  const workflows = readWorkflowsOnRef(root, ref);
+  const existing = [...workflows].find(
+    ([file, content]) =>
+      file === WORKFLOW_PATH || content.includes(TEST_RUN_COMMAND),
+  );
+  if (existing) {
+    console.log(
+      `✓ ${existing[0]} on ${defaultBranch} already runs \`${TEST_RUN_COMMAND}\` in GitHub Actions, so there's nothing to set up.`,
+    );
+    return;
+  }
+  assertBranchAvailable(root, repository, branch);
+
+  const localKeys = localApiKeys();
+  const judgeKeys = Object.keys(localKeys)
+    .filter((name) => name !== CONFIDENT_API_KEY_SECRET)
+    .sort();
+  let secretNames = [
+    CONFIDENT_API_KEY_SECRET,
+    ...(judgeKeys.length ? judgeKeys : [DEFAULT_JUDGE_SECRET]),
+  ];
+  const testRunArgs = [...invocation.paths, ...invocation.flags];
+  const command = `npx ${TEST_RUN_COMMAND} ${shellJoin(testRunArgs)}`;
+  const uploadUrl = getBaseApiUrl();
+
+  console.log(`\n🔗 Setting up GitHub Actions for ${fullName(repository)}\n`);
+  console.log(`   Runs        ${command}`);
+  console.log(
+    `   On          every pull request, and every push to ${defaultBranch}`,
+  );
+  console.log(
+    `   Uploads to  ${isLocalUrl(uploadUrl) ? "Confident AI's hosted backend" : uploadUrl}`,
+  );
+  console.log(`   Workflow    ${WORKFLOW_PATH}`);
+  console.log(`   Secrets     ${secretNames.join(", ")}\n`);
+  const env = forwardedEnv();
+  const missing = missingPackages(root, cwd, ref);
+  if (missing.length)
+    console.log(
+      `⚠ The package.json on ${defaultBranch} doesn't list ${joinNames(missing)}. CI fails until ${missing.length === 1 ? "it's" : "they're"} added as dev dependencies there, with the lockfile.`,
+    );
+
+  const useGh = await canUseGh(repository, yes);
+  let localFiles = [
+    ...new Set(
+      invocation.paths.flatMap((testPath) =>
+        uncommittedFiles(root, cwd, ref, testPath),
+      ),
+    ),
+  ];
+  if (
+    localFiles.length &&
+    !(await confirm(
+      `${joinNames(localFiles)} ${localFiles.length === 1 ? "is" : "are"} not on ${defaultBranch} yet, so CI can't run ${localFiles.length === 1 ? "it" : "them"}. Add to the pull request?`,
+      yes,
+    ))
+  ) {
+    console.log(
+      `⚠ Leaving ${joinNames(localFiles)} out. CI fails until they're on ${defaultBranch}.`,
+    );
+    localFiles = [];
+  }
+  secretNames = await chooseKeys(secretNames, localKeys, yes);
+  const secrets = await planSecrets(repository, secretNames, localKeys, {
+    useGh,
+    yes,
+    workflows,
+    confirm: (message) => confirm(message, yes),
+  });
+
+  // Every question has been answered. From here on, GitHub is changed.
+  const failed = setSecrets(repository, secrets.values);
+  const set = Object.keys(secrets.values).filter(
+    (name) => !failed.includes(name),
+  );
+  if (set.length)
+    console.log(`✓ Set ${joinNames(set)} on ${fullName(repository)}`);
+
+  const workflow = buildWorkflow({
+    defaultBranch,
+    project: detectNodeProject(cwd, root),
+    testRunArgs,
+    secretSources: secrets.sources,
+    env,
+    workingDirectory: relativeTo(root, cwd),
+  });
+  pushBranch(root, defaultBranch, branch, workflow, localFiles);
+  console.log(
+    `✓ Pushed ${joinNames([WORKFLOW_PATH, ...localFiles])} to ${branch}`,
+  );
+
+  let pullRequestUrl: string | undefined;
+  if (useGh) {
+    const created = runGh([
+      "pr",
+      "create",
+      "--repo",
+      `${repository.host}/${fullName(repository)}`,
+      "--base",
+      defaultBranch,
+      "--head",
+      branch,
+      "--title",
+      COMMIT_MESSAGE,
+      "--body",
+      pullRequestBody(command, defaultBranch),
+    ]);
+    if (created.ok) pullRequestUrl = created.stdout.trim().split("\n").at(-1);
+  }
+
+  const toAdd = [...secrets.missing, ...failed];
+  if (toAdd.length)
+    console.log(
+      `\n⚠ Add ${toAdd.join(", ")} as repository secrets before the first run:\n   ${repositoryUrl(repository)}/settings/secrets/actions`,
+    );
+  console.log(
+    pullRequestUrl
+      ? `\n🎉 One step to go: merge the pull request.\n   ${pullRequestUrl}`
+      : `\n🎉 One step to go: open the pull request and merge it.\n   ${repositoryUrl(repository)}/compare/${defaultBranch}...${branch}?expand=1`,
+  );
+  console.log(
+    "\n   Then every pull request runs your tests, and each run shows on Confident AI's CI/CD page.",
+  );
+}
+
+/**
+ * One line after a local `deepeval test run`, until a workflow in the repository
+ * runs it. Silent in scripts, and outside a GitHub repository.
+ */
+export function printLinkCiHint(): void {
+  try {
+    if (!isInteractive()) return;
+    const root = findRepositoryRoot(process.cwd());
+    if (!root || !findGitHubRepository(root)) return;
+    const directory = path.join(root, ".github", "workflows");
+    const files = fs.existsSync(directory) ? fs.readdirSync(directory) : [];
+    const runsAlready = files.some(
+      (file) =>
+        /\.ya?ml$/.test(file) &&
+        (file === path.basename(WORKFLOW_PATH) ||
+          fs
+            .readFileSync(path.join(directory, file), "utf-8")
+            .includes(TEST_RUN_COMMAND)),
+    );
+    if (runsAlready) return;
+  } catch {
+    return;
+  }
+  console.log(
+    "\n» Run `npx deepeval link-ci` to run these tests on every pull request with GitHub Actions.",
+  );
+}

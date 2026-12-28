@@ -39,6 +39,20 @@ function saveLatest(run: LocalTestRun): string | null {
   }
 }
 
+const POSTED_KEY = "__deepeval_posted_test_run__";
+const shared = globalThis as { [POSTED_KEY]?: string | null };
+
+/**
+ * The run `deepeval test run` posted. Kept on `globalThis` as Vitest wraps the
+ * run up from its own copy of this module.
+ */
+export const postedTestRun = {
+  get: () => shared[POSTED_KEY] ?? null,
+  set: (id: string | null) => {
+    shared[POSTED_KEY] = id;
+  },
+};
+
 /** Save and post a run. How every way of running evals ends. */
 export async function finishTestRun(
   cases: PersistedCase[],
