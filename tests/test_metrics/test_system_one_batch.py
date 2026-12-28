@@ -17,6 +17,7 @@ from deepeval.metrics import (
     TurnFaithfulnessMetric,
     TurnRelevancyMetric,
 )
+from deepeval.metrics.community import CitationFaithfulnessMetric
 from deepeval.metrics.utils import system_one_batch
 from deepeval.metrics.utils.system_one_batch import (
     a_measure_system_one_batch,
@@ -114,6 +115,38 @@ async def test_batched_results_match_separate_measures(is_async):
         assert metric.reason == alone.reason
         assert metric.success == alone.success
         assert metric.confidence == alone.confidence
+
+
+@sync_and_async
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "probability, expected", [(0.9, 1.0), (1 / 3, 1.0), (0.1, 0.0)]
+)
+async def test_batched_citation_faithfulness_stays_binary(
+    is_async, probability, expected
+):
+    tc = make_case(actual_output="The Eiffel Tower is in Paris [1].")
+    # The top Score and two Noul answers give (1 + 3p) / 4, so p=1/3
+    # exercises the exact 0.5 cutoff.
+    model = FakeSystemOneModel(answer_fn=answer_everything(probability))
+    citation = jev_judged(CitationFaithfulnessMetric, model)
+    other = relevancy(model)
+
+    await run([citation, other], tc, is_async)
+
+    assert len(model.calls) == 1
+    assert 0 < other.score < 1
+
+    alone = jev_judged(CitationFaithfulnessMetric, model, async_mode=False)
+    if is_async:
+        await alone.a_measure(tc)
+    else:
+        alone.measure(tc)
+    assert citation.score == alone.score == expected
+    assert citation.success == alone.success == (expected == 1.0)
+    assert citation.confidence == alone.confidence
+    assert citation.reason == alone.reason
+    assert citation.reason.count("Rounded") == 1
 
 
 @sync_and_async
