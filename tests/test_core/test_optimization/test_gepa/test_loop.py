@@ -439,3 +439,61 @@ async def test_a_run_loop_iteration_reports_error_and_stops() -> None:
     assert any(k is RunnerStatusType.ERROR for k in kinds)
     error_events = [e for e in events if e[0] is RunnerStatusType.ERROR]
     assert "boom" in error_events[0][3]
+
+
+@pytest.mark.parametrize(
+    "rewriter", [_DummyRewriter, lambda: SuffixRewriter(" SAME SCORE")]
+)
+def test_execute_counts_skipped_trials_toward_patience(rewriter) -> None:
+    """Unchanged and non-improving rewrites both consume patience."""
+    scorer = StubScoringAdapter()
+    runner = GEPA(
+        iterations=5,
+        patience=2,
+        minibatch_size=1,
+        pareto_size=1,
+        random_seed=0,
+        scorer=scorer,
+    )
+    runner._rewriter = rewriter()
+
+    best, report = runner.execute(
+        prompt=Prompt(text_template="base"), goldens=[object(), object()]
+    )
+
+    assert best.text_template == "base"
+    assert not report.accepted_iterations
+    assert len(scorer.feedback_calls) == 2
+    assert [entry.outcome for entry in runner._iteration_log] == [
+        "skipped",
+        "skipped",
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rewriter", [_DummyRewriter, lambda: SuffixRewriter(" SAME SCORE")]
+)
+async def test_a_execute_counts_skipped_trials_toward_patience(rewriter) -> None:
+    scorer = StubScoringAdapter()
+    runner = GEPA(
+        iterations=5,
+        patience=2,
+        minibatch_size=1,
+        pareto_size=1,
+        random_seed=0,
+        scorer=scorer,
+    )
+    runner._rewriter = rewriter()
+
+    best, report = await runner.a_execute(
+        prompt=Prompt(text_template="base"), goldens=[object(), object()]
+    )
+
+    assert best.text_template == "base"
+    assert not report.accepted_iterations
+    assert len(scorer.a_feedback_calls) == 2
+    assert [entry.outcome for entry in runner._iteration_log] == [
+        "skipped",
+        "skipped",
+    ]

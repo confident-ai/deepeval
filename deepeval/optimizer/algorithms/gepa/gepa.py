@@ -161,11 +161,11 @@ class GEPA(BaseAlgorithm):
         self._add_prompt_configuration(root_prompt_configuration)
 
         accepted_iterations: List[AcceptedIteration] = []
-        consecutive_rejections = 0
+        consecutive_non_improvements = 0
 
         def _one_iteration() -> bool:
             nonlocal accepted_iterations
-            nonlocal consecutive_rejections
+            nonlocal consecutive_non_improvements
 
             if not d_feedback:
                 return False
@@ -199,7 +199,20 @@ class GEPA(BaseAlgorithm):
                 feedback_diagnosis,
             )
             if child_prompt is None:
-                return True
+                self._iteration_log.append(
+                    IterationLogEntry(
+                        iteration=self._current_iteration,
+                        outcome="skipped",
+                        reason="child == parent",
+                        before=None,
+                        after=None,
+                        elapsed=time.perf_counter() - iter_start,
+                    )
+                )
+                consecutive_non_improvements += 1
+                return not self._patience_exhausted(
+                    consecutive_non_improvements
+                )
 
             child_prompt_configuration = self._make_child(
                 selected_module_id, parent_prompt_configuration, child_prompt
@@ -223,7 +236,10 @@ class GEPA(BaseAlgorithm):
                         elapsed=time.perf_counter() - iter_start,
                     )
                 )
-                return True
+                consecutive_non_improvements += 1
+                return not self._patience_exhausted(
+                    consecutive_non_improvements
+                )
 
             child_pareto_scores = self.scorer.score_pareto(
                 child_prompt_configuration, d_pareto
@@ -237,7 +253,7 @@ class GEPA(BaseAlgorithm):
             )
 
             if accepted:
-                consecutive_rejections = 0
+                consecutive_non_improvements = 0
                 parent_agg = self.aggregate_instances(parent_pareto_scores)
                 child_agg = self.aggregate_instances(child_pareto_scores)
                 accepted_iterations.append(
@@ -261,25 +277,22 @@ class GEPA(BaseAlgorithm):
                     )
                 )
             else:
-                consecutive_rejections += 1
+                consecutive_non_improvements += 1
                 self._iteration_log.append(
                     IterationLogEntry(
                         iteration=self._current_iteration,
                         outcome="rejected",
-                        reason=f"Rejected (consecutive rejections: {consecutive_rejections}/{self.patience})",
+                        reason=(
+                            "Rejected (consecutive non-improving iterations: "
+                            f"{consecutive_non_improvements}/{self.patience})"
+                        ),
                         before=self.aggregate_instances(parent_pareto_scores),
                         after=self.aggregate_instances(child_pareto_scores),
                         elapsed=time.perf_counter() - iter_start,
                     )
                 )
 
-            if consecutive_rejections >= self.patience:
-                self._iteration_log[-1] = self._iteration_log[-1].model_copy(
-                    update={"reason": f"early stop (patience={self.patience})"}
-                )
-                return False
-
-            return True
+            return not self._patience_exhausted(consecutive_non_improvements)
 
         self._run_loop_iteration(_one_iteration)
         if not self.pareto_score_table:
@@ -335,10 +348,10 @@ class GEPA(BaseAlgorithm):
         self._add_prompt_configuration(root_prompt_configuration)
 
         accepted_iterations: List[AcceptedIteration] = []
-        consecutive_rejections = 0
+        consecutive_non_improvements = 0
 
         async def _one_iteration() -> bool:
-            nonlocal accepted_iterations, consecutive_rejections
+            nonlocal accepted_iterations, consecutive_non_improvements
 
             if not d_feedback:
                 return False
@@ -392,7 +405,10 @@ class GEPA(BaseAlgorithm):
                         elapsed=time.perf_counter() - iter_start,
                     )
                 )
-                return True
+                consecutive_non_improvements += 1
+                return not self._patience_exhausted(
+                    consecutive_non_improvements
+                )
 
             child_prompt_configuration = self._make_child(
                 selected_module_id, parent_prompt_configuration, child_prompt
@@ -416,7 +432,10 @@ class GEPA(BaseAlgorithm):
                         elapsed=time.perf_counter() - iter_start,
                     )
                 )
-                return True
+                consecutive_non_improvements += 1
+                return not self._patience_exhausted(
+                    consecutive_non_improvements
+                )
 
             # 7. Evaluate child on the GLOBAL validation set (d_pareto)
             self._update_step(
@@ -435,7 +454,7 @@ class GEPA(BaseAlgorithm):
             )
 
             if accepted:
-                consecutive_rejections = 0
+                consecutive_non_improvements = 0
                 parent_agg = self.aggregate_instances(parent_pareto_scores)
                 child_agg = self.aggregate_instances(child_pareto_scores)
                 accepted_iterations.append(
@@ -459,25 +478,22 @@ class GEPA(BaseAlgorithm):
                     )
                 )
             else:
-                consecutive_rejections += 1
+                consecutive_non_improvements += 1
                 self._iteration_log.append(
                     IterationLogEntry(
                         iteration=cur,
                         outcome="rejected",
-                        reason=f"Rejected (consecutive rejections: {consecutive_rejections}/{self.patience})",
+                        reason=(
+                            "Rejected (consecutive non-improving iterations: "
+                            f"{consecutive_non_improvements}/{self.patience})"
+                        ),
                         before=self.aggregate_instances(parent_pareto_scores),
                         after=self.aggregate_instances(child_pareto_scores),
                         elapsed=time.perf_counter() - iter_start,
                     )
                 )
 
-            if consecutive_rejections >= self.patience:
-                self._iteration_log[-1] = self._iteration_log[-1].model_copy(
-                    update={"reason": f"early stop (patience={self.patience})"}
-                )
-                return False
-
-            return True
+            return not self._patience_exhausted(consecutive_non_improvements)
 
         await self._a_run_loop_iteration(_one_iteration)
         if not self.pareto_score_table:
@@ -499,6 +515,14 @@ class GEPA(BaseAlgorithm):
             prompt_configurations=prompt_config_snapshots,
         )
         return best.prompts[self.SINGLE_MODULE_ID], report
+
+    def _patience_exhausted(self, consecutive_non_improvements: int) -> bool:
+        if consecutive_non_improvements < self.patience:
+            return False
+        self._iteration_log[-1] = self._iteration_log[-1].model_copy(
+            update={"reason": f"early stop (patience={self.patience})"}
+        )
+        return True
 
     def reset_state(self) -> None:
         self.optimization_id = str(uuid.uuid4())
