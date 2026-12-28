@@ -85,3 +85,15 @@ export {
   PortkeyModel,
   type PortkeyModelOptions,
 } from "@/models/gateways/portkey-model";
+
+// Speech models, for voice simulations.
+export {
+  DeepEvalBaseSTT,
+  DeepEvalBaseTTS,
+  OpenAISTTModel,
+  OpenAITTSModel,
+  type OpenAISTTModelOptions,
+  type OpenAITTSModelOptions,
+  type SynthesisResult,
+  type TranscriptionResult,
+} from "@/models/speech";

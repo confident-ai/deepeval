@@ -1,4 +1,5 @@
 import { z, type ZodType } from "zod";
+import { DeepEvalError } from "@/errors";
 
 /** What a model call used, alongside its output. */
 export interface ModelUsage {
@@ -41,6 +42,31 @@ export function extractJson(text: string): unknown {
     // containing ", ]" or ", }" are never corrupted.
     return JSON.parse(candidate.replace(/,\s*([}\]])/g, "$1"));
   }
+}
+
+/**
+ * `output` as `schema` describes it.
+ *
+ * Every shipped provider parses against the schema itself, so this is a no-op
+ * for them. A custom model that ignores the `schema` argument hands back raw
+ * text instead, which callers would otherwise destructure into `undefined` and
+ * fail on far from the cause.
+ */
+export function parseModelOutput<T>(
+  output: unknown,
+  schema: ZodType<T>,
+  errorMessage: () => string,
+): T {
+  const parsed = schema.safeParse(output);
+  if (parsed.success) return parsed.data;
+  if (typeof output === "string") {
+    try {
+      return schema.parse(extractJson(output));
+    } catch {
+      // Fall through to the error below, which names the real problem.
+    }
+  }
+  throw new DeepEvalError(errorMessage());
 }
 
 export function toJsonSchema(schema: ZodType): Record<string, unknown> {

@@ -22,7 +22,7 @@ import {
   ArenaTestCase,
 } from "@/test-case";
 import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
-import { extractJson } from "@/models/utils";
+import { parseModelOutput } from "@/models/utils";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import {
   EVAL_MODE_ENV_VAR,
@@ -175,23 +175,12 @@ export async function generateWithSchema<T>(
   const { output, ...usage } = await metric.model.generate(prompt, schema);
   metric.accrueUsage(usage);
 
-  // Every shipped provider parses against the schema itself, so this is a
-  // no-op for them. A custom model that ignores the `schema` argument hands
-  // back raw text instead, which every metric would otherwise destructure into
-  // `undefined` and fail on far from the cause.
-  const parsed = schema.safeParse(output);
-  if (parsed.success) return parsed.data;
-
-  if (typeof output === "string") {
-    try {
-      return schema.parse(extractJson(output));
-    } catch {
-      // Fall through to the error below, which names the real problem.
-    }
-  }
-
-  throw new DeepEvalError(
-    `The evaluation model '${metric.model.getModelName()}' did not return output matching the schema ` +
+  const model = metric.model;
+  return parseModelOutput(
+    output,
+    schema,
+    () =>
+      `The evaluation model '${model.getModelName()}' did not return output matching the schema ` +
       `the '${metric.name}' metric asked for. A custom model's \`generate\` must honor its \`schema\` ` +
       `argument and return the parsed object as \`output\`.`,
   );

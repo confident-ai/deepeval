@@ -58,6 +58,16 @@
       "require": "./dist/prompt/index.js",
       "types": "./dist/prompt/index.d.ts"
     },
+    "./simulator": {
+      "import": "./dist/simulate/index.js",
+      "require": "./dist/simulate/index.js",
+      "types": "./dist/simulate/index.d.ts"
+    },
+    "./voice": {
+      "import": "./dist/voice/index.js",
+      "require": "./dist/voice/index.js",
+      "types": "./dist/voice/index.d.ts"
+    },
     "./sqlite-store": {
       "import": "./dist/sqlite-store/index.js",
       "require": "./dist/sqlite-store/index.js",
@@ -132,6 +142,12 @@
       ],
       "prompt": [
         "dist/prompt/index.d.ts"
+      ],
+      "simulator": [
+        "dist/simulate/index.d.ts"
+      ],
+      "voice": [
+        "dist/voice/index.d.ts"
       ],
       "sqlite-store": [
         "dist/sqlite-store/index.d.ts"
@@ -255,11 +271,13 @@
     "@aws-sdk/client-bedrock-runtime": ">=3.0.0",
     "@google/genai": ">=1.0.0",
     "@langchain/core": ">=1.2.9 <2",
+    "@livekit/rtc-node": ">=0.13.0",
     "@mastra/core": ">=1.64.0 <2.0.0-0",
     "@mastra/observability": ">=1.17.5 <2.0.0-0",
     "@openai/agents": ">=0.17.0 <0.18.0",
     "@typesafe-ai/sdk": ">=0.6.0",
     "ai": ">=7.0.93 <8",
+    "livekit-server-sdk": ">=2.9.0",
     "ollama": ">=0.5.0",
     "vitest": ">=1.0.0"
   },
@@ -274,6 +292,12 @@
       "optional": true
     },
     "@langchain/core": {
+      "optional": true
+    },
+    "@livekit/rtc-node": {
+      "optional": true
+    },
+    "livekit-server-sdk": {
       "optional": true
     },
     "@mastra/core": {

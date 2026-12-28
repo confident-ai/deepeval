@@ -1,0 +1,244 @@
+import * as path from "node:path";
+import type { ConversationalGolden } from "@/dataset/golden";
+import type { Persona } from "@/dataset/persona";
+import { getLogger } from "@/logger";
+import type { AgentChannel } from "@/simulate/channel";
+import { type ConversationalTestCase, Turn } from "@/test-case";
+import { Audio } from "@/test-case/audio";
+import { withoutAutomaticTracing } from "@/tracing/otel/setup";
+import type { VoiceConfig } from "@/voice/config";
+import type { BaseVoiceConnector } from "@/voice/connectors/base";
+import {
+  runLabel,
+  safeFolderName,
+  saveConversationAudio,
+} from "@/voice/output";
+import { hasSound, readPcm, silence, toAudio } from "@/voice/pcm";
+import { renderCall } from "@/voice/timeline";
+import { now, type AgentSpeech } from "@/voice/turn";
+
+const logger = getLogger("deepeval.simulator.voice");
+
+const GREETING_TIMEOUT_S = 15;
+/** Sent when the caller says nothing, to a connector that can't just listen. */
+const SILENCE_S = 1;
+
+/** The calls of one `simulate()`. */
+export class VoiceRun {
+  /** In USD. Speech whose price isn't known is left out. */
+  ttsCost = 0;
+  sttCost = 0;
+  private readonly label = runLabel();
+  private readonly folders = new Set<string>();
+
+  constructor(
+    readonly config: VoiceConfig,
+    private readonly numGoldens: number,
+  ) {}
+
+  /** `null` when recordings aren't saved. */
+  folderFor(golden: ConversationalGolden, index: number): string | null {
+    const { outputDir } = this.config;
+    if (outputDir === null) return null;
+    const folder = path.join(outputDir, this.label);
+    if (this.numGoldens <= 1) return folder;
+    let name = golden.name
+      ? safeFolderName(golden.name)
+      : `conversation-${index}`;
+    // Goldens can share a name, and would then overwrite each other.
+    if (this.folders.has(name)) name = `${name}-${index}`;
+    this.folders.add(name);
+    return path.join(folder, name);
+  }
+}
+
+/** Reaches the agent over a call, by speaking to it. */
+export class VoiceChannel implements AgentChannel {
+  readonly isLive = true;
+  private readonly connector: BaseVoiceConnector;
+  private readonly persona?: Persona;
+  private connectedAt = 0;
+
+  constructor(
+    private readonly run: VoiceRun,
+    golden: ConversationalGolden,
+  ) {
+    this.connector = run.config.makeConnector();
+    this.persona = golden.persona;
+  }
+
+  get hasEnded(): boolean {
+    return this.connector.callEnded;
+  }
+
+  async open(): Promise<void> {
+    await this.connector.connect();
+    this.connectedAt = now();
+  }
+
+  async close(): Promise<void> {
+    try {
+      await this.connector.disconnect();
+    } catch (error) {
+      // Must not hide why the call ended, if that was an error.
+      logger.warning(`Couldn't hang up cleanly: ${error}`);
+    }
+  }
+
+  async listenForGreeting(turns: Turn[]): Promise<void> {
+    if (this.connector.canListen) {
+      const speech = await this.connector.hear(
+        this.persona?.holdTimeout ?? GREETING_TIMEOUT_S,
+      );
+      if (speech) await this.addAgentSpeech(turns, turns.length, speech);
+      return;
+    }
+    const greeting = await this.say(this.silence());
+    if (greeting.content || greeting.audio) turns.push(greeting);
+  }
+
+  async catchUp(turns: Turn[]): Promise<boolean> {
+    return this.absorb(turns, turns.length);
+  }
+
+  async exchange(turns: Turn[]): Promise<Turn> {
+    const text = turns[turns.length - 1].content;
+    const audio = text.trim() ? await this.synthesize(text) : this.silence();
+    // Speaking takes time to prepare, and the agent may have filled it.
+    await this.absorb(turns, turns.length - 1);
+    // Replaced rather than changed, since it can be one of the golden's turns.
+    const last = turns.length - 1;
+    turns[last] = new Turn({ ...turns[last], audio });
+    return this.say(audio);
+  }
+
+  async finish(
+    testCase: ConversationalTestCase,
+    golden: ConversationalGolden,
+    index: number,
+  ): Promise<void> {
+    testCase.voice = true;
+    if (this.run.config.recordCall) {
+      const recording = await renderCall(testCase.turns, "stereo");
+      if (recording)
+        testCase.audio = Audio.fromBytes(recording, { mimeType: "audio/wav" });
+    }
+    const folder = this.run.folderFor(golden, index);
+    if (folder)
+      await saveConversationAudio(
+        testCase,
+        folder,
+        this.run.config.combineAudioFiles,
+      );
+  }
+
+  /** Say `audio` to the agent, and return its reply as a turn. */
+  private async say(audio: Audio): Promise<Turn> {
+    const before = now();
+    const reply = await this.connector.exchangeTurn(audio);
+    audio.startTime = this.inCall(reply.inputStartedAt ?? before);
+
+    const hasSpeech = reply.audio
+      ? hasSound(await readPcm(reply.audio), this.connector.silenceThresholdRms)
+      : false;
+    if (!hasSpeech && !reply.transcript) {
+      if (!this.hasEnded)
+        logger.warning(
+          "The agent didn't say anything. Check that it's running, and that it uses the audio format its connector expects.",
+        );
+      return new Turn({
+        role: "assistant",
+        content: "",
+        providerTranscript: reply.providerTranscript,
+      });
+    }
+    if (reply.audio)
+      reply.audio.startTime = this.inCall(
+        reply.audioStartedAt ??
+          before + (audio.duration ?? 0) + (reply.latencyMs ?? 0) / 1000,
+      );
+    return new Turn({
+      role: "assistant",
+      // Silence isn't transcribed: models hear words in it.
+      content:
+        reply.transcript ?? (await this.transcribe(reply.audio as Audio)),
+      audio: reply.audio,
+      latencyMs: reply.latencyMs,
+      providerTranscript: reply.providerTranscript,
+    });
+  }
+
+  /** Add what the agent has said unprompted to `turns`, before `at`. */
+  private async absorb(turns: Turn[], at: number): Promise<boolean> {
+    if (!this.connector.canListen) return false;
+    const speech = await this.connector.hear(0);
+    if (!speech) return false;
+    await this.addAgentSpeech(turns, at, speech);
+    return true;
+  }
+
+  private async addAgentSpeech(
+    turns: Turn[],
+    at: number,
+    speech: AgentSpeech,
+  ): Promise<void> {
+    const audio =
+      speech.pcm && toAudio(speech.pcm, this.inCall(speech.startedAt ?? now()));
+    const content =
+      speech.transcript ?? (audio ? await this.transcribe(audio) : "");
+    const previous = turns[at - 1];
+    // Nobody spoke in between, so it's the same turn after a pause.
+    if (previous?.role === "assistant")
+      turns[at - 1] = await continueTurn(previous, content, audio);
+    else turns.splice(at, 0, new Turn({ role: "assistant", content, audio }));
+  }
+
+  private silence(): Audio {
+    return toAudio(silence(SILENCE_S, this.connector.sampleRate));
+  }
+
+  private async synthesize(text: string): Promise<Audio> {
+    const { audio, cost } = await withoutAutomaticTracing(() =>
+      this.run.config.ttsModel.synthesize(text, { voice: this.persona?.voice }),
+    );
+    this.run.ttsCost += cost ?? 0;
+    // Written again, as a streamed WAV doesn't give its real length.
+    return toAudio(await readPcm(audio));
+  }
+
+  private async transcribe(audio: Audio): Promise<string> {
+    const { text, cost } = await withoutAutomaticTracing(() =>
+      this.run.config.sttModel.transcribe(
+        audio,
+        this.persona?.multilingualStt ? { language: "auto" } : {},
+      ),
+    );
+    this.run.sttCost += cost ?? 0;
+    return text;
+  }
+
+  /** Seconds since the call connected. */
+  private inCall(at: number): number {
+    return Math.max(0, at - this.connectedAt);
+  }
+}
+
+async function continueTurn(
+  turn: Turn,
+  content: string,
+  audio: Audio | undefined,
+): Promise<Turn> {
+  const more = new Turn({ role: "assistant", content, audio });
+  const parts = [turn, more].filter((part) => part.audio);
+  const joined = await renderCall(parts, "mono");
+  return new Turn({
+    ...turn,
+    content: [turn.content.trim(), content.trim()].filter(Boolean).join(" "),
+    audio:
+      joined &&
+      toAudio(
+        await readPcm(Audio.fromBytes(joined, { mimeType: "audio/wav" })),
+        parts[0].audio?.startTime,
+      ),
+  });
+}

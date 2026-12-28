@@ -1,9 +1,22 @@
+export interface PersonaOptions {
+  characteristics: string;
+  name?: string;
+  metadata?: Record<string, any>;
+  voice?: string;
+  speaksFirst?: boolean;
+  muted?: boolean;
+  multilingualStt?: boolean;
+  holdTimeout?: number;
+}
+
 /**
  * Who the simulated user is, as opposed to what they are trying to do.
  *
  * A persona pairs with a `ConversationalGolden`: the persona is *who* the user
  * is, while the golden's `scenario` and `expectedOutcome` are *what* they want.
  * Keep behavioral traits here and task instructions on the golden.
+ *
+ * Everything after `metadata` is for voice simulations, and text ones ignore it.
  */
 export class Persona {
   name?: string;
@@ -13,10 +26,48 @@ export class Persona {
    * `ConversationalGolden.userDescription`.
    */
   characteristics: string;
+  /** Details the user can give when asked, such as an account number. */
+  metadata?: Record<string, any>;
+  /** The TTS model's name for the voice to speak with. */
+  voice?: string;
+  /** When false, the caller waits for the agent's greeting. */
+  speaksFirst: boolean;
+  /** The caller never says anything. */
+  muted: boolean;
+  /** Detect the agent's language in each reply, instead of assuming one. */
+  multilingualStt: boolean;
+  /** Seconds without the agent saying anything before the caller hangs up. */
+  holdTimeout?: number;
 
-  constructor(params: { characteristics: string; name?: string }) {
+  constructor(params: PersonaOptions) {
+    if (params.holdTimeout !== undefined && !(params.holdTimeout > 0)) {
+      throw new Error("'holdTimeout' must be greater than 0.");
+    }
     this.characteristics = params.characteristics;
     this.name = params.name;
+    this.metadata = params.metadata;
+    this.voice = params.voice;
+    this.speaksFirst = params.speaksFirst ?? true;
+    this.muted = params.muted ?? false;
+    this.multilingualStt = params.multilingualStt ?? false;
+    this.holdTimeout = params.holdTimeout;
+  }
+
+  /**
+   * The persona as it appears in a simulator prompt. Delimited rather than
+   * quoted, as `characteristics` can itself have quotes and several lines.
+   */
+  promptBlock(): string {
+    const sections = [
+      this.name && `Name: ${this.name}`,
+      this.characteristics.trim(),
+      this.metadata &&
+        Object.keys(this.metadata).length > 0 &&
+        `Details:\n${JSON.stringify(this.metadata, null, 2)}`,
+      !this.speaksFirst &&
+        "You wait for the agent to speak first and never open the conversation yourself.",
+    ].filter(Boolean);
+    return `<persona>\n${sections.join("\n\n")}\n</persona>`;
   }
 }
 
@@ -53,14 +104,27 @@ export function resolvePersona(
   return { persona, userDescription: persona.characteristics };
 }
 
-/** Dump a persona for file output, omitting defaults to keep rows small. */
+/**
+ * Dump a persona for file output, omitting defaults to keep rows small. The
+ * names are Python's, so either SDK can load the file.
+ */
 export function serializePersona(
   persona?: Persona,
 ): Record<string, unknown> | null {
   if (!persona) return null;
-  return persona.name
-    ? { name: persona.name, characteristics: persona.characteristics }
-    : { characteristics: persona.characteristics };
+  const fields: [string, unknown][] = [
+    ["name", persona.name || undefined],
+    ["characteristics", persona.characteristics],
+    ["metadata", persona.metadata],
+    ["speaks_first", persona.speaksFirst === false ? false : undefined],
+    ["muted", persona.muted || undefined],
+    ["voice", persona.voice],
+    ["multilingual_stt", persona.multilingualStt || undefined],
+    ["hold_timeout", persona.holdTimeout],
+  ];
+  return Object.fromEntries(
+    fields.filter(([, value]) => value !== undefined && value !== null),
+  );
 }
 
 /**
@@ -71,12 +135,20 @@ export function serializePersona(
  */
 export function personaFromRecord(rawPersona: unknown): Persona | undefined {
   if (rawPersona instanceof Persona) return rawPersona;
-  if (rawPersona && typeof rawPersona === "object") {
-    const { characteristics, name } = rawPersona as {
-      characteristics?: string;
-      name?: string;
-    };
-    if (characteristics) return new Persona({ characteristics, name });
-  }
-  return undefined;
+  if (!rawPersona || typeof rawPersona !== "object") return undefined;
+  const record = rawPersona as Record<string, any>;
+  if (!record.characteristics) return undefined;
+  // Python writes a field it has no value for as null.
+  const read = (camel: string, snake: string = camel) =>
+    record[camel] ?? record[snake] ?? undefined;
+  return new Persona({
+    characteristics: record.characteristics,
+    name: read("name"),
+    metadata: read("metadata"),
+    voice: read("voice"),
+    speaksFirst: read("speaksFirst", "speaks_first"),
+    muted: read("muted"),
+    multilingualStt: read("multilingualStt", "multilingual_stt"),
+    holdTimeout: read("holdTimeout", "hold_timeout"),
+  });
 }
