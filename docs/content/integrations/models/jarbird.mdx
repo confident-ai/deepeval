@@ -1,0 +1,145 @@
+---
+id: jarbird
+title: Jarbird
+sidebar_label: Jarbird
+languages: [python, typescript]
+---
+
+`deepeval` works with [Jarbird](https://jarbird.com/) out of the box through `OpenRouterModel` by pointing `base_url` to `https://jarbird.com/api/v1`. Jarbird is an OpenRouter-compatible router for synchronous Claude and OpenAI API models (`0%` beta markup, capped at OpenRouter list prices, with automatic failover before streaming starts).
+
+### Command Line
+
+To configure Jarbird as your default `deepeval` judge model through the CLI, point the OpenRouter provider at Jarbird's base URL and enter your `JARBIRD_API_KEY` when prompted:
+
+```bash
+deepeval set-openrouter \
+    --model "anthropic/claude-sonnet-5.6" \
+    --base-url "https://jarbird.com/api/v1" \
+    --temperature=0 \
+    --prompt-api-key
+```
+
+:::info
+The CLI command above sets this OpenRouter-compatible endpoint as the default provider for all metrics unless overridden in code. To switch back to another default provider, run:
+
+```bash
+deepeval unset-openrouter
+```
+:::
+
+:::tip[Persisting settings]
+You can persist CLI settings with the optional `--save` flag.
+See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+:::
+
+### In Code
+
+Pass `base_url="https://jarbird.com/api/v1"` (Python) or `baseURL: "https://jarbird.com/api/v1"` (TypeScript) to `OpenRouterModel`:
+
+<Switch>
+
+<Case id="python">
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+import os
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import OpenRouterModel
+
+model = OpenRouterModel(
+    model="anthropic/claude-sonnet-5.6",
+    api_key=os.environ["JARBIRD_API_KEY"],
+    base_url="https://jarbird.com/api/v1",
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+For sensitive evaluation datasets, pin requests to OpenRouter at list price with `provider.zdr: true` via `generation_kwargs`:
+
+```python
+zdr_model = OpenRouterModel(
+    model="anthropic/claude-sonnet-5.6",
+    api_key=os.environ["JARBIRD_API_KEY"],
+    base_url="https://jarbird.com/api/v1",
+    generation_kwargs={
+        "extra_body": {
+            "provider": {"zdr": True},
+        },
+    },
+)
+```
+
+</Tab>
+<Tab value="ENV">
+
+Set `USE_OPENROUTER_MODEL=1`, `OPENROUTER_BASE_URL="https://jarbird.com/api/v1"`, and `OPENROUTER_API_KEY="<your-jarbird-api-key>"` in your environment, then pass any synchronous model ID from `GET https://jarbird.com/api/v1/models?limit=1000` (such as `anthropic/claude-sonnet-5.6` or `anthropic/claude-opus-5.6`):
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+
+answer_relevancy = AnswerRelevancyMetric(
+    model="anthropic/claude-sonnet-5.6",
+)
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+<Case id="typescript">
+
+<Tabs items={["TypeScript", "ENV"]}>
+<Tab value="TypeScript">
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { OpenRouterModel } from "deepeval/models";
+
+const model = new OpenRouterModel({
+  model: "anthropic/claude-sonnet-5.6",
+  apiKey: process.env.JARBIRD_API_KEY,
+  baseURL: "https://jarbird.com/api/v1",
+});
+
+const answerRelevancy = new AnswerRelevancyMetric({ model });
+```
+
+For sensitive evaluation datasets, pass `provider: { zdr: true }` inline to pin calls to OpenRouter at list price:
+
+```typescript
+const zdrModel = new OpenRouterModel({
+  model: "anthropic/claude-sonnet-5.6",
+  apiKey: process.env.JARBIRD_API_KEY,
+  baseURL: "https://jarbird.com/api/v1",
+  provider: { zdr: true },
+});
+```
+
+</Tab>
+<Tab value="ENV">
+
+Set `OPENROUTER_BASE_URL="https://jarbird.com/api/v1"`, `OPENROUTER_MODEL_NAME="anthropic/claude-sonnet-5.6"`, and `OPENROUTER_API_KEY="<your-jarbird-api-key>"` in your environment, then instantiate `OpenRouterModel` with no arguments:
+
+```typescript
+import { AnswerRelevancyMetric } from "deepeval/metrics";
+import { OpenRouterModel } from "deepeval/models";
+
+const answerRelevancy = new AnswerRelevancyMetric({
+  model: new OpenRouterModel(),
+});
+```
+
+</Tab>
+</Tabs>
+
+</Case>
+
+</Switch>
+
+:::note[Relay privacy and pricing]
+Ordinary third-party discount relays can observe prompts and responses. For sensitive evaluation datasets, set `provider.zdr: true` as shown above to bypass discount relays and pin calls to OpenRouter at list price, or use a direct vendor API key. See [Jarbird Compare](https://jarbird.com/compare/) for live pricing and [Jarbird Safety](https://jarbird.com/safety/) for relay and ZDR details.
+:::
