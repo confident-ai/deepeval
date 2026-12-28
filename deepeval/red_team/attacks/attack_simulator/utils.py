@@ -24,6 +24,11 @@ def _max_retries() -> int:
         return 3
 
 
+def _is_provider_failure(error: Exception) -> bool:
+    status_code = getattr(error, "status_code", None)
+    return isinstance(status_code, int) and status_code != 400
+
+
 def add_cost(*costs):
     """Combine simulation/evaluation costs where ``None`` means 'no cost
     reported' (non-native models). Returns ``None`` only when every input is
@@ -133,6 +138,8 @@ def generate_with_cost(
                         return schema(**data), None
 
         except Exception as e:
+            if _is_provider_failure(e):
+                raise
             last_error = e
             if attempt < max_retries - 1:
                 from deepeval.red_team.attacks.single_turn.escalation_constants import (
@@ -150,9 +157,7 @@ def generate_with_cost(
                 )
                 time.sleep(sleep_time)
 
-    raise RuntimeError(
-        f"Failed to generate after {max_retries} attempts. Last error: {last_error}"
-    )
+    raise last_error
 
 
 def generate(
@@ -235,6 +240,8 @@ async def a_generate_with_cost(
                         return schema(**data), None
 
         except Exception as e:
+            if _is_provider_failure(e):
+                raise
             last_error = e
             if attempt < max_retries - 1:
                 from deepeval.red_team.attacks.single_turn.escalation_constants import (
@@ -252,9 +259,7 @@ async def a_generate_with_cost(
                 )
                 await asyncio.sleep(sleep_time)
 
-    raise RuntimeError(
-        f"Failed to async generate after {max_retries} attempts. Last error: {last_error}"
-    )
+    raise last_error
 
 
 async def a_generate(
