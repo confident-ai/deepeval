@@ -150,6 +150,8 @@ async function runComparison(
         error: metric.error,
         evaluationModel: metric.evaluationModel,
         evaluationCost: metric.evaluationCost,
+        inputTokenCount: metric.inputTokens,
+        outputTokenCount: metric.outputTokens,
         verboseLogs: metric.verboseLogs,
         runDuration: (Date.now() - caseStart) / 1000,
       });

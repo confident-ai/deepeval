@@ -97,11 +97,11 @@ export class ConversationalJevEval extends BaseConversationalMetric {
       this.evaluationCost = 0;
 
       const state = constructMultiTurnState(this.evaluationParams, testCase);
-      const { answers, cost } = await this.systemOneModel.decide(
+      const { answers, ...usage } = await this.systemOneModel.decide(
         state,
         buildQuestions(this.questions),
       );
-      this.accrueCost(cost);
+      this.accrueUsage(usage);
       this.finalize(outcomesFromAnswers(this.questions, answers));
       return this.score as number;
     } finally {

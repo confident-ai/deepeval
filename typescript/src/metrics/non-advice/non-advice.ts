@@ -84,7 +84,7 @@ export class NonAdviceMetric extends BaseMetric {
       prepareMeasure(this, testCase);
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
-      this.advices = await this.generateAdvices(testCase.actualOutput);
+      this.advices = await this.generateAdvices(testCase.actualOutput!);
       this.verdicts = await this.generateVerdicts();
       this.score = this.calculateScore();
       this.reason = await this.generateReason();

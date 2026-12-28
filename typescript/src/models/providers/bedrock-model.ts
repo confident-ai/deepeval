@@ -119,15 +119,15 @@ export class AmazonBedrockModel extends DeepEvalBaseLLM {
 
     const blocks: any[] = response.output?.message?.content ?? [];
     const text: string = blocks.map((block) => block.text ?? "").join("");
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       response.usage?.inputTokens,
       response.usage?.outputTokens,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

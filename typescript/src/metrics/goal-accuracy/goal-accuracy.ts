@@ -226,8 +226,8 @@ export class GoalAccuracyMetric extends BaseConversationalMetric {
       plan_evalautions: planEvaluations,
     });
     // Free-text reason (no schema), mirroring Python's raw `model.generate`.
-    const { output, cost } = await this.model!.generate(prompt);
-    this.accrueCost(cost);
+    const { output, ...usage } = await this.model!.generate(prompt);
+    this.accrueUsage(usage);
     return output;
   }
 

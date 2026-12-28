@@ -108,7 +108,7 @@ export async function systemOneVerdicts<Item, V>(
     metric.systemOneModel!.noul(state, questions),
   );
   if (result === undefined) return undefined;
-  metric.accrueCost(result.cost);
+  metric.accrueUsage(result);
   recordConfidence(metric, result.answers);
   return s.items.map((item, i) => {
     const answer = result.answers[questionKey(s, i)];

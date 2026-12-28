@@ -46,7 +46,7 @@ function conversationLevelValue(
     case MultiTurnParams.EXPECTED_TOOLS:
       return testCase.expectedTools && JSON.stringify(testCase.expectedTools);
     case MultiTurnParams.METADATA:
-      return testCase.additionalMetadata;
+      return testCase.metadata;
     case MultiTurnParams.TAGS:
       return testCase.tags;
     case MultiTurnParams.CONTEXT:

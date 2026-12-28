@@ -1,5 +1,6 @@
 import { isVerboseMode } from "@/env-flags";
 import { DeepEvalBaseLLM } from "@/models";
+import type { ModelUsage } from "@/models/utils";
 import type { EvalModeName } from "@/config/eval-mode";
 import type { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import type { QuestionOutcome } from "@/metrics/jev-eval/questions";
@@ -61,6 +62,10 @@ export abstract class BaseMetricCore {
   flaky: boolean = false;
   error?: string;
   evaluationCost?: number;
+  /** Tokens sent to the judge's model in this measure. */
+  inputTokens?: number;
+  /** Tokens the judge's model wrote in this measure. */
+  outputTokens?: number;
   verboseLogs?: string;
   skipped: boolean = false;
   requiresTrace: boolean = false;
@@ -250,18 +255,29 @@ export abstract class BaseMetricCore {
     }
   }
 
+  /** Unlike cost, known even for a model without prices. */
+  accrueUsage(usage: ModelUsage): void {
+    this.accrueCost(usage.cost);
+    if (usage.inputTokens != null)
+      this.inputTokens = (this.inputTokens ?? 0) + usage.inputTokens;
+    if (usage.outputTokens != null)
+      this.outputTokens = (this.outputTokens ?? 0) + usage.outputTokens;
+  }
+
   get name(): string {
     return "Base Metric";
   }
 }
 
 /**
- * Record the measure and clear per-measure System One bookkeeping so a reused
+ * Record the measure and clear per-measure token and System One state so a reused
  * metric starts clean. Every measure runs this, through `startProgress` or the
  * batched System One path in `evaluate()`.
  * @internal
  */
 export function startMeasure(metric: BaseMetricCore): void {
+  metric.inputTokens = undefined;
+  metric.outputTokens = undefined;
   metric.confidence = undefined;
   metric.systemOneFallbackReason = undefined;
   metric.systemOneOutcomes = undefined;

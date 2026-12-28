@@ -47,6 +47,8 @@ export interface MetricData {
   flaky: boolean;
   evaluationModel?: string;
   evaluationCost?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
   verboseLogs?: string;
   error?: string;
   skipped: boolean;
@@ -120,6 +122,8 @@ export const ApiMetricDataSchema = z.object({
   evaluationModel: z.string().nullish(),
   error: z.string().nullish(),
   evaluationCost: z.number().nullish(),
+  inputTokenCount: z.number().nullish(),
+  outputTokenCount: z.number().nullish(),
   verboseLogs: z.string().nullish(),
 });
 export type ApiMetricData = z.infer<typeof ApiMetricDataSchema>;
@@ -148,6 +152,8 @@ export interface ArenaCaseResult {
   error?: string;
   evaluationModel?: string;
   evaluationCost?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
   verboseLogs?: string;
   runDuration: number;
 }

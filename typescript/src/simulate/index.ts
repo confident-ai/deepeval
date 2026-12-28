@@ -161,7 +161,7 @@ export class ConversationSimulator {
       expectedOutcome: golden.expectedOutcome,
       context: golden.context,
       name: golden.name,
-      additionalMetadata: golden.additionalMetadata,
+      metadata: golden.additionalMetadata,
       comments: golden.comments,
       _datasetRank: golden._datasetRank,
       _datasetAlias: golden._datasetAlias,

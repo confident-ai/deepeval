@@ -103,11 +103,11 @@ export function resolveRetrievalContext(
 export class LLMTestCase {
   expectations?: Expectations;
   input: string;
-  actualOutput: string;
+  actualOutput?: string;
   expectedOutput?: string;
   context?: string[];
   retrievalContext?: (string | RetrievedContextData)[];
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   comments?: string;
   toolsCalled?: ToolCall[];
   expectedTools?: ToolCall[];
@@ -121,6 +121,12 @@ export class LLMTestCase {
   outputTokenCount?: number;
   completionTime?: number;
   name?: string;
+  tags?: string[];
+  /**
+   * Classifier name to the label it should give this test case, or for a
+   * multi-label classifier, the exact list of labels.
+   */
+  expectedLabels?: Record<string, string | string[]>;
   multimodal: boolean = false;
   /** A flaky test case reports its failures without failing the run. */
   flaky: boolean = false;
@@ -134,10 +140,12 @@ export class LLMTestCase {
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
     input: string;
-    actualOutput: string;
+    actualOutput?: string;
     expectedOutput?: string;
     context?: string[];
     retrievalContext?: (string | RetrievedContextData)[];
+    metadata?: Record<string, any>;
+    /** @deprecated Use `metadata` instead. */
     additionalMetadata?: Record<string, any>;
     comments?: string;
     toolsCalled?: ToolCall[];
@@ -152,6 +160,8 @@ export class LLMTestCase {
     outputTokenCount?: number;
     completionTime?: number;
     name?: string;
+    tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     multimodal?: boolean;
     flaky?: boolean;
     _datasetRank?: number;
@@ -164,7 +174,7 @@ export class LLMTestCase {
     this.expectedOutput = params.expectedOutput;
     this.context = params.context;
     this.retrievalContext = params.retrievalContext;
-    this.additionalMetadata = params.additionalMetadata;
+    this.metadata = params.metadata ?? params.additionalMetadata;
     this.comments = params.comments;
     this.toolsCalled = params.toolsCalled;
     this.expectedTools = params.expectedTools;
@@ -178,12 +188,23 @@ export class LLMTestCase {
     this.outputTokenCount = params.outputTokenCount;
     this.completionTime = params.completionTime;
     this.name = params.name;
+    this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
     this.flaky = params.flaky ?? false;
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
     this.multimodal = params.multimodal ?? this.detectMultimodal();
     this.validate();
+  }
+
+  /** @deprecated Use {@link metadata} instead. */
+  get additionalMetadata(): Record<string, any> | undefined {
+    return this.metadata;
+  }
+
+  set additionalMetadata(value: Record<string, any> | undefined) {
+    this.metadata = value;
   }
 
   public getImagesMapping(): Record<string, MLLMImage> | undefined {

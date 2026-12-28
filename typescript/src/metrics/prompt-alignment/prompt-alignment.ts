@@ -89,12 +89,12 @@ export class PromptAlignmentMetric extends BaseMetric {
 
       this.verdicts = await this.generateVerdicts(
         testCase.input,
-        testCase.actualOutput,
+        testCase.actualOutput!,
       );
       this.score = this.calculateScore();
       this.reason = await this.generateReason(
         testCase.input,
-        testCase.actualOutput,
+        testCase.actualOutput!,
       );
       this.success = this.isSuccessful();
 

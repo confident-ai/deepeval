@@ -6,13 +6,14 @@ import {
   type ModelData,
   type ModelNamespace,
 } from "@/models/registry";
-import { computeCost } from "@/models/utils";
+import { computeCost, type ModelUsage } from "@/models/utils";
 import { observeMethods } from "@/tracing/internal";
 import { SpanType } from "@/tracing/tracing";
 
-export interface GenerationResult<T = string> {
+export type { ModelUsage };
+
+export interface GenerationResult<T = string> extends ModelUsage {
   output: T;
-  cost: number | null;
 }
 
 export interface TokenLogProb {
@@ -31,9 +32,8 @@ export interface ContentTokenLogProbs extends TokenLogProb {
  * agnostic, unlike Python which passes OpenAI's `ChatCompletion` straight
  * through.
  */
-export interface RawGenerationResult {
+export interface RawGenerationResult extends ModelUsage {
   output: string;
-  cost: number | null;
   logProbs?: ContentTokenLogProbs[];
 }
 
@@ -177,6 +177,18 @@ export abstract class DeepEvalBaseLLM {
         this.envCost("OUTPUT") ??
         this.modelData.outputPrice,
     );
+  }
+
+  /** The tokens a call used, and what they cost. */
+  protected resolveUsage(
+    inputTokens: number | null | undefined,
+    outputTokens: number | null | undefined,
+  ): ModelUsage {
+    return {
+      cost: this.resolveCost(inputTokens, outputTokens),
+      inputTokens: inputTokens ?? undefined,
+      outputTokens: outputTokens ?? undefined,
+    };
   }
 
   supportsMultimodal(): boolean | null {

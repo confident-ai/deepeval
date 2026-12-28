@@ -81,15 +81,15 @@ export class OllamaModel extends DeepEvalBaseLLM {
 
     const response = await client.chat(request);
     const text: string = response.message?.content ?? "";
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       response.prompt_eval_count,
       response.eval_count,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

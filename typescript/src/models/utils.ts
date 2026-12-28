@@ -1,5 +1,14 @@
 import { z, type ZodType } from "zod";
 
+/** What a model call used, alongside its output. */
+export interface ModelUsage {
+  /** In USD. `null` when the model's prices aren't known. */
+  cost: number | null;
+  /** Unset when the provider doesn't report it. */
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
 export function computeCost(
   inputTokens: number | null | undefined,
   outputTokens: number | null | undefined,

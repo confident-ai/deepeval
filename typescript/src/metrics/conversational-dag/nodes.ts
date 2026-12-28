@@ -57,7 +57,7 @@ export function isValidTurnWindow(
 const TURN_FIELDS: Partial<Record<MultiTurnParams, (turn: Turn) => unknown>> = {
   [MultiTurnParams.ROLE]: (turn) => turn.role,
   [MultiTurnParams.CONTENT]: (turn) => turn.content,
-  [MultiTurnParams.METADATA]: (turn) => turn.additionalMetadata,
+  [MultiTurnParams.METADATA]: (turn) => turn.metadata,
   [MultiTurnParams.RETRIEVAL_CONTEXT]: (turn) => turn.retrievalContext,
   [MultiTurnParams.TOOLS_CALLED]: (turn) => turn.toolsCalled,
   [MultiTurnParams.MCP_TOOLS]: (turn) => turn.mcpToolsCalled,

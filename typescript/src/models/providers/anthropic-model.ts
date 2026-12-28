@@ -158,15 +158,15 @@ export class AnthropicModel extends DeepEvalBaseLLM {
       .filter((block: any) => block.type === "text")
       .map((block: any) => block.text)
       .join("");
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       message.usage?.input_tokens,
       message.usage?.output_tokens,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

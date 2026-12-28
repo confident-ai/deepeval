@@ -36,6 +36,7 @@ function convertTurn(turn: Turn, order: number) {
     userId: turn.userId,
     retrievalContext: resolveRetrievalContext(turn.retrievalContext),
     toolsCalled: turn.toolsCalled?.map(convertTool),
+    metadata: turn.metadata,
   };
 }
 
@@ -89,7 +90,8 @@ export function buildTestCaseEntry(
 ): PersistedCase {
   const success = aggregateSuccess(metricsData);
   const evaluationCost = caseCost(metricsData);
-  const metricsDataApi = withoutExpectations(metricsData).map(convertMetricData);
+  const metricsDataApi =
+    withoutExpectations(metricsData).map(convertMetricData);
   const expectationsMetric = metricsData.find((m) => m.expectationsData);
   const expectationsData = expectationsMetric && {
     ...expectationsMetric.expectationsData,
@@ -119,6 +121,10 @@ export function buildTestCaseEntry(
         expectedOutcome: testCase.expectedOutcome,
         expectedTools: testCase.expectedTools?.map(convertTool),
         userDescription: testCase.userDescription,
+        context: testCase.context,
+        metadata: testCase.metadata,
+        comments: testCase.comments,
+        tags: testCase.tags,
         imagesMapping: testCase.getImagesMapping(),
       },
     };
@@ -139,6 +145,13 @@ export function buildTestCaseEntry(
       retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
       toolsCalled: testCase.toolsCalled?.map(convertTool),
       expectedTools: testCase.expectedTools?.map(convertTool),
+      tokenCost: testCase.tokenCost,
+      inputTokenCount: testCase.inputTokenCount,
+      outputTokenCount: testCase.outputTokenCount,
+      completionTime: testCase.completionTime,
+      metadata: testCase.metadata,
+      comments: testCase.comments,
+      tags: testCase.tags,
       success,
       flaky: testCase.flaky,
       metricsData: metricsDataApi,
@@ -271,6 +284,8 @@ function arenaMetricData(
     flaky: false,
     evaluationModel: r.evaluationModel,
     evaluationCost: r.evaluationCost,
+    inputTokenCount: r.inputTokenCount,
+    outputTokenCount: r.outputTokenCount,
     verboseLogs: r.verboseLogs,
     ...(r.error != null
       ? { success: false, error: r.error }

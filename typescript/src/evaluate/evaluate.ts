@@ -388,6 +388,8 @@ function buildMetricData(metric: BaseMetricCore): MetricData {
     flaky: metric.flaky,
     evaluationModel: metric.evaluationModel,
     evaluationCost: metric.evaluationCost,
+    inputTokenCount: metric.inputTokens,
+    outputTokenCount: metric.outputTokens,
     verboseLogs: metric.verboseLogs,
     error: metric.error,
     skipped: metric.skipped,

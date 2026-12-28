@@ -37,7 +37,7 @@ export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
         tokenCost: llmTestCase.tokenCost,
         inputTokenCount: llmTestCase.inputTokenCount,
         outputTokenCount: llmTestCase.outputTokenCount,
-        additionalMetadata: llmTestCase.additionalMetadata,
+        additionalMetadata: llmTestCase.metadata,
       }),
     );
   }
@@ -52,12 +52,12 @@ export function convertGoldensToTestCases(
   return goldens.map((golden, index) => {
     return createLLMTestCase({
       input: golden.input,
-      actualOutput: golden.actualOutput || "",
+      actualOutput: golden.actualOutput,
       expectations: golden.expectations,
       expectedOutput: golden.expectedOutput,
       context: golden.context,
       retrievalContext: golden.retrievalContext,
-      additionalMetadata: golden.additionalMetadata,
+      metadata: golden.additionalMetadata,
       toolsCalled: golden.toolsCalled,
       expectedTools: golden.expectedTools,
       tokenCost: golden.tokenCost,
@@ -93,7 +93,7 @@ export function convertConvoTestCasesToConvoGoldens(
         ? new Persona({ characteristics: testCase.userDescription })
         : undefined,
       context: testCase.context,
-      additionalMetadata: testCase.additionalMetadata,
+      additionalMetadata: testCase.metadata,
     });
   });
 }
@@ -113,7 +113,7 @@ export function convertConvoGoldensToConvoTestCases(
       expectedTools: golden.expectedTools,
       context: golden.context,
       name: golden.name,
-      additionalMetadata: golden.additionalMetadata,
+      metadata: golden.additionalMetadata,
       comments: golden.comments,
       _datasetRank: index,
       _datasetAlias: alias,
@@ -125,11 +125,11 @@ export function convertConvoGoldensToConvoTestCases(
 function createLLMTestCase(params: {
   expectations?: Expectations;
   input: string;
-  actualOutput: string;
+  actualOutput?: string;
   expectedOutput?: string;
   context?: string[];
   retrievalContext?: (string | RetrievedContextData)[];
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   toolsCalled?: ToolCall[];
   expectedTools?: ToolCall[];
   comments?: string;
@@ -156,7 +156,7 @@ function createConversationalTestCase(params: {
   expectedTools?: ToolCall[];
   context?: string[];
   name?: string;
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   comments?: string;
   tags?: string[];
   _datasetRank?: number;
@@ -286,7 +286,7 @@ export function formatTurns(turns: Turn[]): string {
       mcp_tools_called: serializeModels(turn.mcpToolsCalled) ?? null,
       mcp_resources_called: serializeModels(turn.mcpResourcesCalled) ?? null,
       mcp_prompts_called: serializeModels(turn.mcpPromptsCalled) ?? null,
-      metadata: turn.additionalMetadata ?? null,
+      metadata: turn.metadata ?? null,
     })),
   );
 }
@@ -438,7 +438,7 @@ export function parseTurns(value: unknown): Turn[] {
         "mcpPromptsCalled",
         (c) => new MCPPromptCall(c),
       ),
-      additionalMetadata: (t.metadata ?? pickKey(t, "additional_metadata")) as
+      metadata: (t.metadata ?? pickKey(t, "additional_metadata")) as
         | Record<string, any>
         | undefined,
     });

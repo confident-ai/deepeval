@@ -7,6 +7,7 @@ export {
   ToolCallParams,
   ToolCallType,
 } from "@/test-case/llm-test-case";
+export { Audio, type AudioMetadata, type AudioParams } from "@/test-case/audio";
 export {
   ConversationalTestCase,
   Turn,

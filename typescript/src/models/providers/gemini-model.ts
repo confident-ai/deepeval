@@ -118,15 +118,15 @@ export class GeminiModel extends DeepEvalBaseLLM {
     });
 
     const text: string = response.text ?? "";
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       response.usageMetadata?.promptTokenCount,
       response.usageMetadata?.candidatesTokenCount,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

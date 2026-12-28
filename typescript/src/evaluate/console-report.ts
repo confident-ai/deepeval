@@ -296,7 +296,7 @@ export function printResultsTable(
       lines.push(
         ...wrapLabeledLine(
           `${CYAN}${BOLD}Actual Output:${RESET} `,
-          String(tc.actualOutput),
+          String(tc.actualOutput ?? "None"),
           inner,
         ),
       );
@@ -502,7 +502,7 @@ export function exportToMarkdown(
       }
     } else {
       md.push(`- **Input:** ${tc.input}`);
-      md.push(`- **Actual Output:** ${tc.actualOutput}`);
+      md.push(`- **Actual Output:** ${tc.actualOutput ?? "None"}`);
       if (tc.expectedOutput && tc.expectedOutput !== "N/A") {
         md.push(`- **Expected Output:** ${tc.expectedOutput}`);
       }

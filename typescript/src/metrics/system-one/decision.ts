@@ -23,6 +23,7 @@ import {
 } from "@/config/eval-mode";
 import { DeepEvalError } from "@/errors";
 import { BaseMetricCore } from "@/metrics/base-metrics";
+import type { ModelUsage } from "@/models/utils";
 import { SystemOneContextLimitError } from "@/models/system-one/limits";
 import {
   SystemOneAnswers,
@@ -250,11 +251,11 @@ export interface SystemOneScoreSpec {
 
 async function askOne<A extends { confidence: number }>(
   metric: BaseMetricCore,
-  ask: () => Promise<{ answers: Record<string, A>; cost: number | null }>,
+  ask: () => Promise<{ answers: Record<string, A> } & ModelUsage>,
 ): Promise<A | undefined> {
   const result = await systemOneCall(metric, ask);
   if (result === undefined) return undefined;
-  metric.accrueCost(result.cost);
+  metric.accrueUsage(result);
   recordConfidence(metric, result.answers);
   const answer = result.answers.verdict;
   if (!answer) {

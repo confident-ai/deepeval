@@ -75,9 +75,9 @@ export class JsonCorrectnessMetric extends BaseMetric {
       checkSingleTurnParams(testCase, this.requiredParams, this);
       this.evaluationCost = this.usingNativeModel ? 0 : undefined;
 
-      const validJson = this.isValidJson(testCase.actualOutput);
+      const validJson = this.isValidJson(testCase.actualOutput!);
       this.score = validJson ? 1 : 0;
-      this.reason = await this.generateReason(testCase.actualOutput);
+      this.reason = await this.generateReason(testCase.actualOutput!);
       this.success = this.isSuccessful();
 
       this.verboseLogs = constructVerboseLogs(this, [

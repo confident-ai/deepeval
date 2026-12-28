@@ -172,8 +172,8 @@ export async function generateWithSchema<T>(
     }
     throw new Error("This metric has no model configured.");
   }
-  const { output, cost } = await metric.model.generate(prompt, schema);
-  metric.accrueCost(cost);
+  const { output, ...usage } = await metric.model.generate(prompt, schema);
+  metric.accrueUsage(usage);
 
   // Every shipped provider parses against the schema itself, so this is a
   // no-op for them. A custom model that ignores the `schema` argument hands

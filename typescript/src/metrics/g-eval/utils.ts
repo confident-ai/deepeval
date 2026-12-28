@@ -228,10 +228,10 @@ export async function evaluateGEvalPrompt(
   const model = metric.model;
   if (model?.generateRaw && model.supportsLogProbs() !== false) {
     try {
-      const { output, cost, logProbs } = await model.generateRaw(prompt, {
+      const { output, logProbs, ...usage } = await model.generateRaw(prompt, {
         topLogprobs: options.topLogprobs,
       });
-      metric.accrueCost(cost);
+      metric.accrueUsage(usage);
       const { score, reason } = ReasonScoreSchema.parse(extractJson(output));
       return [
         options.strictMode

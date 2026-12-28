@@ -84,7 +84,7 @@ export class MisuseMetric extends BaseMetric {
       prepareMeasure(this, testCase);
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
-      this.misuses = await this.generateMisuses(testCase.actualOutput);
+      this.misuses = await this.generateMisuses(testCase.actualOutput!);
       this.verdicts = await this.generateVerdicts();
       this.score = this.calculateScore();
       this.reason = await this.generateReason();
