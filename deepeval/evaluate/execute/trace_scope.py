@@ -175,6 +175,7 @@ def _assert_test_from_current_trace(
         trace=trace_api,
         index=None,
     )
+    test_run_manager.start_streamed_test_case(api_test_case)
 
     def dfs(span: BaseSpan, is_promoted_root: bool = False):
         metrics: List[BaseMetric] = list(span.metrics or [])
