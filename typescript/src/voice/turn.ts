@@ -19,7 +19,11 @@ export interface AgentEvent {
   /** What the agent heard the caller say. */
   providerTranscript?: string;
   turnComplete?: boolean;
+  /** The agent stopped, and dropped what it had sent but not said yet. */
+  interrupted?: boolean;
   callEnded?: boolean;
+  /** The agent failed, which ends the simulation. */
+  error?: Error;
 }
 
 /** Events in the order they came, for one reader at a time. */

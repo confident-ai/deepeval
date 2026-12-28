@@ -1,19 +1,27 @@
 import * as path from "node:path";
 import type { ConversationalGolden } from "@/dataset/golden";
 import type { Persona } from "@/dataset/persona";
+import { DeepEvalError } from "@/errors";
 import { getLogger } from "@/logger";
 import type { AgentChannel } from "@/simulate/channel";
 import { type ConversationalTestCase, Turn } from "@/test-case";
 import { Audio } from "@/test-case/audio";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
+import { withBackground } from "@/voice/background";
 import type { VoiceConfig } from "@/voice/config";
 import type { BaseVoiceConnector } from "@/voice/connectors/base";
+import {
+  hearInterruptibly,
+  Interrupter,
+  type Interjection,
+} from "@/voice/interruption";
+import type { VoiceLine } from "@/voice/line";
 import {
   createRunFolder,
   safeFolderName,
   saveConversationAudio,
 } from "@/voice/output";
-import { hasSound, readPcm, silence, toAudio } from "@/voice/pcm";
+import { hasSound, readPcm, silence, toAudio, type Pcm } from "@/voice/pcm";
 import { renderCall } from "@/voice/timeline";
 import { now, type AgentSpeech } from "@/voice/turn";
 
@@ -58,13 +66,23 @@ export class VoiceChannel implements AgentChannel {
   private readonly connector: BaseVoiceConnector;
   private readonly persona?: Persona;
   private connectedAt = 0;
+  private readonly interrupter?: Interrupter;
+  private line?: VoiceLine;
 
   constructor(
     private readonly run: VoiceRun,
     golden: ConversationalGolden,
+    /** Write what the caller cuts in with, from the conversation so far. */
+    private readonly writeInterruption: (
+      turns: Turn[],
+      isFrustrated: boolean,
+    ) => Promise<string>,
   ) {
     this.connector = run.config.makeConnector();
     this.persona = golden.persona;
+    const behavior = this.persona?.interruptionBehavior;
+    if (behavior && !this.persona?.muted)
+      this.interrupter = new Interrupter(behavior);
   }
 
   get hasEnded(): boolean {
@@ -74,6 +92,12 @@ export class VoiceChannel implements AgentChannel {
   async open(): Promise<void> {
     await this.connector.connect();
     this.connectedAt = now();
+    if (!this.interrupter) return;
+    this.line = this.connector.openLine();
+    if (!this.line)
+      throw new DeepEvalError(
+        `A persona with an 'interruptionBehavior' can't talk over an agent through ${this.connector.constructor.name}. Extend BaseWebSocketConnector, or use one of the built-in connectors.`,
+      );
   }
 
   async close(): Promise<void> {
@@ -93,7 +117,7 @@ export class VoiceChannel implements AgentChannel {
       if (speech) await this.addAgentSpeech(turns, turns.length, speech);
       return;
     }
-    const greeting = await this.say(this.silence());
+    const greeting = await this.say(await this.silence());
     if (greeting.content || greeting.audio) turns.push(greeting);
   }
 
@@ -104,13 +128,77 @@ export class VoiceChannel implements AgentChannel {
   async exchange(turns: Turn[]): Promise<Turn> {
     // A golden's own last turn isn't spoken by a muted caller either.
     const text = this.persona?.muted ? "" : turns[turns.length - 1].content;
-    const audio = text.trim() ? await this.synthesize(text) : this.silence();
+    const interjection = this.interrupter?.cutsInNext
+      ? this.prepareInterjection([...turns])
+      : undefined;
+    // Awaited once it's needed, which a failure before then would beat it to.
+    interjection?.catch(() => {});
+    const audio = text.trim()
+      ? await this.synthesize(text)
+      : await this.silence();
     // Speaking takes time to prepare, and the agent may have filled it.
     await this.absorb(turns, turns.length - 1);
     // Replaced rather than changed, since it can be one of the golden's turns.
     const last = turns.length - 1;
     turns[last] = new Turn({ ...turns[last], audio });
-    return this.say(audio);
+    if (this.line && this.interrupter)
+      return this.sayInterruptibly(
+        this.line,
+        this.interrupter,
+        turns,
+        audio,
+        interjection,
+      );
+    const reply = await this.say(audio);
+    if (!this.hasEnded || reply.content || reply.audio) turns.push(reply);
+    return reply;
+  }
+
+  private async sayInterruptibly(
+    line: VoiceLine,
+    interrupter: Interrupter,
+    turns: Turn[],
+    audio: Audio,
+    interjection: Promise<Interjection | undefined> | undefined,
+  ): Promise<Turn> {
+    if (this.hasEnded) return new Turn({ role: "assistant", content: "" });
+    const { startedAt, speechEndedAt } = await line.say(await readPcm(audio));
+    audio.startTime = this.inCall(startedAt);
+    const reply = await hearInterruptibly({
+      line,
+      interrupter,
+      turns,
+      askedAt: speechEndedAt,
+      interjection,
+      transcribe: (pcm) => this.transcribe(toAudio(pcm)),
+      inCall: (at) => this.inCall(at),
+    });
+    if (reply) return reply;
+    const empty = new Turn({ role: "assistant", content: "" });
+    if (!this.hasEnded) {
+      this.warnSilent();
+      turns.push(empty);
+    }
+    return empty;
+  }
+
+  private async prepareInterjection(
+    turns: Turn[],
+  ): Promise<Interjection | undefined> {
+    const content = (
+      await this.writeInterruption(
+        turns,
+        this.interrupter?.isFrustrated ?? false,
+      )
+    ).trim();
+    if (!content) return undefined;
+    return { content, pcm: await readPcm(await this.synthesize(content)) };
+  }
+
+  private warnSilent(): void {
+    logger.warning(
+      "The agent didn't say anything. Check that it's running, and that it uses the audio format its connector expects.",
+    );
   }
 
   async finish(
@@ -149,10 +237,7 @@ export class VoiceChannel implements AgentChannel {
       ? hasSound(await readPcm(reply.audio), this.connector.silenceThresholdRms)
       : false;
     if (!hasSpeech && !reply.transcript) {
-      if (!this.hasEnded)
-        logger.warning(
-          "The agent didn't say anything. Check that it's running, and that it uses the audio format its connector expects.",
-        );
+      if (!this.hasEnded) this.warnSilent();
       return new Turn({
         role: "assistant",
         content: "",
@@ -197,11 +282,18 @@ export class VoiceChannel implements AgentChannel {
     // Nobody spoke in between, so it's the same turn after a pause.
     if (previous?.role === "assistant")
       turns[at - 1] = await continueTurn(previous, content, audio);
-    else turns.splice(at, 0, new Turn({ role: "assistant", content, audio }));
+    else {
+      this.interrupter?.replyBegan();
+      turns.splice(at, 0, new Turn({ role: "assistant", content, audio }));
+    }
   }
 
-  private silence(): Audio {
-    return toAudio(silence(SILENCE_S, this.connector.sampleRate));
+  private async silence(): Promise<Audio> {
+    return this.withBackground(silence(SILENCE_S, this.connector.sampleRate));
+  }
+
+  private async withBackground(speech: Pcm): Promise<Audio> {
+    return toAudio(await withBackground(speech, this.persona?.backgroundNoise));
   }
 
   private async synthesize(text: string): Promise<Audio> {
@@ -210,7 +302,7 @@ export class VoiceChannel implements AgentChannel {
     );
     this.run.ttsCost += cost ?? 0;
     // Written again, as a streamed WAV doesn't give its real length.
-    return toAudio(await readPcm(audio));
+    return this.withBackground(await readPcm(audio));
   }
 
   private async transcribe(audio: Audio): Promise<string> {

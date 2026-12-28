@@ -1,4 +1,5 @@
 import type { ConversationalGolden } from "@/dataset/golden";
+import { resolveTemplate } from "@/templates";
 import type { Turn } from "@/test-case";
 import { omitFields } from "@/test-case/conversational-test-case";
 
@@ -174,4 +175,30 @@ Example JSON Output for no match:
 
 JSON Output:
 `;
+}
+
+/** For what a caller cuts in with, before the agent has begun its reply. */
+export function interruptionPrompt(
+  golden: ConversationalGolden,
+  turns: Turn[],
+  language: string,
+  isFrustrated: boolean,
+): string {
+  const render = (method: string, variables = {}) =>
+    resolveTemplate(
+      "simulator",
+      "SimulatorInterruptTemplate",
+      method,
+      variables,
+    );
+  return render("write_interruption", {
+    frustrated: isFrustrated,
+    frustration_block: isFrustrated
+      ? render("interruption_frustration").trim()
+      : "",
+    language,
+    persona: personaBlock(golden),
+    scenario: golden.scenario ?? "",
+    previous_conversation: serializeTurnsForPrompt(turns),
+  });
 }

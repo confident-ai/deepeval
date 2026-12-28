@@ -7,6 +7,7 @@ export interface AudioFrame {
 export interface AudioSource {
   captureFrame(frame: any): Promise<void>;
   waitForPlayout(): Promise<void>;
+  clearQueue?(): void;
   close(): Promise<void>;
 }
 export interface Track {

@@ -24,6 +24,7 @@ import type { StoppingContext, StoppingController } from "@/simulate/stopping";
 import {
   checkExpectedOutcomePrompt,
   classifyEdgePrompt,
+  interruptionPrompt,
 } from "@/simulate/template";
 import { VoiceChannel, VoiceRun } from "@/simulate/voice-channel";
 import { captureConversationSimulatorRun } from "@/telemetry";
@@ -39,6 +40,7 @@ const DEFAULT_MAX_USER_SIMULATIONS = 10;
 /** An agent that never stops talking can't keep the user from replying. */
 const MAX_CATCH_UPS = 3;
 
+const interruptionSchema = z.object({ utterance: z.string() });
 const simulatedInputSchema = z.object({ simulated_input: z.string() });
 const completionSchema = z.object({
   is_complete: z.boolean(),
@@ -363,10 +365,15 @@ export class ConversationSimulator {
       }
 
       const startedAt = performance.now();
+      const before = turns.length;
+      const userTurns = countUserTurns(turns);
       const reply = await channel.exchange(turns);
-      if (hasEnded() && !reply.content && !reply.audio) return;
-      turns.push(reply);
-      await turnAdded();
+      const interruptions = countUserTurns(turns) - userTurns;
+      if (interruptions > 0) {
+        simulated += interruptions;
+        run.onUserTurn(index, Math.min(simulated, run.maxUserSimulations));
+      }
+      if (turns.length > before) await turnAdded();
       if (hasEnded()) return;
 
       if (holdTimeout !== undefined) {
@@ -390,7 +397,13 @@ export class ConversationSimulator {
     run: Run,
   ): AgentChannel {
     return run.voice
-      ? new VoiceChannel(run.voice, golden)
+      ? new VoiceChannel(run.voice, golden, async (turns, isFrustrated) => {
+          const { utterance } = await this.generate(
+            interruptionPrompt(golden, turns, this.language, isFrustrated),
+            interruptionSchema,
+          );
+          return utterance;
+        })
       : new CallbackChannel(
           this.options.modelCallback as ModelCallback,
           threadId,
@@ -524,6 +537,9 @@ export class ConversationSimulator {
     });
   }
 }
+
+const countUserTurns = (turns: Turn[]) =>
+  turns.filter(({ role }) => role === "user").length;
 
 function lastTurns(turns: Turn[]) {
   return {

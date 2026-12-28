@@ -2,9 +2,9 @@ import { DeepEvalError } from "@/errors";
 import { getLogger } from "@/logger";
 import {
   StreamingConnector,
-  type SentAudio,
   type StreamingConnectorOptions,
 } from "@/voice/connectors/base";
+import type { SentAudio, SpeakingOptions } from "@/voice/line";
 import {
   bytesToSamples,
   framesOf,
@@ -169,24 +169,28 @@ export abstract class BaseWebSocketConnector extends StreamingConnector {
     );
   }
 
-  protected async sendPcm(pcm: Pcm): Promise<SentAudio> {
+  protected async sendPcm(
+    pcm: Pcm,
+    { isStopped, isInterruption }: SpeakingOptions = {},
+  ): Promise<SentAudio> {
     const sampleRate = this.sendSampleRate;
     const pacer = new RealTimePacer();
     const sendAll = async (part: Pcm) => {
       for (const frame of framesOf(part)) {
         await pacer.next();
-        if (this.callEnded) return;
+        if (this.callEnded || isStopped?.()) return;
         this.send(this.encodeAudio(samplesToBytes(frame)));
       }
     };
     const startedAt = now();
     const samples = resample(pcm, sampleRate);
     await sendAll({ samples, sampleRate });
-    await sendAll(silence(this.trailingSilenceMs / 1000, sampleRate));
-    return {
-      startedAt,
-      speechEndedAt: startedAt + samples.length / sampleRate,
-    };
+    const speechEndedAt = isStopped?.()
+      ? now()
+      : startedAt + samples.length / sampleRate;
+    if (!isInterruption)
+      await sendAll(silence(this.trailingSilenceMs / 1000, sampleRate));
+    return { startedAt, speechEndedAt };
   }
 
   async disconnect(): Promise<void> {

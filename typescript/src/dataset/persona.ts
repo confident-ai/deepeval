@@ -1,3 +1,69 @@
+export type OverlapBehavior = "yield" | "adaptive" | "insist";
+
+export interface InterruptionBehaviorOptions {
+  /**
+   * How many of the agent's replies pass between interruptions. A pair is the
+   * fewest and the most, to pick from each time. Defaults to `[2, 3]`.
+   */
+  every?: number | [fewest: number, most: number];
+  /**
+   * What the caller does when the agent goes on talking: back off right away,
+   * hold on briefly, or keep going. Defaults to `adaptive`.
+   */
+  overlap?: OverlapBehavior;
+}
+
+export interface InterruptionBehavior {
+  every: [fewest: number, most: number];
+  overlap: OverlapBehavior;
+}
+
+export interface BackgroundNoiseOptions {
+  /** A 16-bit WAV file, or a link to one. */
+  audio: string;
+  /** From 0 to 1. Defaults to 0.3. */
+  volume?: number;
+}
+
+export type BackgroundNoise = Required<BackgroundNoiseOptions>;
+
+const DEFAULT_EVERY: [number, number] = [2, 3];
+const DEFAULT_VOLUME = 0.3;
+const OVERLAP_PROSE: Record<OverlapBehavior, string> = {
+  yield:
+    "If you both end up talking at once, you back off and let the agent finish.",
+  adaptive:
+    "If you both end up talking at once, you hold on briefly and then back off.",
+  insist:
+    "If you both end up talking at once, you keep talking until the agent stops.",
+};
+
+function resolveInterruptions({
+  every = DEFAULT_EVERY,
+  overlap = "adaptive",
+}: InterruptionBehaviorOptions): InterruptionBehavior {
+  const [fewest, most] = Array.isArray(every) ? every : [every, every];
+  if (!Number.isInteger(fewest) || !Number.isInteger(most) || fewest < 1)
+    throw new Error(
+      "'every' must be a whole number of the agent's replies of at least 1, or a pair of them.",
+    );
+  if (fewest > most)
+    throw new Error("The first number of 'every' can't be the higher one.");
+  if (!(overlap in OVERLAP_PROSE))
+    throw new Error("'overlap' must be 'yield', 'adaptive' or 'insist'.");
+  return { every: [fewest, most], overlap };
+}
+
+function resolveNoise({
+  audio,
+  volume = DEFAULT_VOLUME,
+}: BackgroundNoiseOptions): BackgroundNoise {
+  if (!audio) throw new Error("'backgroundNoise' needs an 'audio' file.");
+  if (!(volume >= 0 && volume <= 1))
+    throw new Error("The 'volume' of 'backgroundNoise' must be from 0 to 1.");
+  return { audio, volume };
+}
+
 export interface PersonaOptions {
   characteristics: string;
   name?: string;
@@ -7,6 +73,8 @@ export interface PersonaOptions {
   muted?: boolean;
   multilingualStt?: boolean;
   holdTimeout?: number;
+  interruptionBehavior?: InterruptionBehaviorOptions;
+  backgroundNoise?: BackgroundNoiseOptions;
 }
 
 /**
@@ -38,6 +106,10 @@ export class Persona {
   multilingualStt: boolean;
   /** Seconds without the agent saying anything before the caller hangs up. */
   holdTimeout?: number;
+  /** Has the caller talk over the agent. They never do without it. */
+  interruptionBehavior?: InterruptionBehavior;
+  /** What's heard behind the caller, such as a cafe or a car. */
+  backgroundNoise?: BackgroundNoise;
 
   constructor(params: PersonaOptions) {
     if (params.holdTimeout !== undefined && !(params.holdTimeout > 0)) {
@@ -51,6 +123,11 @@ export class Persona {
     this.muted = params.muted ?? false;
     this.multilingualStt = params.multilingualStt ?? false;
     this.holdTimeout = params.holdTimeout;
+    this.interruptionBehavior =
+      params.interruptionBehavior &&
+      resolveInterruptions(params.interruptionBehavior);
+    this.backgroundNoise =
+      params.backgroundNoise && resolveNoise(params.backgroundNoise);
   }
 
   /** Who the user is, with their name and the details they can give. */
@@ -71,11 +148,17 @@ export class Persona {
    * quoted, as `characteristics` can itself have quotes and several lines.
    */
   promptBlock(): string {
-    const sections = [
-      this.describe(),
+    const behavior = [
+      ...(this.interruptionBehavior
+        ? [
+            "You sometimes cut in while the agent is still speaking.",
+            OVERLAP_PROSE[this.interruptionBehavior.overlap],
+          ]
+        : []),
       !this.speaksFirst &&
         "You wait for the agent to speak first and never open the conversation yourself.",
     ].filter(Boolean);
+    const sections = [this.describe(), behavior.join("\n")].filter(Boolean);
     return `<persona>\n${sections.join("\n\n")}\n</persona>`;
   }
 }
@@ -130,6 +213,8 @@ export function serializePersona(
     ["voice", persona.voice],
     ["multilingual_stt", persona.multilingualStt || undefined],
     ["hold_timeout", persona.holdTimeout],
+    ["interruption_behavior", persona.interruptionBehavior],
+    ["background_noise", persona.backgroundNoise],
   ];
   return Object.fromEntries(
     fields.filter(([, value]) => value !== undefined && value !== null),
@@ -159,5 +244,7 @@ export function personaFromRecord(rawPersona: unknown): Persona | undefined {
     muted: read("muted"),
     multilingualStt: read("multilingualStt", "multilingual_stt"),
     holdTimeout: read("holdTimeout", "hold_timeout"),
+    interruptionBehavior: read("interruptionBehavior", "interruption_behavior"),
+    backgroundNoise: read("backgroundNoise", "background_noise"),
   });
 }

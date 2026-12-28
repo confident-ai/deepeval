@@ -18,7 +18,10 @@ export interface AgentChannel {
    * there was anything.
    */
   catchUp(turns: Turn[]): Promise<boolean>;
-  /** Send the last of `turns`, the user's, and return the agent's reply. */
+  /**
+   * Send the last of `turns`, the user's, and add what follows: the agent's reply,
+   * and anything the user said over it. Returns the last thing the agent said.
+   */
   exchange(turns: Turn[]): Promise<Turn>;
   /** Release everything, whether or not the conversation succeeded. */
   close(): Promise<void>;
@@ -67,12 +70,15 @@ export class CallbackChannel implements AgentChannel {
       turns: [...turns],
       threadId: this.threadId,
     });
-    if (typeof reply === "string")
-      return new Turn({ role: "assistant", content: reply });
-    if (reply?.role !== "assistant" || typeof reply.content !== "string")
+    const turn =
+      typeof reply === "string"
+        ? new Turn({ role: "assistant", content: reply })
+        : reply;
+    if (turn?.role !== "assistant" || typeof turn.content !== "string")
       throw new TypeError(
         "Your 'modelCallback' must return the agent's reply, as a string or as `new Turn({ role: \"assistant\", content })`.",
       );
-    return reply;
+    turns.push(turn);
+    return turn;
   }
 }

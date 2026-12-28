@@ -4,9 +4,9 @@ import { getLogger } from "@/logger";
 import { importOptional } from "@/models/utils";
 import {
   StreamingConnector,
-  type SentAudio,
   type StreamingConnectorOptions,
 } from "@/voice/connectors/base";
+import type { SentAudio, SpeakingOptions } from "@/voice/line";
 import type * as LiveKit from "@/voice/connectors/livekit-types";
 import { framesOf, resample, type Pcm } from "@/voice/pcm";
 import { now } from "@/voice/turn";
@@ -140,13 +140,16 @@ export class LiveKitConnector extends StreamingConnector {
     return token.toJwt();
   }
 
-  protected async sendPcm(pcm: Pcm): Promise<SentAudio> {
+  protected async sendPcm(
+    pcm: Pcm,
+    { isStopped }: SpeakingOptions = {},
+  ): Promise<SentAudio> {
     if (!this.call)
       throw new DeepEvalError("LiveKitConnector isn't connected.");
     const startedAt = now();
     await this.call.speak(
       { samples: resample(pcm, SAMPLE_RATE), sampleRate: SAMPLE_RATE },
-      () => this.callEnded,
+      () => this.callEnded || (isStopped?.() ?? false),
     );
     return { startedAt, speechEndedAt: now() };
   }
@@ -247,7 +250,11 @@ class Call {
   async speak(pcm: Pcm, isOver: () => boolean): Promise<void> {
     this.saidSomething = false;
     for (const frame of framesOf(pcm)) {
-      if (isOver()) return;
+      if (isOver()) {
+        // Up to a second of it is queued.
+        this.source.clearQueue?.();
+        return;
+      }
       // Waits while a second of audio is queued, so this keeps to real time.
       await Promise.race([
         this.source.captureFrame(

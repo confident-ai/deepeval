@@ -1,5 +1,11 @@
 import type { Audio } from "@/test-case/audio";
 import {
+  Playback,
+  type SentAudio,
+  type SpeakingOptions,
+  type VoiceLine,
+} from "@/voice/line";
+import {
   DEFAULT_SILENCE_RMS,
   readPcm,
   secondsOf,
@@ -75,6 +81,11 @@ export abstract class BaseVoiceConnector {
     return undefined;
   }
 
+  /** @internal For a caller who interrupts. `undefined` when it can't be done. */
+  openLine(): VoiceLine | undefined {
+    return undefined;
+  }
+
   /**
    * The connector for another call. A shallow copy, which works as long as
    * `connect()` replaces everything that belongs to one call.
@@ -91,12 +102,6 @@ export interface StreamingConnectorOptions {
   silenceThresholdRms?: number;
   /** How long to wait for a connection. Defaults to 15. */
   connectTimeoutS?: number;
-}
-
-export interface SentAudio {
-  startedAt: number;
-  /** When the caller stopped speaking, which any silence sent after isn't. */
-  speechEndedAt: number;
 }
 
 /** A connector whose agent can be heard at any time. */
@@ -121,7 +126,10 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
   /** Of the audio events. */
   protected abstract get receiveSampleRate(): number;
   /** Send `pcm` at the speed it's spoken, stopping early if the call ends. */
-  protected abstract sendPcm(pcm: Pcm): Promise<SentAudio>;
+  protected abstract sendPcm(
+    pcm: Pcm,
+    options?: SpeakingOptions,
+  ): Promise<SentAudio>;
 
   /** Whether the agent says when it's done, so that silence is only a pause. */
   protected get signalsTurnComplete(): boolean {
@@ -166,11 +174,33 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
     return isSpeech ? speech : undefined;
   }
 
-  async exchangeTurn(audio: Audio): Promise<ConnectorTurn> {
-    const input = await readPcm(audio);
-    if (this.callEnded) return {};
+  /** @internal */
+  override openLine(): VoiceLine {
+    return {
+      playback: new Playback(this.events, this.receiveSampleRate),
+      sampleRate: this.receiveSampleRate,
+      silenceThresholdRms: this.silenceThresholdRms,
+      endOfTurnSilenceMs: this.endOfTurnSilenceMs,
+      maxTurnTimeoutS: this.maxTurnTimeoutS,
+      signalsTurnComplete: () => this.signalsTurnComplete,
+      isHeld: () => this.isHeld(),
+      heldTimeBetween: (start, end) => this.heldTimeBetween(start, end),
+      say: async (pcm) => (await this.say(pcm)).sent,
+      interrupt: (pcm, isStopped) =>
+        this.sendPcm(pcm, { isStopped, isInterruption: true }),
+    };
+  }
+
+  /**
+   * Take the caller's turn, and leave the agent's reply to it in `events`.
+   * `cutOff` is what the agent said and gave up on in the meantime.
+   */
+  private async say(
+    input: Pcm,
+  ): Promise<{ sent: SentAudio; cutOff: AgentEvent[] }> {
     this.events.drain();
-    const { startedAt, speechEndedAt } = await this.sendPcm(input);
+    const sent = await this.sendPcm(input);
+    const { speechEndedAt } = sent;
     const received = this.events.drain();
     const cutOff = received.splice(
       0,
@@ -180,16 +210,27 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
         endOfTurnSilenceMs: this.silenceThatEndsTurn,
       }),
     );
-    const push = (events: AgentEvent[]) =>
-      events.forEach((event) => this.events.push(event));
-    push(cutOff.filter(({ providerTranscript }) => providerTranscript));
-    push(replyEvents(received, speechEndedAt, this.silenceThresholdRms));
+    this.pushAll(cutOff.filter(({ providerTranscript }) => providerTranscript));
+    this.pushAll(
+      replyEvents(received, speechEndedAt, this.silenceThresholdRms),
+    );
+    return { sent, cutOff };
+  }
 
+  private pushAll(events: AgentEvent[]): void {
+    events.forEach((event) => this.events.push(event));
+  }
+
+  async exchangeTurn(audio: Audio): Promise<ConnectorTurn> {
+    const input = await readPcm(audio);
+    if (this.callEnded) return {};
+    const { sent, cutOff } = await this.say(input);
+    const { startedAt, speechEndedAt } = sent;
     let speech = await this.listen(this.maxTurnTimeoutS);
     if (!speech.pcm && !speech.transcript && cutOff.length > 0) {
       // It had already said all it was going to.
       const { providerTranscript } = speech;
-      push(
+      this.pushAll(
         cutOff.map((event) => ({ ...event, providerTranscript: undefined })),
       );
       speech = { ...(await this.listen(0)), providerTranscript };

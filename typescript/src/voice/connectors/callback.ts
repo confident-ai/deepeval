@@ -4,8 +4,23 @@ import {
   BaseVoiceConnector,
   type ConnectorTurn,
 } from "@/voice/connectors/base";
-import { readPcm, secondsOf } from "@/voice/pcm";
-import { now, sleep } from "@/voice/turn";
+import { Playback, type SentAudio, type VoiceLine } from "@/voice/line";
+import {
+  FRAME_MS,
+  framesOf,
+  readPcm,
+  resample,
+  secondsOf,
+  toAudio,
+  type Pcm,
+} from "@/voice/pcm";
+import {
+  AgentEventQueue,
+  now,
+  RealTimePacer,
+  sleep,
+  turnDetectionTiming,
+} from "@/voice/turn";
 
 /** Takes what the caller said, and returns the agent's reply. */
 export type VoiceAgentCallback = (
@@ -41,6 +56,75 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
     );
   }
 
+  private async ask(audio: Audio): Promise<ConnectorTurn> {
+    const result = await this.agent(audio);
+    const turn = result instanceof Audio ? { audio: result } : result;
+    if (!turn || (!turn.audio && turn.transcript === undefined))
+      throw new TypeError(
+        "Your voice agent must return an Audio, or an object with its 'audio'.",
+      );
+    return turn;
+  }
+
+  /**
+   * @internal A function can't hear the caller while it's answering. It's made to
+   * go quiet when it's interrupted, as an agent that listens would.
+   */
+  override openLine(): VoiceLine {
+    const { sampleRate } = this;
+    const queue = new AgentEventQueue();
+    let asked = 0;
+
+    const reply = async (pcm: Pcm) => {
+      const question = ++asked;
+      try {
+        const { audio, transcript, providerTranscript } = await this.ask(
+          toAudio(pcm),
+        );
+        const spoken = audio && (await readPcm(audio));
+        // The caller has said something else since.
+        if (question !== asked) return;
+        const receivedAt = now();
+        queue.push({ receivedAt, transcript, providerTranscript });
+        if (spoken)
+          queue.push({ receivedAt, audio: resample(spoken, sampleRate) });
+        queue.push({ receivedAt, turnComplete: true });
+      } catch (error) {
+        queue.push({ receivedAt: now(), error: error as Error });
+      }
+    };
+    const speak = async (
+      pcm: Pcm,
+      isStopped: () => boolean = () => false,
+    ): Promise<SentAudio> => {
+      const startedAt = now();
+      const pacer = new RealTimePacer();
+      for (const _frame of framesOf(pcm)) {
+        await pacer.next();
+        if (isStopped()) return { startedAt, speechEndedAt: now() };
+      }
+      await sleep(FRAME_MS / 1000);
+      const speechEndedAt = now();
+      void reply(pcm);
+      return { startedAt, speechEndedAt };
+    };
+    return {
+      playback: new Playback(queue, sampleRate),
+      sampleRate,
+      silenceThresholdRms: this.silenceThresholdRms,
+      ...turnDetectionTiming(),
+      signalsTurnComplete: () => true,
+      isHeld: () => false,
+      heldTimeBetween: () => 0,
+      say: (pcm) => speak(pcm),
+      interrupt: (pcm, isStopped) => {
+        asked++;
+        queue.push({ receivedAt: now(), interrupted: true });
+        return speak(pcm, isStopped);
+      },
+    };
+  }
+
   async connect(): Promise<void> {}
   async disconnect(): Promise<void> {}
 
@@ -49,12 +133,7 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
     // Both sides take the time they'd take to say, as on a call.
     await sleep(secondsOf(await readPcm(audio)));
     const inputEndedAt = now();
-    const result = await this.agent(audio);
-    const turn = result instanceof Audio ? { audio: result } : result;
-    if (!turn || (!turn.audio && turn.transcript === undefined))
-      throw new TypeError(
-        "Your voice agent must return an Audio, or an object with its 'audio'.",
-      );
+    const turn = await this.ask(audio);
     const audioStartedAt = now();
     if (turn.audio) await sleep(secondsOf(await readPcm(turn.audio)));
     return {

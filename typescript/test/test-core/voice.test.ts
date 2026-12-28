@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { ConversationalGolden, Persona } from "@/dataset";
+import { personaFromRecord, serializePersona } from "@/dataset/persona";
 import { DeepEvalBaseLLM, DeepEvalBaseSTT, DeepEvalBaseTTS } from "@/models";
 import { ConversationSimulator } from "@/simulate";
 import { Audio, Turn } from "@/test-case";
@@ -12,7 +13,11 @@ import {
   VoiceConfig,
   WebSocketConnector,
 } from "@/voice";
-import { StreamingConnector } from "@/voice/connectors/base";
+import { withBackground } from "@/voice/background";
+import {
+  BaseVoiceConnector,
+  StreamingConnector,
+} from "@/voice/connectors/base";
 import {
   decodeWav,
   encodeWav,
@@ -234,9 +239,50 @@ test("a call is laid out as it was heard", async () => {
   ]);
 });
 
+test("background noise loops underneath the speech", async () => {
+  const file = path.join(os.tmpdir(), `noise-${process.pid}.wav`);
+  const bed = { samples: Int16Array.of(1000, -1000), sampleRate: RATE };
+  fs.writeFileSync(file, await toAudio(bed).getBytes());
+  try {
+    const speech = {
+      samples: Int16Array.of(0, 0, 32767, 5),
+      sampleRate: RATE,
+    };
+    const mixed = await withBackground(speech, { audio: file, volume: 0.5 });
+    expect([...mixed.samples]).toEqual([500, -500, 32767, -495]);
+    const missing = { audio: "/no/such.wav", volume: 0.5 };
+    expect(await withBackground(speech, missing)).toBe(speech);
+  } finally {
+    fs.rmSync(file);
+  }
+});
+
+test("a persona's voice behavior is checked, and survives a file", () => {
+  const make = (options: object) =>
+    new Persona({ characteristics: "Busy.", ...options });
+  const persona = make({
+    interruptionBehavior: { every: 2, overlap: "insist" },
+    backgroundNoise: { audio: "cafe.wav" },
+  });
+  expect(persona.promptBlock()).toContain("keep talking until the agent stops");
+  const saved = JSON.parse(JSON.stringify(serializePersona(persona)));
+  expect(saved.interruption_behavior).toEqual({
+    every: [2, 2],
+    overlap: "insist",
+  });
+  expect(personaFromRecord(saved)).toEqual(persona);
+  expect(() => make({ interruptionBehavior: { every: 0 } })).toThrow("every");
+  expect(() => make({ interruptionBehavior: { every: [3, 2] } })).toThrow(
+    "higher",
+  );
+  expect(() =>
+    make({ backgroundNoise: { audio: "a.wav", volume: 2 } }),
+  ).toThrow("volume");
+});
+
 class FakeModel extends DeepEvalBaseLLM {
   async generate(): Promise<any> {
-    return { output: { simulated_input: "hello" }, cost: 0 };
+    return { output: { simulated_input: "hello", utterance: "wait" }, cost: 0 };
   }
   getModelName() {
     return "fake";
@@ -274,14 +320,17 @@ class FakeLine extends StreamingConnector {
   onConnect?: (line: FakeLine) => void;
   onSend: (line: FakeLine) => void = (line) => line.speak("reply");
 
-  constructor() {
+  constructor({ maxTurnTimeoutS = 0.3 } = {}) {
     super();
     this.endOfTurnSilenceMs = 60;
-    this.maxTurnTimeoutS = 0.3;
+    this.maxTurnTimeoutS = maxTurnTimeoutS;
   }
-  speak(transcript?: string) {
+  stopTalking() {
+    this.events.push({ receivedAt: now(), interrupted: true });
+  }
+  speak(transcript?: string, ms = 400) {
     // Longer than a click, which wouldn't count.
-    this.events.push({ receivedAt: now(), transcript, audio: sound(400) });
+    this.events.push({ receivedAt: now(), transcript, audio: sound(ms) });
     this.events.push({ receivedAt: now(), turnComplete: true });
   }
   hangUp() {
@@ -486,6 +535,129 @@ describe("a voice simulation", () => {
     expect(FakeLine.calls.some((call) => call.isConnected)).toBe(false);
     const [run] = fs.readdirSync(folder);
     expect(fs.readdirSync(path.join(folder, run))).toHaveLength(3);
+  });
+
+  describe("a caller who interrupts", () => {
+    /** Says something long, and does `onInterrupted` when it's talked over. */
+    const talkative = (onInterrupted: (line: FakeLine) => void) => {
+      const line = new FakeLine({ maxTurnTimeoutS: 5 });
+      line.onSend = (call) => {
+        if (call.sent.length === 1)
+          call.speak("all of what it meant to say", 1500);
+        else onInterrupted(call);
+      };
+      return line;
+    };
+    const persona = (overlap = "yield") => ({
+      interruptionBehavior: { every: 1, overlap },
+    });
+    const twice = { args: { maxUserSimulations: 2 } };
+
+    test("cuts off an agent that gives way", async () => {
+      const { conversation } = await simulate(
+        talkative((line) => {
+          line.stopTalking();
+          setTimeout(() => line.speak("sorry, go on"), 300);
+        }),
+        persona(),
+        twice,
+      );
+      const [, cutOff, interruption, reply] = conversation.turns;
+      expect(conversation.turns.map(({ role }) => role)).toEqual([
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+      ]);
+      expect(cutOff).toMatchObject({
+        interrupted: true,
+        content: "transcribed",
+        metadata: { intended_content: "all of what it meant to say" },
+      });
+      expect(cutOff.audio?.duration).toBeLessThan(1);
+      expect(interruption).toMatchObject({
+        content: "wait",
+        metadata: { barge_in: true },
+      });
+      expect(interruption.audio?.startTime).toBeGreaterThan(
+        cutOff.audio?.startTime as number,
+      );
+      expect(reply.content).toBe("sorry, go on");
+      expect(reply.interrupted).toBeUndefined();
+    });
+
+    test("backs off when the agent goes on", async () => {
+      const { conversation } = await simulate(
+        talkative(() => {}),
+        persona(),
+        twice,
+      );
+      const [, reply, interruption] = conversation.turns;
+      expect(reply.content).toBe("all of what it meant to say");
+      expect(reply.interrupted).toBeUndefined();
+      expect(reply.audio?.duration).toBeCloseTo(1.5);
+      expect(interruption.metadata).toEqual({
+        barge_in: true,
+        frustrated: true,
+      });
+    });
+
+    test("leaves a short reply alone, and cuts in on the next", async () => {
+      const line = new FakeLine({ maxTurnTimeoutS: 5 });
+      line.onSend = (call) => {
+        if (call.sent.length === 3) {
+          call.stopTalking();
+          call.speak("yes?", 100);
+        } else {
+          call.speak("reply", call.sent.length === 1 ? 200 : 1500);
+        }
+      };
+      const { conversation } = await simulate(line, persona(), {
+        args: { maxUserSimulations: 3 },
+      });
+      const replies = conversation.turns.filter(
+        ({ role }) => role === "assistant",
+      );
+      expect(replies.map(({ interrupted }) => interrupted)).toEqual([
+        undefined,
+        true,
+        undefined,
+      ]);
+    });
+
+    test("works with an agent in this process", async () => {
+      const agent = new CallbackVoiceConnector(
+        async () => toAudio({ samples: sound(1200), sampleRate: RATE }),
+        { sampleRate: RATE },
+      );
+      const { conversation } = await simulate(agent, persona(), twice);
+      expect(conversation.turns.map((turn) => turn.interrupted)).toEqual([
+        undefined,
+        true,
+        undefined,
+        undefined,
+      ]);
+    });
+
+    test("an agent that fails ends the simulation", async () => {
+      const agent = new CallbackVoiceConnector(async () => {
+        throw new Error("agent down");
+      });
+      await expect(simulate(agent, persona())).rejects.toThrow("agent down");
+    });
+
+    test("needs a connector that hears both sides", async () => {
+      class HalfDuplex extends BaseVoiceConnector {
+        async connect() {}
+        async disconnect() {}
+        async exchangeTurn() {
+          return { transcript: "hi" };
+        }
+      }
+      await expect(simulate(new HalfDuplex(), persona())).rejects.toThrow(
+        "HalfDuplex",
+      );
+    });
   });
 
   test("runs that start together don't overwrite each other", async () => {

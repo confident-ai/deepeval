@@ -145,6 +145,8 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
           providerTranscript:
             message.user_transcription_event?.user_transcript?.trim(),
         };
+      case "interruption":
+        return { interrupted: true };
       case "agent_response_complete":
         this.saysWhenDone = true;
         return { turnComplete: true };
