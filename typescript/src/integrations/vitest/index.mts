@@ -66,11 +66,14 @@ beforeAll(function ({}) {
 });
 
 afterAll(async () => {
-  if (getIsRunningDeepEval()) await runTestRunEndHooks();
-  session?.finish();
-  session = null;
-  // The worker is about to be torn down, so a buffered event would never leave.
-  flush();
+  try {
+    if (getIsRunningDeepEval()) await runTestRunEndHooks();
+  } finally {
+    session?.finish();
+    session = null;
+    // The worker is about to be torn down, so a buffered event would never leave.
+    flush();
+  }
 });
 
 beforeEach(() => {

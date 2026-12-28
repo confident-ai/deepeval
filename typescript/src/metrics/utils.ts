@@ -209,6 +209,8 @@ const LLM_TEST_CASE_PARAM_GETTERS: Record<
   [SingleTurnParams.EXPECTED_OUTPUT]: (tc) => tc.expectedOutput,
   [SingleTurnParams.CONTEXT]: (tc) => tc.context,
   [SingleTurnParams.RETRIEVAL_CONTEXT]: (tc) => tc.retrievalContext,
+  [SingleTurnParams.METADATA]: (tc) => tc.metadata,
+  [SingleTurnParams.TAGS]: (tc) => tc.tags,
   [SingleTurnParams.TOOLS_CALLED]: (tc) => tc.toolsCalled,
   [SingleTurnParams.EXPECTED_TOOLS]: (tc) => tc.expectedTools,
   [SingleTurnParams.MCP_SERVERS]: (tc) => tc.mcpServers,

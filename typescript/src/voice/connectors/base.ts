@@ -8,11 +8,13 @@ import {
 } from "@/voice/pcm";
 import {
   AgentEventQueue,
+  countCutOff,
   listen,
   now,
   replyEvents,
   sleep,
   turnDetectionTiming,
+  type AgentEvent,
   type AgentSpeech,
   type TurnDetection,
 } from "@/voice/turn";
@@ -130,6 +132,11 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
     return false;
   }
 
+  /** Seconds the agent spent waiting on us, which aren't its own latency. */
+  protected heldTimeBetween(_start: number, _end: number): number {
+    return 0;
+  }
+
   override get callEnded(): boolean {
     return this.ended;
   }
@@ -152,8 +159,11 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
   override async hear(startTimeoutS: number): Promise<AgentSpeech | undefined> {
     const speech = await this.listen(startTimeoutS);
     const seconds = speech.pcm ? secondsOf(speech.pcm) : 0;
-    // A click or a breath isn't the agent saying something.
-    return seconds >= MIN_SPEECH_S || speech.transcript ? speech : undefined;
+    // A click or a breath isn't the agent saying something. Nor is text alone,
+    // unless it was waited for: it's the transcript of what was already heard.
+    const isSpeech =
+      seconds >= MIN_SPEECH_S || (startTimeoutS > 0 && speech.transcript);
+    return isSpeech ? speech : undefined;
   }
 
   async exchangeTurn(audio: Audio): Promise<ConnectorTurn> {
@@ -161,45 +171,66 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
     if (this.callEnded) return {};
     this.events.drain();
     const { startedAt, speechEndedAt } = await this.sendPcm(input);
-    const waiting = replyEvents(
-      this.events.drain(),
-      speechEndedAt,
-      this.silenceThresholdRms,
+    const received = this.events.drain();
+    const cutOff = received.splice(
+      0,
+      countCutOff(received, speechEndedAt, {
+        sampleRate: this.receiveSampleRate,
+        silenceThresholdRms: this.silenceThresholdRms,
+        endOfTurnSilenceMs: this.silenceThatEndsTurn,
+      }),
     );
-    waiting.forEach((event) => this.events.push(event));
+    const push = (events: AgentEvent[]) =>
+      events.forEach((event) => this.events.push(event));
+    push(cutOff.filter(({ providerTranscript }) => providerTranscript));
+    push(replyEvents(received, speechEndedAt, this.silenceThresholdRms));
 
-    const speech = await this.listen(this.maxTurnTimeoutS);
-    if (speech.pcm && speech.startedAt !== undefined && !this.callEnded) {
-      // Audio can arrive faster than it plays. A caller hears it out.
-      const heardAt =
-        speech.startedAt + speech.pcm.samples.length / speech.pcm.sampleRate;
-      if (heardAt > now()) await sleep(heardAt - now());
+    let speech = await this.listen(this.maxTurnTimeoutS);
+    if (!speech.pcm && !speech.transcript && cutOff.length > 0) {
+      // It had already said all it was going to.
+      const { providerTranscript } = speech;
+      push(
+        cutOff.map((event) => ({ ...event, providerTranscript: undefined })),
+      );
+      speech = { ...(await this.listen(0)), providerTranscript };
     }
+    const latencyS =
+      speech.startedAt === undefined
+        ? undefined
+        : speech.startedAt -
+          speechEndedAt -
+          this.heldTimeBetween(speechEndedAt, speech.startedAt);
     return {
       audio: speech.pcm && toAudio(speech.pcm),
       transcript: speech.transcript,
       providerTranscript: speech.providerTranscript,
       latencyMs:
-        speech.startedAt === undefined
-          ? undefined
-          : Math.max(0, speech.startedAt - speechEndedAt) * 1000,
+        latencyS === undefined ? undefined : Math.max(0, latencyS) * 1000,
       inputStartedAt: startedAt,
       audioStartedAt: speech.startedAt,
     };
   }
 
-  private listen(startTimeoutS: number): Promise<AgentSpeech> {
-    return listen(this.events, {
+  private get silenceThatEndsTurn(): number | undefined {
+    return this.signalsTurnComplete ? undefined : this.endOfTurnSilenceMs;
+  }
+
+  private async listen(startTimeoutS: number): Promise<AgentSpeech> {
+    const speech = await listen(this.events, {
       sampleRate: this.receiveSampleRate,
       silenceThresholdRms: this.silenceThresholdRms,
-      endOfTurnSilenceMs: this.signalsTurnComplete
-        ? undefined
-        : this.endOfTurnSilenceMs,
+      endOfTurnSilenceMs: this.silenceThatEndsTurn,
       // Nothing more is coming, though some may not have been read yet.
       startTimeoutS: this.callEnded ? 0 : startTimeoutS,
       maxTurnTimeoutS: this.callEnded ? 0 : this.maxTurnTimeoutS,
       transcriptGraceS: this.transcriptGraceS,
       isHeld: () => this.isHeld(),
     });
+    if (speech.pcm && speech.startedAt !== undefined && !this.callEnded) {
+      // Audio can arrive faster than it plays. A caller hears it out.
+      const heardAt = speech.startedAt + secondsOf(speech.pcm);
+      if (heardAt > now()) await sleep(heardAt - now());
+    }
+    return speech;
   }
 }

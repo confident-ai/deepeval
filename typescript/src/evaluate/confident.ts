@@ -82,14 +82,22 @@ export interface PersistedCase {
   metricsData: MetricData[];
   datasetAlias?: string;
   datasetId?: string;
+  datasetVersion?: string;
   displayOnly?: boolean;
 }
 
 export function buildTestCaseEntry(
-  { testCase, metricsData, runDuration, trace, displayOnly }: EvaluatedCase,
+  {
+    testCase,
+    metricsData,
+    runDuration,
+    trace,
+    displayOnly,
+    failed,
+  }: EvaluatedCase,
   order: number,
 ): PersistedCase {
-  const success = aggregateSuccess(metricsData);
+  const success = !failed && aggregateSuccess(metricsData);
   const evaluationCost = caseCost(metricsData);
   const metricsDataApi =
     withoutExpectations(metricsData).map(convertMetricData);
@@ -100,6 +108,7 @@ export function buildTestCaseEntry(
   };
   const datasetAlias = testCase._datasetAlias;
   const datasetId = testCase._datasetId;
+  const datasetVersion = testCase._datasetVersion;
 
   if (testCase instanceof ConversationalTestCase) {
     return {
@@ -107,6 +116,7 @@ export function buildTestCaseEntry(
       metricsData,
       datasetAlias,
       datasetId,
+      datasetVersion,
       displayOnly,
       entry: {
         name: testCase.name ?? `test_case_${order}`,
@@ -136,6 +146,7 @@ export function buildTestCaseEntry(
     metricsData,
     datasetAlias,
     datasetId,
+    datasetVersion,
     displayOnly,
     entry: {
       name: testCase.name ?? `test_case_${order}`,
@@ -211,7 +222,8 @@ async function sendTestRun(
   });
 
   const datasetAlias = postable.find((c) => c.datasetAlias)?.datasetAlias;
-  const datasetId = postable.find((c) => c.datasetId)?.datasetId;
+  // The version has to be of the dataset the id is for.
+  const { datasetId, datasetVersion } = postable.find((c) => c.datasetId) ?? {};
 
   const payload = {
     testCases,
@@ -225,6 +237,7 @@ async function sendTestRun(
     identifier: identifier || undefined,
     datasetAlias: datasetAlias || undefined,
     datasetId: datasetId || undefined,
+    datasetVersion: datasetVersion || undefined,
     hyperparameters:
       hyperparameters && Object.keys(hyperparameters).length
         ? hyperparameters

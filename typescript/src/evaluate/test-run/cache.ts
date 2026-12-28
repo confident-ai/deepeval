@@ -81,6 +81,18 @@ function readCache(): CacheFile {
   return loaded;
 }
 
+/**
+ * As in Python, only plain single-turn results are cached. The key can't cover
+ * a trace, or everything a conversational metric reads.
+ */
+function isCacheable(testCase: AnyTestCase): boolean {
+  return (
+    !(testCase instanceof ConversationalTestCase) &&
+    testCase._traceDict === undefined &&
+    testCase._traceRootSpans === undefined
+  );
+}
+
 /** Identity for a test case: every field a metric can read. */
 export function testCaseCacheKey(testCase: AnyTestCase): string {
   if (testCase.expectations)
@@ -107,6 +119,8 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
     retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
     toolsCalled: testCase.toolsCalled,
     expectedTools: testCase.expectedTools,
+    metadata: testCase.metadata,
+    tags: testCase.tags,
   });
 }
 
@@ -178,6 +192,7 @@ export function getCachedMetricData(
   testCase: AnyTestCase,
   metric: BaseMetricCore,
 ): MetricData | null {
+  if (!isCacheable(testCase)) return null;
   const entries = readCache().testCases[testCaseCacheKey(testCase)];
   if (!entries) return null;
   const configuration = metricConfiguration(metric);
@@ -195,7 +210,7 @@ export function cacheMetricData(
   metric: BaseMetricCore,
   metricData: MetricData,
 ): void {
-  if (metricData.error || metricData.skipped) return;
+  if (metricData.error || metricData.skipped || !isCacheable(testCase)) return;
   const key = testCaseCacheKey(testCase);
   const entry: CachedMetric = {
     metricData,

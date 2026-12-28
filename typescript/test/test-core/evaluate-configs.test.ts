@@ -309,19 +309,25 @@ describe("dataset.evaluate()", () => {
     ]);
   });
 
-  test("a failing agent fails the run, unless errors are ignored", async () => {
-    const failing = (d: EvaluationDataset, golden: Golden) =>
+  test("a failing agent fails its own golden, and no other", async () => {
+    const broken = observe({
+      fn: async (_question: string) => {
+        throw new Error("agent down");
+      },
+    });
+    const dataset = await loop({}, (d, golden) =>
       d.evaluate(
-        golden.input === "1"
-          ? Promise.reject(new Error("agent down"))
-          : agent(golden.input),
-      );
-    await expect(loop({}, failing)).rejects.toThrow("agent down");
-    const dataset = await loop(
-      { errorConfig: { ignoreErrors: true } },
-      failing,
+        golden.input === "1" ? broken(golden.input) : agent(golden.input),
+      ),
     );
-    expect(dataset.evalResults).toHaveLength(3);
+    // It isn't judged on an answer it never gave.
+    expect(dataset.evalResults.map((result) => result.success)).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
+    expect(dataset.evalResults[1].metricsData).toEqual([]);
   });
 
   test("leaving the loop waits for the agents still running", async () => {

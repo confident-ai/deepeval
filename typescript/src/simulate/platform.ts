@@ -1,11 +1,20 @@
 import { Api, Endpoints, HttpMethods } from "@/confident/api";
 import type { ConversationalGolden } from "@/dataset/golden";
 import type { Turn } from "@/test-case";
+import { retrievedTexts } from "@/test-case/llm-test-case";
 
 export interface SimulateHttpResponse {
   userResponse: string;
   completed: boolean;
   [key: string]: any;
+}
+
+/** The API has no field for a persona's name and details, only this text. */
+function describeUser(golden: ConversationalGolden): string | undefined {
+  const { persona } = golden;
+  return persona && (persona.name || persona.metadata)
+    ? persona.describe()
+    : golden.userDescription;
 }
 
 /** Has Confident AI play the user, which needs no model key. */
@@ -39,12 +48,12 @@ export class PlatformUser {
         conversationalGolden: {
           scenario: golden.scenario,
           expectedOutcome: golden.expectedOutcome,
-          userDescription: golden.userDescription,
+          userDescription: describeUser(golden),
           turns: turns.map((turn) => ({
             role: turn.role,
             content: turn.content,
             userId: turn.userId,
-            retrievalContext: turn.retrievalContext,
+            retrievalContext: retrievedTexts(turn.retrievalContext),
             toolsCalled: turn.toolsCalled,
           })),
         },

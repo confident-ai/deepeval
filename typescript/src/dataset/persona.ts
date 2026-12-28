@@ -53,17 +53,26 @@ export class Persona {
     this.holdTimeout = params.holdTimeout;
   }
 
+  /** Who the user is, with their name and the details they can give. */
+  describe(): string {
+    return [
+      this.name && `Name: ${this.name}`,
+      this.characteristics.trim(),
+      this.metadata &&
+        Object.keys(this.metadata).length > 0 &&
+        `Details:\n${JSON.stringify(this.metadata, null, 2)}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
   /**
    * The persona as it appears in a simulator prompt. Delimited rather than
    * quoted, as `characteristics` can itself have quotes and several lines.
    */
   promptBlock(): string {
     const sections = [
-      this.name && `Name: ${this.name}`,
-      this.characteristics.trim(),
-      this.metadata &&
-        Object.keys(this.metadata).length > 0 &&
-        `Details:\n${JSON.stringify(this.metadata, null, 2)}`,
+      this.describe(),
       !this.speaksFirst &&
         "You wait for the agent to speak first and never open the conversation yourself.",
     ].filter(Boolean);

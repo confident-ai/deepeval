@@ -102,7 +102,8 @@ export class VoiceChannel implements AgentChannel {
   }
 
   async exchange(turns: Turn[]): Promise<Turn> {
-    const text = turns[turns.length - 1].content;
+    // A golden's own last turn isn't spoken by a muted caller either.
+    const text = this.persona?.muted ? "" : turns[turns.length - 1].content;
     const audio = text.trim() ? await this.synthesize(text) : this.silence();
     // Speaking takes time to prepare, and the agent may have filled it.
     await this.absorb(turns, turns.length - 1);
@@ -119,9 +120,15 @@ export class VoiceChannel implements AgentChannel {
   ): Promise<void> {
     testCase.voice = true;
     if (this.run.config.recordCall) {
-      const recording = await renderCall(testCase.turns, "stereo");
-      if (recording)
-        testCase.audio = Audio.fromBytes(recording, { mimeType: "audio/wav" });
+      try {
+        const recording = await renderCall(testCase.turns, "stereo");
+        if (recording)
+          testCase.audio = Audio.fromBytes(recording, {
+            mimeType: "audio/wav",
+          });
+      } catch (error) {
+        logger.warning(`Couldn't make a recording of the call: ${error}`);
+      }
     }
     const folder = this.run.folderFor(golden, index);
     if (folder)
@@ -161,7 +168,7 @@ export class VoiceChannel implements AgentChannel {
       role: "assistant",
       // Silence isn't transcribed: models hear words in it.
       content:
-        reply.transcript ?? (await this.transcribe(reply.audio as Audio)),
+        reply.transcript || (await this.transcribe(reply.audio as Audio)),
       audio: reply.audio,
       latencyMs: reply.latencyMs,
       providerTranscript: reply.providerTranscript,
@@ -185,7 +192,7 @@ export class VoiceChannel implements AgentChannel {
     const audio =
       speech.pcm && toAudio(speech.pcm, this.inCall(speech.startedAt ?? now()));
     const content =
-      speech.transcript ?? (audio ? await this.transcribe(audio) : "");
+      speech.transcript || (audio ? await this.transcribe(audio) : "");
     const previous = turns[at - 1];
     // Nobody spoke in between, so it's the same turn after a pause.
     if (previous?.role === "assistant")

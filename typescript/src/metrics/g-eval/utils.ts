@@ -18,6 +18,8 @@ export const G_EVAL_PARAMS: Partial<Record<SingleTurnParams, string>> = {
   [SingleTurnParams.EXPECTED_OUTPUT]: "Expected Output",
   [SingleTurnParams.CONTEXT]: "Context",
   [SingleTurnParams.RETRIEVAL_CONTEXT]: "Retrieval Context",
+  [SingleTurnParams.METADATA]: "Metadata",
+  [SingleTurnParams.TAGS]: "Tags",
   [SingleTurnParams.TOOLS_CALLED]: "Tools Called",
   [SingleTurnParams.EXPECTED_TOOLS]: "Expected Tools",
 };
@@ -37,6 +39,10 @@ function getParamValue(
       return testCase.context;
     case SingleTurnParams.RETRIEVAL_CONTEXT:
       return testCase.retrievalContext;
+    case SingleTurnParams.METADATA:
+      return testCase.metadata;
+    case SingleTurnParams.TAGS:
+      return testCase.tags;
     case SingleTurnParams.TOOLS_CALLED:
       return testCase.toolsCalled;
     case SingleTurnParams.EXPECTED_TOOLS:

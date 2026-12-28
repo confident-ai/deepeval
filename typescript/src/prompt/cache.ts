@@ -2,6 +2,7 @@
 // fresh. The TS counterpart of the cache and polling in Python's
 // `deepeval/prompt/prompt.py`.
 
+import { randomUUID } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import { HIDDEN_DIR, PROMPT_CACHE_FILE } from "@/constants";
@@ -77,7 +78,7 @@ function readFile(): CacheFile {
 function updateFile(mutate: (prompts: CacheFile["prompts"]) => void): void {
   if (isReadOnlyFileSystem()) return;
   const file = cachePath();
-  const temporary = `${file}.${process.pid}.tmp`;
+  const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
   try {
     const cache = readFile();
     mutate(cache.prompts);

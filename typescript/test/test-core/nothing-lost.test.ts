@@ -102,6 +102,18 @@ describe("goldens", () => {
     expect(actualOutput).toBeNull();
   });
 
+  test("a pull's version goes with its goldens", async () => {
+    send.mockResolvedValue({
+      data: { id: "d", version: "00.00.02", goldens: [{ input: "i" }] },
+    });
+    const dataset = new EvaluationDataset<Golden[]>();
+    await dataset.pull({ alias: "a" });
+    expect(dataset.goldens[0]).toMatchObject({
+      _datasetId: "d",
+      _datasetVersion: "00.00.02",
+    });
+  });
+
   test("a dataset's own API key is enough to pull", async () => {
     delete process.env.CONFIDENT_API_KEY;
     send.mockResolvedValue({ data: { id: "d", goldens: [] } });

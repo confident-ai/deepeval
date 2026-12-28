@@ -16,7 +16,7 @@ import {
   defaultSimulationNode,
   GraphPosition,
   resolveTemplate,
-  type SimulationNode,
+  SimulationNode,
   toUserTurn,
 } from "@/simulate/graph";
 import { PlatformUser } from "@/simulate/platform";
@@ -45,8 +45,8 @@ const completionSchema = z.object({
   reason: z.string(),
 });
 const edgeChoiceSchema = z.object({
-  index: z.number().nullable(),
-  reason: z.string().nullable(),
+  index: z.number().nullish(),
+  reason: z.string().nullish(),
 });
 
 interface SharedOptions {
@@ -138,11 +138,17 @@ export class ConversationSimulator {
       throw new TypeError(
         "'voiceConfig' must be a VoiceConfig: `new VoiceConfig({ connector })`.",
       );
+    const { simulationGraph } = options;
+    if (
+      simulationGraph !== undefined &&
+      !(simulationGraph instanceof SimulationNode)
+    )
+      throw new TypeError("'simulationGraph' must be a SimulationNode.");
     this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT;
     if (!(this.maxConcurrent >= 1))
       throw new Error("'maxConcurrent' must be at least 1.");
     this.options = options;
-    this.graph = options.simulationGraph ?? defaultSimulationNode();
+    this.graph = simulationGraph ?? defaultSimulationNode();
     this.language = options.language ?? "English";
   }
 
@@ -265,6 +271,7 @@ export class ConversationSimulator {
       _datasetRank: golden._datasetRank,
       _datasetAlias: golden._datasetAlias,
       _datasetId: golden._datasetId,
+      _datasetVersion: golden._datasetVersion,
     });
     await channel.finish(testCase, golden, index);
     await run.onSimulationComplete?.(testCase, index);
@@ -417,8 +424,13 @@ export class ConversationSimulator {
     const { turns, golden } = context;
     // Nothing has been achieved yet, and asking would delay the opening.
     if (turns.length === 0) return false;
-    if (run.platform) return run.platform.isComplete(golden, turns);
     if (golden.expectedOutcome == null) return false;
+    // Confident AI only takes a conversation that the agent spoke last in.
+    if (run.platform)
+      return (
+        turns[turns.length - 1].role === "assistant" &&
+        run.platform.isComplete(golden, turns)
+      );
     const { is_complete } = await this.generate(
       checkExpectedOutcomePrompt(turns, golden.expectedOutcome),
       completionSchema,
@@ -472,7 +484,7 @@ export class ConversationSimulator {
       ),
       edgeChoiceSchema,
     );
-    position.follow(index);
+    position.follow(index ?? null);
   }
 
   // ==========================================

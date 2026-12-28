@@ -54,7 +54,12 @@ import { serializePersona } from "@/dataset/persona";
 import { ConversationalTestCase, LLMTestCase } from "@/test-case";
 import { asTestCaseString, asToolCalls } from "@/test-case/utils";
 import type { MultiBar, SingleBar } from "cli-progress";
-import { traceManager, Trace, BaseSpan } from "@/tracing/tracing";
+import {
+  traceManager,
+  Trace,
+  BaseSpan,
+  TraceSpanStatus,
+} from "@/tracing/tracing";
 import {
   evaluateTrace,
   countTraceMetrics,
@@ -63,7 +68,9 @@ import {
 } from "@/evaluate/trace-eval";
 import { buildTestResult } from "@/evaluate/evaluate";
 import { buildTestCaseEntry } from "@/evaluate/confident";
+import { joinCommandLineRun } from "@/evaluate/test-run/collector";
 import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
+import { resolveLocalStoreMode } from "@/sqlite-store/mode";
 import { mapWithConcurrency } from "@/env-flags";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import { currentGoldenScope, scopeEachTurn } from "@/dataset/golden-scope";
@@ -378,6 +385,7 @@ export class EvaluationDataset<
         }
         golden._datasetAlias = this._alias ?? undefined;
         golden._datasetId = this._id ?? undefined;
+        golden._datasetVersion = this._version ?? undefined;
         golden._datasetRank = goldens.length;
         if (this._multiTurn) {
           this._addConversationalGolden(golden);
@@ -455,6 +463,7 @@ export class EvaluationDataset<
 
       testCase._datasetAlias = this._alias ?? undefined;
       testCase._datasetId = this._id ?? undefined;
+      testCase._datasetVersion = this._version ?? undefined;
 
       if (testCase instanceof LLMTestCase) {
         testCase._datasetRank = llmTestCases.length;
@@ -472,6 +481,7 @@ export class EvaluationDataset<
   addTestCase(testCase: TestCaseUnion): void {
     testCase._datasetAlias = this._alias ?? undefined;
     testCase._datasetId = this._id ?? undefined;
+    testCase._datasetVersion = this._version ?? undefined;
     if (testCase instanceof LLMTestCase) {
       if (
         this._conversationalGoldens.length > 0 ||
@@ -560,12 +570,14 @@ export class EvaluationDataset<
           goldens as ConversationalGolden[],
           alias,
           datasetData.id,
+          this._version ?? undefined,
         );
       } else {
         this._llmTestCases = convertGoldensToTestCases(
           goldens as Golden[],
           alias,
           datasetData.id,
+          this._version ?? undefined,
         );
       }
     } else {
@@ -1322,8 +1334,8 @@ export class EvaluationDataset<
     const display = resolveDisplayConfig(options.displayConfig);
     const asyncConfig = resolveAsyncConfig(options.asyncConfig);
     const throttleMs = asyncConfig.throttleValue * 1000;
-    const ignoreErrors = options.errorConfig?.ignoreErrors ?? false;
     const metrics = options.metrics ?? [];
+    resolveLocalStoreMode();
     const { verboseMode } = display;
     if (verboseMode !== undefined)
       metrics.forEach((m) => (m.verboseMode = verboseMode));
@@ -1358,8 +1370,8 @@ export class EvaluationDataset<
     /** Goldens whose agent call was handed to `evaluate()`. */
     const deferred = new Set<number>();
     const running = new Set<Promise<void>>();
-    const ignoredFailures = new Set<number>();
-    let failure: { error: unknown } | undefined;
+    /** Goldens whose agent call was rejected. */
+    const failures = new Set<number>();
     let current = -1;
     const registerTask = (task: Promise<unknown>) => {
       const index = current;
@@ -1367,14 +1379,9 @@ export class EvaluationDataset<
       const settled: Promise<void> = Promise.resolve(task).then(
         () => {},
         (error) => {
-          if (!ignoreErrors) {
-            failure ??= { error };
-            return;
-          }
-          ignoredFailures.add(index);
-          console.warn(
-            `Your agent failed on golden #${index + 1}, and the error was ignored: ${error}`,
-          );
+          // One failed call doesn't lose the results of all the others.
+          failures.add(index);
+          console.warn(`Your agent failed on golden #${index + 1}: ${error}`);
         },
       );
       const tracked = settled.then(() => {
@@ -1383,10 +1390,6 @@ export class EvaluationDataset<
       });
       running.add(tracked);
     };
-    const throwIfFailed = () => {
-      if (failure) throw failure.error;
-    };
-
     const evaluateTurn = async (index: number, traces: Trace[]) => {
       const evalBar = multibar?.create(1, 0, {
         label: `     🎯 Evaluating component(s) (#${index + 1})`,
@@ -1414,12 +1417,10 @@ export class EvaluationDataset<
         enterGolden(index);
         this._registerTask = registerTask;
         yield golden as Goldens[number];
-        throwIfFailed();
         if (deferred.has(index)) {
           if (throttleMs > 0) await wait(throttleMs);
           while (running.size >= asyncConfig.maxConcurrent)
             await Promise.race(running);
-          throwIfFailed();
           continue;
         }
         // Resumed: the agent ran in the loop body — evaluate the traces it produced.
@@ -1437,7 +1438,6 @@ export class EvaluationDataset<
 
       if (deferred.size > 0) {
         await Promise.all(running);
-        throwIfFailed();
         await traceManager.awaitSettled();
         const turns = [...deferred].map((index) => ({
           index,
@@ -1455,8 +1455,12 @@ export class EvaluationDataset<
           turns,
           all.every(canCopyMetric) ? asyncConfig.maxConcurrent : 1,
           async ({ index, traces }) => {
-            // It failed before producing anything to judge.
-            if (!traces.length && ignoredFailures.has(index)) return;
+            if (failures.has(index)) {
+              // It failed before producing anything to report.
+              if (!traces.length) return;
+              for (const trace of traces)
+                trace.status = TraceSpanStatus.ERRORED;
+            }
             await evaluateTurn(index, traces);
           },
           throttleMs,
@@ -1492,7 +1496,7 @@ export class EvaluationDataset<
     }
     const runDuration = (Date.now() - startTime) / 1000;
     const goldenResults: TestResult[] = allCases.map((c, i) =>
-      buildTestResult(i, c.testCase, c.metricsData),
+      buildTestResult(i, c.testCase, c.metricsData, c.failed),
     );
     const componentResults: TestResult[] = [];
     for (const { case: c, parentIndex } of componentCases) {
@@ -1525,6 +1529,8 @@ export class EvaluationDataset<
         options.identifier,
       );
     }
+
+    if (joinCommandLineRun(allCases, options.hyperparameters)) return;
 
     // Post a TestRun to Confident AI (mirrors Python's evals_iterator); silent so
     // we control the wrap-up message below.
@@ -1596,7 +1602,11 @@ export class EvaluationDataset<
       (sum, trace) => sum + countTraceMetrics(trace, goldenFor(trace)),
       0,
     );
-    if (total === 0 && metrics.length === 0)
+    if (
+      total === 0 &&
+      metrics.length === 0 &&
+      primary?.status !== TraceSpanStatus.ERRORED
+    )
       validateExpectationCoverage([golden]);
     options.onTotal(total);
 
@@ -1621,6 +1631,9 @@ export class EvaluationDataset<
     const rootOutput = primary.output ?? primary.rootSpans?.[0]?.output;
     const testCase = new LLMTestCase({
       expectations: traceGolden.expectations,
+      name: traceGolden.name,
+      comments: traceGolden.comments,
+      metadata: traceGolden.additionalMetadata,
       input: traceGolden.input,
       actualOutput:
         rootOutput != null
@@ -1634,6 +1647,7 @@ export class EvaluationDataset<
       // Links the posted run back to the dataset these goldens came from.
       _datasetAlias: traceGolden._datasetAlias,
       _datasetId: traceGolden._datasetId,
+      _datasetVersion: traceGolden._datasetVersion,
       _datasetRank: traceGolden._datasetRank,
     });
     return {
@@ -1642,6 +1656,7 @@ export class EvaluationDataset<
         testCase,
         metricsData: primary.metricsData ?? [],
         runDuration: 0,
+        failed: primary.status === TraceSpanStatus.ERRORED,
         trace: traceManager.createTraceApi(primary),
       },
     };

@@ -452,6 +452,33 @@ export class Prompt {
     this.#refreshing = { selector, seconds, projectId, stop };
   }
 
+  /** Whether this keeps up with the latest commit on `branch`. */
+  private isRefreshing(branch: string, projectId?: string): boolean {
+    const { selector, projectId: refreshed } = this.#refreshing ?? {};
+    return (
+      selector?.by === "latest" &&
+      selector.branch === branch &&
+      refreshed === projectId
+    );
+  }
+
+  /** Go on refreshing, but from another branch or alias. */
+  private restartRefreshing(change: { branch?: string; alias?: string }): void {
+    const refreshing = this.#refreshing;
+    this.stopRefreshing();
+    if (change.alias !== undefined) this.alias = change.alias;
+    if (!refreshing) return;
+    const { selector, seconds, projectId } = refreshing;
+    this.startRefreshing(
+      change.branch === undefined
+        ? selector
+        : { by: "latest", branch: change.branch },
+      seconds,
+      Date.now(),
+      projectId,
+    );
+  }
+
   private stopRefreshing(): void {
     this.#refreshing?.stop();
     this.#refreshing = null;
@@ -517,8 +544,8 @@ export class Prompt {
 
     const validatedResponse = CreateVersionResponseSchema.parse(response);
 
-    // The saved copy says its commit has no version.
-    this.forgetLatest(this.branch, validatedOptions?.projectId);
+    // A saved copy, of whichever branch, says its commit has no version.
+    dropSavedPrompts(this.savedCopies(validatedOptions?.projectId));
     if (validatedResponse.data.version) {
       this._version = validatedResponse.data.version;
       this.hash = validatedResponse.data.hash;
@@ -636,8 +663,7 @@ export class Prompt {
     this.forgetLatest(pushedBranch, pushed.projectId);
     // Otherwise a refresh would replace what was just pushed with the label,
     // version or other branch this `Prompt` was pulled from.
-    const refreshed = this.#refreshing?.selector;
-    if (refreshed?.by !== "latest" || refreshed.branch !== pushedBranch) {
+    if (!this.isRefreshing(pushedBranch, pushed.projectId)) {
       this.stopRefreshing();
     }
 
@@ -731,6 +757,8 @@ export class Prompt {
 
     this.forgetLatest(branchToUpdate, projectId);
     this.forgetLatest(name, projectId);
+    if (this.isRefreshing(branchToUpdate, projectId))
+      this.restartRefreshing({ branch: name });
     if (branchToUpdate === this.branch) {
       this.branch = name;
     }
@@ -762,6 +790,8 @@ export class Prompt {
     );
 
     this.forgetLatest(branchToDelete, projectId);
+    if (this.isRefreshing(branchToDelete, projectId))
+      this.restartRefreshing({ branch: MAIN_BRANCH });
     if (branchToDelete === this.branch) {
       this.branch = MAIN_BRANCH;
     }
@@ -850,17 +880,7 @@ export class Prompt {
     });
     const previousAlias = this.requireAlias();
     this.forgetAll(projectId);
-    const refreshing = this.#refreshing;
-    this.stopRefreshing();
-    this.alias = newAlias;
-    if (refreshing) {
-      this.startRefreshing(
-        refreshing.selector,
-        refreshing.seconds,
-        Date.now(),
-        refreshing.projectId,
-      );
-    }
+    this.restartRefreshing({ alias: newAlias });
     reportSuccess(
       `Prompt successfully renamed from '${previousAlias}' to '${newAlias}'!`,
       link,

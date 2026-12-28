@@ -154,7 +154,9 @@ export function outputSchemaToJsonSchema(
       built.description = field.description;
     if (field.type === "ARRAY") {
       const [item] = childrenOf(field.id);
-      built.items = item ? buildField(item) : {};
+      if (item) built.items = buildField(item);
+      // Any item at all, which the API only takes as no `items`.
+      else if (includeDescriptions) built.items = {};
     } else if (field.type === "OBJECT") {
       Object.assign(built, buildObject(childrenOf(field.id)));
     }

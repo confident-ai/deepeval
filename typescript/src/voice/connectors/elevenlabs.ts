@@ -7,7 +7,7 @@ import {
   type BaseWebSocketConnectorOptions,
   type InboundMessage,
 } from "@/voice/connectors/websocket";
-import { bytesToSamples } from "@/voice/pcm";
+import { now } from "@/voice/turn";
 
 const logger = getLogger("deepeval.voice.elevenlabs");
 
@@ -42,6 +42,9 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
   private readonly options: ElevenLabsConnectorOptions;
   private readonly host: string;
   private toolsRunning = 0;
+  private toolSpans: { start: number; end: number }[] = [];
+  /** Agents can leave the message out, and waiting for it would take forever. */
+  private saysWhenDone = false;
 
   constructor(options: ElevenLabsConnectorOptions) {
     super(options);
@@ -58,11 +61,25 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
 
   override async connect(): Promise<void> {
     this.toolsRunning = 0;
+    this.toolSpans = [];
+    this.saysWhenDone = false;
     await super.connect();
   }
 
   protected override isHeld(): boolean {
     return this.toolsRunning > 0;
+  }
+
+  protected override get signalsTurnComplete(): boolean {
+    return this.saysWhenDone;
+  }
+
+  protected override heldTimeBetween(from: number, to: number): number {
+    return this.toolSpans.reduce(
+      (total, { start, end }) =>
+        total + Math.max(0, Math.min(end, to) - Math.max(start, from)),
+      0,
+    );
   }
 
   protected async resolveUrl(): Promise<string> {
@@ -117,7 +134,7 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
       case "audio": {
         const audio = message.audio_event?.audio_base_64;
         if (!audio) return undefined;
-        return { audio: bytesToSamples(Buffer.from(audio, "base64")) };
+        return { audio: this.readAudio(Buffer.from(audio, "base64")) };
       }
       case "agent_response":
         return {
@@ -129,6 +146,7 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
             message.user_transcription_event?.user_transcript?.trim(),
         };
       case "agent_response_complete":
+        this.saysWhenDone = true;
         return { turnComplete: true };
       case "ping":
         return {
@@ -164,6 +182,7 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
   }): Promise<void> {
     const { tool_name: name = "", tool_call_id: id, parameters } = call;
     this.toolsRunning++;
+    const start = now();
     let result: unknown;
     let isError = false;
     try {
@@ -184,6 +203,7 @@ export class ElevenLabsConnector extends BaseWebSocketConnector {
       isError = true;
     } finally {
       this.toolsRunning = Math.max(0, this.toolsRunning - 1);
+      this.toolSpans.push({ start, end: now() });
     }
     this.send(
       toolResult(

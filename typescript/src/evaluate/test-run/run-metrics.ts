@@ -37,7 +37,7 @@ import { collectTurn } from "@/evaluate/test-run/turn";
 import { isTracingAutomatically } from "@/tracing/otel/setup";
 import { collectTracesFrom } from "@/evaluate/test-run/trace-scope";
 import { recordGolden, recordTestCase } from "@/telemetry";
-import { traceManager, type Trace } from "@/tracing/tracing";
+import { traceManager, TraceSpanStatus, type Trace } from "@/tracing/tracing";
 
 type AnyMetric = BaseMetric | BaseConversationalMetric;
 
@@ -208,7 +208,9 @@ export async function runCallbackMetrics(
     }
   }
 
+  const failed = primary?.status === TraceSpanStatus.ERRORED;
   if (
+    !failed &&
     !traces.some(
       (trace) =>
         countTraceMetrics(trace, trace === primary ? golden : undefined) > 0,
@@ -244,8 +246,14 @@ export async function runCallbackMetrics(
       metricsData: turnCase?.metricsData ?? [],
       runDuration: 0,
       trace: traceApi,
+      failed,
     });
   }
+  if (failed)
+    return {
+      pass: false,
+      failureMessage: "The agent failed, so its metrics weren't run.",
+    };
   return {
     pass: aggregateSuccess(allMetrics),
     failureMessage: buildFailureMessage(allMetrics),

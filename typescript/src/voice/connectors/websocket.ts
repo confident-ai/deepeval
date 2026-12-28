@@ -45,6 +45,8 @@ export abstract class BaseWebSocketConnector extends StreamingConnector {
   protected receiveRate: number;
   private readonly trailingSilenceMs: number;
   private socket?: WebSocket;
+  /** Half a sample, when a message ended in the middle of one. */
+  private halfSample = Buffer.alloc(0);
 
   constructor(options: BaseWebSocketConnectorOptions = {}) {
     super(options);
@@ -79,6 +81,7 @@ export abstract class BaseWebSocketConnector extends StreamingConnector {
   async connect(): Promise<void> {
     await this.disconnect();
     this.resetCall();
+    this.halfSample = Buffer.alloc(0);
     this.sendSampleRate = this.sampleRate;
     this.receiveRate = this.sampleRate;
     const name = this.constructor.name;
@@ -120,8 +123,13 @@ export abstract class BaseWebSocketConnector extends StreamingConnector {
             logger.warning(`${name} couldn't read a message: ${error}`);
           }
         };
-        // The details are in the close event that follows.
-        socket.onerror = () => {};
+        // Node 22 sends no close event after a connection that was refused.
+        socket.onerror = (event) =>
+          settle(
+            new DeepEvalError(
+              `${name} couldn't connect: ${(event as ErrorEvent).message || "unknown error"}. Check the agent's address and your credentials.`,
+            ),
+          );
         socket.onclose = ({ code, reason }) => {
           settle(
             new DeepEvalError(
@@ -145,6 +153,13 @@ export abstract class BaseWebSocketConnector extends StreamingConnector {
     if (ready) onReady();
     if (Object.values(event).some((value) => value !== undefined))
       this.events.push({ ...event, receivedAt: now() });
+  }
+
+  /** Raw audio can be split anywhere, even between a sample's two bytes. */
+  protected readAudio(bytes: Buffer): Int16Array {
+    const all = Buffer.concat([this.halfSample, bytes]);
+    this.halfSample = Buffer.from(all.subarray(all.length - (all.length % 2)));
+    return bytesToSamples(all);
   }
 
   protected send(message: string | Buffer): void {
@@ -248,7 +263,7 @@ export class WebSocketConnector extends BaseWebSocketConnector {
     // Only matters until the connection is ready.
     const ready = true;
     if (typeof data !== "string" && options.binaryInbound)
-      return { audio: bytesToSamples(data), ready };
+      return { audio: this.readAudio(data), ready };
 
     const message = parseObject(data);
     if (!message) return { ready };
@@ -259,7 +274,7 @@ export class WebSocketConnector extends BaseWebSocketConnector {
     const audio = text(options.receiveAudioKey ?? "audio");
     return {
       ready,
-      audio: audio ? bytesToSamples(Buffer.from(audio, "base64")) : undefined,
+      audio: audio ? this.readAudio(Buffer.from(audio, "base64")) : undefined,
       transcript: text(options.receiveTranscriptKey),
       providerTranscript: text(options.receiveProviderTranscriptKey),
       turnComplete:

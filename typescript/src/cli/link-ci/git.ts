@@ -43,9 +43,15 @@ export function runGit(args: string[], cwd: string): string {
     cwd,
     encoding: "utf-8",
     env: process.env,
+    // The default of 1 MiB is less than a large repository's list of files.
+    maxBuffer: Infinity,
   });
   if (result.error)
-    throw new LinkCiError("git isn't installed or isn't on your PATH.");
+    throw new LinkCiError(
+      (result.error as NodeJS.ErrnoException).code === "ENOENT"
+        ? "git isn't installed or isn't on your PATH."
+        : `\`git ${args.join(" ")}\` failed: ${result.error.message}`,
+    );
   if (result.status !== 0) {
     const detail = (result.stderr || result.stdout).trim();
     throw new LinkCiError(`\`git ${args.join(" ")}\` failed: ${detail}`);

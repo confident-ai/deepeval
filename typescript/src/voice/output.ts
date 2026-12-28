@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { getSettings } from "@/config/settings";
 import { isReadOnlyFileSystem } from "@/config/utils";
@@ -23,7 +24,9 @@ const EXTENSIONS: Record<string, string> = {
 export function resolveOutputDir(outputDir?: string | null): string | null {
   if (isReadOnlyFileSystem()) return null;
   if (outputDir !== undefined) return outputDir;
-  return getSettings().DEEPEVAL_VOICE_FOLDER || DEFAULT_FOLDER;
+  const folder = getSettings().DEEPEVAL_VOICE_FOLDER || DEFAULT_FOLDER;
+  // A shell expands this, but a `.env` file doesn't.
+  return folder.replace(/^~(?=$|[\\/])/, os.homedir());
 }
 
 /** `simulation-2026-08-10_12-30-00` */

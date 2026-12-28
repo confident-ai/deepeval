@@ -262,6 +262,35 @@ test("Confident AI plays the user when logged in, with no model set", async () =
   expect(send).not.toHaveBeenCalled();
 });
 
+test("Confident AI is only asked once the agent has replied", async () => {
+  process.env.CONFIDENT_API_KEY = "key";
+  const send = jest
+    .spyOn(Api.prototype, "sendRequest")
+    .mockResolvedValue({ data: { userResponse: "bye", completed: false } });
+  await new ConversationSimulator({ modelCallback: echo }).simulate({
+    conversationalGoldens: [
+      new ConversationalGolden({
+        scenario: "s",
+        expectedOutcome: "done",
+        turns: [new Turn({ role: "user", content: "hi" })],
+        persona: new Persona({
+          characteristics: "Impatient",
+          metadata: { account: "8841" },
+        }),
+      }),
+    ],
+    maxUserSimulations: 1,
+    showProgress: false,
+  });
+  const sent = send.mock.calls.map(([, , body]) => body.conversationalGolden);
+  expect(sent.length).toBeGreaterThan(0);
+  for (const { turns, userDescription } of sent) {
+    expect(turns.at(-1).role).toBe("assistant");
+    // It has no field for the details, which would otherwise be lost.
+    expect(userDescription).toContain("8841");
+  }
+});
+
 test("wrong options are rejected", async () => {
   const create = (options: unknown) => () =>
     new ConversationSimulator(options as never);

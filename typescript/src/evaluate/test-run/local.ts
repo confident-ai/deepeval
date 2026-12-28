@@ -136,8 +136,15 @@ export function exportTestRun(
   options: ExportOptions = {},
 ): ExportedTestRun | null {
   if (resolveLocalStoreMode() !== LOCAL_STORE_SQLITE) {
-    const file = exportTestRunJson(run, options);
-    return file ? { mode: "json", path: file } : null;
+    try {
+      const file = exportTestRunJson(run, options);
+      return file ? { mode: "json", path: file } : null;
+    } catch (error) {
+      console.warn(
+        `Warning: failed to save test run to ${resolveResultsFolder(options)}: ${(error as Error).message}`,
+      );
+      return null;
+    }
   }
 
   if (isReadOnlyFileSystem()) return null;

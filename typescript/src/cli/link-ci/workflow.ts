@@ -96,7 +96,10 @@ function stepsFor({
   packageManager,
   hasLockfile,
 }: NodeProject): PackageManagerSteps {
-  const corepack = ["      - run: corepack enable"];
+  // Node 25 and later don't come with corepack.
+  const corepack = [
+    "      - run: npm install --global --force corepack && corepack enable",
+  ];
   switch (packageManager) {
     case "pnpm":
       return {

@@ -99,7 +99,8 @@ let automatic = false;
  * before anything else starts confident-trace.
  */
 export function startAutomaticTracing(): void {
-  if (!tracesAutomatically()) return;
+  // A worker that Vitest reuses runs this again for each test file.
+  if (automatic || !tracesAutomatically()) return;
   automatic = !started && ensureConfidentTrace({ automatic: true });
   // Some libraries, such as Mastra, deliver their spans after the call returns.
   if (automatic)
@@ -169,7 +170,7 @@ export function ensureConfidentTrace(
 ): boolean {
   if (started) return started.runtime.active;
   const module = confidentTrace();
-  const bridge = new DeepEvalSpanBridge();
+  const bridge = new DeepEvalSpanBridge(() => automatic);
   const runtime = module.init({
     // Which libraries to trace can't be changed once it's running.
     instrumentations: options.automatic ? "all" : [],

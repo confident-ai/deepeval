@@ -39,7 +39,10 @@ import {
   exportReport,
 } from "@/evaluate/console-report";
 import { buildTestCaseEntry } from "@/evaluate/confident";
+import { getLogger } from "@/logger";
+import { joinCommandLineRun } from "@/evaluate/test-run/collector";
 import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
+import { resolveLocalStoreMode } from "@/sqlite-store/mode";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import {
@@ -55,6 +58,8 @@ import {
 } from "@/evaluate/test-run/cache";
 import { type EvaluatedCase } from "@/evaluate/types";
 import { measureSystemOneBatch } from "@/metrics/system-one/batch";
+
+const logger = getLogger("deepeval.evaluate");
 
 type AnyTestCase = LLMTestCase | ConversationalTestCase;
 type AnyMetric = BaseMetric | BaseConversationalMetric;
@@ -111,6 +116,8 @@ async function runEvaluation(
     checkAtLeastOneMetricHasThreshold(metrics);
 
   const display = resolveDisplayConfig(options.displayConfig);
+  // Fails now, not after every metric has run, if results can't be saved.
+  resolveLocalStoreMode();
   const asyncCfg = resolveAsyncConfig(options.asyncConfig);
   const errorCfg: Required<ErrorConfig> = {
     ...DEFAULT_ERROR_CONFIG,
@@ -137,9 +144,12 @@ async function runEvaluation(
   // Metrics keep their results on themselves, so test cases that run together
   // each get copies. The last one uses the originals, which leaves its results
   // on the metrics that were passed in.
-  const maxConcurrent = metrics.every(canCopyMetric)
-    ? asyncCfg.maxConcurrent
-    : 1;
+  const uncopyable = metrics.filter((m) => !canCopyMetric(m));
+  const maxConcurrent = uncopyable.length ? 1 : asyncCfg.maxConcurrent;
+  if (uncopyable.length && asyncCfg.maxConcurrent > 1 && testCases.length > 1)
+    logger.warning(
+      `Evaluating one test case at a time, because these metrics keep state that can't be copied: ${uncopyable.map((m) => m.name).join(", ")}.`,
+    );
   const work = testCases.map((testCase, index) => ({
     index,
     testCase,
@@ -260,6 +270,9 @@ async function runEvaluation(
       options.identifier,
     );
   }
+
+  if (joinCommandLineRun(evaluatedCases, options.hyperparameters))
+    return { testResults, confidentLink: null, testRunId: null };
 
   const entries = evaluatedCases.map(buildTestCaseEntry);
   const { link, testRunId, source } = await finishTestRun(
@@ -429,8 +442,9 @@ export function buildTestResult(
   index: number,
   testCase: AnyTestCase,
   metricsData: MetricData[],
+  failed = false,
 ): TestResult {
-  const success = aggregateSuccess(metricsData);
+  const success = !failed && aggregateSuccess(metricsData);
 
   if (testCase instanceof ConversationalTestCase) {
     return {

@@ -46,23 +46,11 @@ as the backlog for closing parity.
 Ordered by how much they block. The first four are correctness problems; the rest
 are unported features.
 
-### 1. `evaluate()` inside a test posts a second, separate test run
+### 1. `evaluate()` inside a test joins the CLI's run (ported)
 
-Python guards the standalone path so the CLI owns finalization:
-
-```python
-# deepeval/evaluate/evaluate.py
-if get_is_running_deepeval():
-    return EvaluationResult(test_results=test_results, confident_link=None, test_run_id=None)
-```
-
-`src/evaluate/evaluate.ts` has no such guard — it calls `finishTestRun()`
-unconditionally. Anyone who calls `evaluate()` from inside a test file under
-`deepeval test run` gets a second TestRun on Confident AI, and those cases never
-join the CLI's run. Silent: both runs look plausible.
-
-Needs: a `getIsRunningDeepEval()` early-return in `evaluate()`, with its cases
-routed through `globalResultCollector` instead.
+Under `deepeval test run`, `evaluate()` and `evalsIterator()` hand their cases to
+`globalResultCollector` through `joinCommandLineRun()` and post nothing
+themselves, as Python's `get_is_running_deepeval()` guard does.
 
 ### 2. Error handling is configurable (ported)
 
@@ -202,8 +190,7 @@ needs a test.
 
 ## Suggested order of work
 
-1. **`evaluate()` guard** (gap 1) — smallest change that stops a silently wrong
-   result on the platform.
+1. ~~**`evaluate()` guard** (gap 1)~~ — done.
 2. **Test name capture** (gap 3) — one line, and the difference between a readable
    report and `test_case_7`.
 3. **Error config flags** (gap 2) — unblocks real CI adoption.

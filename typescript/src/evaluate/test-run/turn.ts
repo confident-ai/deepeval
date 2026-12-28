@@ -35,6 +35,9 @@ export function unwrapTurn(
   const children = turn.children ?? [];
   if (children.length === 0) return false;
 
+  // Our span takes no arguments, so what it gave the trace says nothing.
+  const hasOwnInput = trace.input !== turn.input;
+
   // The app's own outermost span describes the turn better than ours. A lone
   // model call doesn't, unless the app returned nothing to judge instead.
   const [only] = children;
@@ -45,12 +48,14 @@ export function unwrapTurn(
     only.parentUuid = undefined;
     trace.rootSpans = [only];
     if (trace.name === TURN_SPAN) trace.name = only.name;
+    if (!hasOwnInput) trace.input = only.input ?? input;
     return true;
   }
 
   turn.name = "Agent";
   if (trace.name === TURN_SPAN) trace.name = turn.name;
   turn.input = input;
+  if (!hasOwnInput) trace.input = input;
   if (result === undefined)
     turn.output = children
       .filter((child) => child.output != null)

@@ -58,10 +58,10 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
     const audioStartedAt = now();
     if (turn.audio) await sleep(secondsOf(await readPcm(turn.audio)));
     return {
-      latencyMs: (audioStartedAt - inputEndedAt) * 1000,
-      inputStartedAt,
-      audioStartedAt,
       ...turn,
+      latencyMs: turn.latencyMs ?? (audioStartedAt - inputEndedAt) * 1000,
+      inputStartedAt: turn.inputStartedAt ?? inputStartedAt,
+      audioStartedAt: turn.audioStartedAt ?? audioStartedAt,
     };
   }
 }

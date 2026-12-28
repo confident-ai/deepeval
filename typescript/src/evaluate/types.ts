@@ -135,6 +135,8 @@ export interface EvaluatedCase {
   testCase: AnyTestCase;
   metricsData: MetricData[];
   runDuration: number;
+  /** The agent itself failed, so there was nothing to judge. */
+  failed?: boolean;
   /** A serialized trace (TraceApi) to embed + link on the posted test case. */
   trace?: unknown;
   // True when this case is the trace scope rather than a single span.

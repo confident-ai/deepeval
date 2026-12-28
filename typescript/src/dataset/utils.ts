@@ -53,6 +53,7 @@ export function convertGoldensToTestCases(
   goldens: Golden[],
   alias?: string,
   datasetId?: string,
+  datasetVersion?: string,
 ): LLMTestCase[] {
   return goldens.map((golden, index) => {
     return createLLMTestCase({
@@ -75,6 +76,7 @@ export function convertGoldensToTestCases(
       _datasetRank: index,
       _datasetAlias: alias,
       _datasetId: datasetId,
+      _datasetVersion: datasetVersion,
     });
   });
 }
@@ -111,6 +113,7 @@ export function convertConvoGoldensToConvoTestCases(
   goldens: ConversationalGolden[],
   alias?: string,
   datasetId?: string,
+  datasetVersion?: string,
 ): ConversationalTestCase[] {
   return goldens.map((golden, index) => {
     return createConversationalTestCase({
@@ -129,6 +132,7 @@ export function convertConvoGoldensToConvoTestCases(
       _datasetRank: index,
       _datasetAlias: alias,
       _datasetId: datasetId,
+      _datasetVersion: datasetVersion,
     });
   });
 }
@@ -155,6 +159,7 @@ function createLLMTestCase(params: {
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 }): LLMTestCase {
   return new LLMTestCase(params);
 }
@@ -176,6 +181,7 @@ function createConversationalTestCase(params: {
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 }): ConversationalTestCase {
   return new ConversationalTestCase({
     ...params,

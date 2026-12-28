@@ -5,6 +5,9 @@ import { DeepEvalBaseLLM } from "@/models";
 import { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import { ToolCall } from "@/test-case/llm-test-case";
 
+/** Functions the metric calls but never changes. */
+const TEMPLATE_FIELD = "evaluationTemplate";
+
 const isPlainObject = (value: object): value is Record<string, unknown> =>
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
@@ -59,7 +62,7 @@ export function copyMetric<T extends BaseMetricCore>(metric: T): T {
   const copy = Object.create(Object.getPrototypeOf(metric));
   const copies = new Map<object, unknown>([[metric, copy]]);
   for (const [field, value] of Object.entries(metric))
-    copy[field] = copyValue(value, copies);
+    copy[field] = field === TEMPLATE_FIELD ? value : copyValue(value, copies);
   return copy;
 }
 
@@ -76,7 +79,9 @@ export function canCopyMetric(metric: BaseMetricCore): boolean {
     prototype = Object.getPrototypeOf(prototype);
   }
   const seen = new Set<object>([metric]);
-  return Object.values(metric).every((value) => canCopyValue(value, seen));
+  return Object.entries(metric).every(
+    ([field, value]) => field === TEMPLATE_FIELD || canCopyValue(value, seen),
+  );
 }
 
 function canCopyValue(value: unknown, seen: Set<object>): boolean {

@@ -89,26 +89,40 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
   const { startVitest, version } = await import("vitest/node");
   // Vitest 4 removed them, and warns when they're passed.
   const hasPoolOptions = parseInt(version, 10) < 4;
-  const vitest = await startVitest("test", opts.paths, {
-    watch: false,
-    setupFiles: [setupFile],
-    globalSetup: [globalSetupFile],
-    env,
-    testTimeout: 120_000,
-    hookTimeout: 120_000,
-    // Loaded into the workers ahead of everything else, so that the libraries the
-    // tests import can be traced.
-    ...(hook &&
-      (hasPoolOptions
-        ? { poolOptions: { forks: { execArgv }, threads: { execArgv } } }
-        : { execArgv })),
-    ...(opts.exitOnFirstFailure && { bail: 1 }),
-    ...(opts.numProcesses != null && {
-      maxWorkers: opts.numProcesses,
-      // It fails if this is higher, as its default can be.
-      ...(hasPoolOptions && { minWorkers: 1 }),
-    }),
-  });
+  // Loaded into the workers ahead of everything else, so that the libraries the
+  // tests import can be traced. From a plugin, as this is then added to the
+  // user's own `execArgv`, which an option would replace.
+  const plugins = hook
+    ? [
+        {
+          name: "deepeval:automatic-tracing",
+          config: () => ({
+            test: hasPoolOptions
+              ? { poolOptions: { forks: { execArgv }, threads: { execArgv } } }
+              : { execArgv },
+          }),
+        },
+      ]
+    : [];
+  const vitest = await startVitest(
+    "test",
+    opts.paths,
+    {
+      watch: false,
+      setupFiles: [setupFile],
+      globalSetup: [globalSetupFile],
+      env,
+      testTimeout: 120_000,
+      hookTimeout: 120_000,
+      ...(opts.exitOnFirstFailure && { bail: 1 }),
+      ...(opts.numProcesses != null && {
+        maxWorkers: opts.numProcesses,
+        // It fails if this is higher, as its default can be.
+        ...(hasPoolOptions && { minWorkers: 1 }),
+      }),
+    },
+    { plugins },
+  );
 
   if (!vitest) return 1;
   const failed = vitest.state.getCountOfFailedTests() > 0;

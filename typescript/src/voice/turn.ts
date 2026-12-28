@@ -144,8 +144,13 @@ export async function listen(
       silentMs = 0;
     }
     if (!event) {
-      if (isHeld || options.isHeld?.()) continue;
-      break;
+      if (!isHeld && !options.isHeld?.()) break;
+      // It can have begun waiting on us partway through this wait. Once that's
+      // over, it gets as long as ever to go on.
+      lastEventAt = now();
+      startDeadline = Math.max(startDeadline, lastEventAt + MIN_GAP_S);
+      deadline = Math.max(deadline, lastEventAt + MIN_GAP_S);
+      continue;
     }
 
     readText(event);
@@ -227,6 +232,40 @@ export function replyEvents(
       event.receivedAt >= speechEndedAt ||
       (firstVoiced >= 0 && index >= firstVoiced),
   );
+}
+
+/**
+ * How many of the events belong to something the agent said, and finished
+ * saying, while the caller was still talking. It gave way, so its reply is
+ * still to come.
+ */
+export function countCutOff(
+  events: AgentEvent[],
+  speechEndedAt: number,
+  options: Pick<
+    ListenOptions,
+    "sampleRate" | "silenceThresholdRms" | "endOfTurnSilenceMs"
+  >,
+): number {
+  const { sampleRate, silenceThresholdRms } = options;
+  const endOfTurnSilenceMs = options.endOfTurnSilenceMs ?? Infinity;
+  let count = 0;
+  let isTalking = false;
+  let silentMs = 0;
+  for (const [index, { receivedAt, audio, turnComplete }] of events.entries()) {
+    if (receivedAt >= speechEndedAt) break;
+    if (audio && rms(audio) >= silenceThresholdRms) {
+      isTalking = true;
+      silentMs = 0;
+    } else if (audio) {
+      silentMs += (audio.length / sampleRate) * 1000;
+    }
+    if (isTalking && (turnComplete || silentMs >= endOfTurnSilenceMs)) {
+      count = index + 1;
+      isTalking = false;
+    }
+  }
+  return count;
 }
 
 /** Sends frames at the speed they'd be spoken, as a real line would. */

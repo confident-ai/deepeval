@@ -333,7 +333,10 @@ esac
     git(work, "commit", "-m", "tests");
     git(work, "push", "origin", "main");
     write("work/tests/nëw.test.ts", "// new");
-    fs.symlinkSync(secret, path.join(work, "tests/link.txt"));
+    // Neither is about the tests, and one could hold keys.
+    write("work/tests/notes.md", "mine");
+    write("work/tests/.env.local", "KEY=1");
+    fs.symlinkSync(secret, path.join(work, "tests/link.test.ts"));
     await run({ path: "tests" });
 
     const branch = "deepeval/link-ci-cd";
@@ -341,11 +344,11 @@ esac
       git(remote, "-c", "core.quotepath=false", ...args);
     expect(show("diff", "--name-only", "main", branch).split("\n")).toEqual([
       ".github/workflows/deepeval.yml",
-      "tests/link.txt",
+      "tests/link.test.ts",
       "tests/nëw.test.ts",
     ]);
     // A link's content in git is the path it points to.
-    expect(show("show", `${branch}:tests/link.txt`)).toBe(secret);
+    expect(show("show", `${branch}:tests/link.test.ts`)).toBe(secret);
   });
 
   test("does nothing when a workflow already runs the tests", async () => {

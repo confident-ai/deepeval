@@ -28,6 +28,7 @@ import {
   AgentEventQueue,
   listen,
   now,
+  countCutOff,
   replyEvents,
   type AgentEvent,
   type ListenOptions,
@@ -162,6 +163,43 @@ describe("listen", () => {
     );
     expect((await speech).transcript).toBe("hello");
   });
+});
+
+test("a tool call that begins mid-pause doesn't end the turn", async () => {
+  let held = false;
+  setTimeout(() => (held = true), 100);
+  setTimeout(() => (held = false), 1400);
+  const queue = new AgentEventQueue();
+  queue.push({ receivedAt: now(), audio: sound(20) });
+  setTimeout(() => {
+    queue.push({ receivedAt: now(), audio: sound(20) });
+    queue.push({ receivedAt: now(), turnComplete: true });
+  }, 1800);
+  const speech = await listen(queue, {
+    sampleRate: RATE,
+    silenceThresholdRms: 300,
+    endOfTurnSilenceMs: 60,
+    startTimeoutS: 1,
+    maxTurnTimeoutS: 5,
+    isHeld: () => held,
+  });
+  expect(speech.pcm?.samples).toHaveLength(2 * FRAME);
+});
+
+test("what the agent finished saying before the caller did is no reply", () => {
+  const options = { sampleRate: RATE, silenceThresholdRms: 300 };
+  const talking = { receivedAt: 1, audio: sound(20) };
+  const quiet = { receivedAt: 1, audio: sound(20, 0) };
+  const done = { receivedAt: 1, turnComplete: true };
+  expect(countCutOff([talking, done, talking], 3, options)).toBe(2);
+  expect(countCutOff([talking, quiet], 3, options)).toBe(0);
+  expect(
+    countCutOff([talking, quiet], 3, { ...options, endOfTurnSilenceMs: 20 }),
+  ).toBe(2);
+  // Still going when the caller stopped.
+  expect(countCutOff([talking, { ...done, receivedAt: 4 }], 3, options)).toBe(
+    0,
+  );
 });
 
 test("only what belongs to the reply is kept", () => {

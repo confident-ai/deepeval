@@ -54,7 +54,8 @@ export function getMaxConcurrent(): number {
 
 /**
  * `Promise.all(items.map(fn))` bounded to `limit` in flight; order preserved.
- * Starts are at least `throttleMs` apart, and stop once one has failed.
+ * Starts are at least `throttleMs` apart, and stop once one has failed. What's
+ * already running then finishes first, so nothing goes on after the rejection.
  */
 export async function mapWithConcurrency<T, R>(
   items: T[],
@@ -64,27 +65,27 @@ export async function mapWithConcurrency<T, R>(
 ): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
-  let failed = false;
+  let failure: { error: unknown } | undefined;
   let nextStart = 0;
 
   const work = async () => {
-    while (!failed && next < items.length) {
+    while (!failure && next < items.length) {
       const index = next++;
       if (throttleMs > 0) {
         const start = Math.max(Date.now(), nextStart);
         nextStart = start + throttleMs;
         await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
-        if (failed) return;
+        if (failure) return;
       }
       try {
         results[index] = await fn(items[index], index);
       } catch (error) {
-        failed = true;
-        throw error;
+        failure ??= { error };
       }
     }
   };
   const workers = Math.min(Math.max(1, limit), items.length);
   await Promise.all(Array.from({ length: workers }, work));
+  if (failure) throw (failure as { error: unknown }).error;
   return results;
 }

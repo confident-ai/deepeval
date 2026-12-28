@@ -48,6 +48,7 @@ import {
 } from "@/cli/link-ci/workflow";
 import { prompt } from "@/cli/utils";
 import { getSettings } from "@/config/settings";
+import { HIDDEN_DIR } from "@/constants";
 import { getBaseApiUrl } from "@/confident/api";
 
 export interface LinkCiOptions {
@@ -128,10 +129,23 @@ function uncommittedFiles(
   if (fs.statSync(absolute).isFile())
     return existsOnRef(root, ref, relative) ? [] : [relative];
   const onRef = listFilesOnRef(root, ref, relative);
+  // In a folder that's there already, what else is new may not be about tests.
+  const isWanted = (file: string) =>
+    !isPrivate(file) && (onRef.size === 0 || TEST_FILE.test(file));
   // One listed twice is in the middle of a merge.
   return [...new Set(listLocalFiles(root, relative))].filter(
-    (file) => !onRef.has(file) && isPresent(path.join(root, file)),
+    (file) =>
+      !onRef.has(file) && isWanted(file) && isPresent(path.join(root, file)),
   );
+}
+
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
+/** Never pushed, even when git doesn't ignore it: `deepeval login` writes keys here. */
+function isPrivate(file: string): boolean {
+  return file
+    .split("/")
+    .some((part) => part === HIDDEN_DIR || /^\.env($|\.)/.test(part));
 }
 
 /** Whether something is there, even a link to nothing. */
@@ -357,6 +371,8 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
     );
     localFiles = [];
   }
+  if (yes && localFiles.length)
+    console.log(`» Adding ${joinNames(localFiles)} to the pull request.`);
   secretNames = await chooseKeys(secretNames, localKeys, yes);
   const secrets = await planSecrets(repository, secretNames, localKeys, {
     useGh,

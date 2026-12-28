@@ -24,6 +24,8 @@ export enum SingleTurnParams {
   EXPECTED_OUTPUT = "expectedOutput",
   CONTEXT = "context",
   RETRIEVAL_CONTEXT = "retrievalContext",
+  METADATA = "metadata",
+  TAGS = "tags",
   TOOLS_CALLED = "toolsCalled",
   EXPECTED_TOOLS = "expectedTools",
   MCP_SERVERS = "mcpServers",
@@ -141,6 +143,7 @@ export class LLMTestCase {
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
@@ -172,6 +175,7 @@ export class LLMTestCase {
     _datasetRank?: number;
     _datasetAlias?: string;
     _datasetId?: string;
+    _datasetVersion?: string;
   }) {
     this.expectations = resolveExpectations(params.expectations);
     this.input = params.input;
@@ -199,6 +203,7 @@ export class LLMTestCase {
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
+    this._datasetVersion = params._datasetVersion;
     this.multimodal = params.multimodal ?? this.detectMultimodal();
     this.validate();
   }

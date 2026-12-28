@@ -188,6 +188,7 @@ export class ConversationalTestCase {
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
@@ -214,6 +215,7 @@ export class ConversationalTestCase {
     _datasetRank?: number;
     _datasetAlias?: string;
     _datasetId?: string;
+    _datasetVersion?: string;
   }) {
     this.expectations = resolveExpectations(params.expectations);
     this.turns = params.turns;
@@ -240,6 +242,7 @@ export class ConversationalTestCase {
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
+    this._datasetVersion = params._datasetVersion;
     this.validate();
   }
 
