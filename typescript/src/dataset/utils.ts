@@ -23,6 +23,16 @@ import { serializeImagesMapping } from "@/test-case/mllm-image";
  */
 export const DELIMITER = "|";
 
+/** Local-time `YYYYMMDD_HHMMSS`, matching Python's default file name. */
+export function fileTimestamp(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return (
+    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+    `_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  );
+}
+
 export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
   const goldens: Golden[] = [];
   for (const testCase of testCases) {

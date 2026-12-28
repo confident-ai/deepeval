@@ -1,9 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import Papa from "papaparse";
-import { fileTimestamp } from "@/dataset/dataset";
 import { ConversationalGolden, type Golden } from "@/dataset/golden";
-import { joinContext } from "@/dataset/utils";
+import { fileTimestamp, joinContext } from "@/dataset/utils";
 
 const FILE_TYPES = ["csv", "json", "jsonl"] as const;
 

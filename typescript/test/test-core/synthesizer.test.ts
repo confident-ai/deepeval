@@ -463,6 +463,32 @@ describe("saving goldens", () => {
   });
 });
 
+describe("generating goldens into a dataset", () => {
+  it("adds them to the ones it has", async () => {
+    const { synthesizer } = setUp();
+    const dataset = new EvaluationDataset({
+      goldens: [new Golden({ input: "mine" })],
+    });
+    const added = await dataset.generateGoldensFromContexts({
+      contexts: [["one"]],
+      synthesizer,
+    });
+    expect(added).toHaveLength(2);
+    expect(dataset.goldens.slice(1)).toEqual(added);
+  });
+
+  it("generates nothing a multi-turn dataset couldn't hold", async () => {
+    const { model, synthesizer } = setUp();
+    const dataset = new EvaluationDataset({
+      goldens: [new ConversationalGolden({ scenario: "S" })],
+    });
+    await expect(
+      dataset.generateGoldensFromContexts({ contexts: [["one"]], synthesizer }),
+    ).rejects.toThrow("multi-turn dataset");
+    expect(model.prompts).toHaveLength(0);
+  });
+});
+
 describe("deepeval generate", () => {
   const generate = (...args: string[]) =>
     buildProgram().parseAsync(["node", "deepeval", "generate", ...args]);
