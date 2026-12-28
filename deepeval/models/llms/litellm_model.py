@@ -11,6 +11,7 @@ from deepeval.models.llms.gateway_model import (
     _is_bad_request,
     _is_rejected_param,
 )
+from deepeval.models import LLMToolCall, LLMToolResponse
 from deepeval.models.llms.multimodal import to_openai_content
 from deepeval.test_case import Audio
 from deepeval.models.llms.utils import trim_and_load_json
@@ -61,6 +62,7 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
         generation_kwargs: Optional[Dict] = None,
         system_prompt: Optional[str] = None,
         supports_log_probs: Optional[bool] = None,
+        supports_tool_calling: Optional[bool] = None,
         **kwargs,
     ):
         """
@@ -70,6 +72,7 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
 
         `supports_log_probs` overrides what LiteLLM reports for the model:
         `True` always requests log probabilities, `False` never does.
+        `supports_tool_calling` does the same for native tool calling.
         """
         settings = get_settings()
         normalized_kwargs, alias_values = normalize_kwargs_and_extract_aliases(
@@ -137,6 +140,7 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
 
         self.system_prompt = system_prompt
         self._log_probs_supported = supports_log_probs
+        self._tool_calling_supported = supports_tool_calling
         self._structured_outputs_supported: Optional[bool] = None
 
         super().__init__(model)
@@ -238,6 +242,76 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
         return samples, self._response_cost(response)
 
     ###############################################
+    # Tool calling
+    ###############################################
+
+    def _generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        params = self._tool_params(messages, tools, tool_choice)
+        response = self._litellm().completion(**params)
+        return self._parse_tool_response(response)
+
+    async def _a_generate_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        params = self._tool_params(messages, tools, tool_choice)
+        response = await self._litellm().acompletion(**params)
+        return self._parse_tool_response(response)
+
+    def _tool_params(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: Optional[Union[str, Dict[str, Any]]],
+    ) -> Dict[str, Any]:
+        params = self._messages_params(messages)
+        params["tools"] = tools
+        if tool_choice is not None:
+            params["tool_choice"] = tool_choice
+        return params
+
+    def _parse_tool_response(
+        self, response: Any
+    ) -> Tuple[LLMToolResponse, Optional[float]]:
+        message = response.choices[0].message
+        content = getattr(message, "content", None)
+        tool_calls = [
+            LLMToolCall(
+                id=call.id,
+                name=call.function.name,
+                arguments=call.function.arguments or "",
+            )
+            for call in getattr(message, "tool_calls", None) or []
+        ]
+        return (
+            LLMToolResponse(
+                message=_assistant_message(message, content),
+                content=content,
+                tool_calls=tool_calls,
+            ),
+            self._response_cost(response),
+        )
+
+    def supports_tool_calling(self) -> Optional[bool]:
+        if self._tool_calling_supported is None:
+            self._tool_calling_supported = self._lookup_tool_calling_support()
+        return self._tool_calling_supported
+
+    def _lookup_tool_calling_support(self) -> Optional[bool]:
+        params = self._supported_openai_params()
+        if not params:
+            return None
+        # Unlisted means unknown, as for log probabilities below.
+        return True if "tools" in params else None
+
+    ###############################################
     # Helpers
     ###############################################
 
@@ -267,11 +341,16 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
         return getattr(settings, setting, None) if setting else None
 
     def _completion_params(self, content: List[Dict]) -> Dict[str, Any]:
-        messages = [{"role": "user", "content": content}]
+        return self._messages_params([{"role": "user", "content": content}])
+
+    def _messages_params(
+        self, messages: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
         if self.system_prompt:
-            messages.insert(
-                0, {"role": "system", "content": self.system_prompt}
-            )
+            messages = [
+                {"role": "system", "content": self.system_prompt},
+                *messages,
+            ]
         params: Dict[str, Any] = {
             "model": self.name,
             "messages": messages,
@@ -333,21 +412,24 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
         return self._log_probs_supported
 
     def _lookup_log_probs_support(self) -> Optional[bool]:
-        try:
-            litellm = self._litellm()
-            model, provider, _, _ = litellm.get_llm_provider(
-                self.name, api_base=self.base_url
-            )
-            params = litellm.get_supported_openai_params(
-                model=model, custom_llm_provider=provider
-            )
-        except Exception:
-            return None
+        params = self._supported_openai_params()
         if not params:
             return None
         # LiteLLM lists a parameter only when it is known to work; a missing
         # one is treated as unknown so the request is still attempted once.
         return True if "logprobs" in params else None
+
+    def _supported_openai_params(self) -> Optional[List[str]]:
+        try:
+            litellm = self._litellm()
+            model, provider, _, _ = litellm.get_llm_provider(
+                self.name, api_base=self.base_url
+            )
+            return litellm.get_supported_openai_params(
+                model=model, custom_llm_provider=provider
+            )
+        except Exception:
+            return None
 
     def supports_multimodal(self) -> bool:
         return True
@@ -366,3 +448,32 @@ class LiteLLMModel(DeepEvalBaseGatewayModel):
     def load_model(self, async_mode: bool = False):
         # litellm creates its client internally per call; nothing to load here.
         return None
+
+
+def _assistant_message(message: Any, content: Optional[str]) -> Dict[str, Any]:
+    """The model's reply as an assistant message to send back on the next
+    turn. Provider-specific fields LiteLLM attaches (such as Gemini's thought
+    signatures or Anthropic's thinking blocks) are kept, since some providers
+    reject a follow-up turn without them."""
+    result: Dict[str, Any] = {"role": "assistant", "content": content}
+    calls = []
+    for call in getattr(message, "tool_calls", None) or []:
+        entry: Dict[str, Any] = {
+            "id": call.id,
+            "type": "function",
+            "function": {
+                "name": call.function.name,
+                "arguments": call.function.arguments or "",
+            },
+        }
+        extra = getattr(call, "provider_specific_fields", None)
+        if extra:
+            entry["provider_specific_fields"] = extra
+        calls.append(entry)
+    if calls:
+        result["tool_calls"] = calls
+    for name in ("thinking_blocks", "provider_specific_fields"):
+        value = getattr(message, name, None)
+        if value:
+            result[name] = value
+    return result

@@ -7,8 +7,9 @@ from pydantic import (
     AliasChoices,
     model_serializer,
     field_serializer,
+    TypeAdapter,
 )
-from typing import List, Optional, Dict, Any, Union
+from typing import Iterable, List, Optional, Dict, Any, Union
 from enum import Enum
 import json
 import uuid
@@ -31,6 +32,38 @@ from deepeval.test_case.mcp import (
 )
 
 _MLLM_IMAGE_REGISTRY: Dict[str, "MLLMImage"] = {}
+_MULTIMODAL_MARKER = re.compile(r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]")
+
+
+def collect_images_mapping(
+    texts: Iterable[Any],
+) -> Optional[Dict[str, "MLLMImage"]]:
+    """Map each image or PDF marker found in `texts` to its registered file.
+
+    Items that are not strings are skipped, so callers can pass optional
+    fields and mixed lists as they are. Returns None when nothing is found.
+    """
+    image_ids = set()
+    for text in texts:
+        if isinstance(text, str):
+            image_ids.update(_MULTIMODAL_MARKER.findall(text))
+    images_mapping = {
+        image_id: _MLLM_IMAGE_REGISTRY[image_id]
+        for image_id in image_ids
+        if image_id in _MLLM_IMAGE_REGISTRY
+    }
+    return images_mapping if images_mapping else None
+
+
+def serialize_images_mapping(texts: Iterable[Any]) -> Optional[Dict[str, Any]]:
+    """`collect_images_mapping`, dumped the way a model's `imagesMapping`
+    field is, for request bodies built outside a model."""
+    images_mapping = collect_images_mapping(texts)
+    if images_mapping is None:
+        return None
+    return TypeAdapter(Dict[str, MLLMImage]).dump_python(
+        images_mapping, exclude_none=True
+    )
 
 
 class ToolCallType(Enum):
@@ -655,33 +688,15 @@ class LLMTestCase(BaseModel):
         return data
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.input)
-        extract_ids_from_string(self.actual_output)
-        extract_ids_from_string(self.expected_output)
-        extract_ids_from_list(self.context)
-        extract_ids_from_list(self.retrieval_context)
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+        return collect_images_mapping(
+            [
+                self.input,
+                self.actual_output,
+                self.expected_output,
+                *(self.context or []),
+                *(self.retrieval_context or []),
+            ]
+        )
 
 
 @dataclass
