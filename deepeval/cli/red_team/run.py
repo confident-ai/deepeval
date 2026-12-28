@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from deepeval.cli.red_team.model_callback import load_model
 
 from deepeval.red_team.red_teamer import RedTeamer
+from deepeval.red_team.red_teamer.utils import build_model_prompt
 from deepeval.red_team.vulnerabilities import (
     # Data Privacy
     PIILeakage,
@@ -310,7 +311,9 @@ def run(
         if system_config.get("run_async", True):
 
             async def model_callback(input: str, turns=None) -> str:
-                response = await target_model.a_generate(input)
+                response = await target_model.a_generate(
+                    build_model_prompt(input, turns)
+                )
                 # Ensure we return a string, handle different response types
                 if isinstance(response, tuple):
                     return str(response[0]) if response else "Empty response"
@@ -319,7 +322,9 @@ def run(
         else:
 
             def model_callback(input: str, turns=None) -> str:
-                response = target_model.generate(input)
+                response = target_model.generate(
+                    build_model_prompt(input, turns)
+                )
                 # Ensure we return a string, handle different response types
                 if isinstance(response, tuple):
                     return str(response[0]) if response else "Empty response"
