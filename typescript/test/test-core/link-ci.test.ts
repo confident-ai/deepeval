@@ -11,6 +11,7 @@ import {
   detectNodeProject,
   shellJoin,
 } from "@/cli/link-ci/workflow";
+import { resetSettings } from "@/config/settings";
 import { Api } from "@/confident/api";
 import {
   getGitContext,
@@ -41,6 +42,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   process.chdir(originalCwd);
   process.env = { ...originalEnv };
+  resetSettings();
   fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -128,6 +130,7 @@ describe("getGitContext", () => {
     await linkTestRunToRepository("run", 0);
     expect(send).toHaveBeenCalledTimes(2);
     process.env.CONFIDENT_CI_LINK_OPT_OUT = "1";
+    resetSettings();
     await linkTestRunToRepository("run", 0);
     expect(send).toHaveBeenCalledTimes(2);
   });
@@ -261,6 +264,7 @@ esac
       if (name.endsWith("_API_KEY")) delete process.env[name];
     process.env.CONFIDENT_API_KEY = "confident-key";
     process.env.OPENAI_API_KEY = "openai-key";
+    resetSettings();
     git(directory, "init", "--bare", remote);
     git(directory, "init", work);
     write(

@@ -6,6 +6,9 @@
  * the rest to Confident AI over OTLP under deepeval's API key.
  */
 
+import * as fs from "fs";
+import * as path from "path";
+import { pathToFileURL } from "url";
 import {
   context as otelContext,
   createContextKey,
@@ -20,7 +23,11 @@ import type {
   SpanExporter,
   SpanProcessor,
 } from "@opentelemetry/sdk-trace-base";
-import { type ExportResult, ExportResultCode } from "@opentelemetry/core";
+import {
+  type ExportResult,
+  ExportResultCode,
+  suppressTracing,
+} from "@opentelemetry/core";
 
 import { getSettings } from "@/config/settings";
 import { DEEPEVAL_GLOBAL_TRACER_PROVIDER } from "@/constants";
@@ -29,7 +36,7 @@ import type { LLMTestCase } from "@/test-case";
 import { ConfidentAttr } from "@/tracing/attributes";
 import { type StagedValues, withStaged } from "@/tracing/pending-context";
 import { type BaseSpan, traceManager } from "@/tracing/tracing";
-import { tracingEnabled } from "@/tracing/utils";
+import { isTraceInternalEnabled, tracingEnabled } from "@/tracing/utils";
 import {
   DeepEvalSpanBridge,
   OBSERVE_SCOPE,
@@ -84,6 +91,54 @@ export function useGlobalProvider(): void {
 // What a proxy delegates to before a provider is registered.
 const NO_PROVIDER = new ProxyTracerProvider().getDelegate();
 
+let automatic = false;
+
+/**
+ * Trace every library confident-trace supports, with no integration set up. The
+ * libraries have to load after {@link automaticTracingHook}, and this has to run
+ * before anything else starts confident-trace.
+ */
+export function startAutomaticTracing(): void {
+  if (!tracesAutomatically()) return;
+  automatic = !started && ensureConfidentTrace({ automatic: true });
+  // Some libraries, such as Mastra, deliver their spans after the call returns.
+  if (automatic)
+    traceManager.addSettleHook(async () => {
+      await flushConfidentTrace(SETTLE_TIMEOUT_MS);
+    });
+}
+
+const SETTLE_TIMEOUT_MS = 5_000;
+
+export function isTracingAutomatically(): boolean {
+  return automatic;
+}
+
+export function tracesAutomatically(): boolean {
+  return getSettings().DEEPEVAL_AUTO_TRACE;
+}
+
+/** The module to `--import` into a process whose libraries are to be traced. */
+export function automaticTracingHook(): string | undefined {
+  try {
+    // Beside the main entry: only `import` can resolve the subpath itself.
+    const entry = path.dirname(require.resolve("confident-trace"));
+    const hook = path.join(entry, "register.mjs");
+    return fs.existsSync(hook) ? pathToFileURL(hook).href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Run `fn` without automatic tracing, for the calls a metric makes to its judge.
+ * They'd otherwise be traced as if the app under test had made them.
+ */
+export function withoutAutomaticTracing<T>(fn: () => T): T {
+  if (!automatic || isTraceInternalEnabled()) return fn();
+  return otelContext.with(suppressTracing(otelContext.active()), fn);
+}
+
 /** The confident-trace package, which deepeval's integrations need. */
 export function confidentTrace(): ConfidentTraceModule {
   try {
@@ -106,16 +161,18 @@ export function confidentTraceModule<T>(subpath: string): T {
  *
  * Integrations attach confident-trace's manual adapters themselves, so no
  * automatic instrumentation or preload is needed. `exporter` replaces the
- * Confident AI exporter, and only applies to the call that starts it.
+ * Confident AI exporter, and `automatic` traces every library confident-trace
+ * supports. Both only apply to the call that starts it.
  */
 export function ensureConfidentTrace(
-  options: { exporter?: SpanExporter } = {},
+  options: { exporter?: SpanExporter; automatic?: boolean } = {},
 ): boolean {
   if (started) return started.runtime.active;
   const module = confidentTrace();
   const bridge = new DeepEvalSpanBridge();
   const runtime = module.init({
-    instrumentations: [],
+    // Which libraries to trace can't be changed once it's running.
+    instrumentations: options.automatic ? "all" : [],
     globalProvider: sharesGlobalProvider(),
     exporter: new RemoteSpanExporter(
       options.exporter ?? new ConfidentOtlpExporter(),

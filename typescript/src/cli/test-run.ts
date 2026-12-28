@@ -18,6 +18,10 @@ import { printLinkCiHint } from "@/cli/link-ci/command";
 import { saveInvocation } from "@/cli/link-ci/invocation";
 import { postedTestRun } from "@/evaluate/test-run/finish";
 import { linkTestRunToRepository } from "@/evaluate/test-run/github-actions";
+import {
+  automaticTracingHook,
+  tracesAutomatically,
+} from "@/tracing/otel/setup";
 import { isInCi } from "@/telemetry/runtime";
 
 export interface TestRunOptions {
@@ -77,8 +81,12 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
     "../integrations/vitest/global-setup.mjs",
   );
 
+  const hook = tracesAutomatically() ? automaticTracingHook() : undefined;
+  const execArgv = hook ? ["--import", hook] : [];
   postedTestRun.set(null);
-  const { startVitest } = await import("vitest/node");
+  const { startVitest, version } = await import("vitest/node");
+  // Vitest 4 removed them, and warns when they're passed.
+  const hasPoolOptions = parseInt(version, 10) < 4;
   const vitest = await startVitest("test", opts.paths, {
     watch: false,
     setupFiles: [setupFile],
@@ -86,11 +94,17 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
     env,
     testTimeout: 120_000,
     hookTimeout: 120_000,
+    // Loaded into the workers ahead of everything else, so that the libraries the
+    // tests import can be traced.
+    ...(hook &&
+      (hasPoolOptions
+        ? { poolOptions: { forks: { execArgv }, threads: { execArgv } } }
+        : { execArgv })),
     ...(opts.exitOnFirstFailure && { bail: 1 }),
-    // Before Vitest 4, a `maxWorkers` below the default `minWorkers` fails.
     ...(opts.numProcesses != null && {
       maxWorkers: opts.numProcesses,
-      minWorkers: 1,
+      // It fails if this is higher, as its default can be.
+      ...(hasPoolOptions && { minWorkers: 1 }),
     }),
   });
 

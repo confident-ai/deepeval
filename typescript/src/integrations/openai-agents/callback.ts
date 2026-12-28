@@ -48,3 +48,9 @@ export class DeepEvalTracingProcessor extends ConfidentOpenAIAgentsProcessor {
     );
   }
 }
+
+// confident-trace's automatic tracing recognizes its processor by this name, and
+// then leaves the SDK to it. Otherwise each run would be traced twice.
+Object.defineProperty(DeepEvalTracingProcessor, "name", {
+  value: "ConfidentOpenAIAgentsProcessor",
+});

@@ -10,6 +10,7 @@ import {
   runTestRunEndHooks,
   type ToPassOptions,
 } from "@/evaluate/test-run/index.js";
+import { startAutomaticTracing } from "@/tracing/otel/setup.js";
 import { DEEPEVAL_REPEAT } from "@/constants.js";
 import { envNumber } from "@/env-flags.js";
 import {
@@ -18,6 +19,10 @@ import {
   beginEvaluationRun,
   flush,
 } from "@/telemetry/index.js";
+
+// Before the test file loads, since an integration it sets up would start
+// confident-trace without automatic tracing.
+if (getIsRunningDeepEval()) startAutomaticTracing();
 
 type AnyMetric = BaseMetric | BaseConversationalMetric;
 

@@ -40,6 +40,7 @@ import {
 } from "@/evaluate/console-report";
 import { buildTestCaseEntry } from "@/evaluate/confident";
 import { finishTestRun } from "@/evaluate/test-run/finish";
+import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import {
   processHyperparameters,
@@ -315,10 +316,12 @@ export async function measureTestCase(
   );
   uncached.forEach(resetResult);
   const batched = new Set(
-    await measureSystemOneBatch(uncached, testCase, {
-      ...errorCfg,
-      onStart: options.onJevStart,
-    }),
+    await withoutAutomaticTracing(() =>
+      measureSystemOneBatch(uncached, testCase, {
+        ...errorCfg,
+        onStart: options.onJevStart,
+      }),
+    ),
   );
   if (batched.size > 0) options.onDone(batched.size);
   return mapWithConcurrency(metrics, options.maxConcurrent, async (m) =>
@@ -356,7 +359,9 @@ export async function runMetric(
 
   try {
     // Dispatched in `evaluate`, so the metric matches the test case type.
-    await (metric.measure as (tc: AnyTestCase) => Promise<number>)(testCase);
+    await withoutAutomaticTracing(() =>
+      (metric.measure as (tc: AnyTestCase) => Promise<number>)(testCase),
+    );
   } catch (e) {
     if (
       e instanceof MissingTestCaseParamsError &&

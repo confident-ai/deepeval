@@ -33,6 +33,8 @@ import {
 } from "@/evaluate/trace-eval";
 import { buildFailureMessage } from "@/evaluate/test-run/errors";
 import { globalResultCollector } from "@/evaluate/test-run/collector";
+import { collectTurn } from "@/evaluate/test-run/turn";
+import { isTracingAutomatically } from "@/tracing/otel/setup";
 import { collectTracesFrom } from "@/evaluate/test-run/trace-scope";
 import { recordGolden, recordTestCase } from "@/telemetry";
 import { traceManager, type Trace } from "@/tracing/tracing";
@@ -161,7 +163,9 @@ export async function runCallbackMetrics(
 ): Promise<MetricsOutcome> {
   assertSingleTurn(metrics);
 
-  const { traces } = await collectTracesFrom(fn);
+  const { traces } = isTracingAutomatically()
+    ? await collectTurn(fn, golden?.input)
+    : await collectTracesFrom(fn);
   if (traces.length === 0) {
     throw new DeepEvalError(
       "expect(callback).toPass() ran the callback but no trace was produced. " +
