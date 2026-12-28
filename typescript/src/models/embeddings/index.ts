@@ -1,5 +1,6 @@
+import { getSettings } from "@/config/settings";
 import { DeepEvalError } from "@/errors";
-import { requireApiKey } from "@/models/utils";
+import { importOptional, requireApiKey } from "@/models/utils";
 
 /** Turns text into vectors, to compare what texts mean. */
 export abstract class DeepEvalBaseEmbeddingModel {
@@ -20,6 +21,31 @@ const OPENAI_MODELS = [
   "text-embedding-3-large",
   "text-embedding-ada-002",
 ];
+const DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
+
+/** The placeholder key `set-ollama-embeddings` writes, as in Python. */
+const OLLAMA_API_KEY = "ollama";
+
+const required = (
+  value: string | undefined,
+  provider: string,
+  option: string,
+  envVar: string,
+): string => {
+  if (value) return value;
+  throw new DeepEvalError(
+    `${provider} embeddings need \`${option}\`. Pass it or set ${envVar}.`,
+  );
+};
+
+async function embedWithOpenAI(
+  client: any,
+  model: string,
+  texts: string[],
+): Promise<number[][]> {
+  const { data } = await client.embeddings.create({ model, input: texts });
+  return data.map(({ embedding }: { embedding: number[] }) => embedding);
+}
 
 export interface OpenAIEmbeddingModelOptions {
   /** Defaults to `text-embedding-3-small`. */
@@ -53,11 +79,7 @@ export class OpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   async embedTexts(texts: string[]): Promise<number[][]> {
     const { default: OpenAI } = await import("openai");
     const client = new OpenAI({ apiKey: this.apiKey, baseURL: this.baseURL });
-    const { data } = await client.embeddings.create({
-      model: this.model,
-      input: texts,
-    });
-    return data.map(({ embedding }) => embedding);
+    return embedWithOpenAI(client, this.model, texts);
   }
 
   getModelName(): string {
@@ -65,9 +87,168 @@ export class OpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   }
 }
 
+export interface AzureOpenAIEmbeddingModelOptions {
+  /** Defaults to `AZURE_EMBEDDING_MODEL_NAME`, then the deployment's name. */
+  model?: string;
+  /** Defaults to `AZURE_EMBEDDING_DEPLOYMENT_NAME`. */
+  deployment?: string;
+  /** Defaults to `AZURE_OPENAI_ENDPOINT`. */
+  endpoint?: string;
+  /** Defaults to `OPENAI_API_VERSION`. */
+  apiVersion?: string;
+  /** Defaults to `AZURE_OPENAI_API_KEY`. */
+  apiKey?: string;
+}
+
+export class AzureOpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
+  private readonly model: string;
+  private readonly client: Record<string, string>;
+
+  constructor(options: AzureOpenAIEmbeddingModelOptions = {}) {
+    super();
+    const { env } = process;
+    const deployment = required(
+      options.deployment ?? env.AZURE_EMBEDDING_DEPLOYMENT_NAME,
+      "Azure OpenAI",
+      "deployment",
+      "AZURE_EMBEDDING_DEPLOYMENT_NAME",
+    );
+    this.model =
+      options.model ?? (env.AZURE_EMBEDDING_MODEL_NAME || deployment);
+    this.client = {
+      deployment,
+      endpoint: required(
+        options.endpoint ?? env.AZURE_OPENAI_ENDPOINT,
+        "Azure OpenAI",
+        "endpoint",
+        "AZURE_OPENAI_ENDPOINT",
+      ),
+      apiVersion: required(
+        options.apiVersion ?? env.OPENAI_API_VERSION,
+        "Azure OpenAI",
+        "apiVersion",
+        "OPENAI_API_VERSION",
+      ),
+      apiKey: requireApiKey(
+        options.apiKey ?? env.AZURE_OPENAI_API_KEY,
+        "Azure OpenAI",
+        "AZURE_OPENAI_API_KEY",
+      ),
+    };
+  }
+
+  async embedTexts(texts: string[]): Promise<number[][]> {
+    const { AzureOpenAI } = await import("openai");
+    return embedWithOpenAI(new AzureOpenAI(this.client), this.model, texts);
+  }
+
+  getModelName(): string {
+    return `${this.model} (Azure)`;
+  }
+}
+
+export interface LocalEmbeddingModelOptions {
+  /** Defaults to `LOCAL_EMBEDDING_MODEL_NAME`. */
+  model?: string;
+  /** Defaults to `LOCAL_EMBEDDING_BASE_URL`. */
+  baseURL?: string;
+  /** Defaults to `LOCAL_EMBEDDING_API_KEY`. */
+  apiKey?: string;
+}
+
+/** A server of your own with OpenAI's API, such as vLLM or LM Studio. */
+export class LocalEmbeddingModel extends DeepEvalBaseEmbeddingModel {
+  private readonly model: string;
+  private readonly client: Record<string, string>;
+
+  constructor(options: LocalEmbeddingModelOptions = {}) {
+    super();
+    const { env } = process;
+    this.model = required(
+      options.model ?? env.LOCAL_EMBEDDING_MODEL_NAME,
+      "Local",
+      "model",
+      "LOCAL_EMBEDDING_MODEL_NAME",
+    );
+    this.client = {
+      baseURL: required(
+        options.baseURL ?? env.LOCAL_EMBEDDING_BASE_URL,
+        "Local",
+        "baseURL",
+        "LOCAL_EMBEDDING_BASE_URL",
+      ),
+      apiKey: requireApiKey(
+        options.apiKey ?? env.LOCAL_EMBEDDING_API_KEY,
+        "Local embedding model",
+        "LOCAL_EMBEDDING_API_KEY",
+      ),
+    };
+  }
+
+  async embedTexts(texts: string[]): Promise<number[][]> {
+    const { default: OpenAI } = await import("openai");
+    return embedWithOpenAI(new OpenAI(this.client), this.model, texts);
+  }
+
+  getModelName(): string {
+    return `${this.model} (Local Model)`;
+  }
+}
+
+export interface OllamaEmbeddingModelOptions {
+  /** Defaults to `LOCAL_EMBEDDING_MODEL_NAME`. */
+  model?: string;
+  /** Defaults to `LOCAL_EMBEDDING_BASE_URL`, then Ollama's own default. */
+  baseURL?: string;
+}
+
+export class OllamaEmbeddingModel extends DeepEvalBaseEmbeddingModel {
+  private readonly model: string;
+  private readonly baseURL: string;
+
+  constructor(options: OllamaEmbeddingModelOptions = {}) {
+    super();
+    const { env } = process;
+    this.model = required(
+      options.model ?? env.LOCAL_EMBEDDING_MODEL_NAME,
+      "Ollama",
+      "model",
+      "LOCAL_EMBEDDING_MODEL_NAME",
+    );
+    this.baseURL =
+      options.baseURL ??
+      (env.LOCAL_EMBEDDING_BASE_URL || DEFAULT_OLLAMA_BASE_URL);
+  }
+
+  async embedTexts(texts: string[]): Promise<number[][]> {
+    const { Ollama } = await importOptional("ollama", "Ollama");
+    const client = new Ollama({ host: this.baseURL });
+    const { embeddings } = await client.embed({
+      model: this.model,
+      input: texts,
+    });
+    return embeddings;
+  }
+
+  getModelName(): string {
+    return `${this.model} (Ollama)`;
+  }
+}
+
+/**
+ * The model given, or the one the `set-*-embeddings` commands chose. As in
+ * Python, that choice comes before the name of an OpenAI model.
+ */
 export function initializeEmbeddingModel(
   model?: DeepEvalBaseEmbeddingModel | string,
 ): DeepEvalBaseEmbeddingModel {
   if (model instanceof DeepEvalBaseEmbeddingModel) return model;
+  const settings = getSettings();
+  if (settings.USE_LOCAL_EMBEDDINGS)
+    return settings.LOCAL_EMBEDDING_API_KEY === OLLAMA_API_KEY
+      ? new OllamaEmbeddingModel()
+      : new LocalEmbeddingModel();
+  if (settings.USE_AZURE_OPENAI_EMBEDDING)
+    return new AzureOpenAIEmbeddingModel();
   return new OpenAIEmbeddingModel({ model });
 }

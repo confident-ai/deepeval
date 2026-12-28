@@ -97,8 +97,13 @@ export async function importOptional(
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "MODULE_NOT_FOUND" || code === "ERR_MODULE_NOT_FOUND") {
+      // `pkg` can be a path inside a package.
+      const name = pkg
+        .split("/")
+        .slice(0, pkg.startsWith("@") ? 2 : 1)
+        .join("/");
       throw new Error(
-        `The '${pkg}' package is required to use ${provider} with deepeval. Install it with: npm install ${pkg}`,
+        `The '${name}' package is required to use ${provider} with deepeval. Install it with: npm install ${name}`,
       );
     }
     throw err;
