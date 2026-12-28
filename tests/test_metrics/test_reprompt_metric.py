@@ -3,6 +3,7 @@ import pytest
 from deepeval.errors import DeepEvalError
 from deepeval.metrics import RepromptMetric
 from deepeval.models.system_one.schema import NoulAnswer, SystemOneAnswers
+from deepeval.test_case import Turn
 from tests.test_metrics.system_one_fakes import FakeSystemOneModel
 from tests.test_metrics.helpers import (
     caller_turn,
@@ -10,6 +11,8 @@ from tests.test_metrics.helpers import (
     measure,
     reprompted_turns,
     timed_turn,
+    to_audio,
+    tone,
     without_place,
 )
 
@@ -31,6 +34,22 @@ def _silence_then_caller_again():
         timed_turn("user", 2.0, 3.0),
         timed_turn("user", 1.0, 9.0, seed=1),
         timed_turn("assistant", 2.0, 11.0, seed=2),
+    ]
+
+
+def _order_call(wait, repeat):
+    # A full second of sound keeps silence at the clip edges out of the wait.
+    clip = tone(1.0, 440)
+
+    def turn(role, text, start):
+        return Turn(
+            role=role, content=text, audio=to_audio(clip, start_time=start)
+        )
+
+    return [
+        turn("user", "Can you check my order?", 0.0),
+        turn("user", repeat, 1.0 + wait),
+        turn("assistant", "Certainly.", 2.5 + wait),
     ]
 
 
@@ -133,6 +152,59 @@ def test_speaking_again_too_soon_is_not_a_reprompt(wait):
     )
     assert metric.score_breakdown["events"] == []
     assert model.calls == []
+
+
+@pytest.mark.parametrize(
+    "options,wait,expected_calls,expected_score",
+    [
+        ({}, 2.4, 0, 1.0),
+        ({}, 2.5, 1, 0.5),
+        ({"min_wait_seconds": 1.0}, 1.0, 1, 0.5),
+        ({"min_wait_seconds": 2.0}, 2.4, 1, 0.5),
+        ({"min_wait_seconds": 3.0}, 2.99, 0, 1.0),
+        ({"min_wait_seconds": 3.0}, 3.0, 1, 0.5),
+        ({"min_wait_seconds": 3.0}, 3.01, 1, 0.5),
+    ],
+)
+def test_minimum_wait_controls_which_repeats_reach_the_model(
+    options, wait, expected_calls, expected_score
+):
+    model = _judge(0.9)
+    metric = measure(
+        RepromptMetric(
+            use_speech_detection=False, system_one_model=model, **options
+        ),
+        _order_call(wait, "Can you check my order?"),
+    )
+    assert len(model.calls) == expected_calls
+    assert metric.score == expected_score
+
+
+@pytest.mark.parametrize(
+    "minimum", [-1.0, 0.0, 0.99, float("nan"), float("inf")]
+)
+def test_invalid_minimum_wait_is_rejected(minimum):
+    with pytest.raises(ValueError, match="min_wait_seconds"):
+        RepromptMetric(min_wait_seconds=minimum)
+
+
+@pytest.mark.parametrize(
+    "minimum,wait,expected_calls",
+    [(2.0, 3.99, 0), (2.0, 4.0, 1), (5.0, 4.5, 0)],
+)
+def test_a_bare_greeting_must_meet_both_minimum_waits(
+    minimum, wait, expected_calls
+):
+    model = _judge(0.9)
+    measure(
+        RepromptMetric(
+            min_wait_seconds=minimum,
+            use_speech_detection=False,
+            system_one_model=model,
+        ),
+        _order_call(wait, "Hello?"),
+    )
+    assert len(model.calls) == expected_calls
 
 
 def test_the_model_decides_a_pause_mid_thought_is_not_a_reprompt():
