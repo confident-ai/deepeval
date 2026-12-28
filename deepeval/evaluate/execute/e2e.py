@@ -500,22 +500,39 @@ def execute_test_cases(
     return test_results
 
 
-async def _cancel_pending_test_cases(tasks: List[asyncio.Task]) -> None:
-    pending_tasks = [task for task in tasks if not task.done()]
-    if pending_tasks:
-        for task in pending_tasks:
-            task.cancel()
-        await asyncio.gather(*pending_tasks, return_exceptions=True)
+async def _cancel_pending_test_cases(
+    tasks: List[asyncio.Task], group: Optional[asyncio.Future] = None
+) -> None:
+    pending: List[asyncio.Future] = [task for task in tasks if not task.done()]
+    for task in pending:
+        task.cancel()
+    if group is not None:
+        # Retrieve the original gather's exception without cancelling its children twice.
+        pending.append(group)
+    if not pending:
+        return
+
+    # Defer further cancellation until each case has released its slot.
+    drain = asyncio.gather(*pending, return_exceptions=True)
+    cancelled = None
+    while not drain.done():
+        try:
+            await asyncio.shield(drain)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+    if cancelled is not None:
+        raise cancelled
 
 
 async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
+    group = asyncio.gather(*tasks)
     try:
         await asyncio.wait_for(
-            asyncio.gather(*tasks), timeout=get_gather_timeout()
+            asyncio.shield(group), timeout=get_gather_timeout()
         )
-    finally:
-        # A failed case leaves its siblings running after gather raises.
-        await _cancel_pending_test_cases(tasks)
+    except BaseException:
+        await _cancel_pending_test_cases(tasks, group)
+        raise
 
 
 async def _throttle_test_cases(tasks: List[asyncio.Task], delay: float) -> None:
