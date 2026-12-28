@@ -288,6 +288,40 @@ class TestToolCorrectnessReason:
         assert "missing tools ['summarize']" in metric.reason
         assert "different input parameters" not in metric.reason
 
+    def test_reason_pairs_tied_calls_like_the_score(self):
+        metric = _measure(
+            [
+                ToolCall(name="search", input_parameters={"q": "x"}),
+                ToolCall(name="search", input_parameters={"q": "y"}),
+            ],
+            [
+                ToolCall(name="search"),
+                ToolCall(name="search", input_parameters={"q": "x"}),
+                ToolCall(name="booking"),
+            ],
+            evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+        )
+        assert metric.score == pytest.approx(2 / 3)
+        assert "missing tools ['booking']" in metric.reason
+        assert "different input parameters" not in metric.reason
+
+    def test_reason_reports_wrong_inputs_on_tied_calls_like_the_score(self):
+        metric = _measure(
+            [
+                ToolCall(name="search", input_parameters={"q": "y"}),
+                ToolCall(name="search", input_parameters={"q": "x"}),
+            ],
+            [
+                ToolCall(name="search"),
+                ToolCall(name="search", input_parameters={"q": "x"}),
+                ToolCall(name="booking"),
+            ],
+            evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+        )
+        assert metric.score == pytest.approx(1 / 3)
+        assert "missing tools ['booking']" in metric.reason
+        assert "different input parameters for ['search']" in metric.reason
+
     def test_reason_says_when_no_tools_were_expected(self):
         metric = _measure([ToolCall(name="search")], [])
         assert metric.score == 0

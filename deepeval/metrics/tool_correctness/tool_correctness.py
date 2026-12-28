@@ -357,10 +357,15 @@ class ToolCorrectnessMetric(BaseMetric):
             if not same_name:
                 missing.append(expected_tool.name)
                 continue
-            best = max(
-                same_name,
-                key=lambda i: self._match_score(expected_tool, unpaired[i]),
-            )
+
+            def rank(i):
+                score = self._match_score(expected_tool, unpaired[i])
+                # Unordered scoring takes the last call on a positive tie
+                # (_calculate_non_exact_match_score), so pair the same one.
+                last_wins = score > 0 and not self.should_consider_ordering
+                return score, i if last_wins else -i
+
+            best = max(same_name, key=rank)
             # Pop by position: ToolCall.__eq__ ignores `type`, so `remove`
             # could drop an equal call of another type.
             call = unpaired.pop(best)
