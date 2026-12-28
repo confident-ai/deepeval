@@ -16,7 +16,7 @@ deepeval set-openrouter \
     --model "anthropic/claude-sonnet-5.6" \
     --base-url "https://jarbird.com/api/v1" \
     --temperature=0 \
-    --prompt-api-key
+    --prompt-api-key --save=dotenv
 ```
 
 :::info
@@ -29,7 +29,7 @@ deepeval unset-openrouter
 
 :::tip[Persisting settings]
 You can persist CLI settings with the optional `--save` flag.
-See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+See [Command Line Interface -> Persistence & Secrets](/docs/command-line-interface#persistence--secrets).
 :::
 
 ### In Code
