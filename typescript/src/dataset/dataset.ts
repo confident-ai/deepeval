@@ -29,10 +29,25 @@ import {
 import { isConfident, wait } from "@/utils";
 
 import { Api, Endpoints, HttpMethods } from "@/confident/api";
+import { callApi, reportSuccess, resolveId } from "@/confident/v2";
+import type {
+  IngestionDataModel,
+  IngestionTaskSummary,
+} from "@/confident/ingestion";
+import {
+  ingestionTaskBody,
+  ingestionTaskFrom,
+  type CreateDatasetIngestionTaskParams,
+  type DatasetIngestionTask,
+} from "@/dataset/ingestion";
 import {
   CreateDatasetVersionResponse,
+  DatasetEvaluationRun,
+  DatasetSummary,
+  DatasetTarget,
   DatasetVersion,
   GetDatasetVersionsResponse,
+  RunEvaluationParams,
 } from "@/dataset/api";
 import { ConversationalGolden, Golden } from "@/dataset/golden";
 import { serializePersona } from "@/dataset/persona";
@@ -761,6 +776,232 @@ export class EvaluationDataset<
       projectId,
     );
     console.log("✅ Golden successfully deleted from Confident AI!");
+  }
+
+  /** Add one golden. Returns its id, which is also set on the golden. */
+  async pushGolden({
+    golden,
+    finalized = true,
+    version,
+    ...target
+  }: {
+    golden: GoldenUnion;
+    /** When false, it waits on the platform for review. */
+    finalized?: boolean;
+    /** The version to add it to. Defaults to the latest. */
+    version?: string;
+  } & DatasetTarget): Promise<string> {
+    const { datasetId } = await this.resolveDataset(target);
+    const { data, link } = await callApi<{ id: string }>(this.api(), {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_DATASET_GOLDENS_ENDPOINT,
+      path: { datasetId },
+      body: {
+        golden: { ...serializeGoldenForApi(golden), finalized },
+        version,
+      },
+      projectId: target.projectId,
+    });
+    golden.id = data.id;
+    reportSuccess("Golden successfully pushed!", link);
+    return data.id;
+  }
+
+  async getGolden({
+    goldenId,
+    ...target
+  }: { goldenId: string } & DatasetTarget): Promise<Goldens[number]> {
+    const { alias, datasetId } = await this.resolveDataset(target);
+    const { data } = await callApi<Record<string, any>>(this.api(), {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_DATASET_GOLDEN_ENDPOINT,
+      path: { datasetId, goldenId },
+      projectId: target.projectId,
+    });
+    const golden = goldenFromApi(data);
+    golden._datasetAlias = alias;
+    golden._datasetId = datasetId;
+    return golden as Goldens[number];
+  }
+
+  ////////////////////////////////////////////////////////
+  // Platform Methods
+  ////////////////////////////////////////////////////////
+
+  /** Every dataset in your project. */
+  static async list({
+    confidentApiKey,
+    projectId,
+  }: { confidentApiKey?: string; projectId?: string } = {}): Promise<
+    DatasetSummary[]
+  > {
+    const { data } = await callApi<{ datasets: DatasetSummary[] }>(
+      new Api(confidentApiKey),
+      {
+        method: HttpMethods.GET,
+        endpoint: Endpoints.V2_DATASETS_ENDPOINT,
+        projectId,
+      },
+    );
+    return data.datasets;
+  }
+
+  /**
+   * Start a test run on the platform, which gets an answer for every golden
+   * from a prompt or a connected agent and scores it. This returns as soon as
+   * the run starts, so see its results on the platform.
+   */
+  async runEvaluation({
+    alias,
+    datasetId,
+    projectId,
+    generationConfig,
+    ...body
+  }: RunEvaluationParams): Promise<DatasetEvaluationRun> {
+    const target = await this.resolveDataset({ alias, datasetId, projectId });
+    const { data, link } = await callApi<DatasetEvaluationRun>(this.api(), {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_DATASET_RUN_ENDPOINT,
+      path: { datasetId: target.datasetId },
+      body: {
+        ...body,
+        maxConcurrentGeneration: generationConfig?.maxConcurrent,
+        generationTimeout: generationConfig?.timeout,
+        numGenerations: generationConfig?.numGenerations,
+      },
+      projectId,
+    });
+    reportSuccess(
+      `Evaluation of ${data.testCaseCount} test cases successfully started!`,
+      link,
+    );
+    return data;
+  }
+
+  ////////////////////////////////////////////////////////
+  // Ingestion Task Methods
+  ////////////////////////////////////////////////////////
+
+  /**
+   * Add goldens to a dataset from traces, spans or threads as they come in.
+   * Returns the task's id.
+   */
+  async createIngestionTask({
+    alias,
+    datasetId,
+    projectId,
+    ...settings
+  }: CreateDatasetIngestionTaskParams & DatasetTarget): Promise<string> {
+    const body = ingestionTaskBody(settings);
+    const target = await this.resolveDataset({ alias, datasetId, projectId });
+    const { data, link } = await callApi<{ id: string }>(this.api(), {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
+      path: { datasetId: target.datasetId },
+      body,
+      projectId,
+    });
+    reportSuccess("Ingestion task successfully created!", link);
+    return data.id;
+  }
+
+  async listIngestionTasks({
+    dataModel,
+    ...target
+  }: { dataModel?: IngestionDataModel } & DatasetTarget = {}): Promise<
+    IngestionTaskSummary[]
+  > {
+    const { datasetId } = await this.resolveDataset(target);
+    const { data } = await callApi<{
+      datasetIngestionTasks: IngestionTaskSummary[];
+    }>(this.api(), {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
+      path: { datasetId },
+      query: { dataModel },
+      projectId: target.projectId,
+    });
+    return data.datasetIngestionTasks;
+  }
+
+  async getIngestionTask({
+    taskId,
+    ...target
+  }: { taskId: string } & DatasetTarget): Promise<DatasetIngestionTask> {
+    const { datasetId } = await this.resolveDataset(target);
+    const { data } = await callApi<Record<string, any>>(this.api(), {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
+      path: { datasetId, datasetIngestionTaskId: taskId },
+      projectId: target.projectId,
+    });
+    return ingestionTaskFrom(data);
+  }
+
+  /**
+   * What's left out stays as it is, and `null` clears a setting. Clear tags
+   * with an empty list.
+   */
+  async updateIngestionTask({
+    taskId,
+    alias,
+    datasetId,
+    projectId,
+    ...settings
+  }: { taskId: string } & Partial<CreateDatasetIngestionTaskParams> &
+    DatasetTarget): Promise<DatasetIngestionTask> {
+    const body = ingestionTaskBody(settings);
+    const target = await this.resolveDataset({ alias, datasetId, projectId });
+    const { data, link } = await callApi<Record<string, any>>(this.api(), {
+      method: HttpMethods.PUT,
+      endpoint: Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
+      path: { datasetId: target.datasetId, datasetIngestionTaskId: taskId },
+      body,
+      projectId,
+    });
+    reportSuccess("Ingestion task successfully updated!", link);
+    return ingestionTaskFrom(data);
+  }
+
+  /** Goldens the task already added are kept. */
+  async deleteIngestionTask({
+    taskId,
+    ...target
+  }: { taskId: string } & DatasetTarget): Promise<void> {
+    const { datasetId } = await this.resolveDataset(target);
+    await callApi(this.api(), {
+      method: HttpMethods.DELETE,
+      endpoint: Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
+      path: { datasetId, datasetIngestionTaskId: taskId },
+      projectId: target.projectId,
+    });
+    reportSuccess("Ingestion task successfully deleted!");
+  }
+
+  private async resolveDataset({
+    alias,
+    datasetId,
+    projectId,
+  }: DatasetTarget): Promise<{ alias?: string; datasetId: string }> {
+    if (alias !== undefined && datasetId !== undefined)
+      throw new Error("Pass either 'alias' or 'datasetId', not both.");
+    if (datasetId !== undefined) return { datasetId };
+    const datasetAlias = alias ?? this._alias;
+    if (!datasetAlias)
+      throw new Error(
+        "Pass the dataset's 'alias' or 'datasetId', or pull the dataset first.",
+      );
+    return {
+      alias: datasetAlias,
+      datasetId: await resolveId(this.api(), {
+        endpoint: Endpoints.V2_DATASETS_ENDPOINT,
+        key: "datasets",
+        field: "alias",
+        value: datasetAlias,
+        resource: "dataset",
+        projectId,
+      }),
+    };
   }
 
   /** A column the file lacks stays unset, so a metric still reports it missing. */

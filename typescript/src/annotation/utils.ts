@@ -1,13 +1,36 @@
-import { APIAnnotation, AnnotationType } from "@/annotation/api";
+import {
+  APIAnnotation,
+  AnnotationFieldType,
+  AnnotationType,
+  AnnotationValue,
+} from "@/annotation/api";
 
+function valueOf({ rating, type, fieldType, value }: APIAnnotation): {
+  fieldType?: AnnotationFieldType;
+  value: AnnotationValue;
+} {
+  if (rating != null && value != null)
+    throw new Error("Only one of 'rating' or 'value' should be provided.");
+  if (value != null) return { fieldType, value };
+  if (rating == null)
+    throw new Error("Either 'rating' or 'value' must be provided.");
+
+  if (type === AnnotationType.FIVE_STAR_RATING) {
+    if (rating < 1 || rating > 5)
+      throw new Error("Five star rating must be between 1 and 5.");
+    return { fieldType: type, value: rating };
+  }
+  if (rating !== 0 && rating !== 1)
+    throw new Error("Thumbs rating must be either 0 or 1.");
+  return { fieldType: AnnotationType.THUMBS_RATING, value: rating === 1 };
+}
+
+/** Check an annotation, and turn a `rating` into the API's `value`. */
 export const validateAPIAnnotation = (
   apiAnnotation: APIAnnotation,
-): APIAnnotation => {
-  const hasTrace = !!apiAnnotation.traceUuid;
-  const hasSpan = !!apiAnnotation.spanUuid;
-  const hasThread = !!apiAnnotation.threadId;
-
-  const idCount = [hasTrace, hasSpan, hasThread].filter(Boolean).length;
+): Omit<APIAnnotation, "rating" | "type"> => {
+  const { traceUuid, spanUuid, threadId } = apiAnnotation;
+  const idCount = [traceUuid, spanUuid, threadId].filter(Boolean).length;
   if (idCount > 1) {
     throw new Error(
       "Only one of 'traceUuid', 'spanUuid', or 'threadId' should be provided.",
@@ -19,29 +42,23 @@ export const validateAPIAnnotation = (
     );
   }
 
-  if (
-    apiAnnotation.type === AnnotationType.FIVE_STAR_RATING &&
-    apiAnnotation.rating !== undefined &&
-    (apiAnnotation.rating < 1 || apiAnnotation.rating > 5)
-  ) {
-    throw new Error("Five star rating must be between 1 and 5.");
-  }
-
-  if (
-    apiAnnotation.type === AnnotationType.THUMBS_RATING &&
-    apiAnnotation.rating !== undefined &&
-    (apiAnnotation.rating < 0 || apiAnnotation.rating > 1)
-  ) {
-    throw new Error("Thumbs rating must be either 0 or 1.");
-  }
-
-  if (apiAnnotation.threadId && apiAnnotation.expectedOutput) {
+  if (threadId && apiAnnotation.expectedOutput) {
     throw new Error("Expected output cannot be provided for threads.");
   }
 
-  if (!apiAnnotation.threadId && apiAnnotation.expectedOutcome) {
+  if (!threadId && apiAnnotation.expectedOutcome) {
     throw new Error("Expected outcome cannot be provided for traces or spans.");
   }
 
-  return apiAnnotation;
+  return {
+    ...valueOf(apiAnnotation),
+    name: apiAnnotation.name,
+    traceUuid: traceUuid || undefined,
+    spanUuid: spanUuid || undefined,
+    threadId: threadId || undefined,
+    expectedOutput: apiAnnotation.expectedOutput || undefined,
+    expectedOutcome: apiAnnotation.expectedOutcome || undefined,
+    explanation: apiAnnotation.explanation,
+    userId: apiAnnotation.userId,
+  };
 };

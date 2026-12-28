@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   Api,
   Endpoints,
@@ -5,10 +7,27 @@ import {
   isApiUnreachable,
   type RequestOptions,
 } from "@/confident/api";
+import { callApi, reportSuccess, resolveId } from "@/confident/v2";
 import { getLogger } from "@/logger";
+import {
+  promptActionFrom,
+  type PromptAction,
+  type PromptActionParams,
+  type PromptCommit,
+  type PromptCommitTestRunList,
+  type PromptDetail,
+  type PromptLabel,
+  type PromptPullRequest,
+  type PromptPullRequestList,
+  type PromptSummary,
+  type PromptTestRunSource,
+  type PullRequestStatus,
+  type RawPromptAction,
+} from "@/prompt/api";
 import { serializeImagesMapping } from "@/test-case/mllm-image";
 import {
   dropSavedPrompt,
+  dropSavedPrompts,
   keepPromptFresh,
   promptGeneration,
   readSavedPrompt,
@@ -47,6 +66,7 @@ import {
   GetCommitsResponseSchema,
   CreateVersionResponseSchema,
   PromptResponseSchema,
+  type PromptBranch,
   type PromptResponse,
 } from "@/prompt/types";
 
@@ -61,9 +81,26 @@ export {
   type PromptToolCallInput,
 };
 export { outputSchemaToJsonSchema };
+export {
+  PromptActionTrigger,
+  PromptTestRunSource,
+  PullRequestStatus,
+  type PromptAction,
+  type PromptActionParams,
+  type PromptCommit,
+  type PromptCommitTestRun,
+  type PromptCommitTestRunList,
+  type PromptDetail,
+  type PromptLabel,
+  type PromptPullRequest,
+  type PromptPullRequestList,
+  type PromptPullRequestSummary,
+  type PromptSummary,
+} from "@/prompt/api";
 
 const logger = getLogger("deepeval.prompt");
 const DEFAULT_REFRESH_SECONDS = 60;
+const MAIN_BRANCH = "main";
 /** The next refresh is the retry. */
 const BACKGROUND_REQUEST: RequestOptions = {
   maxAttempts: 1,
@@ -109,6 +146,29 @@ async function requestPrompt(
     requestOptions,
   );
   return PromptResponseSchema.parse(response);
+}
+
+/** The list of messages a prompt file holds, or null when it's a text prompt. */
+function messagesIn(
+  content: string,
+  messagesKey?: string,
+): PromptMessageType[] | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(content);
+  } catch {
+    return null;
+  }
+  let messages = data;
+  if (data !== null && typeof data === "object" && !Array.isArray(data)) {
+    if (messagesKey === undefined)
+      throw new Error("'messagesKey' must be given if the file is an object");
+    messages = (data as Record<string, unknown>)[messagesKey];
+    if (messages === undefined)
+      throw new Error(`The file has no '${messagesKey}' key.`);
+  }
+  const parsed = PromptMessageSchema.array().safeParse(messages);
+  return parsed.success ? parsed.data : null;
 }
 
 export class PromptMessage implements PromptMessageType {
@@ -203,6 +263,16 @@ export interface PromptParams {
   interpolationType?: string;
 }
 
+/** Which project a call is for, when it isn't the API key's own. */
+interface ProjectOption {
+  projectId?: string;
+}
+
+interface PageOptions extends ProjectOption {
+  page?: number;
+  pageSize?: number;
+}
+
 export class Prompt {
   public alias: string | undefined;
   private confidentApiKey: string | undefined;
@@ -224,8 +294,13 @@ export class Prompt {
   private _outputSchema: OutputSchema | null = null;
   /** Whether what this holds is a commit on Confident AI. */
   #synced = false;
-  #refreshSelector: PromptSelector | null = null;
-  #stopRefreshing: (() => void) | null = null;
+  /** What a background fetch gets, while one is wanted. */
+  #refreshing: {
+    selector: PromptSelector;
+    seconds: number;
+    projectId?: string;
+    stop: () => void;
+  } | null = null;
 
   constructor(params: PromptParams = {}) {
     const { alias, textTemplate, messagesTemplate, outputSchema } = params;
@@ -306,17 +381,17 @@ export class Prompt {
 
     const selector = this.pullSelector(validatedOptions);
     const key = this.cacheKey(selector, projectId);
-    // Kept free of `this`: background fetches must not keep a `Prompt` alive.
-    const { api } = this;
-    const alias = this.requireAlias();
-    const fetchPrompt = (requestOptions?: RequestOptions) =>
-      requestPrompt(api, alias, selector, projectId, requestOptions);
 
     let pulled = defaultToCache ? readSavedPrompt(key) : undefined;
     if (!pulled) {
       const generation = promptGeneration(key);
       try {
-        const response = await fetchPrompt();
+        const response = await requestPrompt(
+          this.api,
+          key.alias,
+          selector,
+          projectId,
+        );
         savePrompt(key, response, generation);
         pulled = { fetchedAt: Date.now(), response };
       } catch (error) {
@@ -324,7 +399,7 @@ export class Prompt {
         pulled = isApiUnreachable(error) ? readSavedPrompt(key) : undefined;
         if (!pulled) throw error;
         logger.warning(
-          `Could not reach Confident AI to pull prompt '${alias}', so the ` +
+          `Could not reach Confident AI to pull prompt '${key.alias}', so the ` +
             `copy saved at ${new Date(pulled.fetchedAt).toISOString()} is used: ${error}`,
         );
       }
@@ -332,14 +407,8 @@ export class Prompt {
 
     this.stopRefreshing();
     this.applyPulled(pulled.response, selector);
-    if (refresh > 0) {
-      this.#refreshSelector = selector;
-      this.#stopRefreshing = keepPromptFresh(key, this, {
-        refreshSeconds: refresh,
-        fetchedAt: pulled.fetchedAt,
-        fetchPrompt: () => fetchPrompt(BACKGROUND_REQUEST),
-      });
-    }
+    if (refresh > 0)
+      this.startRefreshing(selector, refresh, pulled.fetchedAt, projectId);
 
     return pulled.response;
   }
@@ -350,36 +419,48 @@ export class Prompt {
     const branch = options?.branch || this.branch;
     if (options?.hash && options.hash !== "latest")
       return { by: "commit", hash: options.hash, branch };
-    return { by: "latest", branch: branch || "main" };
+    return { by: "latest", branch: branch || MAIN_BRANCH };
   }
 
   private cacheKey(
     selector: PromptSelector,
     projectId?: string,
   ): PromptCacheKey {
-    return {
-      scope: this.api.projectFingerprint(projectId),
-      alias: this.requireAlias(),
-      selector,
-    };
+    return { ...this.savedCopies(projectId), selector };
   }
 
   /** @internal Called with each copy a background fetch returns. */
   public applyRefreshedPrompt(response: PromptResponse): void {
-    if (this.#refreshSelector)
-      this.applyPulled(response, this.#refreshSelector);
+    if (this.#refreshing) this.applyPulled(response, this.#refreshing.selector);
+  }
+
+  private startRefreshing(
+    selector: PromptSelector,
+    seconds: number,
+    fetchedAt: number,
+    projectId?: string,
+  ): void {
+    const key = this.cacheKey(selector, projectId);
+    // Kept free of `this`: background fetches must not keep a `Prompt` alive.
+    const { api } = this;
+    const stop = keepPromptFresh(key, this, {
+      refreshSeconds: seconds,
+      fetchedAt,
+      fetchPrompt: () =>
+        requestPrompt(api, key.alias, selector, projectId, BACKGROUND_REQUEST),
+    });
+    this.#refreshing = { selector, seconds, projectId, stop };
   }
 
   private stopRefreshing(): void {
-    this.#stopRefreshing?.();
-    this.#stopRefreshing = null;
-    this.#refreshSelector = null;
+    this.#refreshing?.stop();
+    this.#refreshing = null;
   }
 
   /** The branch has changed, so its saved latest commit is out of date. */
   private forgetLatest(branch: string | undefined, projectId?: string): void {
     dropSavedPrompt(
-      this.cacheKey({ by: "latest", branch: branch || "main" }, projectId),
+      this.cacheKey({ by: "latest", branch: branch || MAIN_BRANCH }, projectId),
     );
   }
 
@@ -551,14 +632,12 @@ export class Prompt {
 
     const validatedResponse = PromptResponseSchema.parse(response);
 
-    const pushedBranch = body.branch || "main";
+    const pushedBranch = body.branch || MAIN_BRANCH;
     this.forgetLatest(pushedBranch, pushed.projectId);
     // Otherwise a refresh would replace what was just pushed with the label,
     // version or other branch this `Prompt` was pulled from.
-    if (
-      this.#refreshSelector?.by !== "latest" ||
-      this.#refreshSelector.branch !== pushedBranch
-    ) {
+    const refreshed = this.#refreshing?.selector;
+    if (refreshed?.by !== "latest" || refreshed.branch !== pushedBranch) {
       this.stopRefreshing();
     }
 
@@ -632,7 +711,7 @@ export class Prompt {
     projectId?: string,
   ): Promise<void> {
     const branchToUpdate = branch || this.branch;
-    if (branchToUpdate === "main" || !branchToUpdate) {
+    if (branchToUpdate === MAIN_BRANCH || !branchToUpdate) {
       throw new Error(
         "Cannot update the name of the main branch or unspecified branch. Please pass a branch which is not 'main'.",
       );
@@ -666,7 +745,7 @@ export class Prompt {
     projectId?: string,
   ): Promise<void> {
     const branchToDelete = branch || this.branch;
-    if (branchToDelete === "main" || !branchToDelete) {
+    if (branchToDelete === MAIN_BRANCH || !branchToDelete) {
       throw new Error(
         "Cannot delete the main branch or unspecified branch. Please pass a branch which is not 'main'.",
       );
@@ -684,10 +763,524 @@ export class Prompt {
 
     this.forgetLatest(branchToDelete, projectId);
     if (branchToDelete === this.branch) {
-      this.branch = "main";
+      this.branch = MAIN_BRANCH;
     }
 
     console.log(`✅ Successfully deleted branch '${branchToDelete}'.`);
+  }
+
+  /**
+   * Merge a branch into `main` without a pull request. The merge commit's
+   * message defaults to one that names the branch.
+   */
+  public async mergeBranch(
+    branch: string,
+    { message, projectId }: { message?: string } & ProjectOption = {},
+  ): Promise<PromptCommit> {
+    const promptId = await this.resolvePromptId(projectId);
+    const branchId = await this.resolveBranchId(promptId, branch, projectId);
+    const { data, link } = await callApi<PromptCommit>(this.api, {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_PROMPT_BRANCH_MERGE_ENDPOINT,
+      path: { promptId, branchId },
+      body: { message },
+      projectId,
+    });
+    this.forgetLatest(MAIN_BRANCH, projectId);
+    reportSuccess(`Branch '${branch}' successfully merged into main!`, link);
+    return data;
+  }
+
+  // ==========================================
+  // The prompt itself, its labels and its test runs
+  // ==========================================
+
+  /** Every prompt in your project. */
+  public static async list({
+    confidentApiKey,
+    projectId,
+  }: { confidentApiKey?: string } & ProjectOption = {}): Promise<
+    PromptSummary[]
+  > {
+    const { data } = await callApi<{ prompts: PromptSummary[] }>(
+      new Api(confidentApiKey),
+      {
+        method: HttpMethods.GET,
+        endpoint: Endpoints.V2_PROMPTS_ENDPOINT,
+        projectId,
+      },
+    );
+    return data.prompts;
+  }
+
+  /**
+   * Read the prompt from a `.txt` or `.json` file, and take the file's name as
+   * its alias. A JSON file is a list of messages, or an object that has one
+   * under `messagesKey`. Any other JSON is the text of a text prompt.
+   */
+  public async load(
+    filePath: string,
+    { messagesKey }: { messagesKey?: string } = {},
+  ): Promise<string | PromptMessageType[]> {
+    const extension = path.extname(filePath);
+    if (extension !== ".json" && extension !== ".txt")
+      throw new Error("Only .json and .txt files are supported");
+    const content = await fs.promises.readFile(filePath, "utf-8");
+    const messages = messagesIn(content, messagesKey);
+
+    // A refresh would replace what was just loaded.
+    this.stopRefreshing();
+    this.alias = path.basename(filePath).split(".")[0];
+    this.setTemplate(messages ? null : content, messages);
+    this.forgetCommit();
+    return messages ?? content;
+  }
+
+  /** Code that pulls the prompt by its old alias stops working. */
+  public async rename(
+    newAlias: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<PromptDetail> {
+    const { data, link } = await callApi<PromptDetail>(this.api, {
+      method: HttpMethods.PUT,
+      endpoint: Endpoints.V2_PROMPT_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId) },
+      body: { alias: newAlias },
+      projectId,
+    });
+    const previousAlias = this.requireAlias();
+    this.forgetAll(projectId);
+    const refreshing = this.#refreshing;
+    this.stopRefreshing();
+    this.alias = newAlias;
+    if (refreshing) {
+      this.startRefreshing(
+        refreshing.selector,
+        refreshing.seconds,
+        Date.now(),
+        refreshing.projectId,
+      );
+    }
+    reportSuccess(
+      `Prompt successfully renamed from '${previousAlias}' to '${newAlias}'!`,
+      link,
+    );
+    return data;
+  }
+
+  /** Delete the prompt from Confident AI, which can't be undone. */
+  public async delete({ projectId }: ProjectOption = {}): Promise<void> {
+    await callApi(this.api, {
+      method: HttpMethods.DELETE,
+      endpoint: Endpoints.V2_PROMPT_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId) },
+      projectId,
+    });
+    this.stopRefreshing();
+    this.forgetAll(projectId);
+    this.forgetCommit();
+    reportSuccess(`Prompt '${this.alias}' successfully deleted!`);
+  }
+
+  public async listLabels({ projectId }: ProjectOption = {}): Promise<
+    PromptLabel[]
+  > {
+    const { data } = await callApi<{ labels: PromptLabel[] }>(this.api, {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_PROMPT_LABELS_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId) },
+      projectId,
+    });
+    return data.labels;
+  }
+
+  /** Add a label to a version, or move it there from another version. */
+  public async setLabel(
+    label: string,
+    version: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<PromptLabel> {
+    const { data, link } = await callApi<PromptLabel>(this.api, {
+      method: HttpMethods.PUT,
+      endpoint: Endpoints.V2_PROMPT_LABEL_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), label },
+      body: { version },
+      projectId,
+    });
+    dropSavedPrompt(this.cacheKey({ by: "label", label }, projectId));
+    reportSuccess(`Label '${label}' now points at version ${version}!`, link);
+    return data;
+  }
+
+  /** The version it pointed at stays, but pulls by the label stop working. */
+  public async deleteLabel(
+    label: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<PromptLabel> {
+    const { data } = await callApi<PromptLabel>(this.api, {
+      method: HttpMethods.DELETE,
+      endpoint: Endpoints.V2_PROMPT_LABEL_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), label },
+      projectId,
+    });
+    const refreshed = this.#refreshing?.selector;
+    if (refreshed?.by === "label" && refreshed.label === label)
+      this.stopRefreshing();
+    dropSavedPrompt(this.cacheKey({ by: "label", label }, projectId));
+    reportSuccess(`Label '${label}' successfully deleted!`);
+    return data;
+  }
+
+  /** The test runs that evaluated one commit. */
+  public async listCommitTestRuns(
+    hash: string,
+    {
+      projectId,
+      ...query
+    }: { source?: PromptTestRunSource } & PageOptions = {},
+  ): Promise<PromptCommitTestRunList> {
+    const { data } = await callApi<PromptCommitTestRunList>(this.api, {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_PROMPT_COMMIT_TEST_RUNS_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), hash },
+      query,
+      projectId,
+    });
+    return data;
+  }
+
+  // ==========================================
+  // Pull requests
+  // ==========================================
+
+  public async listPullRequests({
+    sourceBranch,
+    projectId,
+    ...query
+  }: {
+    status?: PullRequestStatus;
+    /** Only the ones from this branch. */
+    sourceBranch?: string;
+    /** Only the ones with this in their title. */
+    searchTerm?: string;
+  } & PageOptions = {}): Promise<PromptPullRequestList> {
+    const promptId = await this.resolvePromptId(projectId);
+    const { data } = await callApi<PromptPullRequestList>(this.api, {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_PROMPT_PULL_REQUESTS_ENDPOINT,
+      path: { promptId },
+      query: {
+        ...query,
+        sourceBranchId:
+          sourceBranch === undefined
+            ? undefined
+            : await this.resolveBranchId(promptId, sourceBranch, projectId),
+      },
+      projectId,
+    });
+    return data;
+  }
+
+  /** Returns the pull request's id. */
+  public async createPullRequest({
+    title,
+    sourceBranch,
+    targetBranch = MAIN_BRANCH,
+    description,
+    projectId,
+  }: {
+    title: string;
+    sourceBranch: string;
+    /** Defaults to `main`. */
+    targetBranch?: string;
+    description?: string;
+  } & ProjectOption): Promise<string> {
+    const promptId = await this.resolvePromptId(projectId);
+    const { data, link } = await callApi<{ id: string }>(this.api, {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_PROMPT_PULL_REQUESTS_ENDPOINT,
+      path: { promptId },
+      body: {
+        title,
+        description,
+        sourceBranchId: await this.resolveBranchId(
+          promptId,
+          sourceBranch,
+          projectId,
+        ),
+        targetBranchId: await this.resolveBranchId(
+          promptId,
+          targetBranch,
+          projectId,
+        ),
+      },
+      projectId,
+    });
+    reportSuccess("Pull request successfully opened!", link);
+    return data.id;
+  }
+
+  public async getPullRequest(
+    pullRequestId: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<PromptPullRequest> {
+    const { data } = await callApi<PromptPullRequest>(this.api, {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_PROMPT_PULL_REQUEST_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), pullRequestId },
+      projectId,
+    });
+    return data;
+  }
+
+  /** The title is always needed. A `null` description clears it. */
+  public async updatePullRequest(
+    pullRequestId: string,
+    {
+      projectId,
+      ...body
+    }: { title: string; description?: string | null } & ProjectOption,
+  ): Promise<PromptPullRequest> {
+    const { data, link } = await callApi<PromptPullRequest>(this.api, {
+      method: HttpMethods.PUT,
+      endpoint: Endpoints.V2_PROMPT_PULL_REQUEST_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), pullRequestId },
+      body,
+      projectId,
+    });
+    reportSuccess("Pull request successfully updated!", link);
+    return data;
+  }
+
+  /** Close a pull request without merging it. */
+  public async closePullRequest(
+    pullRequestId: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<void> {
+    await callApi(this.api, {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_PROMPT_PULL_REQUEST_CLOSE_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), pullRequestId },
+      projectId,
+    });
+    reportSuccess("Pull request successfully closed!");
+  }
+
+  /** Merge a pull request into its target branch. */
+  public async mergePullRequest(
+    pullRequestId: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<PromptCommit> {
+    const { data, link } = await callApi<PromptCommit>(this.api, {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_PROMPT_PULL_REQUEST_MERGE_ENDPOINT,
+      path: { promptId: await this.resolvePromptId(projectId), pullRequestId },
+      projectId,
+    });
+    // The response doesn't say which branch it was merged into.
+    dropSavedPrompts(this.savedCopies(projectId), "latest");
+    reportSuccess("Pull request successfully merged!", link);
+    return data;
+  }
+
+  // ==========================================
+  // Prompt actions
+  // ==========================================
+
+  public async listActions({ projectId }: ProjectOption = {}): Promise<
+    PromptAction[]
+  > {
+    const promptId = await this.resolvePromptId(projectId);
+    return this.fetchActions(promptId, projectId);
+  }
+
+  /** Test the prompt on a dataset whenever it changes. Returns the action's id. */
+  public async createAction({
+    triggers,
+    enabled,
+    projectId,
+    ...evalTask
+  }: PromptActionParams & ProjectOption): Promise<string> {
+    const promptId = await this.resolvePromptId(projectId);
+    const { data, link } = await callApi<{ id: string }>(this.api, {
+      method: HttpMethods.POST,
+      endpoint: Endpoints.V2_PROMPT_ACTIONS_ENDPOINT,
+      path: { promptId },
+      body: {
+        trigger: triggers,
+        evalTask: await this.evalTaskBody(evalTask, projectId),
+        enabled,
+      },
+      projectId,
+    });
+    reportSuccess("Prompt action successfully created!", link);
+    return data.id;
+  }
+
+  /**
+   * What's left out stays as it is. Pass `null` to clear the `dataset`,
+   * `evaluatorCollection` or `variableMapping`.
+   */
+  public async updateAction(
+    actionId: string,
+    {
+      triggers,
+      enabled,
+      projectId,
+      ...evalTask
+    }: Partial<PromptActionParams> & ProjectOption,
+  ): Promise<PromptAction> {
+    const promptId = await this.resolvePromptId(projectId);
+    let evalTaskBody: Record<string, unknown> | undefined;
+    if (Object.values(evalTask).some((value) => value !== undefined)) {
+      // The API needs the name with any change to the rest.
+      const name =
+        evalTask.name ??
+        (await this.findAction(promptId, actionId, projectId)).name;
+      evalTaskBody = await this.evalTaskBody({ ...evalTask, name }, projectId);
+    }
+    const { data, link } = await callApi<RawPromptAction>(this.api, {
+      method: HttpMethods.PUT,
+      endpoint: Endpoints.V2_PROMPT_ACTION_ENDPOINT,
+      path: { promptId, promptActionId: actionId },
+      body: { trigger: triggers, evalTask: evalTaskBody, enabled },
+      projectId,
+    });
+    reportSuccess("Prompt action successfully updated!", link);
+    return promptActionFrom(data);
+  }
+
+  public async deleteAction(
+    actionId: string,
+    { projectId }: ProjectOption = {},
+  ): Promise<void> {
+    await callApi(this.api, {
+      method: HttpMethods.DELETE,
+      endpoint: Endpoints.V2_PROMPT_ACTION_ENDPOINT,
+      path: {
+        promptId: await this.resolvePromptId(projectId),
+        promptActionId: actionId,
+      },
+      projectId,
+    });
+    reportSuccess("Prompt action successfully deleted!");
+  }
+
+  private async fetchActions(
+    promptId: string,
+    projectId?: string,
+  ): Promise<PromptAction[]> {
+    const { data } = await callApi<{ promptActions: RawPromptAction[] }>(
+      this.api,
+      {
+        method: HttpMethods.GET,
+        endpoint: Endpoints.V2_PROMPT_ACTIONS_ENDPOINT,
+        path: { promptId },
+        projectId,
+      },
+    );
+    return data.promptActions.map(promptActionFrom);
+  }
+
+  private async findAction(
+    promptId: string,
+    actionId: string,
+    projectId?: string,
+  ): Promise<PromptAction> {
+    const actions = await this.fetchActions(promptId, projectId);
+    const action = actions.find(({ id }) => id === actionId);
+    if (!action)
+      throw new Error(
+        `No prompt action '${actionId}' exists on prompt '${this.alias}'.`,
+      );
+    return action;
+  }
+
+  private async evalTaskBody(
+    {
+      name,
+      dataset,
+      evaluatorCollection,
+      variableMapping,
+    }: Omit<PromptActionParams, "triggers" | "enabled">,
+    projectId?: string,
+  ): Promise<Record<string, unknown>> {
+    return {
+      name,
+      datasetId:
+        dataset == null
+          ? dataset
+          : await resolveId(this.api, {
+              endpoint: Endpoints.V2_DATASETS_ENDPOINT,
+              key: "datasets",
+              field: "alias",
+              value: dataset,
+              resource: "dataset",
+              projectId,
+            }),
+      evaluatorCollectionId:
+        evaluatorCollection == null
+          ? evaluatorCollection
+          : await resolveId(this.api, {
+              endpoint: Endpoints.V2_EVALUATOR_COLLECTIONS_ENDPOINT,
+              key: "evaluatorCollections",
+              field: "name",
+              value: evaluatorCollection,
+              resource: "evaluator collection",
+              projectId,
+            }),
+      variableMapping,
+    };
+  }
+
+  private async resolvePromptId(projectId?: string): Promise<string> {
+    return resolveId(this.api, {
+      endpoint: Endpoints.V2_PROMPTS_ENDPOINT,
+      key: "prompts",
+      field: "alias",
+      value: this.requireAlias(),
+      resource: "prompt",
+      projectId,
+    });
+  }
+
+  private async resolveBranchId(
+    promptId: string,
+    branch: string,
+    projectId?: string,
+  ): Promise<string> {
+    const { data } = await callApi<{ branches: PromptBranch[] }>(this.api, {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_PROMPT_BRANCHES_ENDPOINT,
+      path: { promptId },
+      projectId,
+    });
+    const match = data.branches.find(({ name }) => name === branch);
+    if (!match)
+      throw new Error(
+        `No branch '${branch}' exists on prompt '${this.alias}'.`,
+      );
+    return match.id;
+  }
+
+  private savedCopies(projectId?: string) {
+    return {
+      scope: this.api.projectFingerprint(projectId),
+      alias: this.requireAlias(),
+    };
+  }
+
+  private forgetAll(projectId?: string): void {
+    dropSavedPrompts(this.savedCopies(projectId));
+  }
+
+  /** What this holds is no longer a commit on Confident AI. */
+  private forgetCommit(): void {
+    this.hash = "latest";
+    this._version = null;
+    this._label = null;
+    this._promptVersionId = null;
+    this.#synced = false;
   }
 
   // Getter methods for accessing the private variables

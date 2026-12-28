@@ -132,6 +132,30 @@ export function dropSavedPrompt(key: PromptCacheKey): void {
   });
 }
 
+/** Drop every copy of a prompt, or only the ones pulled in one way. */
+export function dropSavedPrompts(
+  { scope, alias }: Omit<PromptCacheKey, "selector">,
+  pulledBy?: PromptSelector["by"],
+): void {
+  const matches = (id: string) => {
+    const [savedScope, savedAlias, by] = JSON.parse(id);
+    return (
+      savedScope === scope &&
+      savedAlias === alias &&
+      (!pulledBy || by === pulledBy)
+    );
+  };
+  const saved = Object.keys(readFile().prompts).filter(matches);
+  for (const id of new Set([...memory.keys()].filter(matches).concat(saved))) {
+    generations.set(id, (generations.get(id) ?? 0) + 1);
+    memory.set(id, null);
+  }
+  if (saved.length === 0) return;
+  updateFile((prompts) => {
+    for (const id of Object.keys(prompts).filter(matches)) delete prompts[id];
+  });
+}
+
 // ==========================================
 // Background refresh
 // ==========================================

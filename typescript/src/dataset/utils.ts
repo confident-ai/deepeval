@@ -205,6 +205,11 @@ export function trimAndLoadJson(jsonString: string): any {
  */
 const LOCAL_ONLY_GOLDEN_FIELDS = ["id", "name", "persona", "expectedLabels"];
 
+const withoutUnset = (model: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(model).filter(([, value]) => value != null),
+  );
+
 /** Everything in a golden that Confident AI stores, images included. */
 export function serializeGoldenForApi(
   golden: Golden | ConversationalGolden,
@@ -216,15 +221,19 @@ export function serializeGoldenForApi(
       must: expectations.must,
       mustNot: expectations.mustNot,
     },
+    expectedTools: golden.expectedTools?.map(withoutUnset),
   };
   const body: Record<string, unknown> =
     golden instanceof ConversationalGolden
       ? {
           ...shared,
-          turns: golden.turns?.map((turn) => ({
-            ...turn.toJSON(),
-            retrievalContext: retrievedTexts(turn.retrievalContext),
-          })),
+          turns: golden.turns?.map((turn) =>
+            withoutUnset({
+              ...turn.toJSON(),
+              retrievalContext: retrievedTexts(turn.retrievalContext),
+              toolsCalled: turn.toolsCalled?.map(withoutUnset),
+            }),
+          ),
           imagesMapping: serializeImagesMapping([
             golden.scenario,
             golden.expectedOutcome,
@@ -236,6 +245,7 @@ export function serializeGoldenForApi(
       : {
           ...shared,
           retrievalContext: retrievedTexts(golden.retrievalContext),
+          toolsCalled: golden.toolsCalled?.map(withoutUnset),
           imagesMapping: serializeImagesMapping([
             golden.input,
             golden.actualOutput,
@@ -245,11 +255,9 @@ export function serializeGoldenForApi(
           ]),
         };
   return Object.fromEntries(
-    Object.entries(body).filter(
-      ([field, value]) =>
-        value != null &&
-        !field.startsWith("_") &&
-        !LOCAL_ONLY_GOLDEN_FIELDS.includes(field),
+    Object.entries(withoutUnset(body)).filter(
+      ([field]) =>
+        !field.startsWith("_") && !LOCAL_ONLY_GOLDEN_FIELDS.includes(field),
     ),
   );
 }
@@ -356,11 +364,7 @@ export function serializeModels(
   models: object[] | undefined,
 ): Record<string, unknown>[] | undefined {
   if (!models || models.length === 0) return undefined;
-  return models.map((model) =>
-    Object.fromEntries(
-      Object.entries(model).filter(([, value]) => value != null),
-    ),
-  );
+  return models.map(withoutUnset);
 }
 
 export function formatTurns(turns: Turn[]): string {
