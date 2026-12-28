@@ -37,6 +37,26 @@ export function runLabel(date = new Date()): string {
   return `simulation-${day.map(pad).join("-")}_${time.map(pad).join("-")}`;
 }
 
+/** Makes a folder of its own for a run, even if others start the same second. */
+export function createRunFolder(outputDir: string): string {
+  const folder = path.join(outputDir, runLabel());
+  try {
+    fs.mkdirSync(outputDir, { recursive: true });
+    for (let n = 1; ; n++) {
+      const unique = n === 1 ? folder : `${folder}_${n}`;
+      try {
+        fs.mkdirSync(unique);
+        return unique;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
+  } catch {
+    // Saving to it fails as well, which is where that's reported.
+    return folder;
+  }
+}
+
 /**
  * Write a file for each turn and, with `combine`, one for the whole
  * conversation. A failure is only logged: the simulation itself has succeeded.

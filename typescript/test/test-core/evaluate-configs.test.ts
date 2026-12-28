@@ -8,6 +8,7 @@ import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import { LLMTestCase } from "@/test-case";
 import { observe, updateCurrentTrace } from "@/tracing";
 import { mapWithConcurrency } from "@/env-flags";
+import { traceManager } from "@/tracing/tracing";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const QUIET = { showIndicator: false, printResults: false };
@@ -328,6 +329,43 @@ describe("dataset.evaluate()", () => {
       true,
     ]);
     expect(dataset.evalResults[1].metricsData).toEqual([]);
+  });
+
+  test("an agent that fails before it's traced still counts", async () => {
+    const dataset = await loop({}, (d, golden) =>
+      d.evaluate(
+        golden.input === "1"
+          ? Promise.reject(new Error("no connection"))
+          : agent(golden.input),
+      ),
+    );
+    expect(
+      dataset.evalResults.map(({ input, success }) => [input, success]),
+    ).toEqual([
+      ["0", true],
+      ["1", false],
+      ["2", true],
+      ["3", true],
+    ]);
+  });
+
+  test("leaving the loop waits for traces that arrive late", async () => {
+    let wasEvaluating = false;
+    const removeHook = traceManager.addSettleHook(async () => {
+      await wait(5);
+      wasEvaluating = traceManager.isEvaluating;
+    });
+    try {
+      await expect(
+        loop({}, async (_d, golden) => {
+          await agent(golden.input);
+          throw new Error("loop body");
+        }),
+      ).rejects.toThrow("loop body");
+    } finally {
+      removeHook();
+    }
+    expect(wasEvaluating).toBe(true);
   });
 
   test("leaving the loop waits for the agents still running", async () => {

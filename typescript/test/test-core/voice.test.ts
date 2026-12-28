@@ -488,6 +488,14 @@ describe("a voice simulation", () => {
     expect(fs.readdirSync(path.join(folder, run))).toHaveLength(3);
   });
 
+  test("runs that start together don't overwrite each other", async () => {
+    const run = () =>
+      simulate(new FakeLine(), {}, { config: { outputDir: folder } });
+    await run();
+    await run();
+    expect(fs.readdirSync(folder)).toHaveLength(2);
+  });
+
   test("a failure still hangs up", async () => {
     const line = new FakeLine();
     line.onSend = () => {

@@ -2,6 +2,7 @@ import { LLMTestCase, SingleTurnParams } from "@/test-case";
 import type { ContentTokenLogProbs } from "@/models";
 import { extractJson } from "@/models/utils";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
+import { formatValue } from "@/metrics/format-value";
 import { generateWithSchema } from "@/metrics/utils";
 import { ReasonScoreSchema } from "@/metrics/g-eval/schema";
 
@@ -50,22 +51,6 @@ function getParamValue(
     default:
       return undefined;
   }
-}
-
-/** Format a param's value as Python's `f"{value}"` would (text-only). */
-function formatValue(value: unknown): string {
-  if (value == null) return "None";
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) {
-    return (
-      "[" +
-      value
-        .map((v) => (typeof v === "string" ? `'${v}'` : String(v)))
-        .join(", ") +
-      "]"
-    );
-  }
-  return String(value);
 }
 
 /** Join param labels: "A", "A and B", or "A, B, and C". */

@@ -1409,6 +1409,7 @@ export class EvaluationDataset<
     // Ambient rather than callback-scoped: the loop body runs in the consumer's
     // async context, which an `AsyncLocalStorage` scope here would not cover.
     const run = beginEvaluationRun(Entrypoint.EVALS_ITERATOR);
+    let isDone = false;
     try {
       for (const [index, golden] of goldens.entries()) {
         recordGolden(golden);
@@ -1456,8 +1457,25 @@ export class EvaluationDataset<
           all.every(canCopyMetric) ? asyncConfig.maxConcurrent : 1,
           async ({ index, traces }) => {
             if (failures.has(index)) {
-              // It failed before producing anything to report.
-              if (!traces.length) return;
+              if (!traces.length) {
+                // It failed before it traced anything, but it still failed.
+                const golden = goldens[index] as Golden;
+                evaluated[index] = {
+                  components: [],
+                  main: {
+                    testCase: new LLMTestCase({
+                      ...fieldsFrom(golden),
+                      expectedOutput: golden.expectedOutput,
+                      context: golden.context,
+                    }),
+                    metricsData: [],
+                    runDuration: 0,
+                    failed: true,
+                  },
+                };
+                mainBar?.increment();
+                return;
+              }
               for (const trace of traces)
                 trace.status = TraceSpanStatus.ERRORED;
             }
@@ -1466,6 +1484,7 @@ export class EvaluationDataset<
           throttleMs,
         );
       }
+      isDone = true;
     } catch (error) {
       run.finish(error);
       throw error;
@@ -1473,7 +1492,7 @@ export class EvaluationDataset<
       if (this._registerTask === registerTask) this._registerTask = undefined;
       // The loop ended early. What's still running belongs to this run, so its
       // traces mustn't be exported, or land in whatever is captured next.
-      if (running.size > 0) {
+      if (!isDone) {
         await Promise.all(running);
         await traceManager.awaitSettled();
       }
@@ -1630,25 +1649,15 @@ export class EvaluationDataset<
 
     const rootOutput = primary.output ?? primary.rootSpans?.[0]?.output;
     const testCase = new LLMTestCase({
-      expectations: traceGolden.expectations,
-      name: traceGolden.name,
-      comments: traceGolden.comments,
-      metadata: traceGolden.additionalMetadata,
-      input: traceGolden.input,
-      actualOutput:
-        rootOutput != null
-          ? asTestCaseString(rootOutput)
-          : (traceGolden.actualOutput ?? "None"),
+      ...fieldsFrom(traceGolden),
+      ...(rootOutput != null && {
+        actualOutput: asTestCaseString(rootOutput),
+      }),
       expectedOutput: primary.expectedOutput,
       context: primary.context,
       retrievalContext: primary.retrievalContext,
       toolsCalled: asToolCalls(primary.toolsCalled),
       expectedTools: asToolCalls(primary.expectedTools),
-      // Links the posted run back to the dataset these goldens came from.
-      _datasetAlias: traceGolden._datasetAlias,
-      _datasetId: traceGolden._datasetId,
-      _datasetVersion: traceGolden._datasetVersion,
-      _datasetRank: traceGolden._datasetRank,
     });
     return {
       components,
@@ -1684,6 +1693,21 @@ interface EvaluatedGolden {
   main?: EvaluatedCase;
   components: EvaluatedCase[];
 }
+
+/** The fields of a test case that don't depend on what the agent did. */
+const fieldsFrom = (golden: Golden) => ({
+  expectations: golden.expectations,
+  name: golden.name,
+  comments: golden.comments,
+  metadata: golden.additionalMetadata,
+  input: golden.input,
+  actualOutput: golden.actualOutput ?? "None",
+  // Links the posted run back to the dataset these goldens came from.
+  _datasetAlias: golden._datasetAlias,
+  _datasetId: golden._datasetId,
+  _datasetVersion: golden._datasetVersion,
+  _datasetRank: golden._datasetRank,
+});
 
 function spansOf(trace: Trace): BaseSpan[] {
   const walk = (span: BaseSpan): BaseSpan[] => [

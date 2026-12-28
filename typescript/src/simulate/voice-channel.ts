@@ -9,7 +9,7 @@ import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import type { VoiceConfig } from "@/voice/config";
 import type { BaseVoiceConnector } from "@/voice/connectors/base";
 import {
-  runLabel,
+  createRunFolder,
   safeFolderName,
   saveConversationAudio,
 } from "@/voice/output";
@@ -28,7 +28,7 @@ export class VoiceRun {
   /** In USD. Speech whose price isn't known is left out. */
   ttsCost = 0;
   sttCost = 0;
-  private readonly label = runLabel();
+  private folder?: string;
   private readonly folders = new Set<string>();
 
   constructor(
@@ -40,15 +40,15 @@ export class VoiceRun {
   folderFor(golden: ConversationalGolden, index: number): string | null {
     const { outputDir } = this.config;
     if (outputDir === null) return null;
-    const folder = path.join(outputDir, this.label);
-    if (this.numGoldens <= 1) return folder;
+    this.folder ??= createRunFolder(outputDir);
+    if (this.numGoldens <= 1) return this.folder;
     let name = golden.name
       ? safeFolderName(golden.name)
       : `conversation-${index}`;
     // Goldens can share a name, and would then overwrite each other.
     if (this.folders.has(name)) name = `${name}-${index}`;
     this.folders.add(name);
-    return path.join(folder, name);
+    return path.join(this.folder, name);
   }
 }
 

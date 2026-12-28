@@ -3,6 +3,7 @@
 
 import { jsonable, type JsonObject, serialize } from "@/classifiers/serialize";
 import type { ClassifiableTestCase } from "@/classifiers/base-classifier";
+import { describeToolCall } from "@/metrics/format-value";
 import { pyRepr } from "@/templates/resolver";
 import {
   ConversationalTestCase,
@@ -35,7 +36,7 @@ const MULTI_TURN_FIELDS = {
 class ShownToolCall {
   private readonly text: string;
   constructor(tool: ToolCall) {
-    this.text = describeTool(tool);
+    this.text = describeToolCall(tool);
   }
   toString() {
     return this.text;
@@ -43,27 +44,6 @@ class ShownToolCall {
   toJSON() {
     return this.text;
   }
-}
-
-function describeTool(tool: ToolCall): string {
-  const nested = (name: string, value: unknown) =>
-    `${name}=${JSON.stringify(value, null, 4).split("\n").join("\n    ")}`;
-  const { output, inputParameters } = tool;
-  const isObject =
-    output !== null && typeof output === "object" && !Array.isArray(output);
-  const fields = [
-    tool.name && `name="${tool.name}"`,
-    tool.type && `type="${tool.type}"`,
-    tool.description && `description="${tool.description}"`,
-    tool.reasoning && `reasoning="${tool.reasoning}"`,
-    tool.turn != null && `turn=${tool.turn}`,
-    inputParameters &&
-      Object.keys(inputParameters).length > 0 &&
-      nested("input_parameters", inputParameters),
-    isObject && nested("output", output),
-    output != null && !isObject && `output=${pyRepr(output)}`,
-  ].filter(Boolean);
-  return `ToolCall(\n    ${fields.join(",\n    ")}\n)`;
 }
 
 const isPopulated = (value: unknown) =>
@@ -92,8 +72,8 @@ export function fieldsOf(testCase: ClassifiableTestCase): JsonObject {
     expected_output: testCase.expectedOutput,
     context: testCase.context,
     retrieval_context: resolveRetrievalContext(testCase.retrievalContext),
-    tools_called: testCase.toolsCalled?.map(describeTool),
-    expected_tools: testCase.expectedTools?.map(describeTool),
+    tools_called: testCase.toolsCalled?.map(describeToolCall),
+    expected_tools: testCase.expectedTools?.map(describeToolCall),
   });
 }
 
