@@ -20,6 +20,8 @@ from deepeval.prompt.api import (
     OutputSchema,
     SchemaDataType,
     OutputSchemaField,
+    Tool,
+    ToolMode,
 )
 
 ###################################
@@ -300,6 +302,7 @@ def construct_output_schema(
 
 def output_schema_to_json_schema(
     schema: Optional[OutputSchema] = None,
+    include_descriptions: bool = True,
 ) -> Dict[str, Any]:
     if not schema or not schema.fields:
         return {
@@ -336,7 +339,7 @@ def output_schema_to_json_schema(
             else field_type
         )
         field_schema: Dict[str, Any] = {"type": map_type(normalized_type)}
-        if field.description:
+        if include_descriptions and field.description:
             field_schema["description"] = field.description
 
         children = children_map.get(field.id, [])
@@ -368,3 +371,28 @@ def output_schema_to_json_schema(
 
     root_fields = children_map.get(None, [])
     return build_node(root_fields)
+
+
+def output_schema_to_push_schema(schema: OutputSchema) -> Dict[str, Any]:
+    """The `outputSchema` a push sends: JSON Schema limited to types, names,
+    nesting and `required`, which is all the API accepts and stores."""
+    push_schema = output_schema_to_json_schema(
+        schema, include_descriptions=False
+    )
+    if schema.name:
+        push_schema["title"] = schema.name
+    return push_schema
+
+
+def tool_to_push_input(tool: Tool) -> Dict[str, Any]:
+    """A tool as a push sends it: referenced by name, never by `tool.id`,
+    which is generated locally and would be read as an existing tool's id."""
+    push_input = {
+        "name": tool.name,
+        "description": tool.description,
+        "mode": ToolMode(tool.mode).value,
+        "schema": tool.input_schema,
+    }
+    if tool.version is not None:
+        push_input["version"] = tool.version
+    return push_input
