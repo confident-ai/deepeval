@@ -157,7 +157,7 @@ export function initializeMetricModels(
  * `generate_with_schema_and_extract`).
  */
 export async function generateWithSchema<T>(
-  metric: BaseMetricCore,
+  metric: Pick<BaseMetricCore, "name" | "model" | "evalMode" | "accrueUsage">,
   prompt: string,
   schema: ZodType<T>,
 ): Promise<T> {

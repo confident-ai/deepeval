@@ -41,13 +41,14 @@ export function readPersistedCases(dir: string): PersistedCase[] {
 }
 
 function persistedToTestResult(
-  { conversational, entry, metricsData }: PersistedCase,
+  { conversational, entry, metricsData, classifications }: PersistedCase,
   index: number,
 ): TestResult {
   return {
     name: (entry.name as string) ?? `test_case_${index}`,
-    success: entry.success as boolean,
+    success: entry.success as boolean | undefined,
     metricsData,
+    classifications,
     conversational,
     index,
     input: entry.input as string | undefined,

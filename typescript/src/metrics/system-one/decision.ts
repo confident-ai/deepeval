@@ -88,7 +88,7 @@ type AnswerMap = Record<string, { confidence: number }>;
  * (minimum across the measure).
  */
 export function recordConfidence(
-  metric: BaseMetricCore,
+  metric: Pick<BaseMetricCore, "confidence">,
   answers: SystemOneAnswers | AnswerMap,
 ): number | undefined {
   let confidence: number | undefined;

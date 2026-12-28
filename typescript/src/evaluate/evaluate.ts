@@ -14,13 +14,14 @@ import {
   LLMTestCase,
   ConversationalTestCase,
   resolveRetrievalContext,
+  type MCPServer,
 } from "@/test-case";
-import { MissingTestCaseParamsError } from "@/errors";
+import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
 import {
   TestResult,
   MetricData,
   EvaluationResult,
-  aggregateSuccess,
+  caseVerdict,
 } from "@/evaluate/types";
 import {
   AsyncConfig,
@@ -39,6 +40,14 @@ import {
   exportReport,
 } from "@/evaluate/console-report";
 import { buildTestCaseEntry } from "@/evaluate/confident";
+import { canCopyClassifier, classifyTestCase } from "@/evaluate/classify";
+import { processMcpServers } from "@/evaluate/mcp";
+import { evaluateWithCollection } from "@/evaluate/metric-collection";
+import type {
+  BaseClassifier,
+  Classification,
+} from "@/classifiers/base-classifier";
+import { validateClassifiers } from "@/classifiers/validate";
 import { getLogger } from "@/logger";
 import { joinCommandLineRun } from "@/evaluate/test-run/collector";
 import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
@@ -75,6 +84,18 @@ export interface EvaluateOptions {
   identifier?: string;
   /** The model, prompt and settings that produced these outputs. */
   hyperparameters?: Hyperparameters;
+  /**
+   * Label each test case as well. One only passes or fails a test case that has
+   * a label for it in its `expectedLabels`.
+   */
+  classifiers?: BaseClassifier[];
+  /**
+   * Evaluate on Confident AI instead, with the metrics of this collection. The
+   * results are there, so `testResults` is empty.
+   */
+  metricCollection?: string;
+  /** For every test case that has no `mcpServers` of its own. */
+  mcpServers?: MCPServer[];
 }
 
 /** A conversational metric runs on a `ConversationalTestCase`; otherwise single-turn. */
@@ -111,8 +132,12 @@ async function runEvaluation(
   metrics: AnyMetric[],
   options: EvaluateOptions,
 ): Promise<EvaluationResult> {
-  if (!metrics.length) validateExpectationCoverage(testCases);
-  if (!testCases.some((c) => c.expectations?.hasConditions))
+  const { metricCollection, classifiers = [] } = options;
+  validateInputs(testCases, metrics, options);
+  processMcpServers(testCases, options.mcpServers);
+  if (metricCollection !== undefined)
+    return evaluateWithCollection(metricCollection, testCases, options);
+  if (metrics.length && !testCases.some((c) => c.expectations?.hasConditions))
     checkAtLeastOneMetricHasThreshold(metrics);
 
   const display = resolveDisplayConfig(options.displayConfig);
@@ -127,13 +152,19 @@ async function runEvaluation(
 
   // Print each metric's description line once (mirrors Python's evaluate()).
   if (display.showIndicator) {
-    for (const metric of metrics) {
-      process.stderr.write(metric.describe() + "\n");
+    for (const evaluator of [...metrics, ...classifiers]) {
+      process.stderr.write(evaluator.describe() + "\n");
     }
   }
 
   // During batch runs we show the batch bars, not each metric's own spinner.
   const originalShowIndicator = metrics.map((m) => m.showIndicator);
+  const classifiersShowingIndicator = classifiers.filter(
+    (classifier) => classifier.showIndicator,
+  );
+  classifiersShowingIndicator.forEach((classifier) => {
+    classifier.showIndicator = false;
+  });
   metrics.forEach((m) => {
     m.showIndicator = false;
     if (options.displayConfig?.verboseMode !== undefined) {
@@ -144,27 +175,34 @@ async function runEvaluation(
   // Metrics keep their results on themselves, so test cases that run together
   // each get copies. The last one uses the originals, which leaves its results
   // on the metrics that were passed in.
-  const uncopyable = metrics.filter((m) => !canCopyMetric(m));
+  const uncopyable = [
+    ...metrics.filter((m) => !canCopyMetric(m)),
+    ...classifiers.filter((classifier) => !canCopyClassifier(classifier)),
+  ];
   const maxConcurrent = uncopyable.length ? 1 : asyncCfg.maxConcurrent;
   if (uncopyable.length && asyncCfg.maxConcurrent > 1 && testCases.length > 1)
     logger.warning(
-      `Evaluating one test case at a time, because these metrics keep state that can't be copied: ${uncopyable.map((m) => m.name).join(", ")}.`,
+      `Evaluating one test case at a time, because these keep state that can't be copied: ${uncopyable.map((m) => m.name).join(", ")}.`,
     );
-  const work = testCases.map((testCase, index) => ({
-    index,
-    testCase,
-    metrics: withExpectations(
-      metrics
-        .filter((m) => metricMatchesCase(m, testCase))
-        .map((m) =>
-          maxConcurrent === 1 || index === testCases.length - 1
-            ? m
-            : copyMetric(m),
-        ),
+  const work = testCases.map((testCase, index) => {
+    const usesOriginals = maxConcurrent === 1 || index === testCases.length - 1;
+    return {
+      index,
       testCase,
-    ),
-  }));
-  const total = work.reduce((sum, w) => sum + w.metrics.length, 0);
+      metrics: withExpectations(
+        metrics
+          .filter((m) => metricMatchesCase(m, testCase))
+          .map((m) => (usesOriginals ? m : copyMetric(m))),
+        testCase,
+      ),
+      classifiers: usesOriginals
+        ? classifiers
+        : classifiers.map((classifier) => classifier.copy()),
+    };
+  });
+  const countOf = (w: (typeof work)[number]) =>
+    w.metrics.length + w.classifiers.length;
+  const total = work.reduce((sum, w) => sum + countOf(w), 0);
 
   // A nested progress: a top "Evaluating N test case(s)" bar + one
   // "🎯 Evaluating test case #i" bar per case (mirrors Python's rich progress).
@@ -203,7 +241,7 @@ async function runEvaluation(
       label: `Evaluating ${work.length} test case(s)`,
     });
     caseBars = work.map((w, i) =>
-      multibar!.create(Math.max(w.metrics.length, 1), 0, {
+      multibar!.create(Math.max(countOf(w), 1), 0, {
         label: `    🎯 Evaluating test case #${i}`,
       }),
     );
@@ -215,7 +253,8 @@ async function runEvaluation(
     evaluatedCases = await mapWithConcurrency(
       work,
       maxConcurrent,
-      async ({ index, testCase, metrics: applicable }) => {
+      async (item) => {
+        const { index, testCase, metrics: applicable } = item;
         recordTestCase(testCase);
         const caseBar = caseBars[index];
         const caseStart = Date.now();
@@ -231,11 +270,22 @@ async function runEvaluation(
               }
             : undefined,
         });
-        caseBar?.update(Math.max(applicable.length, 1));
+        const classifications = await classifyTestCase(
+          testCase,
+          item.classifiers,
+          {
+            errorCfg,
+            cacheCfg,
+            maxConcurrent: item.classifiers.length,
+            onDone: () => caseBar?.increment(),
+          },
+        );
+        caseBar?.update(Math.max(countOf(item), 1));
         mainBar?.increment();
         return {
           testCase,
           metricsData,
+          classifications,
           runDuration: (Date.now() - caseStart) / 1000,
         };
       },
@@ -246,10 +296,19 @@ async function runEvaluation(
     metrics.forEach((m, i) => {
       m.showIndicator = originalShowIndicator[i];
     });
+    classifiersShowingIndicator.forEach((classifier) => {
+      classifier.showIndicator = true;
+    });
   }
   const runDuration = (Date.now() - startTime) / 1000;
-  const testResults = evaluatedCases.map(({ testCase, metricsData }, index) =>
-    buildTestResult(index, testCase, metricsData),
+  const testResults = evaluatedCases.map((evaluated, index) =>
+    buildTestResult(
+      index,
+      evaluated.testCase,
+      evaluated.metricsData,
+      false,
+      evaluated.classifications,
+    ),
   );
 
   const hyperparameters = processHyperparameters(options.hyperparameters);
@@ -289,7 +348,7 @@ async function runEvaluation(
 
   if (display.printResults && !link) {
     const tokenCost = testResults
-      .flatMap((t) => t.metricsData ?? [])
+      .flatMap((t) => [...(t.metricsData ?? []), ...(t.classifications ?? [])])
       .reduce((sum, m) => sum + (m.evaluationCost ?? 0), 0);
     const passed = testResults.filter((t) => t.success).length;
     printCompletionSummary({
@@ -297,12 +356,39 @@ async function runEvaluation(
       runDuration,
       tokenCost,
       passed,
-      failed: testResults.length - passed,
+      failed: testResults.filter((t) => t.success === false).length,
     });
   }
 
   if (display.inspectAfterRun) await offerInspect(source, entries);
   return { testResults, confidentLink: link, testRunId };
+}
+
+function validateInputs(
+  testCases: AnyTestCase[],
+  metrics: AnyMetric[],
+  { metricCollection, classifiers = [] }: EvaluateOptions,
+): void {
+  if (metricCollection !== undefined) {
+    if (!metricCollection.trim())
+      throw new DeepEvalError("'metricCollection' cannot be empty.");
+    if (testCases.some((c) => c.expectations?.hasConditions))
+      throw new DeepEvalError(
+        "Case expectations require local evaluation; 'metricCollection' is not supported yet.",
+      );
+    if (metrics.length)
+      throw new DeepEvalError(
+        "You cannot provide both 'metricCollection' and 'metrics'.",
+      );
+    if (classifiers.length)
+      throw new DeepEvalError(
+        "You cannot provide both 'metricCollection' and 'classifiers'.",
+      );
+    return;
+  }
+  if (!metrics.length && !classifiers.length)
+    validateExpectationCoverage(testCases);
+  validateClassifiers(testCases, classifiers);
 }
 
 export interface MeasureTestCaseOptions {
@@ -443,15 +529,19 @@ export function buildTestResult(
   testCase: AnyTestCase,
   metricsData: MetricData[],
   failed = false,
+  classifications: Classification[] = [],
 ): TestResult {
-  const success = !failed && aggregateSuccess(metricsData);
+  const results = {
+    success: caseVerdict({ metricsData, classifications, failed }),
+    metricsData,
+    ...(classifications.length > 0 && { classifications }),
+  };
 
   if (testCase instanceof ConversationalTestCase) {
     return {
       expectations: testCase.expectations,
       name: testCase.name ?? `test_case_${index}`,
-      success,
-      metricsData,
+      ...results,
       conversational: true,
       index,
       turns: testCase.turns,
@@ -461,8 +551,7 @@ export function buildTestResult(
   return {
     expectations: testCase.expectations,
     name: testCase.name ?? `test_case_${index}`,
-    success,
-    metricsData,
+    ...results,
     conversational: false,
     index,
     input: testCase.input,

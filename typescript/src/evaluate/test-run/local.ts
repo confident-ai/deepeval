@@ -168,7 +168,7 @@ export function summarizeCases(cases: PersistedCase[]): {
   let testFailed = 0;
   for (const { entry } of cases) {
     if (entry.success) testPassed += 1;
-    else testFailed += 1;
+    else if (entry.success === false) testFailed += 1;
   }
   return { testPassed, testFailed };
 }

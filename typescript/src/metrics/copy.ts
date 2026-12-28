@@ -2,11 +2,12 @@ import { ZodType } from "zod";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import { DeepAcyclicGraph } from "@/metrics/dag/graph";
 import { DeepEvalBaseLLM } from "@/models";
+import { DeepEvalBaseEmbeddingModel } from "@/models/embeddings";
 import { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import { ToolCall } from "@/test-case/llm-test-case";
 
-/** Functions the metric calls but never changes. */
-const TEMPLATE_FIELD = "evaluationTemplate";
+/** Functions that are called but never changed. */
+const TEMPLATE_FIELDS = ["evaluationTemplate", "classificationTemplate"];
 
 const isPlainObject = (value: object): value is Record<string, unknown> =>
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
@@ -14,6 +15,7 @@ const isPlainObject = (value: object): value is Record<string, unknown> =>
 /** What a measure only reads, so copies can use the same one. */
 const isShared = (value: object): boolean =>
   value instanceof DeepEvalBaseLLM ||
+  value instanceof DeepEvalBaseEmbeddingModel ||
   value instanceof DeepEvalBaseSystemOneModel ||
   value instanceof DeepAcyclicGraph ||
   value instanceof ZodType ||
@@ -58,11 +60,17 @@ function copyValue(value: unknown, copies: Map<object, unknown>): unknown {
  * time needs its own. Mirrors Python's `copy_metrics`, which can rebuild a
  * metric from its constructor's signature.
  */
-export function copyMetric<T extends BaseMetricCore>(metric: T): T {
-  const copy = Object.create(Object.getPrototypeOf(metric));
-  const copies = new Map<object, unknown>([[metric, copy]]);
-  for (const [field, value] of Object.entries(metric))
-    copy[field] = field === TEMPLATE_FIELD ? value : copyValue(value, copies);
+export const copyMetric = <T extends BaseMetricCore>(metric: T): T =>
+  copyInstance(metric);
+
+/** A copy that shares no state which {@link copyValue} knows how to copy. */
+export function copyInstance<T extends object>(instance: T): T {
+  const copy = Object.create(Object.getPrototypeOf(instance));
+  const copies = new Map<object, unknown>([[instance, copy]]);
+  for (const [field, value] of Object.entries(instance))
+    copy[field] = TEMPLATE_FIELDS.includes(field)
+      ? value
+      : copyValue(value, copies);
   return copy;
 }
 
@@ -71,17 +79,27 @@ export function copyMetric<T extends BaseMetricCore>(metric: T): T {
  * method written as an arrow function still writes to the metric it came from,
  * and an instance of an unknown class could keep state that can't be copied.
  */
-export function canCopyMetric(metric: BaseMetricCore): boolean {
-  let prototype = Object.getPrototypeOf(metric);
-  while (prototype && prototype !== BaseMetricCore.prototype) {
+export function canCopyInstance(instance: object): boolean {
+  if (hasPrivateFields(instance)) return false;
+  const seen = new Set<object>([instance]);
+  return Object.entries(instance).every(
+    ([field, value]) =>
+      TEMPLATE_FIELDS.includes(field) || canCopyValue(value, seen),
+  );
+}
+
+export const canCopyMetric = (metric: BaseMetricCore): boolean =>
+  canCopyInstance(metric);
+
+/** They stay behind when an instance is copied, and break its methods. */
+function hasPrivateFields(instance: object): boolean {
+  let prototype = Object.getPrototypeOf(instance);
+  while (prototype && prototype !== Object.prototype) {
     const source = Function.prototype.toString.call(prototype.constructor);
-    if (/\bthis\.#|__classPrivateField/.test(source)) return false;
+    if (/\bthis\.#|__classPrivateField/.test(source)) return true;
     prototype = Object.getPrototypeOf(prototype);
   }
-  const seen = new Set<object>([metric]);
-  return Object.entries(metric).every(
-    ([field, value]) => field === TEMPLATE_FIELD || canCopyValue(value, seen),
-  );
+  return false;
 }
 
 function canCopyValue(value: unknown, seen: Set<object>): boolean {
@@ -90,7 +108,7 @@ function canCopyValue(value: unknown, seen: Set<object>): boolean {
     return true;
   seen.add(value);
   if (value instanceof DeepAcyclicGraph)
-    return childMetrics(value).every(canCopyMetric);
+    return childMetrics(value).every(canCopyInstance);
   if (isShared(value) || value instanceof RegExp || value instanceof Date)
     return true;
   if (Array.isArray(value) || value instanceof Set)

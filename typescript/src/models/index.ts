@@ -86,6 +86,13 @@ export {
   type PortkeyModelOptions,
 } from "@/models/gateways/portkey-model";
 
+// Embedding models, to compare what texts mean.
+export {
+  DeepEvalBaseEmbeddingModel,
+  OpenAIEmbeddingModel,
+  type OpenAIEmbeddingModelOptions,
+} from "@/models/embeddings";
+
 // Speech models, for voice simulations.
 export {
   DeepEvalBaseSTT,

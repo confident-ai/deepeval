@@ -33,7 +33,7 @@ export class SystemOneContextLimitError extends DeepEvalError {
 
 // Serialized with Python's default `json.dumps` separators so the estimate,
 // and therefore where the budget trips, matches the Python SDK.
-function pythonJson(value: unknown): string {
+export function pythonJson(value: unknown): string {
   if (value === null || value === undefined) return "null";
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "number") {

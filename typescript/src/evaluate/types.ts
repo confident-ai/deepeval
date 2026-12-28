@@ -7,6 +7,7 @@ import {
   ArenaTestCase,
   ToolCallType,
 } from "@/test-case";
+import type { Classification } from "@/classifiers/base-classifier";
 import type { Hyperparameters } from "@/evaluate/hyperparameters";
 
 // Mirrors deepeval/evaluate/types.py (+ test_run MetricData), trimmed to what
@@ -72,11 +73,33 @@ export function aggregateSuccess(metricsData: MetricData[]): boolean {
   );
 }
 
+/**
+ * Whether a test case passed. `undefined` when it only has classifications, and
+ * expected none of them, so there's nothing to pass or fail.
+ */
+export function caseVerdict({
+  metricsData,
+  classifications = [],
+  failed,
+}: Pick<EvaluatedCase, "metricsData" | "classifications" | "failed">):
+  | boolean
+  | undefined {
+  const verdicts = classifications.map(({ success }) => success);
+  if (failed || !aggregateSuccess(metricsData) || verdicts.includes(false))
+    return false;
+  const isUndecided =
+    metricsData.length === 0 && verdicts.length > 0 && !verdicts.includes(true);
+  return isUndecided ? undefined : true;
+}
+
 export interface TestResult {
   expectations?: Expectations;
   name: string;
-  success: boolean;
+  /** Not set when nothing about the test case could pass or fail. */
+  success?: boolean;
   metricsData: MetricData[] | null;
+  /** One for each label its classifiers gave it. */
+  classifications?: Classification[];
   conversational: boolean;
   index?: number;
   // single-turn fields
@@ -128,12 +151,38 @@ export const ApiMetricDataSchema = z.object({
 });
 export type ApiMetricData = z.infer<typeof ApiMetricDataSchema>;
 
+export const ApiClassificationSchema = z.object({
+  name: z.string(),
+  label: z.string().nullish(),
+  expectedLabel: z.union([z.string(), z.array(z.string())]).nullish(),
+  success: z.boolean().nullish(),
+  reason: z.string().nullish(),
+  newLabelDescription: z.string().nullish(),
+  evidence: z.array(
+    z.object({
+      field: z.string(),
+      quote: z.string(),
+      note: z.string(),
+      spanIndex: z.number().nullish(),
+      turnIndex: z.number().nullish(),
+      matched: z.boolean(),
+    }),
+  ),
+  confidence: z.number().nullish(),
+  evaluationModel: z.string().nullish(),
+  error: z.string().nullish(),
+  evaluationCost: z.number().nullish(),
+  inputTokenCount: z.number().nullish(),
+  outputTokenCount: z.number().nullish(),
+});
+
 export type AnyTestCase = LLMTestCase | ConversationalTestCase;
 
 /** A test case paired with its metric results (input to `postTestRun`). */
 export interface EvaluatedCase {
   testCase: AnyTestCase;
   metricsData: MetricData[];
+  classifications?: Classification[];
   runDuration: number;
   /** The agent itself failed, so there was nothing to judge. */
   failed?: boolean;

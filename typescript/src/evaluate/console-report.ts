@@ -2,6 +2,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { MultiBar, Presets } from "cli-progress";
 import { TestResult, MetricData } from "@/evaluate/types";
+import {
+  CLASSIFICATION_HEADERS,
+  CLASSIFIER_SUMMARY_HEADERS,
+  classificationRow,
+  classifierSummary,
+  countClassifiers,
+  type ClassificationStatus,
+} from "@/evaluate/classification-report";
 import type { ReportFileType } from "@/evaluate/configs";
 import { renderHtmlReport } from "@/evaluate/html-report";
 import type { TestRunDisplay } from "@/env-flags";
@@ -233,6 +241,27 @@ function tableLines(
 
 const DIM = "\x1b[2m";
 
+const CLASSIFICATION_COLORS: Record<ClassificationStatus, string> = {
+  ERROR: RED,
+  NONE: DIM,
+  PASS: GREEN,
+  FAIL: RED,
+};
+const CLASSIFICATION_ICONS: Record<ClassificationStatus, string> = {
+  ERROR: "⚠️ ERROR",
+  NONE: "➖ NONE",
+  PASS: "✅",
+  FAIL: "❌",
+};
+
+/** Neither passed nor failed when nothing about it was expected. */
+function caseStatus({ success }: TestResult) {
+  if (success === undefined) return { color: DIM, icon: "➖", label: "NONE" };
+  return success
+    ? { color: GREEN, icon: "✅", label: "PASS" }
+    : { color: RED, icon: "❌", label: "FAIL" };
+}
+
 function metricStatusCell(m: MetricData): string {
   if (m.skipped) return `${YELLOW}${BOLD}SKIP${RESET}`;
   if (m.error) return `${RED}${BOLD}ERROR${RESET}`;
@@ -268,15 +297,19 @@ export function printResultsTable(
   panel([`${PURPLE}${BOLD}🚀 DeepEval Evaluation Results${RESET}`]);
 
   for (const tc of sorted) {
-    const color = tc.success ? GREEN : RED;
-    const icon = tc.success ? "✅" : "❌";
+    const { color, icon } = caseStatus(tc);
     const metrics = tc.metricsData ?? [];
+    const classifications = tc.classifications ?? [];
 
     if (truncate && tc.success) {
+      const summary = [
+        (metrics.length > 0 || classifications.length === 0) &&
+          `Passed ${metrics.length} metrics`,
+        classifications.length > 0 &&
+          `${countClassifiers(classifications)} classifications`,
+      ].filter(Boolean);
       panel(
-        [
-          `${color}${BOLD}${icon} ${tc.name} (Passed ${metrics.length} metrics)${RESET}`,
-        ],
+        [`${color}${BOLD}${icon} ${tc.name} (${summary.join(", ")})${RESET}`],
         color,
       );
       continue;
@@ -317,7 +350,6 @@ export function printResultsTable(
       }
     }
     lines.push("");
-    lines.push(`${PURPLE}${BOLD}Metrics${RESET}`);
 
     const rows = metrics.map((m) => {
       // Full reason for shown (failing) cases — the table wraps it. Passing
@@ -334,13 +366,36 @@ export function printResultsTable(
         reason,
       ];
     });
-    lines.push(
-      ...tableLines(
-        ["Status", "Metric", "Score", "Threshold", "Reason"],
-        rows,
-        inner,
-      ),
-    );
+    if (rows.length > 0 || classifications.length === 0)
+      lines.push(
+        `${PURPLE}${BOLD}Metrics${RESET}`,
+        ...tableLines(
+          ["Status", "Metric", "Score", "Threshold", "Reason"],
+          rows,
+          inner,
+        ),
+      );
+    if (classifications.length > 0) {
+      if (rows.length > 0) lines.push("");
+      lines.push(
+        `${PURPLE}${BOLD}Classifiers${RESET}`,
+        ...tableLines(
+          CLASSIFICATION_HEADERS,
+          classifications.map((each) => {
+            const row = classificationRow(each);
+            const isLong = row.status !== "FAIL" && row.reason.length > 50;
+            return [
+              `${CLASSIFICATION_COLORS[row.status]}${BOLD}${row.status}${RESET}`,
+              row.name,
+              row.label,
+              row.expected,
+              truncate && isLong ? row.reason.slice(0, 47) + "..." : row.reason,
+            ];
+          }),
+          inner,
+        ),
+      );
+    }
     panel(lines, color);
   }
 
@@ -355,6 +410,17 @@ export function printResultsTable(
           aggRows,
           inner,
         ),
+      ],
+      PURPLE,
+    );
+  }
+  const classifierRows = classifierSummary(sorted);
+  if (classifierRows.length > 0) {
+    panel(
+      [
+        `${BOLD}Aggregate Classifiers${RESET}`,
+        "",
+        ...tableLines(CLASSIFIER_SUMMARY_HEADERS, classifierRows, inner),
       ],
       PURPLE,
     );
@@ -453,13 +519,15 @@ export function printCompletionSummary(opts: {
   if (opts.showLoginPrompt !== false)
     captureLoginPromptShown(LoginPromptSurface.POST_EVAL);
   const total = passed + failed;
-  const passRate = total ? Math.round((passed / total) * 1000) / 10 : 0;
+  const passRate = total
+    ? `${Math.round((passed / total) * 1000) / 10}%`
+    : "N/A";
   const cost = tokenCost ? `${tokenCost} USD` : "None";
   console.log(
     `\n\n${GREEN}✓${RESET} Evaluation completed 🎉! ` +
       `(time taken: ${runDuration.toFixed(2)}s | token cost: ${cost})\n` +
       `» Test Results (${total} total tests):\n` +
-      `  » Pass Rate: ${passRate}% | Passed: ${GREEN}${BOLD}${passed}${RESET} | Failed: ${RED}${BOLD}${failed}${RESET}\n\n` +
+      `  » Pass Rate: ${passRate} | Passed: ${GREEN}${BOLD}${passed}${RESET} | Failed: ${RED}${BOLD}${failed}${RESET}\n\n` +
       `${SEP}\n\n` +
       (opts.showLoginPrompt === false
         ? ""
@@ -506,7 +574,9 @@ function renderMarkdownReport(sorted: TestResult[]): string {
   const md: string[] = ["# 🚀 DeepEval Evaluation Results\n"];
 
   for (const tc of sorted) {
-    md.push(`## ${tc.success ? "✅ PASS" : "❌ FAIL"} - ${tc.name}\n`);
+    const { icon: caseIcon, label } = caseStatus(tc);
+    const classifications = tc.classifications ?? [];
+    md.push(`## ${caseIcon} ${label} - ${tc.name}\n`);
     md.push("<details><summary><b>View Test Case Data</b></summary>\n");
     if (tc.conversational) {
       for (const turn of tc.turns ?? []) {
@@ -520,9 +590,12 @@ function renderMarkdownReport(sorted: TestResult[]): string {
         md.push(`- **Expected Output:** ${tc.expectedOutput}`);
       }
     }
-    md.push("\n</details>\n\n### Metrics\n");
-    md.push("| Status | Metric | Score | Threshold | Reason |");
-    md.push("|:---:|:---|:---:|:---:|:---|");
+    md.push("\n</details>\n");
+    if (tc.metricsData?.length || classifications.length === 0) {
+      md.push("### Metrics\n");
+      md.push("| Status | Metric | Score | Threshold | Reason |");
+      md.push("|:---:|:---|:---:|:---:|:---|");
+    }
     for (const m of tc.metricsData ?? []) {
       const icon = m.skipped
         ? "⏭️ SKIP"
@@ -541,6 +614,19 @@ function renderMarkdownReport(sorted: TestResult[]): string {
       );
       md.push(`| ${icon} | **${m.name}** | ${score} | ${thresh} | ${reason} |`);
     }
+    if (classifications.length > 0) {
+      md.push("\n### Classifiers\n");
+      md.push(`| ${CLASSIFICATION_HEADERS.join(" | ")} |`);
+      md.push("|:---:|:---|:---:|:---:|:---|");
+      for (const each of classifications) {
+        const row = classificationRow(each);
+        const cells = [row.name, row.label, row.expected, row.reason];
+        const [name, given, expected, reason] = cells.map(markdownCell);
+        md.push(
+          `| ${CLASSIFICATION_ICONS[row.status]} | **${name}** | ${given} | ${expected} | ${reason} |`,
+        );
+      }
+    }
     md.push("\n---\n");
   }
 
@@ -555,5 +641,18 @@ function renderMarkdownReport(sorted: TestResult[]): string {
     md.push("\n---\n");
   }
 
+  const classifierRows = classifierSummary(sorted);
+  if (classifierRows.length > 0) {
+    md.push("## Aggregate Classifiers\n");
+    md.push(`| ${CLASSIFIER_SUMMARY_HEADERS.join(" | ")} |`);
+    md.push("|:---|:---|:---:|:---:|:---:|");
+    for (const row of classifierRows)
+      md.push(`| ${row.map(markdownCell).join(" | ")} |`);
+    md.push("\n---\n");
+  }
+
   return md.join("\n");
 }
+
+const markdownCell = (value: string) =>
+  value.replace(/\|/g, "\\|").replace(/\r?\n/g, " <br> ");

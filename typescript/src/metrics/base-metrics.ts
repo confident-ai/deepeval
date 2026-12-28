@@ -1,4 +1,5 @@
 import { isVerboseMode } from "@/env-flags";
+import { startIndicator } from "@/metrics/indicator";
 import { DeepEvalBaseLLM } from "@/models";
 import type { ModelUsage } from "@/models/utils";
 import type { EvalModeName } from "@/config/eval-mode";
@@ -15,22 +16,6 @@ import {
   findOverride,
   type TemplateVars,
 } from "@/templates/override";
-
-// An indeterminate "pulse" progress bar (a bright window sliding across a dim
-// track, wrapping), mirroring rich's animated BarColumn in Python's per-metric
-// indicator. Re-rendered each animation frame.
-function animatedBar(frame: number, width = 24, window = 6): string {
-  const PURPLE = "\x1b[38;2;106;0;255m";
-  const DIM = "\x1b[38;2;70;70;82m";
-  const RESET = "\x1b[0m";
-  const pos = frame % width;
-  let bar = "";
-  for (let i = 0; i < width; i++) {
-    const lit = (i - pos + width) % width < window;
-    bar += lit ? `${PURPLE}━` : `${DIM}━`;
-  }
-  return bar + RESET;
-}
 
 /** `undefined` takes the default; an explicit `null` (score-only) must survive. */
 export function resolveThreshold(
@@ -95,8 +80,7 @@ export abstract class BaseMetricCore {
   /** This metric's key in the shared template bundle. */
   protected templateClass: string = "";
   protected evaluationTemplate?: unknown;
-  private _spinner: import("ora").Ora | null = null;
-  private _barTimer: ReturnType<typeof setInterval> | null = null;
+  private _stopIndicator: (() => void) | null = null;
 
   constructor(
     threshold: number | null,
@@ -216,30 +200,12 @@ export abstract class BaseMetricCore {
     // call every metric makes on its way into `measure()`, bare or not.
     startMeasure(this);
     if (!this.showIndicator) return;
-    const ora = (await import("ora")).default;
-    const messageTail = this.describe();
-
-    const spinner = ora({
-      text: `${animatedBar(0)} ${messageTail}`,
-      color: "magenta",
-      stream: process.stderr,
-    }).start();
-    this._spinner = spinner;
-    // Animate the bar like Python's rich progress (an indeterminate pulse).
-    let frame = 0;
-    this._barTimer = setInterval(() => {
-      frame += 1;
-      spinner.text = `${animatedBar(frame)} ${messageTail}`;
-    }, 90);
+    this._stopIndicator = await startIndicator(this.describe());
   }
 
   protected stopProgress(): void {
-    if (this._barTimer) {
-      clearInterval(this._barTimer);
-      this._barTimer = null;
-    }
-    this._spinner?.stop();
-    this._spinner = null;
+    this._stopIndicator?.();
+    this._stopIndicator = null;
   }
 
   /**

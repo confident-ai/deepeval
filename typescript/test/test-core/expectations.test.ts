@@ -205,7 +205,7 @@ test.each([false, true])(
   async (conversation) => {
     const send = jest
       .spyOn(Api.prototype, "sendRequest")
-      .mockResolvedValue({ link: "link", id: "run-id" });
+      .mockResolvedValue({ link: "link", data: { id: "run-id" } });
     const expectations = new Expectations({
       must: ["Greet"],
       mustNot: ["Insult"],

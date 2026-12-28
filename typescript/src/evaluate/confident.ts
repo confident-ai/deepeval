@@ -1,10 +1,12 @@
 import { Api, Endpoints, HttpMethods } from "@/confident/api";
 import {
   ConversationalTestCase,
+  type LLMTestCase,
   ToolCall,
   Turn,
   resolveRetrievalContext,
 } from "@/test-case";
+import type { Classification } from "@/classifiers/base-classifier";
 import { toApiImages } from "@/test-case/mllm-image";
 import {
   MetricData,
@@ -15,7 +17,8 @@ import {
   EvaluatedCase,
   ArenaCaseResult,
   ContestantRun,
-  aggregateSuccess,
+  ApiClassificationSchema,
+  caseVerdict,
   withoutExpectations,
 } from "@/evaluate/types";
 import {
@@ -41,12 +44,49 @@ function convertTurn(turn: Turn, order: number) {
   };
 }
 
-function caseCost(metricsData: MetricData[]): number | undefined {
-  const costs = metricsData
+function caseCost(results: { evaluationCost?: number }[]): number | undefined {
+  const costs = results
     .map((m) => m.evaluationCost)
     .filter((c): c is number => c != null);
   return costs.length ? costs.reduce((s, c) => s + c, 0) : undefined;
 }
+
+/**
+ * What a test case says, as opposed to how it was judged. Confident AI rejects a
+ * test run with a field it doesn't know.
+ */
+export const conversationFields = (testCase: ConversationalTestCase) => ({
+  name: testCase.name,
+  turns: testCase.turns.map(convertTurn),
+  scenario: testCase.scenario,
+  expectedOutcome: testCase.expectedOutcome,
+  expectedTools: testCase.expectedTools?.map(convertTool),
+  userDescription: testCase.userDescription,
+  context: testCase.context,
+  metadata: testCase.metadata,
+  comments: testCase.comments,
+  tags: testCase.tags,
+  imagesMapping: toApiImages(testCase.getImagesMapping()),
+});
+
+export const singleTurnFields = (testCase: LLMTestCase) => ({
+  name: testCase.name,
+  input: testCase.input,
+  actualOutput: testCase.actualOutput,
+  expectedOutput: testCase.expectedOutput,
+  context: testCase.context,
+  retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
+  toolsCalled: testCase.toolsCalled?.map(convertTool),
+  expectedTools: testCase.expectedTools?.map(convertTool),
+  tokenCost: testCase.tokenCost,
+  inputTokenCount: testCase.inputTokenCount,
+  outputTokenCount: testCase.outputTokenCount,
+  completionTime: testCase.completionTime,
+  metadata: testCase.metadata,
+  comments: testCase.comments,
+  tags: testCase.tags,
+  imagesMapping: toApiImages(testCase.getImagesMapping()),
+});
 
 function buildMetricsScores(cases: { metricsData: MetricData[] }[]) {
   const map = new Map<
@@ -80,6 +120,7 @@ export interface PersistedCase {
   conversational: boolean;
   entry: Record<string, unknown>;
   metricsData: MetricData[];
+  classifications?: Classification[];
   datasetAlias?: string;
   datasetId?: string;
   datasetVersion?: string;
@@ -87,93 +128,40 @@ export interface PersistedCase {
 }
 
 export function buildTestCaseEntry(
-  {
-    testCase,
-    metricsData,
-    runDuration,
-    trace,
-    displayOnly,
-    failed,
-  }: EvaluatedCase,
+  evaluated: EvaluatedCase,
   order: number,
 ): PersistedCase {
-  const success = !failed && aggregateSuccess(metricsData);
-  const evaluationCost = caseCost(metricsData);
-  const metricsDataApi =
-    withoutExpectations(metricsData).map(convertMetricData);
+  const { testCase, metricsData, classifications, runDuration, trace } =
+    evaluated;
   const expectationsMetric = metricsData.find((m) => m.expectationsData);
-  const expectationsData = expectationsMetric && {
-    ...expectationsMetric.expectationsData,
-    evaluationCost: expectationsMetric.evaluationCost,
-  };
-  const datasetAlias = testCase._datasetAlias;
-  const datasetId = testCase._datasetId;
-  const datasetVersion = testCase._datasetVersion;
-
-  if (testCase instanceof ConversationalTestCase) {
-    return {
-      conversational: true,
-      metricsData,
-      datasetAlias,
-      datasetId,
-      datasetVersion,
-      displayOnly,
-      entry: {
-        name: testCase.name ?? `test_case_${order}`,
-        success,
-        flaky: testCase.flaky,
-        metricsData: metricsDataApi,
-        expectationsData,
-        runDuration,
-        evaluationCost,
-        order,
-        turns: testCase.turns.map((t, i) => convertTurn(t, i)),
-        scenario: testCase.scenario,
-        expectedOutcome: testCase.expectedOutcome,
-        expectedTools: testCase.expectedTools?.map(convertTool),
-        userDescription: testCase.userDescription,
-        context: testCase.context,
-        metadata: testCase.metadata,
-        comments: testCase.comments,
-        tags: testCase.tags,
-        imagesMapping: toApiImages(testCase.getImagesMapping()),
-      },
-    };
-  }
-
-  return {
-    conversational: false,
-    metricsData,
-    datasetAlias,
-    datasetId,
-    datasetVersion,
-    displayOnly,
-    entry: {
-      name: testCase.name ?? `test_case_${order}`,
-      input: testCase.input,
-      actualOutput: testCase.actualOutput,
-      expectedOutput: testCase.expectedOutput,
-      context: testCase.context,
-      retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
-      toolsCalled: testCase.toolsCalled?.map(convertTool),
-      expectedTools: testCase.expectedTools?.map(convertTool),
-      tokenCost: testCase.tokenCost,
-      inputTokenCount: testCase.inputTokenCount,
-      outputTokenCount: testCase.outputTokenCount,
-      completionTime: testCase.completionTime,
-      metadata: testCase.metadata,
-      comments: testCase.comments,
-      tags: testCase.tags,
-      success,
-      flaky: testCase.flaky,
-      metricsData: metricsDataApi,
-      expectationsData,
-      runDuration,
-      evaluationCost,
-      order,
-      imagesMapping: toApiImages(testCase.getImagesMapping()),
-      trace,
+  const results = {
+    success: caseVerdict(evaluated),
+    flaky: testCase.flaky,
+    metricsData: withoutExpectations(metricsData).map(convertMetricData),
+    classifications: classifications?.length
+      ? classifications.map((each) => ApiClassificationSchema.parse(each))
+      : undefined,
+    expectationsData: expectationsMetric && {
+      ...expectationsMetric.expectationsData,
+      evaluationCost: expectationsMetric.evaluationCost,
     },
+    runDuration,
+    evaluationCost: caseCost([...metricsData, ...(classifications ?? [])]),
+    order,
+  };
+  const name = testCase.name ?? `test_case_${order}`;
+  const conversational = testCase instanceof ConversationalTestCase;
+  return {
+    conversational,
+    metricsData,
+    classifications,
+    datasetAlias: testCase._datasetAlias,
+    datasetId: testCase._datasetId,
+    datasetVersion: testCase._datasetVersion,
+    displayOnly: evaluated.displayOnly,
+    entry: conversational
+      ? { ...conversationFields(testCase), name, ...results }
+      : { ...singleTurnFields(testCase), name, ...results, trace },
   };
 }
 
@@ -211,7 +199,7 @@ async function sendTestRun(
   postable.forEach(({ conversational, entry }, order) => {
     entry.order = order;
     if (entry.success) testPassed += 1;
-    else testFailed += 1;
+    else if (entry.success === false) testFailed += 1;
     const cost = entry.evaluationCost as number | undefined;
     if (cost != null) {
       totalCost += cost;
@@ -252,7 +240,7 @@ async function sendTestRun(
       payload,
     );
     const link = result?.link ?? null;
-    const testRunId = result?.id ?? null;
+    const testRunId = result?.data?.id ?? null;
     if (link && !silent) {
       console.log(`\n✅ Test run posted to Confident AI: ${link}`);
     }

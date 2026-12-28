@@ -5,7 +5,10 @@ import {
 import { ConversationalTestCase, resolveRetrievalContext } from "@/test-case";
 import { Golden } from "@/dataset";
 import { BaseMetric, BaseConversationalMetric } from "@/metrics";
+import type { BaseClassifier } from "@/classifiers/base-classifier";
+import { validateClassifiers } from "@/classifiers/validate";
 import { DeepEvalError } from "@/errors";
+import { classifyTestCase } from "@/evaluate/classify";
 import {
   getMaxConcurrent,
   shouldIgnoreErrors,
@@ -16,13 +19,13 @@ import {
   EvaluatedCase,
   MetricData,
   aggregateSuccess,
+  caseVerdict,
 } from "@/evaluate/types";
 import { checkAtLeastOneMetricHasThreshold } from "@/metrics/utils";
 import { ErrorConfig } from "@/evaluate/configs";
 import {
   measureTestCase,
   resolveCacheConfig,
-  buildTestResult,
   metricMatchesCase,
 } from "@/evaluate/evaluate";
 import {
@@ -96,10 +99,13 @@ function runErrorConfig(): Required<ErrorConfig> {
 export async function evaluateCase(
   testCase: AnyTestCase,
   metrics: AnyMetric[],
+  classifiers: BaseClassifier[] = [],
 ): Promise<EvaluatedCase> {
-  if (!metrics?.length) validateExpectationCoverage([testCase]);
+  if (!metrics?.length && !classifiers.length)
+    validateExpectationCoverage([testCase]);
+  validateClassifiers([testCase], classifiers);
   metrics = withExpectations(metrics ?? [], testCase);
-  checkAtLeastOneMetricHasThreshold(metrics);
+  if (metrics.length) checkAtLeastOneMetricHasThreshold(metrics);
   const mismatched = metrics.filter((m) => !metricMatchesCase(m, testCase));
   if (mismatched.length > 0) {
     const isConversational = testCase instanceof ConversationalTestCase;
@@ -116,43 +122,51 @@ export async function evaluateCase(
   }
 
   const start = Date.now();
-  const metricsData = await measureTestCase(testCase, metrics, {
+  const options = {
     errorCfg: runErrorConfig(),
     cacheCfg: resolveCacheConfig(),
     maxConcurrent: getMaxConcurrent(),
     onDone: () => {},
-  });
+  };
+  const metricsData = await measureTestCase(testCase, metrics, options);
+  const classifications = await classifyTestCase(
+    testCase,
+    classifiers,
+    options,
+  );
   return {
     testCase,
     metricsData,
+    classifications,
     runDuration: (Date.now() - start) / 1000,
   };
 }
 
-/** Run `metrics` against an explicit test case. */
+/** Run `metrics` and `classifiers` against an explicit test case. */
 export async function runTestCaseMetrics(
   testCase: AnyTestCase,
   metrics: AnyMetric[],
+  classifiers: BaseClassifier[] = [],
 ): Promise<MetricsOutcome> {
-  const evaluated = await evaluateCase(testCase, metrics);
+  const evaluated = await evaluateCase(testCase, metrics, classifiers);
   globalResultCollector.record(evaluated);
-  const testResult = buildTestResult(
-    0,
-    evaluated.testCase,
+  // Without a verdict, nothing failed.
+  const pass = caseVerdict(evaluated) !== false;
+  const failureMessage = buildFailureMessage(
     evaluated.metricsData,
+    evaluated.classifications,
   );
-  const failureMessage = buildFailureMessage(evaluated.metricsData);
 
   // A flaky test case reports its failure without failing the test (Python's
   // assert_test warns rather than raising).
-  if (!testResult.success && testCase.flaky) {
+  if (!pass && testCase.flaky) {
     console.warn(
       `Flaky test case failed (not reported as a failure): ${failureMessage}`,
     );
     return { pass: true, failureMessage };
   }
 
-  return { pass: testResult.success, failureMessage };
+  return { pass, failureMessage };
 }
 
 // Evaluate the trace(s) produced by running `fn`.
@@ -277,6 +291,11 @@ export interface ToPassOptions {
    * expect subject and passing `task` instead.
    */
   golden?: Golden;
+  /**
+   * Label the test case, and fail it if a label isn't the one in its
+   * `expectedLabels`. Only for a test case, not a golden or a callback.
+   */
+  classifiers?: BaseClassifier[];
 }
 
 /**
@@ -291,6 +310,11 @@ export async function runMetrics(
   metrics: AnyMetric[] = [],
   options: ToPassOptions = {},
 ): Promise<MetricsOutcome> {
+  const makesTrace = target instanceof Golden || typeof target === "function";
+  if (options.classifiers?.length && makesTrace)
+    throw new DeepEvalError(
+      "'classifiers' can only be used with expect(testCase).toPass() for now, not with a golden or a callback.",
+    );
   if (target instanceof Golden) {
     if (!options.task) {
       throw new DeepEvalError(
@@ -323,5 +347,5 @@ export async function runMetrics(
     );
   }
   recordTestCase(target);
-  return runTestCaseMetrics(target, metrics);
+  return runTestCaseMetrics(target, metrics, options.classifiers);
 }

@@ -33,6 +33,11 @@
       "require": "./dist/metrics/index.js",
       "types": "./dist/metrics/index.d.ts"
     },
+    "./classifiers": {
+      "import": "./dist/classifiers/index.js",
+      "require": "./dist/classifiers/index.js",
+      "types": "./dist/classifiers/index.d.ts"
+    },
     "./test-case": {
       "import": "./dist/test-case/index.js",
       "require": "./dist/test-case/index.js",
@@ -127,6 +132,9 @@
       ],
       "metrics": [
         "dist/metrics/index.d.ts"
+      ],
+      "classifiers": [
+        "dist/classifiers/index.d.ts"
       ],
       "test-case": [
         "dist/test-case/index.d.ts"
