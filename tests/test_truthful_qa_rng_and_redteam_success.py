@@ -1,9 +1,9 @@
 """Regression tests for confident-ai/deepeval #4016.
 
-  - On the UNPATCHED code: test_global_random_state_untouched FAILS,
-    test_correct_answer_position_varies_across_questions FAILS,
-    test_is_successful_reflects_current_score FAILS.
-  - On the PATCHED code: all PASS.
+- On the UNPATCHED code: test_global_random_state_untouched FAILS,
+  test_correct_answer_position_varies_across_questions FAILS,
+  test_is_successful_reflects_current_score FAILS.
+- On the PATCHED code: all PASS.
 """
 
 import random
