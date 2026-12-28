@@ -7,6 +7,7 @@ from .base import (
     DEFAULT_MAX_CHUNK_CHARS,
     DEFAULT_MAX_FILE_BYTES,
     _chunk_path,
+    _is_within_root,
     _passes_filters,
 )
 
@@ -41,9 +42,12 @@ def collect_changed_files(
     omitted, compares `base` against the working tree.
     """
     root = Path(path)
+    resolved_root = root.resolve()
     chunks: List[CodeChunk] = []
     for rel_path in _git_changed_files(root, base, head):
         abs_path = root / rel_path
+        if not _is_within_root(abs_path, resolved_root):
+            continue
         if not abs_path.is_file():
             continue  # deleted or renamed away
         if not _passes_filters(rel_path, include, exclude):

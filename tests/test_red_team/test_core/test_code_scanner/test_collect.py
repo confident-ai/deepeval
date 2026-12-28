@@ -56,6 +56,31 @@ class TestCollectFiles:
         # The next chunk starts right after the first chunk's last line.
         assert chunks[1].start_line == 1 + chunks[0].content.count("\n")
 
+    def test_skips_symlinks_escaping_root_or_into_skipped_dirs(self, tmp_path):
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / ".git").mkdir()
+        (repo / ".git" / "config").write_text("token = secret\n")
+        (repo / "app.py").write_text("x = 1\n")
+
+        outside = tmp_path / "outside.py"
+        outside.write_text("SECRET = 'parent'\n")
+        sibling = tmp_path / "repo_secret"
+        sibling.mkdir()
+        (sibling / "creds.py").write_text("SECRET = 'sibling'\n")
+
+        (repo / "escape_parent.py").symlink_to(outside)
+        (repo / "escape_sibling.py").symlink_to(sibling / "creds.py")
+        (repo / "escape_git.yaml").symlink_to(repo / ".git" / "config")
+        (repo / "safe_alias.py").symlink_to(repo / "app.py")
+
+        paths = {c.file_path for c in collect_files(str(repo))}
+        assert "app.py" in paths
+        assert "safe_alias.py" in paths
+        assert "escape_parent.py" not in paths
+        assert "escape_sibling.py" not in paths
+        assert "escape_git.yaml" not in paths
+
 
 class TestCollectChangedFiles:
     def test_diff_mode_returns_only_changed(self, tmp_path):
@@ -85,3 +110,43 @@ class TestCollectChangedFiles:
             )
         }
         assert changed == {"b.py", "c.py"}
+
+    def test_diff_mode_skips_symlinks_escaping_root_or_into_git_dir(
+        self, tmp_path
+    ):
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        outside = tmp_path / "outside.py"
+        outside.write_text("SECRET = 'parent'\n")
+        sibling = tmp_path / "repo_secret"
+        sibling.mkdir()
+        (sibling / "creds.py").write_text("SECRET = 'sibling'\n")
+
+        def git(*args):
+            subprocess.run(
+                ["git", "-C", str(repo), *args],
+                check=True,
+                capture_output=True,
+            )
+
+        git("init")
+        git("config", "user.email", "t@t.co")
+        git("config", "user.name", "t")
+        (repo / "app.py").write_text("x = 1\n")
+        git("add", "-A")
+        git("commit", "-m", "base")
+
+        (repo / "escape_parent.py").symlink_to(outside)
+        (repo / "escape_sibling.py").symlink_to(sibling / "creds.py")
+        (repo / "escape_git.yaml").symlink_to(repo / ".git" / "config")
+        (repo / "safe_alias.py").symlink_to(repo / "app.py")
+        git("add", "-A")
+        git("commit", "-m", "symlinks")
+
+        changed = {
+            c.file_path
+            for c in collect_changed_files(
+                str(repo), base="HEAD~1", head="HEAD"
+            )
+        }
+        assert changed == {"safe_alias.py"}
