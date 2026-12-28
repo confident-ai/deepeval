@@ -8,7 +8,10 @@ import {
   proceed,
   SimulationNode,
 } from "@/simulate";
-import { Turn } from "@/test-case";
+import { BaseClassifier } from "@/classifiers";
+import { resetSettings } from "@/config/settings";
+import { evaluate } from "@/evaluate";
+import { ConversationalTestCase, Turn } from "@/test-case";
 
 /** Answers each kind of prompt the simulator sends. */
 class FakeModel extends DeepEvalBaseLLM {
@@ -57,6 +60,7 @@ const simulate = async (options = {}, args = {}) => {
     conversationalGoldens: [golden()],
     maxUserSimulations: 2,
     showProgress: false,
+    stream: false,
     ...args,
   });
   return { simulator, conversations, turns: conversations[0].turns };
@@ -268,6 +272,7 @@ test("Confident AI is only asked once the agent has replied", async () => {
     .spyOn(Api.prototype, "sendRequest")
     .mockResolvedValue({ data: { userResponse: "bye", completed: false } });
   await new ConversationSimulator({ modelCallback: echo }).simulate({
+    stream: false,
     conversationalGoldens: [
       new ConversationalGolden({
         scenario: "s",
@@ -306,4 +311,97 @@ test("wrong options are rejected", async () => {
   await expect(
     simulate({ modelCallback: async () => ({ role: "user" }) }),
   ).rejects.toThrow("modelCallback");
+});
+
+describe("streaming to Confident AI", () => {
+  type Body = Record<string, any>;
+  let sent: { endpoint: string; body: Body }[];
+  let send: jest.SpyInstance;
+  const answer = (endpoint: string) =>
+    endpoint === "/v1/test-run/stream"
+      ? { data: { id: "run" }, link: "https://live" }
+      : { data: { id: "run" }, link: "https://done" };
+  const bodiesTo = (suffix: string) =>
+    sent
+      .filter(({ endpoint }) => endpoint.endsWith(suffix))
+      .map(({ body }) => body);
+  const events = () => bodiesTo("/events").flatMap(({ events }) => events);
+  const evaluateAll = (cases: ConversationalTestCase[]) =>
+    evaluate(cases, [], {
+      classifiers: [new Polite()],
+      displayConfig: { showIndicator: false, printResults: false },
+      cacheConfig: { useCache: false, writeCache: false },
+    });
+
+  class Polite extends BaseClassifier {
+    readonly name = "Polite";
+    labels = [{ name: "yes" }];
+    async classify() {
+      return "yes";
+    }
+  }
+
+  beforeEach(() => {
+    process.env.CONFIDENT_API_KEY = "key";
+    resetSettings();
+    sent = [];
+    send = jest
+      .spyOn(Api.prototype, "sendRequest")
+      .mockImplementation(async (_method, endpoint, body) => {
+        sent.push({ endpoint, body });
+        return answer(endpoint);
+      });
+  });
+  afterEach(() => {
+    delete process.env.CONFIDENT_API_KEY;
+    resetSettings();
+  });
+
+  test("evaluating the conversations finishes the run they're in", async () => {
+    const { conversations } = await simulate({}, { stream: true });
+    const result = await evaluateAll(conversations);
+    expect(result).toMatchObject({
+      testRunId: "run",
+      confidentLink: "https://done",
+    });
+    const [started, ...rest] = events();
+    expect(started).toMatchObject({
+      type: "CONVERSATIONAL_TEST_CASE_STARTED",
+      simulating: true,
+      conversationalTestCase: { scenario: "A refund." },
+    });
+    const last = rest[rest.length - 1];
+    expect(last).toMatchObject({
+      type: "CONVERSATIONAL_TEST_CASE_COMPLETED",
+      testCaseUuid: started.testCaseUuid,
+    });
+    expect(last.conversationalTestCase).not.toHaveProperty("order");
+    expect(rest[rest.length - 2].turns).toHaveLength(4);
+    expect(bodiesTo("/complete")[0].testCaseUuids).toEqual([
+      started.testCaseUuid,
+    ]);
+    // It isn't uploaded as another run as well.
+    expect(bodiesTo("/v1/test-run")).toEqual([]);
+  });
+
+  test("the run is uploaded the usual way when streaming doesn't work", async () => {
+    send.mockImplementation(async (_method, endpoint, body) => {
+      sent.push({ endpoint, body });
+      if (endpoint.includes("stream")) throw new Error("not found");
+      return answer(endpoint);
+    });
+    const { conversations } = await simulate({}, { stream: true });
+    await evaluateAll(conversations);
+    expect(bodiesTo("/v1/test-run")).toHaveLength(1);
+  });
+
+  test("a simulation that fails ends its run", async () => {
+    const modelCallback = async () => {
+      throw new Error("agent down");
+    };
+    await expect(simulate({ modelCallback }, { stream: true })).rejects.toThrow(
+      "agent down",
+    );
+    expect(bodiesTo("/fail")).toHaveLength(1);
+  });
 });

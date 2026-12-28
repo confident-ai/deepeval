@@ -7,6 +7,7 @@ import {
   resolveRetrievalContext,
 } from "@/test-case";
 import type { Classification } from "@/classifiers/base-classifier";
+import type { SimulationStream } from "@/evaluate/test-run/stream";
 import { toApiImages } from "@/test-case/mllm-image";
 import {
   MetricData,
@@ -28,11 +29,12 @@ import {
 
 // --- shared leaf conversions (zod parse validates + strips extra fields) ---
 
-const convertTool = (t: ToolCall): ApiToolCall => ApiToolCallSchema.parse(t);
+export const convertTool = (t: ToolCall): ApiToolCall =>
+  ApiToolCallSchema.parse(t);
 const convertMetricData = (m: MetricData): ApiMetricData =>
   ApiMetricDataSchema.parse(m);
 
-function convertTurn(turn: Turn, order: number) {
+export function convertTurn(turn: Turn, order: number) {
   return {
     role: turn.role,
     content: turn.content,
@@ -125,6 +127,8 @@ export interface PersistedCase {
   datasetId?: string;
   datasetVersion?: string;
   displayOnly?: boolean;
+  /** Which conversation of a streamed run it is. */
+  streamUuid?: string;
 }
 
 export function buildTestCaseEntry(
@@ -159,6 +163,7 @@ export function buildTestCaseEntry(
     datasetId: testCase._datasetId,
     datasetVersion: testCase._datasetVersion,
     displayOnly: evaluated.displayOnly,
+    streamUuid: conversational ? testCase._streamUuid : undefined,
     entry: conversational
       ? { ...conversationFields(testCase), name, ...results }
       : { ...singleTurnFields(testCase), name, ...results, trace },
@@ -171,12 +176,14 @@ export interface PostTestRunOptions {
   silent?: boolean;
   identifier?: string;
   hyperparameters?: ProcessedHyperparameters;
+  /** The run its conversations were streamed to, to finish. */
+  stream?: SimulationStream;
 }
 
 async function sendTestRun(
   persisted: PersistedCase[],
   runDuration: number,
-  { official, silent, identifier, hyperparameters }: PostTestRunOptions,
+  { official, silent, identifier, hyperparameters, stream }: PostTestRunOptions,
 ): Promise<{ link: string | null; testRunId: string | null }> {
   const apiKey = process.env.CONFIDENT_API_KEY;
   if (!apiKey || apiKey.trim() === "" || persisted.length === 0) {
@@ -213,9 +220,7 @@ async function sendTestRun(
   // The version has to be of the dataset the id is for.
   const { datasetId, datasetVersion } = postable.find((c) => c.datasetId) ?? {};
 
-  const payload = {
-    testCases,
-    conversationalTestCases,
+  const summary = {
     metricsScores: buildMetricsScores(postable),
     testPassed,
     testFailed,
@@ -232,12 +237,20 @@ async function sendTestRun(
         : undefined,
   };
 
+  const streamed = await stream?.complete(summary, postable);
+  if (streamed) {
+    if (streamed.link && !silent)
+      console.log(`\n✅ Test run posted to Confident AI: ${streamed.link}`);
+    return streamed;
+  }
+  await stream?.stop("cancelled");
+
   try {
     const api = new Api();
     const result = await api.sendRequest(
       HttpMethods.POST,
       Endpoints.TEST_RUN_ENDPOINT,
-      payload,
+      { testCases, conversationalTestCases, ...summary },
     );
     const link = result?.link ?? null;
     const testRunId = result?.data?.id ?? null;

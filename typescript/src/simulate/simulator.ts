@@ -3,6 +3,7 @@ import * as cliProgress from "cli-progress";
 import { z, type ZodType } from "zod";
 import type { ConversationalGolden } from "@/dataset/golden";
 import { mapWithConcurrency } from "@/env-flags";
+import { SimulationStream } from "@/evaluate/test-run/stream";
 import { getLogger } from "@/logger";
 import { initializeModel } from "@/metrics/utils";
 import type { DeepEvalBaseLLM } from "@/models";
@@ -90,6 +91,11 @@ export interface SimulateOptions {
   showProgress?: boolean;
   /** The project whose Confident AI usage to simulate with. */
   projectId?: string;
+  /**
+   * Show the conversations on Confident AI as they happen, when you're logged in,
+   * in a test run that evaluating them finishes. Defaults to true.
+   */
+  stream?: boolean;
   /** Called after every turn, with the conversation so far. */
   onTurn?: (turns: Turn[], index: number) => unknown;
   /** Called as each conversation finishes. */
@@ -107,6 +113,7 @@ interface Run {
   /** Set when Confident AI plays the user. */
   platform?: PlatformUser;
   voice?: VoiceRun;
+  stream?: SimulationStream;
   onUserTurn: (index: number, simulated: number) => void;
 }
 
@@ -198,6 +205,12 @@ export class ConversationSimulator {
         conversationBars.get(index)?.update(simulated),
     };
 
+    const streaming =
+      args.stream !== false && goldens.length > 0
+        ? SimulationStream.open()
+        : undefined;
+    run.stream = streaming?.stream;
+
     let conversations: ConversationalTestCase[];
     try {
       conversations = await mapWithConcurrency(
@@ -216,6 +229,10 @@ export class ConversationSimulator {
           }
         },
       );
+    } catch (error) {
+      // One that was open before has other conversations in it.
+      if (streaming?.isNew) await streaming.stream.stop("failed");
+      throw error;
     } finally {
       bars?.stop();
       this.ttsCost = voice?.ttsCost ?? 0;
@@ -239,6 +256,7 @@ export class ConversationSimulator {
     const threadId = randomUUID();
     const turns: Turn[] = [...(golden.turns ?? [])];
     const channel = this.openChannel(golden, threadId, run);
+    const streamUuid = run.stream?.conversationStarted(golden, index);
     const metadata: Record<string, any> = { ...golden.additionalMetadata };
     if (golden.persona) metadata.Persona = golden.persona.characteristics;
 
@@ -252,6 +270,7 @@ export class ConversationSimulator {
         turns,
         channel,
         metadata,
+        streamUuid,
       });
     } finally {
       await channel.close();
@@ -275,6 +294,7 @@ export class ConversationSimulator {
       _datasetId: golden._datasetId,
       _datasetVersion: golden._datasetVersion,
     });
+    testCase._streamUuid = streamUuid;
     await channel.finish(testCase, golden, index);
     await run.onSimulationComplete?.(testCase, index);
     return testCase;
@@ -288,6 +308,7 @@ export class ConversationSimulator {
     turns: Turn[];
     channel: AgentChannel;
     metadata: Record<string, any>;
+    streamUuid?: string;
   }): Promise<void> {
     const { golden, index, run, threadId, turns, channel, metadata } =
       conversation;
@@ -304,7 +325,11 @@ export class ConversationSimulator {
       metadata["Stop reason"] = "The agent ended the call";
       return true;
     };
-    const turnAdded = () => this.notifyTurn(run, turns, index);
+    const turnAdded = () => {
+      if (conversation.streamUuid)
+        run.stream?.turnAdded(conversation.streamUuid, turns);
+      return this.notifyTurn(run, turns, index);
+    };
     const write = () =>
       this.nextUserTurn(position, golden, turns, threadId, run);
 
