@@ -6,6 +6,7 @@ from deepeval.errors import DeepEvalError
 from deepeval.metrics.utils import initialize_system_one_model
 from deepeval.metrics.utils.decision import SYSTEM_ONE_YES_THRESHOLD
 from deepeval.metrics.voice.utils.call_activity import (
+    caller_line_text,
     caller_lines,
     silence_after_line,
 )
@@ -59,10 +60,6 @@ REPROMPT_NO = (
     "answer, thanks or a goodbye. Or it is unrelated, or talks to someone "
     "else."
 )
-
-
-def _line_text(turns: List[Turn], first: int, last: int) -> str:
-    return " ".join(turn.content.strip() for turn in turns[first : last + 1])
 
 
 def _agent_line_before(turns: List[Turn], index: int) -> Optional[str]:
@@ -156,7 +153,8 @@ class RepromptMetric(BaseDefectMetric):
         candidates: List[VoiceEvent] = []
         evidence: List[Dict[str, Any]] = []
         for position, (first, last) in enumerate(lines):
-            if not response_was_owed(turns[last].content):
+            line = caller_line_text(turns, first, last)
+            if not response_was_owed(line):
                 continue
             eligible_turns.append(first)
             next_line = (
@@ -183,13 +181,11 @@ class RepromptMetric(BaseDefectMetric):
                 or wait < REPROMPT_MIN_WAIT_SECONDS
             ):
                 continue
-            repeat = _line_text(turns, *next_line)
+            repeat = caller_line_text(turns, *next_line)
             if _is_greeting(repeat) and wait < GREETING_MIN_WAIT_SECONDS:
                 continue
             agent_line = _agent_line_before(turns, next_line[0])
-            if _is_echo_of(repeat, agent_line) or _is_echo_of(
-                _line_text(turns, first, last), agent_line
-            ):
+            if _is_echo_of(repeat, agent_line) or _is_echo_of(line, agent_line):
                 continue
             candidates.append(
                 VoiceEvent(
@@ -204,9 +200,9 @@ class RepromptMetric(BaseDefectMetric):
             evidence.append(
                 {
                     "agent_line_before": _agent_line_before(turns, first),
-                    "caller_line": _line_text(turns, first, last),
+                    "caller_line": line,
                     "silence_seconds": round(wait, 1),
-                    "caller_next_line": _line_text(turns, *next_line),
+                    "caller_next_line": repeat,
                 }
             )
         confirmed = self._confirmed(evidence)

@@ -1,6 +1,7 @@
 from typing import Optional
 
 from deepeval.metrics.voice.utils.call_activity import (
+    caller_line_text,
     caller_lines,
     silence_after_line,
 )
@@ -83,7 +84,7 @@ class FailedResponseMetric(BaseDefectMetric):
         eligible_turns = []
         defects = []
         for first, last in caller_lines(turns, self.use_speech_detection):
-            if not response_was_owed(turns[last].content):
+            if not response_was_owed(caller_line_text(turns, first, last)):
                 continue
             eligible_turns.append(first)
             reply_turn = next(
