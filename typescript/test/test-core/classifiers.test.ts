@@ -17,9 +17,15 @@ import { Api } from "@/confident/api";
 import { evaluate } from "@/evaluate";
 import { canCopyClassifier } from "@/evaluate/classify";
 import { buildTestCaseEntry } from "@/evaluate/confident";
-import { clearCache, flushCache } from "@/evaluate/test-run/cache";
+import {
+  cacheClassifications,
+  clearCache,
+  flushCache,
+  getCachedClassifications,
+} from "@/evaluate/test-run/cache";
 import { runMetrics } from "@/evaluate/test-run";
 import { Golden } from "@/dataset";
+import { Expectations } from "@/dataset/expectations";
 import {
   ChoiceAnswer,
   DeepEvalBaseEmbeddingModel,
@@ -233,6 +239,25 @@ describe("Classifier", () => {
     await classifier(model).classify(traced);
     expect(model.prompts[0]).toContain("timed out");
     expect(model.prompts[0].match(/"name":"step"/g)).toHaveLength(39);
+  });
+
+  it("keeps the user's own names, and shows values JSON can't hold", async () => {
+    class Order {
+      orderId = 7n;
+    }
+    const loop: Record<string, unknown> = { city: "Oslo" };
+    loop.self = loop;
+    const model = new ScriptedLLM({ label: "Shipping", reason: "" });
+    const traced = testCase({
+      toolsCalled: [
+        new ToolCall({ name: "find", inputParameters: { zipCode: "1" } }),
+      ],
+    });
+    traced._traceDict = { name: "a", input: new Order(), output: loop };
+    await classifier(model).classify(traced);
+    expect(model.prompts[0]).toContain("orderId");
+    expect(model.prompts[0]).toContain("Oslo");
+    expect(model.prompts[0]).toContain('"input_parameters":{"zipCode":"1"}');
   });
 
   it("shortens content that's too long", async () => {
@@ -523,6 +548,24 @@ describe("evaluate() with classifiers", () => {
     expect(model.prompts).toHaveLength(1);
     await evaluateOnce("Shipping", { labels: ["Shipping", "Other"] });
     expect(model.prompts).toHaveLength(2);
+  });
+
+  it("doesn't reuse a label when only the expected output changed", async () => {
+    const model = byInput();
+    for (const expectedOutput of ["Monday", "Tuesday"]) {
+      const each = testCase({ expectedOutput });
+      each.expectations = new Expectations({ must: ["Says when"] });
+      cacheClassifications(each, classifier(model), [
+        { name: "Topic", label: expectedOutput, evidence: [] },
+      ]);
+    }
+    flushCache();
+    const labels = ["Monday", "Tuesday", "Friday"].map((expectedOutput) => {
+      const each = testCase({ expectedOutput });
+      each.expectations = new Expectations({ must: ["Says when"] });
+      return getCachedClassifications(each, classifier(model))?.[0].label;
+    });
+    expect(labels).toEqual(["Monday", "Tuesday", undefined]);
   });
 
   it("finds mistakes before asking a judge", async () => {

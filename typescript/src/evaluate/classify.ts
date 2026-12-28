@@ -77,12 +77,14 @@ async function classifyOnce(
   }
 
   try {
-    classifier.label = await withoutAutomaticTracing(() =>
+    const label = await withoutAutomaticTracing(() =>
       classifier.classify(testCase),
     );
+    // Without types, a classifier of the user's own can return `null`.
+    classifier.label = label ?? undefined;
   } catch (error) {
     if (!errorCfg.ignoreErrors) throw error;
-    classifier.error = (error as Error).message;
+    classifier.error = error instanceof Error ? error.message : String(error);
     classifier.label = undefined;
   }
   const classifications = toClassifications(classifier, expected);

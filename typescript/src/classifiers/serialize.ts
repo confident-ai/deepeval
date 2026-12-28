@@ -1,6 +1,9 @@
+import { inspect } from "node:util";
+import { ToolCall } from "@/test-case";
+
 export type JsonObject = Record<string, any>;
 
-/** A copy with only what JSON holds, under the names Python gives them. */
+/** A copy with only what JSON holds, and tool calls named as in Python. */
 export function jsonable(value: unknown): any {
   if (value === undefined) return undefined;
   const snake = (key: string) =>
@@ -8,22 +11,22 @@ export function jsonable(value: unknown): any {
   const rename = (item: any): any => {
     if (Array.isArray(item)) return item.map(rename);
     if (item === null || typeof item !== "object") return item;
-    // The names in a plain object are the user's own.
-    const isOurs = ![Object.prototype, null].includes(
-      Object.getPrototypeOf(item),
-    );
-    if (!isOurs || typeof item.toJSON === "function") return item;
+    // Any other names are the user's own.
+    if (!(item instanceof ToolCall)) return item;
     return Object.fromEntries(
       Object.entries(item)
         .filter(([, field]) => field != null)
-        .map(([key, field]) => [snake(key), rename(field)]),
+        .map(([key, field]) => [snake(key), field]),
     );
   };
   try {
-    return JSON.parse(JSON.stringify(rename(value)));
+    const json = JSON.stringify(rename(value), (_key, field) =>
+      typeof field === "bigint" ? String(field) : field,
+    );
+    return json === undefined ? null : JSON.parse(json);
   } catch {
-    // Circular, or with a BigInt in it.
-    return String(value);
+    // Circular, which `inspect` can still show.
+    return inspect(value, { depth: 4 });
   }
 }
 

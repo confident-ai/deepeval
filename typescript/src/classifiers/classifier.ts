@@ -58,6 +58,7 @@ import {
   type DeepEvalBaseEmbeddingModel,
 } from "@/models/embeddings";
 import type { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
+import { inComponentScope, recordMetric } from "@/telemetry";
 import type classifiersBundle from "@/templates/classifiers/templates.json";
 import {
   camelizeVars,
@@ -325,6 +326,11 @@ export class Classifier extends BaseClassifier {
 
   async classify(testCase: ClassifiableTestCase): Promise<string | undefined> {
     this.start(testCase);
+    recordMetric(this.name, {
+      asyncMode: true,
+      inComponent: inComponentScope(),
+      model: this.model,
+    });
     const stopIndicator = this.showIndicator
       ? await startIndicator(this.describe())
       : undefined;

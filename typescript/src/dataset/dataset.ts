@@ -1628,6 +1628,10 @@ export class EvaluationDataset<
     )
       validateExpectationCoverage([golden]);
     options.onTotal(total);
+    if (!primary)
+      console.warn(
+        `Nothing was traced for the golden "${traceGolden.input ?? traceGolden.name}", so it has no result. Wrap your agent in observe(), or use an integration.`,
+      );
 
     const components: EvaluatedCase[] = [];
     for (const trace of traces) {

@@ -110,13 +110,18 @@ function isCacheable(testCase: AnyTestCase): boolean {
 
 /** Identity for a test case: every field a metric can read. */
 export function testCaseCacheKey(testCase: AnyTestCase): string {
-  if (testCase.expectations)
-    return JSON.stringify({
-      expectations: testCase.expectations.toJSON(),
-      evidence: expectationEvidence(testCase),
-    });
+  const fields = fieldsMetricsRead(testCase);
+  if (!testCase.expectations) return JSON.stringify(fields);
+  return JSON.stringify({
+    ...fields,
+    expectations: testCase.expectations.toJSON(),
+    evidence: expectationEvidence(testCase),
+  });
+}
+
+function fieldsMetricsRead(testCase: AnyTestCase): Record<string, unknown> {
   if (testCase instanceof ConversationalTestCase) {
-    return JSON.stringify({
+    return {
       turns: testCase.turns.map((turn) => ({
         role: turn.role,
         content: turn.content,
@@ -124,9 +129,9 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
       })),
       scenario: testCase.scenario,
       expectedOutcome: testCase.expectedOutcome,
-    });
+    };
   }
-  return JSON.stringify({
+  return {
     input: testCase.input,
     actualOutput: testCase.actualOutput,
     expectedOutput: testCase.expectedOutput,
@@ -136,7 +141,7 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
     expectedTools: testCase.expectedTools,
     metadata: testCase.metadata,
     tags: testCase.tags,
-  });
+  };
 }
 
 /**
