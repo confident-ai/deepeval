@@ -18,14 +18,19 @@ function describeTarget(target: ToPassTarget): string {
  * app, evaluate the trace it produces against the golden.
  * `expect(() => myAgent(input)).toPass([metric], { golden })` — callback form;
  * prefer the golden subject above.
+ * `expect(golden).toPass({ task })` — only the golden's own expectations.
  * `expect(testCase).toPass([metricA, metricB])` — evaluate a test case.
  */
 export async function toPass(
   this: { isNot?: boolean },
   received: ToPassTarget,
-  metrics: AnyMetric[] = [],
-  options: ToPassOptions = {},
+  metricsOrOptions: AnyMetric[] | ToPassOptions = [],
+  maybeOptions: ToPassOptions = {},
 ) {
+  // `toPass({ task })`, when the golden's own expectations are all there is.
+  const [metrics, options] = Array.isArray(metricsOrOptions)
+    ? [metricsOrOptions, maybeOptions]
+    : [[], metricsOrOptions];
   const { pass, failureMessage } = await runMetrics(received, metrics, options);
   return {
     pass,

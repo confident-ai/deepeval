@@ -643,8 +643,9 @@ export class EvaluationDataset {
       projectId,
     );
     const data = (result?.data ?? result) as CreateDatasetVersionResponse;
+    // `data.id` is the version's own id, not the dataset's.
+    if (alias !== this._alias) this._id = null;
     this._alias = alias;
-    this._id = data.id;
     this._version = data.version;
     console.log(`✅ New Dataset version successfully created: ${data.version}`);
     return data;

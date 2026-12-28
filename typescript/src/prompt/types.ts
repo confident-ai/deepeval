@@ -138,6 +138,9 @@ export type PullOptions = z.infer<typeof PullOptionsSchema>;
 
 export const CreateVersionOptionsSchema = z
   .object({
+    /** The commit to release. */
+    hash: z.string().optional(),
+    /** @deprecated Use `hash` instead. */
     commit: z.string().optional(),
     projectId: z.string().optional(),
   })

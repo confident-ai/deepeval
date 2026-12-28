@@ -83,9 +83,11 @@ afterEach(() => {
 declare module "vitest" {
   interface Assertion<T = any> {
     toPass(metrics?: AnyMetric[], options?: ToPassOptions): Promise<T>;
+    toPass(options: ToPassOptions): Promise<T>;
   }
   interface AsymmetricMatchersContaining {
     toPass(metrics?: AnyMetric[], options?: ToPassOptions): Promise<void>;
+    toPass(options: ToPassOptions): Promise<void>;
   }
 }
 

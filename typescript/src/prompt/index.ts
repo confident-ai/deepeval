@@ -343,7 +343,11 @@ export class Prompt {
 
   public async createVersion(options?: CreateVersionOptions): Promise<any> {
     const validatedOptions = CreateVersionOptionsSchema.parse(options);
-    const commitHash = validatedOptions?.commit || this.hash || "latest";
+    const commitHash =
+      validatedOptions?.hash ||
+      validatedOptions?.commit ||
+      this.hash ||
+      "latest";
 
     // Use the release endpoint
     const endpoint = Endpoints.PROMPTS_VERSIONS_ENDPOINT.replace(
@@ -370,7 +374,8 @@ export class Prompt {
     // The saved copy says its commit has no version.
     this.forgetLatest(this.branch, validatedOptions?.projectId);
     if (validatedResponse.data.version) {
-      this._version = response.version;
+      this._version = validatedResponse.data.version;
+      this.hash = validatedResponse.data.hash;
       console.log(
         `✅ Version ${validatedResponse.data.version} created successfully!`,
       );
@@ -409,14 +414,8 @@ export class Prompt {
 
     const validatedResponse = GetVersionsResponseSchema.parse(response);
 
-    if (
-      validatedResponse.data.messagesVersions ||
-      validatedResponse.data.textVersions
-    ) {
-      return response.data.textVersions || response.data.messagesVersions || [];
-    }
-
-    return validatedResponse;
+    const { textVersions, messagesVersions } = validatedResponse.data;
+    return textVersions || messagesVersions || [];
   }
 
   public async push(options?: PushOptions): Promise<any> {
@@ -708,7 +707,18 @@ export class Prompt {
     return this.alias;
   }
 
-  public interpolate(kwargs?: {
+  /**
+   * Fill in the prompt's variables, throwing for one that's missing. A text
+   * prompt gives a string and a messages prompt a list, which can't be known
+   * from the types, so say which with `interpolate<string>()`.
+   */
+  public interpolate<
+    T extends string | PromptMessageType[] = string | PromptMessageType[],
+  >(kwargs?: { [key: string]: any }): T {
+    return this.interpolateTemplate(kwargs) as T;
+  }
+
+  private interpolateTemplate(kwargs?: {
     [key: string]: any;
   }): string | PromptMessageType[] {
     kwargs = kwargs || {};

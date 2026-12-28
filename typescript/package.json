@@ -18,6 +18,11 @@
       "require": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./annotation": {
+      "import": "./dist/annotation/index.js",
+      "require": "./dist/annotation/index.js",
+      "types": "./dist/annotation/index.d.ts"
+    },
     "./dataset": {
       "import": "./dist/dataset/index.js",
       "require": "./dist/dataset/index.js",

@@ -4,6 +4,7 @@ import { Api, Endpoints, HttpMethods } from "@/confident";
 
 export * from "@/annotation/api";
 
+/** Returns the annotation's id. */
 export const sendAnnotation = async ({
   rating,
   traceUuid,
@@ -15,7 +16,7 @@ export const sendAnnotation = async ({
   type,
   userId,
   projectId,
-}: APIAnnotation & { projectId?: string }) => {
+}: APIAnnotation & { projectId?: string }): Promise<string> => {
   const apiAnnotation = validateAPIAnnotation({
     rating,
     traceUuid,
@@ -29,7 +30,7 @@ export const sendAnnotation = async ({
   });
   const api = new Api();
 
-  await api.sendRequest(
+  const response = await api.sendRequest(
     HttpMethods.POST,
     Endpoints.ANNOTATION_ENDPOINT,
     apiAnnotation,
@@ -38,4 +39,5 @@ export const sendAnnotation = async ({
     undefined,
     projectId,
   );
+  return response?.data?.id;
 };

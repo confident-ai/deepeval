@@ -1,3 +1,4 @@
+import nunjucks from "nunjucks";
 import { v4 as uuidv4 } from "uuid";
 import {
   SchemaDataType,
@@ -8,67 +9,42 @@ import {
   StructuredSchemaField,
 } from "@/prompt/types";
 
-export function interpolateMustache(
+type Variables = { [key: string]: any };
+
+/** Replace each variable `pattern` captures, and throw for one that's missing. */
+function interpolate(
   text: string,
-  kwargs: { [key: string]: any },
+  pattern: RegExp,
+  variables: Variables,
 ): string {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
+  return text.replace(pattern, (_match, name: string) => {
+    if (variables[name] === undefined)
+      throw new Error(`Missing variable in template: ${name}`);
+    return String(variables[name]);
   });
 }
 
-export function interpolateMustacheWithSpace(
-  text: string,
-  kwargs: { [key: string]: any },
-): string {
-  return text.replace(/\{\{ (\w+) \}\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
-  });
-}
-
-export function interpolateFString(
-  text: string,
-  kwargs: { [key: string]: any },
-): string {
-  return text.replace(/\{(\w+)\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
-  });
-}
-
-export function interpolateDollarBrackets(
-  text: string,
-  kwargs: { [key: string]: any },
-): string {
-  return text.replace(/\$\{(\w+)\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
-  });
-}
+// Names can't start with a digit, so text such as `{0}` is left alone.
+const PATTERNS: Record<string, RegExp> = {
+  MUSTACHE: /\{\{([a-zA-Z_]\w*)\}\}/g,
+  MUSTACHE_WITH_SPACE: /\{\{ ([a-zA-Z_]\w*) \}\}/g,
+  FSTRING: /\{([a-zA-Z_]\w*)\}/g,
+  DOLLAR_BRACKETS: /\$\{([a-zA-Z_]\w*)\}/g,
+};
 
 export function interpolateText(
   interpolationType: string,
   text: string,
-  kwargs: { [key: string]: any },
+  variables: Variables,
 ): string {
-  switch (interpolationType) {
-    case "MUSTACHE":
-      return interpolateMustache(text, kwargs);
-    case "MUSTACHE_WITH_SPACE":
-      return interpolateMustacheWithSpace(text, kwargs);
-    case "FSTRING":
-      return interpolateFString(text, kwargs);
-    case "DOLLAR_BRACKETS":
-      return interpolateDollarBrackets(text, kwargs);
-    default:
-      throw new Error(`Unsupported interpolation type: ${interpolationType}`);
-  }
+  if (interpolationType === "JINJA")
+    return new nunjucks.Environment(null, {
+      autoescape: false,
+    }).renderString(text, variables);
+  const pattern = PATTERNS[interpolationType];
+  if (!pattern)
+    throw new Error(`Unsupported interpolation type: ${interpolationType}`);
+  return interpolate(text, pattern, variables);
 }
 
 // ==========================================
