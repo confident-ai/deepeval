@@ -39,7 +39,7 @@ import {
   exportReport,
 } from "@/evaluate/console-report";
 import { buildTestCaseEntry } from "@/evaluate/confident";
-import { finishTestRun } from "@/evaluate/test-run/finish";
+import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import {
@@ -261,8 +261,9 @@ async function runEvaluation(
     );
   }
 
-  const { link, testRunId } = await finishTestRun(
-    evaluatedCases.map(buildTestCaseEntry),
+  const entries = evaluatedCases.map(buildTestCaseEntry);
+  const { link, testRunId, source } = await finishTestRun(
+    entries,
     runDuration,
     {
       official: options.official,
@@ -287,6 +288,7 @@ async function runEvaluation(
     });
   }
 
+  if (display.inspectAfterRun) await offerInspect(source, entries);
   return { testResults, confidentLink: link, testRunId };
 }
 

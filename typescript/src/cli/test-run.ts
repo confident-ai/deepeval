@@ -66,8 +66,10 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
   if (opts.ignoreErrors) env[IGNORE_DEEPEVAL_ERRORS] = "1";
   if (opts.skipOnMissingParams) env[SKIP_DEEPEVAL_MISSING_PARAMS] = "1";
   if (opts.verbose) env[DEEPEVAL_VERBOSE_MODE] = "1";
-  // Cached results would make every repeat the same.
-  if (opts.useCache && opts.repeat == null) env[ENABLE_DEEPEVAL_CACHE] = "1";
+  // Cached results would make every repeat the same, even when it's the
+  // environment that turns the cache on.
+  if (opts.repeat != null) env[ENABLE_DEEPEVAL_CACHE] = "0";
+  else if (opts.useCache) env[ENABLE_DEEPEVAL_CACHE] = "1";
   if (opts.repeat != null) env[DEEPEVAL_REPEAT] = String(opts.repeat);
   if (opts.display) env[DEEPEVAL_DISPLAY] = opts.display;
   if (opts.maxConcurrent != null) {

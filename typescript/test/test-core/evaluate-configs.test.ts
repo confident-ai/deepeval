@@ -4,7 +4,7 @@ import * as path from "path";
 import { evaluate, TestRunResultDisplay } from "@/index";
 import { EvaluationDataset, Golden } from "@/dataset";
 import { BaseMetric } from "@/metrics";
-import { canCopyMetric } from "@/metrics/copy";
+import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import { LLMTestCase } from "@/test-case";
 import { observe, updateCurrentTrace } from "@/tracing";
 import { mapWithConcurrency } from "@/env-flags";
@@ -115,6 +115,41 @@ describe("asyncConfig", () => {
     });
     expect(peak).toBe(1);
     expect(metric.calls).toBe(3);
+  });
+
+  test("copies don't share nested state", async () => {
+    class StatefulMetric extends EchoMetric {
+      state = { answers: [] as string[], byInput: new Map<string, string[]>() };
+      async measure(testCase: LLMTestCase) {
+        this.state.answers = [];
+        this.state.byInput.clear();
+        this.state.answers.push(testCase.input);
+        this.state.byInput.set("input", [testCase.input]);
+        await super.measure(testCase);
+        const seen = [this.state.answers, this.state.byInput.get("input")];
+        this.score = seen.every((s) => s?.join() === testCase.input) ? 1 : 0;
+        this.isSuccessful();
+        return this.score;
+      }
+    }
+    const { testResults } = await evaluate(cases(5), [new StatefulMetric()], {
+      displayConfig: QUIET,
+      cacheConfig: NO_CACHE,
+    });
+    expect(peak).toBeGreaterThan(1);
+    expect(testResults.every((result) => result.success)).toBe(true);
+  });
+
+  test("state in an unknown class keeps a metric from being copied", () => {
+    class Counter {
+      count = 0;
+    }
+    const metric = Object.assign(new EchoMetric(), { nested: [new Counter()] });
+    expect(canCopyMetric(metric)).toBe(false);
+    const looped = Object.assign(new EchoMetric(), { self: {} as object });
+    looped.self = { metric: looped };
+    expect(canCopyMetric(looped)).toBe(true);
+    expect(copyMetric(looped)).not.toBe(looped);
   });
 
   test("throttleValue spaces out the starts", async () => {
@@ -287,6 +322,30 @@ describe("dataset.evaluate()", () => {
       failing,
     );
     expect(dataset.evalResults).toHaveLength(3);
+  });
+
+  test("leaving the loop waits for the agents still running", async () => {
+    let finished = 0;
+    const slow = async () => {
+      await wait(20);
+      finished++;
+    };
+    const dataset = new EvaluationDataset({ goldens: goldens() });
+    for await (const golden of dataset.evalsIterator({
+      displayConfig: QUIET,
+    })) {
+      dataset.evaluate(slow());
+      if (golden.input === "1") break;
+    }
+    expect(finished).toBe(2);
+
+    await expect(
+      loop({}, (d, golden) => {
+        d.evaluate(slow());
+        if (golden.input === "1") throw new Error("loop body");
+      }),
+    ).rejects.toThrow("loop body");
+    expect(finished).toBe(4);
   });
 
   test("it throws outside of a loop", () => {

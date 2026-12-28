@@ -39,7 +39,11 @@ export function parseGitHubRemote(url: string): GitHubRepository | undefined {
 // ==========================================
 
 export function runGit(args: string[], cwd: string): string {
-  const result = spawnSync("git", args, { cwd, encoding: "utf-8" });
+  const result = spawnSync("git", args, {
+    cwd,
+    encoding: "utf-8",
+    env: process.env,
+  });
   if (result.error)
     throw new LinkCiError("git isn't installed or isn't on your PATH.");
   if (result.status !== 0) {
@@ -100,6 +104,42 @@ export function existsOnRef(root: string, ref: string, path: string): boolean {
   return tryGit(["cat-file", "-e", `${ref}:${path}`], root) !== undefined;
 }
 
+/** Every file under `path`, or in the whole repository when it's empty. */
+export function listFilesOnRef(
+  root: string,
+  ref: string,
+  path: string,
+): Set<string> {
+  return new Set(
+    splitNames(
+      runGit(
+        ["ls-tree", "-r", "-z", "--name-only", ref, ...(path ? [path] : [])],
+        root,
+      ),
+    ),
+  );
+}
+
+/** Files under `path` that git tracks, or would if they were added. */
+export function listLocalFiles(root: string, path: string): string[] {
+  const listed = runGit(
+    [
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      path || ".",
+    ],
+    root,
+  );
+  return splitNames(listed);
+}
+
+// Without `-z`, git quotes names that aren't plain ASCII.
+const splitNames = (output: string) => output.split("\0").filter(Boolean);
+
 export function readWorkflowsOnRef(
   root: string,
   ref: string,
@@ -133,7 +173,11 @@ export interface GhResult {
 }
 
 export function runGh(args: string[], input?: string): GhResult {
-  const result = spawnSync("gh", args, { encoding: "utf-8", input });
+  const result = spawnSync("gh", args, {
+    encoding: "utf-8",
+    input,
+    env: process.env,
+  });
   return {
     ok: !result.error && result.status === 0,
     stdout: result.stdout ?? "",
@@ -146,7 +190,10 @@ export const isGhLoggedIn = (host: string) =>
   runGh(["auth", "status", "--hostname", host]).ok;
 
 export function loginGh(host: string): void {
-  spawnSync("gh", ["auth", "login", "--hostname", host], { stdio: "inherit" });
+  spawnSync("gh", ["auth", "login", "--hostname", host], {
+    stdio: "inherit",
+    env: process.env,
+  });
 }
 
 /** The variable `gh` signs in to `host` with, ahead of its own login. */

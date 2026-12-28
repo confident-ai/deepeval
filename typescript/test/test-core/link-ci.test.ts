@@ -233,7 +233,12 @@ describe("linkCi", () => {
   let work: string;
   let ghLog: string;
   const git = (cwd: string, ...args: string[]) =>
-    execFileSync("git", args, { cwd, encoding: "utf-8" }).trim();
+    // Jest's `process.env` is a copy that child processes don't inherit.
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf-8",
+      env: process.env,
+    }).trim();
 
   /** A `gh` that's logged in to a repository with one secret already. */
   const installFakeGh = () => {
@@ -319,6 +324,28 @@ esac
       "OPENAI_API_KEY: ${{ secrets.DEEPEVAL_OPENAI_API_KEY }}",
     );
     expect(workflow).not.toContain("openai-key");
+  });
+
+  test("adds only the new files of a folder, and links as links", async () => {
+    const secret = write("secret.txt", "private");
+    write("work/tests/old.test.ts", "// old");
+    git(work, "add", "tests");
+    git(work, "commit", "-m", "tests");
+    git(work, "push", "origin", "main");
+    write("work/tests/nëw.test.ts", "// new");
+    fs.symlinkSync(secret, path.join(work, "tests/link.txt"));
+    await run({ path: "tests" });
+
+    const branch = "deepeval/link-ci-cd";
+    const show = (...args: string[]) =>
+      git(remote, "-c", "core.quotepath=false", ...args);
+    expect(show("diff", "--name-only", "main", branch).split("\n")).toEqual([
+      ".github/workflows/deepeval.yml",
+      "tests/link.txt",
+      "tests/nëw.test.ts",
+    ]);
+    // A link's content in git is the path it points to.
+    expect(show("show", `${branch}:tests/link.txt`)).toBe(secret);
   });
 
   test("does nothing when a workflow already runs the tests", async () => {

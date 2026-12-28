@@ -21,6 +21,8 @@ import {
   isGhInstalled,
   isGhLoggedIn,
   LinkCiError,
+  listFilesOnRef,
+  listLocalFiles,
   listRemoteBranches,
   loginGh,
   readOnRef,
@@ -123,21 +125,28 @@ function uncommittedFiles(
   const relative = relativeTo(root, absolute);
   if (relative.startsWith(".."))
     throw new LinkCiError(`${testPath} is outside the repository at ${root}.`);
-  if (relative && existsOnRef(root, ref, relative)) return [];
-  if (fs.statSync(absolute).isFile()) return [relative];
-  return runGit(
-    [
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "--",
-      relative || ".",
-    ],
-    root,
-  )
-    .split("\n")
-    .filter((file) => file && fs.existsSync(path.join(root, file)));
+  if (fs.statSync(absolute).isFile())
+    return existsOnRef(root, ref, relative) ? [] : [relative];
+  const onRef = listFilesOnRef(root, ref, relative);
+  // One listed twice is in the middle of a merge.
+  return [...new Set(listLocalFiles(root, relative))].filter(
+    (file) => !onRef.has(file) && isPresent(path.join(root, file)),
+  );
+}
+
+/** Whether something is there, even a link to nothing. */
+function isPresent(file: string): boolean {
+  return fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+}
+
+/**
+ * Copy a file as git would commit it. A link stays a link, as what it points to
+ * could be a private file from outside the repository.
+ */
+function copyForCommit(from: string, to: string): void {
+  if (fs.lstatSync(from).isSymbolicLink())
+    fs.symlinkSync(fs.readlinkSync(from), to);
+  else fs.copyFileSync(from, to);
 }
 
 function findOpenPullRequest(
@@ -232,7 +241,7 @@ function pushBranch(
     );
     fs.writeFileSync(destination(WORKFLOW_PATH), workflow, "utf-8");
     for (const file of localFiles)
-      fs.copyFileSync(path.join(root, file), destination(file));
+      copyForCommit(path.join(root, file), destination(file));
     runGit(["add", "--", WORKFLOW_PATH, ...localFiles], worktree);
     runGit(["commit", "-m", COMMIT_MESSAGE], worktree);
     runGit(["push", "origin", `HEAD:refs/heads/${branch}`], worktree);

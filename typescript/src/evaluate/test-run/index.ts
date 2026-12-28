@@ -36,3 +36,7 @@ export {
   getLatestCapturedTrace,
   collectTracesFrom,
 } from "@/evaluate/test-run/trace-scope";
+// `deepeval/vitest` has to take this from here. Vitest can load a second copy of
+// any file the integration imports itself, and tracing that starts in a copy
+// isn't seen by `observe`. What an imported file requires is never a copy.
+export { startAutomaticTracing } from "@/tracing/otel/setup";

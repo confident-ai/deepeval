@@ -1466,8 +1466,14 @@ export class EvaluationDataset<
       run.finish(error);
       throw error;
     } finally {
-      run.finish();
       if (this._registerTask === registerTask) this._registerTask = undefined;
+      // The loop ended early. What's still running belongs to this run, so its
+      // traces mustn't be exported, or land in whatever is captured next.
+      if (running.size > 0) {
+        await Promise.all(running);
+        await traceManager.awaitSettled();
+      }
+      run.finish();
       unsubscribe();
       endEvaluation();
       multibar?.stop();

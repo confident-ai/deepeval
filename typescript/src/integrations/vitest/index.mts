@@ -8,9 +8,9 @@ import {
 import { toPass } from "@/integrations/vitest/matchers.mjs";
 import {
   runTestRunEndHooks,
+  startAutomaticTracing,
   type ToPassOptions,
 } from "@/evaluate/test-run/index.js";
-import { startAutomaticTracing } from "@/tracing/otel/setup.js";
 import { DEEPEVAL_REPEAT } from "@/constants.js";
 import { envNumber } from "@/env-flags.js";
 import {
