@@ -67,12 +67,28 @@ export type PromptInterpolationType =
 
 export const ModelProvider = {
   OPEN_AI: "OPEN_AI",
+  CUSTOM: "CUSTOM",
+  CONFIDENT_AI: "CONFIDENT_AI",
+  BEDROCK: "BEDROCK",
   ANTHROPIC: "ANTHROPIC",
   GEMINI: "GEMINI",
   X_AI: "X_AI",
   DEEPSEEK: "DEEPSEEK",
-  BEDROCK: "BEDROCK",
-  OPENROUTER: "OPENROUTER",
+  MOONSHOT_AI: "MOONSHOT_AI",
+  VERTEX_AI: "VERTEX_AI",
+  AZURE: "AZURE",
+  MISTRAL: "MISTRAL",
+  PERPLEXITY: "PERPLEXITY",
+  OPEN_ROUTER: "OPEN_ROUTER",
+  PORTKEY: "PORTKEY",
+  LITE_LLM: "LITE_LLM",
+  TRUE_FOUNDRY: "TRUE_FOUNDRY",
+  HUGGING_FACE: "HUGGING_FACE",
+  TYPE_SAFE: "TYPE_SAFE",
+  FAL: "FAL",
+  Z_AI: "Z_AI",
+  /** The same as `OPEN_ROUTER`, by the name the Python SDK has for it. */
+  OPENROUTER: "OPEN_ROUTER",
 } as const;
 
 export type ModelProvider = (typeof ModelProvider)[keyof typeof ModelProvider];
@@ -141,7 +157,13 @@ export const ModelSettingsSchema = z.object({
 export type ModelSettings = z.infer<typeof ModelSettingsSchema>;
 
 const PushedModelSettingsSchema = ModelSettingsSchema.extend({
-  provider: oneOf(ModelProvider).optional(),
+  // Not checked against `ModelProvider`, as Confident AI can have newer ones.
+  provider: z
+    .string()
+    .transform((name) =>
+      name === "OPENROUTER" ? ModelProvider.OPENROUTER : name,
+    )
+    .optional(),
   reasoningEffort: oneOf(ReasoningEffort).optional(),
   verbosity: oneOf(Verbosity).optional(),
 });

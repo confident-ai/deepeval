@@ -40,6 +40,7 @@ import {
   normalizeOutputSchema,
   outputSchemaToJsonSchema,
   outputSchemaToPushSchema,
+  toolSchemaToPushSchema,
 } from "@/prompt/utils";
 import {
   ModelProvider,
@@ -124,34 +125,29 @@ async function requestPrompt(
   projectId?: string,
   requestOptions?: RequestOptions,
 ): Promise<PromptResponse> {
-  let endpoint: string;
+  let endpoint: Endpoints;
   let params: { branch?: string } | undefined;
+  const urlParams: Record<string, string> = { alias };
 
   if (selector.by === "label") {
-    endpoint = Endpoints.PROMPTS_LABEL_ENDPOINT.replace(
-      ":label",
-      selector.label,
-    );
+    endpoint = Endpoints.PROMPTS_LABEL_ENDPOINT;
+    urlParams.label = selector.label;
   } else if (selector.by === "version") {
-    endpoint = Endpoints.PROMPTS_VERSION_ID_ENDPOINT.replace(
-      ":version",
-      selector.version,
-    );
+    endpoint = Endpoints.PROMPTS_VERSION_ID_ENDPOINT;
+    urlParams.version = selector.version;
   } else {
-    endpoint = Endpoints.PROMPTS_COMMIT_HASH_ENDPOINT.replace(
-      ":hash",
-      selector.by === "commit" ? selector.hash : "latest",
-    );
+    endpoint = Endpoints.PROMPTS_COMMIT_HASH_ENDPOINT;
+    urlParams.hash = selector.by === "commit" ? selector.hash : "latest";
     params = { branch: selector.branch };
   }
 
   const response = await api.sendRequest(
     HttpMethods.GET,
-    endpoint.replace(":alias", alias),
+    endpoint,
     undefined,
     params,
     undefined,
-    undefined,
+    urlParams,
     projectId,
     requestOptions,
   );
@@ -253,7 +249,7 @@ export class Tool {
       description: this.description,
       mode: this.mode,
       version: this.version ?? undefined,
-      schema: this.inputSchema,
+      schema: toolSchemaToPushSchema(this._data.structuredSchema),
     };
   }
 }
@@ -302,6 +298,8 @@ export class Prompt {
   private _modelSettings: ModelSettings | null = null;
   private _outputType: OutputType | null = null;
   private _outputSchema: OutputSchema | null = null;
+  /** The tools of the commit this holds, by id, as JSON to notice changes. */
+  #pulledTools = new Map<string, string>();
   /** Whether what this holds is a commit on Confident AI. */
   #synced = false;
   /** What a background fetch gets, while one is wanted. */
@@ -355,6 +353,13 @@ export class Prompt {
       );
     }
     return this.alias;
+  }
+
+  /** @internal Whether there's enough to push. */
+  public get canPush(): boolean {
+    const hasContent =
+      this._textTemplate != null || !!this._messagesTemplate?.length;
+    return !!this.alias?.trim() && hasContent;
   }
 
   /** @internal Whether a test run can refer to it by its hash. */
@@ -514,11 +519,15 @@ export class Prompt {
     selector: PromptSelector,
   ): void {
     const { data } = response;
+    const isSameCommit = this.#synced && !!data.hash && data.hash === this.hash;
     this.#synced = true;
     this.hash =
       data.hash || (selector.by === "commit" ? selector.hash : "latest");
+    // Only a pull by version or label returns it, and a commit keeps its version.
     this._version =
-      data.version || (selector.by === "version" ? selector.version : null);
+      data.version ||
+      (selector.by === "version" ? selector.version : null) ||
+      (isSameCommit ? this._version : null);
     this._label =
       data.label || (selector.by === "label" ? selector.label : null);
     this._textTemplate = data.text || null;
@@ -530,6 +539,43 @@ export class Prompt {
     this._outputType = data.outputType || null;
     this._outputSchema = data.outputSchema || null;
     this._tools = data.tools?.map((tool) => new Tool(tool)) ?? null;
+    this.#pulledTools = new Map(
+      this._tools?.map((tool) => [tool.id, JSON.stringify(tool)]),
+    );
+  }
+
+  /**
+   * A pull leaves out part of a tool's schema, such as `enum`, so pushing back
+   * what it returned would change the tool for every prompt that uses it. One
+   * that wasn't changed is sent as the version the commit has instead.
+   */
+  private async toolInputs(
+    tools: Tool[],
+    projectId?: string,
+  ): Promise<Record<string, unknown>[]> {
+    const isUnchanged = (tool: Tool) =>
+      this.#pulledTools.get(tool.id) === JSON.stringify(tool);
+    if (!tools.some(isUnchanged))
+      return tools.map((tool) => tool.toPushInput());
+    const { data } = await callApi<{
+      tools?: { id: string; version: string }[];
+    }>(this.api, {
+      method: HttpMethods.GET,
+      endpoint: Endpoints.V2_PROMPT_COMMIT_ENDPOINT,
+      path: {
+        promptId: await this.resolvePromptId(projectId),
+        hash: this.hash,
+      },
+      projectId,
+    });
+    const versions = new Map(
+      data.tools?.map(({ id, version }) => [id, version]),
+    );
+    return tools.map((tool) =>
+      isUnchanged(tool)
+        ? { id: tool.id, version: versions.get(tool.id) }
+        : tool.toPushInput(),
+    );
   }
 
   /** Returns the new version, such as `00.00.02`. */
@@ -541,23 +587,13 @@ export class Prompt {
       this.hash ||
       "latest";
 
-    // Use the release endpoint
-    const endpoint = Endpoints.PROMPTS_VERSIONS_ENDPOINT.replace(
-      ":alias",
-      this.requireAlias(),
-    );
-
-    const body = {
-      hash: commitHash,
-    };
-
     const response = await this.api.sendRequest(
       HttpMethods.POST,
-      endpoint,
-      body,
+      Endpoints.PROMPTS_VERSIONS_ENDPOINT,
+      { hash: commitHash },
       undefined,
       undefined,
-      undefined,
+      { alias: this.requireAlias() },
       validatedOptions?.projectId,
     );
 
@@ -655,7 +691,7 @@ export class Prompt {
       outputSchema: outputSchema
         ? outputSchemaToPushSchema(outputSchema)
         : undefined,
-      tools: tools?.map((tool) => tool.toPushInput()),
+      tools: tools && (await this.toolInputs(tools, pushed.projectId)),
       branch: pushed.branch || this.branch,
       commitMessage: pushed.commitMessage || undefined,
       imagesMapping: serializeImagesMapping([
@@ -1327,6 +1363,7 @@ export class Prompt {
     this._version = null;
     this._label = null;
     this._promptVersionId = null;
+    this.#pulledTools.clear();
     this.#synced = false;
   }
 

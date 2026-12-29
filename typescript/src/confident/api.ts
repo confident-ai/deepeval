@@ -140,6 +140,7 @@ export enum Endpoints {
   V2_PROMPT_LABEL_ENDPOINT = "/v2/prompts/:promptId/labels/:label",
   V2_PROMPT_BRANCHES_ENDPOINT = "/v2/prompts/:promptId/branches",
   V2_PROMPT_BRANCH_MERGE_ENDPOINT = "/v2/prompts/:promptId/branches/:branchId/merge",
+  V2_PROMPT_COMMIT_ENDPOINT = "/v2/prompts/:promptId/commits/:hash",
   V2_PROMPT_COMMIT_TEST_RUNS_ENDPOINT = "/v2/prompts/:promptId/commits/:hash/test-runs",
   V2_PROMPT_PULL_REQUESTS_ENDPOINT = "/v2/prompts/:promptId/pull-requests",
   V2_PROMPT_PULL_REQUEST_ENDPOINT = "/v2/prompts/:promptId/pull-requests/:pullRequestId",
@@ -306,7 +307,13 @@ export class Api {
 
     if (urlParams) {
       for (const [key, value] of Object.entries(urlParams)) {
-        endpointPath = endpointPath.replace(`:${key}`, value);
+        // Any of these would reach another endpoint.
+        if (["", ".", ".."].includes(value))
+          throw new Error(`'${value}' can't be used as '${key}'.`);
+        // From a function, as `$&` in a string would be replaced again.
+        endpointPath = endpointPath.replace(`:${key}`, () =>
+          encodeURIComponent(value),
+        );
       }
     }
 

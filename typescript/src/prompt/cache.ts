@@ -84,9 +84,10 @@ function readFile(): CacheFile {
 
 function updateFile(mutate: (prompts: CacheFile["prompts"]) => void): void {
   if (isReadOnlyFileSystem()) return;
-  const file = cachePath();
-  const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  let temporary: string | undefined;
   try {
+    const file = cachePath();
+    temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
     const cache = readFile();
     mutate(cache.prompts);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -95,7 +96,11 @@ function updateFile(mutate: (prompts: CacheFile["prompts"]) => void): void {
     fs.renameSync(temporary, file);
   } catch (error) {
     logger.debug(`Could not save the prompt cache: ${error}`);
-    fs.rmSync(temporary, { force: true });
+    try {
+      if (temporary) fs.rmSync(temporary, { force: true });
+    } catch {
+      // Such as when the folder is a file. There's nothing to clean up then.
+    }
   }
 }
 

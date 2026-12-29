@@ -69,8 +69,10 @@ export async function resolveHyperparameters(
   hyperparameters?: Hyperparameters,
 ): Promise<ProcessedHyperparameters | undefined> {
   if (isConfident())
+    // One that can't be pushed is left out, with a warning.
     for (const value of Object.values(hyperparameters ?? {}))
-      if (value instanceof Prompt && !value.isSynced) await value.push();
+      if (value instanceof Prompt && !value.isSynced && value.canPush)
+        await value.push();
   return processHyperparameters(hyperparameters);
 }
 

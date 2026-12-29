@@ -20,10 +20,53 @@ function interpolate(
   variables: Variables,
 ): string {
   return text.replace(pattern, (_match, name: string) => {
-    if (variables[name] === undefined)
+    const value = variables[name];
+    // Every object has some that nobody passed, such as `constructor`.
+    if (
+      value === undefined ||
+      value === (Object.prototype as Record<string, unknown>)[name]
+    )
       throw new Error(`Missing variable in template: ${name}`);
-    return String(variables[name]);
+    return String(value);
   });
+}
+
+/** What leads from any value to `Function`, which runs text as code. */
+const UNSAFE_NAMES = ["constructor", "prototype", "__proto__"];
+
+function assertSafeName(name: unknown): string {
+  // Read once, so that what's checked is what's used.
+  const key = String(name);
+  if (UNSAFE_NAMES.includes(key))
+    throw new Error(`A Jinja template can't use '${key}'.`);
+  return key;
+}
+
+/**
+ * Nunjucks has no sandbox, and a template can be edited by anyone who can edit
+ * the prompt. Only this template's lookups are changed, not the app's own.
+ */
+function renderJinja(text: string, variables: Variables): string {
+  const environment = new nunjucks.Environment(null, { autoescape: false });
+  const template = new nunjucks.Template(text, environment, undefined, true);
+  const compiled = template as unknown as {
+    rootRenderFunc: (...args: any[]) => unknown;
+  };
+  const render = compiled.rootRenderFunc;
+  compiled.rootRenderFunc = (env, context, frame, runtime, done) =>
+    render(
+      env,
+      context,
+      frame,
+      Object.assign(Object.create(runtime), {
+        memberLookup: (target: unknown, name: unknown) =>
+          runtime.memberLookup(target, assertSafeName(name)),
+        contextOrFrameLookup: (scope: unknown, inner: unknown, name: string) =>
+          runtime.contextOrFrameLookup(scope, inner, assertSafeName(name)),
+      }),
+      done,
+    );
+  return template.render(variables);
 }
 
 // Names can't start with a digit, so text such as `{0}` is left alone.
@@ -39,10 +82,7 @@ export function interpolateText(
   text: string,
   variables: Variables,
 ): string {
-  if (interpolationType === "JINJA")
-    return new nunjucks.Environment(null, {
-      autoescape: false,
-    }).renderString(text, variables);
+  if (interpolationType === "JINJA") return renderJinja(text, variables);
   const pattern = PATTERNS[interpolationType];
   if (!pattern)
     throw new Error(`Unsupported interpolation type: ${interpolationType}`);
@@ -142,7 +182,23 @@ const JSON_SCHEMA_TYPES: Record<SchemaDataType, string> = {
 
 export function outputSchemaToJsonSchema(
   schema: OutputSchema | null | undefined,
-  { includeDescriptions = true }: { includeDescriptions?: boolean } = {},
+): Record<string, any> {
+  return buildJsonSchema(schema, {
+    descriptions: true,
+    closed: true,
+    anyItems: true,
+  });
+}
+
+function buildJsonSchema(
+  schema: OutputSchema | null | undefined,
+  options: {
+    descriptions: boolean;
+    /** Say that an object takes no other properties. */
+    closed: boolean;
+    /** Say that a list whose items have no type takes any, with `items: {}`. */
+    anyItems: boolean;
+  },
 ): Record<string, any> {
   const fields = schema ? (OutputSchemaSchema.parse(schema).fields ?? []) : [];
   const childrenOf = (id: string | null) =>
@@ -150,13 +206,12 @@ export function outputSchemaToJsonSchema(
 
   function buildField(field: OutputSchemaField): Record<string, any> {
     const built: Record<string, any> = { type: JSON_SCHEMA_TYPES[field.type] };
-    if (includeDescriptions && field.description)
+    if (options.descriptions && field.description)
       built.description = field.description;
     if (field.type === "ARRAY") {
       const [item] = childrenOf(field.id);
       if (item) built.items = buildField(item);
-      // Any item at all, which the API only takes as no `items`.
-      else if (includeDescriptions) built.items = {};
+      else if (options.anyItems) built.items = {};
     } else if (field.type === "OBJECT") {
       Object.assign(built, buildObject(childrenOf(field.id)));
     }
@@ -170,7 +225,7 @@ export function outputSchemaToJsonSchema(
       properties: Object.fromEntries(
         children.map((child) => [child.name, buildField(child)]),
       ),
-      additionalProperties: false,
+      ...(options.closed ? { additionalProperties: false } : {}),
       ...(required.length > 0 ? { required } : {}),
     };
   }
@@ -193,10 +248,24 @@ export function outputSchemaToPushSchema(
   schema: OutputSchema,
 ): Record<string, any> {
   return {
-    ...outputSchemaToJsonSchema(schema, { includeDescriptions: false }),
+    ...buildJsonSchema(schema, {
+      descriptions: false,
+      closed: true,
+      anyItems: false,
+    }),
     ...(schema.name ? { title: schema.name } : {}),
   };
 }
+
+/** The API takes other properties from the tool's mode, and rejects them here. */
+export const toolSchemaToPushSchema = (
+  schema: OutputSchema,
+): Record<string, any> =>
+  buildJsonSchema(schema, {
+    descriptions: true,
+    closed: false,
+    anyItems: false,
+  });
 
 export function fieldsToJsonSchema(
   fields: StructuredSchemaField[],
