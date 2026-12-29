@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from deepeval.evaluate import execute as execute_module
+from deepeval.metrics import ExactMatchMetric
 from deepeval.metrics.base_metric import BaseMetric
 from deepeval.test_case import LLMTestCase
 from deepeval.evaluate.configs import (
@@ -68,6 +69,127 @@ async def test_failed_case_drains_in_flight_cases(show_indicator):
     finally:
         release.set()
         await asyncio.wait_for(stopped.wait(), timeout=5)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["quiet", "progress", "pairs"])
+@pytest.mark.parametrize("throttle", [0, 0.05])
+async def test_cancel_during_throttle_drains_queued_cases(mode, throttle):
+    from deepeval.evaluate.execute.e2e import _evaluate_test_case_pairs
+    from deepeval.test_run import TestRunManager
+    from deepeval.tracing.types import TestCaseMetricPair
+
+    queued, release = asyncio.Event(), asyncio.Event()
+    cleaning, cleaned = asyncio.Event(), asyncio.Event()
+    started = []
+
+    class WaitingExactMatch(ExactMatchMetric):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            # Each new case gets a metric copy before it waits for a slot.
+            if started:
+                queued.set()
+
+        async def a_measure(self, *args, **kwargs):
+            started.append(asyncio.current_task())
+            try:
+                await release.wait()
+                return await super().a_measure(*args, **kwargs)
+            finally:
+                cleaning.set()
+                await release.wait()
+                cleaned.set()
+
+    cases = [
+        LLMTestCase(
+            input=__file__, actual_output=__name__, expected_output=__name__
+        )
+        for _ in range(16)
+    ]
+    manager = TestRunManager()
+    metrics = [WaitingExactMatch()]
+    if mode == "pairs":
+        run = _evaluate_test_case_pairs(
+            test_case_pairs=[
+                TestCaseMetricPair(case, metrics) for case in cases
+            ],
+            test_run=manager.get_test_run(),
+            test_run_manager=manager,
+            test_results=[],
+            ignore_errors=False,
+            skip_on_missing_params=False,
+            show_indicator=False,
+            verbose_mode=None,
+            _use_bar_indicator=True,
+            _is_assert_test=False,
+            progress=None,
+            pbar_id=None,
+            throttle_value=throttle,
+            max_concurrent=1,
+        )
+    else:
+        run = execute_module.a_execute_test_cases(
+            test_cases=cases,
+            metrics=metrics,
+            test_run_manager=manager,
+            display_config=DisplayConfig(show_indicator=mode == "progress"),
+            cache_config=CacheConfig(write_cache=False),
+            async_config=AsyncConfig(max_concurrent=1, throttle_value=throttle),
+        )
+
+    before = asyncio.all_tasks()
+    evaluation = asyncio.create_task(run)
+    try:
+        await asyncio.wait_for(queued.wait(), timeout=5)
+        evaluation.cancel()
+        await asyncio.wait_for(cleaning.wait(), timeout=5)
+        evaluation.cancel()
+        done, _ = await asyncio.wait([evaluation], timeout=0.1)
+        assert not done
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await evaluation
+        assert cleaned.is_set()
+    finally:
+        pending = asyncio.all_tasks() - before
+        release.set()
+        if pending:
+            await asyncio.wait(pending, timeout=5)
+    assert len(started) == 1
+    assert started[0].cancelled()
+    assert not pending
+
+
+@pytest.mark.asyncio
+async def test_cancel_during_gather_keeps_slot_until_cleanup_finishes():
+    from deepeval.evaluate.execute.e2e import _await_test_case_tasks
+
+    slot = asyncio.Semaphore(1)
+    cleaning, release = asyncio.Event(), asyncio.Event()
+
+    async def run_case():
+        async with slot:
+            try:
+                await release.wait()
+            finally:
+                cleaning.set()
+                await release.wait()
+
+    case = asyncio.create_task(run_case())
+    evaluation = asyncio.create_task(_await_test_case_tasks([case]))
+    await asyncio.sleep(0)
+    try:
+        evaluation.cancel()
+        await asyncio.wait_for(cleaning.wait(), timeout=5)
+        evaluation.cancel()
+        await asyncio.wait([evaluation], timeout=0.1)
+        assert slot.locked()
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await evaluation
+    assert not slot.locked()
+    assert case.cancelled()
 
 
 @pytest.mark.asyncio
