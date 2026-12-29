@@ -608,7 +608,9 @@ class LiveKitConnector(BaseVoiceConnector):
                     )
                 frames = resampler.push(bytearray(pcm))
             else:
-                frames = self._pcm_to_frames(pcm, rate)
+                # Another synthesis chunk can follow immediately. Padding here
+                # would insert silence between its samples and the next chunk.
+                frames = self._pcm_to_frames(pcm, rate, pad_final=False)
             for frame in frames:
                 if self._uplink.cancelled:
                     break
@@ -818,7 +820,9 @@ class LiveKitConnector(BaseVoiceConnector):
 
         return self._pcm_to_frames(pcm, sample_rate)
 
-    def _pcm_to_frames(self, pcm: bytes, sample_rate: int) -> List:
+    def _pcm_to_frames(
+        self, pcm: bytes, sample_rate: int, *, pad_final: bool = True
+    ) -> List:
         rtc = self._rtc
         return [
             rtc.AudioFrame(
@@ -828,7 +832,7 @@ class LiveKitConnector(BaseVoiceConnector):
                 samples_per_channel=len(chunk) // 2,
             )
             for chunk in audio_utils.iter_pcm16_frames(
-                pcm, sample_rate, frame_ms=audio_utils.DEFAULT_FRAME_MS
+                pcm, sample_rate, pad_final=pad_final
             )
         ]
 
