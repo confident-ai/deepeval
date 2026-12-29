@@ -5,6 +5,7 @@ import time
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 from contextlib import contextmanager
+from functools import partial
 from typing import TYPE_CHECKING, Awaitable, Callable, List, Optional, Union
 
 from deepeval.errors import (
@@ -208,17 +209,42 @@ async def measure_metric_task(
         break
 
 
+async def _run_evaluators(coroutines) -> None:
+    tasks = [asyncio.create_task(coro) for coro in coroutines]
+    cleanup = asyncio.gather(*tasks, return_exceptions=True)
+    completion = asyncio.shield(cleanup)
+    try:
+        # Let caller cancellation reach even tasks that haven't started.
+        await asyncio.gather(*tasks, completion)
+    except BaseException:
+        # Only caller cancellation cancels the completion waiter. In that
+        # case gather already cancelled the tasks, so don't interrupt their
+        # finalizers with another cancel().
+        if not completion.cancelled():
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            await cleanup
+            raise
+        raise
+
+
 MetricMeasuredCallback = Callable[
     [Union[BaseMetric, BaseConversationalMetric]], None
 ]
 
 
 async def _measure_then_report(
-    measurement: Awaitable[None],
+    measurement: Callable[[], Awaitable[None]],
     metric: Union[BaseMetric, BaseConversationalMetric],
     on_metric_measured: Optional[MetricMeasuredCallback],
 ):
-    await measurement
+    # A queued task can be cancelled before it starts. Create the inner
+    # coroutine only once we can await it.
+    await measurement()
     if on_metric_measured is not None:
         on_metric_measured(metric)
 
@@ -254,7 +280,8 @@ async def measure_metrics_with_indicator(
                 )
                 tasks.append(
                     _measure_then_report(
-                        measure_metric_task(
+                        partial(
+                            measure_metric_task,
                             task_id,
                             progress,
                             metric,
@@ -268,7 +295,7 @@ async def measure_metrics_with_indicator(
                         on_metric_measured,
                     )
                 )
-            await asyncio.gather(*tasks)
+            await _run_evaluators(tasks)
     else:
         tasks = []
         for metric in metrics:
@@ -303,7 +330,8 @@ async def measure_metrics_with_indicator(
             else:
                 tasks.append(
                     _measure_then_report(
-                        safe_a_measure(
+                        partial(
+                            safe_a_measure,
                             metric,
                             test_case,
                             ignore_errors,
@@ -317,7 +345,7 @@ async def measure_metrics_with_indicator(
                     )
                 )
 
-        await asyncio.gather(*tasks)
+        await _run_evaluators(tasks)
 
 
 def _timeout_error_message() -> str:
@@ -394,9 +422,9 @@ async def classify_with_indicator(
                     description=format_classifier_description(classifier),
                     total=100,
                 )
-            await asyncio.gather(*tasks)
+            await _run_evaluators(tasks)
     else:
-        await asyncio.gather(*tasks)
+        await _run_evaluators(tasks)
 
 
 async def safe_a_classify(
