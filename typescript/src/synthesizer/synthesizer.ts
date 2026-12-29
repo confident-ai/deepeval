@@ -372,10 +372,6 @@ export class Synthesizer {
     const { contexts, sourceFiles, contextChunkSourceFiles } = options;
     const maxGoldens = options.maxGoldensPerContext ?? DEFAULT_MAX_GOLDENS;
     assertCount("maxGoldensPerContext", maxGoldens);
-    if (sourceFiles && sourceFiles.length !== contexts.length)
-      throw new Error(
-        "`sourceFiles` must have as many entries as there are `contexts`.",
-      );
     this.capture("default", contexts.length * maxGoldens);
 
     return this.fromEachContext(

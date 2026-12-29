@@ -12,7 +12,12 @@ export async function readDocument(
 ): Promise<string[]> {
   const extension = path.extname(file).toLowerCase();
   if (TEXT_EXTENSIONS.includes(extension))
-    return [decode(await fs.promises.readFile(file), encoding)];
+    return [
+      decode(await fs.promises.readFile(file), encoding).replace(
+        /\r\n?/g,
+        "\n",
+      ),
+    ];
   if (extension === ".pdf") {
     const contents = await fs.promises.readFile(file);
     const { extractText } = await importOptional("unpdf", "PDFs");
@@ -30,18 +35,40 @@ export async function readDocument(
   throw new Error(`Unsupported file format: ${extension || file}`);
 }
 
-/** UTF-16 is only told by its byte order mark, as it can't be ruled out. */
+/** What Python calls an encoding, where `TextDecoder` has another name. */
+const PYTHON_ENCODINGS: Record<string, string> = {
+  "latin-1": "latin1",
+  "utf-8-sig": "utf-8",
+};
+
+/** The text, or `undefined` when it isn't in that encoding. */
+function decodeAs(encoding: string, contents: Buffer): string | undefined {
+  const name = encoding.toLowerCase().replace(/_/g, "-");
+  const decoder = new TextDecoder(PYTHON_ENCODINGS[name] ?? name, {
+    fatal: true,
+  });
+  try {
+    return decoder.decode(contents);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Works out the encoding when it's not given, or wrong. UTF-16 is only told by
+ * its byte order mark, as it can't be ruled out.
+ */
 function decode(contents: Buffer, encoding?: string): string {
-  if (encoding) return new TextDecoder(encoding).decode(contents);
+  const asGiven = encoding ? decodeAs(encoding, contents) : undefined;
+  if (asGiven !== undefined) return asGiven;
   if (contents[0] === 0xff && contents[1] === 0xfe)
     return new TextDecoder("utf-16le").decode(contents);
   if (contents[0] === 0xfe && contents[1] === 0xff)
     return new TextDecoder("utf-16be").decode(contents);
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(contents);
-  } catch {
-    return new TextDecoder("windows-1252").decode(contents);
-  }
+  return (
+    decodeAs("utf-8", contents) ??
+    new TextDecoder("windows-1252").decode(contents)
+  );
 }
 
 export interface Tokenizer {

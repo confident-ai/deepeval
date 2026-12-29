@@ -1,4 +1,4 @@
-import { getSettings } from "@/config/settings";
+import { getSettings, readSetting } from "@/config/settings";
 import { DeepEvalError } from "@/errors";
 import { importOptional, requireApiKey } from "@/models/utils";
 
@@ -45,16 +45,31 @@ const required = (
   );
 };
 
+interface EmbeddingExtras {
+  /** More parameters for every request, such as OpenAI's `dimensions`. */
+  extraParams?: Record<string, unknown>;
+  /** More options for the client, such as OpenAI's `timeout`. */
+  clientOptions?: Record<string, unknown>;
+}
+
 async function embedWithOpenAI(
   client: any,
   model: string,
   texts: string[],
+  extraParams?: Record<string, unknown>,
 ): Promise<number[][]> {
-  const { data } = await client.embeddings.create({ model, input: texts });
+  const { data } = await client.embeddings.create({
+    model,
+    input: texts,
+    // The client asks for base64 by default, and reads the numbers of a server
+    // that ignores it as zeros.
+    encoding_format: "float",
+    ...extraParams,
+  });
   return data.map(({ embedding }: { embedding: number[] }) => embedding);
 }
 
-export interface OpenAIEmbeddingModelOptions {
+export interface OpenAIEmbeddingModelOptions extends EmbeddingExtras {
   /** Defaults to `text-embedding-3-small`. */
   model?: string;
   /** Defaults to `OPENAI_API_KEY`. */
@@ -68,7 +83,7 @@ export class OpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   private readonly apiKey: string;
   private readonly baseURL?: string;
 
-  constructor(options: OpenAIEmbeddingModelOptions = {}) {
+  constructor(private readonly options: OpenAIEmbeddingModelOptions = {}) {
     super();
     this.model = options.model ?? DEFAULT_MODEL;
     this.baseURL = options.baseURL;
@@ -77,7 +92,7 @@ export class OpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
         `Invalid model. Available OpenAI Embedding models: ${OPENAI_MODELS.join(", ")}`,
       );
     this.apiKey = requireApiKey(
-      options.apiKey ?? process.env.OPENAI_API_KEY,
+      options.apiKey ?? readSetting("OPENAI_API_KEY"),
       "OpenAI",
       "OPENAI_API_KEY",
     );
@@ -85,8 +100,13 @@ export class OpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
 
   async embedTexts(texts: string[]): Promise<number[][]> {
     const { default: OpenAI } = await import("openai");
-    const client = new OpenAI({ apiKey: this.apiKey, baseURL: this.baseURL });
-    return embedWithOpenAI(client, this.model, texts);
+    const { extraParams, clientOptions } = this.options;
+    const client = new OpenAI({
+      ...clientOptions,
+      apiKey: this.apiKey,
+      baseURL: this.baseURL,
+    });
+    return embedWithOpenAI(client, this.model, texts, extraParams);
   }
 
   getModelName(): string {
@@ -94,7 +114,7 @@ export class OpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   }
 }
 
-export interface AzureOpenAIEmbeddingModelOptions {
+export interface AzureOpenAIEmbeddingModelOptions extends EmbeddingExtras {
   /** Defaults to `AZURE_EMBEDDING_MODEL_NAME`, then the deployment's name. */
   model?: string;
   /** Defaults to `AZURE_EMBEDDING_DEPLOYMENT_NAME`. */
@@ -111,33 +131,33 @@ export class AzureOpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   private readonly model: string;
   private readonly client: Record<string, string>;
 
-  constructor(options: AzureOpenAIEmbeddingModelOptions = {}) {
+  constructor(private readonly options: AzureOpenAIEmbeddingModelOptions = {}) {
     super();
-    const { env } = process;
     const deployment = required(
-      options.deployment ?? env.AZURE_EMBEDDING_DEPLOYMENT_NAME,
+      options.deployment ?? readSetting("AZURE_EMBEDDING_DEPLOYMENT_NAME"),
       "Azure OpenAI",
       "deployment",
       "AZURE_EMBEDDING_DEPLOYMENT_NAME",
     );
     this.model =
-      options.model ?? (env.AZURE_EMBEDDING_MODEL_NAME || deployment);
+      options.model ??
+      (readSetting("AZURE_EMBEDDING_MODEL_NAME") || deployment);
     this.client = {
       deployment,
       endpoint: required(
-        options.endpoint ?? env.AZURE_OPENAI_ENDPOINT,
+        options.endpoint ?? readSetting("AZURE_OPENAI_ENDPOINT"),
         "Azure OpenAI",
         "endpoint",
         "AZURE_OPENAI_ENDPOINT",
-      ),
+      ).replace(/\/+$/, ""),
       apiVersion: required(
-        options.apiVersion ?? env.OPENAI_API_VERSION,
+        options.apiVersion ?? readSetting("OPENAI_API_VERSION"),
         "Azure OpenAI",
         "apiVersion",
         "OPENAI_API_VERSION",
       ),
       apiKey: requireApiKey(
-        options.apiKey ?? env.AZURE_OPENAI_API_KEY,
+        options.apiKey ?? readSetting("AZURE_OPENAI_API_KEY"),
         "Azure OpenAI",
         "AZURE_OPENAI_API_KEY",
       ),
@@ -146,7 +166,14 @@ export class AzureOpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
 
   async embedTexts(texts: string[]): Promise<number[][]> {
     const { AzureOpenAI } = await import("openai");
-    return embedWithOpenAI(new AzureOpenAI(this.client), this.model, texts);
+    const { extraParams, clientOptions } = this.options;
+    const client = new AzureOpenAI({
+      ...clientOptions,
+      ...this.client,
+      // Else `OPENAI_BASE_URL` is read, which can't go with an endpoint.
+      baseURL: null,
+    });
+    return embedWithOpenAI(client, this.model, texts, extraParams);
   }
 
   getModelName(): string {
@@ -154,7 +181,7 @@ export class AzureOpenAIEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   }
 }
 
-export interface LocalEmbeddingModelOptions {
+export interface LocalEmbeddingModelOptions extends EmbeddingExtras {
   /** Defaults to `LOCAL_EMBEDDING_MODEL_NAME`. */
   model?: string;
   /** Defaults to `LOCAL_EMBEDDING_BASE_URL`. */
@@ -168,24 +195,23 @@ export class LocalEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   private readonly model: string;
   private readonly client: Record<string, string>;
 
-  constructor(options: LocalEmbeddingModelOptions = {}) {
+  constructor(private readonly options: LocalEmbeddingModelOptions = {}) {
     super();
-    const { env } = process;
     this.model = required(
-      options.model ?? env.LOCAL_EMBEDDING_MODEL_NAME,
+      options.model ?? readSetting("LOCAL_EMBEDDING_MODEL_NAME"),
       "Local",
       "model",
       "LOCAL_EMBEDDING_MODEL_NAME",
     );
     this.client = {
       baseURL: required(
-        options.baseURL ?? env.LOCAL_EMBEDDING_BASE_URL,
+        options.baseURL ?? readSetting("LOCAL_EMBEDDING_BASE_URL"),
         "Local",
         "baseURL",
         "LOCAL_EMBEDDING_BASE_URL",
       ),
       apiKey: requireApiKey(
-        options.apiKey ?? env.LOCAL_EMBEDDING_API_KEY,
+        options.apiKey ?? readSetting("LOCAL_EMBEDDING_API_KEY"),
         "Local embedding model",
         "LOCAL_EMBEDDING_API_KEY",
       ),
@@ -194,7 +220,9 @@ export class LocalEmbeddingModel extends DeepEvalBaseEmbeddingModel {
 
   async embedTexts(texts: string[]): Promise<number[][]> {
     const { default: OpenAI } = await import("openai");
-    return embedWithOpenAI(new OpenAI(this.client), this.model, texts);
+    const { extraParams, clientOptions } = this.options;
+    const client = new OpenAI({ ...clientOptions, ...this.client });
+    return embedWithOpenAI(client, this.model, texts, extraParams);
   }
 
   getModelName(): string {
@@ -202,7 +230,7 @@ export class LocalEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   }
 }
 
-export interface OllamaEmbeddingModelOptions {
+export interface OllamaEmbeddingModelOptions extends EmbeddingExtras {
   /** Defaults to `LOCAL_EMBEDDING_MODEL_NAME`. */
   model?: string;
   /** Defaults to `LOCAL_EMBEDDING_BASE_URL`, then Ollama's own default. */
@@ -213,26 +241,29 @@ export class OllamaEmbeddingModel extends DeepEvalBaseEmbeddingModel {
   private readonly model: string;
   private readonly baseURL: string;
 
-  constructor(options: OllamaEmbeddingModelOptions = {}) {
+  constructor(private readonly options: OllamaEmbeddingModelOptions = {}) {
     super();
-    const { env } = process;
     this.model = required(
-      options.model ?? env.LOCAL_EMBEDDING_MODEL_NAME,
+      options.model ?? readSetting("LOCAL_EMBEDDING_MODEL_NAME"),
       "Ollama",
       "model",
       "LOCAL_EMBEDDING_MODEL_NAME",
     );
     this.baseURL =
       options.baseURL ??
-      (env.LOCAL_EMBEDDING_BASE_URL || DEFAULT_OLLAMA_BASE_URL);
+      (readSetting("LOCAL_EMBEDDING_BASE_URL") || DEFAULT_OLLAMA_BASE_URL);
   }
 
   async embedTexts(texts: string[]): Promise<number[][]> {
     const { Ollama } = await importOptional("ollama", "Ollama");
-    const client = new Ollama({ host: this.baseURL });
+    const client = new Ollama({
+      ...this.options.clientOptions,
+      host: this.baseURL,
+    });
     const { embeddings } = await client.embed({
       model: this.model,
       input: texts,
+      ...this.options.extraParams,
     });
     return embeddings;
   }

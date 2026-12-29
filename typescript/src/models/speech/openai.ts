@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalBaseSTT,
   DeepEvalBaseTTS,
@@ -33,7 +34,7 @@ export interface OpenAISpeechOptions {
 /** Made on first use, but with the key checked right away. */
 function openAIClient({ apiKey, baseURL }: OpenAISpeechOptions) {
   const key = requireApiKey(
-    apiKey ?? process.env.OPENAI_API_KEY,
+    apiKey ?? readSetting("OPENAI_API_KEY"),
     "OpenAI",
     "OPENAI_API_KEY",
   );

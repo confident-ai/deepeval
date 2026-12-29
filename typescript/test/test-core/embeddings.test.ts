@@ -1,3 +1,6 @@
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import { buildProgram } from "@/cli/index";
 import {
   AzureOpenAIEmbeddingModel,
@@ -71,6 +74,46 @@ describe("choosing an embedding model", () => {
     expect(initializeEmbeddingModel()).toBeInstanceOf(OllamaEmbeddingModel);
     delete process.env.USE_LOCAL_EMBEDDINGS;
     expect(initializeEmbeddingModel()).toBeInstanceOf(OpenAIEmbeddingModel);
+  });
+
+  it("asks for numbers, which some servers send whatever they're asked", async () => {
+    let body: Record<string, unknown> = {};
+    const model = new OpenAIEmbeddingModel({
+      extraParams: { dimensions: 2 },
+      clientOptions: {
+        fetch: async (_url: string, request: { body: string }) => {
+          body = JSON.parse(request.body);
+          return new Response(
+            JSON.stringify({ data: [{ index: 0, embedding: [0.5, 0.25] }] }),
+            { headers: { "content-type": "application/json" } },
+          );
+        },
+      },
+    });
+    expect(await model.embedText("hi")).toEqual([0.5, 0.25]);
+    expect(body).toMatchObject({ encoding_format: "float", dimensions: 2 });
+  });
+
+  it("uses what the CLI saved in an earlier process", () => {
+    const cwd = process.cwd();
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "embeddings-"));
+    fs.mkdirSync(path.join(folder, ".deepeval"));
+    fs.writeFileSync(
+      path.join(folder, ".deepeval", ".deepeval"),
+      JSON.stringify({ AZURE_EMBEDDING_DEPLOYMENT_NAME: "saved" }),
+    );
+    process.env.AZURE_OPENAI_API_KEY = "key";
+    process.env.AZURE_OPENAI_ENDPOINT = "https://example.openai.azure.com/";
+    process.env.OPENAI_API_VERSION = "2025-01-01-preview";
+    try {
+      process.chdir(folder);
+      expect(new AzureOpenAIEmbeddingModel().getModelName()).toBe(
+        "saved (Azure)",
+      );
+    } finally {
+      process.chdir(cwd);
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("has a command to set and unset each provider", () => {

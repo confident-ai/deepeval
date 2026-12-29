@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import type { ZodType } from "zod";
 import { parseNumber } from "@/config/utils";
 import {
@@ -142,7 +143,7 @@ export abstract class DeepEvalBaseLLM {
         : undefined);
     if (!prefix) return undefined;
     const value = parseNumber(
-      process.env[`${prefix}_COST_PER_${direction}_TOKEN`],
+      readSetting(`${prefix}_COST_PER_${direction}_TOKEN`),
     );
     return value !== undefined && value >= 0 ? value : undefined;
   }
@@ -157,7 +158,7 @@ export abstract class DeepEvalBaseLLM {
     }
     return (
       this.temperature ??
-      parseNumber(process.env.TEMPERATURE) ??
+      parseNumber(readSetting("TEMPERATURE")) ??
       DEFAULT_TEMPERATURE
     );
   }

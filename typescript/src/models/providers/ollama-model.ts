@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import type { ZodType } from "zod";
 import {
   DeepEvalBaseLLM,
@@ -36,9 +37,9 @@ export class OllamaModel extends DeepEvalBaseLLM {
       ...extraParams
     } = options;
 
-    super(model ?? process.env.OLLAMA_MODEL_NAME);
+    super(model ?? readSetting("OLLAMA_MODEL_NAME"));
     this.baseURL =
-      baseURL ?? process.env.LOCAL_MODEL_BASE_URL ?? DEFAULT_OLLAMA_BASE_URL;
+      baseURL ?? readSetting("LOCAL_MODEL_BASE_URL") ?? DEFAULT_OLLAMA_BASE_URL;
     this.temperature = temperature;
     this.costPerInputToken = costPerInputToken;
     this.costPerOutputToken = costPerOutputToken;

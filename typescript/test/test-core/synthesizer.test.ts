@@ -338,6 +338,9 @@ describe("generating from documents", () => {
     const latin = write("latin.txt", Buffer.from("café", "latin1"));
     expect(await readDocument(latin)).toEqual(["café"]);
     expect(await readDocument(write("utf8.md", "café"))).toEqual(["café"]);
+    expect(await readDocument(latin, "utf-8")).toEqual(["café"]);
+    expect(await readDocument(latin, "latin-1")).toEqual(["café"]);
+    expect(await readDocument(write("crlf.md", "a\r\nb"))).toEqual(["a\nb"]);
     await expect(readDocument(write("a.csv", ""))).rejects.toThrow(
       "Unsupported file format: .csv",
     );

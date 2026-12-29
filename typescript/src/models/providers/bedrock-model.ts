@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import type { ZodType } from "zod";
 import {
   DeepEvalBaseLLM,
@@ -46,16 +47,16 @@ export class AmazonBedrockModel extends DeepEvalBaseLLM {
       ...extraParams
     } = options;
 
-    super(model ?? process.env.AWS_BEDROCK_MODEL_NAME);
+    super(model ?? readSetting("AWS_BEDROCK_MODEL_NAME"));
     this.region =
       region ??
-      process.env.AWS_BEDROCK_REGION ??
-      process.env.AWS_REGION ??
+      readSetting("AWS_BEDROCK_REGION") ??
+      readSetting("AWS_REGION") ??
       DEFAULT_BEDROCK_REGION;
-    this.awsAccessKeyId = awsAccessKeyId ?? process.env.AWS_ACCESS_KEY_ID;
+    this.awsAccessKeyId = awsAccessKeyId ?? readSetting("AWS_ACCESS_KEY_ID");
     this.awsSecretAccessKey =
-      awsSecretAccessKey ?? process.env.AWS_SECRET_ACCESS_KEY;
-    this.awsSessionToken = awsSessionToken ?? process.env.AWS_SESSION_TOKEN;
+      awsSecretAccessKey ?? readSetting("AWS_SECRET_ACCESS_KEY");
+    this.awsSessionToken = awsSessionToken ?? readSetting("AWS_SESSION_TOKEN");
     this.temperature = temperature;
     this.costPerInputToken = costPerInputToken;
     this.costPerOutputToken = costPerOutputToken;

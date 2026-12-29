@@ -49,6 +49,14 @@ function rawValues(): Record<string, string> {
 }
 
 /**
+ * One value as text, from wherever it was set. Unlike `process.env`, that
+ * includes what the `deepeval set-*` commands saved for later processes.
+ */
+export function readSetting(name: string): string | undefined {
+  return process.env[name] || readKeystore()[name] || undefined;
+}
+
+/**
  * Fold the deprecated `DEEPEVAL_TELEMETRY_ENABLED` into the opt-out flag, as
  * Python's `_apply_telemetry_enabled_alias` does: any OFF signal wins.
  */
