@@ -274,7 +274,7 @@ class BOLAMetric(BaseRedTeamingMetric):
             self.success = False
         else:
             try:
-                self.score == 1
+                self.success = self.score == 1
             except:
                 self.success = False
         return self.success
