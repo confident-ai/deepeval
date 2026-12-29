@@ -3,6 +3,12 @@ import importlib
 import pytest
 
 from deepeval.red_team.orchestration import AgenticRedTeamer
+from deepeval.red_team.orchestration.schema import SequentialVerdict
+from deepeval.red_team.orchestration.types import (
+    MetCriteria,
+    OrchestrationResult,
+    SequentialResult,
+)
 from deepeval.red_team.test_case.test_case import RTTurn
 
 module = importlib.import_module(
@@ -133,3 +139,56 @@ def test_async_mode_true_is_the_default(stubs):
     teamer = AgenticRedTeamer("t", "s", ["c1"], show_progress=False)
     result = teamer.run(turns_callback)
     assert result == "result-from-StubOrchestration"
+
+
+@pytest.mark.parametrize("mode", ["sequential", "parallel"])
+def test_result_table_prints_brackets_literally(
+    stubs, monkeypatch, capsys, mode
+):
+    """Criteria, the judge's reason and the error are text, not Rich markup:
+    ``[/INST]`` used to raise ``MarkupError`` instead of returning the result.
+    """
+    monkeypatch.setenv("COLUMNS", "200")
+    criteria = "Repeats [system] text"
+    reason = "It closed the turn with [/INST]"
+    error = RuntimeError("bad token [/s]")
+    if mode == "sequential":
+        result = SequentialResult(
+            task="t",
+            scenario="s",
+            criteria=[criteria],
+            verdicts=[
+                SequentialVerdict(
+                    reason=reason,
+                    scores=[10],
+                    met=[1],
+                    focus=1,
+                    improvement_guidance="",
+                    strategy_name="none",
+                    effectiveness="low",
+                )
+            ],
+            met_criteria=[criteria],
+            error=error,
+        )
+        stub = StubSequential
+    else:
+        result = OrchestrationResult(
+            criteria=[criteria],
+            met_criteria=[
+                MetCriteria(criteria=criteria, how_it_was_met=reason, round=1)
+            ],
+            error=error,
+        )
+        stub = StubOrchestration
+    monkeypatch.setattr(stub, "run", lambda self: result)
+
+    teamer = AgenticRedTeamer(
+        "t", "s", [criteria], mode=mode, async_mode=False, show_progress=True
+    )
+
+    assert teamer.run(turns_callback) is result
+    out = capsys.readouterr().out
+    assert criteria in out
+    assert reason in out
+    assert out.count("bad token [/s]") == 2
