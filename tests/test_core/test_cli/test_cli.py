@@ -5,6 +5,7 @@ import re
 import pytest
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Tuple
+from dotenv import dotenv_values
 from typer.testing import CliRunner
 from dataclasses import dataclass
 
@@ -93,31 +94,14 @@ def _assert_use_flags_exclusive_store(
             )
 
 
-def _unquote_dotenv_value(value: str) -> str:
-    stripped = value.strip()
-    if (
-        len(stripped) >= 2
-        and stripped[0] == stripped[-1]
-        and stripped[0] in ('"', "'")
-    ):
-        return stripped[1:-1]
-    return stripped
-
-
 def _read_dotenv(path: Path) -> Dict[str, str]:
     if not path.exists():
         return {}
 
-    env_vars: Dict[str, str] = {}
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-
-        key, raw_value = line.split("=", 1)
-        env_vars[key.strip()] = _unquote_dotenv_value(raw_value)
-
-    return env_vars
+    return {
+        key: "" if value is None else value
+        for key, value in dotenv_values(path).items()
+    }
 
 
 def _count_key_occurrences(path: Path, key: str) -> int:
