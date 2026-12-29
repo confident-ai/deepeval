@@ -54,6 +54,7 @@ class MetricConfiguration(BaseModel):
     n: Optional[int] = None
 
     ##### Optional fields #####
+    score_mode: Optional[str] = None
     evaluation_steps: Optional[List[str]] = None
     assessment_questions: Optional[List[str]] = None
     rubric: Optional[List[Dict[str, Any]]] = None
@@ -357,6 +358,15 @@ global_test_run_cache_manager = TestRunCacheManager()
 
 class Cache:
     @staticmethod
+    def _geval_score_mode(metric: BaseMetric) -> Optional[str]:
+        from deepeval.metrics.g_eval.g_eval import GEval
+
+        # Entries written before G-Eval exposed score_mode used automatic scoring.
+        if isinstance(metric, GEval) and metric.score_mode != "auto":
+            return metric.score_mode
+        return None
+
+    @staticmethod
     def get_metric_data(
         metric: BaseMetric, cached_test_case: Optional[CachedTestCase]
     ) -> Optional[CachedMetricData]:
@@ -378,6 +388,8 @@ class Cache:
         metric: BaseMetric,
         metric_configuration: MetricConfiguration,
     ) -> bool:
+        if Cache._geval_score_mode(metric) != metric_configuration.score_mode:
+            return False
         config_fields = [
             "threshold",
             "evaluation_model",
@@ -523,7 +535,7 @@ class Cache:
 
     @staticmethod
     def create_metric_configuration(metric: BaseMetric) -> MetricConfiguration:
-        config_kwargs = {}
+        config_kwargs = {"score_mode": Cache._geval_score_mode(metric)}
         config_fields = [
             "threshold",
             "evaluation_model",
