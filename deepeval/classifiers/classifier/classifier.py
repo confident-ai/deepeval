@@ -795,3 +795,7 @@ class Classifier(BaseClassifier):
         self.classifications: List[Classification] = []
         self.steps = ClassifierSteps()
         self.error = None
+        self.success = None
+        self.confidence = None
+        self.system_one_fallback_reason = None
+        self._system_one_outcomes = None
