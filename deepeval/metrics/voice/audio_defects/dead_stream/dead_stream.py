@@ -163,13 +163,15 @@ class DeadStreamMetric(BaseDefectMetric):
             * sample_rate
         )
         before = words_for_error_rate(
-            self._transcribe(agent[first:stop], sample_rate)
+            self._transcribe(agent[first:stop], sample_rate),
+            keep_decimals=False,
         )
         if not before:
             return False
         across = self._transcribe(agent[first:last], sample_rate).split()
         normalized = [
-            next(iter(words_for_error_rate(word)), "") for word in across
+            next(iter(words_for_error_rate(word, keep_decimals=False)), "")
+            for word in across
         ]
         blocks = [
             block

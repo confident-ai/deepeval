@@ -689,6 +689,18 @@ def _measure_without_llm(turns, **metric_kwargs):
             "My email is J, S, M, I, T, H, 4, 2 at Gmail dot com, thanks",
         ),
         ("The code is A B C one two", "the code is abc12"),
+        ("Take two point five milligrams", "take 2.5 milligrams"),
+        ("It is three fifty today", "it is $3.50 today"),
+        ("Call 555-123-4567", "call 555.123.4567"),
+        ("Take 0.5 milligrams", "take .5 milligrams"),
+        ("Open file 1.2.txt now", "open file 1.2 dot txt now"),
+        ("It costs $3.50 today", "it costs $ 3.50 today"),
+        ("It costs €3.50 today", "it costs 3.50 € today"),
+        ("Version two point five point one", "version 2.5.1"),
+        ("It is .50€ today", "it is €.50 today"),
+        ("Version two point five point one", "version 2.5 point 1"),
+        ("Pay €7.50 2.5 times", "pay 7.50€ 2.5 times"),
+        ("Pay €7.50 3 times", "pay 7.50 € 3 times"),
     ],
 )
 def test_harmless_differences_are_not_misheard_words(spoken, transcribed):
@@ -705,6 +717,21 @@ def test_a_wrong_number_is_one_misheard_word():
         1,
         6,
     )
+
+
+def test_a_missing_decimal_point_is_one_misheard_word():
+    assert word_errors(
+        "take 2.5 milligrams daily", "take 25 milligrams daily"
+    ) == (1, 4)
+    assert word_errors(
+        "take .5 milligrams daily", "take 5 milligrams daily"
+    ) == (1, 4)
+
+
+def test_a_written_decimal_is_not_merged_with_the_next_number():
+    assert word_errors("take 2.5 two tablets", "take 2.52 tablets") == (2, 4)
+    assert word_errors("from 2.5 - 3.5 now", "from 2.53.5 now") == (2, 4)
+    assert word_errors("take 2.5 $3 pills", "take 2.53 pills") == (2, 4)
 
 
 def test_a_wrong_letter_in_a_spelled_word_is_one_misheard_word():
