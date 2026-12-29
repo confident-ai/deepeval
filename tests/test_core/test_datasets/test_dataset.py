@@ -833,3 +833,64 @@ class TestDatasetVersion:
 
         assert test_cases[0]._dataset_id == "dataset-id"
         assert test_cases[0]._dataset_version == "00.00.03"
+
+
+class TestGoldenDatasetRank:
+    """Every golden carries the rank it sits at, so trace-scoped evaluations
+    can tell the cases apart (the rank becomes the reported test case order
+    and default name)."""
+
+    def test_constructor_assigns_rank_in_order(self):
+        goldens = [Golden(input=f"q{i}") for i in range(3)]
+        dataset = EvaluationDataset(goldens=goldens)
+
+        assert [g._dataset_rank for g in dataset.goldens] == [0, 1, 2]
+
+    def test_add_golden_assigns_rank_in_order(self):
+        dataset = EvaluationDataset()
+        for i in range(3):
+            dataset.add_golden(Golden(input=f"q{i}"))
+
+        assert [g._dataset_rank for g in dataset.goldens] == [0, 1, 2]
+
+    def test_goldens_setter_assigns_rank_in_order(self):
+        dataset = EvaluationDataset()
+        dataset.goldens = [Golden(input=f"q{i}") for i in range(2)]
+
+        assert [g._dataset_rank for g in dataset.goldens] == [0, 1]
+
+    def test_conversational_goldens_assign_rank_in_order(self):
+        from_constructor = EvaluationDataset(
+            goldens=[
+                ConversationalGolden(scenario="s0"),
+                ConversationalGolden(scenario="s1"),
+            ]
+        )
+        assert [g._dataset_rank for g in from_constructor.goldens] == [0, 1]
+
+        added = EvaluationDataset()
+        added.add_golden(ConversationalGolden(scenario="s0"))
+        added.add_golden(ConversationalGolden(scenario="s1"))
+        assert [g._dataset_rank for g in added.goldens] == [0, 1]
+
+    def test_rank_reaches_the_reported_test_case_order(self, monkeypatch):
+        from deepeval.constants import PYTEST_RUN_TEST_NAME
+        from deepeval.test_case.api import create_api_test_case
+
+        # outside `deepeval test run` there is no run name to fall back on
+        monkeypatch.delenv(PYTEST_RUN_TEST_NAME, raising=False)
+
+        dataset = EvaluationDataset(
+            goldens=[Golden(input=f"q{i}") for i in range(3)]
+        )
+        api_test_cases = []
+        for golden in dataset.goldens:
+            test_case = LLMTestCase(input=golden.input, actual_output="out")
+            # the same hand-off trace-scoped evaluation does
+            test_case._dataset_rank = golden._dataset_rank
+            api_test_cases.append(
+                create_api_test_case(test_case=test_case, index=None)
+            )
+
+        assert [case.order for case in api_test_cases] == [0, 1, 2]
+        assert len({case.name for case in api_test_cases}) == 3
