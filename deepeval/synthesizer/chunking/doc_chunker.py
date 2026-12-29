@@ -72,7 +72,10 @@ def get_chromadb():
 
 
 def _shared_collection_name(
-    source_file: str, chunk_size: int, chunk_overlap: int
+    source_file: str,
+    chunk_size: int,
+    chunk_overlap: int,
+    content_hash: str = "",
 ) -> str:
     """Name of a document's collection on a client shared by many documents.
 
@@ -80,14 +83,25 @@ def _shared_collection_name(
     with an alphanumeric character and without "..", so the file name is reduced
     to [a-zA-Z0-9_-]. A short hash
     of the full path keeps documents with the same file name (e.g. `a/faq.md`
-    and `b/faq.md`) from sharing a collection.
+    and `b/faq.md`) from sharing a collection, and a short hash of the loaded
+    text keeps an edited document from reusing its pre-edit chunks.
     """
     stem = os.path.splitext(os.path.basename(source_file))[0]
     stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", stem).strip("_-")[:24] or "doc"
     path_hash = hashlib.sha256(
         os.path.abspath(source_file).encode("utf-8")
     ).hexdigest()[:8]
-    return f"{stem}_{path_hash}_processed_chunks_{chunk_size}_{chunk_overlap}"
+    name = f"{stem}_{path_hash}_processed_chunks_{chunk_size}_{chunk_overlap}"
+    return f"{name}_{content_hash}" if content_hash else name
+
+
+def _sections_content_hash(sections: List["LCDocument"]) -> str:
+    """Short hash of the loaded sections' text, for cache-keying chunks."""
+    digest = hashlib.sha256()
+    for section in sections:
+        digest.update(section.page_content.encode("utf-8"))
+        digest.update(b"\x00")
+    return digest.hexdigest()[:8]
 
 
 class DocumentChunker:
@@ -136,12 +150,16 @@ class DocumentChunker:
                 path=f".vector_db/{document_name}",
                 settings=ChromaSettings(anonymized_telemetry=True),
             )
-            default_coll = f"processed_chunks_{chunk_size}_{chunk_overlap}"
-        else:
-            # namespace by doc to support sharing a single client across many docs
-            default_coll = _shared_collection_name(
-                self.source_file, chunk_size, chunk_overlap
-            )
+        # Namespace by document path and contents on every path, so a
+        # same-named document from another folder, or this document after
+        # an edit, never reuses cached chunks that are not its own. An
+        # explicitly passed collection_name still wins.
+        default_coll = _shared_collection_name(
+            self.source_file,
+            chunk_size,
+            chunk_overlap,
+            _sections_content_hash(self.sections),
+        )
         collection_name = collection_name or default_coll
 
         try:
@@ -202,12 +220,16 @@ class DocumentChunker:
                 path=f".vector_db/{document_name}",
                 settings=ChromaSettings(anonymized_telemetry=True),
             )
-            default_coll = f"processed_chunks_{chunk_size}_{chunk_overlap}"
-        else:
-            # namespace by doc to support sharing a single client across many docs
-            default_coll = _shared_collection_name(
-                self.source_file, chunk_size, chunk_overlap
-            )
+        # Namespace by document path and contents on every path, so a
+        # same-named document from another folder, or this document after
+        # an edit, never reuses cached chunks that are not its own. An
+        # explicitly passed collection_name still wins.
+        default_coll = _shared_collection_name(
+            self.source_file,
+            chunk_size,
+            chunk_overlap,
+            _sections_content_hash(self.sections),
+        )
         collection_name = collection_name or default_coll
 
         try:
