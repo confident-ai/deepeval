@@ -1,3 +1,4 @@
+import warnings
 from typing import Optional, Tuple, Union, Dict, List
 from pydantic import BaseModel, SecretStr
 
@@ -50,6 +51,11 @@ _ADAPTIVE_THINKING_PREFIXES = (
 )
 
 _SCHEMA_REJECTION_MARKERS = ("output_config", "output_format", "schema")
+
+# anthropic 1.0 removed these from `messages.create`. 1.x still sends API
+# version 2023-06-01, which accepts them in the request body; 2.x sends
+# 2026-10-21, which rejects them with a 400 even at their default values.
+_SAMPLING_PARAMS = ("temperature", "top_p", "top_k")
 
 
 def _is_schema_rejection(error: Exception) -> bool:
@@ -166,6 +172,7 @@ class AnthropicModel(DeepEvalBaseLLM):
         else:
             self._max_tokens = DEFAULT_MAX_TOKENS
         self._structured_outputs_rejected = False
+        self._warned_sampling_dropped = False
 
         self._adaptive_thinking = model.startswith(_ADAPTIVE_THINKING_PREFIXES)
         if self._thinking and not self._adaptive_thinking:
@@ -321,12 +328,40 @@ class AnthropicModel(DeepEvalBaseLLM):
             )
         ):
             create_kwargs["temperature"] = self.temperature
+        self._route_sampling_params(create_kwargs)
         if output_format is not None:
             create_kwargs["output_config"] = {
                 **(create_kwargs.get("output_config") or {}),
                 "format": output_format,
             }
         return create_kwargs
+
+    def _route_sampling_params(self, create_kwargs: Dict) -> None:
+        version = getattr(self._anthropic_module(), "__version__", "0")
+        sdk_major = int(version.split(".")[0])
+        if sdk_major < 1:
+            return
+        sampling = {
+            key: create_kwargs.pop(key)
+            for key in _SAMPLING_PARAMS
+            if key in create_kwargs
+        }
+        # A caller's own `extra_body` is sent as given and wins over the
+        # named value, as the SDK does on 0.x.
+        extra_body = create_kwargs.get("extra_body") or {}
+        sampling = {k: v for k, v in sampling.items() if k not in extra_body}
+        if not sampling:
+            return
+        if sdk_major == 1:
+            create_kwargs["extra_body"] = {**sampling, **extra_body}
+        elif not self._warned_sampling_dropped:
+            self._warned_sampling_dropped = True
+            warnings.warn(
+                f"Not sending {', '.join(sampling)} to Anthropic: the API "
+                f"version used by anthropic {version} rejects sampling "
+                "parameters, so the API defaults apply.",
+                UserWarning,
+            )
 
     def _parse_message(self, message, schema: Optional[BaseModel]):
         cost = self.calculate_cost(
