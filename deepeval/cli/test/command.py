@@ -142,6 +142,11 @@ def run(
         "-o",
         help="Mark this test run as the official baseline on Confident AI.",
     ),
+    show_outputs: bool = typer.Option(
+        False,
+        "--show-outputs",
+        help="Show actual and expected outputs for single-turn cases in the results table.",
+    ),
 ):
     """Run a test"""
     delete_file_if_exists(TEMP_FILE_PATH)
@@ -219,7 +224,7 @@ def run(
     end_time = time.perf_counter()
     run_duration = end_time - start_time
     uploaded = global_test_run_manager.wrap_up_test_run(
-        run_duration, True, display
+        run_duration, True, display, show_outputs
     )
     confident_test_run_id = uploaded[1] if uploaded else None
     if confident_test_run_id:

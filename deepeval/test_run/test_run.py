@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from typing import Any, Optional, List, Dict, Union, Tuple
 import sys
 from rich.table import Table
+from rich.text import Text
 from rich.console import Console
 from rich import print
 
@@ -1044,6 +1045,7 @@ class TestRunManager:
         fail_count: int,
         flaky_pass_count: int = 0,
         flaky_fail_count: int = 0,
+        outputs: Tuple[Optional[str], ...] = (),
     ):
         """Add test case header row with name and success rate."""
         success_rate = self._calculate_success_rate(pass_count, fail_count)
@@ -1054,6 +1056,7 @@ class TestRunManager:
             test_case_name,
             *[""] * 3,
             rate_str,
+            *(Text(output or "") for output in outputs),
         )
 
     def _add_metric_rows(self, table: Table, metrics_data: List[MetricData]):
@@ -1093,7 +1096,10 @@ class TestRunManager:
         table.add_row(*[""] * len(table.columns))
 
     def display_results_table(
-        self, test_run: TestRun, display: TestRunResultDisplay
+        self,
+        test_run: TestRun,
+        display: TestRunResultDisplay,
+        show_outputs: bool = False,
     ):
         """Display test results in a formatted table."""
 
@@ -1106,6 +1112,8 @@ class TestRunManager:
             "Status",
             "Overall Success Rate",
         ]
+        if show_outputs and test_run.test_cases:
+            column_names.extend(["Actual output", "Expected output"])
 
         for name in column_names:
             table.add_column(name, **column_config)
@@ -1132,6 +1140,11 @@ class TestRunManager:
                 fail_count,
                 flaky_pass_count,
                 flaky_fail_count,
+                outputs=(
+                    (test_case.actual_output, test_case.expected_output)
+                    if show_outputs
+                    else ()
+                ),
             )
             self._add_metric_rows(table, test_case.metrics_data)
             self._add_classification_rows(table, classifications)
@@ -1545,6 +1558,7 @@ class TestRunManager:
         runDuration: float,
         display_table: bool = True,
         display: Optional[TestRunResultDisplay] = TestRunResultDisplay.ALL,
+        show_outputs: bool = False,
     ) -> Optional[Tuple[str, str]]:
         test_run = self.get_test_run()
         if test_run is None:
@@ -1590,7 +1604,9 @@ class TestRunManager:
         global_test_run_cache_manager.wrap_up_cached_test_run()
 
         if display_table:
-            self.display_results_table(test_run, display)
+            self.display_results_table(
+                test_run, display, show_outputs=show_outputs
+            )
 
         if test_run.hyperparameters is None:
             console.print(
