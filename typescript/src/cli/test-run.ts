@@ -87,7 +87,7 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
 
   const hook = tracesAutomatically() ? automaticTracingHook() : undefined;
   const execArgv = hook ? ["--import", hook] : [];
-  postedTestRun.set(null);
+  postedTestRun.set({});
   const { startVitest, version } = await import("vitest/node");
   // Vitest 4 removed them, and warns when they're passed.
   const hasPoolOptions = parseInt(version, 10) < 4;
@@ -133,8 +133,8 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
   // couldn't be imported.
   const exitCode = failed ? 1 : Number(process.exitCode ?? 0);
 
-  const testRunId = postedTestRun.get();
-  if (testRunId) await linkTestRunToRepository(testRunId, exitCode);
+  for (const testRunId of postedTestRun.get())
+    await linkTestRunToRepository(testRunId, exitCode);
   if (!isInCi()) {
     saveInvocation({ paths: opts.paths, flags: repeatableFlags(opts) });
     printLinkCiHint();

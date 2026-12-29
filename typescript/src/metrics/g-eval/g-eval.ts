@@ -1,3 +1,4 @@
+import { SharedSteps } from "@/metrics/g-eval/shared-steps";
 import { BaseMetric, resolveThreshold } from "@/metrics/base-metrics";
 import { LLMTestCase, SingleTurnParams } from "@/test-case";
 import { DeepEvalBaseLLM } from "@/models";
@@ -55,6 +56,9 @@ export class GEval extends BaseMetric {
   private readonly scoreRange: [number, number];
   private readonly scoreRangeSpan: number;
   private readonly includeGEvalSuffix: boolean;
+  /** The ones passed in, rather than written from the criteria. */
+  private readonly givenSteps?: string[];
+  private readonly generatedSteps = new SharedSteps();
   private readonly topLogprobs: number;
 
   constructor(options: GEvalMetricOptions) {
@@ -90,6 +94,7 @@ export class GEval extends BaseMetric {
       options.evaluationSteps && options.evaluationSteps.length > 0
         ? options.evaluationSteps
         : undefined;
+    this.givenSteps = this.evaluationSteps;
     this.includeGEvalSuffix = options.includeGEvalSuffix ?? true;
     this.topLogprobs = options.topLogprobs ?? 20;
 
@@ -97,6 +102,10 @@ export class GEval extends BaseMetric {
     this.model = model;
     this.usingNativeModel = usingNativeModel;
     this.evaluationModel = this.model.getModelName();
+  }
+
+  cacheConfiguration(): Record<string, unknown> {
+    return { evaluationSteps: this.givenSteps };
   }
 
   async measure(testCase: LLMTestCase): Promise<number> {
@@ -136,7 +145,13 @@ export class GEval extends BaseMetric {
   }
 
   private async generateEvaluationSteps(): Promise<string[]> {
-    if (this.evaluationSteps) return this.evaluationSteps;
+    return (
+      this.evaluationSteps ??
+      this.generatedSteps.get(() => this.writeEvaluationSteps())
+    );
+  }
+
+  private async writeEvaluationSteps(): Promise<string[]> {
     const prompt = this.evaluationParams
       ? this.getPrompt("generate_evaluation_steps", {
           criteria: this.criteria,

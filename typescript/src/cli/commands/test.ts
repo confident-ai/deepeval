@@ -71,7 +71,7 @@ export function registerTestCommands(program: Command): void {
     )
     .option(
       "-i, --ignore-errors",
-      "Ignore metric errors instead of failing the test case.",
+      "Go on when a metric throws an error, and count it as failed.",
     )
     .option(
       "-s, --skip-on-missing-params",

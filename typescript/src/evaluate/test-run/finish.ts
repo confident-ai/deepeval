@@ -3,8 +3,10 @@ import { createInterface } from "readline";
 import { envBool } from "@/env-flags";
 import { DeepEvalError } from "@/errors";
 import {
+  IncompleteUploadError,
   postPersistedTestRun,
   type PersistedCase,
+  type PostedTestRun,
   type PostTestRunOptions,
 } from "@/evaluate/confident";
 import type { DisplayConfig } from "@/evaluate/configs";
@@ -24,9 +26,7 @@ import { formatSource } from "@/sqlite-store/store";
 
 const logger = getLogger("deepeval.test-run");
 
-export interface FinishedTestRun {
-  link: string | null;
-  testRunId: string | null;
+export interface FinishedTestRun extends PostedTestRun {
   /** What `deepeval inspect` opens this run from, if it was saved. */
   source: string | null;
 }
@@ -41,16 +41,16 @@ function saveLatest(run: LocalTestRun): string | null {
 }
 
 const POSTED_KEY = "__deepeval_posted_test_run__";
-const shared = globalThis as { [POSTED_KEY]?: string | null };
+const shared = globalThis as { [POSTED_KEY]?: string[] };
 
 /**
- * The run `deepeval test run` posted. Kept on `globalThis` as Vitest wraps the
+ * The runs `deepeval test run` posted. Kept on `globalThis` as Vitest wraps the
  * run up from its own copy of this module.
  */
 export const postedTestRun = {
-  get: () => shared[POSTED_KEY] ?? null,
-  set: (id: string | null) => {
-    shared[POSTED_KEY] = id;
+  get: () => shared[POSTED_KEY] ?? [],
+  set: ({ testRunId, otherTestRunId }: Partial<PostedTestRun>) => {
+    shared[POSTED_KEY] = [testRunId, otherTestRunId].filter((id) => id != null);
   },
 };
 
@@ -77,7 +77,7 @@ export async function finishTestRun(
   // fails or there is no API key yet.
   const isSaved = saveLatest(run) !== null;
 
-  let posted: Pick<FinishedTestRun, "link" | "testRunId"> = {
+  let posted: PostedTestRun = {
     link: null,
     testRunId: null,
   };
@@ -106,9 +106,11 @@ export async function finishTestRun(
   if (failure !== undefined)
     throw new DeepEvalError(
       `Couldn't upload the test run to Confident AI: ${(failure as Error).message}` +
-        (isSaved
-          ? "\nIts results are saved. Upload them with: npx deepeval view"
-          : ""),
+        (!isSaved
+          ? ""
+          : failure instanceof IncompleteUploadError
+            ? "\nIts results are saved. `npx deepeval view` uploads all of them again, as a new test run."
+            : "\nIts results are saved. Upload them with: npx deepeval view"),
     );
   return { ...posted, source };
 }

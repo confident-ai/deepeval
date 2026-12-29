@@ -196,6 +196,7 @@ function fail(
     metric.skipped = true;
   } else if (options.ignoreErrors) {
     metric.error = (err as Error).message;
+    metric.success = metric.threshold === null ? undefined : false;
   } else {
     throw err;
   }

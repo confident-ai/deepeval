@@ -1,3 +1,4 @@
+import { SharedSteps } from "@/metrics/g-eval/shared-steps";
 import { BaseConversationalMetric } from "@/metrics/base-conversational-metric";
 import { resolveThreshold } from "@/metrics/base-metrics";
 import { ConversationalTestCase, MultiTurnParams } from "@/test-case";
@@ -64,6 +65,7 @@ export class ConversationalGEval extends BaseConversationalMetric {
   rubric?: Rubric[];
   readonly metricName: string;
   private readonly includeGEvalSuffix: boolean;
+  private readonly generatedSteps = new SharedSteps();
   private readonly topLogprobs: number;
 
   constructor(options: ConversationalGEvalMetricOptions) {
@@ -138,7 +140,13 @@ export class ConversationalGEval extends BaseConversationalMetric {
   }
 
   private async generateEvaluationSteps(): Promise<string[]> {
-    if (this.evaluationSteps) return this.evaluationSteps;
+    return (
+      this.evaluationSteps ??
+      this.generatedSteps.get(() => this.writeEvaluationSteps())
+    );
+  }
+
+  private async writeEvaluationSteps(): Promise<string[]> {
     const prompt = this.getPrompt("generate_evaluation_steps", {
       criteria: this.criteria,
       parameters: constructConversationalGEvalTurnParamsString(

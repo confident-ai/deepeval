@@ -5,7 +5,9 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { BaseMetric } from "@/metrics";
 import { GEval } from "@/metrics/g-eval/g-eval";
+import { PatternMatchMetric } from "@/metrics/pattern-match/pattern-match";
 import { LLMTestCase } from "@/test-case";
 import { DeepEvalBaseLLM } from "@/models";
 import {
@@ -32,7 +34,7 @@ class StaticJudge extends DeepEvalBaseLLM {
 const judge = new StaticJudge();
 const testCase = new LLMTestCase({ input: "Hi", actualOutput: "Hello" });
 
-const metricData = (metric: GEval): MetricData => ({
+const metricData = (metric: BaseMetric): MetricData => ({
   name: metric.name,
   threshold: null,
   success: true,
@@ -52,7 +54,7 @@ const geval = (overrides: Partial<ConstructorParameters<typeof GEval>[0]>) =>
     ...overrides,
   } as ConstructorParameters<typeof GEval>[0]);
 
-const cacheFor = (metric: GEval) => {
+const cacheFor = (metric: BaseMetric) => {
   cacheMetricData(testCase, metric, metricData(metric));
   flushCache();
 };
@@ -127,4 +129,31 @@ test("cache files written before these fields were recorded do not reuse", () =>
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const freshCache = require("@/evaluate/test-run/cache");
   expect(freshCache.getCachedMetricData(testCase, geval({}))).toBeNull();
+});
+
+test("a metric's own options split the cache", () => {
+  const matches = (pattern: string) => new PatternMatchMetric({ pattern });
+  cacheFor(matches("^a$"));
+  expect(getCachedMetricData(testCase, matches("^a$"))).not.toBeNull();
+  expect(getCachedMetricData(testCase, matches("^b$"))).toBeNull();
+
+  cacheFor(geval({ evaluationSteps: ["Check the tone"] }));
+  const other = geval({ evaluationSteps: ["Check the facts"] });
+  expect(getCachedMetricData(testCase, other)).toBeNull();
+});
+
+test("a metric that doesn't say what it depends on isn't reused", () => {
+  class Mine extends BaseMetric {
+    constructor() {
+      super(0.5);
+    }
+    get name() {
+      return "Mine";
+    }
+    async measure() {
+      return 1;
+    }
+  }
+  cacheFor(new Mine());
+  expect(getCachedMetricData(testCase, new Mine())).toBeNull();
 });

@@ -1,3 +1,4 @@
+import { SharedSteps } from "@/metrics/g-eval/shared-steps";
 import { ZodType } from "zod";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import { DeepAcyclicGraph } from "@/metrics/dag/graph";
@@ -18,6 +19,7 @@ const isShared = (value: object): boolean =>
   value instanceof DeepEvalBaseEmbeddingModel ||
   value instanceof DeepEvalBaseSystemOneModel ||
   value instanceof DeepAcyclicGraph ||
+  value instanceof SharedSteps ||
   value instanceof ZodType ||
   value instanceof ToolCall;
 
@@ -91,12 +93,16 @@ export function canCopyInstance(instance: object): boolean {
 export const canCopyMetric = (metric: BaseMetricCore): boolean =>
   canCopyInstance(metric);
 
+/** As written, and as TypeScript, Babel, SWC and esbuild rewrite them. */
+const PRIVATE_FIELDS =
+  /\bthis\.#|_classPrivateField|_class_private_|__private(Add|Get|Set|Method)\b/;
+
 /** They stay behind when an instance is copied, and break its methods. */
 function hasPrivateFields(instance: object): boolean {
   let prototype = Object.getPrototypeOf(instance);
   while (prototype && prototype !== Object.prototype) {
     const source = Function.prototype.toString.call(prototype.constructor);
-    if (/\bthis\.#|__classPrivateField/.test(source)) return true;
+    if (PRIVATE_FIELDS.test(source)) return true;
     prototype = Object.getPrototypeOf(prototype);
   }
   return false;

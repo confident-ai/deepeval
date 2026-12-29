@@ -220,7 +220,10 @@ export function buildTestCaseEntry(
   const results = {
     success: caseVerdict(evaluated),
     flaky: testCase.flaky,
-    metricsData: withoutExpectations(metricsData).map(convertMetricData),
+    // It has no way to say that one was skipped.
+    metricsData: withoutExpectations(metricsData)
+      .filter(({ skipped }) => !skipped)
+      .map(convertMetricData),
     classifications: classifications?.length
       ? classifications.map((each) => ApiClassificationSchema.parse(each))
       : undefined,
@@ -258,11 +261,21 @@ export interface PostTestRunOptions {
   hyperparameters?: ProcessedHyperparameters;
 }
 
+export interface PostedTestRun {
+  link: string | null;
+  testRunId: string | null;
+  /** The multi-turn cases', when a run had both kinds. */
+  otherTestRunId?: string;
+}
+
+/** Some of the run is on Confident AI already, so another upload repeats it. */
+export class IncompleteUploadError extends DeepEvalError {}
+
 async function sendTestRun(
   persisted: PersistedCase[],
   runDuration: number,
   options: PostTestRunOptions,
-): Promise<{ link: string | null; testRunId: string | null }> {
+): Promise<PostedTestRun> {
   const { official, silent, identifier, testFile, hyperparameters } = options;
   const apiKey = process.env.CONFIDENT_API_KEY;
   if (!apiKey || apiKey.trim() === "" || persisted.length === 0) {
@@ -354,7 +367,7 @@ async function sendTestRun(
     for (const batch of moreConversations)
       await add({ testCases: [], conversationalTestCases: batch });
   } catch (error) {
-    throw new DeepEvalError(
+    throw new IncompleteUploadError(
       `Some test cases couldn't be sent to Confident AI. The incomplete test run is at ${link}: ${(error as Error).message}`,
     );
   }
@@ -368,8 +381,25 @@ export async function postPersistedTestRun(
   persisted: PersistedCase[],
   runDuration: number,
   options: PostTestRunOptions = {},
-): Promise<{ link: string | null; testRunId: string | null }> {
-  return sendTestRun(persisted, runDuration, options);
+): Promise<PostedTestRun> {
+  const singleTurn = persisted.filter(({ conversational }) => !conversational);
+  const multiTurn = persisted.filter(({ conversational }) => conversational);
+  const hasBoth = [singleTurn, multiTurn].every((cases) =>
+    cases.some(({ displayOnly }) => !displayOnly),
+  );
+  if (!hasBoth) return sendTestRun(persisted, runDuration, options);
+
+  // Confident AI takes one kind in a test run.
+  const first = await sendTestRun(singleTurn, runDuration, options);
+  if (!first.testRunId) return first;
+  try {
+    const second = await sendTestRun(multiTurn, runDuration, options);
+    return { ...first, otherTestRunId: second.testRunId ?? undefined };
+  } catch (error) {
+    throw new IncompleteUploadError(
+      `The single-turn test cases are at ${first.link}, but the multi-turn ones couldn't be sent to Confident AI: ${(error as Error).message}`,
+    );
+  }
 }
 
 function arenaMetricData(

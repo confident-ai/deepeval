@@ -81,11 +81,18 @@ export function caseVerdict({
   metricsData,
   classifications = [],
   failed,
-}: Pick<EvaluatedCase, "metricsData" | "classifications" | "failed">):
-  | boolean
-  | undefined {
+  componentFailed,
+}: Pick<
+  EvaluatedCase,
+  "metricsData" | "classifications" | "failed" | "componentFailed"
+>): boolean | undefined {
   const verdicts = classifications.map(({ success }) => success);
-  if (failed || !aggregateSuccess(metricsData) || verdicts.includes(false))
+  if (
+    failed ||
+    componentFailed ||
+    !aggregateSuccess(metricsData) ||
+    verdicts.includes(false)
+  )
     return false;
   const isUndecided =
     metricsData.every(({ skipped }) => skipped) &&
@@ -190,6 +197,8 @@ export interface EvaluatedCase {
   testName?: string;
   /** The agent itself failed, so there was nothing to judge. */
   failed?: boolean;
+  /** A metric on one of its spans failed, whose results aren't in this case. */
+  componentFailed?: boolean;
   /** A serialized trace (TraceApi) to embed + link on the posted test case. */
   trace?: unknown;
   // True when this case is the trace scope rather than a single span.

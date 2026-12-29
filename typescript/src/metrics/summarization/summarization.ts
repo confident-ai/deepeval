@@ -84,6 +84,7 @@ export class SummarizationMetric extends BaseMetric {
   coverageVerdicts: SummarizationCoverageVerdict[] = [];
   alignmentVerdicts: SummarizationAlignmentVerdict[] = [];
   assessmentQuestions?: string[];
+  private readonly givenQuestions?: string[];
   private readonly n: number;
   private readonly truthsExtractionLimit?: number;
 
@@ -107,11 +108,21 @@ export class SummarizationMetric extends BaseMetric {
       options.assessmentQuestions && options.assessmentQuestions.length > 0
         ? options.assessmentQuestions
         : undefined;
+    this.givenQuestions = this.assessmentQuestions;
     this.truthsExtractionLimit =
       options.truthsExtractionLimit != null
         ? Math.max(options.truthsExtractionLimit, 0)
         : undefined;
     initializeMetricModels(this, options);
+  }
+
+  cacheConfiguration(): Record<string, unknown> {
+    return {
+      n: this.n,
+      // Not the ones it writes itself, which differ each time.
+      assessmentQuestions: this.givenQuestions,
+      truthsExtractionLimit: this.truthsExtractionLimit,
+    };
   }
 
   async measure(testCase: LLMTestCase): Promise<number> {

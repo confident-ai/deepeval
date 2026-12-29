@@ -104,6 +104,13 @@ export class FaithfulnessMetric extends BaseMetric {
     this.penalizeAmbiguousClaims = options.penalizeAmbiguousClaims ?? false;
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return {
+      truthsExtractionLimit: this.truthsExtractionLimit,
+      penalizeAmbiguousClaims: this.penalizeAmbiguousClaims,
+    };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();

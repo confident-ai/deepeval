@@ -235,6 +235,7 @@ export async function runCallbackMetrics(
     validateExpectationCoverage([golden ?? {}]);
   }
   const allMetrics: MetricData[] = [];
+  const componentMetrics: MetricData[] = [];
   let turnCase: EvaluatedCase | undefined;
 
   for (const trace of traces) {
@@ -249,6 +250,7 @@ export async function runCallbackMetrics(
         turnCase = c;
         continue; // recorded below, with the trace attached
       }
+      componentMetrics.push(...c.metricsData);
       globalResultCollector.record({ ...c, displayOnly: true });
     }
     allMetrics.push(...cases.flatMap((c) => c.metricsData));
@@ -264,6 +266,7 @@ export async function runCallbackMetrics(
       trace: traceApi,
       testName,
       failed,
+      componentFailed: !aggregateSuccess(componentMetrics),
     });
   }
   if (failed)

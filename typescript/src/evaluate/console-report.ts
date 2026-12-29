@@ -455,7 +455,7 @@ function aggregateRows(testResults: TestResult[]): string[][] {
         scoreCount: 0,
       };
       a.total += 1;
-      if (m.success !== undefined) {
+      if (m.success !== undefined && !m.skipped) {
         a.verdicts += 1;
         if (m.success) a.passes += 1;
         if (m.flaky) a.flaky += 1;
@@ -608,11 +608,10 @@ function renderMarkdownReport(sorted: TestResult[]): string {
               : "❌";
       const score = m.score != null ? m.score.toFixed(2) : "N/A";
       const thresh = m.threshold != null ? m.threshold.toFixed(2) : "N/A";
-      const reason = String(m.reason ?? m.error ?? "N/A").replace(
-        /\n/g,
-        " <br> ",
+      const reason = markdownCell(String(m.reason ?? m.error ?? "N/A"));
+      md.push(
+        `| ${icon} | **${markdownCell(m.name)}** | ${score} | ${thresh} | ${reason} |`,
       );
-      md.push(`| ${icon} | **${m.name}** | ${score} | ${thresh} | ${reason} |`);
     }
     if (classifications.length > 0) {
       md.push("\n### Classifiers\n");

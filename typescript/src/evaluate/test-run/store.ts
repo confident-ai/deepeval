@@ -93,7 +93,7 @@ export async function wrapUpTestRun(
     testFile: options.testFile,
     hyperparameters,
   });
-  postedTestRun.set(finished.testRunId);
+  postedTestRun.set(finished);
   return finished;
 }
 

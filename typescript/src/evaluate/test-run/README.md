@@ -55,8 +55,8 @@ themselves, as Python's `get_is_running_deepeval()` guard does.
 ### 2. Error handling is configurable (ported)
 
 `run-metrics.ts` reads `--ignore-errors` / `--skip-on-missing-params` out of the
-environment via `env-flags.ts`, so a flaky provider call no longer hard-fails a CI
-run with no escape hatch.
+environment via `env-flags.ts`. With `-i`, a metric that throws is recorded with its
+error, the rest of the run goes on, and its test case fails, as in Python.
 
 `-i` is `--ignore-errors` and `-id` is `--identifier`, as in Python. `-i` used to
 be `--identifier` here, so `normalizeTestRunArgs` rejects `-i "name"`.

@@ -195,6 +195,15 @@ export abstract class BaseMetricCore {
     return undefined;
   }
 
+  /**
+   * The options of its own that change a score, for results to be reused only
+   * with the same ones. `undefined` keeps them from being reused, which is all
+   * that's safe for a metric that doesn't say. Override it in yours to allow it.
+   */
+  cacheConfiguration(): Record<string, unknown> | undefined {
+    return this.templateClass ? {} : undefined;
+  }
+
   protected async startProgress(): Promise<void> {
     // Before the indicator check, which a batch run turns off: this is the one
     // call every metric makes on its way into `measure()`, bare or not.

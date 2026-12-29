@@ -77,6 +77,10 @@ export class NonAdviceMetric extends BaseMetric {
     initializeMetricModels(this, options);
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { adviceTypes: this.adviceTypes };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();

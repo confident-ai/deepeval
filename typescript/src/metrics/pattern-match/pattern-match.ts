@@ -42,6 +42,10 @@ export class PatternMatchMetric extends BaseMetric {
     }
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { pattern: String(this.regex) };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();

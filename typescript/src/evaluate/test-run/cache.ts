@@ -19,7 +19,8 @@ import { toJsonSchema } from "@/models/utils";
 import type { AnyTestCase, MetricData } from "@/evaluate/types";
 
 const logger = getLogger("deepeval.cache");
-const CACHE_VERSION = 1;
+/** Bumped when older entries could be reused for something else. */
+const CACHE_VERSION = 2;
 
 /** The metric knobs that change a score. */
 interface MetricConfiguration {
@@ -36,6 +37,8 @@ interface MetricConfiguration {
   topLogprobs?: number | null;
   /** Fingerprint of the user's prompt overrides, never the functions. */
   evaluationTemplate?: string | null;
+  /** The metric's own options, as JSON. */
+  options?: string;
 }
 
 /** Read off a metric without importing the metric classes into the cache. */
@@ -141,6 +144,10 @@ function fieldsMetricsRead(testCase: AnyTestCase): Record<string, unknown> {
     expectedTools: testCase.expectedTools,
     metadata: testCase.metadata,
     tags: testCase.tags,
+    mcpServers: testCase.mcpServers,
+    mcpToolsCalled: testCase.mcpToolsCalled,
+    mcpResourcesCalled: testCase.mcpResourcesCalled,
+    mcpPromptsCalled: testCase.mcpPromptsCalled,
   };
 }
 
@@ -160,7 +167,12 @@ function templateFingerprint(override: unknown): string | null {
   );
 }
 
-function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
+/** `undefined` for a metric whose results can't be reused. */
+function metricConfiguration(
+  metric: BaseMetricCore,
+): MetricConfiguration | undefined {
+  const options = metric.cacheConfiguration();
+  if (!options) return undefined;
   const definition = metric as BaseMetricCore & MetricDefinition;
   return {
     evalMode: metric.evalMode,
@@ -180,6 +192,7 @@ function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
     // alternatives (g-eval/utils.ts), so it belongs beside the other knobs.
     topLogprobs: definition.topLogprobs ?? null,
     evaluationTemplate: templateFingerprint(definition.evaluationTemplate),
+    options: JSON.stringify({ flaky: metric.flaky, ...options }),
   };
 }
 
@@ -204,7 +217,8 @@ function sameConfiguration(
     sameValue(a.rubric, b.rubric) &&
     sameValue(a.expectedSchema, b.expectedSchema) &&
     sameValue(a.topLogprobs, b.topLogprobs) &&
-    sameValue(a.evaluationTemplate, b.evaluationTemplate)
+    sameValue(a.evaluationTemplate, b.evaluationTemplate) &&
+    a.options === b.options
   );
 }
 
@@ -216,6 +230,7 @@ export function getCachedMetricData(
   const entries = readCache().testCases[testCaseCacheKey(testCase)];
   if (!entries) return null;
   const configuration = metricConfiguration(metric);
+  if (!configuration) return null;
   const hit = entries.find(
     (entry) =>
       entry.metricData.name === metric.name &&
@@ -231,11 +246,10 @@ export function cacheMetricData(
   metricData: MetricData,
 ): void {
   if (metricData.error || metricData.skipped || !isCacheable(testCase)) return;
+  const configuration = metricConfiguration(metric);
+  if (!configuration) return;
   const key = testCaseCacheKey(testCase);
-  const entry: CachedMetric = {
-    metricData,
-    configuration: metricConfiguration(metric),
-  };
+  const entry: CachedMetric = { metricData, configuration };
   const existing = pending.get(key) ?? [];
   pending.set(key, [
     ...existing.filter(

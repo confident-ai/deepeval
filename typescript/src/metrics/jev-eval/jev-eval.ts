@@ -82,6 +82,10 @@ export class JevEval extends BaseMetric {
     this.includeJevEvalSuffix = options.includeJevEvalSuffix ?? true;
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { questions: this.questions };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();

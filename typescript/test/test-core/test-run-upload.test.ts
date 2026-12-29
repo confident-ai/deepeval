@@ -85,9 +85,18 @@ describe("uploading a test run", () => {
       0,
     );
     await postPersistedTestRun([...cases(90), conversation], 1);
-    expect(sent.map(({ method }) => method)).toEqual(["POST", "PUT", "PUT"]);
-    expect(sent.map(({ body }) => body.testCases.length)).toEqual([40, 40, 10]);
-    expect(sent[0].body.conversationalTestCases).toHaveLength(1);
+    // Confident AI refuses a run with both kinds, so they're one each.
+    expect(sent.map(({ method }) => method)).toEqual([
+      "POST",
+      "PUT",
+      "PUT",
+      "POST",
+    ]);
+    expect(sent.map(({ body }) => body.testCases.length)).toEqual([
+      40, 40, 10, 0,
+    ]);
+    expect(sent[3].body.conversationalTestCases).toHaveLength(1);
+    expect(sent[3].body.testPassed).toBe(1);
     expect(sent[1].body).toMatchObject({
       testRunId: "run",
       conversationalTestCases: [],
@@ -106,6 +115,21 @@ describe("uploading a test run", () => {
     send.mockRejectedValue(new Error("invalid key"));
     await expect(finishTestRun(cases(1), 1)).rejects.toThrow("invalid key");
     expect(fs.existsSync(".deepeval")).toBe(true);
+  });
+
+  test("a failed component fails its case, and a skipped metric isn't sent", () => {
+    const entry = (extra: object) =>
+      buildTestCaseEntry(
+        {
+          testCase: new LLMTestCase({ input: "i", actualOutput: "o" }),
+          metricsData: [{ ...scored("Correct", 1), skipped: true }],
+          runDuration: 0,
+          ...extra,
+        },
+        0,
+      ).entry;
+    expect(entry({})).toMatchObject({ success: true, metricsData: [] });
+    expect(entry({ componentFailed: true }).success).toBe(false);
   });
 
   test("components' scores are sent by the kind and name of their span", async () => {

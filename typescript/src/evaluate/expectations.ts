@@ -194,6 +194,10 @@ class SingleTurnExpectations extends BaseMetric {
   get name() {
     return "Expectations";
   }
+  /** The expectations themselves are part of the test case. */
+  cacheConfiguration() {
+    return {};
+  }
   systemOneEvalSpec(testCase: LLMTestCase) {
     this.success = false;
     return spec(testCase);

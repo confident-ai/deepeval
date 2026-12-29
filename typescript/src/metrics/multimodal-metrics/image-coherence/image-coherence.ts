@@ -65,6 +65,10 @@ export class ImageCoherenceMetric extends BaseMetric {
     this.evaluationModel = this.model.getModelName();
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { maxContextSize: this.maxContextSize };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
