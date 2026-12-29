@@ -474,7 +474,9 @@ def test_execute_counts_skipped_trials_toward_patience(rewriter) -> None:
 @pytest.mark.parametrize(
     "rewriter", [_DummyRewriter, lambda: SuffixRewriter(" SAME SCORE")]
 )
-async def test_a_execute_counts_skipped_trials_toward_patience(rewriter) -> None:
+async def test_a_execute_counts_skipped_trials_toward_patience(
+    rewriter,
+) -> None:
     scorer = StubScoringAdapter()
     runner = GEPA(
         iterations=5,
