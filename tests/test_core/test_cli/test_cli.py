@@ -469,6 +469,25 @@ LLM_PROVIDER_CASES: List[_ProviderCase] = [
             "PORTKEY_PROVIDER_NAME": "openai",
         },
     ),
+    _ProviderCase(
+        set_cmd="set-bf16",
+        unset_cmd="unset-bf16",
+        use_key="USE_BF16_MODEL",
+        set_flags=(
+            "--model",
+            "deepseek/deepseek-v4.1-flash-uncensored",
+            "--base-url",
+            "https://api.bf16.ai/v1",
+        ),
+        expected_env={
+            "BF16_MODEL_NAME": "deepseek/deepseek-v4.1-flash-uncensored",
+            "BF16_BASE_URL": "https://api.bf16.ai/v1",
+        },
+        expected_store={
+            "BF16_MODEL_NAME": "deepseek/deepseek-v4.1-flash-uncensored",
+            "BF16_BASE_URL": "https://api.bf16.ai/v1",
+        },
+    ),
 ]
 
 

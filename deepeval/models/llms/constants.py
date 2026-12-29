@@ -8,6 +8,7 @@ DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
 # OpenRouter uses provider/model format (e.g., "openai/gpt-4", "anthropic/claude-3-opus")
 # DeepEval does not validate OpenRouter model strings.
 DEFAULT_OPENROUTER_MODEL = f"openai/{DEFAULT_GPT_MODEL}"
+DEFAULT_BF16_MODEL = "deepseek/deepseek-v4.1-flash-uncensored"
 
 # Every judge model a provider falls back to when the caller passes no model and
 # sets no ``*_MODEL_NAME``. Keys are the namespaces of ``REGISTRIES`` in
@@ -29,6 +30,7 @@ DEFAULT_MODELS: dict[str, str] = {
     "anthropic": DEFAULT_ANTHROPIC_MODEL,
     "gemini": DEFAULT_GEMINI_MODEL,
     "openrouter": DEFAULT_OPENROUTER_MODEL,
+    "bf16": DEFAULT_BF16_MODEL,
 }
 
 ModelDataFactory = Callable[[], DeepEvalModelData]
@@ -2586,6 +2588,68 @@ BEDROCK_MODELS_DATA = ModelDataRegistry(
             supports_json=False,
             input_price=None,
             output_price=None,
+        ),
+    }
+)
+
+
+BF16_MODELS_DATA = ModelDataRegistry(
+    {
+        "deepseek/deepseek-v4.1-flash-uncensored": make_model_data(
+            supports_multimodal=True,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=0.0765 / 1e6,
+            output_price=0.342 / 1e6,
+        ),
+        "deepseek/deepseek-v4.1-flash-uncensored-fast": make_model_data(
+            supports_multimodal=True,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=0.108 / 1e6,
+            output_price=0.405 / 1e6,
+        ),
+        "moonshotai/kimi-k3.1-pro-uncensored": make_model_data(
+            supports_multimodal=True,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=1.95 / 1e6,
+            output_price=6.90 / 1e6,
+        ),
+        "qwen/qwen4-35b-a3b-uncensored": make_model_data(
+            supports_multimodal=True,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=0.058 / 1e6,
+            output_price=0.34 / 1e6,
+        ),
+        "zai-org/glm-5.3-flash-uncensored": make_model_data(
+            supports_multimodal=True,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=0.30 / 1e6,
+            output_price=1.12 / 1e6,
+        ),
+        "zai-org/glm-5.3-uncensored": make_model_data(
+            supports_multimodal=False,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=1.35 / 1e6,
+            output_price=4.20 / 1e6,
+        ),
+        "zai-org/glm-5.4-uncensored": make_model_data(
+            supports_multimodal=True,
+            supports_audio=False,
+            supports_structured_outputs=True,
+            supports_json=True,
+            input_price=2.00 / 1e6,
+            output_price=4.40 / 1e6,
         ),
     }
 )

@@ -11,6 +11,7 @@ from .grok_model import GrokModel
 from .deepseek_model import DeepSeekModel
 from .portkey_model import PortkeyModel
 from .openrouter_model import OpenRouterModel
+from .bf16_model import BF16Model
 
 __all__ = [
     "AzureOpenAIModel",
@@ -26,6 +27,7 @@ __all__ = [
     "DeepSeekModel",
     "PortkeyModel",
     "OpenRouterModel",
+    "BF16Model",
 ]
 
 
