@@ -28,8 +28,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Providers share no exception type for an over-long prompt, so an overflow is
-# recognised by the wording each one uses.
+# Providers without a structured overflow code use different wording.
 _CONTEXT_WINDOW_EXCEEDED_MARKERS = (
     "context_length_exceeded",  # OpenAI, Azure OpenAI
     "maximum context length",  # OpenAI, DeepSeek, Mistral, OpenRouter
@@ -45,6 +44,8 @@ _CONTEXT_WINDOW_EXCEEDED_MARKERS = (
 
 def _is_context_window_exceeded(error: Optional[BaseException]) -> bool:
     while error is not None:
+        if getattr(error, "code", None) == "context_length_exceeded":
+            return True
         message = str(error).lower()
         if any(m in message for m in _CONTEXT_WINDOW_EXCEEDED_MARKERS):
             return True
