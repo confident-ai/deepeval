@@ -6,6 +6,7 @@ import {
   ToolCallType,
 } from "@/test-case";
 import { Task } from "@/metrics/mcp/schema";
+import { splitUserTurns } from "@/metrics/conversational-utils";
 
 /** Stringify a value the way the prompts expect (plain strings pass through). */
 function toText(v: unknown): string {
@@ -148,13 +149,11 @@ export function getTasks(unitInteractions: Turn[][]): Task[] {
   const tasks: Task[] = [];
   for (const interaction of unitInteractions) {
     if (interaction.length <= 2) continue;
+    const [userTurns, laterTurns] = splitUserTurns(interaction);
     let userMessages = "";
-    for (const turn of interaction) {
-      if (turn.role === "user") userMessages += turn.content + "\n";
-      else break;
-    }
+    for (const turn of userTurns) userMessages += turn.content + "\n";
     const task: Task = { task: userMessages, steps_taken: [] };
-    for (const turn of interaction.slice(1)) {
+    for (const turn of laterTurns) {
       if (mcpInteraction(turn)) {
         let step = "Tools called by agent: \n";
         for (const tool of mcpToolCalls(turn)) {

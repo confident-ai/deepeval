@@ -18,7 +18,10 @@ import {
   type SystemOneEvalSpec,
   type SystemOneScoreSpec,
 } from "@/metrics/system-one";
-import { getUnitInteractions } from "@/metrics/conversational-utils";
+import {
+  getUnitInteractions,
+  splitUserTurns,
+} from "@/metrics/conversational-utils";
 import {
   GoalScoreSchema,
   PlanScoreSchema,
@@ -129,13 +132,12 @@ export class GoalAccuracyMetric extends BaseConversationalMetric {
   private goalAndStepsTaken(unitInteractions: Turn[][]): GoalSteps[] {
     const result: GoalSteps[] = [];
     for (const interaction of unitInteractions) {
+      const [userTurns, laterTurns] = splitUserTurns(interaction);
       let userMessages = "User messages: \n";
-      for (const turn of interaction) {
-        if (turn.role === "user") userMessages += turn.content + "\n";
-      }
+      for (const turn of userTurns) userMessages += turn.content + "\n";
       const goalSteps: GoalSteps = { user_goal: userMessages, steps_taken: [] };
       let assistantMessages = "Assistant messages: \n";
-      for (const turn of interaction.slice(1)) {
+      for (const turn of laterTurns) {
         if (turn.role === "assistant") {
           assistantMessages += `${turn.content} \n`;
           if (turn.toolsCalled && turn.toolsCalled.length > 0) {
