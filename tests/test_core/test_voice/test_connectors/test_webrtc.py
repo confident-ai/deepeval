@@ -329,6 +329,12 @@ async def test_agent_audio_and_text_arrive_as_events(fake_stack):
         events.append(event)
         if event.turn_complete:
             break
+    # The drain loop may finish and put turn_complete before the synchronous
+    # channel message; drain any trailing events behind it.
+    while not connector._inbound.empty():
+        item = connector._inbound.get_nowait()
+        if isinstance(item, AgentEvent):
+            events.append(item)
 
     audio = [event.audio for event in events if event.audio]
     assert audio == [b"\x02\x00" * 480]

@@ -38,6 +38,22 @@ from deepeval.templates import make_template_class
 
 ToolCorrectnessTemplate = make_template_class("ToolCorrectnessMetric")
 
+
+def _json_values_match(expected, called) -> bool:
+    """Compare tool values without equating JSON booleans with numbers."""
+    if isinstance(expected, bool) or isinstance(called, bool):
+        return type(expected) is type(called) and expected == called
+    if isinstance(expected, dict) and isinstance(called, dict):
+        return expected.keys() == called.keys() and all(
+            _json_values_match(expected[key], called[key]) for key in expected
+        )
+    if isinstance(expected, list) and isinstance(called, list):
+        return len(expected) == len(called) and all(
+            _json_values_match(a, b) for a, b in zip(expected, called)
+        )
+    return expected == called
+
+
 TOOL_SELECTION_LEVELS = [
     "Misaligned",
     "Poor selection",
@@ -419,7 +435,7 @@ class ToolCorrectnessMetric(BaseMetric):
         return (
             ToolCallParams.OUTPUT not in self.evaluation_params
             or expected_tool.output is None
-            or expected_tool.output == called_tool.output
+            or _json_values_match(expected_tool.output, called_tool.output)
         )
 
     def _get_type_mismatches(self) -> List[str]:
@@ -645,15 +661,15 @@ class ToolCorrectnessMetric(BaseMetric):
 
     # For matching input parameters
     def _compare_dicts(self, dict1: Dict, dict2: Dict):
-        if dict1 == dict2:
+        if _json_values_match(dict1, dict2):
             return 1.0
         if self.should_exact_match:
-            return 1.0 if dict1 == dict2 else 0.0
+            return 0.0
         match_score = 0
         matched_keys = set(dict1.keys()).intersection(set(dict2.keys()))
         total_keys = set(dict1.keys()).union(set(dict2.keys()))
         for key in matched_keys:
-            if dict1[key] == dict2[key]:
+            if _json_values_match(dict1[key], dict2[key]):
                 match_score += 1 / len(total_keys)
             elif isinstance(dict1[key], dict) and isinstance(dict2[key], dict):
                 match_score += self._compare_dicts(
