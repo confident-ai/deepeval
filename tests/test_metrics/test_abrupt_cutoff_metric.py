@@ -10,6 +10,7 @@ from tests.test_metrics.helpers import (
     speech_like,
     stereo_recording,
     timed_call,
+    timed_turn,
     with_defect,
     with_noise,
 )
@@ -32,6 +33,28 @@ def test_a_reply_the_caller_barged_into_is_not_an_abrupt_cut_off():
     turns = with_defect(1, lambda: cut_short(speech_like(3.0), 1.125))
     turns[1].interrupted = True
     assert measure(AbruptCutoffMetric(), turns).score == 1.0
+
+
+@pytest.mark.parametrize("duration", [1.125, 1.125625])
+def test_the_decision_model_hears_a_stream_cut_at_the_end_of_a_turn(duration):
+    # The cut lands exactly on a millisecond or rounds up past the last sample.
+    turns = [
+        timed_turn("assistant", duration, 3.5),
+        timed_turn("assistant", 1.5, 5.125, seed=1),
+    ]
+    model = FakeAudioDecisionModel(probability=0.1)
+    metric = measure(
+        AbruptCutoffMetric(
+            use_speech_detection=False,
+            eval_mode="hybrid",
+            audio_decision_model=model,
+        ),
+        turns,
+    )
+    assert len(model.clips) == 1
+    assert model.clips[0] == turns[0].audio.get_bytes()
+    assert metric.score == 1.0
+    assert metric.score_breakdown["dismissed_events"] == 1
 
 
 def test_a_reply_ending_in_steady_background_noise_is_not_a_cut_off():

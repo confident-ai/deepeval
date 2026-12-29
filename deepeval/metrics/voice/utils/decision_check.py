@@ -98,7 +98,13 @@ def event_clip(
 ) -> Optional[bytes]:
     """The speaker's audio around the event: from the stereo call recording
     when there is one, else from the speaker's own turn."""
-    if event.start_time is not None:
+    # Without a recording, prefer the event's own turn and offset. A rounded
+    # call timestamp can fall just beyond the turn that produced it.
+    if event.start_time is not None and (
+        recording is not None
+        or event.turn is None
+        or event.offset_seconds is None
+    ):
         start = event.start_time
         end = start + (event.duration_seconds or 0.0)
         if recording is not None:
@@ -178,14 +184,20 @@ def _clip(
     pcm: bytes, sample_rate: int, start: float, end: float
 ) -> Optional[bytes]:
     length = _seconds(pcm, sample_rate)
-    start, end = max(0.0, start), min(length, max(end, start))
-    if start >= length:
-        return None
-    grow = max(0.0, EVENT_CLIP_SECONDS - (end - start)) / 2
-    start, end = max(0.0, start - grow), min(length, end + grow)
-    end = min(end, start + MAX_CLIP_SECONDS)
-    first = int(start * sample_rate) * PCM16_SAMPLE_WIDTH
-    window = pcm[first : int(end * sample_rate) * PCM16_SAMPLE_WIDTH]
+    # A stream cut can land at the clip's end, rounded to milliseconds.
+    # Only the half of the window before that point is available.
+    if pcm and start == end == round(length, 3):
+        half_window = int(EVENT_CLIP_SECONDS * sample_rate / 2)
+        window = pcm[-half_window * PCM16_SAMPLE_WIDTH :]
+    else:
+        start, end = max(0.0, start), min(length, max(end, start))
+        if start >= length:
+            return None
+        grow = max(0.0, EVENT_CLIP_SECONDS - (end - start)) / 2
+        start, end = max(0.0, start - grow), min(length, end + grow)
+        end = min(end, start + MAX_CLIP_SECONDS)
+        first = int(start * sample_rate) * PCM16_SAMPLE_WIDTH
+        window = pcm[first : int(end * sample_rate) * PCM16_SAMPLE_WIDTH]
     floor = int(MIN_CLIP_SECONDS * sample_rate) * PCM16_SAMPLE_WIDTH
     if len(window) < floor:
         window += b"\x00" * (floor - len(window))
