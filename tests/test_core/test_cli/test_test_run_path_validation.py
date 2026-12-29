@@ -64,7 +64,7 @@ def test_valid_test_path_clears_cached_files_before_pytest(
 
     pytest_main = Mock(side_effect=run_pytest)
     reset = Mock()
-    wrap_up = Mock()
+    wrap_up = Mock(return_value=None)
     end_hook = Mock()
     monkeypatch.setattr(command.pytest, "main", pytest_main)
     monkeypatch.setattr(command.global_test_run_manager, "reset", reset)
