@@ -18,7 +18,7 @@ export function registerLinkCiCommand(program: Command): void {
     )
     .option(
       "--dataset <alias>",
-      "Add Confident AI's eval gate instead of `deepeval test run`: every pull request runs `run(input)` in confident_eval.ts on this dataset's goldens. Needs the GitHub CLI.",
+      "Add Confident AI's eval gate instead of `deepeval test run`: every pull request runs `run(input)` in confident_eval.ts on this dataset's goldens, or simulates a conversation with it for each golden of a multi-turn dataset. Needs the GitHub CLI.",
     )
     .option(
       "--dataset-version <version>",
@@ -26,7 +26,7 @@ export function registerLinkCiCommand(program: Command): void {
     )
     .option(
       "--evaluator-collection <name>",
-      "The evaluator collection Confident AI scores each pull request with. Implies the eval gate, like --dataset.",
+      "The evaluator collection Confident AI scores each pull request with. Implies the eval gate, like --dataset. Pass a new one when switching the repository between single-turn and multi-turn datasets.",
     )
     .option(
       "-y, --yes",

@@ -419,6 +419,60 @@ esac
       expect(() => pushed("confident_eval.ts")).toThrow();
     });
 
+    describe("that's multi-turn", () => {
+      const printed = () =>
+        (console.log as jest.Mock).mock.calls.flat().join("\n");
+      beforeEach(() =>
+        send.mockResolvedValue({
+          data: { multiTurn: true },
+          link: "https://app/ci-cd",
+        }),
+      );
+
+      test("pushes a run() that follows the conversation", async () => {
+        await gate();
+        expect(pushed("confident_eval.ts")).toContain(
+          "{ turns, threadId }: Conversation",
+        );
+        const calls = fs.readFileSync(ghLog, "utf-8");
+        expect(calls).toContain("run(input, { turns, threadId })");
+        expect(calls).not.toContain("run(input)");
+        expect(printed()).toContain(
+          "Implement run(input, { turns, threadId })",
+        );
+      });
+
+      test("points out the signature to a run() that's here already", async () => {
+        write("work/confident_eval.js", "export const run = String;");
+        await gate();
+        expect(pushed("confident_eval.js")).toBe("export const run = String;");
+        expect(printed()).toContain(
+          "confident_eval.js needs run(input, { turns, threadId })",
+        );
+      });
+
+      test("points it out when the check is on the default branch", async () => {
+        write("work/.github/workflows/confident-eval-gate.yml", "name: x");
+        write("work/confident_eval.py", "def run(input): ...");
+        git(work, "add", ".github", "confident_eval.py");
+        git(work, "commit", "-m", "gate");
+        git(work, "push", "origin", "main");
+        await gate();
+        expect(printed()).toContain(
+          "confident_eval.py needs run(input, turns, thread_id)",
+        );
+      });
+    });
+
+    test("pushes nothing when the dataset needs other evaluators", async () => {
+      send
+        .mockResolvedValueOnce({ data: null })
+        .mockRejectedValueOnce(new Error("pass a multi-turn collection"));
+      await expect(gate()).rejects.toThrow("pass a multi-turn collection");
+      expect(git(remote, "branch", "--list")).toBe("* main");
+      expect(fs.readFileSync(ghLog, "utf-8")).not.toContain("secret set");
+    });
+
     test("only connects a repository that has the check", async () => {
       write("work/.github/workflows/confident-eval-gate.yml", "name: x");
       git(work, "add", ".github");

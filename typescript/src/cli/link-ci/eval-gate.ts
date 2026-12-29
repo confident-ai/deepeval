@@ -24,7 +24,11 @@ import {
   EVAL_GATE_ENTRYPOINT_PATH,
   EVAL_GATE_ENTRYPOINTS,
   EVAL_GATE_PYTHON_ENTRYPOINT,
+  EVAL_GATE_RUN_SIGNATURE,
   EVAL_GATE_WORKFLOW_PATH,
+  MULTI_TURN_EVAL_GATE_ENTRYPOINT,
+  MULTI_TURN_EVAL_GATE_PYTHON_RUN_SIGNATURE,
+  MULTI_TURN_EVAL_GATE_RUN_SIGNATURE,
 } from "@/cli/link-ci/constants";
 import {
   existsOnRef,
@@ -91,11 +95,12 @@ export async function linkEvalGate(options: EvalGateOptions): Promise<void> {
       file === EVAL_GATE_WORKFLOW_PATH || content.includes(EVAL_GATE_ACTION),
   );
   if (existing) {
-    const link = await connection.save();
+    const { link, isMultiTurn } = await connection.save();
     console.log(
       `✓ ${existing[0]} on ${defaultBranch} already runs Confident AI's eval gate, so there's nothing to push. Its settings are on Confident AI's CI/CD page:`,
     );
     printLink(link);
+    if (isMultiTurn) printMultiTurnSignature(findEntrypoint(root, ref));
     return;
   }
   assertBranchAvailable(root, repository, branch);
@@ -104,7 +109,7 @@ export async function linkEvalGate(options: EvalGateOptions): Promise<void> {
   const localKeys = localApiKeys();
   let secretNames = secretsFor(localKeys);
   printPlan(options, { repository, defaultBranch, baseUrl, secretNames });
-  const { generated, localFiles } = await planEntrypoint(
+  const { entrypoint, isNew, localFiles } = await planEntrypoint(
     root,
     ref,
     defaultBranch,
@@ -119,7 +124,7 @@ export async function linkEvalGate(options: EvalGateOptions): Promise<void> {
   });
 
   // Every question has been answered. From here on, things are changed.
-  const link = await connection.save();
+  const { link, isMultiTurn } = await connection.save();
   console.log(`✓ Connected ${fullName(repository)} to Confident AI`);
   const missingSecrets = applySecrets(repository, secrets);
   const { [CONFIDENT_API_KEY_SECRET]: apiKeySecret, ...secretSources } =
@@ -138,10 +143,17 @@ export async function linkEvalGate(options: EvalGateOptions): Promise<void> {
     repository,
     defaultBranch,
     branch,
-    generated: { [EVAL_GATE_WORKFLOW_PATH]: workflow, ...generated },
+    generated: {
+      [EVAL_GATE_WORKFLOW_PATH]: workflow,
+      ...(isNew && {
+        [entrypoint]: isMultiTurn
+          ? MULTI_TURN_EVAL_GATE_ENTRYPOINT
+          : EVAL_GATE_ENTRYPOINT,
+      }),
+    },
     localFiles,
     commitMessage: EVAL_GATE_COMMIT_MESSAGE,
-    body: pullRequestBody(defaultBranch),
+    body: pullRequestBody(defaultBranch, entrypoint, isMultiTurn),
     useGh: true,
     missingSecrets,
   });
@@ -150,10 +162,11 @@ export async function linkEvalGate(options: EvalGateOptions): Promise<void> {
   console.log(
     `   Then every pull request is scored on your dataset against the latest run on ${defaultBranch}. The first push to ${defaultBranch} sets that baseline.`,
   );
-  if (EVAL_GATE_ENTRYPOINT_PATH in generated)
+  if (isNew)
     console.log(
-      `» Implement run(input) in ${EVAL_GATE_ENTRYPOINT_PATH} so it calls your app.`,
+      `» Implement ${runSignature(isMultiTurn)} in ${entrypoint} so it calls your app.`,
     );
+  else if (isMultiTurn) printMultiTurnSignature(entrypoint);
   const unset = [
     ...(options.dataset ? [] : ["a dataset"]),
     ...(options.evaluatorCollection ? [] : ["an evaluator collection"]),
@@ -169,6 +182,22 @@ export async function linkEvalGate(options: EvalGateOptions): Promise<void> {
 const printLink = (link: string | undefined) => {
   if (link) console.log(`   ${link}`);
 };
+
+const runSignature = (isMultiTurn: boolean) =>
+  isMultiTurn ? MULTI_TURN_EVAL_GATE_RUN_SIGNATURE : EVAL_GATE_RUN_SIGNATURE;
+
+/** For a `run()` that's there already, which can be a single-turn one. */
+function printMultiTurnSignature(
+  entrypoint: string = EVAL_GATE_ENTRYPOINT_PATH,
+): void {
+  const signature =
+    entrypoint === EVAL_GATE_PYTHON_ENTRYPOINT
+      ? MULTI_TURN_EVAL_GATE_PYTHON_RUN_SIGNATURE
+      : MULTI_TURN_EVAL_GATE_RUN_SIGNATURE;
+  console.log(
+    `⚠ The dataset is multi-turn, so ${entrypoint} needs ${signature} to follow the conversation. Check yours before the next run.`,
+  );
+}
 
 function printPlan(
   options: EvalGateOptions,
@@ -198,25 +227,32 @@ function printPlan(
   console.log(`   Secrets               ${plan.secretNames.join(", ")}\n`);
 }
 
-/** The file with the user's `run()`, or a stub of it when there is none. */
+/** The one on the default branch that the check runs. */
+const findEntrypoint = (root: string, ref: string) =>
+  [EVAL_GATE_PYTHON_ENTRYPOINT, ...EVAL_GATE_ENTRYPOINTS].find((file) =>
+    existsOnRef(root, ref, file),
+  );
+
+/** The file with the user's `run()`, which is new when there is none. */
 async function planEntrypoint(
   root: string,
   ref: string,
   defaultBranch: string,
   yes: boolean,
-): Promise<{ generated: Record<string, string>; localFiles: string[] }> {
-  if (existsOnRef(root, ref, EVAL_GATE_PYTHON_ENTRYPOINT))
+): Promise<{ entrypoint: string; isNew: boolean; localFiles: string[] }> {
+  const existing = findEntrypoint(root, ref);
+  if (existing === EVAL_GATE_PYTHON_ENTRYPOINT)
     throw new LinkCiError(
       `${EVAL_GATE_PYTHON_ENTRYPOINT} is already on ${defaultBranch}, and the check runs it instead of a TypeScript one. Set it up with the Python \`deepeval link-ci\`, or remove that file first.`,
     );
-  if (EVAL_GATE_ENTRYPOINTS.some((file) => existsOnRef(root, ref, file)))
-    return { generated: {}, localFiles: [] };
+  if (existing) return { entrypoint: existing, isNew: false, localFiles: [] };
   const local = EVAL_GATE_ENTRYPOINTS.find((file) =>
     fs.existsSync(path.join(root, file)),
   );
   if (!local)
     return {
-      generated: { [EVAL_GATE_ENTRYPOINT_PATH]: EVAL_GATE_ENTRYPOINT },
+      entrypoint: EVAL_GATE_ENTRYPOINT_PATH,
+      isNew: true,
       localFiles: [],
     };
   const isIncluded = await confirm(
@@ -227,7 +263,11 @@ async function planEntrypoint(
     console.log(
       `⚠ Leaving ${local} out. CI fails until it's on ${defaultBranch}.`,
     );
-  return { generated: {}, localFiles: isIncluded ? [local] : [] };
+  return {
+    entrypoint: local,
+    isNew: false,
+    localFiles: isIncluded ? [local] : [],
+  };
 }
 
 function findRepositoryId(repository: GitHubRepository): number {
@@ -274,9 +314,11 @@ class RepositoryConnection {
       );
   }
 
-  /** Returns a link to its page. */
-  async save(pullRequestNumber?: number): Promise<string | undefined> {
-    const { link } = await this.call(() =>
+  /** Returns a link to its page, and whether its dataset is multi-turn. */
+  async save(
+    pullRequestNumber?: number,
+  ): Promise<{ link?: string; isMultiTurn: boolean }> {
+    const { data, link } = await this.call<{ multiTurn?: boolean } | null>(() =>
       callApi(this.api, {
         method: HttpMethods.POST,
         endpoint: Endpoints.EVAL_GATE_REPOSITORIES_ENDPOINT,
@@ -292,7 +334,7 @@ class RepositoryConnection {
         },
       }),
     );
-    return link ?? undefined;
+    return { link: link ?? undefined, isMultiTurn: data?.multiTurn === true };
   }
 
   /** So its page can show it until there's a baseline. Works without as well. */
@@ -319,12 +361,20 @@ class RepositoryConnection {
   }
 }
 
-function pullRequestBody(defaultBranch: string): string {
+function pullRequestBody(
+  defaultBranch: string,
+  entrypoint: string,
+  isMultiTurn: boolean,
+): string {
+  const run = `\`${runSignature(isMultiTurn)}\` in \`${entrypoint}\``;
+  const [calls, outputs, output] = isMultiTurn
+    ? ["simulates a conversation with", "conversations", "reply"]
+    : ["calls", "outputs", "output"];
   return [
-    `Adds Confident AI's eval gate (\`${EVAL_GATE_WORKFLOW_PATH}\`). On every pull request into \`${defaultBranch}\` it calls \`run(input)\` in \`${EVAL_GATE_ENTRYPOINT_PATH}\` for each golden in the repository's dataset, Confident AI scores the outputs with the repository's evaluator collection, and the pull request is compared against the latest run on \`${defaultBranch}\`. Every push to \`${defaultBranch}\` refreshes that baseline, and each run is listed under this repository on Confident AI's CI/CD page.`,
+    `Adds Confident AI's eval gate (\`${EVAL_GATE_WORKFLOW_PATH}\`). On every pull request into \`${defaultBranch}\` it ${calls} ${run} for each golden in the repository's dataset, Confident AI scores the ${outputs} with the repository's evaluator collection, and the pull request is compared against the latest run on \`${defaultBranch}\`. Every push to \`${defaultBranch}\` refreshes that baseline, and each run is listed under this repository on Confident AI's CI/CD page.`,
     "",
     "Before merging:",
-    `- Implement \`run(input)\` in \`${EVAL_GATE_ENTRYPOINT_PATH}\` so it calls your app and returns its output as a string.`,
+    `- Implement ${run} so it calls your app and returns its ${output} as a string.`,
     "- Add the keys your app needs as repository secrets and to the job's `env`.",
     "- Check that the install step installs your app's dependencies.",
     "",

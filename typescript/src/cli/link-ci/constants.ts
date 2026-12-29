@@ -26,6 +26,12 @@ export const EVAL_GATE_ENTRYPOINTS = [
 ];
 /** The check uses this one over any of the others. */
 export const EVAL_GATE_PYTHON_ENTRYPOINT = "confident_eval.py";
+export const EVAL_GATE_RUN_SIGNATURE = "run(input)";
+export const MULTI_TURN_EVAL_GATE_RUN_SIGNATURE =
+  "run(input, { turns, threadId })";
+export const MULTI_TURN_EVAL_GATE_PYTHON_RUN_SIGNATURE =
+  "run(input, turns, thread_id)";
+
 export const EVAL_GATE_ENTRYPOINT = `/**
  * Return your LLM app's output for a single input, as a string.
  *
@@ -39,6 +45,33 @@ export const EVAL_GATE_ENTRYPOINT = `/**
  */
 export async function run(input: string): Promise<string> {
   // TODO: call your application and return its output as a string
+  throw new Error("Implement run() to call your app");
+}
+`;
+
+export const MULTI_TURN_EVAL_GATE_ENTRYPOINT = `interface Conversation {
+  turns: { role: "user" | "assistant"; content: string }[];
+  threadId: string;
+}
+
+/**
+ * Return your LLM app's reply to a simulated user's message.
+ *
+ * Keep this file at the repository root and keep the export named \`run\`.
+ * Confident simulates a conversation for every golden in your multi-turn dataset
+ * on each PR. It writes the user's messages and calls this once per message, then
+ * scores the conversations and gates the PR on regressions vs. your base branch.
+ *
+ * - \`input\` is the user's latest message.
+ * - \`turns\` is the conversation so far, including that message.
+ * - \`threadId\` identifies the conversation, for apps that keep their own history.
+ * - Return the reply as a string, or as a deepeval \`Turn\` to also send the tools
+ *   it called and the context it retrieved.
+ *
+ * Adversarial attacks, if you gate on them too, are conversations of one message.
+ */
+export async function run(input: string, { turns, threadId }: Conversation) {
+  // TODO: call your application and return its reply
   throw new Error("Implement run() to call your app");
 }
 `;
