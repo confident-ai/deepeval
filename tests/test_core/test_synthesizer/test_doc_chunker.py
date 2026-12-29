@@ -290,10 +290,14 @@ def test_chunk_doc_uses_existing_collection(monkeypatch, tmp_path):
 
     returned = dc.chunk_doc()
     assert returned is first
-    assert len(returned.add_calls) == adds_after_first  # no new adds on cache hit
+    assert (
+        len(returned.add_calls) == adds_after_first
+    )  # no new adds on cache hit
 
 
-def test_chunk_doc_default_path_separates_same_file_names(monkeypatch, tmp_path):
+def test_chunk_doc_default_path_separates_same_file_names(
+    monkeypatch, tmp_path
+):
     """Same-named documents in different folders must not share chunks.
 
     The default (no shared client) path stores under `.vector_db/<basename>`,
