@@ -94,6 +94,7 @@ class FakeChannel:
 class FakePeerConnection:
     instances = []
     agent_frames = []
+    agent_message = None
     connects = True
 
     def __init__(self, configuration=None):
@@ -137,6 +138,8 @@ class FakePeerConnection:
         self.handlers["track"](FakeTrack(type(self).agent_frames))
         for channel in self.channels:
             channel.open()
+            if type(self).agent_message is not None:
+                channel.handlers["message"](type(self).agent_message)
 
     async def addIceCandidate(self, candidate):
         self.candidates.append(candidate)
@@ -183,6 +186,9 @@ def agent_frame(pcm: bytes) -> FakeAudioFrame:
 @pytest.fixture
 def fake_stack(monkeypatch):
     FakePeerConnection.instances = []
+    FakePeerConnection.agent_frames = []
+    FakePeerConnection.agent_message = None
+    FakePeerConnection.connects = True
     aiortc = types.SimpleNamespace(
         RTCPeerConnection=FakePeerConnection,
         RTCSessionDescription=lambda sdp, type: types.SimpleNamespace(
@@ -319,10 +325,14 @@ async def test_connect_posts_the_offer_and_waits_for_the_agent(fake_stack):
 
 async def test_agent_audio_and_text_arrive_as_events(fake_stack):
     FakePeerConnection.agent_frames = [agent_frame(b"\x02\x00" * 480)]
+    # The transcript arrives with the audio, as it does on a live call.
+    # Sending it after connect() returns races the drain task: on
+    # Python 3.11 the one-frame track has already ended by then, so
+    # turn_complete is queued ahead of the transcript and the iterator
+    # stops before the text is seen.
+    FakePeerConnection.agent_message = json.dumps({"transcript": "Hello"})
     connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
     await connector.connect()
-    pc = FakePeerConnection.instances[-1]
-    pc.channels[0].handlers["message"](json.dumps({"transcript": "Hello"}))
 
     events = []
     async for event in connector.iter_agent_events():

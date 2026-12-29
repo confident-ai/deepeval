@@ -284,8 +284,12 @@ def record_guard(guard: Any, async_mode: bool) -> None:
 
 def record_tracing_integration(integration: Integration) -> None:
     """Fires once per process, not once per handler construction."""
-    first_time = register_integration(integration.value)
-    if telemetry_opt_out() or not first_time:
+    # Check the opt-out first: an opted-out use must not mark the
+    # integration as reported, or enabling telemetry later in the same
+    # process would never report it.
+    if telemetry_opt_out():
+        return
+    if not register_integration(integration.value):
         return
 
     feature_status = get_feature_status(Feature.TRACING_INTEGRATION)
