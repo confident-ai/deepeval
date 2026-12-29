@@ -849,6 +849,12 @@ def agent_reply_delays(
     return delays, skipped, untimed_reason
 
 
+def exceeds_time_limit(seconds: float, limit: float) -> bool:
+    # Subtracting frame timestamps can put an on-time reply a fraction of
+    # a nanosecond over the limit.
+    return seconds > limit + 1e-9
+
+
 def reply_delays(
     test_case: ConversationalTestCase, use_speech_detection: bool
 ) -> Tuple[Dict, List[Dict], Optional[str], str]:

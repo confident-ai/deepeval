@@ -4,6 +4,7 @@ from deepeval.metrics.voice.utils.call_activity import (
     SPEAKER_PAUSE_SECONDS,
     CallActivity,
     call_recording_activity,
+    exceeds_time_limit,
     stretches,
     turn_activity,
 )
@@ -115,7 +116,7 @@ class TimeToFirstResponseMetric(BaseDefectMetric):
                 timing_source=TURN_TIMESTAMPS,
             )
         defects = []
-        if greeting_at > self.max_wait_seconds:
+        if exceeds_time_limit(greeting_at, self.max_wait_seconds):
             defects.append(
                 VoiceEvent(
                     type="slow_first_response",
@@ -153,7 +154,9 @@ class TimeToFirstResponseMetric(BaseDefectMetric):
         if (
             caller_first is not None
             and caller_first.start < agent_at
-            and caller_first.start <= self.max_wait_seconds
+            and not exceeds_time_limit(
+                caller_first.start, self.max_wait_seconds
+            )
         ):
             wait = max(0.0, agent_at - caller_first.end)
             waited_from = agent_at - wait
@@ -176,7 +179,7 @@ class TimeToFirstResponseMetric(BaseDefectMetric):
             )
         at = round(agent_at, 2)
         defects = []
-        if wait > self.max_wait_seconds:
+        if exceeds_time_limit(wait, self.max_wait_seconds):
             defects.append(
                 VoiceEvent(
                     type="slow_first_response",

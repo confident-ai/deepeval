@@ -2,6 +2,7 @@ from typing import Optional
 
 from deepeval.metrics.voice.utils.call_activity import (
     EVENT_KEYS,
+    exceeds_time_limit,
     reply_delays,
     wait_span,
 )
@@ -78,7 +79,7 @@ class ResponseLatencyMetric(BaseDefectMetric):
                 description=f"Agent took {delay:.1f}s to reply",
             )
             for key, delay in delays.items()
-            if delay > self.max_latency_seconds
+            if exceeds_time_limit(delay, self.max_latency_seconds)
         ]
         return DefectShare(
             list(delays),

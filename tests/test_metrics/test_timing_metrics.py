@@ -18,6 +18,7 @@ from tests.test_metrics.helpers import (
     speech_like,
     timed_call,
     to_audio,
+    tone,
     undecodable,
 )
 
@@ -145,6 +146,37 @@ def test_a_brief_overlap_is_not_an_interruption():
     )
     metric = measure(ResponseLatencyMetric(use_speech_detection=False), turns)
     assert metric.score_breakdown["eligible_turns"] == 3
+
+
+@pytest.mark.parametrize(
+    "metric",
+    [
+        ResponseLatencyMetric(use_speech_detection=False),
+        ResponseDelayConsistencyMetric(use_speech_detection=False),
+        TimeToFirstResponseMetric(
+            max_wait_seconds=4, use_speech_detection=False
+        ),
+    ],
+)
+def test_reply_delays_at_the_limit_are_on_time(tmp_path, metric):
+    # The first wait is exactly 4 seconds, 2 seconds above the median.
+    question = tone(1.0, 220)
+    reply = tone(0.5, 300)
+    measure_recording(
+        metric,
+        tmp_path,
+        caller=[(0.0, tone(0.6, 220)), (6.0, question), (10.0, question)],
+        agent=[(4.6, reply), (9.0, reply), (13.0, reply)],
+    )
+    assert metric.score == 1.0
+    assert metric.score_breakdown["events"] == []
+
+
+def test_a_recorded_latency_just_over_the_limit_is_still_slow():
+    turns = timed_call([0.5])
+    turns[1].latency_ms = 4000.1
+    metric = measure(ResponseLatencyMetric(use_speech_detection=False), turns)
+    assert metric.score == 0.0
 
 
 def test_timing_limits_are_configurable():
