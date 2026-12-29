@@ -71,25 +71,28 @@ class APIAnnotation(BaseModel):
             raise ValueError(
                 "Only one of 'rating' or 'value' should be provided."
             )
+        field_type = data.get("fieldType")
         if rating is not None:
             rating_type = AnnotationType(
                 data.get("type") or AnnotationType.THUMBS_RATING
             )
-            if rating_type == AnnotationType.FIVE_STAR_RATING and not (
-                1 <= rating <= 5
-            ):
-                raise ValueError("Five star rating must be between 1 and 5.")
-            if rating_type == AnnotationType.THUMBS_RATING and rating not in (
-                0,
-                1,
-            ):
-                raise ValueError("Thumbs rating must be either 0 or 1.")
+            field_type = AnnotationFieldType(rating_type.value)
+            value = rating
+        if field_type == AnnotationFieldType.FIVE_STAR_RATING and not (
+            type(value) is int and 1 <= value <= 5
+        ):
+            raise ValueError("Five star rating must be between 1 and 5.")
+        if field_type == AnnotationFieldType.THUMBS_RATING and not (
+            type(value) is bool or (type(value) is int and value in (0, 1))
+        ):
+            raise ValueError("Thumbs rating must be either 0 or 1.")
+        if rating is not None:
             data = {
                 **data,
-                "fieldType": AnnotationFieldType(rating_type.value),
+                "fieldType": field_type,
                 "value": (
                     bool(rating)
-                    if rating_type == AnnotationType.THUMBS_RATING
+                    if field_type == AnnotationFieldType.THUMBS_RATING
                     else rating
                 ),
             }
