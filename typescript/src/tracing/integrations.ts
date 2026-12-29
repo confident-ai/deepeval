@@ -15,6 +15,7 @@ export enum Integration {
   OTEL = "OpenTelemetry",
   OPEN_INFERENCE = "OpenInference",
   AGENTCORE = "AgentCore",
+  MCP = "MCP",
   // Only this SDK ships these two, but the vocabulary is shared.
   AI_SDK = "AI SDK",
   MASTRA = "Mastra",

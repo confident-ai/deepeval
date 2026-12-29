@@ -27,6 +27,7 @@ A framework's own telemetry goes to the global tracer provider, which deepeval o
 | Strands       | `instrument_strands()`                            | `strands` (Strands' own telemetry)                           | `strands`       |
 | AgentCore     | `instrument_agentcore()`                          | `agentcore`, `strands`                                       | `strands`       |
 | Google ADK    | `instrument_google_adk()`                         | `google_adk` (ADK's own telemetry)                           | `google_adk`    |
+| MCP           | `instrument_mcp()`                                | `mcp` (the SDK's own telemetry on 2.x, wrapped on 1.x)       | `mcp`           |
 | OpenInference | `instrument_openinference()` / `deepeval.instrument()` | none: pair it with any `openinference-instrumentation-*` | `openinference` |
 
 ## What an integration adds

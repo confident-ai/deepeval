@@ -12,6 +12,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from deepeval.tracing.otel.adapters.base import Adapter
 from deepeval.tracing.otel.adapters.google_adk import GoogleADKAdapter
 from deepeval.tracing.otel.adapters.llamaindex import LlamaIndexAdapter
+from deepeval.tracing.otel.adapters.mcp import MCPAdapter
 from deepeval.tracing.otel.adapters.openinference import OpenInferenceAdapter
 from deepeval.tracing.otel.adapters.pydantic_ai import PydanticAIAdapter
 from deepeval.tracing.otel.adapters.strands import StrandsAdapter
@@ -23,6 +24,7 @@ ADAPTERS: Tuple[Adapter, ...] = (
     PydanticAIAdapter(),
     StrandsAdapter(),
     GoogleADKAdapter(),
+    MCPAdapter(),
     # Framework adapters come first: this one reads any OpenInference span.
     OpenInferenceAdapter(),
 )
