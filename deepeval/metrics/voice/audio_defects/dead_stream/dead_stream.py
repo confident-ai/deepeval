@@ -162,9 +162,13 @@ class DeadStreamMetric(BaseDefectMetric):
             (hole.start_time + hole.duration_seconds + WORDS_AFTER_HOLE_SECONDS)
             * sample_rate
         )
-        before = words_for_error_rate(
-            self._transcribe(agent[first:stop], sample_rate)
-        )
+        # Both transcripts are read word by word, so that a number such as
+        # "5 million" stays two words in each.
+        before = [
+            normalized_word
+            for word in self._transcribe(agent[first:stop], sample_rate).split()
+            for normalized_word in words_for_error_rate(word)[:1]
+        ]
         if not before:
             return False
         across = self._transcribe(agent[first:last], sample_rate).split()

@@ -689,6 +689,12 @@ def _measure_without_llm(turns, **metric_kwargs):
             "My email is J, S, M, I, T, H, 4, 2 at Gmail dot com, thanks",
         ),
         ("The code is A B C one two", "the code is abc12"),
+        ("The budget is five million", "The budget is 5 million"),
+        ("The budget is 5,000,000", "The budget is 5 million"),
+        ("It costs one hundred thousand", "It costs 100 thousand"),
+        ("I need two hundred and fifty", "I need 2 hundred and 50"),
+        ("In two thousand twenty four", "In 2 thousand 24"),
+        ("Two million five hundred thousand", "2 million 5 hundred thousand"),
     ],
 )
 def test_harmless_differences_are_not_misheard_words(spoken, transcribed):
@@ -705,6 +711,35 @@ def test_a_wrong_number_is_one_misheard_word():
         1,
         6,
     )
+
+
+def test_a_wrong_number_with_a_scale_word_is_one_misheard_word():
+    assert word_errors(
+        "The budget is five million", "The budget is 50 million"
+    ) == (1, 4)
+
+
+@pytest.mark.parametrize(
+    "text,words",
+    [
+        ("2.5 million", ["25", "million"]),
+        ("twenty thousand 2.5", ["2000025"]),
+        ("5 million 2000000", ["50000002000000"]),
+        ("5 apples and 3 pears", ["5", "apples", "and", "3", "pears"]),
+        ("5 million and 3 million", ["5000000", "and", "3000000"]),
+        ("2 hundred or 3 hundred", ["200", "or", "300"]),
+    ],
+)
+def test_digits_that_are_not_part_of_the_number_stay_apart(text, words):
+    assert words_for_error_rate(text) == words
+
+
+def test_a_number_with_a_scale_word_passes_without_an_llm():
+    metric = _measure_without_llm(
+        _heard(("The budget is five million", "The budget is 5 million"))
+    )
+    assert metric.score == 1
+    assert metric.success
 
 
 def test_a_wrong_letter_in_a_spelled_word_is_one_misheard_word():
