@@ -74,7 +74,7 @@ class GEPA(BaseAlgorithm):
     pareto_size : int
         Size of the Pareto validation subset D_pareto. Default is 3.
     patience : int
-        If there's no improvement in the Pareto score table for the last patience iterations, stop the optimization. Default is 3.
+        Stop after this many consecutive skipped or rejected mutations. Must be at least 1. Default is 3.
     random_seed : int, optional
         RNG seed for reproducibility. If None, derived from time.time_ns().
     tie_breaker : TieBreaker
@@ -104,6 +104,8 @@ class GEPA(BaseAlgorithm):
             raise ValueError("minibatch_size must be >= 1")
         if pareto_size < 1:
             raise ValueError("pareto_size must be >= 1")
+        if patience < 1:
+            raise ValueError("patience must be >= 1")
 
         self.iterations = iterations
         self.minibatch_size = minibatch_size

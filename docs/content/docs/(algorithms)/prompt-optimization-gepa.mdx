@@ -67,7 +67,7 @@ There are **NINE** optional parameters when creating a `GEPA` instance:
 - [Optional] `iterations`: total number of mutation attempts. Defaulted to `5`.
 - [Optional] `pareto_size`: number of goldens in the Pareto validation set (`D_pareto`). Defaulted to `3`.
 - [Optional] `minibatch_size`: number of goldens drawn for feedback per iteration. Automatically clamped to available data. Defaulted to `8`.
-- [Optional] `patience`: stop early after this many consecutive rejected children. Defaulted to `3`.
+- [Optional] `patience`: stop early after this many consecutive mutation attempts without an accepted child. Must be at least `1`. Defaults to `3`.
 - [Optional] `random_seed`: seed for reproducibility. Controls golden splitting, minibatch sampling, Pareto parent selection, and tie-breaking. Set a fixed value (e.g., `42`) to get reproducible runs. Defaulted to `time.time_ns()`.
 - [Optional] `tie_breaker`: policy for breaking ties (`PREFER_ROOT`, `PREFER_CHILD`, or `RANDOM`). Defaulted to `PREFER_CHILD`.
 - [Optional] `aggregate_instances`: function that aggregates a prompt's per-golden Pareto scores into a scalar for ranking/tie handling. Defaulted to `mean_of_all`.
@@ -126,19 +126,19 @@ sequenceDiagram
         deactivate Rewriter
 
         alt child unchanged or type changed
-            GEPA->>GEPA: Skip iteration
+            GEPA->>GEPA: Skip iteration (increment patience counter)
         else child valid
             GEPA->>Scorer: score_minibatch(child, minibatch)
             Scorer-->>GEPA: Child minibatch score
             alt child <= parent on minibatch
-                GEPA->>GEPA: Skip child
+                GEPA->>GEPA: Skip child (increment patience counter)
             else child > parent
                 GEPA->>Scorer: score_pareto(child, D_pareto)
                 Scorer-->>GEPA: Child Pareto scores
                 alt child non-dominated
-                    GEPA->>GEPA: Accept child, update archive, prune dominated
+                    GEPA->>GEPA: Accept child, update archive, prune dominated, reset patience counter
                 else dominated
-                    GEPA->>GEPA: Reject child (update patience counter)
+                    GEPA->>GEPA: Reject child (increment patience counter)
                 end
             end
         end
@@ -258,7 +258,7 @@ When accepted, GEPA:
 2. Inserts the child's Pareto scores into the archive
 3. Removes archive entries that are dominated by the new child
 
-If rejected by the Pareto gate, GEPA increments a consecutive-rejection counter and can early-stop once it reaches `patience`.
+GEPA counts each skipped or rejected mutation toward `patience`. This includes unchanged prompts, changes in prompt type, children that fail the minibatch gate, and children rejected by the Pareto gate. An accepted child resets the counter. GEPA stops when the counter reaches `patience`.
 
 ### Step 5: Final Selection
 
@@ -328,11 +328,10 @@ The winning prompt is returned as the optimized result.
       question: "How does GEPA decide when to stop early?",
       answer: (
         <>
-          GEPA tracks consecutive rejected children. When a child is rejected by
-          the Pareto gate it increments a rejection counter, and once that
-          counter reaches <code>patience</code> (default <code>3</code>) the
-          search stops early before exhausting all <code>iterations</code>{" "}
-          (default <code>5</code>).
+          GEPA stops after <code>patience</code> consecutive skipped or rejected
+          mutations (default <code>3</code>). An accepted child resets the
+          counter. For example, with <code>patience=2</code>, a skipped rewrite
+          followed by a Pareto rejection ends the search.
         </>
       ),
     },
