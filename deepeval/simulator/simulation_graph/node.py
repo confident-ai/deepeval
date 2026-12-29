@@ -39,7 +39,11 @@ class SimulationNode:
             raise TypeError(
                 "`action` must be a callable returning str or Turn."
             )
-        if max_visits is not None and max_visits <= 0:
+        if max_visits is not None and (
+            isinstance(max_visits, bool)
+            or not isinstance(max_visits, int)
+            or max_visits <= 0
+        ):
             raise ValueError("`max_visits` must be a positive integer.")
 
         self.action = action
