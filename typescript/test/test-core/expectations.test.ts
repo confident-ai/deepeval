@@ -7,15 +7,25 @@ import {
   ConversationalGolden,
   EvaluationDataset,
 } from "@/dataset";
-import { LLMTestCase, ConversationalTestCase, Turn } from "@/test-case";
+import {
+  LLMTestCase,
+  ConversationalTestCase,
+  ToolCall,
+  Turn,
+} from "@/test-case";
 import { DeepEvalBaseLLM, type GenerationResult } from "@/models";
+import { ExactMatchMetric } from "@/metrics/exact-match";
 import { evaluate } from "@/evaluate";
 import { evaluateCase } from "@/evaluate/test-run/run-metrics";
 import { buildTestCaseEntry } from "@/evaluate/confident";
 import { ExpectationKind } from "@/evaluate/types";
 import { Api } from "@/confident/api";
 import { withExpectations } from "@/evaluate/expectations";
-import { testCaseCacheKey } from "@/evaluate/test-run/cache";
+import {
+  clearCache,
+  flushCache,
+  testCaseCacheKey,
+} from "@/evaluate/test-run/cache";
 import * as utils from "@/metrics/utils";
 import { FakeSystemOneModel } from "./system-one-fakes";
 import { ChoiceAnswer, SystemOneAnswers } from "@/models/system-one";
@@ -296,9 +306,7 @@ test("an errored check uploads its verdicts and error", () => {
 test.each([false, true])(
   "push, queue and update keep judge config local (conversation=%s)",
   async (conversation) => {
-    const send = jest
-      .spyOn(Api.prototype, "sendRequest")
-      .mockResolvedValue({});
+    const send = jest.spyOn(Api.prototype, "sendRequest").mockResolvedValue({});
     jest.spyOn(console, "log").mockImplementation(() => {});
     const expectations = new Expectations({
       must: ["Cite a source"],
@@ -325,7 +333,11 @@ test.each([false, true])(
 
     const key = conversation ? "conversationalGoldens" : "goldens";
     const bodies = send.mock.calls.map((call) => call[2] as any);
-    for (const goldenBody of [bodies[0][key][0], bodies[1][key][0], bodies[2]]) {
+    for (const goldenBody of [
+      bodies[0][key][0],
+      bodies[1][key][0],
+      bodies[2],
+    ]) {
       expect(goldenBody.expectations).toEqual({
         must: ["Cite a source"],
         mustNot: ["Mention competitors"],
@@ -371,6 +383,52 @@ test("cache includes conditions and action evidence, serialization omits clients
   tc._traceDict = { output: "changed" };
   expect(testCaseCacheKey(tc)).not.toBe(second);
   expect(JSON.parse(JSON.stringify(tc.expectations)).model).toBeNull();
+});
+
+test("cache key changes with expected tools on a conversation with expectations", () => {
+  const tc = new ConversationalTestCase({
+    turns: [new Turn({ role: "user", content: "Hi" })],
+    expectedTools: [new ToolCall({ name: "search" })],
+    expectations: new Expectations({ must: ["Greet"], model: new Judge() }),
+  });
+  const initial = testCaseCacheKey(tc);
+  tc.expectedTools = [new ToolCall({ name: "book" })];
+  expect(testCaseCacheKey(tc)).not.toBe(initial);
+});
+
+test("cache does not reuse a score after the expected output changes on a case with expectations", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "expectations-cache-"));
+  const cwd = jest.spyOn(process, "cwd").mockReturnValue(dir);
+  try {
+    const tc = single(
+      new Expectations({ must: ["Greet"], model: new Judge() }),
+    );
+    tc.expectedOutput = tc.actualOutput;
+    const metric = new ExactMatchMetric({ showIndicator: false });
+    const measure = jest.spyOn(metric, "measure");
+    const run = (writeCache: boolean) =>
+      evaluate([tc], [metric], {
+        ...options,
+        cacheConfig: { useCache: true, writeCache },
+      });
+
+    const first = await run(true);
+    expect(first.testResults[0].success).toBe(true);
+    flushCache();
+
+    const unchanged = await run(false);
+    expect(unchanged.testResults[0].success).toBe(true);
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    tc.expectedOutput = "Goodbye";
+    const changed = await run(false);
+    expect(changed.testResults[0].metricsData?.[0].score).toBe(0);
+    expect(changed.testResults[0].success).toBe(false);
+  } finally {
+    clearCache();
+    cwd.mockRestore();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test.each(["json", "jsonl", "csv"] as const)(
@@ -493,9 +551,9 @@ test("unable to evaluate keeps verdicts and skips the reason pass", async () => 
   await expect(evaluator.measure(testCase)).rejects.toThrow(
     "Unable to evaluate expectations",
   );
-  expect(evaluator.verdicts.map((v: { status: string }) => v.status)).toEqual(
-    ["unable_to_evaluate"],
-  );
+  expect(evaluator.verdicts.map((v: { status: string }) => v.status)).toEqual([
+    "unable_to_evaluate",
+  ]);
   expect(evaluator.reason).toBeUndefined();
   expect(model.reasonPrompts).toHaveLength(0);
 });
