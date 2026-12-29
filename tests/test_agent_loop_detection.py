@@ -3,8 +3,6 @@
 All tests are fully deterministic — no API key, no network, no LLM required.
 """
 
-import pytest
-
 from deepeval.test_case import LLMTestCase
 from deepeval.metrics.agent_loop_detection import AgentLoopDetectionMetric
 
@@ -248,6 +246,27 @@ def test_call_graph_cycle_detected():
     assert metric.score_breakdown["call_graph_cycles"] == 0.0
     assert metric.success is False
     assert "Cycle" in metric.reason
+
+
+def test_colons_do_not_merge_span_name_and_input():
+    child = _make_agent_span("planner:billing", [])
+    trace = _make_agent_span("planner", [child])
+    trace["input"] = "billing:user query"
+
+    score, _ = AgentLoopDetectionMetric()._score_call_graph_cycles(trace)
+
+    assert score == 1.0
+
+
+def test_cycle_reason_preserves_namespaced_agent_name():
+    child = _make_agent_span("planner:billing", [])
+    trace = _make_agent_span("planner:billing", [child])
+
+    score, reason = AgentLoopDetectionMetric()._score_call_graph_cycles(trace)
+
+    assert score == 0.0
+    assert "agent:planner:billing -> agent:planner:billing" in reason
+    assert "user query" not in reason
 
 
 # ---------------------------------------------------------------------------

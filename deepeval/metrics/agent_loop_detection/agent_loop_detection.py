@@ -413,16 +413,17 @@ class AgentLoopDetectionMetric(BaseMetric):
         if not trace_dict:
             return 1.0, "No call graph cycles detected."
 
-        cycle_path: List[str] = []
+        Label = Tuple[str, str, str]
+        cycle_path: List[Label] = []
 
-        def _label(span: Dict) -> str:
+        def _label(span: Dict) -> Label:
             return (
-                f"{span.get('type', 'unknown')}"
-                f":{span.get('name', 'unnamed')}"
-                f":{self._input_hash(span)}"
+                span.get("type", "unknown"),
+                span.get("name", "unnamed"),
+                self._input_hash(span),
             )
 
-        def dfs(span: Dict, ancestor_labels: List[str]) -> bool:
+        def dfs(span: Dict, ancestor_labels: List[Label]) -> bool:
             """Return True as soon as a cycle is found, populating
             ``cycle_path`` with the offending ancestry chain."""
             label = _label(span)
@@ -444,12 +445,9 @@ class AgentLoopDetectionMetric(BaseMetric):
         has_cycle = dfs(trace_dict, [])
 
         if has_cycle:
-            # Strip the input_hash from the display for readability
-            display_path = []
-            for label in cycle_path:
-                parts = label.split(":", 2)
-                display_path.append(f"{parts[0]}:{parts[1]}")
-            cycle_str = " -> ".join(display_path)
+            cycle_str = " -> ".join(
+                f"{span_type}:{name}" for span_type, name, _ in cycle_path
+            )
             return 0.0, f"Cycle detected in execution path: {cycle_str}."
 
         return 1.0, "No execution cycles detected."
