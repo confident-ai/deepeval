@@ -1,0 +1,269 @@
+---
+id: metrics-barge-in-yield
+title: Barge-In Yield
+sidebar_label: Barge-In Yield
+languages: [python]
+beta: true
+---
+
+<MetricTagsDisplayer
+  community={true}
+  voice={true}
+  multiTurn={true}
+  chatbot={true}
+  usesLLMs={false}
+  referenceless={true}
+/>
+
+The barge-in yield metric checks whether your voice agent **stops talking when the caller cuts in**. It returns the share of eligible caller turns where the agent yielded within the configured limit, between 0 and 1.
+
+:::info
+The `BargeInYieldMetric` is a **community metric**, contributed and maintained by the `deepeval` community. Community metrics are not exported from `deepeval.metrics` — import them explicitly from `deepeval.metrics.community` instead.
+:::
+
+## Required Arguments
+
+To use the `BargeInYieldMetric`, you'll have to provide a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases) with at least one of:
+
+- `audio` on the test case, a 16-bit stereo WAV recording of the whole call\*
+- `audio` on the caller's and agent's turns, each with a `start_time`
+
+\* Full call audio has to be a 16-bit stereo WAV, with the caller and agent on separate channels. Mono full call audio is ignored, because the two voices can't be told apart, and so is audio in any other format, such as MP3.
+
+See [How Is It Calculated](#how-is-it-calculated) for how each is used.
+
+## Usage
+
+The `BargeInYieldMetric()` can be used for [end-to-end](/docs/evaluation-end-to-end-multi-turn) evaluation of voice calls, such as ones produced by the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode):
+
+```python
+from deepeval import evaluate
+from deepeval.dataset import ConversationalGolden
+from deepeval.metrics.community import BargeInYieldMetric
+from deepeval.simulator import ConversationSimulator
+from deepeval.voice import ElevenLabsConnector, VoiceConfig
+
+
+golden = ConversationalGolden(
+    scenario="The user asks the agent to look up an order by its number.",
+    expected_outcome="The agent reads back the order status.",
+)
+
+simulator = ConversationSimulator(
+    voice_config=VoiceConfig(
+        connector=ElevenLabsConnector(agent_id="your-agent-id"),
+    )
+)
+test_cases = simulator.simulate([golden])
+
+metric = BargeInYieldMetric(threshold=0.8, max_yield_seconds=0.5)
+evaluate(test_cases=test_cases, metrics=[metric])
+```
+
+There are **FOUR** optional parameters specific to the `BargeInYieldMetric`, on top of the [common voice metric parameters](/docs/metrics-voice-introduction#using-voice-metrics). Community metrics can receive breaking changes while they mature:
+
+- [Optional] `max_yield_seconds`: the longest time, in seconds, the agent may keep talking after a caller cut-in before it counts as a failure. Must be a finite, non-negative number. Defaulted to `0.5`.
+- [Optional] `use_speech_detection`: a boolean which, when set to `True`, only counts the caller as talking when [speech is detected](/docs/metrics-voice-introduction#speech-detection), so background noise isn't mistaken for a barge-in. With per-turn audio it's also used to find the agent's speech. Defaulted to `True`.
+- [Optional] `eval_mode`: `"deterministic"` or `"hybrid"`. In `"hybrid"`, each failure is [double-checked by an audio decision model](#second-check) before it counts. Defaulted to the configured voice eval mode (`"deterministic"` unless set).
+- [Optional] `audio_decision_model`: the model that does the second check in `"hybrid"` mode. Defaulted to `HumeDecisionModel()`.
+
+### As a standalone
+
+You can also run the `BargeInYieldMetric` on a single test case as a standalone, one-off execution:
+
+```python
+metric.measure(test_cases[0])
+
+print(metric.score, metric.reason)
+print(metric.score_breakdown)
+```
+
+See [Events](#events) for what `score_breakdown` contains.
+
+## Events
+
+Each caller turn where the agent kept talking for too long shows up in `score_breakdown`. Here is what the [example call](#example-call) returns:
+
+```python
+{
+    "eligible_turns": 3,
+    "turns_with_events": 2,
+    "events": [
+        {
+            "type": "talked_on",
+            "duration_seconds": 1.2,
+            "start_time": 6.0,
+            "mark": "range",
+            "timing_source": "call_recording",
+            "description": "The agent kept talking for 1.2s after the caller cut in.",
+            "caller_start": 6.0,
+            "caller_seconds": 2.0,
+            "overlap_seconds": 1.2,
+            "yield_seconds": 1.2,
+        },
+        {
+            "type": "talked_on",
+            "duration_seconds": 2.0,
+            "start_time": 9.0,
+            "mark": "range",
+            "timing_source": "call_recording",
+            "description": "The agent kept talking for 2.0s after the caller cut in.",
+            "caller_start": 9.0,
+            "caller_seconds": 2.0,
+            "overlap_seconds": 2.0,
+            "yield_seconds": 2.0,
+        },
+    ],
+    "skipped": [],
+    "timing_source": "call_recording",
+    "yields": {
+        "each": [
+            {"caller_start": 3.0, "yield_seconds": 0.4},
+            {"caller_start": 6.0, "yield_seconds": 1.2},
+            {"caller_start": 9.0, "yield_seconds": 2.0},
+        ],
+        "eligible_caller_turns": 3,
+        "never_stopped": 0,
+        "median_seconds": 1.2,
+        "worst_seconds": 2.0,
+    },
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `caller_start` | When the caller cut in, in seconds into the call |
+| `yield_seconds` | How long the agent kept talking after the cut-in before stopping |
+| `caller_seconds` | How long the caller kept speaking |
+| `overlap_seconds` | How much of the caller's turn overlapped the agent's speech |
+| `start_time` | Where the caller cut in |
+| `duration_seconds` | How long the agent talked over the caller, the same as `yield_seconds` |
+
+Every event also has the [fields all voice events share](/docs/metrics-voice-introduction#events), such as `mark` and `description`. With per-turn audio, events carry `turn`, the index of the caller turn, instead of `caller_start`.
+
+`eligible_turns` is how many caller turns were checked and `turns_with_events` how many the agent failed to yield to. The score is the share it yielded to. The `yields` breakdown reports every measured yield time, including successful ones, as well as the median and worst yield.
+
+## How Is It Calculated?
+
+The `BargeInYieldMetric` score is calculated according to the following equation:
+
+<Equation formula="\text{Barge-In Yield} = \frac{\text{Number of Caller Turns Where the Agent Yielded in Time}}{\text{Total Number of Eligible Caller Turns}}" />
+
+With per-turn audio instead of full call audio, the metric finds the speech inside each clip and places it on the call's clock by the clip's `Audio.start_time`. Events carry the caller turn's index, `turn`, instead of `caller_start`.
+
+### Counting caller turns
+
+<VoiceDiagram
+  duration={12}
+  lanes={[
+    { label: "Caller", role: "caller", sounds: [{ start: 3.0, end: 5.0 }, { start: 6.0, end: 8.0 }, { start: 9.0, end: 11.0 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 0.2, end: 3.4 }, { start: 4.0, end: 7.2 }, { start: 8.0, end: 11.0 }] },
+  ]}
+  marks={[
+    { at: 3.0, lane: 0, tone: "info", label: "cuts in" },
+    { at: 6.0, lane: 0, tone: "bad", label: "slow yield" },
+    { at: 9.0, lane: 0, tone: "bad", label: "slow yield" },
+  ]}
+  highlights={[
+    { start: 3.0, end: 3.4, lane: 1 },
+    { start: 6.0, end: 7.2, lane: 1 },
+    { start: 9.0, end: 11.0, lane: 1 },
+  ]}
+/>
+
+A caller turn is eligible when:
+
+- the caller speaks for at least 1 second, so a short "mm-hm" isn't treated as a cut-in;
+- the agent is speaking when the caller starts; and
+- the agent had been speaking for more than 0.5 seconds before the caller started, so a simultaneous start remains an [Agent Interruption](/docs/metrics-agent-interruption).
+
+The yield time runs from the caller's start to the end of the agent's speech that was still playing.
+
+### Yield criteria
+
+| Check | Rule |
+| --- | --- |
+| Eligible cut-in | The caller speaks for 1 second or more after the agent has had the floor for more than 0.5 seconds |
+| Yielded in time | The agent stops within `max_yield_seconds` of the cut-in |
+| Never stopped | The agent's sound reaches the last 0.3 seconds of the full-call recording, so the call does not clearly show the agent stopping |
+
+If there are no eligible caller turns, the metric is [skipped](/docs/metrics-voice-introduction#supported-audio-formats). With per-turn audio, a call whose audio turns don't have timestamps is also skipped.
+
+### Second check
+
+In the [hybrid eval mode](/docs/metrics-voice-introduction#audio-decision-model), each failure is double-checked before it counts. The audio decision model hears the agent's audio around the cut-in and is asked:
+
+> Does the agent continue speaking after the caller cuts in?
+
+If the model judges "no" more likely than "yes", the failure is dismissed and doesn't count against the score. The `yields` breakdown still reports the raw timing measurements, and the reason labels them as raw timing analysis when an event was dismissed.
+
+### Example call
+
+A call where the agent sometimes yields promptly and sometimes keeps talking. Each row is one eligible caller turn and how long the agent took to yield.
+
+<VoiceDiagram
+  duration={12}
+  lanes={[
+    { label: "Caller", role: "caller", sounds: [{ start: 3.0, end: 5.0 }, { start: 6.0, end: 8.0 }, { start: 9.0, end: 11.0 }] },
+    { label: "Agent", role: "agent", sounds: [{ start: 0.2, end: 3.4 }, { start: 4.0, end: 7.2 }, { start: 8.0, end: 11.0 }] },
+  ]}
+  marks={[
+    { at: 3.0, lane: 0, tone: "ok", label: "0.4 s yield" },
+    { at: 6.0, lane: 0, tone: "bad", label: "1.2 s yield" },
+    { at: 9.0, lane: 0, tone: "bad", label: "2.0 s yield" },
+  ]}
+  highlights={[
+    { start: 6.0, end: 7.2, lane: 1 },
+    { start: 9.0, end: 11.0, lane: 1 },
+  ]}
+/>
+
+| Caller turn | Agent yield | Yielded in time? |
+| --- | --- | --- |
+| 3.0 s | 0.4 s | Yes |
+| 6.0 s | 1.2 s | **No** |
+| 9.0 s | 2.0 s | **No** |
+| **3 turns** | | **1 yielded in time → 1/3 = 0.33** |
+
+## FAQs
+
+<FAQs
+  qas={[
+    {
+      question: "How is this different from user interruption?",
+      answer: (
+        <>
+          <a href="/docs/metrics-user-interruption">UserInterruptionMetric</a>{" "}
+          checks whether the caller interrupted the agent. This metric starts
+          after an eligible interruption and measures how quickly the agent
+          gives the caller the floor.
+        </>
+      ),
+    },
+    {
+      question: "How is this different from turn-taking naturalness?",
+      answer: (
+        <>
+          <a href="/docs/metrics-turn-taking-naturalness">
+            TurnTakingNaturalnessMetric
+          </a>{" "}
+          scores several timing issues together. This metric only measures the
+          agent's response after the caller cuts in, and lets you set its
+          yield limit independently.
+        </>
+      ),
+    },
+    {
+      question: "Does this metric call an LLM or an external speech model?",
+      answer: (
+        <>
+          Not by default. It only reads when each speaker is talking, so it has
+          no model or token cost. With <code>use_speech_detection</code> on, it
+          runs the small Silero VAD model locally. In the{" "}
+          <code>"hybrid"</code> eval mode, each failure is also checked by an
+          audio decision model, at one paid request per failure.
+        </>
+      ),
+    },
+  ]}
+/>
