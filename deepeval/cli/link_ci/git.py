@@ -75,7 +75,9 @@ def run_git(args: List[str], cwd: Path, input: Optional[str] = None) -> str:
             cwd=cwd,
             input=input,
             capture_output=True,
-            text=True,
+            # git writes UTF-8 whatever the console's code page is.
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
     except FileNotFoundError as e:
@@ -190,7 +192,8 @@ def run_gh(
         [gh, *args],
         input=input,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
 
