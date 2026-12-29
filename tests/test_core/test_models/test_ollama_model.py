@@ -1,5 +1,7 @@
 from unittest.mock import patch
 
+import pytest
+
 from deepeval.config.settings import reset_settings
 from deepeval.models.llms.ollama_model import OllamaModel
 from tests.test_core.stubs import _RecordingClient, make_fake_ollama_module
@@ -108,3 +110,29 @@ def test_ollama_generate_returns_zero_cost(mock_require_dep, settings):
     output, cost = model.generate("test prompt")
     assert cost == 0
     assert output == "test output"
+
+
+########################################
+# Capabilities
+########################################
+
+
+@pytest.mark.parametrize(
+    "model_name, multimodal",
+    [
+        # Gemma 3 1B is text-only; the 4B, 12B and 27B models take images.
+        ("gemma3:1b", False),
+        ("gemma3:4b", True),
+        ("gemma3:12b", True),
+        ("gemma3:27b", True),
+    ],
+)
+@patch("deepeval.models.llms.ollama_model.require_dependency")
+def test_ollama_gemma3_multimodal_support_by_size(
+    mock_require_dep, model_name, multimodal
+):
+    mock_require_dep.return_value = make_fake_ollama_module(_RecordingClient)
+
+    model = OllamaModel(model=model_name)
+
+    assert model.supports_multimodal() is multimodal
