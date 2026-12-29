@@ -1,6 +1,8 @@
+from array import array
+
 import pytest
 
-from deepeval.metrics import BackgroundNoiseMetric
+from deepeval.metrics import BackgroundNoiseMetric, PausesMetric
 from deepeval.metrics.voice.utils.analysis import analyze_audio
 from tests.test_metrics.system_one_fakes import FakeAudioDecisionModel
 from tests.test_metrics.helpers import (
@@ -9,7 +11,9 @@ from tests.test_metrics.helpers import (
     measure,
     to_audio,
     with_noise,
+    with_pause,
     with_reply_audio,
+    zeros,
 )
 
 
@@ -63,3 +67,36 @@ def test_noise_the_decision_model_does_not_hear_is_dismissed():
     # The whole reply it was measured on.
     [clip] = model.clips
     assert clip_shape(clip)[1] == pytest.approx(3.0, abs=0.05)
+
+
+def test_clean_speech_with_digital_zero_pauses_is_not_flagged_as_noisy():
+    gated = array("h", [0 if abs(s) < 300 else s for s in agent_speech()])
+    assert analyze_audio(to_audio(gated)).estimated_snr_db >= 40.0
+    metric = measure(BackgroundNoiseMetric(), with_reply_audio(1, gated))
+    assert metric.score == 1.0
+
+
+def test_edge_zero_padding_does_not_mask_background_noise():
+    noisy = with_noise(agent_speech(), -30)
+    padded = zeros(0.5) + noisy + zeros(0.5)
+    assert analyze_audio(to_audio(padded)).estimated_snr_db < 18.0
+    metric = measure(BackgroundNoiseMetric(), with_reply_audio(1, padded))
+    assert metric.score < 1.0
+
+
+def test_digital_zero_long_pause_keeps_pauses_detection_and_high_snr():
+    gated = array("h", [0 if abs(s) < 300 else s for s in agent_speech()])
+    with_long_zero_pause = with_pause(gated, 1.0, 5.0, noise=0)
+    assert (
+        analyze_audio(to_audio(with_long_zero_pause)).estimated_snr_db >= 40.0
+    )
+    assert (
+        measure(
+            BackgroundNoiseMetric(), with_reply_audio(1, with_long_zero_pause)
+        ).score
+        == 1.0
+    )
+    [event] = measure(
+        PausesMetric(), with_reply_audio(1, with_long_zero_pause)
+    ).score_breakdown["events"]
+    assert event["type"] == "long_pause"

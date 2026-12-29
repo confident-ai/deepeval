@@ -689,9 +689,13 @@ def percentile(values: Sequence[float], fraction: float) -> float:
 
 
 def speech_and_noise_levels(frame_rms: Sequence[float]) -> Tuple[float, float]:
-    # Noise is a low percentile of every frame, so noise louder than the
-    # silence cutoff still reads as noise instead of as speech.
-    levels = [value for value in frame_rms if value > 0]
+    # Noise is a low percentile of every frame inside the clip, so noise
+    # louder than the silence cutoff still reads as noise instead of as speech.
+    # Only leading and trailing digital silence (padding) is excluded; internal
+    # zero-energy pauses (e.g. noise-gated or synthetic TTS speech) remain so
+    # quiet words are not mistaken for background noise.
+    nonzero = [index for index, value in enumerate(frame_rms) if value > 0]
+    levels = frame_rms[nonzero[0] : nonzero[-1] + 1] if nonzero else []
     voiced = [
         value for value in levels if value >= audio_utils.DEFAULT_SILENCE_RMS
     ]
