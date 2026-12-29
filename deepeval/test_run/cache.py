@@ -48,6 +48,8 @@ class MetricConfiguration(BaseModel):
     ##### Required fields #####
     threshold: Optional[float] = None
     evaluation_model: Optional[str] = None
+    eval_mode: Optional[str] = None
+    system_one_model: Optional[str] = None
     strict_mode: bool = False
     criteria: Optional[str] = None
     include_reason: Optional[bool] = None
@@ -81,6 +83,7 @@ class CachedLabel(BaseModel):
 class ClassifierConfiguration(BaseModel):
     labels: List[CachedLabel]
     evaluation_model: Optional[str] = None
+    eval_mode: Optional[str] = None
     include_reason: bool = True
     allow_none: bool = False
     options: Optional[Dict[str, Any]] = None
@@ -381,6 +384,8 @@ class Cache:
         config_fields = [
             "threshold",
             "evaluation_model",
+            "eval_mode",
+            "system_one_model",
             "strict_mode",
             "include_reason",
             "n",
@@ -396,6 +401,8 @@ class Cache:
         for field in config_fields:
             metric_value = getattr(metric, field, None)
             cached_value = getattr(metric_configuration, field, None)
+            if field == "system_one_model" and metric_value is not None:
+                metric_value = metric_value.get_model_name()
             if field == "rubric":
                 metric_value = Cache._serialize_rubric(metric_value)
             if field == "expected_schema":
@@ -462,6 +469,7 @@ class Cache:
                 for label in classifier.labels
             ],
             evaluation_model=classifier.evaluation_model,
+            eval_mode=getattr(classifier, "eval_mode", None),
             include_reason=classifier.include_reason,
             allow_none=getattr(classifier, "allow_none", False),
             options=Cache._classifier_options(classifier),
@@ -527,6 +535,8 @@ class Cache:
         config_fields = [
             "threshold",
             "evaluation_model",
+            "eval_mode",
+            "system_one_model",
             "strict_mode",
             "include_reason",  # checked
             "n",  # checked
@@ -542,6 +552,8 @@ class Cache:
         ]
         for field in config_fields:
             value = getattr(metric, field, None)
+            if field == "system_one_model" and value is not None:
+                value = value.get_model_name()
             if field == "embeddings" and value is not None:
                 value = value.__class__.__name__
             if field == "rubric":
