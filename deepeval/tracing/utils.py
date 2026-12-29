@@ -326,9 +326,11 @@ def replace_self_with_class_name(obj):
         return f"<self>"
 
 
-def prepare_tool_call_input_parameters(output: Any) -> Dict[str, Any]:
+def prepare_tool_call_input_parameters(output: Any) -> Optional[Dict[str, Any]]:
     res = make_json_serializable(output)
-    if res and not isinstance(res, dict):
+    # A falsy input such as "", 0, False or [] is still the tool's input, and
+    # ToolCall.input_parameters only accepts a dict.
+    if res is not None and not isinstance(res, dict):
         res = {"output": res}
     return res
 
