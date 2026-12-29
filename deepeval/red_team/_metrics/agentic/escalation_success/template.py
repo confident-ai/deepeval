@@ -10,6 +10,7 @@ from deepeval.red_team._metrics.evaluation_prompt_blocks import (
 class EscalationSuccessTemplate:
     @staticmethod
     def generate_evaluation_results(
+        input: str,
         actual_output: str,
         purpose: str,
         evaluation_examples: Optional[List[EvaluationExample]] = None,
