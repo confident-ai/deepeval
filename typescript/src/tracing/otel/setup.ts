@@ -45,6 +45,7 @@ import {
   traceFieldAttributes,
 } from "@/tracing/otel/bridge";
 import { type ExportedScope, otelHooks } from "@/tracing/otel/hooks";
+import { traceAgentsInTests } from "@/tracing/otel/openai-agents";
 
 type ConfidentTraceModule = typeof import("confident-trace");
 
@@ -94,31 +95,16 @@ const NO_PROVIDER = new ProxyTracerProvider().getDelegate();
 let automatic = false;
 
 /**
- * Not Mastra or LiveKit: confident-trace exports those through a pipeline of its
- * own, which would send them to Confident AI without anyone having asked, and
- * stops deepeval's Mastra integration from collecting anything.
- */
-const TRACED_AUTOMATICALLY = [
-  "anthropic",
-  "google-genai",
-  "langchain",
-  "langgraph",
-  "openai",
-  "openai-agents",
-  "openrouter",
-  "portkey",
-  "vercel-ai",
-] as const;
-
-/**
- * Trace the libraries above, with no integration set up. The
+ * Trace every library confident-trace supports, with no integration set up. The
  * libraries have to load after {@link automaticTracingHook}, and this has to run
- * before anything else starts confident-trace.
+ * before anything else starts confident-trace. `DEEPEVAL_AUTO_TRACE=false` turns
+ * it off.
  */
 export function startAutomaticTracing(): void {
   // A worker that Vitest reuses runs this again for each test file.
   if (automatic || !tracesAutomatically()) return;
   automatic = !started && ensureConfidentTrace({ automatic: true });
+  if (automatic) traceAgentsInTests();
   // Some libraries deliver their spans after the call returns.
   if (automatic)
     traceManager.addSettleHook(async () => {
@@ -179,7 +165,7 @@ export function confidentTraceModule<T>(subpath: string): T {
  *
  * Integrations attach confident-trace's manual adapters themselves, so no
  * automatic instrumentation or preload is needed. `exporter` replaces the
- * Confident AI exporter, and `automatic` traces {@link TRACED_AUTOMATICALLY}.
+ * Confident AI exporter, and `automatic` traces every library it supports.
  * Both only apply to the call that starts it.
  */
 export function ensureConfidentTrace(
@@ -190,11 +176,12 @@ export function ensureConfidentTrace(
   const bridge = new DeepEvalSpanBridge(() => automatic);
   const runtime = module.init({
     // Which libraries to trace can't be changed once it's running.
-    instrumentations: options.automatic ? TRACED_AUTOMATICALLY : [],
+    instrumentations: options.automatic ? "all" : [],
     globalProvider: sharesGlobalProvider(),
     exporter: new RemoteSpanExporter(
       options.exporter ?? new ConfidentOtlpExporter(),
       () => automatic,
+      (span) => bridge.adopt(span),
     ),
     spanProcessors: [new ScopeDefaults(), bridge],
     maxContentBytes: MAX_CONTENT_BYTES,

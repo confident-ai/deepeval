@@ -256,7 +256,7 @@ export const settingsSchema = z.object({
     .default(1.0)
     .describe("Fraction of traces to sample, between 0 and 1."),
   DEEPEVAL_AUTO_TRACE: boolWithDefault(true).describe(
-    "Trace model calls and agents of supported libraries while `deepeval test run` runs, except Mastra and LiveKit, which need their integration. Set to false to trace only `observe` code and the integrations you set up.",
+    "Trace model calls and agents of every supported library while `deepeval test run` runs. Set to false to trace only `observe` code and the integrations you set up.",
   ),
   CONFIDENT_OTEL_URL: z
     .string()

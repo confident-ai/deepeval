@@ -62,6 +62,9 @@ export function unwrapTurn(
         trace.output === turn.output ||
         isDerived(trace, "output");
       if (isOurs && only.output !== undefined) trace.output = only.output;
+    } else if (typeof result === "string" && isDerived(trace, "output")) {
+      // What the app returned, over what was guessed from its model calls.
+      trace.output = result;
     }
     if (!hasOwnInput) trace.input = only.input ?? input;
     return true;

@@ -99,6 +99,8 @@ export class DeepEvalSpanBridge implements SpanProcessor {
   // `null` marks a span left to confident-trace.
   private readonly claims = new Map<string, Claim | null>();
   private readonly traces = new Map<string, TraceState>();
+  /** Adopted spans whose root hasn't come yet, by OTel trace. */
+  private readonly unrooted = new Map<string, ReadableSpan[]>();
   private closed = false;
 
   /**
@@ -117,6 +119,8 @@ export class DeepEvalSpanBridge implements SpanProcessor {
       claim = null;
     }
     this.claims.set(key(span.spanContext()), claim);
+    if (claim && this.onlyCaptured())
+      remember(claimedSpans, key(span.spanContext()));
     if (claim ? this.traces.get(claim.traceUuid)?.local : this.onlyCaptured())
       span.setAttribute(LOCAL_SPAN_ATTRIBUTE, true);
     else if (this.onlyCaptured())
@@ -158,6 +162,37 @@ export class DeepEvalSpanBridge implements SpanProcessor {
 
   async shutdown(): Promise<void> {
     this.closed = true;
+  }
+
+  /**
+   * Take a span this never saw start, from a framework that only reports spans
+   * once they've ended, as Mastra does. It joins the trace of the test it ran
+   * in, even one that has ended. Outside of a test it's dropped.
+   */
+  adopt(span: ReadableSpan): void {
+    const { traceId } = span.spanContext();
+    const spans = this.unrooted.get(traceId) ?? [];
+    spans.push(span);
+    this.unrooted.set(traceId, spans);
+    while (this.unrooted.size > MAX_UNROOTED)
+      this.unrooted.delete(this.unrooted.keys().next().value!);
+
+    const parent = span.parentSpanContext;
+    const place = parent && this.placeOf(parent);
+    if (parent && !parent.isRemote && !place) return;
+    const { tree, rest } = takeTree(spans, span);
+    if (rest.length > 0) this.unrooted.set(traceId, rest);
+    else this.unrooted.delete(traceId);
+    if (place) graft(tree, place);
+    else if (traceManager.isCapturingTraces) collectFinishedTrace(tree);
+  }
+
+  private placeOf(context: SpanContext): Place | undefined {
+    const claim = this.claims.get(key(context));
+    if (!claim) return places.get(key(context));
+    const trace = traceManager.getTraceByUuid(claim.traceUuid);
+    const state = this.traces.get(claim.traceUuid);
+    return trace && state?.local ? { trace, state } : undefined;
   }
 
   /** The placeholder standing in for `span` while it is collected. */
@@ -272,6 +307,8 @@ export class DeepEvalSpanBridge implements SpanProcessor {
     // deepeval already ended the trace while this span was open.
     if (!trace) return;
     const { placeholder } = claim;
+    if (this.onlyCaptured() && state.local)
+      remember(places, key(span.spanContext()), { trace, state });
     const overrides: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(placeholder))
       if (value !== claim.initial[field] && field !== "children")
@@ -284,6 +321,73 @@ export class DeepEvalSpanBridge implements SpanProcessor {
       // deepeval spans opened inside this one.
       children: placeholder.children,
     });
+  }
+}
+
+/** Where an ended span went. */
+interface Place {
+  trace: Trace;
+  state: TraceState;
+}
+const places = new Map<string, Place>();
+const MAX_PLACES = 1_000;
+const MAX_UNROOTED = 1_000;
+
+/** With automatic tracing, every span that deepeval collected or is about to. */
+const claimedSpans = new Set<string>();
+
+export const isClaimed = (traceId: string, spanId: string): boolean =>
+  claimedSpans.has(`${traceId}/${spanId}`);
+
+/** `root` and everything under it, and the spans that aren't. */
+export function takeTree(
+  spans: ReadableSpan[],
+  root: ReadableSpan,
+): { tree: ReadableSpan[]; rest: ReadableSpan[] } {
+  const ids = new Set([root.spanContext().spanId]);
+  // Until a pass finds nothing more, as they come in no certain order.
+  for (let found = 0; found !== ids.size; ) {
+    found = ids.size;
+    for (const span of spans)
+      if (span.parentSpanContext && ids.has(span.parentSpanContext.spanId))
+        ids.add(span.spanContext().spanId);
+  }
+  const isUnder = (span: ReadableSpan) => ids.has(span.spanContext().spanId);
+  return {
+    tree: spans.filter(isUnder),
+    rest: spans.filter((span) => !isUnder(span)),
+  };
+}
+
+/** Add ended spans to the trace their root's parent went to. */
+function graft(spans: ReadableSpan[], place: Place): void {
+  const { trace, state } = place;
+  addAll(
+    spans,
+    (span) =>
+      addCollected(span, trace, state, {
+        uuid: span.spanContext().spanId,
+        parentUuid: span.parentSpanContext?.spanId,
+      }),
+    state,
+  );
+  for (const span of spans) remember(places, key(span.spanContext()), place);
+}
+
+/** Children end before their parents, which adopt them. */
+function addAll(
+  spans: ReadableSpan[],
+  add: (span: ReadableSpan) => void,
+  state: TraceState,
+): void {
+  for (const span of spans) state.open.add(span.spanContext().spanId);
+  const byEnd = [...spans].sort(
+    (a, b) =>
+      hrTimeToDate(a.endTime).getTime() - hrTimeToDate(b.endTime).getTime(),
+  );
+  for (const span of byEnd) {
+    state.open.delete(span.spanContext().spanId);
+    add(span);
   }
 }
 
@@ -312,10 +416,17 @@ export function dropFromExport(
   );
 }
 
-function remember(dropped: Set<string>, id: string): void {
-  dropped.add(id);
-  if (dropped.size > MAX_DROPPED)
-    dropped.delete(dropped.values().next().value!);
+function remember(ids: Set<string>, id: string): void;
+function remember<T>(ids: Map<string, T>, id: string, value: T): void;
+function remember<T>(
+  ids: Set<string> | Map<string, T>,
+  id: string,
+  value?: T,
+): void {
+  if (ids instanceof Map) ids.set(id, value as T);
+  else ids.add(id);
+  if (ids.size > (ids instanceof Map ? MAX_PLACES : MAX_DROPPED))
+    ids.delete(ids.keys().next().value!);
 }
 
 /** The sampling decision for a whole trace, the same for each of its spans. */
@@ -324,9 +435,8 @@ function sampled(traceId: string): boolean {
   return rate >= 1 || parseInt(traceId.slice(-8), 16) % 10_000 < rate * 10_000;
 }
 
-function exportable(span: ReadableSpan, onlyAllowed: boolean): boolean {
+function exportable(span: ReadableSpan): boolean {
   const context = span.spanContext();
-  if (!allowedSpans.delete(key(context)) && onlyAllowed) return false;
   if (span.attributes[LOCAL_SPAN_ATTRIBUTE] || !sampled(context.traceId))
     return false;
   if (droppedTraces.has(context.traceId)) return false;
@@ -356,6 +466,8 @@ export class RemoteSpanExporter implements SpanExporter {
   constructor(
     private readonly exporter: SpanExporter,
     private readonly onlyAllowed: () => boolean = () => false,
+    /** Given the spans that may not leave because nothing decided they could. */
+    private readonly onUnseen: (span: ReadableSpan) => void = () => {},
   ) {}
 
   export(
@@ -363,8 +475,14 @@ export class RemoteSpanExporter implements SpanExporter {
     resultCallback: (result: ExportResult) => void,
   ): void {
     const onlyAllowed = this.onlyAllowed();
+    const isAllowed = (span: ReadableSpan) => {
+      if (allowedSpans.delete(key(span.spanContext())) || !onlyAllowed)
+        return true;
+      if (!span.attributes[LOCAL_SPAN_ATTRIBUTE]) this.onUnseen(span);
+      return false;
+    };
     const remote = spans
-      .filter((span) => exportable(span, onlyAllowed))
+      .filter((span) => isAllowed(span) && exportable(span))
       .map(withEnvironment);
     if (remote.length === 0)
       return resultCallback({ code: ExportResultCode.SUCCESS });
@@ -494,22 +612,15 @@ export function collectFinishedTrace(
   Object.assign(trace, fields);
   const state = newTraceState(true);
   const ids = new Set(spans.map((span) => span.spanContext().spanId));
-  for (const id of ids) state.open.add(id);
-  // Children end before their parents, which adopt them.
-  const byEnd = [...spans].sort(
-    (a, b) =>
-      hrTimeToDate(a.endTime).getTime() - hrTimeToDate(b.endTime).getTime(),
-  );
-  for (const span of byEnd) {
-    const uuid = span.spanContext().spanId;
-    state.open.delete(uuid);
+  const add = (span: ReadableSpan) => {
     const parent = span.parentSpanContext?.spanId;
     const converted = addCollected(span, trace, state, {
-      uuid,
+      uuid: span.spanContext().spanId,
       parentUuid: parent && ids.has(parent) ? parent : undefined,
     });
     if (converted) configure(converted);
-  }
+  };
+  addAll(spans, add, state);
   endOwnedTrace(traceUuid, state);
 }
 
