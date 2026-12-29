@@ -1,4 +1,5 @@
 import json
+import re
 from difflib import SequenceMatcher
 from typing import Optional, List, Tuple, Dict
 
@@ -17,6 +18,14 @@ from deepeval.metrics.utils import (
 )
 from deepeval.utils import get_or_create_event_loop
 from deepeval.metrics.indicator import metric_progress_indicator
+
+# Chinese and Japanese write no spaces between words, so each of these
+# characters (kana and CJK ideographs) is one token for the stagnation check.
+_CJK_RANGES = (
+    "\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+)
+_CJK_CHARACTER = re.compile(f"[{_CJK_RANGES}]")
+_CJK_CHARACTER_OR_RUN = re.compile(f"[{_CJK_RANGES}]|[^{_CJK_RANGES}]+")
 
 # Common stop words and agent boilerplate phrases that inflate Jaccard similarity
 # without signalling true reasoning stagnation.
@@ -481,12 +490,25 @@ class AgentLoopDetectionMetric(BaseMetric):
             )
 
         def _clean_words(text: str) -> List[str]:
-            """Lowercase, strip stop words, drop short tokens."""
-            return [
-                w
-                for w in str(text).lower().split()
-                if w not in _STOP_WORDS and len(w) > 2
-            ]
+            """Lowercase, strip stop words, drop short tokens.
+
+            Chinese and Japanese characters are tokens of their own and are
+            kept whatever their length: a whitespace split would leave a
+            whole sentence as one word.
+            """
+            words = []
+            for w in str(text).lower().split():
+                parts = (
+                    _CJK_CHARACTER_OR_RUN.findall(w)
+                    if _CJK_CHARACTER.search(w)
+                    else [w]
+                )
+                for part in parts:
+                    if _CJK_CHARACTER.fullmatch(part) or (
+                        part not in _STOP_WORDS and len(part) > 2
+                    ):
+                        words.append(part)
+            return words
 
         def _bigram_jaccard(words_a: List[str], words_b: List[str]) -> float:
             if len(words_a) < 2 or len(words_b) < 2:

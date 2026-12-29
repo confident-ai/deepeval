@@ -370,3 +370,52 @@ def test_reordered_stagnation_detected():
 
     # SequenceMatcher should push the similarity above 0.75
     assert metric.score_breakdown["reasoning_stagnation"] < 1.0
+
+
+# ---------------------------------------------------------------------------
+# Chinese and Japanese outputs are compared character by character
+# ---------------------------------------------------------------------------
+
+
+def _stagnation_score(outputs: list) -> float:
+    trace = _make_agent_span(
+        "agent", [_make_llm_span(output) for output in outputs]
+    )
+    metric = AgentLoopDetectionMetric(
+        similarity_threshold=0.75,
+        check_tool_repetition=False,
+        check_call_graph_cycles=False,
+    )
+    metric._calculate_metric(_make_test_case(trace))
+    return metric.score_breakdown["reasoning_stagnation"]
+
+
+@pytest.mark.parametrize(
+    "repeated_output",
+    [
+        "我需要使用搜索工具查询巴黎的天气。用户想知道巴黎今天的天气情况，"
+        "我会调用搜索工具，然后把结果清楚地总结给用户。",
+        "パリの天気を調べるために検索ツールを使います。ユーザーは今日の"
+        "パリの天気を知りたいので、検索結果を分かりやすくまとめます。",
+    ],
+)
+def test_reasoning_stagnation_detected_in_chinese_and_japanese(
+    repeated_output,
+):
+    """Without spaces a whole sentence was one word, so the outputs were
+    always 'too short' and stagnation was never checked."""
+    assert _stagnation_score([repeated_output] * 3) < 1.0
+
+
+def test_different_chinese_outputs_are_not_stagnation():
+    assert (
+        _stagnation_score(
+            [
+                "我需要使用搜索工具查询巴黎的天气。用户想知道巴黎今天的天气情况，"
+                "我会调用搜索工具，然后把结果清楚地总结给用户。",
+                "东京明天会下雨，气温在十二度左右。建议用户出门时带上雨伞，"
+                "并穿一件薄外套，晚上可能会更冷一些。",
+            ]
+        )
+        == 1.0
+    )
