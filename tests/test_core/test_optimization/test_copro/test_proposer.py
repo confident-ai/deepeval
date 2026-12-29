@@ -44,7 +44,9 @@ def test_a_propose_from_history_requests_message_array_for_list_prompt():
     model = _FormatAwareFakeModel()
     proposer = COPROProposer(optimizer_model=model)
 
-    candidates = asyncio.run(proposer.a_propose_from_history(prompt, history, 1))
+    candidates = asyncio.run(
+        proposer.a_propose_from_history(prompt, history, 1)
+    )
 
     assert model.asked_for_messages == [True]
     assert len(candidates) == 1
@@ -59,7 +61,9 @@ def test_a_propose_from_history_requests_string_for_text_prompt():
     model = _FormatAwareFakeModel()
     proposer = COPROProposer(optimizer_model=model)
 
-    candidates = asyncio.run(proposer.a_propose_from_history(prompt, history, 1))
+    candidates = asyncio.run(
+        proposer.a_propose_from_history(prompt, history, 1)
+    )
 
     assert model.asked_for_messages == [False]
     assert len(candidates) == 1
