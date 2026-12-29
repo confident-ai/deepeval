@@ -98,6 +98,13 @@ export class DeepEvalSpanBridge implements SpanProcessor {
   private readonly traces = new Map<string, TraceState>();
   private closed = false;
 
+  /**
+   * `onlyCaptured` says to keep spans outside of a test to ourselves. With
+   * automatic tracing, a model call in a `beforeAll` would otherwise be sent to
+   * Confident AI by someone who never asked for it to be traced.
+   */
+  constructor(private readonly onlyCaptured: () => boolean = () => false) {}
+
   onStart(span: Span, _parentContext: Context): void {
     if (this.closed) return;
     let claim: Claim | null = null;
@@ -107,7 +114,7 @@ export class DeepEvalSpanBridge implements SpanProcessor {
       claim = null;
     }
     this.claims.set(key(span.spanContext()), claim);
-    if (claim && this.traces.get(claim.traceUuid)?.local)
+    if (claim ? this.traces.get(claim.traceUuid)?.local : this.onlyCaptured())
       span.setAttribute(LOCAL_SPAN_ATTRIBUTE, true);
   }
 

@@ -16,13 +16,13 @@ import {
   EvaluatedCase,
   MetricData,
   aggregateSuccess,
+  caseVerdict,
 } from "@/evaluate/types";
 import { checkAtLeastOneMetricHasThreshold } from "@/metrics/utils";
 import { ErrorConfig } from "@/evaluate/configs";
 import {
   measureTestCase,
   resolveCacheConfig,
-  buildTestResult,
   metricMatchesCase,
 } from "@/evaluate/evaluate";
 import {
@@ -33,9 +33,11 @@ import {
 } from "@/evaluate/trace-eval";
 import { buildFailureMessage } from "@/evaluate/test-run/errors";
 import { globalResultCollector } from "@/evaluate/test-run/collector";
+import { collectTurn } from "@/evaluate/test-run/turn";
+import { isTracingAutomatically } from "@/tracing/otel/setup";
 import { collectTracesFrom } from "@/evaluate/test-run/trace-scope";
 import { recordGolden, recordTestCase } from "@/telemetry";
-import { traceManager, type Trace } from "@/tracing/tracing";
+import { traceManager, TraceSpanStatus, type Trace } from "@/tracing/tracing";
 
 type AnyMetric = BaseMetric | BaseConversationalMetric;
 
@@ -97,7 +99,7 @@ export async function evaluateCase(
 ): Promise<EvaluatedCase> {
   if (!metrics?.length) validateExpectationCoverage([testCase]);
   metrics = withExpectations(metrics ?? [], testCase);
-  checkAtLeastOneMetricHasThreshold(metrics);
+  if (metrics.length) checkAtLeastOneMetricHasThreshold(metrics);
   const mismatched = metrics.filter((m) => !metricMatchesCase(m, testCase));
   if (mismatched.length > 0) {
     const isConversational = testCase instanceof ConversationalTestCase;
@@ -131,26 +133,23 @@ export async function evaluateCase(
 export async function runTestCaseMetrics(
   testCase: AnyTestCase,
   metrics: AnyMetric[],
+  testName?: string,
 ): Promise<MetricsOutcome> {
   const evaluated = await evaluateCase(testCase, metrics);
-  globalResultCollector.record(evaluated);
-  const testResult = buildTestResult(
-    0,
-    evaluated.testCase,
-    evaluated.metricsData,
-  );
+  globalResultCollector.record({ ...evaluated, testName });
+  const pass = caseVerdict(evaluated);
   const failureMessage = buildFailureMessage(evaluated.metricsData);
 
   // A flaky test case reports its failure without failing the test (Python's
   // assert_test warns rather than raising).
-  if (!testResult.success && testCase.flaky) {
+  if (!pass && testCase.flaky) {
     console.warn(
       `Flaky test case failed (not reported as a failure): ${failureMessage}`,
     );
     return { pass: true, failureMessage };
   }
 
-  return { pass: testResult.success, failureMessage };
+  return { pass, failureMessage };
 }
 
 // Evaluate the trace(s) produced by running `fn`.
@@ -158,10 +157,13 @@ export async function runCallbackMetrics(
   fn: ToPassCallback,
   metrics: AnyMetric[] = [],
   golden?: Golden,
+  testName?: string,
 ): Promise<MetricsOutcome> {
   assertSingleTurn(metrics);
 
-  const { traces } = await collectTracesFrom(fn);
+  const { traces } = isTracingAutomatically()
+    ? await collectTurn(fn, golden?.input)
+    : await collectTracesFrom(fn);
   if (traces.length === 0) {
     throw new DeepEvalError(
       "expect(callback).toPass() ran the callback but no trace was produced. " +
@@ -204,7 +206,9 @@ export async function runCallbackMetrics(
     }
   }
 
+  const failed = primary?.status === TraceSpanStatus.ERRORED;
   if (
+    !failed &&
     !traces.some(
       (trace) =>
         countTraceMetrics(trace, trace === primary ? golden : undefined) > 0,
@@ -240,8 +244,15 @@ export async function runCallbackMetrics(
       metricsData: turnCase?.metricsData ?? [],
       runDuration: 0,
       trace: traceApi,
+      testName,
+      failed,
     });
   }
+  if (failed)
+    return {
+      pass: false,
+      failureMessage: "The agent failed, so its metrics weren't run.",
+    };
   return {
     pass: aggregateSuccess(allMetrics),
     failureMessage: buildFailureMessage(allMetrics),
@@ -278,6 +289,7 @@ export async function runMetrics(
   target: ToPassTarget,
   metrics: AnyMetric[] = [],
   options: ToPassOptions = {},
+  testName?: string,
 ): Promise<MetricsOutcome> {
   if (target instanceof Golden) {
     if (!options.task) {
@@ -290,7 +302,7 @@ export async function runMetrics(
     const golden = target;
     const task = options.task;
     recordGolden(golden);
-    return runCallbackMetrics(() => task(golden), metrics, golden);
+    return runCallbackMetrics(() => task(golden), metrics, golden, testName);
   }
   if (typeof target === "function") {
     if (options.golden) recordGolden(options.golden);
@@ -298,6 +310,7 @@ export async function runMetrics(
       target as ToPassCallback,
       metrics,
       options.golden,
+      testName,
     );
   }
   // `expect(myAgent(input))` instead of `expect(() => myAgent(input))`: the call
@@ -311,5 +324,5 @@ export async function runMetrics(
     );
   }
   recordTestCase(target);
-  return runTestCaseMetrics(target, metrics);
+  return runTestCaseMetrics(target, metrics, testName);
 }

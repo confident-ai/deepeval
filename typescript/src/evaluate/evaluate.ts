@@ -14,33 +14,42 @@ import {
   LLMTestCase,
   ConversationalTestCase,
   resolveRetrievalContext,
+  type MCPServer,
 } from "@/test-case";
-import { MissingTestCaseParamsError } from "@/errors";
+import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
 import {
   TestResult,
   MetricData,
   EvaluationResult,
-  aggregateSuccess,
+  caseVerdict,
 } from "@/evaluate/types";
 import {
   AsyncConfig,
   DisplayConfig,
   ErrorConfig,
   CacheConfig,
-  DEFAULT_ASYNC_CONFIG,
-  DEFAULT_DISPLAY_CONFIG,
   DEFAULT_ERROR_CONFIG,
   DEFAULT_CACHE_CONFIG,
+  resolveAsyncConfig,
+  resolveDisplayConfig,
 } from "@/evaluate/configs";
 import {
   printResultsTable,
   printHyperparametersWarning,
   printCompletionSummary,
-  exportToMarkdown,
+  exportReport,
 } from "@/evaluate/console-report";
-import { postTestRun } from "@/evaluate/confident";
+import { buildTestCaseEntry } from "@/evaluate/confident";
+import { processMcpServers } from "@/evaluate/mcp";
+import { evaluateWithCollection } from "@/evaluate/metric-collection";
+import { getLogger } from "@/logger";
+import { joinCommandLineRun } from "@/evaluate/test-run/collector";
+import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
+import { resolveLocalStoreMode } from "@/sqlite-store/mode";
+import { withoutAutomaticTracing } from "@/tracing/otel/setup";
+import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import {
-  processHyperparameters,
+  resolveHyperparameters,
   type Hyperparameters,
 } from "@/evaluate/hyperparameters";
 import { mapWithConcurrency, shouldUseCache } from "@/env-flags";
@@ -52,6 +61,8 @@ import {
 } from "@/evaluate/test-run/cache";
 import { type EvaluatedCase } from "@/evaluate/types";
 import { measureSystemOneBatch } from "@/metrics/system-one/batch";
+
+const logger = getLogger("deepeval.evaluate");
 
 type AnyTestCase = LLMTestCase | ConversationalTestCase;
 type AnyMetric = BaseMetric | BaseConversationalMetric;
@@ -67,6 +78,13 @@ export interface EvaluateOptions {
   identifier?: string;
   /** The model, prompt and settings that produced these outputs. */
   hyperparameters?: Hyperparameters;
+  /**
+   * Evaluate on Confident AI instead, with the metrics of this collection. The
+   * results are there, so `testResults` is empty.
+   */
+  metricCollection?: string;
+  /** For every test case that has no `mcpServers` of its own. */
+  mcpServers?: MCPServer[];
 }
 
 /** A conversational metric runs on a `ConversationalTestCase`; otherwise single-turn. */
@@ -86,7 +104,7 @@ export function metricMatchesCase(
  * only runs on the test-case type it matches.
  *
  * TS port of Python's `evaluate()`. Posts results to Confident AI as a TestRun
- * when logged in. Caching + cross-test-case concurrency are still placeholders.
+ * when logged in.
  */
 export async function evaluate(
   testCases: AnyTestCase[],
@@ -103,38 +121,24 @@ async function runEvaluation(
   metrics: AnyMetric[],
   options: EvaluateOptions,
 ): Promise<EvaluationResult> {
-  if (!metrics.length) validateExpectationCoverage(testCases);
-  if (!testCases.some((c) => c.expectations?.hasConditions))
+  const { metricCollection } = options;
+  validateInputs(testCases, metrics, options);
+  processMcpServers(testCases, options.mcpServers);
+  if (metricCollection !== undefined)
+    return evaluateWithCollection(metricCollection, testCases, options);
+  if (metrics.length && !testCases.some((c) => c.expectations?.hasConditions))
     checkAtLeastOneMetricHasThreshold(metrics);
 
-  const display: Required<DisplayConfig> = {
-    ...DEFAULT_DISPLAY_CONFIG,
-    ...options.displayConfig,
-  };
+  const hyperparameters = await resolveHyperparameters(options.hyperparameters);
+  const display = resolveDisplayConfig(options.displayConfig);
+  // Fails now, not after every metric has run, if results can't be saved.
+  resolveLocalStoreMode();
+  const asyncCfg = resolveAsyncConfig(options.asyncConfig);
   const errorCfg: Required<ErrorConfig> = {
     ...DEFAULT_ERROR_CONFIG,
     ...options.errorConfig,
   };
-  const asyncCfg: Required<AsyncConfig> = {
-    ...DEFAULT_ASYNC_CONFIG,
-    ...options.asyncConfig,
-  };
-  const cacheCfg: Required<CacheConfig> = {
-    ...DEFAULT_CACHE_CONFIG,
-    ...resolveCacheConfig(),
-    ...options.cacheConfig,
-  };
-
-  // Per-case work list: only the metrics that match each case's type.
-  const work = testCases.map((testCase, index) => ({
-    index,
-    testCase,
-    metrics: withExpectations(
-      metrics.filter((m) => metricMatchesCase(m, testCase)),
-      testCase,
-    ),
-  }));
-  const total = work.reduce((sum, w) => sum + w.metrics.length, 0);
+  const cacheCfg = resolveCacheConfig(options.cacheConfig);
 
   // Print each metric's description line once (mirrors Python's evaluate()).
   if (display.showIndicator) {
@@ -142,6 +146,39 @@ async function runEvaluation(
       process.stderr.write(metric.describe() + "\n");
     }
   }
+
+  // During batch runs we show the batch bars, not each metric's own spinner.
+  const originalShowIndicator = metrics.map((m) => m.showIndicator);
+  metrics.forEach((m) => {
+    m.showIndicator = false;
+    if (options.displayConfig?.verboseMode !== undefined) {
+      m.verboseMode = options.displayConfig.verboseMode;
+    }
+  });
+
+  // Metrics keep their results on themselves, so test cases that run together
+  // each get copies. The last one uses the originals, which leaves its results
+  // on the metrics that were passed in.
+  const uncopyable = metrics.filter((m) => !canCopyMetric(m));
+  const maxConcurrent = uncopyable.length ? 1 : asyncCfg.maxConcurrent;
+  if (uncopyable.length && asyncCfg.maxConcurrent > 1 && testCases.length > 1)
+    logger.warning(
+      `Evaluating one test case at a time, because these metrics keep state that can't be copied: ${uncopyable.map((m) => m.name).join(", ")}.`,
+    );
+  const work = testCases.map((testCase, index) => {
+    const usesOriginals = maxConcurrent === 1 || index === testCases.length - 1;
+    return {
+      index,
+      testCase,
+      metrics: withExpectations(
+        metrics
+          .filter((m) => metricMatchesCase(m, testCase))
+          .map((m) => (usesOriginals ? m : copyMetric(m))),
+        testCase,
+      ),
+    };
+  });
+  const total = work.reduce((sum, w) => sum + w.metrics.length, 0);
 
   // A nested progress: a top "Evaluating N test case(s)" bar + one
   // "🎯 Evaluating test case #i" bar per case (mirrors Python's rich progress).
@@ -186,47 +223,38 @@ async function runEvaluation(
     );
   }
 
-  // During batch runs we show the batch bars, not each metric's own spinner.
-  const originalShowIndicator = metrics.map((m) => m.showIndicator);
-  metrics.forEach((m) => {
-    m.showIndicator = false;
-    if (options.displayConfig?.verboseMode !== undefined) {
-      m.verboseMode = options.displayConfig.verboseMode;
-    }
-  });
-
-  const testResults: TestResult[] = [];
-  const evaluatedCases: EvaluatedCase[] = [];
+  let evaluatedCases: EvaluatedCase[];
   const startTime = Date.now();
   try {
-    // Test cases run sequentially (metric instances are stateful and reused);
-    // matching metrics within a test case run concurrently (distinct instances).
-    // TODO: parallelize across test cases by cloning metrics per case, honoring maxConcurrent.
-    for (const { index, testCase, metrics: applicable } of work) {
-      recordTestCase(testCase);
-      const caseBar = caseBars[index];
-      const caseStart = Date.now();
-      const metricsData = await measureTestCase(testCase, applicable, {
-        errorCfg,
-        cacheCfg,
-        maxConcurrent: asyncCfg.maxConcurrent,
-        onDone: (count) => caseBar?.increment(count),
-        onJevStart: multibar
-          ? (label) => {
-              const jevBar = multibar!.create(1, 0, { label });
-              return () => multibar!.remove(jevBar);
-            }
-          : undefined,
-      });
-      caseBar?.update(Math.max(applicable.length, 1));
-      mainBar?.increment();
-      testResults.push(buildTestResult(index, testCase, metricsData));
-      evaluatedCases.push({
-        testCase,
-        metricsData,
-        runDuration: (Date.now() - caseStart) / 1000,
-      });
-    }
+    evaluatedCases = await mapWithConcurrency(
+      work,
+      maxConcurrent,
+      async ({ index, testCase, metrics: applicable }) => {
+        recordTestCase(testCase);
+        const caseBar = caseBars[index];
+        const caseStart = Date.now();
+        const metricsData = await measureTestCase(testCase, applicable, {
+          errorCfg,
+          cacheCfg,
+          maxConcurrent: applicable.length,
+          onDone: (count) => caseBar?.increment(count),
+          onJevStart: multibar
+            ? (label) => {
+                const jevBar = multibar!.create(1, 0, { label });
+                return () => multibar!.remove(jevBar);
+              }
+            : undefined,
+        });
+        caseBar?.update(Math.max(applicable.length, 1));
+        mainBar?.increment();
+        return {
+          testCase,
+          metricsData,
+          runDuration: (Date.now() - caseStart) / 1000,
+        };
+      },
+      asyncCfg.throttleValue * 1000,
+    );
   } finally {
     multibar?.stop();
     metrics.forEach((m, i) => {
@@ -234,27 +262,42 @@ async function runEvaluation(
     });
   }
   const runDuration = (Date.now() - startTime) / 1000;
-
-  const hyperparameters = processHyperparameters(options.hyperparameters);
+  const testResults = evaluatedCases.map((evaluated, index) =>
+    buildTestResult(index, evaluated.testCase, evaluated.metricsData),
+  );
 
   if (display.printResults) {
     printResultsTable(testResults, {
       truncatePassing: display.truncatePassingCases,
+      display: display.displayOption,
     });
     printHyperparametersWarning(hyperparameters);
   }
 
-  // Optionally write the report to a Markdown/MDX file.
-  if (display.fileOutputDir) {
-    exportToMarkdown(testResults, display.fileOutputDir, display.fileType);
+  if (display.fileOutputDir && display.fileType) {
+    exportReport(
+      testResults,
+      display.fileOutputDir,
+      display.fileType,
+      options.identifier,
+    );
   }
 
-  // Post results to Confident AI (no-op + returns nulls unless logged in).
-  const { link, testRunId } = await postTestRun(evaluatedCases, runDuration, {
-    official: options.official,
-    identifier: options.identifier,
-    hyperparameters,
-  });
+  if (joinCommandLineRun(evaluatedCases, options.hyperparameters))
+    return { testResults, confidentLink: null, testRunId: null };
+
+  const entries = evaluatedCases.map(buildTestCaseEntry);
+  const { link, testRunId, source } = await finishTestRun(
+    entries,
+    runDuration,
+    {
+      official: options.official,
+      identifier: options.identifier,
+      hyperparameters,
+      resultsFolder: display.resultsFolder,
+      resultsSubfolder: display.resultsSubfolder,
+    },
+  );
 
   if (display.printResults && !link) {
     const tokenCost = testResults
@@ -266,11 +309,33 @@ async function runEvaluation(
       runDuration,
       tokenCost,
       passed,
-      failed: testResults.length - passed,
+      failed: testResults.filter((t) => !t.success).length,
     });
   }
 
+  if (display.inspectAfterRun) await offerInspect(source, entries);
   return { testResults, confidentLink: link, testRunId };
+}
+
+function validateInputs(
+  testCases: AnyTestCase[],
+  metrics: AnyMetric[],
+  { metricCollection }: EvaluateOptions,
+): void {
+  if (metricCollection !== undefined) {
+    if (!metricCollection.trim())
+      throw new DeepEvalError("'metricCollection' cannot be empty.");
+    if (testCases.some((c) => c.expectations?.hasConditions))
+      throw new DeepEvalError(
+        "Case expectations require local evaluation; 'metricCollection' is not supported yet.",
+      );
+    if (metrics.length)
+      throw new DeepEvalError(
+        "You cannot provide both 'metricCollection' and 'metrics'.",
+      );
+    return;
+  }
+  if (!metrics.length) validateExpectationCoverage(testCases);
 }
 
 export interface MeasureTestCaseOptions {
@@ -299,10 +364,12 @@ export async function measureTestCase(
   );
   uncached.forEach(resetResult);
   const batched = new Set(
-    await measureSystemOneBatch(uncached, testCase, {
-      ...errorCfg,
-      onStart: options.onJevStart,
-    }),
+    await withoutAutomaticTracing(() =>
+      measureSystemOneBatch(uncached, testCase, {
+        ...errorCfg,
+        onStart: options.onJevStart,
+      }),
+    ),
   );
   if (batched.size > 0) options.onDone(batched.size);
   return mapWithConcurrency(metrics, options.maxConcurrent, async (m) =>
@@ -340,7 +407,9 @@ export async function runMetric(
 
   try {
     // Dispatched in `evaluate`, so the metric matches the test case type.
-    await (metric.measure as (tc: AnyTestCase) => Promise<number>)(testCase);
+    await withoutAutomaticTracing(() =>
+      (metric.measure as (tc: AnyTestCase) => Promise<number>)(testCase),
+    );
   } catch (e) {
     if (
       e instanceof MissingTestCaseParamsError &&
@@ -371,9 +440,13 @@ function recordMetricData(
   return metricData;
 }
 
-/** Writes stay on regardless, so the next run has something to reuse. */
-export function resolveCacheConfig(): Required<CacheConfig> {
-  return { useCache: shouldUseCache(), writeCache: true };
+export function resolveCacheConfig(
+  config: CacheConfig = {},
+): Required<CacheConfig> {
+  return {
+    useCache: config.useCache ?? shouldUseCache(),
+    writeCache: config.writeCache ?? DEFAULT_CACHE_CONFIG.writeCache,
+  };
 }
 
 function buildMetricData(metric: BaseMetricCore): MetricData {
@@ -388,6 +461,8 @@ function buildMetricData(metric: BaseMetricCore): MetricData {
     flaky: metric.flaky,
     evaluationModel: metric.evaluationModel,
     evaluationCost: metric.evaluationCost,
+    inputTokenCount: metric.inputTokens,
+    outputTokenCount: metric.outputTokens,
     verboseLogs: metric.verboseLogs,
     error: metric.error,
     skipped: metric.skipped,
@@ -400,15 +475,18 @@ export function buildTestResult(
   index: number,
   testCase: AnyTestCase,
   metricsData: MetricData[],
+  failed = false,
 ): TestResult {
-  const success = aggregateSuccess(metricsData);
+  const results = {
+    success: caseVerdict({ metricsData, failed }),
+    metricsData,
+  };
 
   if (testCase instanceof ConversationalTestCase) {
     return {
       expectations: testCase.expectations,
       name: testCase.name ?? `test_case_${index}`,
-      success,
-      metricsData,
+      ...results,
       conversational: true,
       index,
       turns: testCase.turns,
@@ -418,8 +496,7 @@ export function buildTestResult(
   return {
     expectations: testCase.expectations,
     name: testCase.name ?? `test_case_${index}`,
-    success,
-    metricsData,
+    ...results,
     conversational: false,
     index,
     input: testCase.input,

@@ -81,15 +81,32 @@ function readCache(): CacheFile {
   return loaded;
 }
 
+/**
+ * As in Python, only plain single-turn results are cached. The key can't cover
+ * a trace, or everything a conversational metric reads.
+ */
+function isCacheable(testCase: AnyTestCase): boolean {
+  return (
+    !(testCase instanceof ConversationalTestCase) &&
+    testCase._traceDict === undefined &&
+    testCase._traceRootSpans === undefined
+  );
+}
+
 /** Identity for a test case: every field a metric can read. */
 export function testCaseCacheKey(testCase: AnyTestCase): string {
-  if (testCase.expectations)
-    return JSON.stringify({
-      expectations: testCase.expectations.toJSON(),
-      evidence: expectationEvidence(testCase),
-    });
+  const fields = fieldsMetricsRead(testCase);
+  if (!testCase.expectations) return JSON.stringify(fields);
+  return JSON.stringify({
+    ...fields,
+    expectations: testCase.expectations.toJSON(),
+    evidence: expectationEvidence(testCase),
+  });
+}
+
+function fieldsMetricsRead(testCase: AnyTestCase): Record<string, unknown> {
   if (testCase instanceof ConversationalTestCase) {
-    return JSON.stringify({
+    return {
       turns: testCase.turns.map((turn) => ({
         role: turn.role,
         content: turn.content,
@@ -97,9 +114,9 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
       })),
       scenario: testCase.scenario,
       expectedOutcome: testCase.expectedOutcome,
-    });
+    };
   }
-  return JSON.stringify({
+  return {
     input: testCase.input,
     actualOutput: testCase.actualOutput,
     expectedOutput: testCase.expectedOutput,
@@ -107,7 +124,9 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
     retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
     toolsCalled: testCase.toolsCalled,
     expectedTools: testCase.expectedTools,
-  });
+    metadata: testCase.metadata,
+    tags: testCase.tags,
+  };
 }
 
 /**
@@ -178,6 +197,7 @@ export function getCachedMetricData(
   testCase: AnyTestCase,
   metric: BaseMetricCore,
 ): MetricData | null {
+  if (!isCacheable(testCase)) return null;
   const entries = readCache().testCases[testCaseCacheKey(testCase)];
   if (!entries) return null;
   const configuration = metricConfiguration(metric);
@@ -195,7 +215,7 @@ export function cacheMetricData(
   metric: BaseMetricCore,
   metricData: MetricData,
 ): void {
-  if (metricData.error || metricData.skipped) return;
+  if (metricData.error || metricData.skipped || !isCacheable(testCase)) return;
   const key = testCaseCacheKey(testCase);
   const entry: CachedMetric = {
     metricData,

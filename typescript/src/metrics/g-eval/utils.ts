@@ -2,6 +2,7 @@ import { LLMTestCase, SingleTurnParams } from "@/test-case";
 import type { ContentTokenLogProbs } from "@/models";
 import { extractJson } from "@/models/utils";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
+import { formatValue } from "@/metrics/format-value";
 import { generateWithSchema } from "@/metrics/utils";
 import { ReasonScoreSchema } from "@/metrics/g-eval/schema";
 
@@ -18,6 +19,8 @@ export const G_EVAL_PARAMS: Partial<Record<SingleTurnParams, string>> = {
   [SingleTurnParams.EXPECTED_OUTPUT]: "Expected Output",
   [SingleTurnParams.CONTEXT]: "Context",
   [SingleTurnParams.RETRIEVAL_CONTEXT]: "Retrieval Context",
+  [SingleTurnParams.METADATA]: "Metadata",
+  [SingleTurnParams.TAGS]: "Tags",
   [SingleTurnParams.TOOLS_CALLED]: "Tools Called",
   [SingleTurnParams.EXPECTED_TOOLS]: "Expected Tools",
 };
@@ -37,6 +40,10 @@ function getParamValue(
       return testCase.context;
     case SingleTurnParams.RETRIEVAL_CONTEXT:
       return testCase.retrievalContext;
+    case SingleTurnParams.METADATA:
+      return testCase.metadata;
+    case SingleTurnParams.TAGS:
+      return testCase.tags;
     case SingleTurnParams.TOOLS_CALLED:
       return testCase.toolsCalled;
     case SingleTurnParams.EXPECTED_TOOLS:
@@ -44,22 +51,6 @@ function getParamValue(
     default:
       return undefined;
   }
-}
-
-/** Format a param's value as Python's `f"{value}"` would (text-only). */
-function formatValue(value: unknown): string {
-  if (value == null) return "None";
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) {
-    return (
-      "[" +
-      value
-        .map((v) => (typeof v === "string" ? `'${v}'` : String(v)))
-        .join(", ") +
-      "]"
-    );
-  }
-  return String(value);
 }
 
 /** Join param labels: "A", "A and B", or "A, B, and C". */
@@ -228,10 +219,10 @@ export async function evaluateGEvalPrompt(
   const model = metric.model;
   if (model?.generateRaw && model.supportsLogProbs() !== false) {
     try {
-      const { output, cost, logProbs } = await model.generateRaw(prompt, {
+      const { output, logProbs, ...usage } = await model.generateRaw(prompt, {
         topLogprobs: options.topLogprobs,
       });
-      metric.accrueCost(cost);
+      metric.accrueUsage(usage);
       const { score, reason } = ReasonScoreSchema.parse(extractJson(output));
       return [
         options.strictMode

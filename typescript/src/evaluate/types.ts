@@ -47,6 +47,8 @@ export interface MetricData {
   flaky: boolean;
   evaluationModel?: string;
   evaluationCost?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
   verboseLogs?: string;
   error?: string;
   skipped: boolean;
@@ -68,6 +70,14 @@ export function aggregateSuccess(metricsData: MetricData[]): boolean {
   return !metricsData.some(
     (m) => !m.skipped && metricVotes(m) && m.success === false,
   );
+}
+
+/** Whether a test case passed: its agent ran, and no metric failed. */
+export function caseVerdict({
+  metricsData,
+  failed,
+}: Pick<EvaluatedCase, "metricsData" | "failed">): boolean {
+  return !failed && aggregateSuccess(metricsData);
 }
 
 export interface TestResult {
@@ -120,6 +130,8 @@ export const ApiMetricDataSchema = z.object({
   evaluationModel: z.string().nullish(),
   error: z.string().nullish(),
   evaluationCost: z.number().nullish(),
+  inputTokenCount: z.number().nullish(),
+  outputTokenCount: z.number().nullish(),
   verboseLogs: z.string().nullish(),
 });
 export type ApiMetricData = z.infer<typeof ApiMetricDataSchema>;
@@ -131,6 +143,10 @@ export interface EvaluatedCase {
   testCase: AnyTestCase;
   metricsData: MetricData[];
   runDuration: number;
+  /** The test it was judged in, to name it after. */
+  testName?: string;
+  /** The agent itself failed, so there was nothing to judge. */
+  failed?: boolean;
   /** A serialized trace (TraceApi) to embed + link on the posted test case. */
   trace?: unknown;
   // True when this case is the trace scope rather than a single span.
@@ -148,6 +164,8 @@ export interface ArenaCaseResult {
   error?: string;
   evaluationModel?: string;
   evaluationCost?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
   verboseLogs?: string;
   runDuration: number;
 }

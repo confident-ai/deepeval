@@ -9,8 +9,12 @@ import {
   traceManager,
 } from "@/tracing/tracing";
 import { MetricData, EvaluatedCase, TestResult } from "@/evaluate/types";
-import { ErrorConfig, DEFAULT_ERROR_CONFIG } from "@/evaluate/configs";
-import { runMetric } from "@/evaluate/evaluate";
+import {
+  CacheConfig,
+  ErrorConfig,
+  DEFAULT_ERROR_CONFIG,
+} from "@/evaluate/configs";
+import { resolveCacheConfig, runMetric } from "@/evaluate/evaluate";
 import { withComponentScope } from "@/telemetry";
 
 /** Stringify a span's input/output the way the metrics expect (objects → JSON). */
@@ -28,11 +32,19 @@ function goldenToTraceTestCase(golden: Golden, trace: Trace): LLMTestCase {
     expectedOutput: trace.expectedOutput ?? golden.expectedOutput,
     context: trace.context ?? golden.context,
     retrievalContext: trace.retrievalContext ?? golden.retrievalContext,
-    toolsCalled: asToolCalls(trace.toolsCalled ?? golden.toolsCalled),
+    // An empty list in the golden doesn't say what the agent called this time.
+    toolsCalled: asToolCalls(
+      trace.toolsCalled ??
+        (golden.toolsCalled?.length ? golden.toolsCalled : undefined),
+    ),
     expectedTools: asToolCalls(trace.expectedTools ?? golden.expectedTools),
+    metadata: golden.additionalMetadata,
+    comments: golden.comments,
+    name: golden.name,
     // Carry the dataset the golden came from, so the posted run links back to it.
     _datasetAlias: golden._datasetAlias,
     _datasetId: golden._datasetId,
+    _datasetVersion: golden._datasetVersion,
     _datasetRank: golden._datasetRank,
   });
 }
@@ -54,15 +66,18 @@ export function turnTestCase(trace: Trace, golden?: Golden): LLMTestCase {
   return golden ? goldenToTraceTestCase(golden, trace) : scopeToTestCase(trace);
 }
 
-/** Depth-first list of every span under the given roots. */
-function allSpans(roots: BaseSpan[]): BaseSpan[] {
-  const out: BaseSpan[] = [];
-  const walk = (s: BaseSpan) => {
-    out.push(s);
-    (s.children ?? []).forEach(walk);
-  };
-  roots.forEach(walk);
-  return out;
+const isErrored = (scope: BaseSpan | Trace) =>
+  scope.status === TraceSpanStatus.ERRORED;
+
+/**
+ * The spans whose metrics run. What failed has nothing to judge, and neither
+ * does anything under it, or anywhere in a trace that failed as a whole.
+ */
+function judgedSpans(trace: Trace): BaseSpan[] {
+  if (isErrored(trace)) return [];
+  const walk = (span: BaseSpan): BaseSpan[] =>
+    isErrored(span) ? [] : [span, ...(span.children ?? []).flatMap(walk)];
+  return trace.rootSpans.flatMap(walk);
 }
 
 export function isDuplicateOfCase(
@@ -98,6 +113,7 @@ export function primaryTraceFor(traces: Trace[]): Trace | undefined {
 
 export interface TraceEvalOptions {
   errorConfig?: ErrorConfig;
+  cacheConfig?: CacheConfig;
   /** Called after each metric measures (for progress bars). */
   onMetric?: () => void;
   golden?: Golden;
@@ -105,8 +121,9 @@ export interface TraceEvalOptions {
 
 /** Number of metrics that `evaluateTrace` will actually run on this trace. */
 export function countTraceMetrics(trace: Trace, golden?: Golden): number {
+  if (isErrored(trace)) return 0;
   let count = golden?.expectations?.hasConditions ? 1 : 0;
-  for (const span of allSpans(trace.rootSpans)) {
+  for (const span of judgedSpans(trace)) {
     const metrics = span.metrics ?? [];
     if (metrics.length === 0) continue;
     const requiresTrace = metrics.some((m) => m.requiresTrace);
@@ -139,6 +156,7 @@ export async function evaluateTrace(
     ...DEFAULT_ERROR_CONFIG,
     ...options.errorConfig,
   };
+  const cacheCfg = resolveCacheConfig(options.cacheConfig);
   const cases: EvaluatedCase[] = [];
   if (options.golden?.expectations?.hasConditions && !trace.rootSpans.length) {
     throw new Error(
@@ -152,10 +170,10 @@ export async function evaluateTrace(
     node: BaseSpan;
     isTrace: boolean;
   }> = [];
-  for (const span of allSpans(trace.rootSpans)) {
+  for (const span of judgedSpans(trace)) {
     scopes.push({ scope: span, node: span, isTrace: false });
   }
-  if (trace.rootSpans[0]) {
+  if (trace.rootSpans[0] && !isErrored(trace)) {
     scopes.push({ scope: trace, node: trace.rootSpans[0], isTrace: true });
   }
 
@@ -186,7 +204,7 @@ export async function evaluateTrace(
     const testCase = golden
       ? goldenToTraceTestCase(golden, trace)
       : scopeToTestCase(scope);
-    if (scope.name) testCase.name = scope.name;
+    testCase.name = golden?.name ?? scope.name ?? testCase.name;
     if (requiresTrace) {
       testCase._traceDict = traceManager.createNestedSpansDict(node);
     }
@@ -206,6 +224,7 @@ export async function evaluateTrace(
             testCase,
             errorCfg,
             options.onMetric ?? (() => {}),
+            cacheCfg,
           ),
         );
       }

@@ -1,10 +1,15 @@
 import { Api, Endpoints, HttpMethods } from "@/confident/api";
 import {
   ConversationalTestCase,
+  type LLMTestCase,
   ToolCall,
   Turn,
   resolveRetrievalContext,
 } from "@/test-case";
+import { envNumber } from "@/env-flags";
+import { DeepEvalError } from "@/errors";
+import { defaultTestRunIdentifier } from "@/evaluate/test-run/identifier";
+import { toApiImages } from "@/test-case/mllm-image";
 import {
   MetricData,
   ApiToolCall,
@@ -14,21 +19,23 @@ import {
   EvaluatedCase,
   ArenaCaseResult,
   ContestantRun,
-  aggregateSuccess,
+  caseVerdict,
   withoutExpectations,
 } from "@/evaluate/types";
 import {
   processHyperparameters,
+  resolveHyperparameters,
   type ProcessedHyperparameters,
 } from "@/evaluate/hyperparameters";
 
 // --- shared leaf conversions (zod parse validates + strips extra fields) ---
 
-const convertTool = (t: ToolCall): ApiToolCall => ApiToolCallSchema.parse(t);
+export const convertTool = (t: ToolCall): ApiToolCall =>
+  ApiToolCallSchema.parse(t);
 const convertMetricData = (m: MetricData): ApiMetricData =>
   ApiMetricDataSchema.parse(m);
 
-function convertTurn(turn: Turn, order: number) {
+export function convertTurn(turn: Turn, order: number) {
   return {
     role: turn.role,
     content: turn.content,
@@ -36,42 +43,158 @@ function convertTurn(turn: Turn, order: number) {
     userId: turn.userId,
     retrievalContext: resolveRetrievalContext(turn.retrievalContext),
     toolsCalled: turn.toolsCalled?.map(convertTool),
+    metadata: turn.metadata,
   };
 }
 
-function caseCost(metricsData: MetricData[]): number | undefined {
-  const costs = metricsData
+function caseCost(results: { evaluationCost?: number }[]): number | undefined {
+  const costs = results
     .map((m) => m.evaluationCost)
     .filter((c): c is number => c != null);
   return costs.length ? costs.reduce((s, c) => s + c, 0) : undefined;
 }
 
-function buildMetricsScores(cases: { metricsData: MetricData[] }[]) {
-  const map = new Map<
-    string,
-    { scores: number[]; passes: number; fails: number; errors: number }
-  >();
-  for (const { metricsData } of cases) {
-    for (const m of withoutExpectations(metricsData)) {
-      if (m.skipped) continue;
-      const e = map.get(m.name) ?? {
-        scores: [],
-        passes: 0,
-        fails: 0,
-        errors: 0,
-      };
-      if (m.error) {
-        e.errors += 1;
-      } else {
-        if (m.score != null) e.scores.push(m.score);
-        // A score-only metric has no verdict, so it counts as neither.
-        if (m.success === true) e.passes += 1;
-        else if (m.success === false) e.fails += 1;
-      }
-      map.set(m.name, e);
+/**
+ * What a test case says, as opposed to how it was judged. Confident AI rejects a
+ * test run with a field it doesn't know.
+ */
+export const conversationFields = (testCase: ConversationalTestCase) => ({
+  name: testCase.name,
+  turns: testCase.turns.map(convertTurn),
+  scenario: testCase.scenario,
+  expectedOutcome: testCase.expectedOutcome,
+  expectedTools: testCase.expectedTools?.map(convertTool),
+  userDescription: testCase.userDescription,
+  context: testCase.context,
+  metadata: testCase.metadata,
+  comments: testCase.comments,
+  tags: testCase.tags,
+  imagesMapping: toApiImages(testCase.getImagesMapping()),
+});
+
+export const singleTurnFields = (testCase: LLMTestCase) => ({
+  name: testCase.name,
+  input: testCase.input,
+  actualOutput: testCase.actualOutput,
+  expectedOutput: testCase.expectedOutput,
+  context: testCase.context,
+  retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
+  toolsCalled: testCase.toolsCalled?.map(convertTool),
+  expectedTools: testCase.expectedTools?.map(convertTool),
+  tokenCost: testCase.tokenCost,
+  inputTokenCount: testCase.inputTokenCount,
+  outputTokenCount: testCase.outputTokenCount,
+  completionTime: testCase.completionTime,
+  metadata: testCase.metadata,
+  comments: testCase.comments,
+  tags: testCase.tags,
+  imagesMapping: toApiImages(testCase.getImagesMapping()),
+});
+
+interface MetricScores {
+  metric: string;
+  scores: number[];
+  passes: number;
+  fails: number;
+  errors: number;
+}
+
+type ScoredMetric = Pick<
+  MetricData,
+  "name" | "score" | "success" | "error" | "skipped"
+>;
+
+/** The scores of each metric, by its name. */
+class ScoresByMetric {
+  private readonly byName = new Map<string, MetricScores>();
+
+  add({ name, score, success, error, skipped }: ScoredMetric): void {
+    if (skipped) return;
+    let entry = this.byName.get(name);
+    if (!entry) {
+      entry = { metric: name, scores: [], passes: 0, fails: 0, errors: 0 };
+      this.byName.set(name, entry);
     }
+    if (error) {
+      entry.errors += 1;
+      return;
+    }
+    if (score != null) entry.scores.push(score);
+    // A score-only metric has no verdict, so it counts as neither.
+    if (success === true) entry.passes += 1;
+    else if (success === false) entry.fails += 1;
   }
-  return [...map.entries()].map(([metric, e]) => ({ metric, ...e }));
+
+  toList(): MetricScores[] {
+    return [...this.byName.values()];
+  }
+}
+
+/** What Confident AI calls each kind of span, and where a trace has them. */
+const SPAN_KINDS = {
+  agent: "agentSpans",
+  tool: "toolSpans",
+  retriever: "retrieverSpans",
+  llm: "llmSpans",
+  base: "baseSpans",
+} as const;
+
+type ScoredTrace = Partial<
+  Record<
+    (typeof SPAN_KINDS)[keyof typeof SPAN_KINDS],
+    { name?: string; metricsData?: ScoredMetric[] }[]
+  >
+>;
+
+/**
+ * Every metric's scores, and those of components by the kind and name of their
+ * span. A run without the second is taken as an end-to-end one.
+ */
+function buildMetricsScores(cases: PersistedCase[]) {
+  const all = new ScoresByMetric();
+  const byKind: Record<string, Record<string, ScoresByMetric>> = {};
+  for (const { metricsData, entry } of cases) {
+    withoutExpectations(metricsData).forEach((metric) => all.add(metric));
+    const trace = entry.trace as ScoredTrace | undefined;
+    for (const [kind, key] of Object.entries(SPAN_KINDS))
+      for (const { name = "", metricsData = [] } of trace?.[key] ?? [])
+        for (const metric of metricsData) {
+          // Skipped, which isn't said in a trace.
+          if (metric.score == null && !metric.error) continue;
+          all.add(metric);
+          const spans = (byKind[kind] ??= {});
+          (spans[name] ??= new ScoresByMetric()).add(metric);
+        }
+  }
+  const mapValues = <T, U>(record: Record<string, T>, map: (value: T) => U) =>
+    Object.fromEntries(
+      Object.entries(record).map(([key, value]) => [key, map(value)]),
+    );
+  const traceMetricsScores = Object.keys(byKind).length
+    ? mapValues(
+        { agent: {}, tool: {}, retriever: {}, llm: {}, base: {}, ...byKind },
+        (spans) =>
+          mapValues(spans as Record<string, ScoresByMetric>, (scores) =>
+            Object.fromEntries(
+              scores.toList().map((each) => [each.metric, each]),
+            ),
+          ),
+      )
+    : undefined;
+  return { metricsScores: all.toList(), traceMetricsScores };
+}
+
+/** How many test cases go in one request, unless it's set in the environment. */
+const CASES_PER_REQUEST = 40;
+const CONVERSATIONS_PER_REQUEST = 20;
+
+function inBatches<T>(items: T[], defaultSize: number): T[][] {
+  const custom = envNumber("CONFIDENT_TEST_CASE_BATCH_SIZE") ?? 0;
+  const size = Number.isInteger(custom) && custom > 0 ? custom : defaultSize;
+  const batches: T[][] = [];
+  for (let from = 0; from < items.length; from += size)
+    batches.push(items.slice(from, from + size));
+  return batches;
 }
 
 export interface PersistedCase {
@@ -80,75 +203,40 @@ export interface PersistedCase {
   metricsData: MetricData[];
   datasetAlias?: string;
   datasetId?: string;
+  datasetVersion?: string;
   displayOnly?: boolean;
 }
 
 export function buildTestCaseEntry(
-  { testCase, metricsData, runDuration, trace, displayOnly }: EvaluatedCase,
+  evaluated: EvaluatedCase,
   order: number,
 ): PersistedCase {
-  const success = aggregateSuccess(metricsData);
-  const evaluationCost = caseCost(metricsData);
-  const metricsDataApi = withoutExpectations(metricsData).map(convertMetricData);
+  const { testCase, metricsData, runDuration, trace } = evaluated;
   const expectationsMetric = metricsData.find((m) => m.expectationsData);
-  const expectationsData = expectationsMetric && {
-    ...expectationsMetric.expectationsData,
-    evaluationCost: expectationsMetric.evaluationCost,
-  };
-  const datasetAlias = testCase._datasetAlias;
-  const datasetId = testCase._datasetId;
-
-  if (testCase instanceof ConversationalTestCase) {
-    return {
-      conversational: true,
-      metricsData,
-      datasetAlias,
-      datasetId,
-      displayOnly,
-      entry: {
-        name: testCase.name ?? `test_case_${order}`,
-        success,
-        flaky: testCase.flaky,
-        metricsData: metricsDataApi,
-        expectationsData,
-        runDuration,
-        evaluationCost,
-        order,
-        turns: testCase.turns.map((t, i) => convertTurn(t, i)),
-        scenario: testCase.scenario,
-        expectedOutcome: testCase.expectedOutcome,
-        expectedTools: testCase.expectedTools?.map(convertTool),
-        userDescription: testCase.userDescription,
-        imagesMapping: testCase.getImagesMapping(),
-      },
-    };
-  }
-
-  return {
-    conversational: false,
-    metricsData,
-    datasetAlias,
-    datasetId,
-    displayOnly,
-    entry: {
-      name: testCase.name ?? `test_case_${order}`,
-      input: testCase.input,
-      actualOutput: testCase.actualOutput,
-      expectedOutput: testCase.expectedOutput,
-      context: testCase.context,
-      retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
-      toolsCalled: testCase.toolsCalled?.map(convertTool),
-      expectedTools: testCase.expectedTools?.map(convertTool),
-      success,
-      flaky: testCase.flaky,
-      metricsData: metricsDataApi,
-      expectationsData,
-      runDuration,
-      evaluationCost,
-      order,
-      imagesMapping: testCase.getImagesMapping(),
-      trace,
+  const results = {
+    success: caseVerdict(evaluated),
+    flaky: testCase.flaky,
+    metricsData: withoutExpectations(metricsData).map(convertMetricData),
+    expectationsData: expectationsMetric && {
+      ...expectationsMetric.expectationsData,
+      evaluationCost: expectationsMetric.evaluationCost,
     },
+    runDuration,
+    evaluationCost: caseCost(metricsData),
+    order,
+  };
+  const name = testCase.name ?? evaluated.testName ?? `test_case_${order}`;
+  const conversational = testCase instanceof ConversationalTestCase;
+  return {
+    conversational,
+    metricsData,
+    datasetAlias: testCase._datasetAlias,
+    datasetId: testCase._datasetId,
+    datasetVersion: testCase._datasetVersion,
+    displayOnly: evaluated.displayOnly,
+    entry: conversational
+      ? { ...conversationFields(testCase), name, ...results }
+      : { ...singleTurnFields(testCase), name, ...results, trace },
   };
 }
 
@@ -157,14 +245,17 @@ export interface PostTestRunOptions {
   /** Suppress the "posted to Confident AI" line so the caller can print its own. */
   silent?: boolean;
   identifier?: string;
+  /** What `deepeval test run` was given to run. */
+  testFile?: string;
   hyperparameters?: ProcessedHyperparameters;
 }
 
 async function sendTestRun(
   persisted: PersistedCase[],
   runDuration: number,
-  { official, silent, identifier, hyperparameters }: PostTestRunOptions,
+  options: PostTestRunOptions,
 ): Promise<{ link: string | null; testRunId: string | null }> {
+  const { official, silent, identifier, testFile, hyperparameters } = options;
   const apiKey = process.env.CONFIDENT_API_KEY;
   if (!apiKey || apiKey.trim() === "" || persisted.length === 0) {
     return { link: null, testRunId: null };
@@ -178,8 +269,7 @@ async function sendTestRun(
   let hasCost = false;
 
   // Component results are reported locally only: on the platform they belong to
-  // the turn's trace, not as test cases beside it. Filtering here also keeps them
-  // out of the pass/fail counts and the aggregate scores.
+  // the turn's trace, not as test cases beside it. Their scores are read from it.
   const postable = persisted.filter((c) => !c.displayOnly);
   if (postable.length === 0) return { link: null, testRunId: null };
 
@@ -197,59 +287,75 @@ async function sendTestRun(
   });
 
   const datasetAlias = postable.find((c) => c.datasetAlias)?.datasetAlias;
-  const datasetId = postable.find((c) => c.datasetId)?.datasetId;
+  // The version has to be of the dataset the id is for.
+  const { datasetId, datasetVersion } = postable.find((c) => c.datasetId) ?? {};
 
-  const payload = {
-    testCases,
-    conversationalTestCases,
-    metricsScores: buildMetricsScores(postable),
+  const summary = {
+    ...buildMetricsScores(postable),
+    testFile,
     testPassed,
     testFailed,
     runDuration,
     evaluationCost: hasCost ? totalCost : undefined,
     official: official || undefined,
-    identifier: identifier || undefined,
+    identifier:
+      identifier ||
+      defaultTestRunIdentifier(new Date(Date.now() - runDuration * 1000)),
     datasetAlias: datasetAlias || undefined,
     datasetId: datasetId || undefined,
+    datasetVersion: datasetVersion || undefined,
     hyperparameters:
       hyperparameters && Object.keys(hyperparameters).length
         ? hyperparameters
         : undefined,
   };
 
-  try {
-    const api = new Api();
-    const result = await api.sendRequest(
-      HttpMethods.POST,
-      Endpoints.TEST_RUN_ENDPOINT,
-      payload,
-    );
-    const link = result?.link ?? null;
-    const testRunId = result?.id ?? null;
-    if (link && !silent) {
-      console.log(`\n✅ Test run posted to Confident AI: ${link}`);
-    }
-    return { link, testRunId };
-  } catch (e) {
-    console.warn(
-      `Confident AI: failed to post test run — ${(e as Error).message}`,
-    );
-    return { link: null, testRunId: null };
-  }
-}
-
-export async function postTestRun(
-  cases: EvaluatedCase[],
-  runDuration: number,
-  options: PostTestRunOptions = {},
-): Promise<{ link: string | null; testRunId: string | null }> {
-  return sendTestRun(
-    cases.map((c, i) => buildTestCaseEntry(c, i)),
-    runDuration,
-    options,
+  const api = new Api();
+  const [firstCases = [], ...moreCases] = inBatches(
+    testCases,
+    CASES_PER_REQUEST,
   );
+  const [firstConversations = [], ...moreConversations] = inBatches(
+    conversationalTestCases,
+    CONVERSATIONS_PER_REQUEST,
+  );
+  const result = await api.sendRequest(
+    HttpMethods.POST,
+    Endpoints.TEST_RUN_ENDPOINT,
+    {
+      testCases: firstCases,
+      conversationalTestCases: firstConversations,
+      ...summary,
+    },
+  );
+  const link = result?.link ?? null;
+  const testRunId = result?.data?.id;
+  if (!testRunId)
+    throw new DeepEvalError("Confident AI didn't return the test run's id.");
+  try {
+    const add = (batch: {
+      testCases: unknown[];
+      conversationalTestCases: unknown[];
+    }) =>
+      api.sendRequest(HttpMethods.PUT, Endpoints.TEST_RUN_ENDPOINT, {
+        testRunId,
+        ...batch,
+      });
+    for (const batch of moreCases)
+      await add({ testCases: batch, conversationalTestCases: [] });
+    for (const batch of moreConversations)
+      await add({ testCases: [], conversationalTestCases: batch });
+  } catch (error) {
+    throw new DeepEvalError(
+      `Some test cases couldn't be sent to Confident AI. The incomplete test run is at ${link}: ${(error as Error).message}`,
+    );
+  }
+  if (link && !silent)
+    console.log(`\n✅ Test run posted to Confident AI: ${link}`);
+  return { link, testRunId };
 }
 
+/** Throws when it can't be uploaded, so that it isn't taken for a success. */
 export async function postPersistedTestRun(
   persisted: PersistedCase[],
   runDuration: number,
@@ -271,6 +377,8 @@ function arenaMetricData(
     flaky: false,
     evaluationModel: r.evaluationModel,
     evaluationCost: r.evaluationCost,
+    inputTokenCount: r.inputTokenCount,
+    outputTokenCount: r.outputTokenCount,
     verboseLogs: r.verboseLogs,
     ...(r.error != null
       ? { success: false, error: r.error }
@@ -355,6 +463,8 @@ export async function postExperiment(
     }
   }
 
+  for (const { hyperparameters } of runMap.values())
+    await resolveHyperparameters(hyperparameters);
   const testRuns = [...runMap.values()].map((e) => ({
     testCases: e.testCases,
     conversationalTestCases: [],
@@ -377,20 +487,12 @@ export async function postExperiment(
       : undefined,
   }));
 
-  try {
-    const api = new Api();
-    const result = await api.sendRequest(
-      HttpMethods.POST,
-      Endpoints.EXPERIMENT_ENDPOINT,
-      { testRuns, name },
-    );
-    const link = result?.link ?? null;
-    if (link) console.log(`\n✓ Done 🎉! View results on ${link}`);
-    return { link };
-  } catch (e) {
-    console.warn(
-      `Confident AI: failed to post experiment — ${(e as Error).message}`,
-    );
-    return { link: null };
-  }
+  const result = await new Api().sendRequest(
+    HttpMethods.POST,
+    Endpoints.EXPERIMENT_ENDPOINT,
+    { testRuns, name },
+  );
+  const link = result?.link ?? null;
+  if (link) console.log(`\n✓ Done 🎉! View results on ${link}`);
+  return { link };
 }

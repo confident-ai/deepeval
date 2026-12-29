@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import type { ZodType } from "zod";
 import { parseBool, parseNumber } from "@/config/utils";
 import {
@@ -46,22 +47,25 @@ export class GeminiModel extends DeepEvalBaseLLM {
 
     const useVertexAI =
       useVertexAIOption ??
-      parseBool(process.env.GOOGLE_GENAI_USE_VERTEXAI) ??
+      parseBool(readSetting("GOOGLE_GENAI_USE_VERTEXAI")) ??
       false;
 
     super(
       model ??
         // Vertex AI deployments name models differently from the Gemini API.
-        (useVertexAI ? process.env.VERTEX_AI_MODEL_NAME : undefined) ??
-        process.env.GEMINI_MODEL_NAME ??
+        (useVertexAI ? readSetting("VERTEX_AI_MODEL_NAME") : undefined) ??
+        readSetting("GEMINI_MODEL_NAME") ??
         defaultModelName("gemini"),
     );
     this.apiKey =
-      apiKey ?? process.env.GOOGLE_API_KEY ?? process.env.GEMINI_API_KEY ?? "";
+      apiKey ??
+      readSetting("GOOGLE_API_KEY") ??
+      readSetting("GEMINI_API_KEY") ??
+      "";
     this.temperature = temperature;
     this.useVertexAI = useVertexAI;
-    this.project = project ?? process.env.GOOGLE_CLOUD_PROJECT;
-    this.location = location ?? process.env.GOOGLE_CLOUD_LOCATION;
+    this.project = project ?? readSetting("GOOGLE_CLOUD_PROJECT");
+    this.location = location ?? readSetting("GOOGLE_CLOUD_LOCATION");
     this.costPerInputToken = costPerInputToken;
     this.costPerOutputToken = costPerOutputToken;
     this.extraParams = extraParams;
@@ -91,7 +95,7 @@ export class GeminiModel extends DeepEvalBaseLLM {
   private resolveGeminiTemperature(): number | undefined {
     if (this.temperature === null) return undefined;
     if (this.modelData.supportsTemperature === false) {
-      return this.temperature ?? parseNumber(process.env.TEMPERATURE);
+      return this.temperature ?? parseNumber(readSetting("TEMPERATURE"));
     }
     return this.resolveTemperature();
   }
@@ -118,15 +122,15 @@ export class GeminiModel extends DeepEvalBaseLLM {
     });
 
     const text: string = response.text ?? "";
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       response.usageMetadata?.promptTokenCount,
       response.usageMetadata?.candidatesTokenCount,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

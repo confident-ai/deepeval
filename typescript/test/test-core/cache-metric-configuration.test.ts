@@ -57,6 +57,7 @@ const cacheFor = (metric: GEval) => {
   flushCache();
 };
 
+const originalCwd = process.cwd();
 const scratch = path.join(os.tmpdir(), "cache-metric-configuration-cwd");
 
 beforeAll(() => {
@@ -64,7 +65,7 @@ beforeAll(() => {
   process.chdir(scratch);
 });
 afterAll(() => {
-  process.chdir(__dirname);
+  process.chdir(originalCwd);
   fs.rmSync(scratch, { recursive: true, force: true });
 });
 beforeEach(() => clearCache());

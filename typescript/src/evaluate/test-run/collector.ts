@@ -1,6 +1,10 @@
+import {
+  logHyperparameters,
+  type Hyperparameters,
+} from "@/evaluate/hyperparameters";
 import { EvaluatedCase } from "@/evaluate/types";
 import { getIsRunningDeepEval } from "@/utils";
-import { persistCase } from "@/evaluate/test-run/store";
+import { getResultsDir, persistCase } from "@/evaluate/test-run/store";
 
 class ResultCollector {
   private cases: EvaluatedCase[] = [];
@@ -30,3 +34,17 @@ class ResultCollector {
 }
 
 export const globalResultCollector = new ResultCollector();
+
+/**
+ * Under `deepeval test run`, the command posts one run with everything in it.
+ * Hands `cases` to it and returns true, or returns false outside of one.
+ */
+export function joinCommandLineRun(
+  cases: EvaluatedCase[],
+  hyperparameters?: Hyperparameters,
+): boolean {
+  if (!getIsRunningDeepEval() || !getResultsDir()) return false;
+  cases.forEach((each) => globalResultCollector.record(each));
+  if (hyperparameters) logHyperparameters(hyperparameters);
+  return true;
+}

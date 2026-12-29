@@ -112,6 +112,10 @@ export class DeepAcyclicGraphRunner {
     metric.verboseSteps.push(node.verboseLog(depth, childMetric));
     metric.score = childMetric.score;
     if (metric.includeReason) metric.reason = childMetric.reason;
-    metric.accrueCost(childMetric.evaluationCost ?? null);
+    metric.accrueUsage({
+      cost: childMetric.evaluationCost ?? null,
+      inputTokens: childMetric.inputTokens,
+      outputTokens: childMetric.outputTokens,
+    });
   }
 }

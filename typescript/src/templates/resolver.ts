@@ -32,7 +32,7 @@ function getBundle(feature: string): TemplateBundle {
 //      trailing "\n"; Nunjucks keeps it. We strip one at compile time.
 
 /** Python `repr()` of a value, as it appears INSIDE a list/dict (strings quoted). */
-function pyRepr(v: unknown): string {
+export function pyRepr(v: unknown): string {
   if (v === null || v === undefined) return "None";
   if (typeof v === "string") {
     return (

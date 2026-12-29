@@ -1,4 +1,4 @@
-import { Expectations, type ExpectationsOptions } from "@/dataset/expectations";
+import { Expectations } from "@/dataset/expectations";
 import { Golden, ConversationalGolden } from "@/dataset/golden";
 import { Persona, personaFromRecord } from "@/dataset/persona";
 import {
@@ -12,6 +12,9 @@ import {
   ToolCallType,
 } from "@/test-case";
 import { Turn, resolveRetrievalContext } from "@/test-case";
+import { turnTexts } from "@/test-case/conversational-test-case";
+import { retrievedTexts } from "@/test-case/llm-test-case";
+import { serializeImagesMapping } from "@/test-case/mllm-image";
 
 /**
  * Single source of truth for how a list-valued cell is flattened into a single
@@ -19,6 +22,16 @@ import { Turn, resolveRetrievalContext } from "@/test-case";
  * so a save/load round-trip is lossless. Matches Python's `DELIMITER`.
  */
 export const DELIMITER = "|";
+
+/** Local-time `YYYYMMDD_HHMMSS`, matching Python's default file name. */
+export function fileTimestamp(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return (
+    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+    `_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  );
+}
 
 export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
   const goldens: Golden[] = [];
@@ -37,7 +50,9 @@ export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
         tokenCost: llmTestCase.tokenCost,
         inputTokenCount: llmTestCase.inputTokenCount,
         outputTokenCount: llmTestCase.outputTokenCount,
-        additionalMetadata: llmTestCase.additionalMetadata,
+        additionalMetadata: llmTestCase.metadata,
+        tags: llmTestCase.tags,
+        expectedLabels: llmTestCase.expectedLabels,
       }),
     );
   }
@@ -48,16 +63,17 @@ export function convertGoldensToTestCases(
   goldens: Golden[],
   alias?: string,
   datasetId?: string,
+  datasetVersion?: string,
 ): LLMTestCase[] {
   return goldens.map((golden, index) => {
     return createLLMTestCase({
       input: golden.input,
-      actualOutput: golden.actualOutput || "",
+      actualOutput: golden.actualOutput,
       expectations: golden.expectations,
       expectedOutput: golden.expectedOutput,
       context: golden.context,
       retrievalContext: golden.retrievalContext,
-      additionalMetadata: golden.additionalMetadata,
+      metadata: golden.additionalMetadata,
       toolsCalled: golden.toolsCalled,
       expectedTools: golden.expectedTools,
       tokenCost: golden.tokenCost,
@@ -65,9 +81,12 @@ export function convertGoldensToTestCases(
       outputTokenCount: golden.outputTokenCount,
       name: golden.name,
       comments: golden.comments,
+      tags: golden.tags,
+      expectedLabels: golden.expectedLabels,
       _datasetRank: index,
       _datasetAlias: alias,
       _datasetId: datasetId,
+      _datasetVersion: datasetVersion,
     });
   });
 }
@@ -93,7 +112,9 @@ export function convertConvoTestCasesToConvoGoldens(
         ? new Persona({ characteristics: testCase.userDescription })
         : undefined,
       context: testCase.context,
-      additionalMetadata: testCase.additionalMetadata,
+      additionalMetadata: testCase.metadata,
+      tags: testCase.tags,
+      expectedLabels: testCase.expectedLabels,
     });
   });
 }
@@ -102,6 +123,7 @@ export function convertConvoGoldensToConvoTestCases(
   goldens: ConversationalGolden[],
   alias?: string,
   datasetId?: string,
+  datasetVersion?: string,
 ): ConversationalTestCase[] {
   return goldens.map((golden, index) => {
     return createConversationalTestCase({
@@ -113,11 +135,14 @@ export function convertConvoGoldensToConvoTestCases(
       expectedTools: golden.expectedTools,
       context: golden.context,
       name: golden.name,
-      additionalMetadata: golden.additionalMetadata,
+      metadata: golden.additionalMetadata,
       comments: golden.comments,
+      tags: golden.tags,
+      expectedLabels: golden.expectedLabels,
       _datasetRank: index,
       _datasetAlias: alias,
       _datasetId: datasetId,
+      _datasetVersion: datasetVersion,
     });
   });
 }
@@ -125,11 +150,11 @@ export function convertConvoGoldensToConvoTestCases(
 function createLLMTestCase(params: {
   expectations?: Expectations;
   input: string;
-  actualOutput: string;
+  actualOutput?: string;
   expectedOutput?: string;
   context?: string[];
   retrievalContext?: (string | RetrievedContextData)[];
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   toolsCalled?: ToolCall[];
   expectedTools?: ToolCall[];
   comments?: string;
@@ -139,9 +164,12 @@ function createLLMTestCase(params: {
   outputTokenCount?: number;
   completionTime?: number;
   name?: string;
+  tags?: string[];
+  expectedLabels?: Record<string, string | string[]>;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 }): LLMTestCase {
   return new LLMTestCase(params);
 }
@@ -156,12 +184,14 @@ function createConversationalTestCase(params: {
   expectedTools?: ToolCall[];
   context?: string[];
   name?: string;
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   comments?: string;
   tags?: string[];
+  expectedLabels?: Record<string, string | string[]>;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 }): ConversationalTestCase {
   return new ConversationalTestCase({
     ...params,
@@ -185,31 +215,115 @@ export function trimAndLoadJson(jsonString: string): any {
   }
 }
 
-const LOCAL_ONLY_EXPECTATION_FIELDS = ["model", "evalMode"];
+/**
+ * Goldens on Confident AI have nowhere to keep these, and it rejects a whole
+ * push over one of them. `userDescription` carries the persona's text.
+ */
+const LOCAL_ONLY_GOLDEN_FIELDS = ["id", "name", "persona", "expectedLabels"];
 
-export function stripLocalExpectationFields(
-  goldenBodies: Record<string, any>[] | undefined,
-): void {
-  for (const goldenBody of goldenBodies ?? []) {
-    for (const field of LOCAL_ONLY_EXPECTATION_FIELDS) {
-      delete goldenBody.expectations?.[field];
-    }
-  }
+const withoutUnset = (model: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(model).filter(([, value]) => value != null),
+  );
+
+/** Everything in a golden that Confident AI stores, images included. */
+export function serializeGoldenForApi(
+  golden: Golden | ConversationalGolden,
+): Record<string, unknown> {
+  const { expectations } = golden;
+  const shared = {
+    ...golden,
+    expectations: expectations && {
+      must: expectations.must,
+      mustNot: expectations.mustNot,
+    },
+    expectedTools: golden.expectedTools?.map(withoutUnset),
+  };
+  const body: Record<string, unknown> =
+    golden instanceof ConversationalGolden
+      ? {
+          ...shared,
+          turns: golden.turns?.map((turn) =>
+            withoutUnset({
+              ...turn.toJSON(),
+              retrievalContext: retrievedTexts(turn.retrievalContext),
+              toolsCalled: turn.toolsCalled?.map(withoutUnset),
+            }),
+          ),
+          imagesMapping: serializeImagesMapping([
+            golden.scenario,
+            golden.expectedOutcome,
+            golden.userDescription,
+            ...(golden.context ?? []),
+            ...turnTexts(golden.turns),
+          ]),
+        }
+      : {
+          ...shared,
+          retrievalContext: retrievedTexts(golden.retrievalContext),
+          toolsCalled: golden.toolsCalled?.map(withoutUnset),
+          imagesMapping: serializeImagesMapping([
+            golden.input,
+            golden.actualOutput,
+            golden.expectedOutput,
+            ...(golden.context ?? []),
+            ...(retrievedTexts(golden.retrievalContext) ?? []),
+          ]),
+        };
+  return Object.fromEntries(
+    Object.entries(withoutUnset(body)).filter(
+      ([field]) =>
+        !field.startsWith("_") && !LOCAL_ONLY_GOLDEN_FIELDS.includes(field),
+    ),
+  );
 }
 
-export function stripPrivateFields(obj: any): any {
-  if (Array.isArray(obj)) {
-    return obj.map(stripPrivateFields);
-  } else if (obj && typeof obj === "object") {
-    return Object.fromEntries(
-      Object.entries(obj)
-        .filter(([key]) => !key.startsWith("_")) // drop private fields
-        .map(([key, value]) => [key, stripPrivateFields(value)]),
-    );
+/** Build a golden from what Confident AI returns for one. */
+export function goldenFromApi(
+  data: Record<string, any>,
+  multiTurn = data.scenario != null,
+): Golden | ConversationalGolden {
+  const shared = {
+    id: data.id,
+    context: data.context ?? undefined,
+    additionalMetadata: data.additionalMetadata ?? undefined,
+    comments: data.comments ?? undefined,
+    name: data.name ?? undefined,
+    sourceFiles: data.sourceFiles ?? undefined,
+    tags: data.tags ?? undefined,
+    customColumnKeyValues: data.customColumnKeyValues ?? undefined,
+    expectations: data.expectations ?? undefined,
+  };
+  if (multiTurn) {
+    return new ConversationalGolden({
+      ...shared,
+      scenario: data.scenario,
+      expectedOutcome: data.expectedOutcome ?? undefined,
+      expectedTools: parseToolCalls(data.expectedTools),
+      // Confident AI stores the flattened string, so rebuild the persona
+      // instead of tripping the deprecation warning.
+      persona: data.userDescription
+        ? new Persona({ characteristics: data.userDescription })
+        : undefined,
+      turns: data.turns ? parseTurns(data.turns) : undefined,
+    });
   }
-  return obj;
+  return new Golden({
+    ...shared,
+    input: data.input,
+    actualOutput: data.actualOutput ?? undefined,
+    expectedOutput: data.expectedOutput ?? undefined,
+    retrievalContext: reconstructRetrievalContext(data.retrievalContext),
+    toolsCalled: parseToolCalls(data.toolsCalled),
+    expectedTools: parseToolCalls(data.expectedTools),
+    tokenCost: data.tokenCost ?? undefined,
+    inputTokenCount: data.inputTokenCount ?? undefined,
+    outputTokenCount: data.outputTokenCount ?? undefined,
+    sourceFile: data.sourceFile ?? undefined,
+  });
 }
 
+/** Splits on `delimiter`, without the spaces around items or empty ones. */
 export const parseDelimited = (
   str: string | null | undefined,
   delimiter = DELIMITER,
@@ -267,11 +381,7 @@ export function serializeModels(
   models: object[] | undefined,
 ): Record<string, unknown>[] | undefined {
   if (!models || models.length === 0) return undefined;
-  return models.map((model) =>
-    Object.fromEntries(
-      Object.entries(model).filter(([, value]) => value != null),
-    ),
-  );
+  return models.map(withoutUnset);
 }
 
 export function formatTurns(turns: Turn[]): string {
@@ -286,7 +396,7 @@ export function formatTurns(turns: Turn[]): string {
       mcp_tools_called: serializeModels(turn.mcpToolsCalled) ?? null,
       mcp_resources_called: serializeModels(turn.mcpResourcesCalled) ?? null,
       mcp_prompts_called: serializeModels(turn.mcpPromptsCalled) ?? null,
-      metadata: turn.additionalMetadata ?? null,
+      metadata: turn.metadata ?? null,
     })),
   );
 }
@@ -316,7 +426,7 @@ export function pickKey(record: Record<string, unknown>, key: string): unknown {
   return record[key.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())];
 }
 
-function parseStringList(
+export function parseStringList(
   value: unknown,
   delimiter: string,
 ): string[] | undefined {
@@ -324,7 +434,7 @@ function parseStringList(
   if (Array.isArray(value)) return value as string[];
   if (typeof value === "string") return value ? value.split(delimiter) : [];
   throw new TypeError(
-    "Expected a context field to be an array, a delimited string, or null.",
+    "Expected a list field to be an array, a delimited string, or null.",
   );
 }
 
@@ -354,7 +464,6 @@ export function parseToolCalls(value: unknown): ToolCall[] | undefined {
   if (!Array.isArray(raw)) {
     throw new TypeError("Expected a JSON string or an array of tool calls.");
   }
-  if (raw.length === 0) return undefined;
   return raw.map((tool) => {
     if (tool instanceof ToolCall) return tool;
     if (tool == null || typeof tool !== "object") {
@@ -378,11 +487,8 @@ export function parseToolCalls(value: unknown): ToolCall[] | undefined {
   });
 }
 
-export function parseExpectedTools(value: unknown): ToolCall[] | undefined {
-  const raw = typeof value === "string" ? trimAndLoadJson(value) : value;
-  if (Array.isArray(raw) && raw.length === 0) return [];
-  return parseToolCalls(raw);
-}
+/** @deprecated The same as `parseToolCalls()`. */
+export const parseExpectedTools = parseToolCalls;
 
 function parseMcpCalls<T>(
   value: unknown,
@@ -438,7 +544,7 @@ export function parseTurns(value: unknown): Turn[] {
         "mcpPromptsCalled",
         (c) => new MCPPromptCall(c),
       ),
-      additionalMetadata: (t.metadata ?? pickKey(t, "additional_metadata")) as
+      metadata: (t.metadata ?? pickKey(t, "additional_metadata")) as
         | Record<string, any>
         | undefined,
     });
@@ -460,6 +566,9 @@ export interface GoldenKeyNames {
   comments: string;
   name: string;
   sourceFile: string;
+  sourceFiles?: string;
+  tags?: string;
+  expectedLabels?: string;
   additionalMetadata: string;
   customColumnKeyValues: string;
   scenario: string;
@@ -484,6 +593,9 @@ export const DEFAULT_GOLDEN_KEY_NAMES: GoldenKeyNames = {
   comments: "comments",
   name: "name",
   sourceFile: "source_file",
+  sourceFiles: "source_files",
+  tags: "tags",
+  expectedLabels: "expected_labels",
   additionalMetadata: "additional_metadata",
   customColumnKeyValues: "custom_column_key_values",
   scenario: "scenario",
@@ -499,14 +611,9 @@ export function goldenFromRecord(
   keys: GoldenKeyNames,
   delimiters: { context: string; retrievalContext: string },
 ): Golden | ConversationalGolden {
-  const rawExpectations = pickKey(record, keys.expectations ?? "expectations");
-  const expectations = rawExpectations
-    ? new Expectations(
-        (typeof rawExpectations === "string"
-          ? JSON.parse(rawExpectations)
-          : rawExpectations) as ExpectationsOptions,
-      )
-    : undefined;
+  const expectations = parseExpectations(
+    pickKey(record, keys.expectations ?? "expectations"),
+  );
   const context = parseStringList(
     pickKey(record, keys.context),
     delimiters.context,
@@ -520,6 +627,18 @@ export function goldenFromRecord(
     | Record<string, string>
     | undefined;
 
+  const labels = {
+    sourceFiles: parseStringList(
+      pickKey(record, keys.sourceFiles ?? "source_files"),
+      DELIMITER,
+    ),
+    tags: parseStringList(pickKey(record, keys.tags ?? "tags"), DELIMITER),
+    expectedLabels: (pickKey(
+      record,
+      keys.expectedLabels ?? "expected_labels",
+    ) ?? undefined) as Record<string, string | string[]> | undefined,
+  };
+
   const scenario = pickKey(record, keys.scenario);
   if (scenario) {
     const turns = pickKey(record, keys.turns);
@@ -531,7 +650,7 @@ export function goldenFromRecord(
       expectedOutcome: pickKey(record, keys.expectedOutcome) as
         | string
         | undefined,
-      expectedTools: parseExpectedTools(pickKey(record, keys.expectedTools)),
+      expectedTools: parseToolCalls(pickKey(record, keys.expectedTools)),
       persona,
       userDescription: persona
         ? undefined
@@ -541,6 +660,7 @@ export function goldenFromRecord(
       name,
       additionalMetadata,
       customColumnKeyValues,
+      ...labels,
     });
   }
 
@@ -576,5 +696,29 @@ export function goldenFromRecord(
     comments,
     name,
     sourceFile: pickKey(record, keys.sourceFile) as string | undefined,
+    ...labels,
+  });
+}
+
+/** For a file, with the names Python reads. */
+export function serializeExpectations(
+  expectations: Expectations | undefined,
+): Record<string, unknown> | null {
+  if (!expectations) return null;
+  const { must, mustNot, model, evalMode } = expectations.toJSON();
+  return { must, must_not: mustNot, model, eval_mode: evalMode };
+}
+
+/** From a file, which either SDK can have written. */
+export function parseExpectations(value: unknown): Expectations | undefined {
+  if (!value) return undefined;
+  const { must_not, eval_mode, ...rest } = (
+    typeof value === "string" ? trimAndLoadJson(value) : value
+  ) as Record<string, any>;
+  return new Expectations({
+    ...rest,
+    must: rest.must ?? undefined,
+    mustNot: rest.mustNot ?? must_not ?? undefined,
+    evalMode: rest.evalMode ?? eval_mode,
   });
 }

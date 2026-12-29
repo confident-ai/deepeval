@@ -79,6 +79,9 @@ export const settingsSchema = z.object({
   CONFIDENT_DISABLE_SSL: optionalBool().describe(
     "Skip TLS certificate verification for Confident AI requests. Intended for self-signed certificates; unsafe otherwise.",
   ),
+  CONFIDENT_CI_LINK_OPT_OUT: optionalBool().describe(
+    "Don't send the repository, branch, commit and pull request of a `deepeval test run` in GitHub Actions to Confident AI, so the run isn't listed on the CI/CD page.",
+  ),
   CONFIDENT_OPEN_BROWSER: boolWithDefault(true).describe(
     "Open a browser automatically for Confident AI links and flows.",
   ),
@@ -252,6 +255,9 @@ export const settingsSchema = z.object({
     .max(1)
     .default(1.0)
     .describe("Fraction of traces to sample, between 0 and 1."),
+  DEEPEVAL_AUTO_TRACE: boolWithDefault(true).describe(
+    "Trace every installed library confident-trace supports while `deepeval test run` runs. Set to false to trace only `observe` code and the integrations you set up.",
+  ),
   CONFIDENT_OTEL_URL: z
     .string()
     .default("https://otel.confident-ai.com")

@@ -38,7 +38,7 @@ export class ExactMatchMetric extends BaseMetric {
       checkSingleTurnParams(testCase, this.requiredParams, this);
 
       const expected = (testCase.expectedOutput ?? "").trim();
-      const actual = testCase.actualOutput.trim();
+      const actual = testCase.actualOutput!.trim();
 
       if (expected === actual) {
         this.score = this.precision = this.recall = this.f1 = 1;

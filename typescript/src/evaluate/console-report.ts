@@ -2,6 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { MultiBar, Presets } from "cli-progress";
 import { TestResult, MetricData } from "@/evaluate/types";
+import type { ReportFileType } from "@/evaluate/configs";
+import { renderHtmlReport } from "@/evaluate/html-report";
+import type { TestRunDisplay } from "@/env-flags";
 import {
   countPrompts,
   type ProcessedHyperparameters,
@@ -249,14 +252,17 @@ function metricStatusCell(m: MetricData): string {
  */
 export function printResultsTable(
   testResults: TestResult[],
-  options: { truncatePassing?: boolean } = {},
+  options: { truncatePassing?: boolean; display?: TestRunDisplay } = {},
 ): void {
   const truncate = options.truncatePassing ?? true;
   const inner = termWidth() - 4;
 
-  const sorted = [...testResults].sort(
-    (a, b) => (a.index ?? Infinity) - (b.index ?? Infinity),
-  );
+  const display = options.display ?? "all";
+  const sorted = testResults
+    .filter(
+      ({ success }) => display === "all" || success === (display === "passing"),
+    )
+    .sort((a, b) => (a.index ?? Infinity) - (b.index ?? Infinity));
 
   console.log();
   panel([`${PURPLE}${BOLD}🚀 DeepEval Evaluation Results${RESET}`]);
@@ -296,7 +302,7 @@ export function printResultsTable(
       lines.push(
         ...wrapLabeledLine(
           `${CYAN}${BOLD}Actual Output:${RESET} `,
-          String(tc.actualOutput),
+          String(tc.actualOutput ?? "None"),
           inner,
         ),
       );
@@ -311,7 +317,6 @@ export function printResultsTable(
       }
     }
     lines.push("");
-    lines.push(`${PURPLE}${BOLD}Metrics${RESET}`);
 
     const rows = metrics.map((m) => {
       // Full reason for shown (failing) cases — the table wraps it. Passing
@@ -329,6 +334,7 @@ export function printResultsTable(
       ];
     });
     lines.push(
+      `${PURPLE}${BOLD}Metrics${RESET}`,
       ...tableLines(
         ["Status", "Metric", "Score", "Threshold", "Reason"],
         rows,
@@ -338,7 +344,7 @@ export function printResultsTable(
     panel(lines, color);
   }
 
-  const aggRows = aggregateRows(sorted);
+  const aggRows = aggregateRows(testResults);
   if (aggRows.length > 0) {
     panel(
       [
@@ -447,13 +453,15 @@ export function printCompletionSummary(opts: {
   if (opts.showLoginPrompt !== false)
     captureLoginPromptShown(LoginPromptSurface.POST_EVAL);
   const total = passed + failed;
-  const passRate = total ? Math.round((passed / total) * 1000) / 10 : 0;
+  const passRate = total
+    ? `${Math.round((passed / total) * 1000) / 10}%`
+    : "N/A";
   const cost = tokenCost ? `${tokenCost} USD` : "None";
   console.log(
     `\n\n${GREEN}✓${RESET} Evaluation completed 🎉! ` +
       `(time taken: ${runDuration.toFixed(2)}s | token cost: ${cost})\n` +
       `» Test Results (${total} total tests):\n` +
-      `  » Pass Rate: ${passRate}% | Passed: ${GREEN}${BOLD}${passed}${RESET} | Failed: ${RED}${BOLD}${failed}${RESET}\n\n` +
+      `  » Pass Rate: ${passRate} | Passed: ${GREEN}${BOLD}${passed}${RESET} | Failed: ${RED}${BOLD}${failed}${RESET}\n\n` +
       `${SEP}\n\n` +
       (opts.showLoginPrompt === false
         ? ""
@@ -466,16 +474,12 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * Export the results to a Markdown/MDX file (mirrors Python's
- * `export_to_markdown`). Markdown is valid MDX, so both file types share the
- * same content. Returns the written file path.
- */
-export function exportToMarkdown(
+/** Write the full report to a file, and return its path. */
+export function exportReport(
   testResults: TestResult[],
   outputDir: string,
-  fileType: "md" | "mdx" = "md",
-  evaluationName = "evaluation",
+  fileType: ReportFileType,
+  evaluationName?: string,
 ): string {
   fs.mkdirSync(outputDir, { recursive: true });
   const d = new Date();
@@ -483,13 +487,24 @@ export function exportToMarkdown(
     `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}` +
     `_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
   const safe = (evaluationName || "evaluation")
-    .replace(/\s+/g, "_")
+    .replace(/[\s/\\:]+/g, "_")
     .toLowerCase();
   const filepath = path.join(outputDir, `${safe}_${ts}.${fileType}`);
 
   const sorted = [...testResults].sort(
     (a, b) => (a.index ?? Infinity) - (b.index ?? Infinity),
   );
+  const content =
+    fileType === "html"
+      ? renderHtmlReport(sorted, aggregateRows(sorted))
+      : renderMarkdownReport(sorted);
+  fs.writeFileSync(filepath, content, "utf-8");
+  const label = fileType === "html" ? "HTML" : "Markdown";
+  console.log(`✅ ${label} report saved to: ${filepath}`);
+  return filepath;
+}
+
+function renderMarkdownReport(sorted: TestResult[]): string {
   const md: string[] = ["# 🚀 DeepEval Evaluation Results\n"];
 
   for (const tc of sorted) {
@@ -502,12 +517,13 @@ export function exportToMarkdown(
       }
     } else {
       md.push(`- **Input:** ${tc.input}`);
-      md.push(`- **Actual Output:** ${tc.actualOutput}`);
+      md.push(`- **Actual Output:** ${tc.actualOutput ?? "None"}`);
       if (tc.expectedOutput && tc.expectedOutput !== "N/A") {
         md.push(`- **Expected Output:** ${tc.expectedOutput}`);
       }
     }
-    md.push("\n</details>\n\n### Metrics\n");
+    md.push("\n</details>\n");
+    md.push("### Metrics\n");
     md.push("| Status | Metric | Score | Threshold | Reason |");
     md.push("|:---:|:---|:---:|:---:|:---|");
     for (const m of tc.metricsData ?? []) {
@@ -542,7 +558,5 @@ export function exportToMarkdown(
     md.push("\n---\n");
   }
 
-  fs.writeFileSync(filepath, md.join("\n"), "utf-8");
-  console.log(`✅ Markdown report saved to: ${filepath}`);
-  return filepath;
+  return md.join("\n");
 }

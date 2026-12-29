@@ -68,7 +68,7 @@ export class TextToImageMetric extends BaseMetric {
         convertToMultiModalArray(testCase.input),
       );
       const [, outputImages] = separateImagesFromText(
-        convertToMultiModalArray(testCase.actualOutput),
+        convertToMultiModalArray(testCase.actualOutput!),
       );
       if (outputImages.length === 0) {
         throw new Error(

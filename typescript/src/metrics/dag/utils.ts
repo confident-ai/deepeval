@@ -1,3 +1,4 @@
+import { copyMetric } from "@/metrics/copy";
 import { GEval } from "@/metrics/g-eval/g-eval";
 import { ConversationalGEval } from "@/metrics/conversational-g-eval/conversational-g-eval";
 import {
@@ -67,8 +68,7 @@ export function cloneChildMetric<T extends ChildMetric>(
   child: T,
   host: DagHostMetric,
 ): T {
-  const copy = Object.create(Object.getPrototypeOf(child)) as T;
-  Object.assign(copy, child);
+  const copy = copyMetric(child);
   copy.verboseMode = false;
   copy.showIndicator = false;
   if (child instanceof GEval || child instanceof ConversationalGEval) {

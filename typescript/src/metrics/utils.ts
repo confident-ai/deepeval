@@ -22,7 +22,7 @@ import {
   ArenaTestCase,
 } from "@/test-case";
 import { DeepEvalError, MissingTestCaseParamsError } from "@/errors";
-import { extractJson } from "@/models/utils";
+import { parseModelOutput } from "@/models/utils";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import {
   EVAL_MODE_ENV_VAR,
@@ -157,7 +157,7 @@ export function initializeMetricModels(
  * `generate_with_schema_and_extract`).
  */
 export async function generateWithSchema<T>(
-  metric: BaseMetricCore,
+  metric: Pick<BaseMetricCore, "name" | "model" | "evalMode" | "accrueUsage">,
   prompt: string,
   schema: ZodType<T>,
 ): Promise<T> {
@@ -172,26 +172,15 @@ export async function generateWithSchema<T>(
     }
     throw new Error("This metric has no model configured.");
   }
-  const { output, cost } = await metric.model.generate(prompt, schema);
-  metric.accrueCost(cost);
+  const { output, ...usage } = await metric.model.generate(prompt, schema);
+  metric.accrueUsage(usage);
 
-  // Every shipped provider parses against the schema itself, so this is a
-  // no-op for them. A custom model that ignores the `schema` argument hands
-  // back raw text instead, which every metric would otherwise destructure into
-  // `undefined` and fail on far from the cause.
-  const parsed = schema.safeParse(output);
-  if (parsed.success) return parsed.data;
-
-  if (typeof output === "string") {
-    try {
-      return schema.parse(extractJson(output));
-    } catch {
-      // Fall through to the error below, which names the real problem.
-    }
-  }
-
-  throw new DeepEvalError(
-    `The evaluation model '${metric.model.getModelName()}' did not return output matching the schema ` +
+  const model = metric.model;
+  return parseModelOutput(
+    output,
+    schema,
+    () =>
+      `The evaluation model '${model.getModelName()}' did not return output matching the schema ` +
       `the '${metric.name}' metric asked for. A custom model's \`generate\` must honor its \`schema\` ` +
       `argument and return the parsed object as \`output\`.`,
   );
@@ -220,6 +209,8 @@ const LLM_TEST_CASE_PARAM_GETTERS: Record<
   [SingleTurnParams.EXPECTED_OUTPUT]: (tc) => tc.expectedOutput,
   [SingleTurnParams.CONTEXT]: (tc) => tc.context,
   [SingleTurnParams.RETRIEVAL_CONTEXT]: (tc) => tc.retrievalContext,
+  [SingleTurnParams.METADATA]: (tc) => tc.metadata,
+  [SingleTurnParams.TAGS]: (tc) => tc.tags,
   [SingleTurnParams.TOOLS_CALLED]: (tc) => tc.toolsCalled,
   [SingleTurnParams.EXPECTED_TOOLS]: (tc) => tc.expectedTools,
   [SingleTurnParams.MCP_SERVERS]: (tc) => tc.mcpServers,
