@@ -63,6 +63,16 @@ describe("choosing an embedding model", () => {
     expect(model.getModelName()).toBe("embedder (Azure)");
   });
 
+  it("sees a setting that changes after the first one was read", () => {
+    expect(initializeEmbeddingModel()).toBeInstanceOf(OpenAIEmbeddingModel);
+    process.env.USE_LOCAL_EMBEDDINGS = "1";
+    process.env.LOCAL_EMBEDDING_API_KEY = "ollama";
+    process.env.LOCAL_EMBEDDING_MODEL_NAME = "nomic-embed-text";
+    expect(initializeEmbeddingModel()).toBeInstanceOf(OllamaEmbeddingModel);
+    delete process.env.USE_LOCAL_EMBEDDINGS;
+    expect(initializeEmbeddingModel()).toBeInstanceOf(OpenAIEmbeddingModel);
+  });
+
   it("has a command to set and unset each provider", () => {
     const names = buildProgram().commands.map((command) => command.name());
     for (const id of [

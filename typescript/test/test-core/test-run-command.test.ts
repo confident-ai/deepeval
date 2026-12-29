@@ -48,7 +48,7 @@ test("the old `-i <name>` says what changed", () => {
     normalizeTestRunArgs(["node", "deepeval", "test", "run", "a", "-i", "x"]),
   ).toThrow('-id "x"');
   // An existing path, after a flag that takes no value.
-  const args = ["node", "deepeval", "test", "run", "-i", "package.json"];
+  const args = ["node", "deepeval", "test", "run", "-i", __filename];
   expect(normalizeTestRunArgs(args)).toEqual(args);
 });
 

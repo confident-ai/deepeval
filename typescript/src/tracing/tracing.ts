@@ -436,7 +436,10 @@ export class TraceManager {
     );
   }
 
-  private settings = getSettings();
+  /** Not kept, so a setting changed later still counts. */
+  private get settings() {
+    return getSettings();
+  }
 
   constructor() {
     this.environment =
