@@ -26,7 +26,7 @@ from deepeval.models.utils import (
     require_costs,
     normalize_kwargs_and_extract_aliases,
     EvaluationCost,
-    prompt_audio_tokens,
+    chat_completion_cost,
     token_cost,
 )
 from deepeval.constants import ProviderSlug as PS
@@ -205,11 +205,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                 structured_output: BaseModel = completion.choices[
                     0
                 ].message.parsed
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 return structured_output, cost
             if self.model_data.supports_json:
                 completion = client.beta.chat.completions.parse(
@@ -228,11 +224,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                 json_output = trim_and_load_json(
                     completion.choices[0].message.content
                 )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 return schema.model_validate(json_output), cost
 
         completion = client.chat.completions.create(
@@ -248,11 +240,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
             **self.generation_kwargs,
         )
         output = completion.choices[0].message.content
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
         if schema:
             json_output = trim_and_load_json(output)
             return schema.model_validate(json_output), cost
@@ -286,11 +274,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                 structured_output: BaseModel = completion.choices[
                     0
                 ].message.parsed
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 return structured_output, cost
             if self.model_data.supports_json:
                 completion = await client.beta.chat.completions.parse(
@@ -309,11 +293,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                 json_output = trim_and_load_json(
                     completion.choices[0].message.content
                 )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    prompt_audio_tokens(completion.usage),
-                )
+                cost = chat_completion_cost(completion, self.calculate_cost)
                 return schema.model_validate(json_output), cost
 
         completion = await client.chat.completions.create(
@@ -329,11 +309,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
             **self.generation_kwargs,
         )
         output = completion.choices[0].message.content
-        cost = self.calculate_cost(
-            completion.usage.prompt_tokens,
-            completion.usage.completion_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
         if schema:
             json_output = trim_and_load_json(output)
             return schema.model_validate(json_output), cost
@@ -366,14 +342,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
             top_logprobs=top_logprobs,
             **self.generation_kwargs,
         )
-        # Cost calculation
-        input_tokens = completion.usage.prompt_tokens
-        output_tokens = completion.usage.completion_tokens
-        cost = self.calculate_cost(
-            input_tokens,
-            output_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
 
         return completion, cost
 
@@ -399,14 +368,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
             top_logprobs=top_logprobs,
             **self.generation_kwargs,
         )
-        # Cost calculation
-        input_tokens = completion.usage.prompt_tokens
-        output_tokens = completion.usage.completion_tokens
-        cost = self.calculate_cost(
-            input_tokens,
-            output_tokens,
-            prompt_audio_tokens(completion.usage),
-        )
+        cost = chat_completion_cost(completion, self.calculate_cost)
 
         return completion, cost
 
