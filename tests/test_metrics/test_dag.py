@@ -4,6 +4,7 @@ import warnings
 
 import pytest
 from deepeval import evaluate
+from deepeval.errors import MissingTestCaseParamsError
 from deepeval.metrics import DAGMetric, GEval
 from deepeval.metrics.dag import (
     TaskNode,
@@ -1262,6 +1263,119 @@ class TestGEvalLeaf:
 
         assert copied.strict_mode is False
         assert copied.threshold == 0.9
+
+
+class TestVerdictChildTraversal:
+    def test_extract_required_params_traverses_verdict_child(self):
+        downstream_judge = NonBinaryJudgementNode(
+            criteria="Check alignment",
+            evaluation_params=[SingleTurnParams.EXPECTED_OUTPUT],
+        )
+        downstream_judge.add_verdict("Match", score=10)
+        downstream_judge.add_verdict("Mismatch", score=0)
+
+        downstream_task = TaskNode(
+            instructions="Check context",
+            output_label="ctx",
+            evaluation_params=[SingleTurnParams.RETRIEVAL_CONTEXT],
+        )
+        downstream_task.add_node(downstream_judge)
+
+        root_judge = BinaryJudgementNode(
+            criteria="Is output non-empty?",
+            evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+        )
+        root_judge.add_verdict(False, score=0)
+        root_judge.add_verdict(True, then=downstream_task)
+
+        params = extract_required_params([root_judge], multiturn=False)
+        assert params == {
+            SingleTurnParams.ACTUAL_OUTPUT,
+            SingleTurnParams.RETRIEVAL_CONTEXT,
+            SingleTurnParams.EXPECTED_OUTPUT,
+        }
+
+    def test_extract_required_params_handles_metric_leaf_and_shared_node(self):
+        shared_judge = BinaryJudgementNode(
+            criteria="Check context",
+            evaluation_params=[SingleTurnParams.RETRIEVAL_CONTEXT],
+        )
+        shared_judge.add_verdict(True, score=10)
+        shared_judge.add_verdict(
+            False,
+            then=GEval(
+                name="Fallback",
+                criteria="Fallback",
+                evaluation_params=[SingleTurnParams.INPUT],
+                model=LegacyDAGModel(),
+            ),
+        )
+
+        root_judge = NonBinaryJudgementNode(
+            criteria="Classify",
+            evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+        )
+        root_judge.add_verdict("A", then=shared_judge)
+        root_judge.add_verdict("B", then=shared_judge)
+
+        params = extract_required_params([root_judge], multiturn=False)
+        assert params == {
+            SingleTurnParams.ACTUAL_OUTPUT,
+            SingleTurnParams.RETRIEVAL_CONTEXT,
+        }
+
+    def test_is_valid_dag_detects_cycle_through_verdict_child(self):
+        root_judge = BinaryJudgementNode(
+            criteria="Loop?",
+            evaluation_params=[SingleTurnParams.INPUT],
+        )
+        root_judge.add_verdict(False, score=0)
+        root_judge.add_verdict(True, then=root_judge)
+
+        assert is_valid_dag(root_judge, multiturn=False) is False
+        assert is_valid_dag_from_roots([root_judge], multiturn=False) is False
+
+    def test_is_valid_dag_detects_indirect_cycle_through_verdict_child(self):
+        task = TaskNode(
+            instructions="Step",
+            output_label="step",
+            evaluation_params=[SingleTurnParams.INPUT],
+        )
+        judge = BinaryJudgementNode(criteria="Repeat?")
+        task.add_node(judge)
+        judge.add_verdict(False, score=10)
+        judge.add_verdict(True, then=task)
+
+        assert is_valid_dag(task, multiturn=False) is False
+        assert is_valid_dag_from_roots([task], multiturn=False) is False
+
+    def test_dag_metric_validates_params_below_verdict_node(self):
+        downstream_task = TaskNode(
+            instructions="Check retrieval context",
+            output_label="ctx",
+            evaluation_params=[SingleTurnParams.RETRIEVAL_CONTEXT],
+        )
+        leaf_judge = BinaryJudgementNode(criteria="Grounded?")
+        downstream_task.add_node(leaf_judge)
+        leaf_judge.add_verdict(True, score=10)
+        leaf_judge.add_verdict(False, score=0)
+
+        root_judge = BinaryJudgementNode(
+            criteria="Has answer?",
+            evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+        )
+        root_judge.add_verdict(False, score=0)
+        root_judge.add_verdict(True, then=downstream_task)
+
+        metric = DAGMetric(
+            name="PostJudgementParams",
+            dag=DeepAcyclicGraph(root_nodes=[root_judge]),
+            model=LegacyDAGModel(),
+            async_mode=False,
+        )
+        test_case = LLMTestCase(input="q", actual_output="a")
+        with pytest.raises(MissingTestCaseParamsError):
+            metric.measure(test_case)
 
 
 @requires_openai
