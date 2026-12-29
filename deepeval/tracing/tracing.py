@@ -1059,10 +1059,11 @@ class Observer:
                 and previous.status == TraceSpanStatus.IN_PROGRESS
             )
             current_span_context.set(previous if still_open else None)
-            if trace is not None and not setup.open_collected_spans(
-                self.trace_uuid
-            ):
-                trace_manager.end_trace(self.trace_uuid)
+            if trace is not None:
+                if setup.end_when_closed(self.trace_uuid):
+                    trace_manager.end_trace(self.trace_uuid)
+                # Even when the bridge ends it later, the next call here
+                # starts a trace of its own.
                 current_trace_context.set(None)
         if self._progress is not None and self._pbar_callback_id is not None:
             self._progress.update(self._pbar_callback_id, advance=1)

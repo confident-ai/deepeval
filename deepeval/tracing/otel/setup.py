@@ -365,9 +365,10 @@ def is_exported(span: Optional[OtelSpan]) -> bool:
     )
 
 
-def open_collected_spans(trace_uuid: str) -> int:
-    """How many collected spans of the deepeval trace are still open."""
-    return _bridge.open_spans(trace_uuid) if _bridge is not None else 0
+def end_when_closed(trace_uuid: str) -> bool:
+    """Whether the deepeval trace may end now; otherwise the bridge ends it
+    once its last collected span closes."""
+    return _bridge.end_when_closed(trace_uuid) if _bridge is not None else True
 
 
 def drop_current(whole_trace: bool) -> None:

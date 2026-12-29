@@ -138,6 +138,10 @@ class _TraceState:
     # chose each, so a better candidate may still replace them.
     derived: Dict[str, Tuple[float, Any]] = field(default_factory=dict)
     derived_tool_calls: Optional[List[ToolCall]] = None
+    # True when the ``@observe`` root returned while some of the trace's
+    # spans were still open (e.g. a stream it returned), so the bridge ends
+    # the trace when the last of them closes.
+    end_when_closed: bool = False
 
 
 class DeepEvalSpanBridge(SpanProcessor):
@@ -180,7 +184,7 @@ class DeepEvalSpanBridge(SpanProcessor):
             state.open_spans -= 1
             if state.open_spans:
                 return
-            if not state.owned:
+            if not state.owned and not state.end_when_closed:
                 # Later spans may still join the deepeval trace, and must see
                 # what these derived for it; ``_open`` drops the state once
                 # the trace ends.
@@ -189,7 +193,10 @@ class DeepEvalSpanBridge(SpanProcessor):
                 return
             del self._traces[claim.trace_uuid]
             try:
-                _end_owned_trace(claim.trace_uuid, state)
+                if state.owned:
+                    _end_owned_trace(claim.trace_uuid, state)
+                else:
+                    trace_manager.end_trace(claim.trace_uuid)
             except Exception:
                 logger.debug(
                     "Failed to end trace %s", claim.trace_uuid, exc_info=True
@@ -214,10 +221,15 @@ class DeepEvalSpanBridge(SpanProcessor):
         claim = self._claims[key]
         return claim is None or not self._traces[claim.trace_uuid].local
 
-    def open_spans(self, trace_uuid: str) -> int:
-        """How many collected spans of the deepeval trace are still open."""
-        state = self._traces.get(trace_uuid)
-        return state.open_spans if state is not None else 0
+    def end_when_closed(self, trace_uuid: str) -> bool:
+        """Whether the deepeval trace may end now. If some of its collected
+        spans are still open, the bridge ends it when the last one closes."""
+        with self._lock:
+            state = self._traces.get(trace_uuid)
+            if state is None or not state.open_spans:
+                return True
+            state.end_when_closed = True
+            return False
 
     def _claim(self, span: Span) -> Optional[_Claim]:
         parent = span.parent

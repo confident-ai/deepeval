@@ -179,6 +179,34 @@ def test_children_attach_to_a_parent_that_ended_first(tracer, ended):
     assert names(parent.children) == ["child"]
 
 
+def test_a_trace_ends_when_a_span_outliving_its_observe_root_closes(
+    tracer, ended
+):
+    # Like an endpoint that returns a model's stream for its caller to read.
+    @observe(name="endpoint")
+    def endpoint():
+        return tracer.start_span(
+            "chat", attributes={"gen_ai.operation.name": "chat"}
+        )
+
+    first = endpoint()
+    assert ended == []
+    second = endpoint()
+    first.end()
+    second.end()
+
+    # Each call is a trace of its own, and none stays in memory.
+    assert [names(collected.root_spans) for collected in ended] == [
+        ["endpoint"],
+        ["endpoint"],
+    ]
+    assert [names(collected.root_spans[0].children) for collected in ended] == [
+        ["chat"],
+        ["chat"],
+    ]
+    assert trace_manager.active_traces == {}
+
+
 def test_non_ai_spans_stay_only_as_ancestors(tracer, ended):
     with trace():
         with tracer.start_as_current_span("request"):
@@ -242,6 +270,42 @@ def test_async_evaluation_collects_one_trace_per_golden(
         (root,) = collected.root_spans
         assert names(collected.root_spans) == ["app"]
         assert names(root.children) == ["generate"]
+
+
+def test_async_evaluation_collects_traces_whose_spans_outlive_their_root(
+    tracer, async_evaluation
+):
+    goldens = [Golden(input="first"), Golden(input="second")]
+
+    @observe(name="endpoint")
+    async def endpoint():
+        await asyncio.sleep(0)
+        return tracer.start_span(
+            "chat", attributes={"gen_ai.operation.name": "chat"}
+        )
+
+    async def run(golden):
+        set_current_golden(golden)
+        stream = await endpoint()
+        # The caller reads the stream after the endpoint returned.
+        await asyncio.sleep(0)
+        stream.end()
+
+    async def interleaved():
+        await asyncio.gather(*(run(golden) for golden in goldens))
+
+    asyncio.run(interleaved())
+
+    traces = async_evaluation.traces_to_evaluate
+    assert sorted(
+        async_evaluation.trace_uuid_to_golden[collected.uuid].input
+        for collected in traces
+    ) == ["first", "second"]
+    for collected in traces:
+        (root,) = collected.root_spans
+        assert root.name == "endpoint"
+        assert names(root.children) == ["chat"]
+    assert trace_manager.active_traces == {}
 
 
 def test_trace_fields_merge_depth_first_with_later_spans_winning(
