@@ -375,7 +375,18 @@ class EvaluationDataset:
                 else [default] * len(df)
             )
 
-        df = pd.read_csv(file_path)
+        # Pandas can still treat a string converter's "NA" as missing.
+        # Keep source names as bytes until inference is complete.
+        converters = (
+            {source_file_col_name: str.encode}
+            if source_file_col_name is not None
+            else {}
+        )
+        df = pd.read_csv(file_path, converters=converters)
+        if source_file_col_name in df.columns:
+            df[source_file_col_name] = df[source_file_col_name].map(
+                lambda value: value.decode() if value else None
+            )
         # Convert np.nan (default for missing values in pandas) to None for compatibility with Python and Pydantic
         df = df.astype(object).where(pd.notna(df), None)
 

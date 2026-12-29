@@ -67,3 +67,22 @@ def test_custom_source_field_names(tmp_path):
         "one.pdf",
         "two.pdf",
     ]
+
+
+@pytest.mark.parametrize("source", ["00123", "NA", "null"])
+def test_csv_preserves_literal_source_names(tmp_path, source):
+    path = tmp_path / "cases.csv"
+    path.write_text(
+        f"q,a,document,expected_output\nquestion,answer,{source},NA\n",
+        encoding="utf-8",
+    )
+    dataset = EvaluationDataset()
+
+    dataset.add_test_cases_from_csv_file(
+        str(path), "q", "a", source_file_col_name="document"
+    )
+
+    [case] = dataset.test_cases
+    assert isinstance(case, LLMTestCase)
+    assert case.source_file == source
+    assert case.expected_output is None
