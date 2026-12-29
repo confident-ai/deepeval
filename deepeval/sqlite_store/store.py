@@ -218,7 +218,7 @@ def resolve_db_path(
 
 
 def is_db_path(path: "str | Path") -> bool:
-    return Path(str(path).split("#", 1)[0]).suffix.lower() in _DB_SUFFIXES
+    return parse_source(path) is not None
 
 
 def format_source(db_path: "str | Path", run_id: int) -> str:
@@ -234,15 +234,20 @@ def parse_source(source: "str | Path") -> Optional[Tuple[Path, Optional[int]]]:
     can fall through to the JSON loader.
     """
     s = str(source)
-    if not is_db_path(s):
-        return None
+    if Path(s).suffix.lower() in _DB_SUFFIXES:
+        return Path(s), None
     if "#" in s:
         path_part, _, run_part = s.rpartition("#")
-        run_part = run_part.strip()
-        if run_part.isdigit():
-            return Path(path_part), int(run_part)
-        return Path(path_part), None
-    return Path(s), None
+        if (
+            "/" not in run_part
+            and "\\" not in run_part
+            and Path(path_part).suffix.lower() in _DB_SUFFIXES
+        ):
+            run_part = run_part.strip()
+            if run_part.isascii() and run_part.isdigit():
+                return Path(path_part), int(run_part)
+            return Path(path_part), None
+    return None
 
 
 # --------------------------------------------------------------------------- #
