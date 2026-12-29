@@ -103,7 +103,7 @@ export class StepEfficiencyMetric extends BaseMetric {
       const { score, reason } = await this.getScore(task, testCase, json);
 
       this.score = this.applyStrictMode(score);
-      this.reason = reason;
+      this.reason = this.includeReason ? reason : undefined;
       this.success = this.isSuccessful();
       this.verboseLogs = constructVerboseLogs(this, [
         `Task: ${task}`,

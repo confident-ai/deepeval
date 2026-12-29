@@ -96,7 +96,7 @@ export class TaskCompletionMetric extends BaseMetric {
       const { verdict, reason } = await this.generateVerdict(task, outcome);
 
       this.score = this.applyStrictMode(verdict);
-      this.reason = reason ?? undefined;
+      this.reason = this.includeReason ? (reason ?? undefined) : undefined;
       this.success = this.isSuccessful();
       this.verboseLogs = constructVerboseLogs(this, [
         `Task: ${task}`,
