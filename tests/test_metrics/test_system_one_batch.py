@@ -465,3 +465,43 @@ async def test_sync_and_async_executors_agree(cases, metric_classes):
     assert all(
         m.score is not None for r in sync_results for m in r.metrics_data
     )
+
+
+def test_async_retry_reuses_metrics_settled_before_a_failed_request(
+    monkeypatch, tmp_path
+):
+    from deepeval import evaluate
+    from deepeval.test_run.cache import global_test_run_cache_manager as cache
+
+    monkeypatch.setattr(cache, "cache_file_name", str(tmp_path / "cache.json"))
+    monkeypatch.setattr(
+        cache, "temp_cache_file_name", str(tmp_path / "temp.json")
+    )
+    monkeypatch.setattr(cache, "disable_write_cache", False)
+    healthy = jev("healthy")
+    down = ExplodingSystemOneModel(RuntimeError("jev is down"))
+
+    def evaluate_with(second):
+        monkeypatch.setattr(cache, "cached_test_run", None)
+        monkeypatch.setattr(cache, "temp_cached_test_run", None)
+        return evaluate(
+            test_cases=[make_case()],
+            metrics=[relevancy(healthy), faithfulness(second)],
+            async_config=AsyncConfig(run_async=True),
+            cache_config=CacheConfig(use_cache=True, write_cache=True),
+            display_config=DisplayConfig(
+                show_indicator=False,
+                print_results=False,
+                inspect_after_run=False,
+            ),
+        ).test_results[0]
+
+    with pytest.raises(RuntimeError, match="jev is down"):
+        evaluate_with(down)
+    assert len(healthy.calls) == len(down.calls) == 1
+
+    recovered = jev(down.get_model_name())
+    result = evaluate_with(recovered)
+    assert len(healthy.calls) == len(recovered.calls) == 1
+    assert len(result.metrics_data) == 2
+    assert all(row.score is not None for row in result.metrics_data)

@@ -795,6 +795,8 @@ async def _a_execute_llm_test_cases(
             skip_on_missing_params=skip_on_missing_params,
             show_indicator=show_metrics_indicator,
             progress=progress,
+            # A later request can raise before the batch returns.
+            on_metric_settled=lambda metric: completed_ids.add(id(metric)),
         )
         if batched:
             update_pbar(progress, pbar_test_case_id, advance=len(batched))

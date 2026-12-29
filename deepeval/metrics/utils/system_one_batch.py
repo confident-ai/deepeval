@@ -22,7 +22,16 @@ import asyncio
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 
@@ -277,7 +286,12 @@ def _request_error(request: _Request, exc: BaseException) -> BaseException:
     return exc
 
 
-def _settle(request: _Request, result: Any, ignore_errors: bool) -> None:
+def _settle(
+    request: _Request,
+    result: Any,
+    ignore_errors: bool,
+    on_metric_settled: Optional[Callable[[Metric], None]] = None,
+) -> None:
     """Hand each entry its answers and cost share, or the request's error.
     Nothing falls back to the LLM, as under `system_one` generally."""
     if isinstance(result, BaseException):
@@ -293,6 +307,8 @@ def _settle(request: _Request, result: Any, ignore_errors: bool) -> None:
         _populate(
             entry.metric, entry.spec, request.answers_for(answers, j), share
         )
+        if on_metric_settled is not None:
+            on_metric_settled(entry.metric)
 
 
 # The runner sends the whole test case, the largest state any metric
@@ -420,6 +436,7 @@ async def a_measure_system_one_batch(
     cached_test_case: Optional[CachedTestCase] = None,
     show_indicator: bool = False,
     progress: Optional[Progress] = None,
+    on_metric_settled: Optional[Callable[[Metric], None]] = None,
 ) -> List[Metric]:
     """Async counterpart of `measure_system_one_batch`; requests run
     concurrently."""
@@ -440,5 +457,5 @@ async def a_measure_system_one_batch(
             return_exceptions=True,
         )
         for request, result in zip(requests, results):
-            _settle(request, result, ignore_errors)
+            _settle(request, result, ignore_errors, on_metric_settled)
     return handled
