@@ -149,6 +149,32 @@ def test_a_slightly_fast_reply_is_asked_whether_it_is_too_fast():
     assert model.questions == ["Is the speaker talking unnaturally fast?"]
 
 
+@pytest.mark.parametrize(
+    "per_second, event_type, direction",
+    [
+        (4.75, "too_slow", "slowly"),
+        (5.25, "too_slow", "slowly"),
+        (5.75, "too_fast", "fast"),
+        (6.25, "too_fast", "fast"),
+    ],
+)
+def test_overlapping_hybrid_margins_ask_about_the_nearer_limit(
+    per_second, event_type, direction
+):
+    model = FakeAudioDecisionModel(probability=0.9)
+    [event] = _events(
+        syllables(per_second, 4.0),
+        min_syllables_per_second=5.0,
+        max_syllables_per_second=6.0,
+        eval_mode="hybrid",
+        audio_decision_model=model,
+    )
+    assert event["type"] == event_type
+    assert model.questions == [
+        f"Is the speaker talking unnaturally {direction}?"
+    ]
+
+
 def test_a_pace_the_decision_model_finds_natural_is_dismissed():
     model = FakeAudioDecisionModel(probability=0.1)
     metric = measure(
