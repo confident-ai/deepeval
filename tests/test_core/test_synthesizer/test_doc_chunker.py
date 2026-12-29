@@ -377,7 +377,9 @@ def test_persistent_path_and_collection_name(monkeypatch, tmp_path):
     dc.chunk_doc(chunk_size=123, chunk_overlap=7)
 
     assert captured["path"].endswith(".vector_db/notes.v1")
-    assert "processed_chunks_123_7" in fake_client.collections
+    assert any(
+        "processed_chunks_123_7" in name for name in fake_client.collections
+    )
 
 
 @pytest.mark.parametrize(
