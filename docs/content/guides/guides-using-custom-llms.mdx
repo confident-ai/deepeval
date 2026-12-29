@@ -15,6 +15,36 @@ This guide will show you how to create custom LLMs for evaluation in `deepeval`,
 - Gemini 1.5 Flash from Vertex AI
 - Claude-3 Opus from Anthropic
 
+## Using an OpenAI-compatible endpoint
+
+If your judge supports OpenAI Chat Completions, you can pass a `LocalModel` directly to a metric, even when the model is hosted remotely. This avoids writing a `DeepEvalBaseLLM` subclass or changing the default judge for other metrics.
+
+For example, set `SPICY_API_KEY` to your SpicyAPI key. From `GET /v1/models?modality=text`, choose a model that can return JSON and set `SPICY_MODEL` to its full ID. Pass the base URL to `LocalModel` because the OpenAI client appends `/chat/completions`.
+
+```python
+import os
+
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import LocalModel
+from deepeval.test_case import LLMTestCase
+
+judge = LocalModel(
+    base_url="https://api.spicyapi.ai/v1",
+    api_key=os.environ["SPICY_API_KEY"],
+    model=os.environ["SPICY_MODEL"],
+)
+metric = AnswerRelevancyMetric(model=judge, include_reason=False)
+case = LLMTestCase(
+    input="What is the capital of Japan?",
+    actual_output="Tokyo is the capital of Japan.",
+)
+print(metric.measure(case))
+```
+
+A metric can make multiple requests per test case. `LocalModel` reports a cost of `0.0` to DeepEval even when a hosted endpoint charges for those requests.
+
+`LocalModel` validates the reply against the metric's schema after generation. To request JSON at generation time as well, pass `generation_kwargs={"response_format": {"type": "json_object"}}` to `LocalModel` if the model supports JSON mode.
+
 ## Creating A Custom LLM
 
 Here's a quick example on a custom Llama-3 8B model being used for evaluation in `deepeval`:
