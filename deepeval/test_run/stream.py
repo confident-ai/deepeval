@@ -90,7 +90,7 @@ STARTED_CONVERSATIONAL_TEST_CASE_FIELDS = {
     "metadata",
 }
 # Server-assigned, or only meaningful on this machine.
-COMPLETED_TEST_CASE_EXCLUDED_FIELDS = {"order", "stream_uuid"}
+COMPLETED_TEST_CASE_EXCLUDED_FIELDS = {"order", "stream_uuid", "otel_trace_ids"}
 
 
 class _Flush:

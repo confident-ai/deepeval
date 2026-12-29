@@ -91,6 +91,10 @@ class LLMApiTestCase(BaseModel):
     # disk so xdist workers' cases reach the controller with it, but never
     # part of a test case upload.
     stream_uuid: Optional[str] = Field(None, alias="streamUuid")
+    # OpenTelemetry trace id of each of the trace's spans, by span uuid. Set
+    # when results are exported to OpenTelemetry. Kept on disk like
+    # `stream_uuid`, and never part of a test case upload either.
+    otel_trace_ids: Optional[Dict[str, str]] = Field(None, alias="otelTraceIds")
 
     model_config = make_model_config(arbitrary_types_allowed=True)
     # metric_collection: Optional[str] = Field(None, alias="metricCollection")

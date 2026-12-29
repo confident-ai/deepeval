@@ -107,6 +107,10 @@ def ensure_confident_trace(
             _detach()
             _instrumented.clear()
             bridge = DeepEvalSpanBridge()
+            application_providers = (
+                tracer_provider,
+                otel_trace.get_tracer_provider(),
+            )
             runtime = confident_trace.init(
                 exporter=RemoteSpanExporter(
                     exporter or ConfidentOtlpExporter()
@@ -118,6 +122,11 @@ def ensure_confident_trace(
             )
             if not runtime.active:
                 return False
+            if not any(
+                runtime.provider is provider
+                for provider in application_providers
+            ):
+                bridge.private_resource = runtime.provider.resource
             runtime.provider.add_span_processor(_ScopeDefaults())
             runtime.provider.add_span_processor(bridge)
             global _tracer

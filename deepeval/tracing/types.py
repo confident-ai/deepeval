@@ -1,6 +1,6 @@
 from enum import Enum
 from dataclasses import dataclass, field
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 from typing import Any, Dict, List, Optional, Union, Literal, TYPE_CHECKING
 from rich.progress import Progress
 
@@ -101,6 +101,10 @@ class BaseSpan(BaseModel):
     llm_test_case: Optional[LLMTestCase] = None
     metrics: Optional[List[BaseMetric]] = None
     integration: Optional[str] = None
+
+    # The span's OpenTelemetry trace id, when the span also reaches the
+    # application's exporters. ``trace_uuid`` can be an id of deepeval's own.
+    _otel_trace_id: Optional[str] = PrivateAttr(default=None)
 
     # Don't serialize these
     progress: Optional[Progress] = Field(None, exclude=True)

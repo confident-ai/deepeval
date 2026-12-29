@@ -695,6 +695,8 @@ class TraceManager:
             expectedTools=span.expected_tools,
         )
 
+        api_span._otel_trace_id = span._otel_trace_id
+
         # Add type-specific attributes
         if isinstance(span, AgentSpan):
             api_span.available_tools = span.available_tools
