@@ -533,6 +533,7 @@ async def a_execute_test_cases(
     metrics = with_expectation_evaluators(metrics, test_cases)
     classifiers = list(classifiers or [])
     semaphore = asyncio.Semaphore(async_config.max_concurrent)
+    metric_semaphore = asyncio.Semaphore(async_config.max_concurrent)
 
     async def execute_with_semaphore(func: Callable, *args, **kwargs):
         async with semaphore:
@@ -612,6 +613,7 @@ async def a_execute_test_cases(
                         progress=progress,
                         pbar_id=pbar_id,
                         classifiers=copy_classifiers(classifiers),
+                        semaphore=metric_semaphore,
                     )
                     tasks.append(asyncio.create_task(task))
 
@@ -645,6 +647,7 @@ async def a_execute_test_cases(
                         progress=progress,
                         pbar_id=pbar_id,
                         classifiers=copy_classifiers(classifiers),
+                        semaphore=metric_semaphore,
                     )
                     tasks.append(asyncio.create_task(task))
 
@@ -687,6 +690,7 @@ async def a_execute_test_cases(
                     _is_assert_test=_is_assert_test,
                     show_indicator=display_config.show_indicator,
                     classifiers=copy_classifiers(classifiers),
+                    semaphore=metric_semaphore,
                 )
                 tasks.append(asyncio.create_task((task)))
 
@@ -716,6 +720,7 @@ async def a_execute_test_cases(
                     _is_assert_test=_is_assert_test,
                     show_indicator=display_config.show_indicator,
                     classifiers=copy_classifiers(classifiers),
+                    semaphore=metric_semaphore,
                 )
                 tasks.append(asyncio.create_task((task)))
 
@@ -746,6 +751,7 @@ async def _a_execute_llm_test_cases(
     progress: Optional[Progress] = None,
     pbar_id: Optional[int] = None,
     classifiers: Optional[List[BaseClassifier]] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ):
     logger.info("in _a_execute_llm_test_cases")
     metrics = metrics_for_expectations(metrics, test_case)
@@ -805,6 +811,7 @@ async def _a_execute_llm_test_cases(
             on_metric_measured=lambda metric: test_run_manager.stream_metric(
                 api_test_case, metric
             ),
+            semaphore=semaphore,
         )
         if classifiers:
             await classify_with_indicator(
@@ -910,6 +917,7 @@ async def _a_execute_conversational_test_cases(
     progress: Optional[Progress] = None,
     pbar_id: Optional[int] = None,
     classifiers: Optional[List[BaseClassifier]] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ):
     metrics = metrics_for_expectations(metrics, test_case)
     classifiers = list(classifiers or [])
@@ -958,6 +966,7 @@ async def _a_execute_conversational_test_cases(
             on_metric_measured=lambda metric: test_run_manager.stream_metric(
                 api_test_case, metric
             ),
+            semaphore=semaphore,
         )
         if classifiers:
             await classify_with_indicator(
@@ -1038,6 +1047,7 @@ async def _evaluate_test_case_pairs(
     max_concurrent: int,
 ):
     semaphore = asyncio.Semaphore(max_concurrent)
+    metric_semaphore = asyncio.Semaphore(max_concurrent)
 
     async def execute_with_semaphore(func: Callable, *args, **kwargs):
         async with semaphore:
@@ -1073,6 +1083,7 @@ async def _evaluate_test_case_pairs(
             _is_assert_test=_is_assert_test,
             progress=progress,
             pbar_id=pbar_id,
+            semaphore=metric_semaphore,
         )
         tasks.append(asyncio.create_task(task))
         await asyncio.sleep(throttle_value)
