@@ -59,6 +59,26 @@ describe("ToolCorrectnessMetric matching", () => {
     expect(metric.score).toBe(1);
   });
 
+  it("scores unordered calls independently of the expected order", async () => {
+    const called = [
+      tool("search", { inputParameters: { to: "NYC", on: 2 } }),
+      tool("search", { inputParameters: { to: "SFO", on: 9 } }),
+    ];
+    const first = tool("search", { inputParameters: { to: "NYC", on: 1 } });
+    const second = tool("search", { inputParameters: { to: "NYC", on: 2 } });
+    // The second expected call matches the first call exactly, so the best
+    // pairing scores (0 + 1) / 2 whichever expected call is listed first.
+    for (const expected of [
+      [first, second],
+      [second, first],
+    ]) {
+      const metric = await measure(called, expected, {
+        evaluationParams: [ToolCallParams.INPUT_PARAMETERS],
+      });
+      expect(metric.score).toBe(0.5);
+    }
+  });
+
   it("counts repeated identical calls separately", async () => {
     const metric = await measure(
       [tool("search"), tool("search")],
