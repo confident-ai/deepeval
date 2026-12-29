@@ -11,15 +11,15 @@ import {
   ToolCall,
   ToolCallType,
 } from "@/test-case";
-import { Turn, resolveRetrievalContext } from "@/test-case";
+import { Turn } from "@/test-case";
 import { turnTexts } from "@/test-case/conversational-test-case";
 import { retrievedTexts } from "@/test-case/llm-test-case";
 import { serializeImagesMapping } from "@/test-case/mllm-image";
 
 /**
  * Single source of truth for how a list-valued cell is flattened into a single
- * csv/jsonl cell. Every save path joins on it and every load path splits on it,
- * so a save/load round-trip is lossless. Matches Python's `DELIMITER`.
+ * csv/jsonl cell. Every save path joins on it and every load path splits on it.
+ * Matches Python's `DELIMITER`. A list that can't be split back is written as JSON.
  */
 export const DELIMITER = "|";
 
@@ -44,13 +44,15 @@ export function convertTestCasesToGoldens(testCases: LLMTestCase[]): Golden[] {
         expectations: llmTestCase.expectations,
         expectedOutput: llmTestCase.expectedOutput,
         context: llmTestCase.context,
-        retrievalContext: resolveRetrievalContext(llmTestCase.retrievalContext),
+        retrievalContext: llmTestCase.retrievalContext,
         toolsCalled: llmTestCase.toolsCalled,
         expectedTools: llmTestCase.expectedTools,
         tokenCost: llmTestCase.tokenCost,
         inputTokenCount: llmTestCase.inputTokenCount,
         outputTokenCount: llmTestCase.outputTokenCount,
         additionalMetadata: llmTestCase.metadata,
+        name: llmTestCase.name,
+        comments: llmTestCase.comments,
         tags: llmTestCase.tags,
         expectedLabels: llmTestCase.expectedLabels,
       }),
@@ -113,6 +115,8 @@ export function convertConvoTestCasesToConvoGoldens(
         : undefined,
       context: testCase.context,
       additionalMetadata: testCase.metadata,
+      name: testCase.name,
+      comments: testCase.comments,
       tags: testCase.tags,
       expectedLabels: testCase.expectedLabels,
     });
@@ -360,12 +364,30 @@ export function serializeRetrievalContext(
   );
 }
 
+/** The list a cell holds as JSON, if that's what it holds. */
+function parseJsonList(text: string): string[] | undefined {
+  if (!text.startsWith("[")) return undefined;
+  const parsed = safeJsonParse<unknown>(text, undefined);
+  return Array.isArray(parsed) && parsed.every((x) => typeof x === "string")
+    ? parsed
+    : undefined;
+}
+
+function joinList(items: string[], delimiter: string): string {
+  const joined = items.join(delimiter);
+  const isAmbiguous =
+    items.some((item) => item === "" || item.includes(delimiter)) ||
+    parseJsonList(joined) !== undefined;
+  return isAmbiguous ? JSON.stringify(items) : joined;
+}
+
 /** For a csv or jsonl cell, which holds one string rather than a list. */
 export function joinRetrievalContext(
   retrievalContext: (string | RetrievedContextData)[] | undefined,
   delimiter = DELIMITER,
 ): string | undefined {
-  return serializeRetrievalContext(retrievalContext)?.join(delimiter);
+  const items = serializeRetrievalContext(retrievalContext);
+  return items && joinList(items, delimiter);
 }
 
 /** For a csv or jsonl cell, which holds one string rather than a list. */
@@ -373,7 +395,7 @@ export function joinContext(
   context: string[] | undefined,
   delimiter = DELIMITER,
 ): string | undefined {
-  return context?.join(delimiter);
+  return context && joinList(context, delimiter);
 }
 
 /** Drops unset fields, as Python's `exclude_none` model dump does. */
@@ -390,6 +412,9 @@ export function formatTurns(turns: Turn[]): string {
       role: turn.role,
       content: turn.content,
       user_id: turn.userId ?? null,
+      latency_ms: turn.latencyMs ?? null,
+      interrupted: turn.interrupted ?? null,
+      provider_transcript: turn.providerTranscript ?? null,
       retrieval_context:
         serializeRetrievalContext(turn.retrievalContext) ?? null,
       tools_called: serializeModels(turn.toolsCalled) ?? null,
@@ -426,13 +451,18 @@ export function pickKey(record: Record<string, unknown>, key: string): unknown {
   return record[key.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())];
 }
 
+/** A file has null for what isn't set. */
+const textOf = (record: Record<string, unknown>, key: string) =>
+  (pickKey(record, key) ?? undefined) as string | undefined;
+
 export function parseStringList(
   value: unknown,
   delimiter: string,
 ): string[] | undefined {
   if (value == null) return undefined;
   if (Array.isArray(value)) return value as string[];
-  if (typeof value === "string") return value ? value.split(delimiter) : [];
+  if (typeof value === "string")
+    return value ? (parseJsonList(value) ?? value.split(delimiter)) : [];
   throw new TypeError(
     "Expected a list field to be an array, a delimited string, or null.",
   );
@@ -524,7 +554,10 @@ export function parseTurns(value: unknown): Turn[] {
     return new Turn({
       role: t.role,
       content: t.content,
-      userId: pickKey(t, "user_id") as string | undefined,
+      userId: textOf(t, "user_id"),
+      latencyMs: (pickKey(t, "latency_ms") ?? undefined) as number | undefined,
+      interrupted: (t.interrupted ?? undefined) as boolean | undefined,
+      providerTranscript: textOf(t, "provider_transcript"),
       retrievalContext: reconstructRetrievalContext(
         pickKey(t, "retrieval_context"),
       ),
@@ -618,14 +651,12 @@ export function goldenFromRecord(
     pickKey(record, keys.context),
     delimiters.context,
   );
-  const comments = pickKey(record, keys.comments) as string | undefined;
-  const name = pickKey(record, keys.name) as string | undefined;
-  const additionalMetadata = pickKey(record, keys.additionalMetadata) as
-    | Record<string, any>
-    | undefined;
-  const customColumnKeyValues = pickKey(record, keys.customColumnKeyValues) as
-    | Record<string, string>
-    | undefined;
+  const comments = textOf(record, keys.comments);
+  const name = textOf(record, keys.name);
+  const additionalMetadata = (pickKey(record, keys.additionalMetadata) ??
+    undefined) as Record<string, any> | undefined;
+  const customColumnKeyValues = (pickKey(record, keys.customColumnKeyValues) ??
+    undefined) as Record<string, string> | undefined;
 
   const labels = {
     sourceFiles: parseStringList(
@@ -647,14 +678,12 @@ export function goldenFromRecord(
       expectations,
       scenario: String(scenario),
       turns: turns ? parseTurns(turns) : [],
-      expectedOutcome: pickKey(record, keys.expectedOutcome) as
-        | string
-        | undefined,
+      expectedOutcome: textOf(record, keys.expectedOutcome),
       expectedTools: parseToolCalls(pickKey(record, keys.expectedTools)),
       persona,
       userDescription: persona
         ? undefined
-        : (pickKey(record, keys.userDescription) as string | undefined),
+        : textOf(record, keys.userDescription),
       context,
       comments,
       name,
@@ -667,8 +696,8 @@ export function goldenFromRecord(
   return new Golden({
     expectations,
     input: pickKey(record, keys.input) as string,
-    actualOutput: pickKey(record, keys.actualOutput) as string | undefined,
-    expectedOutput: pickKey(record, keys.expectedOutput) as string | undefined,
+    actualOutput: textOf(record, keys.actualOutput),
+    expectedOutput: textOf(record, keys.expectedOutput),
     context,
     retrievalContext: reconstructRetrievalContext(
       parseStringList(
@@ -695,7 +724,7 @@ export function goldenFromRecord(
     customColumnKeyValues,
     comments,
     name,
-    sourceFile: pickKey(record, keys.sourceFile) as string | undefined,
+    sourceFile: textOf(record, keys.sourceFile),
     ...labels,
   });
 }

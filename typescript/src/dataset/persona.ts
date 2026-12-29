@@ -173,8 +173,9 @@ export function resolvePersona(
   persona?: Persona,
   userDescription?: string,
 ): { persona?: Persona; userDescription?: string } {
-  if (persona === undefined) {
-    if (userDescription === undefined) {
+  if (persona == null) {
+    // A file or the API can have null.
+    if (userDescription == null) {
       return { persona: undefined, userDescription: undefined };
     }
     console.warn(
@@ -185,10 +186,7 @@ export function resolvePersona(
       userDescription,
     };
   }
-  if (
-    userDescription !== undefined &&
-    userDescription !== persona.characteristics
-  ) {
+  if (userDescription != null && userDescription !== persona.characteristics) {
     throw new Error(
       "Pass either 'persona' or the deprecated 'userDescription', not both with conflicting text.",
     );

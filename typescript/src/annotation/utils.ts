@@ -15,11 +15,16 @@ function valueOf({ rating, type, fieldType, value }: APIAnnotation): {
   if (rating == null)
     throw new Error("Either 'rating' or 'value' must be provided.");
 
-  if (type === AnnotationType.FIVE_STAR_RATING) {
+  const kind = type ?? fieldType ?? AnnotationType.THUMBS_RATING;
+  if (fieldType !== undefined && fieldType !== kind)
+    throw new Error("'type' and 'fieldType' must be the same kind of rating.");
+  if (kind === AnnotationType.FIVE_STAR_RATING) {
     if (rating < 1 || rating > 5)
       throw new Error("Five star rating must be between 1 and 5.");
-    return { fieldType: type, value: rating };
+    return { fieldType: kind, value: rating };
   }
+  if (kind !== AnnotationType.THUMBS_RATING)
+    throw new Error("'rating' is for ratings. Pass 'value' for other fields.");
   if (rating !== 0 && rating !== 1)
     throw new Error("Thumbs rating must be either 0 or 1.");
   return { fieldType: AnnotationType.THUMBS_RATING, value: rating === 1 };

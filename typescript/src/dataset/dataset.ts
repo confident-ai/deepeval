@@ -91,7 +91,11 @@ import {
   printHyperparametersWarning,
   newProgressMultiBar,
 } from "@/evaluate/console-report";
-import type { TestResult, EvaluatedCase } from "@/evaluate/types";
+import {
+  aggregateSuccess,
+  type EvaluatedCase,
+  type TestResult,
+} from "@/evaluate/types";
 import {
   resolveAsyncConfig,
   resolveDisplayConfig,
@@ -164,6 +168,13 @@ const MULTI_TURN_COLUMNS = [
 const asJsonCell = (value: unknown): string | null =>
   value == null ? null : JSON.stringify(value);
 
+/** No tools isn't the same as not saying which. */
+const toolRecords = (tools: object[] | undefined) =>
+  tools ? (serializeModels(tools) ?? []) : null;
+
+/** A byte order mark, which Excel adds, isn't part of the first value. */
+const withoutBom = (contents: string) => contents.replace(/^\uFEFF/, "");
+
 function singleTurnRecord(
   golden: Golden,
   fileType: DatasetFileType,
@@ -186,8 +197,8 @@ function singleTurnRecord(
     source_files: golden.sourceFiles ?? null,
     tags: golden.tags ?? null,
     expected_labels: golden.expectedLabels ?? null,
-    tools_called: serializeModels(golden.toolsCalled) ?? null,
-    expected_tools: serializeModels(golden.expectedTools) ?? null,
+    tools_called: toolRecords(golden.toolsCalled),
+    expected_tools: toolRecords(golden.expectedTools),
     token_cost: golden.tokenCost ?? null,
     input_token_count: golden.inputTokenCount ?? null,
     output_token_count: golden.outputTokenCount ?? null,
@@ -204,9 +215,7 @@ function multiTurnRecord(
     scenario: golden.scenario ?? null,
     turns: golden.turns?.length ? JSON.parse(formatTurns(golden.turns)) : null,
     expected_outcome: golden.expectedOutcome ?? null,
-    expected_tools: golden.expectedTools
-      ? (serializeModels(golden.expectedTools) ?? [])
-      : null,
+    expected_tools: toolRecords(golden.expectedTools),
     user_description: golden.userDescription ?? null,
     persona: serializePersona(golden.persona),
     context: golden.context ?? null,
@@ -234,8 +243,8 @@ function singleTurnCsvRow(golden: Golden): (string | null)[] {
     joinContext(golden.sourceFiles) || null,
     joinContext(golden.tags) || null,
     asJsonCell(golden.expectedLabels),
-    asJsonCell(serializeModels(golden.toolsCalled)),
-    asJsonCell(serializeModels(golden.expectedTools)),
+    asJsonCell(toolRecords(golden.toolsCalled)),
+    asJsonCell(toolRecords(golden.expectedTools)),
     golden.tokenCost == null ? null : String(golden.tokenCost),
     golden.inputTokenCount == null ? null : String(golden.inputTokenCount),
     golden.outputTokenCount == null ? null : String(golden.outputTokenCount),
@@ -250,9 +259,7 @@ function multiTurnCsvRow(golden: ConversationalGolden): (string | null)[] {
     golden.scenario ?? null,
     golden.turns ? formatTurns(golden.turns) : null,
     golden.expectedOutcome ?? null,
-    golden.expectedTools
-      ? JSON.stringify(serializeModels(golden.expectedTools) ?? [])
-      : null,
+    asJsonCell(toolRecords(golden.expectedTools)),
     golden.userDescription ?? null,
     asJsonCell(serializePersona(golden.persona)),
     joinContext(golden.context) ?? null,
@@ -267,11 +274,14 @@ function multiTurnCsvRow(golden: ConversationalGolden): (string | null)[] {
   ];
 }
 
+/** The `evalsIterator()` loops that are running, of any dataset. */
+const runningLoops = new Set<object>();
+
 /** What Papa reports as an error, but reads right. */
 const READABLE_CSV = ["UndetectableDelimiter", "TooFewFields"];
 
 function parseCsv(contents: string): Papa.ParseResult<Record<string, string>> {
-  const parsed = Papa.parse<Record<string, string>>(contents, {
+  const parsed = Papa.parse<Record<string, string>>(withoutBom(contents), {
     header: true,
     skipEmptyLines: true,
   });
@@ -295,7 +305,7 @@ async function readJsonArray(
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(contents);
+    parsed = JSON.parse(withoutBom(contents));
   } catch {
     throw new Error(`The file ${filePath} is not a valid JSON file.`);
   }
@@ -316,6 +326,8 @@ export class EvaluationDataset<
   private _alias: string | null = null;
   private _id: string | null = null;
   private _version: string | null = null;
+  /** The project it was pulled from, unless that's the API key's own. */
+  private _projectId?: string;
 
   private _goldens: Golden[] = [];
   private _conversationalGoldens: ConversationalGolden[] = [];
@@ -323,8 +335,11 @@ export class EvaluationDataset<
   private _llmTestCases: LLMTestCase[] = [];
   private _conversationalTestCases: ConversationalTestCase[] = [];
   private _evalResults: TestResult[] = [];
-  /** Set while an `evalsIterator()` loop is running. */
-  private _registerTask?: (task: Promise<unknown>) => void;
+  /** One for each `evalsIterator()` loop that's running, by its id. */
+  private readonly _registerTask = new Map<
+    object,
+    (task: Promise<unknown>) => void
+  >();
 
   /** Used for every call to Confident AI about this dataset. */
   private confidentApiKey?: string;
@@ -380,6 +395,7 @@ export class EvaluationDataset<
   set goldens(goldens: Goldens) {
     const prevGoldens = this._goldens;
     const prevConvGoldens = this._conversationalGoldens;
+    const prevMultiTurn = this._multiTurn;
     this._goldens = [];
     this._conversationalGoldens = [];
     try {
@@ -405,6 +421,7 @@ export class EvaluationDataset<
     } catch (e) {
       this._goldens = prevGoldens;
       this._conversationalGoldens = prevConvGoldens;
+      this._multiTurn = prevMultiTurn;
       throw e;
     }
   }
@@ -572,6 +589,7 @@ export class EvaluationDataset<
     this._alias = alias;
     this._id = datasetData.id;
     this._version = datasetData.version ?? null;
+    this._projectId = projectId;
     this._multiTurn = multiTurn;
     this._goldens = [];
     this._conversationalGoldens = [];
@@ -652,7 +670,7 @@ export class EvaluationDataset<
     const api = this.api();
     // The response only has the version's own id, not the dataset's.
     const datasetId =
-      alias === this._alias && this._id
+      alias === this._alias && projectId === this._projectId && this._id
         ? this._id
         : (await this.resolveDataset({ alias, projectId })).datasetId;
     const result = await api.sendRequest(
@@ -668,6 +686,7 @@ export class EvaluationDataset<
     this._id = datasetId;
     this._alias = alias;
     this._version = data.version;
+    this._projectId = projectId;
     console.log(`✅ New Dataset version successfully created: ${data.version}`);
     return data;
   }
@@ -760,7 +779,8 @@ export class EvaluationDataset<
     projectId?: string;
     alias?: string;
   }): Promise<void> {
-    const { golden, finalized = true, projectId, alias } = params;
+    const { golden, finalized = true, alias } = params;
+    const projectId = params.projectId ?? this.projectOf(alias);
     const datasetAlias = alias ?? this._alias;
     if (!golden.id || !datasetAlias) {
       throw new Error(
@@ -768,7 +788,13 @@ export class EvaluationDataset<
       );
     }
     const api = this.api();
-    const body = { ...serializeGoldenForApi(golden), finalized };
+    const body = {
+      // The API keeps what's left out of these, so clearing them takes a null.
+      expectations: null,
+      sourceFile: golden instanceof Golden ? null : undefined,
+      ...serializeGoldenForApi(golden),
+      finalized,
+    };
     await api.sendRequest(
       HttpMethods.PUT,
       Endpoints.GOLDEN_ENDPOINT,
@@ -786,7 +812,8 @@ export class EvaluationDataset<
     projectId?: string;
     alias?: string;
   }): Promise<void> {
-    const { golden, projectId, alias } = params;
+    const { golden, alias } = params;
+    const projectId = params.projectId ?? this.projectOf(alias);
     const datasetAlias = alias ?? this._alias;
     const goldenId = typeof golden === "string" ? golden : golden.id;
     if (!goldenId || !datasetAlias) {
@@ -820,7 +847,7 @@ export class EvaluationDataset<
     /** The version to add it to. Defaults to the latest. */
     version?: string;
   } & DatasetTarget): Promise<string> {
-    const { datasetId } = await this.resolveDataset(target);
+    const { datasetId, projectId } = await this.resolveDataset(target);
     const { data, link } = await callApi<{ id: string }>(this.api(), {
       method: HttpMethods.POST,
       endpoint: Endpoints.V2_DATASET_GOLDENS_ENDPOINT,
@@ -829,7 +856,7 @@ export class EvaluationDataset<
         golden: { ...serializeGoldenForApi(golden), finalized },
         version,
       },
-      projectId: target.projectId,
+      projectId,
     });
     golden.id = data.id;
     reportSuccess("Golden successfully pushed!", link);
@@ -840,12 +867,12 @@ export class EvaluationDataset<
     goldenId,
     ...target
   }: { goldenId: string } & DatasetTarget): Promise<Goldens[number]> {
-    const { alias, datasetId } = await this.resolveDataset(target);
+    const { alias, datasetId, projectId } = await this.resolveDataset(target);
     const { data } = await callApi<Record<string, any>>(this.api(), {
       method: HttpMethods.GET,
       endpoint: Endpoints.V2_DATASET_GOLDEN_ENDPOINT,
       path: { datasetId, goldenId },
-      projectId: target.projectId,
+      projectId,
     });
     const golden = goldenFromApi(data);
     golden._datasetAlias = alias;
@@ -898,7 +925,7 @@ export class EvaluationDataset<
         generationTimeout: generationConfig?.timeout,
         numGenerations: generationConfig?.numGenerations,
       },
-      projectId,
+      projectId: target.projectId,
     });
     reportSuccess(
       `Evaluation of ${data.testCaseCount} test cases successfully started!`,
@@ -928,7 +955,7 @@ export class EvaluationDataset<
       endpoint: Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
       path: { datasetId: target.datasetId },
       body,
-      projectId,
+      projectId: target.projectId,
     });
     reportSuccess("Ingestion task successfully created!", link);
     return data.id;
@@ -940,7 +967,7 @@ export class EvaluationDataset<
   }: { dataModel?: IngestionDataModel } & DatasetTarget = {}): Promise<
     IngestionTaskSummary[]
   > {
-    const { datasetId } = await this.resolveDataset(target);
+    const { datasetId, projectId } = await this.resolveDataset(target);
     const { data } = await callApi<{
       datasetIngestionTasks: IngestionTaskSummary[];
     }>(this.api(), {
@@ -948,7 +975,7 @@ export class EvaluationDataset<
       endpoint: Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
       path: { datasetId },
       query: { dataModel },
-      projectId: target.projectId,
+      projectId,
     });
     return data.datasetIngestionTasks;
   }
@@ -957,12 +984,12 @@ export class EvaluationDataset<
     taskId,
     ...target
   }: { taskId: string } & DatasetTarget): Promise<DatasetIngestionTask> {
-    const { datasetId } = await this.resolveDataset(target);
+    const { datasetId, projectId } = await this.resolveDataset(target);
     const { data } = await callApi<Record<string, any>>(this.api(), {
       method: HttpMethods.GET,
       endpoint: Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
       path: { datasetId, datasetIngestionTaskId: taskId },
-      projectId: target.projectId,
+      projectId,
     });
     return ingestionTaskFrom(data);
   }
@@ -986,7 +1013,7 @@ export class EvaluationDataset<
       endpoint: Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
       path: { datasetId: target.datasetId, datasetIngestionTaskId: taskId },
       body,
-      projectId,
+      projectId: target.projectId,
     });
     reportSuccess("Ingestion task successfully updated!", link);
     return ingestionTaskFrom(data);
@@ -997,24 +1024,34 @@ export class EvaluationDataset<
     taskId,
     ...target
   }: { taskId: string } & DatasetTarget): Promise<void> {
-    const { datasetId } = await this.resolveDataset(target);
+    const { datasetId, projectId } = await this.resolveDataset(target);
     await callApi(this.api(), {
       method: HttpMethods.DELETE,
       endpoint: Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
       path: { datasetId, datasetIngestionTaskId: taskId },
-      projectId: target.projectId,
+      projectId,
     });
     reportSuccess("Ingestion task successfully deleted!");
+  }
+
+  /** The pulled dataset's, for a call that doesn't name another one. */
+  private projectOf(alias: string | undefined): string | undefined {
+    return alias === undefined ? this._projectId : undefined;
   }
 
   private async resolveDataset({
     alias,
     datasetId,
     projectId,
-  }: DatasetTarget): Promise<{ alias?: string; datasetId: string }> {
+  }: DatasetTarget): Promise<{
+    alias?: string;
+    datasetId: string;
+    projectId?: string;
+  }> {
     if (alias !== undefined && datasetId !== undefined)
       throw new Error("Pass either 'alias' or 'datasetId', not both.");
-    if (datasetId !== undefined) return { datasetId };
+    if (datasetId !== undefined) return { datasetId, projectId };
+    const project = projectId ?? this.projectOf(alias);
     const datasetAlias = alias ?? this._alias;
     if (!datasetAlias)
       throw new Error(
@@ -1022,13 +1059,14 @@ export class EvaluationDataset<
       );
     return {
       alias: datasetAlias,
+      projectId: project,
       datasetId: await resolveId(this.api(), {
         endpoint: Endpoints.V2_DATASETS_ENDPOINT,
         key: "datasets",
         field: "alias",
         value: datasetAlias,
         resource: "dataset",
-        projectId,
+        projectId: project,
       }),
     };
   }
@@ -1118,7 +1156,7 @@ export class EvaluationDataset<
       options.filePath,
       options.encoding ?? "utf-8",
     );
-    const records = contents
+    const records = withoutBom(contents)
       .split("\n")
       .map((line, index) => ({ line: line.trim(), lineNumber: index + 1 }))
       .filter(({ line }) => line.length > 0)
@@ -1321,14 +1359,18 @@ export class EvaluationDataset<
    * }
    */
   evaluate(task: Promise<unknown>): void {
-    if (!this._registerTask) {
+    const loop = currentGoldenScope()?.iterator;
+    const register =
+      (loop && this._registerTask.get(loop)) ??
+      [...this._registerTask.values()].at(-1);
+    if (!register) {
       // Nothing will await it, so don't let it crash the process as well.
       Promise.resolve(task).catch(() => {});
       throw new Error(
         "dataset.evaluate() only works inside a `for await (const golden of dataset.evalsIterator())` loop.",
       );
     }
-    this._registerTask(task);
+    register(task);
   }
 
   private async *iterateEvals(
@@ -1348,6 +1390,7 @@ export class EvaluationDataset<
     const metrics = options.metrics ?? [];
     resolveLocalStoreMode();
     const { verboseMode } = display;
+    const originalVerboseMode = metrics.map((m) => m.verboseMode);
     if (verboseMode !== undefined)
       metrics.forEach((m) => (m.verboseMode = verboseMode));
 
@@ -1367,6 +1410,13 @@ export class EvaluationDataset<
     const captured: CapturedTrace[] = [];
     const unsubscribe = traceManager.addTraceCaptureSink((trace) => {
       const scope = currentGoldenScope();
+      // From a loop that runs at the same time, which judges it itself.
+      if (
+        scope &&
+        scope.iterator !== iteratorId &&
+        runningLoops.has(scope.iterator)
+      )
+        return;
       captured.push({
         trace,
         goldenIndex: scope?.iterator === iteratorId ? scope.index : undefined,
@@ -1421,13 +1471,14 @@ export class EvaluationDataset<
     // async context, which an `AsyncLocalStorage` scope here would not cover.
     const run = beginEvaluationRun(Entrypoint.EVALS_ITERATOR);
     let isDone = false;
+    runningLoops.add(iteratorId);
     try {
       for (const [index, golden] of goldens.entries()) {
         recordGolden(golden);
         const start = captured.length;
         current = index;
         enterGolden(index, goldens[index]);
-        this._registerTask = registerTask;
+        this._registerTask.set(iteratorId, registerTask);
         yield golden as Goldens[number];
         if (deferred.has(index)) {
           if (throttleMs > 0) await wait(throttleMs);
@@ -1500,7 +1551,7 @@ export class EvaluationDataset<
       run.finish(error);
       throw error;
     } finally {
-      if (this._registerTask === registerTask) this._registerTask = undefined;
+      this._registerTask.delete(iteratorId);
       // The loop ended early. What's still running belongs to this run, so its
       // traces mustn't be exported, or land in whatever is captured next.
       if (!isDone) {
@@ -1508,6 +1559,8 @@ export class EvaluationDataset<
         await traceManager.awaitSettled();
       }
       run.finish();
+      metrics.forEach((m, i) => (m.verboseMode = originalVerboseMode[i]));
+      runningLoops.delete(iteratorId);
       unsubscribe();
       endEvaluation();
       multibar?.stop();
@@ -1526,7 +1579,12 @@ export class EvaluationDataset<
     }
     const runDuration = (Date.now() - startTime) / 1000;
     const goldenResults: TestResult[] = allCases.map((c, i) =>
-      buildTestResult(i, c.testCase, c.metricsData, c.failed),
+      buildTestResult(
+        i,
+        c.testCase,
+        c.metricsData,
+        c.failed || c.componentFailed,
+      ),
     );
     const componentResults: TestResult[] = [];
     for (const { case: c, parentIndex } of componentCases) {
@@ -1644,6 +1702,7 @@ export class EvaluationDataset<
       );
 
     const components: EvaluatedCase[] = [];
+    let componentFailed = false;
     for (const trace of traces) {
       // Run all metrics (span + trace); attaches metricsData to each scope.
       const cases = await evaluateTrace(trace, {
@@ -1655,6 +1714,9 @@ export class EvaluationDataset<
       // Span-level results are reported locally only — the posted test run
       // keeps one case per golden, with the per-span scores riding along
       // inside the embedded trace (mirrors Python).
+      componentFailed ||= cases.some(
+        (c) => !c.isTraceScope && !aggregateSuccess(c.metricsData),
+      );
       components.push(
         ...cases.filter((c) => !c.isTraceScope && c.metricsData.length > 0),
       );
@@ -1678,6 +1740,7 @@ export class EvaluationDataset<
       main: {
         testCase,
         metricsData: primary.metricsData ?? [],
+        componentFailed,
         runDuration: 0,
         failed: primary.status === TraceSpanStatus.ERRORED,
         trace: traceManager.createTraceApi(primary),

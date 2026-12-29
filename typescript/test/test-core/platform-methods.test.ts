@@ -271,6 +271,19 @@ describe("datasets", () => {
 });
 
 describe("annotations", () => {
+  test("a star rating isn't taken for a thumb", async () => {
+    const rate = (extra: object) =>
+      sendAnnotation({ traceUuid: "t", ...extra });
+    await rate({ rating: 1, fieldType: "FIVE_STAR_RATING" });
+    expect(send.mock.calls.at(-1)![2]).toMatchObject({
+      fieldType: "FIVE_STAR_RATING",
+      value: 1,
+    });
+    await expect(
+      rate({ rating: 1, fieldType: "TEXT" as never }),
+    ).rejects.toThrow("Pass 'value'");
+  });
+
   test("a rating is sent as a value", async () => {
     await sendAnnotation({ traceUuid: "t", rating: 1 });
     expect(last()).toEqual({

@@ -173,6 +173,64 @@ describe("goldens", () => {
   );
 });
 
+describe("saved goldens", () => {
+  const roundTrip = async (
+    fileType: "csv" | "json" | "jsonl",
+    golden: Golden | ConversationalGolden,
+  ) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "goldens-"));
+    const saved = new EvaluationDataset();
+    saved.addGolden(golden);
+    const filePath = await saved.saveAs({ fileType, directory });
+    const loaded = new EvaluationDataset();
+    if (fileType === "csv") await loaded.addGoldensFromCSV({ filePath });
+    else if (fileType === "json") await loaded.addGoldensFromJSON({ filePath });
+    else await loaded.addGoldensFromJSONL({ filePath });
+    return loaded.goldens[0];
+  };
+
+  test.each(["csv", "json", "jsonl"] as const)(
+    "%s keeps tables in chunks, no tools, and how calls went",
+    async (fileType) => {
+      const context = ["| a | b |", "x"];
+      const single = new Golden({ input: "i", context, toolsCalled: [] });
+      expect(await roundTrip(fileType, single)).toMatchObject({
+        context,
+        toolsCalled: [],
+      });
+      const spoken = { latencyMs: 5, interrupted: true };
+      const turn = { ...spoken, providerTranscript: "hi" };
+      const call = new ConversationalGolden({
+        scenario: "s",
+        turns: [new Turn({ role: "assistant", content: "Hi", ...turn })],
+      });
+      const loaded = (await roundTrip(fileType, call)) as ConversationalGolden;
+      expect(loaded.turns![0]).toMatchObject(turn);
+      expect(loaded.persona).toBeUndefined();
+      expect(loaded.expectedOutcome).toBeUndefined();
+    },
+  );
+});
+
+describe("images", () => {
+  test("text can't have a local file read", () => {
+    const file = path.join(os.tmpdir(), `secret-${process.pid}.env`);
+    fs.writeFileSync(file, "KEY=1");
+    const text = `See [DEEPEVAL:IMAGE:${file}]`;
+    expect(MLLMImage.parseMultimodalString(text).join("")).toBe(text);
+    expect(MLLMImage.parseMultimodalString(text)).not.toContainEqual(
+      expect.any(MLLMImage),
+    );
+    fs.rmSync(file);
+  });
+
+  test("one that Confident AI stored is an image", () => {
+    const text = "See [CONFIDENT:IMAGE:https://x.y/a.png]";
+    const [, picture] = MLLMImage.parseMultimodalString(text);
+    expect(picture).toMatchObject({ url: "https://x.y/a.png", local: false });
+  });
+});
+
 describe("prompts", () => {
   const call = {
     id: "call_1",
@@ -258,7 +316,12 @@ describe("prompts", () => {
           description: "Search",
           mode: "STRICT",
           version: "00.00.02",
-          schema: object("q"),
+          // Whether others are allowed is up to its mode.
+          schema: {
+            type: "object",
+            properties: { q: { type: "string" } },
+            required: ["q"],
+          },
         },
       ],
       commitMessage: "First",
@@ -270,5 +333,33 @@ describe("prompts", () => {
     // Its own schema would turn the output type back into `SCHEMA`.
     await prompt.push({ outputType: "TEXT" });
     expect(body().outputSchema).toBeUndefined();
+  });
+
+  test("a pulled tool is pushed back as the version it had", async () => {
+    const tool = (id: string) => ({
+      id,
+      name: id,
+      description: "",
+      mode: "STRICT",
+      structuredSchema: { id, name: null, fields: [] },
+    });
+    send.mockImplementation(async (_method, endpoint) => {
+      if (endpoint === "/v2/prompts/p/commits/h")
+        // The schema has an `enum`, which the pull above left out.
+        return { data: { tools: [{ id: "one", version: "00.00.01" }] } };
+      if (endpoint === "/v2/prompts" && !body())
+        return { data: { prompts: [{ id: "p", alias: "a" }] } };
+      const tools = [tool("one"), tool("two")];
+      return { data: { type: "TEXT", hash: "h", text: "t", tools } };
+    });
+    const prompt = new Prompt({ alias: "a" });
+    await prompt.pull({ refresh: 0, defaultToCache: false });
+    const [one, two] = prompt.tools!;
+    const changed = new Tool({ ...two.toJSON(), description: "New" });
+    await prompt.push({ text: "new", tools: [one, changed] });
+    expect(body().tools).toEqual([
+      { id: "one", version: "00.00.01" },
+      expect.objectContaining({ name: "two", description: "New" }),
+    ]);
   });
 });

@@ -91,7 +91,7 @@ export class ConversationSimulator {
     const threadId = crypto.randomUUID();
     let simulationCounter = 0;
 
-    if (golden.turns) {
+    if (golden.turns?.length) {
       turns = turns.concat(golden.turns);
       const lastRole = turns[turns.length - 1].role;
       if (lastRole === "user") {
@@ -159,13 +159,17 @@ export class ConversationSimulator {
       userDescription: golden.userDescription,
       expectations: golden.expectations,
       expectedOutcome: golden.expectedOutcome,
+      expectedTools: golden.expectedTools,
       context: golden.context,
       name: golden.name,
       additionalMetadata: golden.additionalMetadata,
       comments: golden.comments,
+      tags: golden.tags,
+      expectedLabels: golden.expectedLabels,
       _datasetRank: golden._datasetRank,
       _datasetAlias: golden._datasetAlias,
       _datasetId: golden._datasetId,
+      _datasetVersion: golden._datasetVersion,
     });
   }
 

@@ -7,8 +7,10 @@ import { randomUUID } from "node:crypto";
 // normal string fields as `[DEEPEVAL:IMAGE|PDF:{id}]` slugs (via toString) and
 // are looked back up by id from a global registry.
 
-export const SLUG_PATTERN = /\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]/;
-export const SLUG_PATTERN_G = /\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]/g;
+// Confident AI returns `[CONFIDENT:IMAGE|PDF:{url}]` for the ones it stored.
+
+export const SLUG_PATTERN = /\[(?:DEEPEVAL|CONFIDENT):(?:IMAGE|PDF):(.*?)\]/;
+export const SLUG_PATTERN_G = new RegExp(SLUG_PATTERN, "g");
 
 /** Global id → image registry (mirrors Python's `_MLLM_IMAGE_REGISTRY`). */
 export const MLLM_IMAGE_REGISTRY = new Map<string, MLLMImage>();
@@ -159,10 +161,13 @@ export class MLLMImage {
       const end = start + m[0].length;
       if (start > lastEnd) result.push(s.slice(lastEnd, start));
       const imgId = m[1];
-      const img =
-        MLLM_IMAGE_REGISTRY.get(imgId) ??
-        new MLLMImage({ url: imgId, id: imgId });
-      result.push(img);
+      const known = MLLM_IMAGE_REGISTRY.get(imgId);
+      // The text can be an agent's output, or something it retrieved, so it must
+      // not be able to have a local file read. The user's own are registered.
+      if (known) result.push(known);
+      else if (/^https?:\/\//.test(imgId))
+        result.push(new MLLMImage({ url: imgId, id: imgId }));
+      else result.push(m[0]);
       lastEnd = end;
     }
     if (lastEnd < s.length) result.push(s.slice(lastEnd));
