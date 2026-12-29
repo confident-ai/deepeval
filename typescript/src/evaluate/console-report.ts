@@ -383,7 +383,7 @@ export function printResultsTable(
           CLASSIFICATION_HEADERS,
           classifications.map((each) => {
             const row = classificationRow(each);
-            const isLong = row.status !== "FAIL" && row.reason.length > 50;
+            const isLong = each.success === true && row.reason.length > 50;
             return [
               `${CLASSIFICATION_COLORS[row.status]}${BOLD}${row.status}${RESET}`,
               row.name,
@@ -399,7 +399,7 @@ export function printResultsTable(
     panel(lines, color);
   }
 
-  const aggRows = aggregateRows(sorted);
+  const aggRows = aggregateRows(testResults);
   if (aggRows.length > 0) {
     panel(
       [
@@ -414,7 +414,7 @@ export function printResultsTable(
       PURPLE,
     );
   }
-  const classifierRows = classifierSummary(sorted);
+  const classifierRows = classifierSummary(testResults);
   if (classifierRows.length > 0) {
     panel(
       [

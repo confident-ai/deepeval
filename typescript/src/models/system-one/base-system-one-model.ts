@@ -22,6 +22,13 @@ export interface SystemOneDecision extends ModelUsage {
  */
 export abstract class DeepEvalBaseSystemOneModel {
   modelName: string;
+  /**
+   * The most tokens a state and its longest question can have. `null` for no
+   * limit, and Jev's when it's left out.
+   */
+  maxStateTokens?: number | null;
+  /** The most tokens a whole request can have, in the same way. */
+  maxRequestTokens?: number | null;
 
   constructor(modelName: string) {
     this.modelName = modelName;

@@ -85,8 +85,8 @@ export function resolveSuggestedLabel(options: {
   if (existing === NONE_LABEL) return NO_LABEL;
   if (existing !== undefined) return { origin: "declared", name: existing };
   const name = raw.trim();
-  if (!name) return undefined;
   if (
+    !name ||
     name.toUpperCase() === NONE_LABEL ||
     saysNothingApplies(name, options.classifierName)
   )

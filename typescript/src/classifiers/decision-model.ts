@@ -180,7 +180,7 @@ async function answer(
     ...asks.map((ask, i) => questionsFor(ask, i, content)),
   );
   const decisions = await Promise.all(
-    inRequests(content.state, questions).map((request) =>
+    inRequests(model, content.state, questions).map((request) =>
       model.decide(content.state, request),
     ),
   );
@@ -206,11 +206,13 @@ async function answer(
 
 /** Splits what's too much for one request. */
 function inRequests(
+  { maxRequestTokens = JEV_MAX_REQUEST_TOKENS }: DeepEvalBaseSystemOneModel,
   state: JsonObject,
   questions: Record<string, SystemOneQuestion>,
 ): Record<string, SystemOneQuestion>[] {
+  if (maxRequestTokens === null) return [questions];
   const budget =
-    JEV_MAX_REQUEST_TOKENS - estimateTokens(state) - REQUEST_TOKEN_MARGIN;
+    maxRequestTokens - estimateTokens(state) - REQUEST_TOKEN_MARGIN;
   const requests: Record<string, SystemOneQuestion>[] = [{}];
   let used = 0;
   for (const [key, question] of Object.entries(questions)) {

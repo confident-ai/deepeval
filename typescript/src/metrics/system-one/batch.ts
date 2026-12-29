@@ -101,7 +101,7 @@ class JevRequest {
     if (state === undefined) return false;
     const merged = new JevRequest([...this.entries, entry], state);
     try {
-      checkContextBudget(merged.state, merged.questions);
+      checkContextBudget(merged.state, merged.questions, this.model);
     } catch (err) {
       if (err instanceof SystemOneContextLimitError) return false;
       throw err;
@@ -268,7 +268,7 @@ async function decide(request: JevRequest) {
   // The runner sends the whole test case, the largest state any metric
   // builds, so it checks the budget itself rather than relying on the model
   // to (a custom `DeepEvalBaseSystemOneModel` may not).
-  checkContextBudget(request.state, request.questions);
+  checkContextBudget(request.state, request.questions, request.model);
   return request.model.decide(request.state, request.questions);
 }
 

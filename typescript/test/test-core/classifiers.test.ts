@@ -12,6 +12,7 @@ import {
   UseCaseClassifier,
   type ClassifiableTestCase,
 } from "@/classifiers";
+import type { Classification } from "@/classifiers/base-classifier";
 import { cleanReason } from "@/classifiers/labels";
 import { Api } from "@/confident/api";
 import { evaluate } from "@/evaluate";
@@ -24,6 +25,7 @@ import {
   getCachedClassifications,
 } from "@/evaluate/test-run/cache";
 import { runMetrics } from "@/evaluate/test-run";
+import { caseVerdict, type MetricData } from "@/evaluate/types";
 import { Golden } from "@/dataset";
 import { Expectations } from "@/dataset/expectations";
 import {
@@ -139,6 +141,29 @@ describe("Classifier", () => {
     expect(await lenient.classify(testCase())).toBeUndefined();
     expect(lenient.error).toBeUndefined();
     expect(lenient.reason).toBe("Nothing fits here.");
+  });
+
+  it("takes an empty answer as none that fits", async () => {
+    const empty = { label: "", reason: "Nothing fits here." };
+    const discovering = classifier(new ScriptedLLM(empty), {
+      allowNone: true,
+      labelDiscoveryConfig: {},
+    });
+    expect(await discovering.classify(testCase())).toBeUndefined();
+    expect(discovering.error).toBeUndefined();
+    expect(discovering.reason).toBe("Nothing fits here.");
+    const strict = classifier(new ScriptedLLM({ label: null, reason: "" }));
+    await strict.classify(testCase());
+    expect(strict.error).toBe("Judge returned no usable label.");
+  });
+
+  it("leaves a case undecided when its metrics were all skipped", () => {
+    const skipped = { skipped: true } as MetricData;
+    const undecided = { success: undefined } as Classification;
+    const verdict = (metricsData: MetricData[]) =>
+      caseVerdict({ metricsData, classifications: [undecided] });
+    expect(verdict([skipped])).toBeUndefined();
+    expect(verdict([])).toBeUndefined();
   });
 
   it("asks once more when the answer can't be read", async () => {

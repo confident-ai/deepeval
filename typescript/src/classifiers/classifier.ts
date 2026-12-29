@@ -577,7 +577,7 @@ export class Classifier extends BaseClassifier {
   }
 
   private describeUnresolved(answer: string | undefined): string {
-    if (answer === undefined) return "Judge returned no usable label.";
+    if (!answer) return "Judge returned no usable label.";
     const allowed = [
       ...this.labels,
       ...(this.labelDiscoveryConfig ? this.labelPool.labels : []),

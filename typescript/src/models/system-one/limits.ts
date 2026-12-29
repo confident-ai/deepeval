@@ -67,12 +67,12 @@ export function checkContextBudget(
   {
     maxStateTokens = JEV_MAX_STATE_TOKENS,
     maxRequestTokens = JEV_MAX_REQUEST_TOKENS,
-  }: { maxStateTokens?: number; maxRequestTokens?: number } = {},
+  }: { maxStateTokens?: number | null; maxRequestTokens?: number | null } = {},
 ): void {
   const stateTokens = estimateTokens(state);
   const questionTokens = Object.values(questions).map(estimateTokens);
   const longest = questionTokens.length > 0 ? Math.max(...questionTokens) : 0;
-  if (stateTokens + longest > maxStateTokens) {
+  if (maxStateTokens !== null && stateTokens + longest > maxStateTokens) {
     throw new SystemOneContextLimitError(
       `System One state (${stateTokens} est. tokens) plus the longest ` +
         `question (${longest}) exceeds the ${maxStateTokens}-token state ` +
@@ -81,7 +81,7 @@ export function checkContextBudget(
     );
   }
   const total = stateTokens + questionTokens.reduce((a, b) => a + b, 0);
-  if (total > maxRequestTokens) {
+  if (maxRequestTokens !== null && total > maxRequestTokens) {
     throw new SystemOneContextLimitError(
       `System One request (${total} est. tokens across ` +
         `${questionTokens.length} questions) exceeds the ` +

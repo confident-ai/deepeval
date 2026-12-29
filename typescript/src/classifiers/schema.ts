@@ -82,6 +82,10 @@ export function classificationSchema(options: {
   multiLabel: boolean;
 }): ZodType<ClassificationResult | ClassificationResults> {
   const item = resultSchema(options);
+  // With no label, the answer is one the judge couldn't give, not an unreadable
+  // one.
+  if (!options.multiLabel && !options.suggests && !options.cites)
+    return z.object({ ...base, label: text });
   if (!options.multiLabel) return item;
   return z.preprocess(
     (data) => {

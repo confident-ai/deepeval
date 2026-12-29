@@ -75,7 +75,7 @@ export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
     questions: Record<string, SystemOneQuestion>,
   ): Promise<SystemOneDecision> {
     const sdkQuestions = this.toSdkQuestions(questions);
-    checkContextBudget(state, sdkQuestions);
+    checkContextBudget(state, sdkQuestions, this);
     const client = await this.loadModel();
     const response = await client.systemOne({
       model: this.modelName,

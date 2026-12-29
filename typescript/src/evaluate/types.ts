@@ -88,7 +88,9 @@ export function caseVerdict({
   if (failed || !aggregateSuccess(metricsData) || verdicts.includes(false))
     return false;
   const isUndecided =
-    metricsData.length === 0 && verdicts.length > 0 && !verdicts.includes(true);
+    metricsData.every(({ skipped }) => skipped) &&
+    verdicts.length > 0 &&
+    !verdicts.includes(true);
   return isUndecided ? undefined : true;
 }
 
