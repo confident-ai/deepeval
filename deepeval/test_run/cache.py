@@ -360,7 +360,7 @@ class Cache:
     def get_metric_data(
         metric: BaseMetric, cached_test_case: Optional[CachedTestCase]
     ) -> Optional[CachedMetricData]:
-        if not cached_test_case:
+        if not cached_test_case or getattr(metric, "_disable_cache", False):
             return None
         for cached_metric_data in cached_test_case.cached_metrics_data:
             if (
