@@ -82,16 +82,42 @@ def fit_turns(turns: List[Dict[str, Any]], budget: int) -> List[Dict[str, Any]]:
     ):
         first_kept_turn += 1
     kept_turns = turns[first_kept_turn:]
-    overflow = len(str(kept_turns)) - budget
-    if overflow > 0 and kept_turns:
-        content = kept_turns[-1].get("content")
-        if isinstance(content, str):
-            kept_turns[-1] = {
-                **kept_turns[-1],
-                "content": _truncate_text(
-                    content, max(len(content) - overflow, 0)
-                ),
-            }
+    if kept_turns and len(str(kept_turns)) > budget:
+        # One oversized latest turn can contain long tool results, retrieval
+        # context or metadata, not just a long "content" string.
+        last = kept_turns[-1] = dict(kept_turns[-1])
+        fields = sorted(
+            (key for key in last if key not in ("index", "role")),
+            key=lambda key: len(repr(last[key])),
+            reverse=True,
+        )
+        for key in fields:
+            if len(str(kept_turns)) <= budget:
+                break
+            before = len(str(kept_turns))
+            value = last[key]
+            text = str(value)
+            last[key] = TRUNCATION_MARKER
+            size = len(str(kept_turns))
+            if size >= before:
+                last[key] = value
+                continue
+            if size > budget:
+                continue
+
+            # Count the rendered representation, including escaping.
+            # Keep a measured fitting prefix even if repr changes quoting.
+            lo, hi, best = 0, len(text), 0
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                last[key] = text[:mid] + TRUNCATION_MARKER
+                if len(str(kept_turns)) <= budget:
+                    best = mid
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            last[key] = text[:best] + TRUNCATION_MARKER
+            break
     return kept_turns
 
 
