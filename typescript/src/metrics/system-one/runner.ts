@@ -28,6 +28,7 @@ import {
   MultiTurnParams,
   SingleTurnParams,
 } from "@/test-case";
+import type { ModelUsage } from "@/models/utils";
 import {
   SystemOneContextLimitError,
   checkContextBudget,
@@ -275,7 +276,7 @@ export async function runSystemOneEval(
   // builds, so it checks the budget itself rather than relying on the model
   // to (a custom `DeepEvalBaseSystemOneModel` may not).
   try {
-    checkContextBudget(state, questions);
+    checkContextBudget(state, questions, metric.systemOneModel);
     decision = await metric.systemOneModel!.decide(state, questions);
   } catch (err) {
     if (err instanceof SystemOneContextLimitError) {
@@ -283,7 +284,7 @@ export async function runSystemOneEval(
     }
     throw err;
   }
-  settle(metric, spec, decision.answers, decision.cost);
+  settle(metric, spec, decision.answers, decision);
   return true;
 }
 
@@ -296,9 +297,9 @@ export function settle(
   metric: BaseMetricCore,
   spec: SystemOneEvalSpec,
   answers: SystemOneAnswers,
-  cost: number | null,
+  usage: ModelUsage,
 ): void {
-  metric.accrueCost(cost);
+  metric.accrueUsage(usage);
   recordConfidence(metric, answers);
   populate(metric, spec, outcomesFromAnswers(spec.questions, answers));
 }

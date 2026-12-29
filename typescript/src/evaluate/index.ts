@@ -1,12 +1,13 @@
 export { evaluate, type EvaluateOptions } from "@/evaluate/evaluate";
 export { compare, type CompareOptions } from "@/evaluate/compare";
-export { globalResultCollector } from "@/evaluate/test-run";
+export { globalResultCollector, onTestRunEnd } from "@/evaluate/test-run";
 export {
   type TestResult,
   type MetricData,
   type EvaluationResult,
 } from "@/evaluate/types";
 export {
+  TestRunResultDisplay,
   type AsyncConfig,
   type DisplayConfig,
   type ErrorConfig,

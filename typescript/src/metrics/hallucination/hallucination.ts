@@ -81,7 +81,7 @@ export class HallucinationMetric extends BaseMetric {
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
       this.verdicts = await this.generateVerdicts(
-        testCase.actualOutput,
+        testCase.actualOutput!,
         testCase.context ?? [],
       );
       this.score = this.calculateScore();

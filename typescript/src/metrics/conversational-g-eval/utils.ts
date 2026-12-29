@@ -1,3 +1,4 @@
+import { formatValue } from "@/metrics/format-value";
 import { ConversationalTestCase, MultiTurnParams } from "@/test-case";
 
 /** Display labels for conversational eval params (Python CONVERSATIONAL_G_EVAL_PARAMS). */
@@ -44,9 +45,9 @@ function conversationLevelValue(
     case MultiTurnParams.EXPECTED_OUTCOME:
       return testCase.expectedOutcome;
     case MultiTurnParams.EXPECTED_TOOLS:
-      return testCase.expectedTools && JSON.stringify(testCase.expectedTools);
+      return testCase.expectedTools;
     case MultiTurnParams.METADATA:
-      return testCase.additionalMetadata;
+      return testCase.metadata;
     case MultiTurnParams.TAGS:
       return testCase.tags;
     case MultiTurnParams.CONTEXT:
@@ -69,7 +70,7 @@ export function constructNonTurnsTestCaseString(
   for (const param of params) {
     if (TURN_LEVEL.has(param)) continue;
     const value = conversationLevelValue(testCase, param);
-    body += `${CONVERSATIONAL_G_EVAL_PARAMS[param] ?? param}:\n${value ?? "None"} \n\n`;
+    body += `${CONVERSATIONAL_G_EVAL_PARAMS[param] ?? param}:\n${formatValue(value)} \n\n`;
   }
   if (!body) return "";
   return `Conversation-level fields:\n${body}`;

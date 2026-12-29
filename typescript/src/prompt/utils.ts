@@ -1,3 +1,4 @@
+import nunjucks from "nunjucks";
 import { v4 as uuidv4 } from "uuid";
 import {
   SchemaDataType,
@@ -5,70 +6,47 @@ import {
   OutputSchemaFieldSchema,
   OutputSchema,
   OutputSchemaSchema,
+  SchemaDefinition,
+  SchemaDefinitionSchema,
   StructuredSchemaField,
 } from "@/prompt/types";
 
-export function interpolateMustache(
+type Variables = { [key: string]: any };
+
+/** Replace each variable `pattern` captures, and throw for one that's missing. */
+function interpolate(
   text: string,
-  kwargs: { [key: string]: any },
+  pattern: RegExp,
+  variables: Variables,
 ): string {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
+  return text.replace(pattern, (_match, name: string) => {
+    if (variables[name] === undefined)
+      throw new Error(`Missing variable in template: ${name}`);
+    return String(variables[name]);
   });
 }
 
-export function interpolateMustacheWithSpace(
-  text: string,
-  kwargs: { [key: string]: any },
-): string {
-  return text.replace(/\{\{ (\w+) \}\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
-  });
-}
-
-export function interpolateFString(
-  text: string,
-  kwargs: { [key: string]: any },
-): string {
-  return text.replace(/\{(\w+)\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
-  });
-}
-
-export function interpolateDollarBrackets(
-  text: string,
-  kwargs: { [key: string]: any },
-): string {
-  return text.replace(/\$\{(\w+)\}/g, (match, variableName) => {
-    return kwargs[variableName] !== undefined
-      ? String(kwargs[variableName])
-      : match;
-  });
-}
+// Names can't start with a digit, so text such as `{0}` is left alone.
+const PATTERNS: Record<string, RegExp> = {
+  MUSTACHE: /\{\{([a-zA-Z_]\w*)\}\}/g,
+  MUSTACHE_WITH_SPACE: /\{\{ ([a-zA-Z_]\w*) \}\}/g,
+  FSTRING: /\{([a-zA-Z_]\w*)\}/g,
+  DOLLAR_BRACKETS: /\$\{([a-zA-Z_]\w*)\}/g,
+};
 
 export function interpolateText(
   interpolationType: string,
   text: string,
-  kwargs: { [key: string]: any },
+  variables: Variables,
 ): string {
-  switch (interpolationType) {
-    case "MUSTACHE":
-      return interpolateMustache(text, kwargs);
-    case "MUSTACHE_WITH_SPACE":
-      return interpolateMustacheWithSpace(text, kwargs);
-    case "FSTRING":
-      return interpolateFString(text, kwargs);
-    case "DOLLAR_BRACKETS":
-      return interpolateDollarBrackets(text, kwargs);
-    default:
-      throw new Error(`Unsupported interpolation type: ${interpolationType}`);
-  }
+  if (interpolationType === "JINJA")
+    return new nunjucks.Environment(null, {
+      autoescape: false,
+    }).renderString(text, variables);
+  const pattern = PATTERNS[interpolationType];
+  if (!pattern)
+    throw new Error(`Unsupported interpolation type: ${interpolationType}`);
+  return interpolate(text, pattern, variables);
 }
 
 // ==========================================
@@ -152,121 +130,72 @@ export function generateOutputSchema(
   return fields;
 }
 
+const JSON_SCHEMA_TYPES: Record<SchemaDataType, string> = {
+  STRING: "string",
+  INTEGER: "integer",
+  FLOAT: "number",
+  BOOLEAN: "boolean",
+  OBJECT: "object",
+  ARRAY: "array",
+  NULL: "null",
+};
+
 export function outputSchemaToJsonSchema(
   schema: OutputSchema | null | undefined,
+  { includeDescriptions = true }: { includeDescriptions?: boolean } = {},
 ): Record<string, any> {
-  if (!schema || !schema.fields || schema.fields.length === 0) {
+  const fields = schema ? (OutputSchemaSchema.parse(schema).fields ?? []) : [];
+  const childrenOf = (id: string | null) =>
+    fields.filter((field) => (field.parentId || null) === id);
+
+  function buildField(field: OutputSchemaField): Record<string, any> {
+    const built: Record<string, any> = { type: JSON_SCHEMA_TYPES[field.type] };
+    if (includeDescriptions && field.description)
+      built.description = field.description;
+    if (field.type === "ARRAY") {
+      const [item] = childrenOf(field.id);
+      if (item) built.items = buildField(item);
+      // Any item at all, which the API only takes as no `items`.
+      else if (includeDescriptions) built.items = {};
+    } else if (field.type === "OBJECT") {
+      Object.assign(built, buildObject(childrenOf(field.id)));
+    }
+    return built;
+  }
+
+  function buildObject(children: OutputSchemaField[]): Record<string, any> {
+    const required = children.filter((c) => c.required).map((c) => c.name);
     return {
       type: "object",
-      properties: {},
+      properties: Object.fromEntries(
+        children.map((child) => [child.name, buildField(child)]),
+      ),
       additionalProperties: false,
+      ...(required.length > 0 ? { required } : {}),
     };
   }
 
-  OutputSchemaSchema.parse(schema);
+  return buildObject(childrenOf(null));
+}
 
-  const childrenMap: Record<string, OutputSchemaField[]> = {};
-  const rootFields: OutputSchemaField[] = [];
+/** Turn the short `{ name, fields }` form into the one the SDK works with. */
+export function normalizeOutputSchema(
+  schema: OutputSchema | SchemaDefinition,
+): OutputSchema {
+  if (schema.fields == null || Array.isArray(schema.fields))
+    return OutputSchemaSchema.parse(schema);
+  const { name, fields } = SchemaDefinitionSchema.parse(schema);
+  return { name, fields: generateOutputSchema(name, fields) };
+}
 
-  for (const field of schema.fields) {
-    if (field.parentId) {
-      if (!childrenMap[field.parentId]) {
-        childrenMap[field.parentId] = [];
-      }
-      childrenMap[field.parentId].push(field);
-    } else {
-      rootFields.push(field);
-    }
-  }
-
-  function mapType(
-    dtype: (typeof SchemaDataType)[keyof typeof SchemaDataType],
-  ): string {
-    const mapping: Record<string, string> = {
-      STRING: "string",
-      INTEGER: "integer",
-      FLOAT: "number",
-      BOOLEAN: "boolean",
-      OBJECT: "object",
-      ARRAY: "array",
-      NULL: "null",
-    };
-    return mapping[dtype] || "string";
-  }
-
-  function buildNode(fieldList: OutputSchemaField[]): Record<string, any> {
-    const properties: Record<string, any> = {};
-    const requiredFields: string[] = [];
-
-    for (const field of fieldList) {
-      const fieldSchema: Record<string, any> = {
-        type: mapType(field.type),
-      };
-
-      if (field.description) {
-        fieldSchema.description = field.description;
-      }
-
-      if (field.type === "ARRAY") {
-        const children = childrenMap[field.id] || [];
-        if (children.length > 0) {
-          const itemField = children[0];
-          const itemSchema: Record<string, any> = {
-            type: mapType(itemField.type),
-          };
-          if (itemField.type === "OBJECT") {
-            const objChildren = childrenMap[itemField.id] || [];
-            if (objChildren.length > 0) {
-              const nested = buildNode(objChildren);
-              itemSchema.properties = nested.properties;
-              if (nested.required && nested.required.length > 0) {
-                itemSchema.required = nested.required;
-              }
-              itemSchema.additionalProperties = false;
-            } else {
-              itemSchema.properties = {};
-              itemSchema.additionalProperties = false;
-            }
-          }
-          fieldSchema.items = itemSchema;
-        } else {
-          fieldSchema.items = {};
-        }
-      } else if (field.type === "OBJECT") {
-        const children = childrenMap[field.id] || [];
-        if (children.length > 0) {
-          const nested = buildNode(children);
-          fieldSchema.properties = nested.properties;
-          if (nested.required && nested.required.length > 0) {
-            fieldSchema.required = nested.required;
-          }
-          fieldSchema.additionalProperties = false;
-        } else {
-          fieldSchema.properties = {};
-          fieldSchema.additionalProperties = false;
-        }
-      }
-
-      properties[field.name] = fieldSchema;
-      if (field.required) {
-        requiredFields.push(field.name);
-      }
-    }
-
-    const result: Record<string, any> = {
-      type: "object",
-      properties: properties,
-      additionalProperties: false,
-    };
-
-    if (requiredFields.length > 0) {
-      result.required = requiredFields;
-    }
-
-    return result;
-  }
-
-  return buildNode(rootFields);
+/** The API rejects descriptions in an output schema, so they're left out. */
+export function outputSchemaToPushSchema(
+  schema: OutputSchema,
+): Record<string, any> {
+  return {
+    ...outputSchemaToJsonSchema(schema, { includeDescriptions: false }),
+    ...(schema.name ? { title: schema.name } : {}),
+  };
 }
 
 export function fieldsToJsonSchema(

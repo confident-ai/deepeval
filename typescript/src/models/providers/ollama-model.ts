@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import type { ZodType } from "zod";
 import {
   DeepEvalBaseLLM,
@@ -36,9 +37,9 @@ export class OllamaModel extends DeepEvalBaseLLM {
       ...extraParams
     } = options;
 
-    super(model ?? process.env.OLLAMA_MODEL_NAME);
+    super(model ?? readSetting("OLLAMA_MODEL_NAME"));
     this.baseURL =
-      baseURL ?? process.env.LOCAL_MODEL_BASE_URL ?? DEFAULT_OLLAMA_BASE_URL;
+      baseURL ?? readSetting("LOCAL_MODEL_BASE_URL") ?? DEFAULT_OLLAMA_BASE_URL;
     this.temperature = temperature;
     this.costPerInputToken = costPerInputToken;
     this.costPerOutputToken = costPerOutputToken;
@@ -81,15 +82,15 @@ export class OllamaModel extends DeepEvalBaseLLM {
 
     const response = await client.chat(request);
     const text: string = response.message?.content ?? "";
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       response.prompt_eval_count,
       response.eval_count,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

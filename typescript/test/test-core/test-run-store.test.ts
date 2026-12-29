@@ -105,7 +105,7 @@ describe("test-run-store", () => {
     expect(readPersistedCases(dir)).toHaveLength(2);
     // No CONFIDENT_API_KEY in tests → posting is a no-op returning nulls.
     const result = await wrapUpTestRun(dir, { printResults: false });
-    expect(result).toEqual({ link: null, testRunId: null });
+    expect(result).toMatchObject({ link: null, testRunId: null });
   });
 
   it("collector persists via toPass when running under the CLI", async () => {

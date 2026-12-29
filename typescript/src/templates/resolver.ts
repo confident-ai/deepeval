@@ -2,12 +2,14 @@ import nunjucks from "nunjucks";
 // Per-feature bundles, mirroring deepeval/templates/<feature>/templates.json.
 // scripts/compile_metric_templates.py emits these into BOTH packages.
 import metricsBundle from "@/templates/metrics/templates.json";
+import classifiersBundle from "@/templates/classifiers/templates.json";
 import simulatorBundle from "@/templates/simulator/templates.json";
 const FRAGMENTS_KEY = "_fragments";
 
 type TemplateBundle = Record<string, Record<string, string>>;
 const BUNDLES: Record<string, TemplateBundle> = {
   metrics: metricsBundle as unknown as TemplateBundle,
+  classifiers: classifiersBundle as unknown as TemplateBundle,
   simulator: simulatorBundle as unknown as TemplateBundle,
 };
 
@@ -32,7 +34,7 @@ function getBundle(feature: string): TemplateBundle {
 //      trailing "\n"; Nunjucks keeps it. We strip one at compile time.
 
 /** Python `repr()` of a value, as it appears INSIDE a list/dict (strings quoted). */
-function pyRepr(v: unknown): string {
+export function pyRepr(v: unknown): string {
   if (v === null || v === undefined) return "None";
   if (typeof v === "string") {
     return (
@@ -149,6 +151,12 @@ function getEnv(strict: boolean): nunjucks.Environment {
   }
   return _envLenient;
 }
+
+export const hasTemplate = (
+  feature: string,
+  className: string,
+  method: string,
+): boolean => typeof getBundle(feature)[className]?.[method] === "string";
 
 /** Return the raw (un-rendered) template string for a class/method. */
 export function getRawTemplate(

@@ -57,6 +57,13 @@ export function coerceBlankToNull(
   return trimmed === "" ? null : trimmed;
 }
 
+/** Ctrl+C, or the end of the input, before there was an answer. */
+export class PromptCancelledError extends Error {
+  constructor() {
+    super("Cancelled.");
+  }
+}
+
 /** Prompt on stdin. `hidden` suppresses echo for secrets. */
 export function prompt(question: string, hidden = false): Promise<string> {
   let muted = false;
@@ -73,11 +80,13 @@ export function prompt(question: string, hidden = false): Promise<string> {
     terminal: true,
   });
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    // Does nothing once there's been an answer.
+    rl.once("close", () => reject(new PromptCancelledError()));
     rl.question(question, (answer) => {
       if (hidden) process.stdout.write("\n");
-      rl.close();
       resolve(answer.trim());
+      rl.close();
     });
     muted = hidden;
   });

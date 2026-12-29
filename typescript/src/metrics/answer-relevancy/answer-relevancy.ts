@@ -76,7 +76,7 @@ export class AnswerRelevancyMetric extends BaseMetric {
       prepareMeasure(this, testCase);
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
-      this.statements = await this.generateStatements(testCase.actualOutput);
+      this.statements = await this.generateStatements(testCase.actualOutput!);
       this.verdicts = await this.generateVerdicts(testCase.input);
       this.score = this.calculateScore();
       this.reason = await this.generateReason(testCase.input);

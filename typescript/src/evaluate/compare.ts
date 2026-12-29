@@ -5,8 +5,8 @@ import { MissingTestCaseParamsError } from "@/errors";
 import {
   DisplayConfig,
   ErrorConfig,
-  DEFAULT_DISPLAY_CONFIG,
   DEFAULT_ERROR_CONFIG,
+  resolveDisplayConfig,
 } from "@/evaluate/configs";
 import { postExperiment } from "@/evaluate/confident";
 import { type ArenaCaseResult } from "@/evaluate/types";
@@ -52,10 +52,7 @@ async function runComparison(
   metric: BaseArenaMetric,
   options: CompareOptions,
 ): Promise<Record<string, number>> {
-  const display: Required<DisplayConfig> = {
-    ...DEFAULT_DISPLAY_CONFIG,
-    ...options.displayConfig,
-  };
+  const display = resolveDisplayConfig(options.displayConfig);
   const errorCfg: Required<ErrorConfig> = {
     ...DEFAULT_ERROR_CONFIG,
     ...options.errorConfig,
@@ -150,6 +147,8 @@ async function runComparison(
         error: metric.error,
         evaluationModel: metric.evaluationModel,
         evaluationCost: metric.evaluationCost,
+        inputTokenCount: metric.inputTokens,
+        outputTokenCount: metric.outputTokens,
         verboseLogs: metric.verboseLogs,
         runDuration: (Date.now() - caseStart) / 1000,
       });

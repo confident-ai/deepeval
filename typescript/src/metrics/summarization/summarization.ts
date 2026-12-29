@@ -123,7 +123,7 @@ export class SummarizationMetric extends BaseMetric {
 
       [this.truths, this.claims] = await Promise.all([
         this.generateTruths(testCase.input),
-        this.generateClaims(testCase.actualOutput),
+        this.generateClaims(testCase.actualOutput!),
       ]);
       [this.coverageVerdicts, this.alignmentVerdicts] = await Promise.all([
         this.generateCoverageVerdicts(testCase),
@@ -247,7 +247,7 @@ export class SummarizationMetric extends BaseMetric {
     }
     const [originalAnswers, summaryAnswers] = await Promise.all([
       this.generateAnswers(testCase.input),
-      this.generateAnswers(testCase.actualOutput),
+      this.generateAnswers(testCase.actualOutput!),
     ]);
     if (originalAnswers.length !== summaryAnswers.length) {
       throw new Error("Number of verdicts generated does not equal.");

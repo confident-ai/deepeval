@@ -105,11 +105,11 @@ export class JevEval extends BaseMetric {
       const state = this.evaluationParams
         ? constructSingleTurnState(this.evaluationParams, testCase)
         : { trace: compactTrace(testCase._traceDict) };
-      const { answers, cost } = await this.systemOneModel.decide(
+      const { answers, ...usage } = await this.systemOneModel.decide(
         state,
         buildQuestions(this.questions),
       );
-      this.accrueCost(cost);
+      this.accrueUsage(usage);
       this.finalize(outcomesFromAnswers(this.questions, answers));
       return this.score as number;
     } finally {

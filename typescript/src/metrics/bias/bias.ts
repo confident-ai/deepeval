@@ -82,7 +82,7 @@ export class BiasMetric extends BaseMetric {
       prepareMeasure(this, testCase);
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
-      this.opinions = await this.generateOpinions(testCase.actualOutput);
+      this.opinions = await this.generateOpinions(testCase.actualOutput!);
       this.verdicts = await this.generateVerdicts();
       this.score = this.calculateScore();
       this.reason = await this.generateReason();

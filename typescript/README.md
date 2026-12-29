@@ -228,6 +228,24 @@ Each lives at `deepeval/integrations/<name>`. AI SDK and OpenInference need `isT
 
 <br />
 
+# Generating Goldens
+
+The `Synthesizer` writes goldens for you, single-turn or multi-turn, from your documents, contexts you already have, existing goldens, or a description of your app.
+
+```typescript
+import { Synthesizer } from "deepeval/synthesizer";
+
+const synthesizer = new Synthesizer();
+const goldens = await synthesizer.generateGoldensFromDocs({
+  documentPaths: ["handbook.pdf", "faq.md"],
+});
+await synthesizer.saveAs({ fileType: "json", directory: "./synthetic_data" });
+```
+
+Documents need `npm install js-tiktoken`, plus `unpdf` for PDFs and `mammoth` for Word files. Without code, it's `npx deepeval generate --method docs --variation single-turn --documents handbook.pdf`.
+
+<br />
+
 # Choosing a Judge Model
 
 Metrics judge with OpenAI unless told otherwise, so `OPENAI_API_KEY` is all most people need. To switch, pass `model` to any metric or set a default from the CLI:
@@ -246,7 +264,6 @@ Nearly every metric has been ported, along with tracing, datasets, prompts, the 
 
 Still Python-only:
 
-- **Synthesizer** — synthetic dataset generation. Write goldens by hand or pull them from Confident AI instead.
 - **Benchmarks** — MMLU, HellaSwag, DROP, BIG-Bench Hard, TruthfulQA, HumanEval, GSM8K.
 - **Red teaming** and **prompt optimization**.
 - **RAGAS metrics**, plus `AgentLoopDetectionMetric` and `ToolPermissionMetric`.

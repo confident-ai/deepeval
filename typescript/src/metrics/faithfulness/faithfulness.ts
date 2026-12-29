@@ -115,7 +115,7 @@ export class FaithfulnessMetric extends BaseMetric {
       );
 
       this.truths = await this.generateTruths(retrievalContext);
-      this.claims = await this.generateClaims(testCase.actualOutput);
+      this.claims = await this.generateClaims(testCase.actualOutput!);
       this.verdicts = await this.generateVerdicts();
       this.score = this.calculateScore();
       this.reason = await this.generateReason();

@@ -3,12 +3,15 @@ import {
   ExpectationsOptions,
   resolveExpectations,
 } from "@/dataset/expectations";
-import { ToolCall, RetrievedContextData } from "@/test-case/llm-test-case";
+import { Audio } from "@/test-case/audio";
+import {
+  ToolCall,
+  RetrievedContextData,
+  retrievedTexts,
+} from "@/test-case/llm-test-case";
 import {
   checkIfMultimodal,
-  extractImageIdsFromList,
-  extractImageIdsFromString,
-  MLLM_IMAGE_REGISTRY,
+  collectImagesMapping,
   MLLMImage,
 } from "@/test-case/mllm-image";
 import {
@@ -19,6 +22,15 @@ import {
   validateMcpServers,
   validateMcpCalls,
 } from "@/test-case/mcp";
+
+export function omitFields(
+  source: object,
+  names: string[],
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(source).filter(([name]) => !names.includes(name)),
+  );
+}
 
 export enum MultiTurnParams {
   ROLE = "role",
@@ -45,34 +57,66 @@ export class Turn {
   role: "user" | "assistant";
   content: string;
   userId?: string;
+  /** What was spoken: the user's speech, or the agent's reply. */
+  audio?: Audio;
+  /** How long the agent took to start replying. */
+  latencyMs?: number;
+  /** Whether the user cut this turn off. */
+  interrupted?: boolean;
+  /** The voice platform's own transcript of this turn. */
+  providerTranscript?: string;
   retrievalContext?: (string | RetrievedContextData)[];
   toolsCalled?: ToolCall[];
   mcpToolsCalled?: MCPToolCall[];
   mcpResourcesCalled?: MCPResourceCall[];
   mcpPromptsCalled?: MCPPromptCall[];
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
 
   constructor(params: {
     role: "user" | "assistant";
     content: string;
     userId?: string;
+    audio?: Audio;
+    latencyMs?: number;
+    interrupted?: boolean;
+    providerTranscript?: string;
     retrievalContext?: (string | RetrievedContextData)[];
     toolsCalled?: ToolCall[];
     mcpToolsCalled?: MCPToolCall[];
     mcpResourcesCalled?: MCPResourceCall[];
     mcpPromptsCalled?: MCPPromptCall[];
+    metadata?: Record<string, any>;
+    /** @deprecated Use `metadata` instead. */
     additionalMetadata?: Record<string, any>;
   }) {
     this.role = params.role;
     this.content = params.content;
     this.userId = params.userId;
+    this.audio = params.audio;
+    this.latencyMs = params.latencyMs;
+    this.interrupted = params.interrupted;
+    this.providerTranscript = params.providerTranscript;
     this.retrievalContext = params.retrievalContext;
     this.toolsCalled = params.toolsCalled;
     this.mcpToolsCalled = params.mcpToolsCalled;
     this.mcpResourcesCalled = params.mcpResourcesCalled;
     this.mcpPromptsCalled = params.mcpPromptsCalled;
-    this.additionalMetadata = params.additionalMetadata;
+    this.metadata = params.metadata ?? params.additionalMetadata;
     this.validate();
+  }
+
+  /** @deprecated Use {@link metadata} instead. */
+  get additionalMetadata(): Record<string, any> | undefined {
+    return this.metadata;
+  }
+
+  set additionalMetadata(value: Record<string, any> | undefined) {
+    this.metadata = value;
+  }
+
+  /** Leaves out `audio`, so it never ends up in a prompt or an upload. */
+  toJSON(): Record<string, unknown> {
+    return omitFields(this, ["audio"]);
   }
 
   private validate(): void {
@@ -102,9 +146,24 @@ export class Turn {
   }
 }
 
+/** Everything in the turns that can hold an image marker. */
+export function turnTexts(turns: Turn[] | null | undefined): string[] {
+  return (turns ?? []).flatMap((turn) => [
+    turn.content,
+    ...(retrievedTexts(turn.retrievalContext) ?? []),
+  ]);
+}
+
 export class ConversationalTestCase {
   expectations?: Expectations;
   turns: Turn[];
+  /**
+   * A recording of the whole call, which is never uploaded. Voice metrics read
+   * who spoke when from a stereo one, with a channel for each side.
+   */
+  audio?: Audio;
+  /** Which channel of a stereo `audio` is the agent. */
+  agentChannel: "left" | "right" = "right";
   chatbotRole?: string;
   scenario?: string;
   userDescription?: string;
@@ -113,19 +172,31 @@ export class ConversationalTestCase {
   context?: string[];
   mcpServers?: MCPServer[];
   name?: string;
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   comments?: string;
   tags?: string[];
+  /**
+   * Classifier name to the label it should give this test case, or for a
+   * multi-label classifier, the exact list of labels.
+   */
+  expectedLabels?: Record<string, string | string[]>;
   multimodal: boolean = false;
+  /** Set for you when the test case or any of its turns has audio. */
+  voice: boolean = false;
   /** A flaky test case reports its failures without failing the run. */
   flaky: boolean = false;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
+  /** @internal Which conversation of a streamed run it was simulated as. */
+  _streamUuid?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
     turns: Turn[];
+    audio?: Audio;
+    agentChannel?: "left" | "right";
     chatbotRole?: string;
     scenario?: string;
     userDescription?: string;
@@ -134,17 +205,24 @@ export class ConversationalTestCase {
     context?: string[];
     mcpServers?: MCPServer[];
     name?: string;
+    metadata?: Record<string, any>;
+    /** @deprecated Use `metadata` instead. */
     additionalMetadata?: Record<string, any>;
     comments?: string;
     tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     multimodal?: boolean;
+    voice?: boolean;
     flaky?: boolean;
     _datasetRank?: number;
     _datasetAlias?: string;
     _datasetId?: string;
+    _datasetVersion?: string;
   }) {
     this.expectations = resolveExpectations(params.expectations);
     this.turns = params.turns;
+    this.audio = params.audio;
+    this.agentChannel = params.agentChannel ?? "right";
     this.chatbotRole = params.chatbotRole;
     this.scenario = params.scenario;
     this.userDescription = params.userDescription;
@@ -153,46 +231,45 @@ export class ConversationalTestCase {
     this.context = params.context;
     this.mcpServers = params.mcpServers;
     this.name = params.name;
-    this.additionalMetadata = params.additionalMetadata;
+    this.metadata = params.metadata ?? params.additionalMetadata;
     this.comments = params.comments;
     this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
+    this.voice =
+      params.voice ||
+      this.audio != null ||
+      (this.turns ?? []).some((turn) => turn.audio != null);
     this.multimodal = params.multimodal ?? this.detectMultimodal();
     this.flaky = params.flaky ?? false;
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
+    this._datasetVersion = params._datasetVersion;
     this.validate();
   }
 
+  /** @deprecated Use {@link metadata} instead. */
+  get additionalMetadata(): Record<string, any> | undefined {
+    return this.metadata;
+  }
+
+  set additionalMetadata(value: Record<string, any> | undefined) {
+    this.metadata = value;
+  }
+
+  /** Leaves out the recording, so it's never uploaded. */
+  toJSON(): Record<string, unknown> {
+    return omitFields(this, ["audio", "agentChannel"]);
+  }
+
   public getImagesMapping(): Record<string, MLLMImage> | undefined {
-    const ids = new Set<string>();
-
-    extractImageIdsFromString(this.scenario, ids);
-    extractImageIdsFromString(this.expectedOutcome, ids);
-    extractImageIdsFromString(this.userDescription, ids);
-    extractImageIdsFromList(this.context, ids);
-
-    if (this.turns) {
-      this.turns.forEach((turn) => {
-        extractImageIdsFromString(turn.content, ids);
-        extractImageIdsFromList(
-          turn.retrievalContext?.map((c) =>
-            typeof c === "string" ? c : c.context,
-          ),
-          ids,
-        );
-      });
-    }
-
-    if (ids.size === 0) return undefined;
-
-    const mapping: Record<string, MLLMImage> = {};
-    ids.forEach((id) => {
-      const img = MLLM_IMAGE_REGISTRY.get(id);
-      if (img) mapping[id] = img;
-    });
-
-    return mapping;
+    return collectImagesMapping([
+      this.scenario,
+      this.expectedOutcome,
+      this.userDescription,
+      ...(this.context ?? []),
+      ...turnTexts(this.turns),
+    ]);
   }
 
   /** Auto-detect multimodality from image slugs in the fields/turns (mirrors Python). */

@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
@@ -21,9 +22,9 @@ export class OpenAIModel extends DeepEvalOpenAICompatibleModel {
       ...options,
       model:
         options.model ??
-        process.env.OPENAI_MODEL_NAME ??
+        readSetting("OPENAI_MODEL_NAME") ??
         defaultModelName("openai"),
-      apiKey: options.apiKey ?? process.env.OPENAI_API_KEY,
+      apiKey: options.apiKey ?? readSetting("OPENAI_API_KEY"),
     });
   }
 }

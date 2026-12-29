@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
@@ -23,9 +24,9 @@ export class DeepSeekModel extends DeepEvalOpenAICompatibleModel {
       ...options,
       model:
         options.model ??
-        process.env.DEEPSEEK_MODEL_NAME ??
+        readSetting("DEEPSEEK_MODEL_NAME") ??
         DEFAULT_DEEPSEEK_MODEL,
-      apiKey: options.apiKey ?? process.env.DEEPSEEK_API_KEY,
+      apiKey: options.apiKey ?? readSetting("DEEPSEEK_API_KEY"),
       baseURL: options.baseURL ?? DEEPSEEK_BASE_URL,
     });
   }
