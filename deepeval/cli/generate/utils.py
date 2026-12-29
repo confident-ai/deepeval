@@ -42,7 +42,7 @@ def require_method_option(value, option_name: str, method: GenerationMethod):
 
 def load_contexts_file(contexts_file: Path) -> List[List[str]]:
     try:
-        raw_contexts = json.loads(contexts_file.read_text(encoding="utf-8"))
+        raw_contexts = json.loads(contexts_file.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         raise typer.BadParameter(
             f"Contexts file not found: {contexts_file}",
@@ -84,7 +84,9 @@ def load_goldens_file(
     dataset = EvaluationDataset()
     suffix = goldens_file.suffix.lower()
     if suffix == ".json":
-        dataset.add_goldens_from_json_file(str(goldens_file))
+        dataset.add_goldens_from_json_file(
+            str(goldens_file), encoding_type="utf-8-sig"
+        )
         return dataset.goldens
 
     if suffix == ".csv":
@@ -92,7 +94,9 @@ def load_goldens_file(
         return dataset.goldens
 
     if suffix == ".jsonl":
-        dataset.add_goldens_from_jsonl_file(str(goldens_file))
+        dataset.add_goldens_from_jsonl_file(
+            str(goldens_file), encoding_type="utf-8-sig"
+        )
         return dataset.goldens
 
     raise typer.BadParameter(
