@@ -103,9 +103,10 @@ def verify_evidence(
     for evidence_item in evidence_items:
         if len(verified_evidence) == evidence_config.max_items:
             break
-        quote = _TRUNCATION_TAIL_RE.sub(
-            "", evidence_item.quote.strip()
-        ).rstrip()[: evidence_config.max_quote_chars]
+        original = evidence_item.quote.strip()
+        quote = _TRUNCATION_TAIL_RE.sub("", original).rstrip()[
+            : evidence_config.max_quote_chars
+        ]
         if not quote:
             continue
 
@@ -117,7 +118,7 @@ def verify_evidence(
             and source.span_index == evidence_item.span_index
         ]
         matched_quote, source = _find_source(
-            quote, cited_sources + sources
+            quote, cited_sources + sources, shortened=quote != original
         ) or (None, None)
         verified_evidence.append(
             Evidence(
@@ -133,15 +134,31 @@ def verify_evidence(
 
 
 def _find_source(
-    quote: str, sources: List[_Source]
+    quote: str, sources: List[_Source], *, shortened: bool
 ) -> Optional[Tuple[str, _Source]]:
     if len(quote) < _MIN_EVIDENCE_QUOTE_CHARS:
         return None
+    fallback = None
     for source in sources:
         matched_quote = _find_quote_in_sources(quote, source.texts)
-        if matched_quote is not None:
+        if matched_quote is None:
+            continue
+
+        # Preserve the first match unless finding it required joining words
+        # ("now here" vs "nowhere"). A shortened prefix can be ambiguous.
+        phrase = " ".join(matched_quote.split())
+        texts = (" ".join(text.split()) for text in source.texts)
+        if fallback is None:
+            fallback = matched_quote, source
+            if shortened or any(matched_quote in t for t in source.texts):
+                return fallback
+            if any(phrase in text for text in texts):
+                return fallback
+        # Only a complete sequence of words can displace a loose match.
+        # For example, "$100" inside "$1000" is not a better citation.
+        elif any(f" {phrase} " in f" {text} " for text in texts):
             return matched_quote, source
-    return None
+    return fallback
 
 
 def _get_sources(

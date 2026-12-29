@@ -223,6 +223,49 @@ def test_evidence_cited_under_the_wrong_field_moves_to_the_right_one():
     assert evidence.matched and evidence.field == "input"
 
 
+@pytest.mark.parametrize(
+    "input_text, actual_output, quote, expected_field",
+    [
+        ("It is nowhere.", "It is now here.", "It is nowhere.", "input"),
+        ("It is\n  nowhere.", "It is now here.", "It is nowhere.", "input"),
+        ("Where?", "See the home page.", "See the homepage.", "actual_output"),
+        ("Amount: $1000", "Amount: $ 100", "Amount: $100", "actual_output"),
+        (
+            "Invoice 100 USDC",
+            "Invoice 100USD",
+            "Invoice 100 USD",
+            "actual_output",
+        ),
+    ],
+)
+def test_evidence_prefers_a_source_preserving_word_boundaries(
+    input_text, actual_output, quote, expected_field
+):
+    classifier, _ = _classify(
+        LLMTestCase(input=input_text, actual_output=actual_output),
+        [{"field": "actual_output", "quote": quote}],
+    )
+    evidence = classifier.classifications[0].evidence[0]
+    assert evidence.matched and evidence.field == expected_field
+
+
+@pytest.mark.parametrize(
+    "quote, limit",
+    [
+        ("Invoice 100 USD", 12),
+        ("Invoice 100 U…[truncated]", 300),
+    ],
+)
+def test_shortened_quote_keeps_cited_location(quote, limit):
+    classifier, _ = _classify(
+        LLMTestCase(input="Invoice 100 UAH", actual_output="Invoice 100USD"),
+        [{"field": "actual_output", "quote": quote}],
+        evidence_config=EvidenceConfig(max_quote_chars=limit),
+    )
+    evidence = classifier.classifications[0].evidence[0]
+    assert evidence.matched and evidence.field == "actual_output"
+
+
 def test_evidence_not_in_the_content_never_matches():
     classifier, _ = _classify(
         LLMTestCase(input="How much is the Pro plan?"),
