@@ -113,10 +113,12 @@ class GEPA(BaseAlgorithm):
         self.aggregate_instances = aggregate_instances
         self.scorer = scorer
 
+        explicit_seed = random_seed is not None
         if random_seed is None:
             random_seed = time.time_ns()
         self.random_seed = random_seed
         self.random_state = random.Random(random_seed)
+        self._seeded_rng = self.random_state if explicit_seed else None
 
         self.reset_state()
 
@@ -501,6 +503,10 @@ class GEPA(BaseAlgorithm):
         return best.prompts[self.SINGLE_MODULE_ID], report
 
     def reset_state(self) -> None:
+        # The rewriter shares this RNG. Rewind it in place only when the
+        # caller supplied a seed and has not replaced the generator.
+        if self.random_state is self._seeded_rng:
+            self.random_state.seed(self.random_seed)
         self.optimization_id = str(uuid.uuid4())
         self.prompt_configurations_by_id: Dict[
             PromptConfigurationId, PromptConfiguration

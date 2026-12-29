@@ -1,5 +1,9 @@
+import random
+
 import pytest
 
+from tests.test_core.stubs import StubScoringAdapter, _DummyRewriter
+from deepeval.prompt.prompt import Prompt
 from deepeval.optimizer.algorithms import GEPA
 from deepeval.optimizer.policies import TieBreaker
 
@@ -89,3 +93,40 @@ def test_gepa_field_bounds_validated():
     # minibatch_size must be >= 1
     with pytest.raises(ValueError):
         GEPA(minibatch_size=0)
+
+
+@pytest.mark.asyncio
+async def test_explicit_seed_replays_split_and_minibatch_on_reuse():
+    scorer = StubScoringAdapter()
+    runner = GEPA(
+        iterations=1,
+        pareto_size=2,
+        minibatch_size=3,
+        random_seed=0,
+        scorer=scorer,
+    )
+    runner._rewriter = _DummyRewriter()
+    rng = runner.random_state
+    prompt = Prompt(text_template="base")
+    goldens = [object() for _ in range(8)]
+
+    runner.execute(prompt, goldens)
+    await runner.a_execute(prompt, goldens)
+
+    assert runner.random_state is rng
+    assert scorer.a_pareto_calls[0][1] == scorer.pareto_calls[0][1]
+    assert scorer.a_feedback_calls[0][2] == scorer.feedback_calls[0][2]
+
+
+def test_reset_state_preserves_unseeded_and_caller_supplied_rngs():
+    custom = GEPA(random_seed=0)
+    custom.random_state = random.Random(42)
+
+    for runner in (GEPA(), custom):
+        rng = runner.random_state
+        rng.random()
+        state = rng.getstate()
+        runner.reset_state()
+
+        assert runner.random_state is rng
+        assert rng.getstate() == state
