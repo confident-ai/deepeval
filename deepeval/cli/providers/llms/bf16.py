@@ -60,7 +60,8 @@ def set_bf16_model_env(
         "--cost-per-input-token",
         help=(
             "USD per input token override used for cost tracking. "
-            "Preconfigured for known BF16 catalog models; optional for custom models."
+            "Must be set together with --cost-per-output-token to override "
+            "response or catalog pricing."
         ),
     ),
     cost_per_output_token: Optional[float] = typer.Option(
@@ -69,7 +70,8 @@ def set_bf16_model_env(
         "--cost-per-output-token",
         help=(
             "USD per output token override used for cost tracking. "
-            "Preconfigured for known BF16 catalog models; optional for custom models."
+            "Must be set together with --cost-per-input-token to override "
+            "response or catalog pricing."
         ),
     ),
     save: Optional[str] = typer.Option(

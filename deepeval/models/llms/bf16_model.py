@@ -26,6 +26,13 @@ class BF16Model(DeepEvalOpenAICompatibleModel):
     PROVIDER_LABEL = "BF16"
     API_KEY_ENV_VAR = "BF16_API_KEY"
     API_KEY_PARAM_HINT = "`api_key` to BF16Model(...)"
+    valid_multimodal_models: List[str] = [
+        model_name
+        for model_name, model_data in BF16_MODELS_DATA.items()
+        if (
+            model_data() if callable(model_data) else model_data
+        ).supports_multimodal
+    ]
 
     def __init__(
         self,

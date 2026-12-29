@@ -25,6 +25,7 @@ describe("generated model registry", () => {
       "deepseek",
       "ollama",
       "bedrock",
+      "bf16",
     ]) {
       expect(
         Object.keys(GENERATED_MODEL_DATA[namespace] ?? {}).length,

@@ -635,8 +635,8 @@ Azure reuses `OPENAI_COST_PER_INPUT_TOKEN` and `OPENAI_COST_PER_OUTPUT_TOKEN` fo
 | `BF16_API_KEY`               | `string` / unset  | BF16 API key.                                               |
 | `BF16_MODEL_NAME`            | `string` / unset  | Optional default model name passed to BF16.                 |
 | `BF16_BASE_URL`              | `string` / unset  | Optional BF16 base URL.                                     |
-| `BF16_COST_PER_INPUT_TOKEN`  | `float` / unset   | Optional input-token cost used for cost reporting.          |
-| `BF16_COST_PER_OUTPUT_TOKEN` | `float` / unset   | Optional output-token cost used for cost reporting.         |
+| `BF16_COST_PER_INPUT_TOKEN`  | `float` / unset   | Optional input-token cost (USD); must be set together with `BF16_COST_PER_OUTPUT_TOKEN` to override response/catalog pricing.  |
+| `BF16_COST_PER_OUTPUT_TOKEN` | `float` / unset   | Optional output-token cost (USD); must be set together with `BF16_COST_PER_INPUT_TOKEN` to override response/catalog pricing. |
 
 </details>
 

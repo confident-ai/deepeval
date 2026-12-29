@@ -307,6 +307,87 @@ class TestBF16Model:
             is None
         )
 
+    def test_calculate_cost_requires_paired_overrides(self, settings):
+        with settings.edit(persist=False):
+            settings.BF16_API_KEY = "test-bf16-key"
+
+        input_only = BF16Model(
+            model="deepseek/deepseek-v4.1-flash-uncensored",
+            cost_per_input_token=0.0001,
+        )
+        expected_catalog = (1000 * 0.0765 / 1e6) + (500 * 0.342 / 1e6)
+        assert input_only.calculate_cost(
+            input_tokens=1000, output_tokens=500
+        ) == pytest.approx(expected_catalog)
+
+        output_only = BF16Model(
+            model="deepseek/deepseek-v4.1-flash-uncensored",
+            cost_per_output_token=0.0002,
+        )
+        mock_response = Mock()
+        mock_response.usage = Mock(cost=0.42)
+        assert output_only.calculate_cost(
+            input_tokens=1000, output_tokens=500, response=mock_response
+        ) == pytest.approx(0.42)
+
+    def test_valid_multimodal_models_and_simulator_error_paths(self, settings):
+        from deepeval.dataset import ConversationalGolden
+        from deepeval.simulator import ConversationSimulator
+        from deepeval.test_case import Turn
+
+        with settings.edit(persist=False):
+            settings.BF16_API_KEY = "test-bf16-key"
+
+        expected_multimodal = [
+            model_name
+            for model_name, model_data in BF16_MODELS_DATA.items()
+            if (
+                model_data() if callable(model_data) else model_data
+            ).supports_multimodal
+        ]
+        assert BF16Model.valid_multimodal_models == expected_multimodal
+        assert (
+            "deepseek/deepseek-v4.1-flash-uncensored"
+            in BF16Model.valid_multimodal_models
+        )
+        assert (
+            "zai-org/glm-5.3-uncensored"
+            not in BF16Model.valid_multimodal_models
+        )
+
+        text_only_model = BF16Model(model="zai-org/glm-5.3-uncensored")
+        golden = ConversationalGolden(
+            scenario="Describe the attached image",
+            multimodal=True,
+        )
+
+        expected_error = (
+            "Available multi-modal models for the BF16Model provider "
+            "includes.*deepseek/deepseek-v4.1-flash-uncensored"
+        )
+
+        def sync_callback(prompt: str, turns=None):
+            return Turn(role="assistant", content="ok")
+
+        sync_simulator = ConversationSimulator(
+            model_callback=sync_callback,
+            simulator_model=text_only_model,
+            async_mode=False,
+        )
+        with pytest.raises(ValueError, match=expected_error):
+            sync_simulator.simulate(conversational_goldens=[golden])
+
+        async def async_callback(prompt: str, turns=None):
+            return Turn(role="assistant", content="ok")
+
+        async_simulator = ConversationSimulator(
+            model_callback=async_callback,
+            simulator_model=text_only_model,
+            async_mode=True,
+        )
+        with pytest.raises(ValueError, match=expected_error):
+            async_simulator.simulate(conversational_goldens=[golden])
+
     def test_capabilities_and_audio_rejection(self, settings):
         with settings.edit(persist=False):
             settings.BF16_API_KEY = "test-bf16-key"
