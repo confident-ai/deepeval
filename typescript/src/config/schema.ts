@@ -361,6 +361,29 @@ export const settingsSchema = z.object({
     "Response format requested from the local model (e.g. json).",
   ),
 
+  // Embeddings
+  USE_AZURE_OPENAI_EMBEDDING: optionalBool().describe(
+    "Use Azure OpenAI for embeddings.",
+  ),
+  AZURE_EMBEDDING_MODEL_NAME: optionalString().describe(
+    "Azure embedding model name.",
+  ),
+  AZURE_EMBEDDING_DEPLOYMENT_NAME: optionalString().describe(
+    "Azure embedding deployment name.",
+  ),
+  USE_LOCAL_EMBEDDINGS: optionalBool().describe(
+    "Use a local OpenAI-compatible server (or Ollama) for embeddings.",
+  ),
+  LOCAL_EMBEDDING_MODEL_NAME: optionalString().describe(
+    "Local embedding model name.",
+  ),
+  LOCAL_EMBEDDING_BASE_URL: optionalString().describe(
+    "Base URL of the local embeddings server.",
+  ),
+  LOCAL_EMBEDDING_API_KEY: secretString(
+    "API key for the local embeddings server.",
+  ),
+
   // Grok
   GROK_API_KEY: secretString("Grok API key."),
   GROK_MODEL_NAME: optionalString().describe("Grok model name."),

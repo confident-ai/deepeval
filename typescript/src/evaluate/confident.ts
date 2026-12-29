@@ -8,6 +8,7 @@ import {
 } from "@/test-case";
 import { envNumber } from "@/env-flags";
 import { DeepEvalError } from "@/errors";
+import type { Classification } from "@/classifiers/base-classifier";
 import { defaultTestRunIdentifier } from "@/evaluate/test-run/identifier";
 import { toApiImages } from "@/test-case/mllm-image";
 import {
@@ -19,6 +20,7 @@ import {
   EvaluatedCase,
   ArenaCaseResult,
   ContestantRun,
+  ApiClassificationSchema,
   caseVerdict,
   withoutExpectations,
 } from "@/evaluate/types";
@@ -201,6 +203,7 @@ export interface PersistedCase {
   conversational: boolean;
   entry: Record<string, unknown>;
   metricsData: MetricData[];
+  classifications?: Classification[];
   datasetAlias?: string;
   datasetId?: string;
   datasetVersion?: string;
@@ -211,18 +214,22 @@ export function buildTestCaseEntry(
   evaluated: EvaluatedCase,
   order: number,
 ): PersistedCase {
-  const { testCase, metricsData, runDuration, trace } = evaluated;
+  const { testCase, metricsData, classifications, runDuration, trace } =
+    evaluated;
   const expectationsMetric = metricsData.find((m) => m.expectationsData);
   const results = {
     success: caseVerdict(evaluated),
     flaky: testCase.flaky,
     metricsData: withoutExpectations(metricsData).map(convertMetricData),
+    classifications: classifications?.length
+      ? classifications.map((each) => ApiClassificationSchema.parse(each))
+      : undefined,
     expectationsData: expectationsMetric && {
       ...expectationsMetric.expectationsData,
       evaluationCost: expectationsMetric.evaluationCost,
     },
     runDuration,
-    evaluationCost: caseCost(metricsData),
+    evaluationCost: caseCost([...metricsData, ...(classifications ?? [])]),
     order,
   };
   const name = testCase.name ?? evaluated.testName ?? `test_case_${order}`;
@@ -230,6 +237,7 @@ export function buildTestCaseEntry(
   return {
     conversational,
     metricsData,
+    classifications,
     datasetAlias: testCase._datasetAlias,
     datasetId: testCase._datasetId,
     datasetVersion: testCase._datasetVersion,
@@ -276,7 +284,7 @@ async function sendTestRun(
   postable.forEach(({ conversational, entry }, order) => {
     entry.order = order;
     if (entry.success) testPassed += 1;
-    else testFailed += 1;
+    else if (entry.success === false) testFailed += 1;
     const cost = entry.evaluationCost as number | undefined;
     if (cost != null) {
       totalCost += cost;

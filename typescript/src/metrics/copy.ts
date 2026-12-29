@@ -2,11 +2,12 @@ import { ZodType } from "zod";
 import { BaseMetricCore } from "@/metrics/base-metrics";
 import { DeepAcyclicGraph } from "@/metrics/dag/graph";
 import { DeepEvalBaseLLM } from "@/models";
+import { DeepEvalBaseEmbeddingModel } from "@/models/embeddings";
 import { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
 import { ToolCall } from "@/test-case/llm-test-case";
 
 /** Functions that are called but never changed. */
-const TEMPLATE_FIELD = "evaluationTemplate";
+const TEMPLATE_FIELDS = ["evaluationTemplate", "classificationTemplate"];
 
 const isPlainObject = (value: object): value is Record<string, unknown> =>
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
@@ -14,6 +15,7 @@ const isPlainObject = (value: object): value is Record<string, unknown> =>
 /** What a measure only reads, so copies can use the same one. */
 const isShared = (value: object): boolean =>
   value instanceof DeepEvalBaseLLM ||
+  value instanceof DeepEvalBaseEmbeddingModel ||
   value instanceof DeepEvalBaseSystemOneModel ||
   value instanceof DeepAcyclicGraph ||
   value instanceof ZodType ||
@@ -66,7 +68,9 @@ export function copyInstance<T extends object>(instance: T): T {
   const copy = Object.create(Object.getPrototypeOf(instance));
   const copies = new Map<object, unknown>([[instance, copy]]);
   for (const [field, value] of Object.entries(instance))
-    copy[field] = field === TEMPLATE_FIELD ? value : copyValue(value, copies);
+    copy[field] = TEMPLATE_FIELDS.includes(field)
+      ? value
+      : copyValue(value, copies);
   return copy;
 }
 
@@ -79,7 +83,8 @@ export function canCopyInstance(instance: object): boolean {
   if (hasPrivateFields(instance)) return false;
   const seen = new Set<object>([instance]);
   return Object.entries(instance).every(
-    ([field, value]) => field === TEMPLATE_FIELD || canCopyValue(value, seen),
+    ([field, value]) =>
+      TEMPLATE_FIELDS.includes(field) || canCopyValue(value, seen),
   );
 }
 

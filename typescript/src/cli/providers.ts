@@ -47,6 +47,8 @@ export interface ProviderSpec {
   secretSettings?: SettingName[];
   /** Appended to the success message in place of the default sentence. */
   successNoun?: string;
+  /** What it's for, when that isn't being the judge. */
+  purpose?: "embeddings";
 }
 
 const COST_HELP_INPUT =
@@ -333,8 +335,70 @@ export const PROVIDERS: ProviderSpec[] = [
   },
 ];
 
-export const USE_LLM_FLAGS: SettingName[] = [
-  ...new Set(PROVIDERS.map((provider) => provider.useFlag)),
+const LOCAL_EMBEDDINGS_URL_OPTION: ProviderExtraOption = {
+  flags: "-u, --base-url <url>",
+  description: "Override the API endpoint/base URL used by this provider.",
+  setting: "LOCAL_EMBEDDING_BASE_URL",
+  key: "baseUrl",
+};
+
+export const EMBEDDING_PROVIDERS: ProviderSpec[] = [
+  {
+    id: "azure-openai-embedding",
+    label: "Azure OpenAI embeddings",
+    useFlag: "USE_AZURE_OPENAI_EMBEDDING",
+    modelSetting: "AZURE_EMBEDDING_MODEL_NAME",
+    extraOptions: [
+      {
+        flags: "-d, --deployment-name <name>",
+        description: "Azure embedding deployment name.",
+        setting: "AZURE_EMBEDDING_DEPLOYMENT_NAME",
+        key: "deploymentName",
+      },
+    ],
+    successNoun: "the Azure OpenAI embedding model",
+    purpose: "embeddings",
+  },
+  {
+    id: "ollama-embeddings",
+    label: "Ollama embeddings",
+    useFlag: "USE_LOCAL_EMBEDDINGS",
+    modelSetting: "LOCAL_EMBEDDING_MODEL_NAME",
+    extraOptions: [
+      {
+        ...LOCAL_EMBEDDINGS_URL_OPTION,
+        defaultValue: "http://localhost:11434",
+      },
+    ],
+    // What tells Ollama from another local server.
+    fixedValues: { LOCAL_EMBEDDING_API_KEY: "ollama" },
+    secretSettings: ["LOCAL_EMBEDDING_API_KEY"],
+    successNoun: "the Ollama embedding model",
+    purpose: "embeddings",
+  },
+  {
+    id: "local-embeddings",
+    label: "local embeddings",
+    useFlag: "USE_LOCAL_EMBEDDINGS",
+    modelSetting: "LOCAL_EMBEDDING_MODEL_NAME",
+    apiKeyPrompt: {
+      setting: "LOCAL_EMBEDDING_API_KEY",
+      label: "Local embedding model API key",
+    },
+    extraOptions: [LOCAL_EMBEDDINGS_URL_OPTION],
+    secretSettings: ["LOCAL_EMBEDDING_API_KEY"],
+    successNoun: "the local embedding model",
+    purpose: "embeddings",
+  },
+];
+
+/** The flags of every provider that does what this one does. */
+export const useFlagsLike = (provider: ProviderSpec): SettingName[] => [
+  ...new Set(
+    (provider.purpose === "embeddings" ? EMBEDDING_PROVIDERS : PROVIDERS).map(
+      ({ useFlag }) => useFlag,
+    ),
+  ),
 ];
 
 export function getProvider(id: string): ProviderSpec | undefined {

@@ -6,6 +6,7 @@ export * as testCase from "@/test-case";
 export * as tracing from "@/tracing";
 export * as openai from "@/openai";
 export * as metrics from "@/metrics";
+export * as classifiers from "@/classifiers";
 export * as governance from "@/governance";
 
 // Export common utilities

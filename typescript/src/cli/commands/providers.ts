@@ -5,9 +5,10 @@ import * as fs from "fs";
 import { Command, InvalidArgumentError } from "commander";
 import { editSettings, type SettingsDraft } from "@/config/settings";
 import {
+  EMBEDDING_PROVIDERS,
   ownedSettings,
   PROVIDERS,
-  USE_LLM_FLAGS,
+  useFlagsLike,
   COST_OPTION_HELP,
   type ProviderSpec,
 } from "@/cli/providers";
@@ -48,7 +49,7 @@ function switchModelProvider(
   draft: SettingsDraft,
   provider: ProviderSpec,
 ): void {
-  for (const flag of USE_LLM_FLAGS) {
+  for (const flag of useFlagsLike(provider)) {
     if (flag !== provider.useFlag) {
       (draft as Record<string, unknown>)[flag] = null;
     }
@@ -56,10 +57,15 @@ function switchModelProvider(
   (draft as Record<string, unknown>)[provider.useFlag] = true;
 }
 
+const roleOf = ({ purpose }: ProviderSpec) =>
+  purpose === "embeddings" ? "embedding" : "LLM";
+
 function registerSetCommand(program: Command, provider: ProviderSpec): void {
   const command = program
     .command(`set-${provider.id}`)
-    .description(`Configure ${provider.label} as the active LLM provider.`)
+    .description(
+      `Configure ${provider.label} as the active ${roleOf(provider)} provider.`,
+    )
     .option(
       "-m, --model <model>",
       provider.modelHelp ?? "Model identifier to use for this provider.",
@@ -207,7 +213,8 @@ function registerSetCommand(program: Command, provider: ProviderSpec): void {
         quiet: options.quiet as boolean | undefined,
         successMessage:
           `🙌 Congratulations! You're now using ${provider.successNoun ?? provider.label} ` +
-          `\`${effectiveModel}\` for all evals that require an LLM.`,
+          `\`${effectiveModel}\` for all evals that require ` +
+          (provider.purpose === "embeddings" ? "text embeddings." : "an LLM."),
       });
     });
 }
@@ -215,7 +222,9 @@ function registerSetCommand(program: Command, provider: ProviderSpec): void {
 function registerUnsetCommand(program: Command, provider: ProviderSpec): void {
   const command = program
     .command(`unset-${provider.id}`)
-    .description(`Unset ${provider.label} as the active LLM provider.`)
+    .description(
+      `Unset ${provider.label} as the active ${roleOf(provider)} provider.`,
+    )
     .option(
       "-s, --save [target]",
       `Remove only the ${provider.label} related environment variables from a ` +
@@ -269,7 +278,7 @@ function registerUnsetCommand(program: Command, provider: ProviderSpec): void {
 }
 
 export function registerProviderCommands(program: Command): void {
-  for (const provider of PROVIDERS) {
+  for (const provider of [...PROVIDERS, ...EMBEDDING_PROVIDERS]) {
     registerSetCommand(program, provider);
     registerUnsetCommand(program, provider);
   }

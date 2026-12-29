@@ -1,3 +1,9 @@
+import {
+  CLASSIFICATION_HEADERS,
+  CLASSIFIER_SUMMARY_HEADERS,
+  classificationRow,
+  classifierSummary,
+} from "@/evaluate/classification-report";
 import type { MetricData, TestResult } from "@/evaluate/types";
 
 const STYLE = `
@@ -62,20 +68,38 @@ export function renderHtmlReport(
           `<dt>${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd>`,
       )
       .join("");
+    const classifications = (result.classifications ?? []).map((each) =>
+      Object.values(classificationRow(each)),
+    );
+    const [style, icon] =
+      result.success === undefined
+        ? ["", "➖"]
+        : result.success
+          ? ["pass", "✅"]
+          : ["fail", "❌"];
     return (
-      `<section class="${result.success ? "pass" : "fail"}">` +
-      `<h2>${result.success ? "✅" : "❌"} ${escapeHtml(result.name)}</h2>` +
+      `<section class="${style}">` +
+      `<h2>${icon} ${escapeHtml(result.name)}</h2>` +
       `<dl>${fields}</dl>` +
-      table(["Status", "Metric", "Score", "Threshold", "Reason"], metrics) +
+      (metrics.length > 0 || classifications.length === 0
+        ? table(["Status", "Metric", "Score", "Threshold", "Reason"], metrics)
+        : "") +
+      (classifications.length > 0
+        ? table(CLASSIFICATION_HEADERS, classifications)
+        : "") +
       "</section>"
     );
   });
   const summary = aggregates.length
     ? `<section><h2>Aggregate Metrics</h2>${table(["Metric", "Average Score", "Pass Rate", "Total"], aggregates)}</section>`
     : "";
+  const classifiers = classifierSummary(results);
+  const classifierSection = classifiers.length
+    ? `<section><h2>Aggregate Classifiers</h2>${table(CLASSIFIER_SUMMARY_HEADERS, classifiers)}</section>`
+    : "";
   return (
     `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">` +
     `<title>DeepEval Evaluation Results</title><style>${STYLE}</style></head>` +
-    `<body><h1>🚀 DeepEval Evaluation Results</h1>${cases.join("\n")}${summary}</body></html>\n`
+    `<body><h1>🚀 DeepEval Evaluation Results</h1>${cases.join("\n")}${summary}${classifierSection}</body></html>\n`
   );
 }

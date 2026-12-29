@@ -85,3 +85,16 @@ export {
   PortkeyModel,
   type PortkeyModelOptions,
 } from "@/models/gateways/portkey-model";
+
+// Embedding models, to compare what texts mean.
+export {
+  AzureOpenAIEmbeddingModel,
+  DeepEvalBaseEmbeddingModel,
+  LocalEmbeddingModel,
+  OllamaEmbeddingModel,
+  OpenAIEmbeddingModel,
+  type AzureOpenAIEmbeddingModelOptions,
+  type LocalEmbeddingModelOptions,
+  type OllamaEmbeddingModelOptions,
+  type OpenAIEmbeddingModelOptions,
+} from "@/models/embeddings";

@@ -10,6 +10,10 @@ import { CACHE_FILE, HIDDEN_DIR } from "@/constants";
 import { isReadOnlyFileSystem } from "@/config/utils";
 import { getLogger } from "@/logger";
 import { ConversationalTestCase, resolveRetrievalContext } from "@/test-case";
+import type {
+  BaseClassifier,
+  Classification,
+} from "@/classifiers/base-classifier";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
 import { toJsonSchema } from "@/models/utils";
 import type { AnyTestCase, MetricData } from "@/evaluate/types";
@@ -50,9 +54,19 @@ interface CachedMetric {
   configuration: MetricConfiguration;
 }
 
+interface CachedClassifications {
+  /** The classifier's. */
+  name: string;
+  classifications: Classification[];
+  /** As JSON. */
+  configuration: string;
+}
+
 interface CacheFile {
   version: number;
   testCases: Record<string, CachedMetric[]>;
+  /** Not in a file from before there were classifiers. */
+  classifications?: Record<string, CachedClassifications[]>;
 }
 
 function cachePath(): string {
@@ -61,6 +75,7 @@ function cachePath(): string {
 
 let loaded: CacheFile | null = null;
 const pending = new Map<string, CachedMetric[]>();
+const pendingClassifications = new Map<string, CachedClassifications[]>();
 
 function emptyCache(): CacheFile {
   return { version: CACHE_VERSION, testCases: {} };
@@ -234,10 +249,58 @@ export function cacheMetricData(
   ]);
 }
 
+/** Its functions, such as prompt overrides, count as their source text. */
+const classifierConfiguration = (
+  classifier: BaseClassifier,
+): string | undefined =>
+  JSON.stringify(classifier.cacheConfiguration(), (_key, value) =>
+    typeof value === "function" ? String(value) : value,
+  );
+
+const isSameClassifier = (
+  a: Omit<CachedClassifications, "classifications">,
+  b: Omit<CachedClassifications, "classifications">,
+) => a.name === b.name && a.configuration === b.configuration;
+
+export function getCachedClassifications(
+  testCase: AnyTestCase,
+  classifier: BaseClassifier,
+): Classification[] | null {
+  const configuration = classifierConfiguration(classifier);
+  if (configuration === undefined || !isCacheable(testCase)) return null;
+  const { name } = classifier;
+  const entries = readCache().classifications?.[testCaseCacheKey(testCase)];
+  const hit = entries?.find((entry) =>
+    isSameClassifier(entry, { name, configuration }),
+  );
+  // The caller can change what it gets.
+  return hit?.classifications.length
+    ? structuredClone(hit.classifications)
+    : null;
+}
+
+export function cacheClassifications(
+  testCase: AnyTestCase,
+  classifier: BaseClassifier,
+  classifications: Classification[],
+): void {
+  const configuration = classifierConfiguration(classifier);
+  if (configuration === undefined || !isCacheable(testCase)) return;
+  const key = testCaseCacheKey(testCase);
+  const entry = { name: classifier.name, classifications, configuration };
+  pendingClassifications.set(key, [
+    ...(pendingClassifications.get(key) ?? []).filter(
+      (other) => !isSameClassifier(other, entry),
+    ),
+    entry,
+  ]);
+}
+
 export function flushCache(): void {
-  if (pending.size === 0) return;
+  if (pending.size === 0 && pendingClassifications.size === 0) return;
   if (isReadOnlyFileSystem()) {
     pending.clear();
+    pendingClassifications.clear();
     return;
   }
 
@@ -263,11 +326,19 @@ export function flushCache(): void {
     );
     onDisk.testCases[key] = [...merged, ...entries];
   }
+  for (const [key, entries] of pendingClassifications) {
+    onDisk.classifications ??= {};
+    const others = (onDisk.classifications[key] ?? []).filter(
+      (other) => !entries.some((entry) => isSameClassifier(entry, other)),
+    );
+    onDisk.classifications[key] = [...others, ...entries];
+  }
 
   try {
     fs.mkdirSync(path.dirname(cachePath()), { recursive: true });
     fs.writeFileSync(cachePath(), JSON.stringify(onDisk), "utf-8");
     pending.clear();
+    pendingClassifications.clear();
     loaded = onDisk;
   } catch (error) {
     logger.warning(`Could not write ${CACHE_FILE}`, error as Error);
@@ -276,6 +347,7 @@ export function flushCache(): void {
 
 export function clearCache(): void {
   pending.clear();
+  pendingClassifications.clear();
   loaded = null;
   if (isReadOnlyFileSystem()) return;
   try {
