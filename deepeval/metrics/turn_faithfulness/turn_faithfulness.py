@@ -159,14 +159,10 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
                     return self.score
 
                 unit_interactions = get_unit_interactions(test_case.turns)
-                turns_windows: List[List[Turn]] = [
-                    list(itertools.chain(*window))
-                    for window in get_turns_in_sliding_window(
-                        unit_interactions, self.window_size
-                    )
-                ]
                 scores = []
-                for window in turns_windows:
+                for window in get_turns_in_sliding_window(
+                    unit_interactions, self.window_size
+                ):
                     scores.extend(
                         self._get_faithfulness_scores(window, multimodal)
                     )
@@ -203,12 +199,6 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
                 return self.score
 
             unit_interactions = get_unit_interactions(test_case.turns)
-            turns_windows: List[List[Turn]] = [
-                list(itertools.chain(*window))
-                for window in get_turns_in_sliding_window(
-                    unit_interactions, self.window_size
-                )
-            ]
             scores = []
             tasks = []
 
@@ -217,7 +207,9 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
                     await self._a_get_faithfulness_scores(window, multimodal)
                 )
 
-            for window in turns_windows:
+            for window in get_turns_in_sliding_window(
+                unit_interactions, self.window_size
+            ):
                 tasks.append(get_individual_scores(window))
             await asyncio.gather(*tasks)
             self.score = self._calculate_score(scores)
@@ -236,23 +228,14 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
             return self.score
 
     async def _a_get_faithfulness_scores(
-        self, turns_window: List[Turn], multimodal: bool
+        self, interactions_window: List[List[Turn]], multimodal: bool
     ):
 
         windows_scores = []
 
-        user_content = ""
-        assistant_content = ""
-        retrieval_context = []
-        for turn in turns_window:
-            if turn.role == "user":
-                user_content += f"\n{turn.content} "
-            else:
-                assistant_content += f"\n{turn.content}"
-                if turn.retrieval_context is not None:
-                    retrieval_context.extend(
-                        retrieval_context_to_strings(turn.retrieval_context)
-                    )
+        user_content, assistant_content, retrieval_context = (
+            self._get_window_contents(interactions_window)
+        )
 
         truths = await self._a_generate_truths(retrieval_context, multimodal)
         claims = await self._a_generate_claims(
@@ -274,22 +257,13 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         return windows_scores
 
     def _get_faithfulness_scores(
-        self, turns_window: List[Turn], multimodal: bool
+        self, interactions_window: List[List[Turn]], multimodal: bool
     ):
         windows_scores = []
 
-        user_content = ""
-        assistant_content = ""
-        retrieval_context = []
-        for turn in turns_window:
-            if turn.role == "user":
-                user_content += f"\n{turn.content} "
-            else:
-                assistant_content += f"\n{turn.content}"
-                if turn.retrieval_context is not None:
-                    retrieval_context.extend(
-                        retrieval_context_to_strings(turn.retrieval_context)
-                    )
+        user_content, assistant_content, retrieval_context = (
+            self._get_window_contents(interactions_window)
+        )
 
         truths = self._generate_truths(retrieval_context, multimodal)
         claims = self._generate_claims(
@@ -309,6 +283,29 @@ class TurnFaithfulnessMetric(BaseConversationalMetric):
         windows_scores.append(interaction_score)
 
         return windows_scores
+
+    def _get_window_contents(
+        self, interactions_window: List[List[Turn]]
+    ) -> Tuple[str, str, List[str]]:
+        # Claims come from the window's last interaction only: earlier
+        # interactions are scored by their own windows. Their retrieval
+        # context still counts as evidence for the last reply.
+        retrieval_context = []
+        for turn in itertools.chain(*interactions_window):
+            if turn.role == "assistant" and turn.retrieval_context is not None:
+                retrieval_context.extend(
+                    retrieval_context_to_strings(turn.retrieval_context)
+                )
+
+        user_content = ""
+        assistant_content = ""
+        for turn in interactions_window[-1]:
+            if turn.role == "user":
+                user_content += f"\n{turn.content} "
+            else:
+                assistant_content += f"\n{turn.content}"
+
+        return user_content, assistant_content, retrieval_context
 
     async def _a_generate_truths(
         self, retrieval_context: str, multimodal: bool
