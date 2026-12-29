@@ -166,6 +166,26 @@ def test_a_step_the_decision_model_finds_natural_is_dismissed():
     assert metric.score_breakdown["dismissed_events"] == 1
 
 
+def test_only_jumps_the_pitch_rule_detects_count_when_the_audio_check_fails():
+    turns = clean_turns()
+    set_audio(cracked_vowel(3.0, crack_seconds=0.2))(turns[1])
+    set_audio(cracked_vowel(3.0, crack_seconds=0.12))(turns[3])
+    model = FakeAudioDecisionModel(error=RuntimeError("offline"))
+    metric = measure(
+        AbruptPitchJumpMetric(
+            threshold=1.0, eval_mode="hybrid", audio_decision_model=model
+        ),
+        turns,
+    )
+
+    assert len(model.clips) == 2
+    assert metric.score == pytest.approx(2 / 3)
+    assert metric.success is False
+    assert metric.score_breakdown["dismissed_events"] == 1
+    [event] = metric.score_breakdown["events"]
+    assert event["turn"] == 1
+
+
 def test_a_step_down_is_never_sent_to_the_decision_model():
     metric, model = _with_model(cracked_vowel(3.0, semitones=-8), 0.9)
     assert metric.score == 1.0

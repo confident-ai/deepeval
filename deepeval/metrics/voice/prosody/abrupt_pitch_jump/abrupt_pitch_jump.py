@@ -1,5 +1,7 @@
 from typing import Optional
 
+from pydantic import PrivateAttr
+
 from deepeval.metrics.voice.utils.defects import (
     agent_reply_measurements,
     DefectShare,
@@ -30,6 +32,11 @@ from deepeval.metrics.voice.utils.analysis import (
 from deepeval.metrics.voice.utils.events import MOMENT, VoiceEvent, placed
 
 PITCH_FRAME_SECONDS = PITCH_FRAME_MS / 1000
+
+
+class _PitchJump(VoiceEvent):
+    # DefectShare copies each event to add timing information.
+    _detected_by_rule: bool = PrivateAttr(default=False)
 
 
 class AbruptPitchJumpMetric(BaseDefectMetric):
@@ -77,7 +84,6 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
         )
         self.use_speech_detection = use_speech_detection
         self._use_audio_decision_model(audio_decision_model, eval_mode)
-        self._certain_jumps = set()
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
         replies = agent_replies(test_case, self.use_speech_detection)
@@ -91,7 +97,6 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
         ]
         eligible_turns = []
         defects = []
-        self._certain_jumps = set()
         for turn, reply in measurements.items():
             if not reply.voiced_pitch_frames:
                 skipped.append(
@@ -128,12 +133,11 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
                     jump = self._jump(
                         replies, turn, at, "Pitch jumped abruptly"
                     )
-                    defects.append(jump)
-                    if any(
+                    jump._detected_by_rule = any(
                         abs(at - sure) <= PITCH_FRAME_SECONDS
                         for sure in certain
-                    ):
-                        self._certain_jumps.add(id(jump))
+                    )
+                    defects.append(jump)
                 continue
             for at, landing_hz in zip(
                 reply.pitch_jump_times, reply.pitch_jump_landings_hz
@@ -166,7 +170,7 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
     def _counts_unheard(self, event: VoiceEvent) -> bool:
         # A step flagged only for the model to hear doesn't count unheard;
         # one the pitch rule alone would flag still does.
-        return id(event) in self._certain_jumps
+        return isinstance(event, _PitchJump) and event._detected_by_rule
 
     @staticmethod
     def _jump(
@@ -175,9 +179,9 @@ class AbruptPitchJumpMetric(BaseDefectMetric):
         at: float,
         description: str,
         **measured,
-    ) -> VoiceEvent:
+    ) -> _PitchJump:
         # The step sits between two 40 ms frames; mark both.
-        return VoiceEvent(
+        return _PitchJump(
             type="pitch_jump",
             **replies.key(reply_key),
             mark=MOMENT,
