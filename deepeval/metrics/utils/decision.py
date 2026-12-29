@@ -24,6 +24,7 @@ from deepeval.config.voice_eval_mode import VoiceEvalMode
 from deepeval.config.eval_mode import CodeScoredEvalMode
 from deepeval.errors import ContextWindowExceededError, DeepEvalError
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.models.utils import EvaluationCost
 from deepeval.metrics.base_metric import (
     BaseMetric,
     BaseConversationalMetric,
@@ -615,6 +616,15 @@ def _score_from_raw_response(
     weighted_score_fn: Callable[[int, Any], Union[int, float]],
 ) -> Tuple[Union[int, float], str]:
     _accrue(metric, cost)
+    # Raw judges can report usage even when the price is unknown.
+    if not isinstance(cost, EvaluationCost):
+        usage = getattr(res, "usage", None)
+        input_tokens = getattr(usage, "prompt_tokens", None)
+        output_tokens = getattr(usage, "completion_tokens", None)
+        metric._accrue_tokens(
+            input_tokens if isinstance(input_tokens, int) else None,
+            output_tokens if isinstance(output_tokens, int) else None,
+        )
     data = trimAndLoadJson(res.choices[0].message.content, metric)
     reason = data["reason"]
     score = data["score"]
