@@ -1,4 +1,5 @@
 import re
+import warnings
 from dataclasses import dataclass
 from typing import (
     Any,
@@ -102,11 +103,31 @@ def _verdicts_from_json(
     verdict_cls: Type[SchemaType],
     allowed: Tuple[Verdict, ...],
 ) -> List[SchemaType]:
+    received = data.get("verdicts", []) or []
     verdicts: List[SchemaType] = []
-    for item in data.get("verdicts", []) or []:
+    for item in received:
         verdict = verdict_from_json(item, verdict_cls, allowed)
         if verdict is not None:
             verdicts.append(verdict)
+
+    dropped = len(received) - len(verdicts)
+    if dropped:
+        if not verdicts:
+            raise DeepEvalError(
+                f"The evaluation LLM returned {len(received)} verdict(s), "
+                "but all of them were unparseable (a verdict must start "
+                "with one of: "
+                f"{', '.join(v.value for v in allowed)}). Scoring the "
+                "empty list would read as a pass. Please use a better "
+                "evaluation model."
+            )
+        warnings.warn(
+            f"{dropped} of {len(received)} verdicts returned by the "
+            "evaluation LLM were unparseable and dropped from scoring; "
+            "the score is over the remaining verdicts only.",
+            UserWarning,
+            stacklevel=2,
+        )
     return verdicts
 
 
