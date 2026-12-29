@@ -1,3 +1,4 @@
+import re
 from importlib import resources
 
 from deepeval.benchmarks.big_bench_hard.task import BigBenchHardTask
@@ -33,9 +34,8 @@ class BigBenchHardTemplate:
         with resources.open_text(package_path, filename) as file:
             file_content = file.read()
 
-        # Split the content into sections
-        sections = file_content.split("\n\n")
-        return sections
+        # A task description can span several paragraphs (e.g. SNARKS).
+        return re.split(r"\n\n(?=Q: )", file_content)
 
     def get_filename(task):
         # generate prompts
