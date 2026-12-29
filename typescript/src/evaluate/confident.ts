@@ -7,6 +7,7 @@ import {
   resolveRetrievalContext,
 } from "@/test-case";
 import type { Classification } from "@/classifiers/base-classifier";
+import { defaultTestRunIdentifier } from "@/evaluate/test-run/identifier";
 import type { SimulationStream } from "@/evaluate/test-run/stream";
 import { toApiImages } from "@/test-case/mllm-image";
 import {
@@ -227,7 +228,10 @@ async function sendTestRun(
     runDuration,
     evaluationCost: hasCost ? totalCost : undefined,
     official: official || undefined,
-    identifier: identifier || undefined,
+    identifier:
+      identifier ||
+      stream?.name ||
+      defaultTestRunIdentifier(new Date(Date.now() - runDuration * 1000)),
     datasetAlias: datasetAlias || undefined,
     datasetId: datasetId || undefined,
     datasetVersion: datasetVersion || undefined,

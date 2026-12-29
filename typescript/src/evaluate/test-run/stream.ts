@@ -17,6 +17,7 @@ import { getSettings } from "@/config/settings";
 import type { ConversationalGolden } from "@/dataset/golden";
 import { convertTool, convertTurn } from "@/evaluate/confident";
 import type { PersistedCase } from "@/evaluate/confident";
+import { defaultTestRunIdentifier } from "@/evaluate/test-run/identifier";
 import { getLogger } from "@/logger";
 import { ConversationalTestCase, LLMTestCase, type Turn } from "@/test-case";
 import { getIsRunningDeepEval, isConfident } from "@/utils";
@@ -30,6 +31,11 @@ const HEARTBEAT_MS = 30_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const STOP_TIMEOUT_MS = 10_000;
 const COMPLETE_TIMEOUT_MS = 300_000;
+/** How long to wait for what hasn't been sent, when the run ends. */
+const FLUSH_TIMEOUT_MS = 60_000;
+const STOP_FLUSH_TIMEOUT_MS = 3_000;
+const MAX_SEND_ATTEMPTS = 3;
+const SIGNALS = ["SIGINT", "SIGTERM"] as const;
 const MAX_REJECTIONS = 3;
 const MAX_REPAIR_ROUNDS = 2;
 
@@ -54,6 +60,10 @@ export class SimulationStream {
   private readonly heartbeat: NodeJS.Timeout;
   private rejections = 0;
   private isClosed = false;
+  /** Set once it has taken too long to send what's left. */
+  private hasGivenUp = false;
+  /** What the run is called on Confident AI, unless it's given a name. */
+  readonly name = defaultTestRunIdentifier(new Date());
 
   /** Joins the open run, as several simulations can be evaluated together. */
   static open(): { stream: SimulationStream; isNew: boolean } | undefined {
@@ -90,13 +100,14 @@ export class SimulationStream {
     this.heartbeat = setInterval(() => this.flush(true), HEARTBEAT_MS);
     this.heartbeat.unref();
     process.once("beforeExit", this.cancelUnclaimed);
+    for (const signal of SIGNALS) process.once(signal, this.cancelOnSignal);
   }
 
   private async start(): Promise<StreamedRun | undefined> {
     try {
       const { data, link } = await this.send(
         Endpoints.TEST_RUN_STREAM_ENDPOINT,
-        { conversational: true },
+        { conversational: true, identifier: this.name },
         { timeoutMs: STOP_TIMEOUT_MS },
       );
       if (!data?.id) return undefined;
@@ -165,12 +176,12 @@ export class SimulationStream {
 
   private async post(events: StreamEvent[]): Promise<void> {
     const run = await this.started;
-    if (!run || this.rejections >= MAX_REJECTIONS) return;
+    if (!run || this.hasGivenUp || this.rejections >= MAX_REJECTIONS) return;
     try {
       await this.send(
         Endpoints.TEST_RUN_STREAM_EVENTS_ENDPOINT,
         { events },
-        { timeoutMs: REQUEST_TIMEOUT_MS },
+        { timeoutMs: REQUEST_TIMEOUT_MS, maxAttempts: MAX_SEND_ATTEMPTS },
         run.testRunId,
       );
       this.rejections = 0;
@@ -210,7 +221,7 @@ export class SimulationStream {
     summary: Record<string, unknown>,
     cases: PersistedCase[],
   ): Promise<StreamedRun | undefined> {
-    const run = await this.close();
+    const run = await this.close(FLUSH_TIMEOUT_MS);
     if (!run || this.rejections >= MAX_REJECTIONS) return undefined;
     const byUuid = new Map(
       cases.map((each) => [each.streamUuid ?? randomUUID(), each]),
@@ -266,7 +277,7 @@ export class SimulationStream {
 
   /** Stop the run early, keeping what was sent. */
   async stop(reason: "cancelled" | "failed"): Promise<void> {
-    const run = await this.close();
+    const run = await this.close(STOP_FLUSH_TIMEOUT_MS);
     if (!run) return;
     try {
       await this.send(
@@ -282,20 +293,52 @@ export class SimulationStream {
     }
   }
 
-  private async close(): Promise<StreamedRun | undefined> {
+  private async close(
+    flushTimeoutMs: number,
+  ): Promise<StreamedRun | undefined> {
     this.release();
     clearInterval(this.heartbeat);
     const flushed = this.flush();
     this.isClosed = true;
-    await flushed;
-    return this.started;
+    // Until it's created there's no run to send anything to, or to stop.
+    const run = await within(STOP_TIMEOUT_MS, this.started);
+    if (run) await within(flushTimeoutMs, flushed);
+    this.hasGivenUp = true;
+    return run;
   }
 
   private release(): void {
     if (open === this) open = undefined;
     process.off("beforeExit", this.cancelUnclaimed);
+    for (const signal of SIGNALS) process.off(signal, this.cancelOnSignal);
   }
 
   /** Nothing evaluated it, so it would look like it's still going. */
   private readonly cancelUnclaimed = () => void this.stop("cancelled");
+
+  private readonly cancelOnSignal = async (signal: NodeJS.Signals) => {
+    console.log(
+      "Cancelling this test run on Confident AI... (press Ctrl+C again to stop waiting)",
+    );
+    await this.stop("cancelled");
+    // Listening for the signal is what kept it from ending the process. That's
+    // left to any other listener, which has been told as well.
+    if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
+  };
+}
+
+/** `undefined` if it takes longer. */
+async function within<T>(
+  milliseconds: number,
+  promise: Promise<T>,
+): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), milliseconds);
+  });
+  try {
+    return await Promise.race([promise, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

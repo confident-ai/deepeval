@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as cliProgress from "cli-progress";
 import { z, type ZodType } from "zod";
 import type { ConversationalGolden } from "@/dataset/golden";
+import { parseTurns } from "@/dataset/utils";
 import { mapWithConcurrency } from "@/env-flags";
 import { SimulationStream } from "@/evaluate/test-run/stream";
 import { getLogger } from "@/logger";
@@ -30,6 +31,8 @@ import {
 import { VoiceChannel, VoiceRun } from "@/simulate/voice-channel";
 import { captureConversationSimulatorRun } from "@/telemetry";
 import { ConversationalTestCase, Turn } from "@/test-case";
+import { turnTexts } from "@/test-case/conversational-test-case";
+import { checkIfMultimodal } from "@/test-case/mllm-image";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { isConfident } from "@/utils";
 import { VoiceConfig } from "@/voice/config";
@@ -217,6 +220,7 @@ export class ConversationSimulator {
     const goldens = args.conversationalGoldens;
     const maxUserSimulations = resolveMaxUserSimulations(args);
 
+    this.assertReadsImages(goldens);
     captureConversationSimulatorRun(goldens.length);
     this.simulationCost = 0;
     const platform = this.usesPlatform()
@@ -311,9 +315,8 @@ export class ConversationSimulator {
       );
     const maxUserSimulations = resolveMaxUserSimulations(args);
 
-    const turns = (args.turns ?? golden.turns ?? []).map((turn) =>
-      turn instanceof Turn ? turn : new Turn(turn),
-    );
+    this.assertReadsImages([golden]);
+    const turns = parseTurns(args.turns ?? golden.turns ?? []);
     const state: SimulationState = previous
       ? { ...previous, nodeVisits: { ...previous.nodeVisits } }
       : {
@@ -666,6 +669,32 @@ export class ConversationSimulator {
       simulationGraph === undefined &&
       language === undefined &&
       isConfident()
+    );
+  }
+
+  /** Before a call or a test run is opened, that it would fail in. */
+  private assertReadsImages(goldens: ConversationalGolden[]): void {
+    if (this.usesPlatform()) return;
+    const hasImages = goldens.some((golden) =>
+      checkIfMultimodal(
+        [
+          golden.scenario,
+          golden.expectedOutcome,
+          golden.userDescription,
+          ...(golden.context ?? []),
+          ...turnTexts(golden.turns),
+        ].join(" "),
+      ),
+    );
+    if (!hasImages) return;
+    const model = this.simulatorModel();
+    if (model.supportsMultimodal()) return;
+    const alternatives = model.multimodalAlternatives();
+    throw new Error(
+      `The simulator model '${model.getModelName()}' can't read the images in your goldens.` +
+        (alternatives.length > 0
+          ? ` Models from this provider that can: ${alternatives.join(", ")}.`
+          : ""),
     );
   }
 

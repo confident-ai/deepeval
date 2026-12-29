@@ -12,7 +12,7 @@ import {
 import { BaseClassifier } from "@/classifiers";
 import { resetSettings } from "@/config/settings";
 import { evaluate } from "@/evaluate";
-import { ConversationalTestCase, Turn } from "@/test-case";
+import { ConversationalTestCase, MLLMImage, ToolCall, Turn } from "@/test-case";
 
 /** Answers each kind of prompt the simulator sends. */
 class FakeModel extends DeepEvalBaseLLM {
@@ -473,6 +473,28 @@ describe("nextTurn", () => {
     expect(state).toEqual(before);
   });
 
+  test("turns that were sent as JSON keep their tool calls", async () => {
+    const simulator = new ConversationSimulator({ simulatorModel: model });
+    const { turns, state } = await simulator.nextTurn({ golden: golden() });
+    const toolsCalled = [new ToolCall({ name: "lookup" })];
+    turns.push(new Turn({ role: "assistant", content: "ok", toolsCalled }));
+    const next = await simulator.nextTurn({
+      golden: golden(),
+      state,
+      turns: JSON.parse(JSON.stringify(turns)),
+    });
+    expect(next.turns[1].toolsCalled?.[0]).toBeInstanceOf(ToolCall);
+  });
+
+  test("a model that can't see is refused goldens with images", async () => {
+    const scenario = `Asks about ${new MLLMImage({ url: "https://x/y.png" })}`;
+    await expect(
+      new ConversationSimulator({ simulatorModel: model }).nextTurn({
+        golden: golden({ scenario }),
+      }),
+    ).rejects.toThrow("can't read the images");
+  });
+
   test("a state from another graph is rejected", async () => {
     await expect(
       new ConversationSimulator({ simulatorModel: model }).nextTurn({
@@ -570,6 +592,22 @@ describe("streaming to Confident AI", () => {
     const { conversations } = await simulate({}, { stream: true });
     await evaluateAll(conversations);
     expect(bodiesTo("/v1/test-run")).toHaveLength(1);
+  });
+
+  test("the run has a name, and keeps it", async () => {
+    const { conversations } = await simulate({}, { stream: true });
+    await evaluateAll(conversations);
+    const [{ identifier }] = bodiesTo("/v1/test-run/stream");
+    expect(identifier).toMatch(/^Deepeval Run \w{3} \d+ \d+:\d\d [ap]m$/);
+    expect(bodiesTo("/complete")[0].identifier).toBe(identifier);
+  });
+
+  test("it stops listening for signals once the run has ended", async () => {
+    const before = process.listenerCount("SIGINT");
+    const { conversations } = await simulate({}, { stream: true });
+    expect(process.listenerCount("SIGINT")).toBe(before + 1);
+    await evaluateAll(conversations);
+    expect(process.listenerCount("SIGINT")).toBe(before);
   });
 
   test("a simulation that fails ends its run", async () => {

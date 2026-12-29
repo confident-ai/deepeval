@@ -13,7 +13,7 @@ import {
   toAudio,
   type Pcm,
 } from "@/voice/pcm";
-import { now, type AgentEvent } from "@/voice/turn";
+import { now, type AgentEvent, type AgentSpeech } from "@/voice/turn";
 
 const logger = getLogger("deepeval.voice.interruption");
 
@@ -27,6 +27,8 @@ const POLL_S = 0.05;
 const EMPTY_TURN_GRACE_S = 1;
 /** Transcribers can miss a word that's cut off without silence after it. */
 const TRANSCRIPTION_PAD_S = 0.3;
+/** Anything shorter that the caller cut off isn't worth a turn. */
+const MIN_CUT_OFF_S = 0.2;
 
 interface Persistence {
   /** How long the caller talks over an agent that goes on. */
@@ -87,6 +89,8 @@ export interface InterruptibleReplyOptions {
   turns: Turn[];
   /** When the caller stopped speaking. */
   askedAt: number;
+  /** What the agent gave up on saying when the caller spoke. */
+  cutOff?: AgentSpeech;
   interjection?: Promise<Interjection | undefined>;
   transcribe(pcm: Pcm): Promise<string>;
   /** Seconds since the call began. */
@@ -144,10 +148,12 @@ class InterruptibleExchange {
   private ready?: Interjection;
   private deadline: number;
   private last?: Turn;
+  private cutOff?: Turn;
   /** Speaking and transcribing, which listening doesn't stop for. */
   private readonly inBackground: Promise<void>[] = [];
 
   constructor(private readonly options: InterruptibleReplyOptions) {
+    this.recordCutOff();
     this.reply = this.nextReply(options.askedAt);
     this.deadline = now() + options.line.maxTurnTimeoutS;
     options.interjection?.then(
@@ -166,7 +172,7 @@ class InterruptibleExchange {
       if (event) this.hear(event, at);
       if (event?.callEnded || now() >= this.deadline) {
         this.record({ isUnfinished: !event?.callEnded });
-        return this.last;
+        return this.last ?? this.cutOff;
       }
       if (line.isHeld()) {
         // Waiting on us isn't the agent's own silence.
@@ -180,7 +186,7 @@ class InterruptibleExchange {
       );
       if (this.isOver(at, event)) {
         this.record({});
-        return this.last;
+        return this.last ?? this.cutOff;
       }
     }
   }
@@ -344,6 +350,24 @@ class InterruptibleExchange {
       this.quietMs(at) >= line.endOfTurnSilenceMs &&
       !line.isHeld()
     );
+  }
+
+  private recordCutOff(): void {
+    const { cutOff, turns, interrupter, inCall } = this.options;
+    const { pcm, startedAt } = cutOff ?? {};
+    if (!pcm || startedAt === undefined || secondsOf(pcm) < MIN_CUT_OFF_S)
+      return;
+    interrupter.replyBegan();
+    const text = cutOff?.transcript ?? "";
+    this.cutOff = new Turn({
+      role: "assistant",
+      content: text,
+      audio: toAudio(pcm, inCall(startedAt)),
+      latencyMs: 0,
+      interrupted: true,
+    });
+    turns.push(this.cutOff);
+    this.transcribeLater(this.cutOff, pcm, text, false);
   }
 
   /** Add what was heard of the reply to the conversation. */

@@ -455,6 +455,59 @@ describe("a voice simulation", () => {
     expect(stt.languages).toEqual([]);
   });
 
+  const interrupting = {
+    interruptionBehavior: { every: [50, 50], overlap: "yield" },
+  };
+
+  test("a reply that comes too late doesn't answer the next question", async () => {
+    let asked = 0;
+    const connector = new CallbackVoiceConnector(
+      async () => {
+        const reply = ++asked;
+        if (reply === 1) await new Promise((done) => setTimeout(done, 500));
+        return { audio: toAudio(pcm(100)), transcript: `reply ${reply}` };
+      },
+      { sampleRate: RATE },
+    );
+    Object.assign(connector, {
+      timing: { endOfTurnSilenceMs: 60, maxTurnTimeoutS: 0.3 },
+    });
+    const { conversation } = await simulate(connector, interrupting, {
+      args: { maxUserSimulations: 3 },
+    });
+    expect(
+      conversation.turns
+        .filter(({ role }) => role === "assistant")
+        .map(({ content }) => content),
+    ).toEqual(["", "reply 2", "reply 3"]);
+  });
+
+  test("what the agent gave up on saying is recorded as cut off", async () => {
+    class TalksFirst extends FakeLine {
+      protected async sendPcm({ samples }: Pcm) {
+        this.sent.push(samples);
+        const startedAt = now();
+        if (this.sent.length === 1) this.speak("one moment");
+        await new Promise((done) => setTimeout(done, 50));
+        const speechEndedAt = now();
+        this.speak("reply");
+        return { startedAt, speechEndedAt };
+      }
+    }
+    const { conversation } = await simulate(
+      new TalksFirst({ maxTurnTimeoutS: 2 }),
+      interrupting,
+      { args: { maxUserSimulations: 1 } },
+    );
+    expect(conversation.turns).toHaveLength(3);
+    expect(conversation.turns[1]).toMatchObject({
+      role: "assistant",
+      interrupted: true,
+      metadata: { intended_content: "one moment" },
+    });
+    expect(conversation.turns[2].content).toBe("reply");
+  });
+
   test("speaksFirst: false waits for the greeting", async () => {
     const line = new FakeLine();
     line.onConnect = (call) => call.speak("welcome");
@@ -694,6 +747,15 @@ describe("a voice simulation", () => {
 });
 
 describe("connectors", () => {
+  test("a function takes a turnDetection, and only a known one", () => {
+    const create = (turnDetection: string) => () =>
+      new CallbackVoiceConnector(async () => toAudio(pcm(1)), {
+        turnDetection: turnDetection as "patient",
+      });
+    expect(create("patient")().openLine().maxTurnTimeoutS).toBe(120);
+    expect(create("slow")).toThrow("turnDetection");
+  });
+
   test("LiveKit needs credentials, or a token", () => {
     for (const name of ["URL", "API_KEY", "API_SECRET"])
       delete process.env[`LIVEKIT_${name}`];

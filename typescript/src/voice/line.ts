@@ -1,5 +1,10 @@
 import { FRAME_MS, type Pcm } from "@/voice/pcm";
-import { now, type AgentEvent, type AgentEventQueue } from "@/voice/turn";
+import {
+  now,
+  type AgentEvent,
+  type AgentEventQueue,
+  type AgentSpeech,
+} from "@/voice/turn";
 
 export interface SpeakingOptions {
   /** Checked as it's sent, to stop partway. */
@@ -27,8 +32,11 @@ export interface VoiceLine {
   /** Whether the agent is silent because it's waiting on us. */
   isHeld(): boolean;
   heldTimeBetween(start: number, end: number): number;
-  /** Take the caller's turn. The agent's reply is then in `playback`. */
-  say(pcm: Pcm): Promise<SentAudio>;
+  /**
+   * Take the caller's turn. The agent's reply is then in `playback`. `cutOff` is
+   * what it had begun to say before that, and gave up on.
+   */
+  say(pcm: Pcm): Promise<SentAudio & { cutOff?: AgentSpeech }>;
   /** Talk over the agent. */
   interrupt(pcm: Pcm, isStopped: () => boolean): Promise<SentAudio>;
 }
@@ -66,7 +74,19 @@ export class Playback {
   /** Leave what hasn't been heard for whoever listens next. */
   putBack(): void {
     for (const event of this.waiting.reverse()) this.queue.putBack(event);
+    this.forget();
+  }
+
+  /** Drop everything that hasn't been heard. */
+  clear(): void {
+    this.queue.drain();
+    this.forget();
+  }
+
+  private forget(): void {
     this.waiting = [];
+    // Else the next reply is only heard once this one would have been over.
+    this.playedUntil = 0;
   }
 
   private add(event: AgentEvent): void {

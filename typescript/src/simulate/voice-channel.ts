@@ -162,13 +162,16 @@ export class VoiceChannel implements AgentChannel {
     interjection: Promise<Interjection | undefined> | undefined,
   ): Promise<Turn> {
     if (this.hasEnded) return new Turn({ role: "assistant", content: "" });
-    const { startedAt, speechEndedAt } = await line.say(await readPcm(audio));
+    const { startedAt, speechEndedAt, cutOff } = await line.say(
+      await readPcm(audio),
+    );
     audio.startTime = this.inCall(startedAt);
     const reply = await hearInterruptibly({
       line,
       interrupter,
       turns,
       askedAt: speechEndedAt,
+      cutOff,
       interjection,
       transcribe: (pcm) => this.transcribe(toAudio(pcm)),
       inCall: (at) => this.inCall(at),

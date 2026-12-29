@@ -20,6 +20,7 @@ import {
   RealTimePacer,
   sleep,
   turnDetectionTiming,
+  type TurnDetection,
 } from "@/voice/turn";
 
 /** Takes what the caller said, and returns the agent's reply. */
@@ -27,24 +28,41 @@ export type VoiceAgentCallback = (
   audio: Audio,
 ) => Audio | ConnectorTurn | Promise<Audio | ConnectorTurn>;
 
+export interface CallbackConnectorOptions {
+  sampleRate?: number;
+  /**
+   * How long the agent gets to think and speak, for a caller who interrupts.
+   * Defaults to `balanced`.
+   */
+  turnDetection?: TurnDetection;
+}
+
 /** Calls an agent in this process, with no network in between. */
 export class CallbackVoiceConnector extends BaseVoiceConnector {
+  private readonly timing: ReturnType<typeof turnDetectionTiming>;
+
   constructor(
     private readonly agent: VoiceAgentCallback,
-    options: { sampleRate?: number } = {},
+    options: CallbackConnectorOptions = {},
   ) {
     super();
     if (typeof agent !== "function")
       throw new TypeError("'agent' must be a function.");
     this.sampleRate = options.sampleRate ?? this.sampleRate;
+    this.timing = turnDetectionTiming(options.turnDetection);
   }
 
   /** Put a voice on an agent that reads and writes text. */
   static fromTextAgent(
     agent: (text: string) => string | Promise<string>,
-    options: { tts: DeepEvalBaseTTS; stt: DeepEvalBaseSTT; voice?: string },
+    options: {
+      tts: DeepEvalBaseTTS;
+      stt: DeepEvalBaseSTT;
+      voice?: string;
+      turnDetection?: TurnDetection;
+    },
   ): CallbackVoiceConnector {
-    const { tts, stt, voice } = options;
+    const { tts, stt, voice, turnDetection } = options;
     return new CallbackVoiceConnector(
       async (heard) => {
         const { text } = await stt.transcribe(heard);
@@ -52,7 +70,7 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
         const { audio } = await tts.synthesize(reply, { voice });
         return { audio, transcript: reply, providerTranscript: text };
       },
-      { sampleRate: tts.sampleRate },
+      { sampleRate: tts.sampleRate, turnDetection },
     );
   }
 
@@ -73,6 +91,7 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
   override openLine(): VoiceLine {
     const { sampleRate } = this;
     const queue = new AgentEventQueue();
+    const playback = new Playback(queue, sampleRate);
     let asked = 0;
 
     const reply = async (pcm: Pcm) => {
@@ -90,6 +109,7 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
           queue.push({ receivedAt, audio: resample(spoken, sampleRate) });
         queue.push({ receivedAt, turnComplete: true });
       } catch (error) {
+        if (question !== asked) return;
         queue.push({ receivedAt: now(), error: error as Error });
       }
     };
@@ -109,14 +129,20 @@ export class CallbackVoiceConnector extends BaseVoiceConnector {
       return { startedAt, speechEndedAt };
     };
     return {
-      playback: new Playback(queue, sampleRate),
+      playback,
       sampleRate,
       silenceThresholdRms: this.silenceThresholdRms,
-      ...turnDetectionTiming(),
+      ...this.timing,
       signalsTurnComplete: () => true,
       isHeld: () => false,
       heldTimeBetween: () => 0,
-      say: (pcm) => speak(pcm),
+      say: (pcm) => {
+        // The caller has moved on from a reply that took too long, so what's
+        // left of it doesn't answer what they say now.
+        asked++;
+        playback.clear();
+        return speak(pcm);
+      },
       interrupt: (pcm, isStopped) => {
         asked++;
         queue.push({ receivedAt: now(), interrupted: true });

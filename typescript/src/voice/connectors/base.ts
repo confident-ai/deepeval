@@ -185,7 +185,13 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
       signalsTurnComplete: () => this.signalsTurnComplete,
       isHeld: () => this.isHeld(),
       heldTimeBetween: (start, end) => this.heldTimeBetween(start, end),
-      say: async (pcm) => (await this.say(pcm)).sent,
+      say: async (pcm) => {
+        const { sent, cutOff } = await this.say(pcm);
+        if (cutOff.length === 0) return sent;
+        const events = new AgentEventQueue();
+        cutOff.forEach((event) => events.push(event));
+        return { ...sent, cutOff: await this.hearOut(events, 0, 0) };
+      },
       interrupt: (pcm, isStopped) =>
         this.sendPcm(pcm, { isStopped, isInterruption: true }),
     };
@@ -256,17 +262,27 @@ export abstract class StreamingConnector extends BaseVoiceConnector {
     return this.signalsTurnComplete ? undefined : this.endOfTurnSilenceMs;
   }
 
-  private async listen(startTimeoutS: number): Promise<AgentSpeech> {
-    const speech = await listen(this.events, {
+  private hearOut(
+    events: AgentEventQueue,
+    startTimeoutS: number,
+    maxTurnTimeoutS: number,
+  ): Promise<AgentSpeech> {
+    return listen(events, {
       sampleRate: this.receiveSampleRate,
       silenceThresholdRms: this.silenceThresholdRms,
       endOfTurnSilenceMs: this.silenceThatEndsTurn,
-      // Nothing more is coming, though some may not have been read yet.
-      startTimeoutS: this.callEnded ? 0 : startTimeoutS,
-      maxTurnTimeoutS: this.callEnded ? 0 : this.maxTurnTimeoutS,
+      startTimeoutS,
+      maxTurnTimeoutS,
       transcriptGraceS: this.transcriptGraceS,
       isHeld: () => this.isHeld(),
     });
+  }
+
+  private async listen(startTimeoutS: number): Promise<AgentSpeech> {
+    // Nothing more is coming, though some may not have been read yet.
+    const speech = await (this.callEnded
+      ? this.hearOut(this.events, 0, 0)
+      : this.hearOut(this.events, startTimeoutS, this.maxTurnTimeoutS));
     if (speech.pcm && speech.startedAt !== undefined && !this.callEnded) {
       // Audio can arrive faster than it plays. A caller hears it out.
       const heardAt = speech.startedAt + secondsOf(speech.pcm);
