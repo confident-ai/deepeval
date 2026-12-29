@@ -776,6 +776,43 @@ class TestSaveAndLoad:
             assert reloaded.test_cases[1].expected_tools == []
 
 
+class TestReuseClearedDataset:
+    def test_add_golden_after_clearing_conversation(self, tmp_path):
+        dataset = EvaluationDataset(
+            [ConversationalGolden(scenario="Book a flight")]
+        )
+        dataset.goldens = []
+        golden = Golden(input="When is the next flight?")
+        dataset.add_golden(golden)
+
+        assert dataset.goldens == [golden]
+        path = dataset.save_as("json", tmp_path)
+        reloaded = EvaluationDataset()
+        reloaded.add_goldens_from_json_file(path)
+        assert reloaded.goldens[0].input == golden.input
+
+    def test_add_test_case_after_clearing_conversation(self):
+        dataset = EvaluationDataset(
+            [ConversationalGolden(scenario="Book a flight")]
+        )
+        dataset.goldens = []
+        case = LLMTestCase(
+            input="When is the next flight?", actual_output="Noon"
+        )
+        dataset.add_test_case(case)
+
+        assert dataset.test_cases == [case]
+
+    def test_rejected_additions_keep_the_conversation_visible(self):
+        golden = ConversationalGolden(scenario="Book a flight")
+        dataset = EvaluationDataset([golden])
+        with pytest.raises(TypeError):
+            dataset.add_golden(Golden(input="When is the next flight?"))
+        with pytest.raises(TypeError):
+            dataset.add_test_case(LLMTestCase(input="When is the next flight?"))
+        assert dataset.goldens == [golden]
+
+
 class TestDatasetVersion:
     def _pulled_dataset(self) -> EvaluationDataset:
         dataset = EvaluationDataset()
