@@ -51,6 +51,18 @@ describe("versions", () => {
     expect(send.mock.calls[1][2]).toEqual({ hash: "old-name" });
   });
 
+  test("releasing another commit doesn't change which one the Prompt holds", async () => {
+    send.mockResolvedValueOnce({ data: { hash: "a", text: "A" } });
+    const prompt = new Prompt({ alias: "p" });
+    await prompt.pull({ refresh: 0, defaultToCache: false });
+    send.mockResolvedValueOnce({ data: { version: "00.00.03", hash: "b" } });
+    expect(await prompt.createVersion({ hash: "b" })).toBe("00.00.03");
+    expect(prompt).toMatchObject({ hash: "a", version: null });
+    send.mockResolvedValueOnce({ data: { version: "00.00.04", hash: "a" } });
+    await prompt.createVersion();
+    expect(prompt).toMatchObject({ hash: "a", version: "00.00.04" });
+  });
+
   test("getVersions is empty when there are none", async () => {
     send.mockResolvedValue({ data: {} });
     expect(await new Prompt({ alias: "a" }).getVersions()).toEqual([]);

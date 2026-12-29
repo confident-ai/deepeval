@@ -1,5 +1,6 @@
 import {
   BaseClassifier,
+  normalizeLabel,
   type ClassifiableTestCase,
 } from "@/classifiers/base-classifier";
 import { DeepEvalError } from "@/errors";
@@ -40,9 +41,11 @@ export function validateClassifiers(
         );
       if (!classifier.hasFixedLabels) continue;
       const labels = classifier.labels.map((label) => label.name);
+      // As `isSuccessful()` compares them.
+      const known = new Set(labels.map(normalizeLabel));
       const invalid = [expected]
         .flat()
-        .find((label) => !labels.includes(label));
+        .find((label) => !known.has(normalizeLabel(label)));
       if (invalid !== undefined)
         throw new DeepEvalError(
           `expectedLabels['${name}'] = '${invalid}' is not one of classifier '${name}' labels: ${labels.join(", ")}.`,

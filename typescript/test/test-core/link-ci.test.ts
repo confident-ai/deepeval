@@ -353,6 +353,28 @@ esac
     expect(show("show", `${branch}:tests/link.test.ts`)).toBe(secret);
   });
 
+  test("never adds a file with keys, even when it's named or linked to", async () => {
+    write("work/.env.local", "KEY=1");
+    fs.symlinkSync(".env.local", path.join(work, "keys.test.ts"));
+    for (const file of [".env.local", "keys.test.ts"])
+      await expect(run({ path: file })).rejects.toThrow("can hold your keys");
+    expect(git(remote, "branch", "--list", "deepeval/*")).toBe("");
+  });
+
+  test("a test that's a link is added with what it points to", async () => {
+    fs.symlinkSync("evals.test.ts", path.join(work, "link.test.ts"));
+    await run({ path: "link.test.ts" });
+    const branch = "deepeval/link-ci-cd";
+    expect(
+      git(remote, "diff", "--name-only", "main", branch).split("\n"),
+    ).toEqual([
+      ".github/workflows/deepeval.yml",
+      "evals.test.ts",
+      "link.test.ts",
+    ]);
+    expect(git(remote, "show", `${branch}:link.test.ts`)).toBe("evals.test.ts");
+  });
+
   test("does nothing when a workflow already runs the tests", async () => {
     write("work/.github/workflows/ci.yml", "run: npx deepeval test run evals");
     git(work, "add", ".github");

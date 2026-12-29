@@ -363,4 +363,57 @@ describe("background refresh", () => {
     await other.pull();
     expect(other.interpolate()).toBe("two");
   });
+
+  test("a fetch that a later pull overtook doesn't undo it", async () => {
+    const prompt = new Prompt({ alias: "a" });
+    await prompt.pull();
+    let finish!: () => void;
+    const old = await request();
+    request.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(old))),
+    );
+    await advance(60);
+    respondWith("two");
+    const later = new Prompt({ alias: "a" });
+    await later.pull({ defaultToCache: false });
+    finish();
+    await advance(0);
+    expect(later.interpolate()).toBe("two");
+    // The one that was waiting gets the newer copy too.
+    expect(prompt.interpolate()).toBe("two");
+    const other = new Prompt({ alias: "a" });
+    await other.pull();
+    expect(other.interpolate()).toBe("two");
+  });
+
+  test("a pull that a later one overtook gets the newer copy", async () => {
+    let finish!: () => void;
+    const old = await request();
+    request.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(old))),
+    );
+    const slow = new Prompt({ alias: "a" });
+    const pulling = slow.pull();
+    respondWith("two");
+    await new Prompt({ alias: "a" }).pull();
+    finish();
+    await pulling;
+    expect(slow.interpolate()).toBe("two");
+  });
+
+  test("a first pull that a release overtook isn't saved", async () => {
+    let finish!: () => void;
+    const old = await request();
+    request.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(old))),
+    );
+    const pulling = new Prompt({ alias: "a" }).pull({ refresh: 0 });
+    respondWith("one", { version: "00.00.01" });
+    await new Prompt({ alias: "a" }).createVersion();
+    finish();
+    await pulling;
+    const next = new Prompt({ alias: "a" });
+    await next.pull();
+    expect(next.version).toBe("00.00.01");
+  });
 });

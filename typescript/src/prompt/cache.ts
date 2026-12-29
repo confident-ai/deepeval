@@ -42,8 +42,15 @@ interface CacheFile {
 // Also what makes caching work on a read-only filesystem. `null` marks a copy
 // that was dropped, in case it couldn't be removed from the file.
 const memory = new Map<string, SavedPrompt | null>();
-/** Bumped on every drop, so a fetch already in flight can't undo it. */
-const generations = new Map<string, number>();
+/**
+ * Counts fetches and drops in the order they start, because a fetch can finish
+ * after a later one. What it returns must not replace something newer.
+ */
+let clock = 0;
+/** When what is known about a copy dates from: the fetch it's from, or its drop. */
+const settled = new Map<string, number>();
+/** The same for dropping every copy of a prompt, saved or still being fetched. */
+const droppedTogether = new Map<string, number>();
 
 function serializeKey({ scope, alias, selector }: PromptCacheKey): string {
   const target =
@@ -103,18 +110,34 @@ export function readSavedPrompt(key: PromptCacheKey): SavedPrompt | undefined {
   return saved ? structuredClone(saved) : undefined;
 }
 
-export function promptGeneration(key: PromptCacheKey): number {
-  return generations.get(serializeKey(key)) ?? 0;
+/** Call before a fetch, and pass what it returns to `savePrompt()`. */
+export const startFetch = (): number => ++clock;
+
+const groupOf = (
+  { scope, alias }: Omit<PromptCacheKey, "selector">,
+  pulledBy?: PromptSelector["by"],
+) => JSON.stringify([scope, alias, pulledBy ?? null]);
+
+function lastSettled(key: PromptCacheKey): number {
+  return Math.max(
+    settled.get(serializeKey(key)) ?? 0,
+    droppedTogether.get(groupOf(key)) ?? 0,
+    droppedTogether.get(groupOf(key, key.selector.by)) ?? 0,
+  );
 }
 
-/** Returns false, saving nothing, if the copy was dropped since `generation`. */
+/**
+ * Returns false, saving nothing, if since the fetch started the copy was dropped,
+ * or replaced by a later fetch.
+ */
 export function savePrompt(
   key: PromptCacheKey,
   response: PromptResponse,
-  generation: number,
+  started: number,
 ): boolean {
-  if (promptGeneration(key) !== generation) return false;
+  if (lastSettled(key) > started) return false;
   const id = serializeKey(key);
+  settled.set(id, started);
   const saved = { fetchedAt: Date.now(), response: structuredClone(response) };
   memory.set(id, saved);
   updateFile((prompts) => {
@@ -126,7 +149,7 @@ export function savePrompt(
 /** Drop a copy that's known to be out of date, such as after a push. */
 export function dropSavedPrompt(key: PromptCacheKey): void {
   const id = serializeKey(key);
-  generations.set(id, promptGeneration(key) + 1);
+  settled.set(id, ++clock);
   memory.set(id, null);
   updateFile((prompts) => {
     delete prompts[id];
@@ -135,9 +158,10 @@ export function dropSavedPrompt(key: PromptCacheKey): void {
 
 /** Drop every copy of a prompt, or only the ones pulled in one way. */
 export function dropSavedPrompts(
-  { scope, alias }: Omit<PromptCacheKey, "selector">,
+  prompt: Omit<PromptCacheKey, "selector">,
   pulledBy?: PromptSelector["by"],
 ): void {
+  const { scope, alias } = prompt;
   const matches = (id: string) => {
     const [savedScope, savedAlias, by] = JSON.parse(id);
     return (
@@ -147,10 +171,9 @@ export function dropSavedPrompts(
     );
   };
   const saved = Object.keys(readFile().prompts).filter(matches);
-  for (const id of new Set([...memory.keys()].filter(matches).concat(saved))) {
-    generations.set(id, (generations.get(id) ?? 0) + 1);
+  droppedTogether.set(groupOf(prompt, pulledBy), ++clock);
+  for (const id of new Set([...memory.keys()].filter(matches).concat(saved)))
     memory.set(id, null);
-  }
   if (saved.length === 0) return;
   updateFile((prompts) => {
     for (const id of Object.keys(prompts).filter(matches)) delete prompts[id];
@@ -240,12 +263,15 @@ class Refresher {
   private async refresh(): Promise<void> {
     this.fetching = true;
     this.lastAttempt = Date.now();
-    const generation = promptGeneration(this.key);
+    const started = startFetch();
     try {
       const response = await this.fetchPrompt();
-      if (savePrompt(this.key, response, generation)) {
+      const newest = savePrompt(this.key, response, started)
+        ? response
+        : readSavedPrompt(this.key)?.response;
+      if (newest) {
         for (const ref of [...this.subscriptions.keys()]) {
-          ref.deref()?.applyRefreshedPrompt(structuredClone(response));
+          ref.deref()?.applyRefreshedPrompt(structuredClone(newest));
         }
       }
     } catch (error) {

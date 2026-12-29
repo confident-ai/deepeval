@@ -14,6 +14,7 @@ import {
 } from "@/classifiers";
 import type { Classification } from "@/classifiers/base-classifier";
 import { cleanReason } from "@/classifiers/labels";
+import { validateClassifiers } from "@/classifiers/validate";
 import { Api } from "@/confident/api";
 import { evaluate } from "@/evaluate";
 import { canCopyClassifier } from "@/evaluate/classify";
@@ -155,6 +156,16 @@ describe("Classifier", () => {
     const strict = classifier(new ScriptedLLM({ label: null, reason: "" }));
     await strict.classify(testCase());
     expect(strict.error).toBe("Judge returned no usable label.");
+  });
+
+  it("matches expected labels by the rule that scores them", () => {
+    const expecting = (label: string) => () =>
+      validateClassifiers(
+        [testCase({ expectedLabels: { Topic: label } })],
+        [classifier(new ScriptedLLM({}))],
+      );
+    expect(expecting(" billing ")).not.toThrow();
+    expect(expecting("Refunds")).toThrow("is not one of");
   });
 
   it("leaves a case undecided when its metrics were all skipped", () => {

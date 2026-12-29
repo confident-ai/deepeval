@@ -128,15 +128,15 @@ export abstract class BaseClassifier {
         ? this.classifications.map(({ label }) => label)
         : [this.label];
       const assigned = new Set(
-        labels.filter((label) => label !== undefined).map(normalize),
+        labels.filter((label) => label !== undefined).map(normalizeLabel),
       );
       if (Array.isArray(expectedLabel)) {
-        const expected = new Set(expectedLabel.map(normalize));
+        const expected = new Set(expectedLabel.map(normalizeLabel));
         this.success =
           expected.size === assigned.size &&
           [...expected].every((label) => assigned.has(label));
       } else {
-        this.success = assigned.has(normalize(expectedLabel));
+        this.success = assigned.has(normalizeLabel(expectedLabel));
       }
     }
     return this.success;
@@ -175,4 +175,5 @@ export abstract class BaseClassifier {
   }
 }
 
-const normalize = (label: string) => label.trim().toLowerCase();
+/** Labels that differ only by this are the same one. */
+export const normalizeLabel = (label: string) => label.trim().toLowerCase();

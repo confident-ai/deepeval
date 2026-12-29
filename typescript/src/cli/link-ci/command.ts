@@ -127,8 +127,23 @@ function uncommittedFiles(
   const relative = relativeTo(root, absolute);
   if (relative.startsWith(".."))
     throw new LinkCiError(`${testPath} is outside the repository at ${root}.`);
-  if (fs.statSync(absolute).isFile())
-    return existsOnRef(root, ref, relative) ? [] : [relative];
+  if (fs.statSync(absolute).isFile()) {
+    // CI runs the path as it was given, so a link is needed as well as its target.
+    const given = path.resolve(cwd, testPath);
+    const named = path.join(
+      fs.realpathSync(path.dirname(given)),
+      path.basename(given),
+    );
+    const missing = [...new Set([relativeTo(root, named), relative])].filter(
+      (file) => !file.startsWith("..") && !existsOnRef(root, ref, file),
+    );
+    const secret = missing.find(isPrivate);
+    if (secret)
+      throw new LinkCiError(
+        `${testPath} would add ${secret} to the pull request, which can hold your keys. Pass the path of your tests instead.`,
+      );
+    return missing;
+  }
   const onRef = listFilesOnRef(root, ref, relative);
   // In a folder that's there already, what else is new may not be about tests.
   const isWanted = (file: string) =>
@@ -144,9 +159,9 @@ const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
 /** Never pushed, even when git doesn't ignore it: `deepeval login` writes keys here. */
 function isPrivate(file: string): boolean {
-  return file
-    .split("/")
-    .some((part) => part === HIDDEN_DIR || /^\.env($|\.)/.test(part));
+  return (
+    `/${file}/`.includes(`/${HIDDEN_DIR}/`) || /(^|\/)\.env($|[./])/.test(file)
+  );
 }
 
 /** Whether something is there, even a link to nothing. */

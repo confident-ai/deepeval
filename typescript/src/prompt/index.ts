@@ -29,9 +29,9 @@ import {
   dropSavedPrompt,
   dropSavedPrompts,
   keepPromptFresh,
-  promptGeneration,
   readSavedPrompt,
   savePrompt,
+  startFetch,
   type PromptCacheKey,
   type PromptSelector,
 } from "@/prompt/cache";
@@ -397,7 +397,7 @@ export class Prompt {
 
     let pulled = defaultToCache ? readSavedPrompt(key) : undefined;
     if (!pulled) {
-      const generation = promptGeneration(key);
+      const started = startFetch();
       try {
         const response = await requestPrompt(
           this.api,
@@ -405,8 +405,10 @@ export class Prompt {
           selector,
           projectId,
         );
-        if (writeToCache) savePrompt(key, response, generation);
         pulled = { fetchedAt: Date.now(), response };
+        // A fetch that started later can have finished first.
+        if (writeToCache && !savePrompt(key, response, started))
+          pulled = readSavedPrompt(key) ?? pulled;
       } catch (error) {
         // An error the API returned, such as a deleted label, isn't hidden.
         pulled =
@@ -564,8 +566,12 @@ export class Prompt {
     // A saved copy, of whichever branch, says its commit has no version.
     dropSavedPrompts(this.savedCopies(validatedOptions?.projectId));
     const { version, hash } = validatedResponse.data;
-    this._version = version;
-    this.hash = hash;
+    // Releasing another commit doesn't change which one this holds.
+    const hasContent = this._textTemplate != null || !!this._messagesTemplate;
+    if (!hasContent || this.hash === hash) {
+      this._version = version;
+      this.hash = hash;
+    }
     console.log(`✅ Version ${version} created successfully!`);
     return version;
   }
