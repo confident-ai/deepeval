@@ -24,6 +24,7 @@ from deepeval.metrics.voice.speech_quality.transcription_accuracy.transcription_
 )
 from deepeval.metrics.voice.speech_quality.transcription_accuracy.utils import (
     word_errors,
+    word_errors_within,
     words_for_error_rate,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSTT, OpenAISTTModel
@@ -698,6 +699,11 @@ def test_harmless_differences_are_not_misheard_words(spoken, transcribed):
     )
 
 
+def test_nearby_matches_cannot_start_or_end_inside_a_word():
+    assert word_errors_within("open home page", "reopen home page") == (1, 3)
+    assert word_errors_within("open home page", "open home pages") == (1, 3)
+
+
 def test_a_wrong_number_is_one_misheard_word():
     assert word_errors(
         "I can start in fifteen days", "I can start in fifty days"
@@ -984,6 +990,17 @@ def test_words_heard_in_the_next_turn_are_a_timing_slip_not_an_error():
     assert metric.verdicts[0].reason.startswith(
         "The transcript's words were heard just outside the turn's timestamps."
     )
+    assert len(stt.clips) == 2
+
+
+def test_compound_split_across_turns_is_a_timing_slip():
+    metric, stt = _agent_lines(
+        "Open the homepage now",
+        "Thanks for that answer",
+        heard=["Open the home", "page now. Thanks for that answer"],
+    )
+    assert metric.score == 1.0
+    assert "just outside the turn's timestamps" in metric.verdicts[0].reason
     assert len(stt.clips) == 2
 
 
