@@ -211,7 +211,7 @@ export class TurnFaithfulnessMetric extends BaseConversationalMetric {
       items: claims,
       itemKey: "claim",
       state: { reference_context: truths },
-      borderline: "idk",
+      borderline: "borderline",
     };
   }
 
@@ -240,7 +240,7 @@ export class TurnFaithfulnessMetric extends BaseConversationalMetric {
     for (const v of verdicts) {
       const vd = v.verdict.trim().toLowerCase();
       if (vd !== "no") count++;
-      if (this.penalizeAmbiguousClaims && vd === "idk") count--;
+      if (this.penalizeAmbiguousClaims && vd === "borderline") count--;
     }
     const score = count / verdicts.length;
     const reason = await this.getInteractionReason(score, verdicts);

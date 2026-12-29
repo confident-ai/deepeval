@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { YesNoBorderlineSchema } from "@/metrics/verdict";
 
 // Mirrors deepeval/metrics/summarization/schema.py.
 
 export const SummarizationAlignmentVerdictSchema = z.object({
-  verdict: z.enum(["yes", "no", "idk"]),
+  verdict: YesNoBorderlineSchema,
   reason: z.string().nullish(),
 });
 

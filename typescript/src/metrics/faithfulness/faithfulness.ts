@@ -174,7 +174,7 @@ export class FaithfulnessMetric extends BaseMetric {
       items: this.claims,
       itemKey: "claim",
       state: { retrieval_context: this.truths },
-      borderline: "idk",
+      borderline: "borderline",
     };
   }
 
@@ -203,7 +203,7 @@ export class FaithfulnessMetric extends BaseMetric {
     for (const v of this.verdicts) {
       const vd = v.verdict.trim().toLowerCase();
       if (vd === "no") contradictions.push(v.reason);
-      else if (vd === "idk" && this.penalizeAmbiguousClaims)
+      else if (vd === "borderline" && this.penalizeAmbiguousClaims)
         contradictions.push(`(Ambiguous) ${v.reason}`);
     }
     const prompt = this.getPrompt("generate_reason", {
@@ -225,7 +225,7 @@ export class FaithfulnessMetric extends BaseMetric {
     for (const v of this.verdicts) {
       const vd = v.verdict.trim().toLowerCase();
       if (vd !== "no") count++;
-      if (this.penalizeAmbiguousClaims && vd === "idk") count--;
+      if (this.penalizeAmbiguousClaims && vd === "borderline") count--;
     }
     const score = count / total;
     return this.applyStrictMode(score);

@@ -111,7 +111,7 @@ export class AnswerRelevancyMetric extends BaseMetric {
       items: this.statements,
       itemKey: "statement",
       state: { input },
-      borderline: "idk",
+      borderline: "borderline",
     };
   }
 
