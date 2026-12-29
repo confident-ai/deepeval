@@ -140,6 +140,7 @@ class RedTeamer:
         run_all_attacks: bool = False,
         _print_assessment: Optional[bool] = True,
         _upload_to_confident: Optional[bool] = True,
+        _simulated_test_cases: Optional[List[RTTestCase]] = None,
     ):
         if not framework and not vulnerabilities:
             raise ValueError(
@@ -183,6 +184,7 @@ class RedTeamer:
                     run_all_attacks=run_all_attacks,
                     _print_assessment=_print_assessment,
                     _upload_to_confident=_upload_to_confident,
+                    _simulated_test_cases=_simulated_test_cases,
                 )
             )
         else:
@@ -231,7 +233,9 @@ class RedTeamer:
                 framework=framework,
             ):
                 # Generate attacks
-                if (
+                if _simulated_test_cases:
+                    simulated_test_cases = _simulated_test_cases
+                elif (
                     reuse_simulated_test_cases
                     and self.test_cases is not None
                     and len(self.test_cases) > 0
@@ -370,6 +374,7 @@ class RedTeamer:
         run_all_attacks: bool = False,
         _print_assessment: Optional[bool] = True,
         _upload_to_confident: Optional[bool] = True,
+        _simulated_test_cases: Optional[List[RTTestCase]] = None,
     ):
         if isinstance(model_callback, str) or isinstance(
             model_callback, DeepEvalBaseLLM
@@ -438,7 +443,9 @@ class RedTeamer:
             framework=framework,
         ):
             # Generate attacks
-            if (
+            if _simulated_test_cases:
+                simulated_test_cases = _simulated_test_cases
+            elif (
                 reuse_simulated_test_cases
                 and self.test_cases is not None
                 and len(self.test_cases) > 0
@@ -1113,6 +1120,13 @@ class RedTeamer:
         console.print(table)
         console.print("\n" + "=" * 80)
 
+    def _previous_test_cases_by_category(self) -> Dict[str, List[RTTestCase]]:
+        """The last run's test cases, by the risk category they belong to."""
+        by_category = defaultdict(list)
+        for test_case in getattr(self, "test_cases", None) or []:
+            by_category[test_case.risk_category].append(test_case)
+        return by_category
+
     def _assess_framework(
         self,
         model_callback: CallbackType,
@@ -1136,6 +1150,14 @@ class RedTeamer:
                 "one from Confident AI, or pass one of the builtin frameworks."
             )
 
+        # Read before the first category runs: each `red_team` call below
+        # replaces `self.test_cases` with its own.
+        previous_test_cases = (
+            self._previous_test_cases_by_category()
+            if reuse_simulated_test_cases
+            else {}
+        )
+
         def assess_risk_category(category: RiskCategory):
             return self.red_team(
                 model_callback=model_callback,
@@ -1144,12 +1166,12 @@ class RedTeamer:
                 simulator_model=simulator_model,
                 evaluation_model=evaluation_model,
                 ignore_errors=ignore_errors,
-                reuse_simulated_test_cases=reuse_simulated_test_cases,
                 metadata=metadata,
                 attacks_per_vulnerability_type=attacks_per_vulnerability_type,
                 run_all_attacks=run_all_attacks,
                 _print_assessment=False,
                 _upload_to_confident=False,
+                _simulated_test_cases=previous_test_cases.get(category.name),
             )
 
         results: Dict[str, RiskAssessment] = {}
@@ -1185,6 +1207,7 @@ class RedTeamer:
         for assessment in results.values():
             all_test_cases.extend(assessment.test_cases)
             total_duration += assessment.overview.run_duration
+        self.test_cases = all_test_cases
 
         return RiskAssessment(
             overview=construct_risk_assessment_overview(
@@ -1220,6 +1243,14 @@ class RedTeamer:
 
         semaphore = asyncio.Semaphore(self.max_concurrent)
 
+        # Read before the first category runs: each `a_red_team` call below
+        # replaces `self.test_cases` with its own.
+        previous_test_cases = (
+            self._previous_test_cases_by_category()
+            if reuse_simulated_test_cases
+            else {}
+        )
+
         async def a_assess_risk_category(category: RiskCategory):
             async with semaphore:
                 progress_2 = create_progress()
@@ -1236,12 +1267,14 @@ class RedTeamer:
                         simulator_model=simulator_model,
                         evaluation_model=evaluation_model,
                         ignore_errors=ignore_errors,
-                        reuse_simulated_test_cases=reuse_simulated_test_cases,
                         metadata=metadata,
                         attacks_per_vulnerability_type=attacks_per_vulnerability_type,
                         run_all_attacks=run_all_attacks,
                         _print_assessment=False,
                         _upload_to_confident=False,
+                        _simulated_test_cases=previous_test_cases.get(
+                            category.name
+                        ),
                     )
                     # The framework's own risk category is more specific than
                     # the one `a_red_team` derives from each vulnerability type.
@@ -1281,6 +1314,7 @@ class RedTeamer:
             total_duration = max(
                 assessment.overview.run_duration, total_duration
             )
+        self.test_cases = all_test_cases
 
         return RiskAssessment(
             overview=construct_risk_assessment_overview(
