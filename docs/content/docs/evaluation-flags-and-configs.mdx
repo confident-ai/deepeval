@@ -246,10 +246,55 @@ await evaluate(testCases, metrics, {
 
 There are **TWO** optional parameters:
 
-- [Optional] <Term py="skip_on_missing_params" ts="skipOnMissingParams"/>: a boolean which when enabled, skips all metric executions for test cases with missing parameters. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="skip_on_missing_params" ts="skipOnMissingParams"/>: skips a metric when the test case is missing a parameter that metric requires. Other metrics with the inputs they need can still run on the same case. Defaults to <Term py="False" ts="false"/>.
 - [Optional] <Term py="ignore_errors" ts="ignoreErrors"/>: a boolean which when enabled, ignores all exceptions raised during metrics execution for each test case. Defaulted to <Term py="False" ts="false"/>.
 
-If both are enabled, <Term py="skip_on_missing_params" ts="skipOnMissingParams"/> takes precedence. This means that if a metric is missing required test case parameters, it will be skipped (and the result will be missing) rather than appearing as an ignored error in the final test run.
+If both options are enabled, a metric with missing required parameters is treated as skipped before the ignore-errors handler runs. The Python result omits that metric record. The TypeScript result marks it as skipped.
+
+#### Check planned metric coverage in Python CI
+
+A test case can pass when some metrics passed and others were skipped. If your CI gate requires every planned score, give cases unique names and use distinct metric names. Compare the planned case and metric pairs with the scored pairs before applying the pass criterion.
+
+```python
+from deepeval import evaluate
+from deepeval.evaluate import ErrorConfig
+from deepeval.metrics import ExactMatchMetric, PatternMatchMetric
+from deepeval.test_case import LLMTestCase
+
+cases = [
+    LLMTestCase(
+        name="outage",
+        input="What is the priority of a service outage?",
+        actual_output="P1",
+        expected_output="P1",
+    ),
+    LLMTestCase(
+        name="minor-defect",
+        input="What is the priority of a minor defect?",
+        actual_output="P2",
+    ),
+]
+metrics = [PatternMatchMetric(pattern=r"P[12]"), ExactMatchMetric()]
+planned = {(case.name, metric.__name__) for case in cases for metric in metrics}
+result = evaluate(
+    test_cases=cases,
+    metrics=metrics,
+    error_config=ErrorConfig(skip_on_missing_params=True),
+)
+scored = {
+    (case.name, metric.name)
+    for case in result.test_results
+    for metric in case.metrics_data or []
+    if metric.score is not None and metric.error is None
+}
+missing = planned - scored
+if missing:
+    raise SystemExit(f"Missing metric scores: {sorted(missing)}")
+if any(case.success is not True for case in result.test_results):
+    raise SystemExit("An evaluation case failed.")
+```
+
+Both cases pass the format check. The exact-match check for `minor-defect` is skipped because the case has no `expected_output`. CI exits with a missing score even though the completed checks passed. Add `expected_output="P2"` to run all four checks and pass the gate.
 
 ### Cache Configs
 
