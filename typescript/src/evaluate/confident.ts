@@ -6,6 +6,8 @@ import {
   Turn,
   resolveRetrievalContext,
 } from "@/test-case";
+import { envNumber } from "@/env-flags";
+import { DeepEvalError } from "@/errors";
 import type { Classification } from "@/classifiers/base-classifier";
 import { defaultTestRunIdentifier } from "@/evaluate/test-run/identifier";
 import type { SimulationStream } from "@/evaluate/test-run/stream";
@@ -25,6 +27,7 @@ import {
 } from "@/evaluate/types";
 import {
   processHyperparameters,
+  resolveHyperparameters,
   type ProcessedHyperparameters,
 } from "@/evaluate/hyperparameters";
 
@@ -91,32 +94,107 @@ export const singleTurnFields = (testCase: LLMTestCase) => ({
   imagesMapping: toApiImages(testCase.getImagesMapping()),
 });
 
-function buildMetricsScores(cases: { metricsData: MetricData[] }[]) {
-  const map = new Map<
-    string,
-    { scores: number[]; passes: number; fails: number; errors: number }
-  >();
-  for (const { metricsData } of cases) {
-    for (const m of withoutExpectations(metricsData)) {
-      if (m.skipped) continue;
-      const e = map.get(m.name) ?? {
-        scores: [],
-        passes: 0,
-        fails: 0,
-        errors: 0,
-      };
-      if (m.error) {
-        e.errors += 1;
-      } else {
-        if (m.score != null) e.scores.push(m.score);
-        // A score-only metric has no verdict, so it counts as neither.
-        if (m.success === true) e.passes += 1;
-        else if (m.success === false) e.fails += 1;
-      }
-      map.set(m.name, e);
+interface MetricScores {
+  metric: string;
+  scores: number[];
+  passes: number;
+  fails: number;
+  errors: number;
+}
+
+type ScoredMetric = Pick<
+  MetricData,
+  "name" | "score" | "success" | "error" | "skipped"
+>;
+
+/** The scores of each metric, by its name. */
+class ScoresByMetric {
+  private readonly byName = new Map<string, MetricScores>();
+
+  add({ name, score, success, error, skipped }: ScoredMetric): void {
+    if (skipped) return;
+    let entry = this.byName.get(name);
+    if (!entry) {
+      entry = { metric: name, scores: [], passes: 0, fails: 0, errors: 0 };
+      this.byName.set(name, entry);
     }
+    if (error) {
+      entry.errors += 1;
+      return;
+    }
+    if (score != null) entry.scores.push(score);
+    // A score-only metric has no verdict, so it counts as neither.
+    if (success === true) entry.passes += 1;
+    else if (success === false) entry.fails += 1;
   }
-  return [...map.entries()].map(([metric, e]) => ({ metric, ...e }));
+
+  toList(): MetricScores[] {
+    return [...this.byName.values()];
+  }
+}
+
+/** What Confident AI calls each kind of span, and where a trace has them. */
+const SPAN_KINDS = {
+  agent: "agentSpans",
+  tool: "toolSpans",
+  retriever: "retrieverSpans",
+  llm: "llmSpans",
+  base: "baseSpans",
+} as const;
+
+type ScoredTrace = Partial<
+  Record<
+    (typeof SPAN_KINDS)[keyof typeof SPAN_KINDS],
+    { name?: string; metricsData?: ScoredMetric[] }[]
+  >
+>;
+
+/**
+ * Every metric's scores, and those of components by the kind and name of their
+ * span. A run without the second is taken as an end-to-end one.
+ */
+function buildMetricsScores(cases: PersistedCase[]) {
+  const all = new ScoresByMetric();
+  const byKind: Record<string, Record<string, ScoresByMetric>> = {};
+  for (const { metricsData, entry } of cases) {
+    withoutExpectations(metricsData).forEach((metric) => all.add(metric));
+    const trace = entry.trace as ScoredTrace | undefined;
+    for (const [kind, key] of Object.entries(SPAN_KINDS))
+      for (const { name = "", metricsData = [] } of trace?.[key] ?? [])
+        for (const metric of metricsData) {
+          all.add(metric);
+          const spans = (byKind[kind] ??= {});
+          (spans[name] ??= new ScoresByMetric()).add(metric);
+        }
+  }
+  const mapValues = <T, U>(record: Record<string, T>, map: (value: T) => U) =>
+    Object.fromEntries(
+      Object.entries(record).map(([key, value]) => [key, map(value)]),
+    );
+  const traceMetricsScores = Object.keys(byKind).length
+    ? mapValues(
+        { agent: {}, tool: {}, retriever: {}, llm: {}, base: {}, ...byKind },
+        (spans) =>
+          mapValues(spans as Record<string, ScoresByMetric>, (scores) =>
+            Object.fromEntries(
+              scores.toList().map((each) => [each.metric, each]),
+            ),
+          ),
+      )
+    : undefined;
+  return { metricsScores: all.toList(), traceMetricsScores };
+}
+
+/** How many test cases go in one request, unless it's set in the environment. */
+const CASES_PER_REQUEST = 40;
+const CONVERSATIONS_PER_REQUEST = 20;
+
+function inBatches<T>(items: T[], defaultSize: number): T[][] {
+  const size = envNumber("CONFIDENT_TEST_CASE_BATCH_SIZE") || defaultSize;
+  const batches: T[][] = [];
+  for (let from = 0; from < items.length; from += size)
+    batches.push(items.slice(from, from + size));
+  return batches;
 }
 
 export interface PersistedCase {
@@ -154,7 +232,7 @@ export function buildTestCaseEntry(
     evaluationCost: caseCost([...metricsData, ...(classifications ?? [])]),
     order,
   };
-  const name = testCase.name ?? `test_case_${order}`;
+  const name = testCase.name ?? evaluated.testName ?? `test_case_${order}`;
   const conversational = testCase instanceof ConversationalTestCase;
   return {
     conversational,
@@ -176,6 +254,8 @@ export interface PostTestRunOptions {
   /** Suppress the "posted to Confident AI" line so the caller can print its own. */
   silent?: boolean;
   identifier?: string;
+  /** What `deepeval test run` was given to run. */
+  testFile?: string;
   hyperparameters?: ProcessedHyperparameters;
   /** The run its conversations were streamed to, to finish. */
   stream?: SimulationStream;
@@ -184,8 +264,10 @@ export interface PostTestRunOptions {
 async function sendTestRun(
   persisted: PersistedCase[],
   runDuration: number,
-  { official, silent, identifier, hyperparameters, stream }: PostTestRunOptions,
+  options: PostTestRunOptions,
 ): Promise<{ link: string | null; testRunId: string | null }> {
+  const { official, silent, identifier, testFile, hyperparameters, stream } =
+    options;
   const apiKey = process.env.CONFIDENT_API_KEY;
   if (!apiKey || apiKey.trim() === "" || persisted.length === 0) {
     return { link: null, testRunId: null };
@@ -199,8 +281,7 @@ async function sendTestRun(
   let hasCost = false;
 
   // Component results are reported locally only: on the platform they belong to
-  // the turn's trace, not as test cases beside it. Filtering here also keeps them
-  // out of the pass/fail counts and the aggregate scores.
+  // the turn's trace, not as test cases beside it. Their scores are read from it.
   const postable = persisted.filter((c) => !c.displayOnly);
   if (postable.length === 0) return { link: null, testRunId: null };
 
@@ -222,7 +303,8 @@ async function sendTestRun(
   const { datasetId, datasetVersion } = postable.find((c) => c.datasetId) ?? {};
 
   const summary = {
-    metricsScores: buildMetricsScores(postable),
+    ...buildMetricsScores(postable),
+    testFile,
     testPassed,
     testFailed,
     runDuration,
@@ -249,27 +331,52 @@ async function sendTestRun(
   }
   await stream?.stop("cancelled");
 
+  const api = new Api();
+  const [firstCases = [], ...moreCases] = inBatches(
+    testCases,
+    CASES_PER_REQUEST,
+  );
+  const [firstConversations = [], ...moreConversations] = inBatches(
+    conversationalTestCases,
+    CONVERSATIONS_PER_REQUEST,
+  );
+  const result = await api.sendRequest(
+    HttpMethods.POST,
+    Endpoints.TEST_RUN_ENDPOINT,
+    {
+      testCases: firstCases,
+      conversationalTestCases: firstConversations,
+      ...summary,
+    },
+  );
+  const link = result?.link ?? null;
+  const testRunId = result?.data?.id;
+  if (!testRunId)
+    throw new DeepEvalError("Confident AI didn't return the test run's id.");
   try {
-    const api = new Api();
-    const result = await api.sendRequest(
-      HttpMethods.POST,
-      Endpoints.TEST_RUN_ENDPOINT,
-      { testCases, conversationalTestCases, ...summary },
+    const add = (batch: {
+      testCases: unknown[];
+      conversationalTestCases: unknown[];
+    }) =>
+      api.sendRequest(HttpMethods.PUT, Endpoints.TEST_RUN_ENDPOINT, {
+        testRunId,
+        ...batch,
+      });
+    for (const batch of moreCases)
+      await add({ testCases: batch, conversationalTestCases: [] });
+    for (const batch of moreConversations)
+      await add({ testCases: [], conversationalTestCases: batch });
+  } catch (error) {
+    throw new DeepEvalError(
+      `Some test cases couldn't be sent to Confident AI. The incomplete test run is at ${link}: ${(error as Error).message}`,
     );
-    const link = result?.link ?? null;
-    const testRunId = result?.data?.id ?? null;
-    if (link && !silent) {
-      console.log(`\n✅ Test run posted to Confident AI: ${link}`);
-    }
-    return { link, testRunId };
-  } catch (e) {
-    console.warn(
-      `Confident AI: failed to post test run — ${(e as Error).message}`,
-    );
-    return { link: null, testRunId: null };
   }
+  if (link && !silent)
+    console.log(`\n✅ Test run posted to Confident AI: ${link}`);
+  return { link, testRunId };
 }
 
+/** Throws when it can't be uploaded, so that it isn't taken for a success. */
 export async function postPersistedTestRun(
   persisted: PersistedCase[],
   runDuration: number,
@@ -377,6 +484,8 @@ export async function postExperiment(
     }
   }
 
+  for (const { hyperparameters } of runMap.values())
+    await resolveHyperparameters(hyperparameters);
   const testRuns = [...runMap.values()].map((e) => ({
     testCases: e.testCases,
     conversationalTestCases: [],
@@ -399,20 +508,12 @@ export async function postExperiment(
       : undefined,
   }));
 
-  try {
-    const api = new Api();
-    const result = await api.sendRequest(
-      HttpMethods.POST,
-      Endpoints.EXPERIMENT_ENDPOINT,
-      { testRuns, name },
-    );
-    const link = result?.link ?? null;
-    if (link) console.log(`\n✓ Done 🎉! View results on ${link}`);
-    return { link };
-  } catch (e) {
-    console.warn(
-      `Confident AI: failed to post experiment — ${(e as Error).message}`,
-    );
-    return { link: null };
-  }
+  const result = await new Api().sendRequest(
+    HttpMethods.POST,
+    Endpoints.EXPERIMENT_ENDPOINT,
+    { testRuns, name },
+  );
+  const link = result?.link ?? null;
+  if (link) console.log(`\n✓ Done 🎉! View results on ${link}`);
+  return { link };
 }

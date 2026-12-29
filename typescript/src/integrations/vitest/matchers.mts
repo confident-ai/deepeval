@@ -22,7 +22,7 @@ function describeTarget(target: ToPassTarget): string {
  * `expect(testCase).toPass([metricA, metricB])` — evaluate a test case.
  */
 export async function toPass(
-  this: { isNot?: boolean },
+  this: { isNot?: boolean; currentTestName?: string },
   received: ToPassTarget,
   metricsOrOptions: AnyMetric[] | ToPassOptions = [],
   maybeOptions: ToPassOptions = {},
@@ -31,7 +31,12 @@ export async function toPass(
   const [metrics, options] = Array.isArray(metricsOrOptions)
     ? [metricsOrOptions, maybeOptions]
     : [[], metricsOrOptions];
-  const { pass, failureMessage } = await runMetrics(received, metrics, options);
+  const { pass, failureMessage } = await runMetrics(
+    received,
+    metrics,
+    options,
+    this.currentTestName,
+  );
   return {
     pass,
     message: () =>

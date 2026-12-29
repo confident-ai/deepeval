@@ -4,7 +4,7 @@ import { Api, Endpoints, HttpMethods } from "@/confident/api";
 import { DeepEvalError } from "@/errors";
 import { conversationFields, singleTurnFields } from "@/evaluate/confident";
 import {
-  processHyperparameters,
+  resolveHyperparameters,
   type Hyperparameters,
 } from "@/evaluate/hyperparameters";
 import type { AnyTestCase, EvaluationResult } from "@/evaluate/types";
@@ -44,10 +44,11 @@ export async function evaluateWithCollection(
         : {
             llmTestCases: singleTurns.map((testCase) => ({
               ...singleTurnFields(testCase),
+              flaky: testCase.flaky,
               additionalMetadata: testCase.metadata,
             })),
           }),
-      hyperparameters: processHyperparameters(options.hyperparameters),
+      hyperparameters: await resolveHyperparameters(options.hyperparameters),
       identifier: options.identifier,
     },
   );

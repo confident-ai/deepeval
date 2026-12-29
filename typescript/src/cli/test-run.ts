@@ -7,6 +7,7 @@ import {
   DEEPEVAL_REPEAT,
   DEEPEVAL_RESULTS_DIR,
   DEEPEVAL_RUNNING,
+  DEEPEVAL_TEST_FILE,
   DEEPEVAL_VERBOSE_MODE,
   ENABLE_DEEPEVAL_CACHE,
   IGNORE_DEEPEVAL_ERRORS,
@@ -62,6 +63,7 @@ export async function runTest(opts: TestRunOptions): Promise<number> {
     [DEEPEVAL_RESULTS_DIR]: resultsDir,
   };
   if (opts.official) env[DEEPEVAL_OFFICIAL] = "1";
+  if (opts.paths[0]) env[DEEPEVAL_TEST_FILE] = opts.paths[0];
   if (opts.identifier) env[DEEPEVAL_IDENTIFIER] = opts.identifier;
   if (opts.ignoreErrors) env[IGNORE_DEEPEVAL_ERRORS] = "1";
   if (opts.skipOnMissingParams) env[SKIP_DEEPEVAL_MISSING_PARAMS] = "1";

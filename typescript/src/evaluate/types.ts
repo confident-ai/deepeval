@@ -186,6 +186,8 @@ export interface EvaluatedCase {
   metricsData: MetricData[];
   classifications?: Classification[];
   runDuration: number;
+  /** The test it was judged in, to name it after. */
+  testName?: string;
   /** The agent itself failed, so there was nothing to judge. */
   failed?: boolean;
   /** A serialized trace (TraceApi) to embed + link on the posted test case. */

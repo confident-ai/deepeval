@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import { createInterface } from "readline";
 import { envBool } from "@/env-flags";
+import { DeepEvalError } from "@/errors";
 import {
   postPersistedTestRun,
   type PersistedCase,
@@ -76,7 +77,17 @@ export async function finishTestRun(
   // fails or there is no API key yet.
   saveLatest(run);
 
-  const posted = await postPersistedTestRun(cases, runDuration, postOptions);
+  let posted: Pick<FinishedTestRun, "link" | "testRunId"> = {
+    link: null,
+    testRunId: null,
+  };
+  let failure: unknown;
+  try {
+    posted = await postPersistedTestRun(cases, runDuration, postOptions);
+  } catch (error) {
+    // Thrown once the results are saved where they were asked for.
+    failure = error;
+  }
   run.link = posted.link;
   run.testRunId = posted.testRunId;
   let source = saveLatest(run);
@@ -92,6 +103,10 @@ export async function finishTestRun(
         (isDatabase ? ` (run id ${exported.runId})` : ""),
     );
   }
+  if (failure !== undefined)
+    throw new DeepEvalError(
+      `Couldn't upload the test run to Confident AI: ${(failure as Error).message}\nIts results are saved. Upload them with: npx deepeval view`,
+    );
   return { ...posted, source };
 }
 

@@ -147,9 +147,10 @@ export async function runTestCaseMetrics(
   testCase: AnyTestCase,
   metrics: AnyMetric[],
   classifiers: BaseClassifier[] = [],
+  testName?: string,
 ): Promise<MetricsOutcome> {
   const evaluated = await evaluateCase(testCase, metrics, classifiers);
-  globalResultCollector.record(evaluated);
+  globalResultCollector.record({ ...evaluated, testName });
   // Without a verdict, nothing failed.
   const pass = caseVerdict(evaluated) !== false;
   const failureMessage = buildFailureMessage(
@@ -174,6 +175,7 @@ export async function runCallbackMetrics(
   fn: ToPassCallback,
   metrics: AnyMetric[] = [],
   golden?: Golden,
+  testName?: string,
 ): Promise<MetricsOutcome> {
   assertSingleTurn(metrics);
 
@@ -260,6 +262,7 @@ export async function runCallbackMetrics(
       metricsData: turnCase?.metricsData ?? [],
       runDuration: 0,
       trace: traceApi,
+      testName,
       failed,
     });
   }
@@ -309,6 +312,7 @@ export async function runMetrics(
   target: ToPassTarget,
   metrics: AnyMetric[] = [],
   options: ToPassOptions = {},
+  testName?: string,
 ): Promise<MetricsOutcome> {
   const makesTrace = target instanceof Golden || typeof target === "function";
   if (options.classifiers?.length && makesTrace)
@@ -326,7 +330,7 @@ export async function runMetrics(
     const golden = target;
     const task = options.task;
     recordGolden(golden);
-    return runCallbackMetrics(() => task(golden), metrics, golden);
+    return runCallbackMetrics(() => task(golden), metrics, golden, testName);
   }
   if (typeof target === "function") {
     if (options.golden) recordGolden(options.golden);
@@ -334,6 +338,7 @@ export async function runMetrics(
       target as ToPassCallback,
       metrics,
       options.golden,
+      testName,
     );
   }
   // `expect(myAgent(input))` instead of `expect(() => myAgent(input))`: the call
@@ -347,5 +352,5 @@ export async function runMetrics(
     );
   }
   recordTestCase(target);
-  return runTestCaseMetrics(target, metrics, options.classifiers);
+  return runTestCaseMetrics(target, metrics, options.classifiers, testName);
 }

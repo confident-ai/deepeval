@@ -64,6 +64,7 @@ export interface WrapUpOptions {
   runDuration?: number;
   official?: boolean;
   identifier?: string;
+  testFile?: string;
   printResults?: boolean;
   display?: TestRunDisplay;
 }
@@ -89,6 +90,7 @@ export async function wrapUpTestRun(
   const finished = await finishTestRun(cases, options.runDuration ?? 0, {
     official: options.official ?? false,
     identifier: options.identifier,
+    testFile: options.testFile,
     hyperparameters,
   });
   postedTestRun.set(finished.testRunId);

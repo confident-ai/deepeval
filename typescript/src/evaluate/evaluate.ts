@@ -56,7 +56,7 @@ import { resolveLocalStoreMode } from "@/sqlite-store/mode";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
 import {
-  processHyperparameters,
+  resolveHyperparameters,
   type Hyperparameters,
 } from "@/evaluate/hyperparameters";
 import { mapWithConcurrency, shouldUseCache } from "@/env-flags";
@@ -158,6 +158,7 @@ async function evaluateCases(
   if (metrics.length && !testCases.some((c) => c.expectations?.hasConditions))
     checkAtLeastOneMetricHasThreshold(metrics);
 
+  const hyperparameters = await resolveHyperparameters(options.hyperparameters);
   const display = resolveDisplayConfig(options.displayConfig);
   // Fails now, not after every metric has run, if results can't be saved.
   resolveLocalStoreMode();
@@ -328,8 +329,6 @@ async function evaluateCases(
       evaluated.classifications,
     ),
   );
-
-  const hyperparameters = processHyperparameters(options.hyperparameters);
 
   if (display.printResults) {
     printResultsTable(testResults, {

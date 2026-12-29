@@ -61,31 +61,16 @@ run with no escape hatch.
 `-i` is `--ignore-errors` and `-id` is `--identifier`, as in Python. `-i` used to
 be `--identifier` here, so `normalizeTestRunArgs` rejects `-i "name"`.
 
-### 3. The test name is never captured
+### 3. Test names (ported)
 
-`buildTestCaseEntry` names each case `testCase.name ?? test_case_${order}`, and
-nothing reads the running test's name. Python gets the pytest nodeid via
-`PYTEST_RUN_TEST_NAME`. So a suite of well-named tests uploads as `test_case_0`,
-`test_case_1`, … and the Confident AI report is unreadable.
+A case without a name of its own gets that of the Vitest test it was judged in.
 
-Needs: `expect.getState().currentTestName` in the matcher, plumbed into the
-persisted entry.
+### 4. Uploads (ported)
 
-### 4. Single-shot upload that fails silently
-
-`sendTestRun` posts one payload with every case and trace in it. Python batches
-(`CONFIDENT_TEST_CASE_BATCH_SIZE`, default 40 LLM / 20 conversational) with a POST
-followed by PUTs. A few hundred traced cases will hit a request-size or timeout
-limit.
-
-Worse, the failure is swallowed:
-
-```ts
-} catch (e) {
-  console.warn(`Confident AI: failed to post test run — ${(e as Error).message}`);
-```
-
-The process still exits 0, so CI goes green having uploaded nothing.
+`sendTestRun` sends test cases in batches, as Python does
+(`CONFIDENT_TEST_CASE_BATCH_SIZE`, by default 40 single-turn or 20 conversational):
+a POST with the first, then a PUT for each of the others. A failed upload throws
+once the results are saved, and `deepeval test run` then exits with 1.
 
 ### 5. Metric cache (ported)
 
@@ -124,9 +109,8 @@ back, since a worker cannot reach the main process's memory. The wrap-up warning
 in `console-report.ts` is now Python's two-tier version rather than an
 unconditional "No hyperparameters logged".
 
-One divergence: Python pushes an unpulled `Prompt` from inside
-`process_hyperparameters` to obtain a hash. The TS equivalent is synchronous, so
-it warns and drops that entry instead.
+A `Prompt` that was never pulled or pushed is pushed first, as in Python, except by
+`logHyperparameters()`. That is synchronous, so it warns and drops the entry.
 
 ### 8. No auto-registration
 
@@ -191,11 +175,9 @@ needs a test.
 ## Suggested order of work
 
 1. ~~**`evaluate()` guard** (gap 1)~~ — done.
-2. **Test name capture** (gap 3) — one line, and the difference between a readable
-   report and `test_case_7`.
+2. ~~**Test name capture** (gap 3)~~ — done.
 3. **Error config flags** (gap 2) — unblocks real CI adoption.
-4. **Upload batching + surfacing failures** (gap 4) — stops green CI runs that
-   uploaded nothing.
+4. ~~**Upload batching + surfacing failures** (gap 4)~~ — done.
 5. **`setupFiles` merge** (gap 8) — prerequisite for documenting a config-file
    setup path.
 6. ~~**Local persistence + `view` / `inspect`** (gap 6)~~ — done; both commands

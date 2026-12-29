@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { DEEPEVAL_RESULTS_DIR, HYPERPARAMETERS_FILE } from "@/constants";
 import { Prompt } from "@/prompt";
+import { isConfident } from "@/utils";
 
 /** A `Prompt` is sent by reference (`{id, type}`); everything else as a string. */
 export type HyperparameterValue = string | number | boolean | Prompt;
@@ -35,7 +36,7 @@ export function processHyperparameters(
 
     if (value instanceof Prompt) {
       // A prompt that's only in code has no commit to reference on the platform.
-      // Python pushes it here; we cannot, because this is a sync path.
+      // `resolveHyperparameters()` pushes it first, where that can be awaited.
       if (!value.isSynced || value.type == null) {
         console.warn(
           `Hyperparameter '${key}' is a Prompt that has not been pulled or ` +
@@ -61,6 +62,16 @@ export function processHyperparameters(
   }
 
   return processed;
+}
+
+/** The same, after pushing any `Prompt` that's only in code, to refer to it. */
+export async function resolveHyperparameters(
+  hyperparameters?: Hyperparameters,
+): Promise<ProcessedHyperparameters | undefined> {
+  if (isConfident())
+    for (const value of Object.values(hyperparameters ?? {}))
+      if (value instanceof Prompt && !value.isSynced) await value.push();
+  return processHyperparameters(hyperparameters);
 }
 
 /** How many of the logged hyperparameters are prompts (drives the warning tier). */
