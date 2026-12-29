@@ -511,10 +511,11 @@ class IFEval(DeepEvalBaseBenchmark):
                 prompt=golden.input, schema=StringSchema
             )
             res = unwrap_model_response(res)
-            prediction = res.answer
+            # A custom model may accept schema kwargs but return plain text.
+            prediction = res if isinstance(res, str) else res.answer
         except (TypeError, AttributeError):
             res = model.generate(golden.input)
-            prediction = str(res)
+            prediction = str(unwrap_model_response(res))
 
         instruction_scores = {}
         all_instructions_passed = True
