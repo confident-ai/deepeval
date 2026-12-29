@@ -12,6 +12,7 @@ from deepeval.semantic_layer.evaluator import (
 from deepeval.metrics.g_eval.utils import (
     MetricPullResponse,
     Rubric,
+    a_generate_evaluation_steps,
     calculate_weighted_summed_score,
     construct_conversational_g_eval_turn_params_string,
     construct_non_turns_test_case_string,
@@ -34,7 +35,6 @@ from deepeval.metrics.utils import (
     construct_verbose_logs,
     initialize_model,
     convert_turn_to_dict,
-    a_generate_with_schema_and_extract,
     generate_with_schema_and_extract,
     generate_rubric_score,
     a_generate_rubric_score,
@@ -265,13 +265,7 @@ class ConversationalGEval(BaseConversationalMetric):
             criteria=self.criteria,
             parameters=g_eval_params_str,
         )
-        return await a_generate_with_schema_and_extract(
-            metric=self,
-            prompt=prompt,
-            schema_cls=cgschema.Steps,
-            extract_schema=lambda s: s.steps,
-            extract_json=lambda data: data["steps"],
-        )
+        return await a_generate_evaluation_steps(self, prompt, cgschema.Steps)
 
     def _generate_evaluation_steps(self) -> List[str]:
         if self.evaluation_steps:

@@ -1,7 +1,13 @@
+import asyncio
+from collections import defaultdict
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from typing import List, Optional, Union, Tuple, Dict
 from openai.types.chat.chat_completion import ChatCompletion
 import math
 
+from deepeval.metrics.utils import a_generate_with_schema_and_extract
 from deepeval.models import DeepEvalBaseLLM, OpenAIModel, AzureOpenAIModel
 from deepeval.test_case import (
     SingleTurnParams,
@@ -215,6 +221,54 @@ def validate_criteria_and_evaluation_steps(
         raise ValueError(
             "'evaluation_steps' must not be an empty list. Either omit evaluation steps or include a non-empty list of steps."
         )
+
+
+@dataclass
+class _StepGeneration:
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    steps: Optional[List[str]] = None
+
+
+_shared_steps: ContextVar[
+    Optional[Dict[Tuple[int, str, str], _StepGeneration]]
+] = ContextVar("geval_shared_steps", default=None)
+
+
+@asynccontextmanager
+async def share_geval_steps():
+    """Share generated steps among case tasks, not across evaluation runs."""
+    token = _shared_steps.set(defaultdict(_StepGeneration))
+    try:
+        yield
+    finally:
+        _shared_steps.reset(token)
+
+
+async def a_generate_evaluation_steps(
+    metric, prompt: str, schema_cls
+) -> List[str]:
+    async def generate():
+        return await a_generate_with_schema_and_extract(
+            metric=metric,
+            prompt=prompt,
+            schema_cls=schema_cls,
+            extract_schema=lambda s: s.steps,
+            extract_json=lambda data: schema_cls.model_validate(data).steps,
+        )
+
+    shared = _shared_steps.get()
+    if shared is None:
+        return await generate()
+
+    # Copies keep the judge, but templates and multimodal inputs can change
+    # the steps prompt. Only the case that generates the steps pays for them.
+    entry = shared[id(metric.model), metric.__name__, prompt]
+    async with entry.lock:
+        if entry.steps is None:
+            steps = await generate()
+            validate_criteria_and_evaluation_steps(evaluation_steps=steps)
+            entry.steps = steps
+        return entry.steps
 
 
 def validate_and_sort_rubrics(

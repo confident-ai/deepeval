@@ -26,7 +26,6 @@ from deepeval.metrics.utils import (
     initialize_model,
     check_llm_test_case_params,
     generate_with_schema_and_extract,
-    a_generate_with_schema_and_extract,
     generate_rubric_score,
     a_generate_rubric_score,
 )
@@ -36,6 +35,7 @@ from deepeval.metrics.g_eval import schema as gschema
 from deepeval.metrics.g_eval.utils import (
     MetricPullResponse,
     Rubric,
+    a_generate_evaluation_steps,
     construct_g_eval_params_string,
     construct_test_case_string,
     format_rubrics,
@@ -343,12 +343,8 @@ class GEval(BaseMetric):
         if self.evaluation_steps:
             return self.evaluation_steps
 
-        return await a_generate_with_schema_and_extract(
-            metric=self,
-            prompt=self._steps_prompt(multimodal),
-            schema_cls=gschema.Steps,
-            extract_schema=lambda s: s.steps,
-            extract_json=lambda d: d["steps"],
+        return await a_generate_evaluation_steps(
+            self, self._steps_prompt(multimodal), gschema.Steps
         )
 
     def _generate_evaluation_steps(self, multimodal: bool) -> List[str]:

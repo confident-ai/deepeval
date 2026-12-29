@@ -28,6 +28,7 @@ from deepeval.evaluate.configs import (
     CacheConfig,
     AsyncConfig,
 )
+from deepeval.metrics.g_eval.utils import share_geval_steps
 from deepeval.metrics.utils import copy_metrics
 from deepeval.metrics.utils.system_one_batch import (
     measure_system_one_batch,
@@ -514,6 +515,7 @@ async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
             await asyncio.gather(*pending_tasks, return_exceptions=True)
 
 
+@share_geval_steps()
 async def a_execute_test_cases(
     test_cases: Union[List[LLMTestCase], List[ConversationalTestCase]],
     metrics: Union[
@@ -1021,6 +1023,7 @@ async def _a_execute_conversational_test_cases(
         update_pbar(progress, pbar_id)
 
 
+@share_geval_steps()
 async def _evaluate_test_case_pairs(
     test_case_pairs: List[TestCaseMetricPair],
     test_run: TestRun,
