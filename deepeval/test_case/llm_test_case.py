@@ -441,6 +441,11 @@ class LLMTestCase(BaseModel):
         serialization_alias="outputTokenCount",
         validation_alias=AliasChoices("outputTokenCount", "output_token_count"),
     )
+    source_file: Optional[str] = Field(
+        default=None,
+        serialization_alias="sourceFile",
+        validation_alias=AliasChoices("sourceFile", "source_file"),
+    )
     completion_time: Optional[float] = Field(
         default=None,
         serialization_alias="completionTime",

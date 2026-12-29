@@ -170,6 +170,7 @@ def convert_test_cases_to_goldens(
             "token_cost": test_case.token_cost,
             "input_token_count": test_case.input_token_count,
             "output_token_count": test_case.output_token_count,
+            "source_file": test_case.source_file,
             "additional_metadata": test_case.metadata,
             "expectations": test_case.expectations,
         }
@@ -196,6 +197,7 @@ def convert_goldens_to_test_cases(
             token_cost=golden.token_cost,
             input_token_count=golden.input_token_count,
             output_token_count=golden.output_token_count,
+            source_file=golden.source_file,
             name=golden.name,
             comments=golden.comments,
             metadata=golden.additional_metadata,
