@@ -349,14 +349,26 @@ class ToolCorrectnessMetric(BaseMetric):
         missing, wrong_inputs, wrong_outputs, matched = [], [], [], []
         unpaired = list(self.tools_called)
         for expected_tool in self.expected_tools:
-            same_name = [t for t in unpaired if t.name == expected_tool.name]
+            same_name = [
+                i
+                for i, t in enumerate(unpaired)
+                if t.name == expected_tool.name
+            ]
             if not same_name:
                 missing.append(expected_tool.name)
                 continue
-            call = max(
-                same_name, key=lambda t: self._match_score(expected_tool, t)
-            )
-            unpaired.remove(call)
+
+            def rank(i):
+                score = self._match_score(expected_tool, unpaired[i])
+                # Unordered scoring takes the last call on a positive tie
+                # (_calculate_non_exact_match_score), so pair the same one.
+                last_wins = score > 0 and not self.should_consider_ordering
+                return score, i if last_wins else -i
+
+            best = max(same_name, key=rank)
+            # Pop by position: ToolCall.__eq__ ignores `type`, so `remove`
+            # could drop an equal call of another type.
+            call = unpaired.pop(best)
             if self._input_parameters_score(expected_tool, call) < 1:
                 wrong_inputs.append(expected_tool.name)
             if not self._output_matches(expected_tool, call):
