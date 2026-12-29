@@ -115,3 +115,40 @@ def test_overlap_presets_hide_timing_and_change_floor_behavior():
 def test_interruption_settings_reject_invalid_behavior():
     with pytest.raises(ValueError, match="Invalid overlap behavior"):
         InterruptionSettings(overlap="forever")  # type: ignore[arg-type]
+
+
+def test_agent_speech_start_during_active_barge_enters_grace_wait():
+    floor = FloorController(interrupt_grace_ms=1000)
+    floor.on_user_barge_start(1.0)
+    assert floor.state == FloorState.BARGING
+    assert floor.user_uplink_active is True
+
+    action = floor.on_agent_speech_start(1.1)
+    assert action.stop_uplink is False
+    assert floor.user_uplink_active is True
+    assert floor.state == FloorState.GRACE_WAIT
+    assert floor.timers.overlap_started_at == 1.1
+    assert floor.timers.grace_deadline == pytest.approx(2.1)
+
+    # Repeated agent speech start inside grace keeps uplink and deadline intact.
+    again = floor.on_agent_speech_start(1.3)
+    assert again.stop_uplink is False
+    assert floor.user_uplink_active is True
+    assert floor.timers.grace_deadline == pytest.approx(2.1)
+
+    # Past grace, tick still triggers frustrated yield.
+    expired = floor.tick(2.2)
+    assert expired.mark_frustrated is True
+    assert expired.stop_uplink is True
+    assert floor.state == FloorState.FRUSTRATED_YIELD
+
+
+def test_agent_speech_start_outside_barge_still_stops_armed_uplink():
+    floor = FloorController()
+    floor.stop_when_agent_talks = True
+    floor.user_uplink_active = True
+    floor.state = FloorState.LISTENING
+
+    action = floor.on_agent_speech_start(1.0)
+    assert action.stop_uplink is True
+    assert floor.user_uplink_active is False
