@@ -754,6 +754,8 @@ In the original G-Eval paper, the authors used the probabilities of the LLM outp
 
 This step was introduced in the paper because it minimizes bias in LLM scoring. **This normalization step is automatically handled by `deepeval` by default** (unless you're using a custom model).
 
+G-Eval looks for the top-level JSON `score` in the generated tokens so that numbers in `reason` do not affect the weighting. If it cannot locate the field, it uses the last token sequence spelling the parsed score. If no sequence matches, it keeps the parsed score.
+
 <details>
 
 <summary> See how to implement your cusotm `logprobs`</summary>

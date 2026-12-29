@@ -127,21 +127,51 @@ export function validateAndSortRubrics(
 /** Below this linear probability a candidate token is noise (Python's 1% floor). */
 const MIN_LOG_PROB = Math.log(0.01);
 
-/**
- * Start and length of the last run of tokens spelling `rawScore`. The reason
- * may repeat its digits, and some tokenizers split "10" into "1", "0".
- */
 function findScoreSpan(
   logProbs: ContentTokenLogProbs[],
   rawScore: number,
-): [number, number] | undefined {
-  const scoreStr = String(rawScore);
+): { start: number; end: number; prefix: string; suffix: string } | undefined {
+  // Use token offsets throughout: split UTF-8 characters and stop tokens
+  // can make this text differ from the decoded message.
+  const text = logProbs.map(({ token }) => token).join("");
+  let scoreStr = String(rawScore);
+  let depth = 0;
+  let offset: number | undefined;
+  for (const part of text.matchAll(
+    /"score"\s*:\s*((?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?=\s*[,}])|"(?:[^"\\]|\\.)*"|[{}]/g,
+  )) {
+    if (part[0] === "{") depth++;
+    else if (part[0] === "}") depth--;
+    else if (depth === 1 && Number(part[1]) === rawScore) {
+      scoreStr = part[1];
+      offset = part.index + part[0].length - scoreStr.length;
+    }
+  }
+
+  if (offset !== undefined) {
+    for (const [start, { token }] of logProbs.entries()) {
+      if (offset < token.length) {
+        let end = start + 1;
+        let remaining = offset + scoreStr.length - token.length;
+        while (remaining > 0) remaining -= logProbs[end++].token.length;
+        return {
+          start,
+          end,
+          prefix: token.slice(0, offset),
+          suffix: token.slice(offset + scoreStr.length),
+        };
+      }
+      offset -= token.length;
+    }
+  }
+
+  // Some providers return only a subset of the logprobs.
   for (let start = logProbs.length - 1; start >= 0; start--) {
     for (let length = scoreStr.length; length >= 1; length--) {
       const span = logProbs.slice(start, start + length);
       const spelled = span.map((entry) => entry.token).join("");
       if (span.length === length && spelled === scoreStr) {
-        return [start, length];
+        return { start, end: start + length, prefix: "", suffix: "" };
       }
     }
   }
@@ -171,29 +201,39 @@ export function calculateWeightedSummedScore(
 ): number {
   const span = logProbs && findScoreSpan(logProbs, rawScore);
   if (!logProbs || !span) return rawScore;
-  const [start, length] = span;
+  const { start, end, prefix, suffix } = span;
   const scoreToken = logProbs[start];
 
   let weightedSum = 0;
   let totalProb = 0;
   for (const candidate of scoreToken.topLogProbs) {
-    if (candidate.logprob < MIN_LOG_PROB || !/^\d+$/.test(candidate.token)) {
+    if (
+      candidate.logprob < MIN_LOG_PROB ||
+      !candidate.token.startsWith(prefix) ||
+      !candidate.token.endsWith(suffix)
+    ) {
       continue;
     }
-    if (parseInt(candidate.token, 10) > scoreMax) continue;
+    const digits = candidate.token.slice(
+      prefix.length,
+      candidate.token.length - suffix.length,
+    );
+    const emitted = candidate.token === scoreToken.token;
+    const isInteger = /^\d+$/.test(digits);
+    if (!emitted && !isInteger) continue;
+    let score = isInteger ? parseInt(digits, 10) : rawScore;
+    if (score > scoreMax) continue;
 
-    let score: number;
     let logprob = candidate.logprob;
-    if (candidate.token === scoreToken.token) {
+    if (emitted) {
       // The emitted score, including the rest of its span.
       score = rawScore;
-      for (const rest of logProbs.slice(start + 1, start + length)) {
+      for (const rest of logProbs.slice(start + 1, end)) {
         logprob += rest.logprob;
       }
-    } else if (isPrefixOfLargerScore(candidate.token, scoreMax)) {
+    } else if (!suffix && isPrefixOfLargerScore(digits, scoreMax)) {
       continue;
     } else {
-      score = parseInt(candidate.token, 10);
       // e.g. "0" under a 1-5 rubric would pull the score below 1
       if (score < scoreMin) continue;
     }

@@ -261,6 +261,92 @@ describe("calculateWeightedSummedScore", () => {
     expect(calculateWeightedSummedScore(1, logProbs, 5)).toBeCloseTo(0.7, 6);
   });
 
+  it.each(["Matched 5", "Good", "Great 🎉", "粗糙"])(
+    "weights the score in either field order with reason %s",
+    async (reason) => {
+      for (const scoreFirst of [true, false]) {
+        const fields = scoreFirst ? { score: 5, reason } : { reason, score: 5 };
+        const output = JSON.stringify(fields);
+        const data = Buffer.from(output);
+        const tokens = Array.from(data, (byte) => {
+          const text = Buffer.from([byte]).toString();
+          return tokenLogProbs(text, { [text]: 1 });
+        });
+        tokens[data.indexOf('"score":') + '"score":'.length] = tokenLogProbs(
+          "5",
+          { "5": 0.6, "3": 0.4 },
+        );
+        for (const logProbs of [
+          tokens,
+          [...tokens, tokenLogProbs("<|im_end|>", {})],
+        ]) {
+          const metric = metricWith(
+            new StubModel({ output: fields, cost: 0 }, async () => ({
+              output,
+              logProbs,
+              cost: 0,
+            })),
+          );
+          const [weighted] = await evaluateGEvalPrompt(metric, "p", {
+            topLogprobs: 20,
+            strictMode: false,
+          });
+          expect(weighted).toBeCloseTo(4.2);
+        }
+      }
+    },
+  );
+
+  it("weights a complete candidate with a comma", () => {
+    const tokens = [
+      tokenLogProbs('{"score":', {}),
+      tokenLogProbs("9,", { "9,": 0.6, "1,": 0.4, "1": 1, "1}": 1 }),
+      tokenLogProbs('"reason":"ok"}', {}),
+    ];
+    expect(calculateWeightedSummedScore(9, tokens)).toBeCloseTo(5.8, 10);
+  });
+
+  it.each(["5.0", "5e0"])(
+    "weights JSON %s before a repeated digit",
+    (literal) => {
+      const tokens = [
+        tokenLogProbs('{"score":', {}),
+        tokenLogProbs(literal + ",", { [literal + ","]: 0.6, "3,": 0.4 }),
+        tokenLogProbs('"reason":"Matched ', {}),
+        tokenLogProbs("5", { "5": 1 }),
+        tokenLogProbs(' items"}', {}),
+      ];
+      const { score } = JSON.parse(tokens.map((t) => t.token).join(""));
+      expect(calculateWeightedSummedScore(score, tokens)).toBeCloseTo(4.2, 10);
+    },
+  );
+
+  it("weights a split decimal score", () => {
+    const tokens = [
+      tokenLogProbs('{"score":', {}),
+      tokenLogProbs("5", { "5": 0.6, "3": 0.4 }),
+      tokenLogProbs(".0}", { ".0}": 0.5 }),
+    ];
+    expect(calculateWeightedSummedScore(5, tokens)).toBeCloseTo(
+      (5 * 0.3 + 3 * 0.4) / 0.7,
+      10,
+    );
+  });
+
+  it("weights a split score without using nested scores or changing JSON syntax", () => {
+    const tokens = [
+      tokenLogProbs('```json\n{"sco', {}),
+      tokenLogProbs('re": 1', { 're": 1': 0.6, 're": 8': 0.4, "2": 1 }),
+      tokenLogProbs("0,", { "0,": 0.75 }),
+      tokenLogProbs('"reason":"} \\"score\\":10","extra":{"score":', {}),
+      tokenLogProbs("10", { "7": 1 }),
+      tokenLogProbs("}}\n```", {}),
+    ];
+    expect(calculateWeightedSummedScore(10, tokens)).toBeCloseTo(
+      (10 * 0.6 * 0.75 + 8 * 0.4) / (0.6 * 0.75 + 0.4),
+    );
+  });
+
   it("uses the last span, so earlier digits in the reason do not win", () => {
     const logProbs = [
       tokenLogProbs("9", { "9": 1 }),
