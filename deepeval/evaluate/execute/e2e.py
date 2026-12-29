@@ -76,6 +76,7 @@ from deepeval.test_run.cache import (
 from deepeval.evaluate.types import TestResult
 from deepeval.evaluate.utils import (
     attach_classifications,
+    clear_success_if_all_metrics_skipped,
     create_metric_data,
     create_classifications,
     create_test_result,
@@ -471,6 +472,9 @@ def execute_test_cases(
                     elapsed = time.perf_counter() - start_time
                     api_test_case.update_run_duration(
                         elapsed if elapsed >= 0 else deadline_timeout
+                    )
+                    clear_success_if_all_metrics_skipped(
+                        api_test_case, metrics_for_case
                     )
                     attach_classifications(api_test_case, case_classifications)
                     test_run_manager.update_test_run(api_test_case, test_case)
@@ -876,6 +880,7 @@ async def _a_execute_llm_test_cases(
         api_test_case.update_run_duration(run_duration)
 
         ### Update Test Run ###
+        clear_success_if_all_metrics_skipped(api_test_case, metrics)
         attach_classifications(api_test_case, case_classifications)
         test_run_manager.update_test_run(api_test_case, test_case)
 
@@ -1014,6 +1019,7 @@ async def _a_execute_conversational_test_cases(
             api_test_case.update_run_duration(run_duration)
 
         ### Update Test Run ###
+        clear_success_if_all_metrics_skipped(api_test_case, metrics)
         attach_classifications(api_test_case, case_classifications)
         test_run_manager.update_test_run(api_test_case, test_case)
 

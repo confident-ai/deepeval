@@ -234,6 +234,16 @@ def attach_classifications(
             ) + classification.evaluation_cost
 
 
+def clear_success_if_all_metrics_skipped(
+    api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
+    metrics: List[Union[BaseMetric, BaseConversationalMetric]],
+) -> None:
+    """A case starts as `success=True`. If it had metrics but none left any
+    metric data, every one was skipped, so the case has no verdict."""
+    if metrics and not api_test_case.metrics_data:
+        api_test_case.success = None
+
+
 def create_test_result(
     api_test_case: Union[LLMApiTestCase, ConversationalApiTestCase],
 ) -> TestResult:
