@@ -6,7 +6,11 @@ import json
 
 import pytest
 
-from deepeval.errors import DeepEvalError, ToolCallingUnsupportedError
+from deepeval.errors import (
+    DeepEvalError,
+    MissingTestCaseParamsError,
+    ToolCallingUnsupportedError,
+)
 from deepeval.metrics.agent_judge import AgentJudge
 from deepeval.metrics.g_eval import Rubric
 from deepeval.models import LLMToolCall, LLMToolResponse
@@ -1014,3 +1018,30 @@ def test_default_decision_models_can_be_turned_off(monkeypatch):
     assert without.decision_model is None
     assert without.audio_decision_model is None
     assert "jev_eval" not in without.available_evaluators
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_measure_resets_stale_error_and_result_state_across_runs(async_mode):
+    metric, _ = judge([verdict(1.0, "looks good")], async_mode=async_mode)
+
+    invalid = LLMTestCase(input="2 + 2", actual_output=None)
+    with pytest.raises(MissingTestCaseParamsError):
+        metric.measure(invalid, _show_indicator=False)
+    assert metric.error is not None
+    assert metric.is_successful() is False
+
+    score = metric.measure(SINGLE, _show_indicator=False)
+    assert score == 1.0
+    assert metric.error is None
+    assert metric.success is True
+    assert metric.is_successful() is True
+    assert metric.reason == "looks good"
+
+    with pytest.raises(MissingTestCaseParamsError):
+        metric.measure(invalid, _show_indicator=False)
+    assert metric.score is None
+    assert metric.reason is None
+    assert metric.success is None
+    assert metric.verbose_logs is None
+    assert metric.error is not None
+    assert metric.is_successful() is False

@@ -1724,8 +1724,20 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
 
     def _prepare(self, test_case: AnyTestCase) -> EvaluatorTarget:
         """Work out what is being judged, check it has what the judge
-        needs, and reset this measure's usage counters."""
+        needs, and reset this measure's per-run state and usage counters."""
         target = self._target_of(test_case)
+        self.target = target
+        self.score = None
+        self.reason = None
+        self.success = None
+        self.error = None
+        self.verbose_logs = None
+        self.steps = []
+        native = self.using_native_model
+        self.evaluation_cost = 0 if native else None
+        self.input_tokens = 0 if native else None
+        self.output_tokens = 0 if native else None
+
         multimodal = getattr(test_case, "multimodal", False)
         if target is EvaluatorTarget.MULTI_TURN:
             check_conversational_test_case_params(
@@ -1755,12 +1767,6 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             )
         # A trajectory needs nothing beyond the trace that selected it.
 
-        self.target = target
-        self.steps = []
-        native = self.using_native_model
-        self.evaluation_cost = 0 if native else None
-        self.input_tokens = 0 if native else None
-        self.output_tokens = 0 if native else None
         return target
 
     def _verbose_logs(self, tools: List[JudgeTool], run: AgentJudgeRun) -> str:
