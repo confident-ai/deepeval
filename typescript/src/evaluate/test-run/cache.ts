@@ -32,6 +32,11 @@ interface MetricConfiguration {
   topLogprobs?: number | null;
   /** Fingerprint of the user's prompt overrides, never the functions. */
   evaluationTemplate?: string | null;
+  // Tool Permission's score is decided entirely by its two policies, so
+  // they belong beside the other knobs. Sorted arrays; an absent allowlist
+  // (null) must stay distinct from an empty one ([]), which denies all.
+  allowedTools?: string[] | null;
+  deniedTools?: string[] | null;
 }
 
 /** Read off a metric without importing the metric classes into the cache. */
@@ -43,6 +48,8 @@ interface MetricDefinition {
   expectedSchema?: ZodType;
   topLogprobs?: number;
   evaluationTemplate?: unknown;
+  allowedTools?: Set<string>;
+  deniedTools?: Set<string>;
 }
 
 interface CachedMetric {
@@ -146,6 +153,14 @@ function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
     // alternatives (g-eval/utils.ts), so it belongs beside the other knobs.
     topLogprobs: definition.topLogprobs ?? null,
     evaluationTemplate: templateFingerprint(definition.evaluationTemplate),
+    allowedTools:
+      definition.allowedTools != null
+        ? [...definition.allowedTools].sort()
+        : null,
+    deniedTools:
+      definition.deniedTools != null
+        ? [...definition.deniedTools].sort()
+        : null,
   };
 }
 
@@ -170,7 +185,9 @@ function sameConfiguration(
     sameValue(a.rubric, b.rubric) &&
     sameValue(a.expectedSchema, b.expectedSchema) &&
     sameValue(a.topLogprobs, b.topLogprobs) &&
-    sameValue(a.evaluationTemplate, b.evaluationTemplate)
+    sameValue(a.evaluationTemplate, b.evaluationTemplate) &&
+    sameValue(a.allowedTools, b.allowedTools) &&
+    sameValue(a.deniedTools, b.deniedTools)
   );
 }
 
