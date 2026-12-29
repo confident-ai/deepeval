@@ -289,7 +289,10 @@ class DemonstrationBootstrapper:
             return None
 
         results = await asyncio.gather(
-            *[evaluate_one(idx, inp, exp) for idx, inp, exp in tasks_info]
+            *[
+                self.scorer._bounded(evaluate_one(idx, inp, exp))
+                for idx, inp, exp in tasks_info
+            ]
         )
         all_demonstrations = [demo for demo in results if demo is not None]
 
