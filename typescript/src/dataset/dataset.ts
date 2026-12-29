@@ -114,6 +114,7 @@ const MULTI_TURN_COLUMNS = [
   "additional_metadata",
   "custom_column_key_values",
   "expectations",
+  "expected_tools",
 ];
 
 /** Local-time `YYYYMMDD_HHMMSS`, matching Python's default file name. */
@@ -213,6 +214,10 @@ function multiTurnCsvRow(golden: ConversationalGolden): (string | null)[] {
     asJsonCell(golden.additionalMetadata),
     asJsonCell(golden.customColumnKeyValues),
     asJsonCell(golden.expectations),
+    // An explicit empty list is kept as "[]": it means "no tool calls".
+    golden.expectedTools
+      ? JSON.stringify(serializeModels(golden.expectedTools) ?? [])
+      : null,
   ];
 }
 
