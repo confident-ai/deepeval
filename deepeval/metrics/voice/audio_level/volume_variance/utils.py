@@ -1,3 +1,4 @@
+from bisect import bisect_left, bisect_right
 from statistics import correlation, median
 from typing import List, Optional, Sequence
 
@@ -20,11 +21,12 @@ VOLUME_STEADY_TREND = 0.8
 
 
 def _ranks(values: Sequence[float]) -> List[float]:
-    order = sorted(range(len(values)), key=values.__getitem__)
-    ranks = [0.0] * len(values)
-    for rank, index in enumerate(order):
-        ranks[index] = float(rank)
-    return ranks
+    """Give equal levels the average of their positions in sorted order."""
+    ordered = sorted(values)
+    return [
+        (bisect_left(ordered, value) + bisect_right(ordered, value) - 1) / 2
+        for value in values
+    ]
 
 
 def volume_drift_db(audio: Audio) -> Optional[float]:
@@ -49,6 +51,8 @@ def volume_drift_db(audio: Audio) -> Optional[float]:
             levels.append(dbfs(median(sorted(window)[-VOLUME_PEAK_FRAMES:])))
     if len(levels) < VOLUME_MIN_WINDOWS:
         return None
+    if min(levels) == max(levels):
+        return 0.0
     if abs(correlation(times, _ranks(levels))) < VOLUME_STEADY_TREND:
         return 0.0
     # Median of pairwise slopes, so one odd window can't tilt the line the

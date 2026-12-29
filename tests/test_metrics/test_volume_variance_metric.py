@@ -7,6 +7,7 @@ from tests.test_metrics.helpers import (
     faded,
     measure,
     to_audio,
+    with_gain,
     with_quiet_tail,
     with_reply_audio,
 )
@@ -21,6 +22,30 @@ def test_a_fade_or_swell_is_a_volume_drift(db):
     [event] = metric.score_breakdown["events"]
     assert event["drift_db"] * db > 0
     assert abs(event["drift_db"]) > 15
+
+
+def test_a_fade_after_a_plateau_scores_like_the_reverse_swell():
+    window = agent_speech(1.0)
+    reply = window * 3
+    for gain in (0.5, 0.25, 0.125):
+        reply.extend(with_gain(window, gain))
+
+    fade = measure(VolumeVarianceMetric(), with_reply_audio(1, reply))
+    swell = measure(VolumeVarianceMetric(), with_reply_audio(1, reply[::-1]))
+
+    assert fade.score == swell.score == 0.0
+    [down] = fade.score_breakdown["events"]
+    [up] = swell.score_breakdown["events"]
+    assert down["drift_db"] < -15
+    assert up["drift_db"] == -down["drift_db"]
+
+
+def test_identical_windows_have_no_volume_drift():
+    metric = measure(
+        VolumeVarianceMetric(), with_reply_audio(1, agent_speech(1.0) * 6)
+    )
+    assert metric.score == 1.0
+    assert metric.score_breakdown["events"] == []
 
 
 def test_a_drift_of_ten_decibels_is_not_flagged():
