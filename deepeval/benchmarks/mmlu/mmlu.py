@@ -1,6 +1,7 @@
-from typing import List, Optional, Dict, Union
+from typing import List, Optional, Dict, Union, Literal
 from tqdm import tqdm
 
+from deepeval.errors import DeepEvalError
 from deepeval.dataset import Golden
 from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmark,
@@ -22,6 +23,8 @@ class MMLU(DeepEvalBaseBenchmark):
         n_problems_per_task: Optional[int] = None,
         verbose_mode: bool = False,
         confinement_instructions: Optional[str] = None,
+        scoring_mode: Literal["generation", "logprobs"] = "generation",
+        top_logprobs: int = 20,
         **kwargs,
     ):
         from deepeval.scorer import Scorer
@@ -44,6 +47,14 @@ class MMLU(DeepEvalBaseBenchmark):
             )
         else:
             self.confinement_instructions = confinement_instructions
+        if scoring_mode not in ("generation", "logprobs"):
+            raise ValueError(
+                f"Invalid scoring_mode '{scoring_mode}'. Expected "
+                "'generation' (default) or 'logprobs'."
+            )
+        self.scoring_mode: str = scoring_mode
+        self.top_logprobs: int = top_logprobs
+        self.choices: List[str] = ["A", "B", "C", "D"]
 
     def evaluate(
         self,
@@ -59,7 +70,14 @@ class MMLU(DeepEvalBaseBenchmark):
             overall_total_predictions = 0
             predictions_row = []
             scores_row = []
-            use_batch = should_use_batch(model, batch_size)
+            if self.scoring_mode == "logprobs":
+                self._require_logprob_model(model)
+            # Log-prob scoring is per-item (it needs generate_raw_response), so
+            # the batch generation path does not apply.
+            use_batch = (
+                should_use_batch(model, batch_size)
+                and self.scoring_mode != "logprobs"
+            )
 
             for task in self.tasks:
                 goldens = self.load_benchmark_dataset(task)
@@ -166,6 +184,9 @@ class MMLU(DeepEvalBaseBenchmark):
     def predict(
         self, model: DeepEvalBaseLLM, task: MMLUTask, golden: Golden
     ) -> Dict:
+        if self.scoring_mode == "logprobs":
+            return self._predict_logprobs(model, task, golden)
+
         # Define prompt template
         assert (
             self.shots_dataset
@@ -200,6 +221,67 @@ class MMLU(DeepEvalBaseBenchmark):
             golden.expected_output, prediction
         )
         return {"prediction": prediction, "score": score}
+
+    @staticmethod
+    def _require_logprob_model(model: DeepEvalBaseLLM) -> None:
+        if model.supports_log_probs() is False or not callable(
+            getattr(model, "generate_raw_response", None)
+        ):
+            raise DeepEvalError(
+                "MMLU logprob scoring requires a model with log probability "
+                "support and a callable generate_raw_response method. "
+                "Use a compatible model or scoring_mode='generation' with "
+                f"`{model.get_model_name()}`."
+            )
+
+    def _predict_logprobs(
+        self, model: DeepEvalBaseLLM, task: MMLUTask, golden: Golden
+    ) -> Dict:
+        self._require_logprob_model(model)
+        assert (
+            self.shots_dataset
+        ), "Example dataset is empty. Call load_benchmark."
+        prompt = MMLUTemplate.generate_output(
+            train_set=self.shots_dataset,
+            input=golden.input,
+            task=task,
+            n_shots=self.n_shots,
+        )
+        # Nudge the answer option to be the first generated token, whose top
+        # log probs we then score over the candidate options.
+        prompt += f"\n\n{self.confinement_instructions}"
+
+        completion, _ = model.generate_raw_response(
+            prompt, top_logprobs=self.top_logprobs
+        )
+        top_logprobs = self._extract_first_token_top_logprobs(completion)
+        prediction = self.scorer.best_choice_from_logprobs(
+            top_logprobs, self.choices
+        )
+        # No candidate option appeared among the returned log probs.
+        prediction = "" if prediction is None else prediction
+
+        score = self.scorer.exact_match_score(
+            golden.expected_output, prediction
+        )
+        return {"prediction": prediction, "score": score}
+
+    @staticmethod
+    def _extract_first_token_top_logprobs(completion) -> List:
+        """Require the first token's alternatives before scoring the item."""
+        choices = getattr(completion, "choices", None)
+        logprobs = getattr(choices[0], "logprobs", None) if choices else None
+        content = getattr(logprobs, "content", None)
+        alternatives = (
+            getattr(content[0], "top_logprobs", None) if content else None
+        )
+        if not alternatives:
+            raise DeepEvalError(
+                "MMLU logprob scoring requires first-token top_logprobs, "
+                "but the model returned no alternatives. Check that your "
+                "provider returns top_logprobs or use scoring_mode='generation'."
+            )
+        return alternatives
 
     def batch_predict(
         self, model: DeepEvalBaseLLM, task: MMLUTask, goldens: List[Golden]
