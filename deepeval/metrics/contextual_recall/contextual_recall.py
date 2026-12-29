@@ -36,7 +36,10 @@ from deepeval.semantic_layer.evaluator import (
     EvaluatorTarget,
 )
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
-from deepeval.metrics.retrieval_context_display import id_retrieval_context
+from deepeval.metrics.retrieval_context_display import (
+    id_retrieval_context,
+    retrieval_context_to_strings,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.contextual_recall.schema import (
     ContextualRecallVerdict,
@@ -166,7 +169,9 @@ class ContextualRecallMetric(BaseMetric):
                     return self.score
 
                 expected_output = test_case.expected_output
-                retrieval_context = test_case.retrieval_context
+                retrieval_context = retrieval_context_to_strings(
+                    test_case.retrieval_context
+                )
 
                 self.verdicts: List[VerdictWithExpectedOutput] = (
                     self._generate_verdicts(
@@ -205,7 +210,9 @@ class ContextualRecallMetric(BaseMetric):
                 return self.score
 
             expected_output = test_case.expected_output
-            retrieval_context = test_case.retrieval_context
+            retrieval_context = retrieval_context_to_strings(
+                test_case.retrieval_context
+            )
 
             self.verdicts: List[VerdictWithExpectedOutput] = (
                 await self._a_generate_verdicts(

@@ -8,6 +8,7 @@ TurnContextualRelevancyMetric joined or split the items as plain strings and
 crashed with ``TypeError`` before calling the judge. In multimodal mode,
 ContextualRecallMetric, TurnContextualRecallMetric and
 TurnContextualPrecisionMetric crashed the same way while numbering the nodes.
+In text mode, ContextualRecallMetric sent the judge the items' ``repr``.
 These run offline with a canned judge.
 """
 
@@ -34,7 +35,12 @@ from deepeval.test_case import (
     Turn,
 )
 from deepeval.test_case.llm_test_case import RetrievedContextData
-from tests.test_metrics.system_one_fakes import CannedLLM, MultimodalCannedLLM
+from tests.test_metrics.system_one_fakes import (
+    CannedLLM,
+    FakeSystemOneModel,
+    MultimodalCannedLLM,
+    noul_answers,
+)
 
 FACT = "Paris is the capital of France."
 RENDERED = f"wiki: {FACT}"
@@ -63,7 +69,8 @@ def test_retrieval_context_to_strings_uses_the_type_serializer():
 
 @pytest.mark.parametrize("async_mode", [False, True])
 @pytest.mark.parametrize(
-    "metric_cls", [FaithfulnessMetric, ContextualRelevancyMetric]
+    "metric_cls",
+    [FaithfulnessMetric, ContextualRelevancyMetric, ContextualRecallMetric],
 )
 def test_single_turn_metrics_accept_retrieved_context_data(
     metric_cls, async_mode
@@ -75,12 +82,36 @@ def test_single_turn_metrics_accept_retrieved_context_data(
         LLMTestCase(
             input="What is the capital of France?",
             actual_output="Paris is the capital of France.",
+            expected_output="Paris is the capital of France.",
             retrieval_context=_structured_context(),
         )
     )
 
     assert metric.score == 1.0
     assert any(RENDERED in str(p) for p in llm.prompts)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_hybrid_contextual_recall_renders_retrieved_context_data(async_mode):
+    jev = FakeSystemOneModel(answer_fn=noul_answers(0.9))
+    metric = ContextualRecallMetric(
+        model=CannedLLM(CANNED_REPLY),
+        system_one_model=jev,
+        eval_mode="hybrid",
+        async_mode=async_mode,
+    )
+
+    metric.measure(
+        LLMTestCase(
+            input="What is the capital of France?",
+            actual_output="Paris.",
+            expected_output="Paris is the capital of France.",
+            retrieval_context=_structured_context(),
+        )
+    )
+
+    state, _ = jev.calls[0]
+    assert state["retrieval_context"] == [RENDERED]
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
