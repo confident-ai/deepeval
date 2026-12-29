@@ -17,16 +17,20 @@ import {
   type AgentSpan,
   type BaseSpan,
   type LlmSpan,
+  getCurrentSpan,
   observe,
   SpanType,
   type Trace,
   traceManager,
   updateCurrentSpan,
+  updateLlmSpan,
+  updateRetrieverSpan,
 } from "@/tracing/tracing";
 import { collectFinishedTrace } from "@/tracing/otel/bridge";
 import { convertSpan } from "@/tracing/otel/converter";
 import {
   confidentTrace,
+  confidentTraceTracer,
   ensureConfidentTrace,
   flushConfidentTrace,
 } from "@/tracing/otel/setup";
@@ -299,6 +303,134 @@ describe("DeepEvalSpanBridge", () => {
     expect(exported.getFinishedSpans().map((span) => span.name)).toEqual([
       "standalone",
     ]);
+  });
+
+  it("still updates a standalone exported LLM span", async () => {
+    exported.reset();
+
+    withSpan({ name: "standalone-llm", type: "llm" }, () => {
+      expect(getCurrentSpan()).toBeUndefined();
+      updateLlmSpan({
+        model: "gpt-5-nano",
+        inputTokenCount: 10,
+        outputTokenCount: 20,
+      });
+    });
+    await flushConfidentTrace(5000);
+
+    const [span] = exported.getFinishedSpans();
+    expect(span.name).toBe("standalone-llm");
+    expect(span.attributes["gen_ai.request.model"]).toBe("gpt-5-nano");
+    expect(span.attributes["gen_ai.usage.input_tokens"]).toBe(10);
+    expect(span.attributes["gen_ai.usage.output_tokens"]).toBe(20);
+  });
+
+  it("does not write LLM fields onto a standalone exported tool span", async () => {
+    exported.reset();
+
+    withSpan({ name: "standalone-tool", type: "tool" }, () => {
+      updateLlmSpan({
+        model: "gpt-5-nano",
+        inputTokenCount: 10,
+      });
+    });
+    await flushConfidentTrace(5000);
+
+    const [span] = exported.getFinishedSpans();
+    expect(span.name).toBe("standalone-tool");
+    expect(span.attributes["gen_ai.request.model"]).toBeUndefined();
+    expect(span.attributes["gen_ai.usage.input_tokens"]).toBeUndefined();
+  });
+
+  it("does not write LLM fields onto an untagged span inferred as a tool", async () => {
+    exported.reset();
+
+    const tracer = confidentTraceTracer();
+    expect(tracer).toBeDefined();
+    const span = tracer!.startSpan("lookup", {
+      attributes: { "gen_ai.tool.name": "lookup" },
+    });
+    context.with(otelTrace.setSpan(context.active(), span), () => {
+      expect(getCurrentSpan()).toBeUndefined();
+      expect(
+        (span as { attributes?: Record<string, unknown> }).attributes?.[
+          "confident.span.type"
+        ],
+      ).toBeUndefined();
+      updateLlmSpan({
+        model: "gpt-5-nano",
+        inputTokenCount: 10,
+      });
+      updateRetrieverSpan({
+        embedder: "text-embedding-3-small",
+        topK: 4,
+      });
+    });
+    span.end();
+    await flushConfidentTrace(5000);
+
+    const exportedSpan = exported
+      .getFinishedSpans()
+      .find((finished) => finished.name === "lookup");
+    expect(exportedSpan).toBeDefined();
+    expect(exportedSpan?.attributes["gen_ai.request.model"]).toBeUndefined();
+    expect(
+      exportedSpan?.attributes["gen_ai.usage.input_tokens"],
+    ).toBeUndefined();
+    expect(
+      exportedSpan?.attributes["confident.retriever.embedder"],
+    ).toBeUndefined();
+    expect(
+      exportedSpan?.attributes["confident.retriever.top_k"],
+    ).toBeUndefined();
+  });
+
+  it("still updates an untagged span inferred as an LLM span", async () => {
+    exported.reset();
+
+    const tracer = confidentTraceTracer();
+    expect(tracer).toBeDefined();
+    const span = tracer!.startSpan("chat", {
+      attributes: { "gen_ai.operation.name": "chat" },
+    });
+    context.with(otelTrace.setSpan(context.active(), span), () => {
+      expect(getCurrentSpan()).toBeUndefined();
+      updateLlmSpan({
+        model: "gpt-5-nano",
+        inputTokenCount: 10,
+        outputTokenCount: 20,
+      });
+    });
+    span.end();
+    await flushConfidentTrace(5000);
+
+    const exportedSpan = exported
+      .getFinishedSpans()
+      .find((finished) => finished.name === "chat");
+    expect(exportedSpan?.attributes["gen_ai.request.model"]).toBe("gpt-5-nano");
+    expect(exportedSpan?.attributes["gen_ai.usage.input_tokens"]).toBe(10);
+    expect(exportedSpan?.attributes["gen_ai.usage.output_tokens"]).toBe(20);
+  });
+
+  it("still updates a standalone exported retriever span", async () => {
+    exported.reset();
+
+    withSpan({ name: "standalone-retriever", type: "retriever" }, () => {
+      updateRetrieverSpan({
+        embedder: "text-embedding-3-small",
+        topK: 4,
+        chunkSize: 200,
+      });
+    });
+    await flushConfidentTrace(5000);
+
+    const [span] = exported.getFinishedSpans();
+    expect(span.name).toBe("standalone-retriever");
+    expect(span.attributes["confident.retriever.embedder"]).toBe(
+      "text-embedding-3-small",
+    );
+    expect(span.attributes["confident.retriever.top_k"]).toBe(4);
+    expect(span.attributes["confident.retriever.chunk_size"]).toBe(200);
   });
 
   it("builds a trace from spans that only report once they end", () => {

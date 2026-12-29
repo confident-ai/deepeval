@@ -397,6 +397,11 @@ export async function shutdownConfidentTrace(): Promise<void> {
   await started?.runtime.shutdown();
 }
 
+/** Tests only: start spans on confident-trace's provider without `withSpan`. */
+export function confidentTraceTracer() {
+  return started?.runtime.getTracer();
+}
+
 /**
  * OTLP export to Confident AI under the API key resolved at export time.
  *

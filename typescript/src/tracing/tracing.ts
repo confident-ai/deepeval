@@ -4,6 +4,7 @@ import {
   context as otelContext,
   type Span as OtelSpan,
   SpanStatusCode,
+  trace as otelTrace,
 } from "@opentelemetry/api";
 
 import { getSettings } from "@/config/settings";
@@ -1469,6 +1470,32 @@ interface UpdateLLMSpanParams {
   prompt?: Prompt;
 }
 
+function otelConverter(): typeof import("./otel/converter") {
+  // Loaded on first use, since the converter imports this module.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require("./otel/converter");
+}
+
+/** Type of the span an update should land on, including export-only OTel spans. */
+function activeUpdateSpanType(): string | undefined {
+  const currentSpan = activeSpan();
+  if (currentSpan) {
+    return String(currentSpan.type);
+  }
+  const otelSpan = otelTrace.getActiveSpan() as
+    | (OtelSpan & { attributes?: Record<string, unknown> })
+    | undefined;
+  if (!otelSpan?.attributes) {
+    return undefined;
+  }
+  return otelConverter().resolveSpanType(otelSpan as never, true);
+}
+
+function shouldUpdateSpanType(expected: SpanType): boolean {
+  return activeUpdateSpanType() === expected;
+}
+
+/** No-op unless the active span is an LLM span. */
 export const updateLlmSpan = ({
   model,
   costPerInputToken,
@@ -1477,6 +1504,10 @@ export const updateLlmSpan = ({
   outputTokenCount,
   tokenIntervals,
 }: UpdateLLMSpanParams) => {
+  if (!shouldUpdateSpanType(SpanType.LLM)) {
+    return;
+  }
+
   otelHooks.updateExported?.("span", {
     model,
     costPerInputToken,
@@ -1488,8 +1519,6 @@ export const updateLlmSpan = ({
   if (!currentSpan) {
     return;
   }
-
-  // TODO(tanay): check for instanceof LlmSpan and exit if not
   const llmSpan = currentSpan as LlmSpan;
 
   if (model !== undefined) {
@@ -1518,19 +1547,21 @@ interface UpdateRetrieverSpanParams {
   chunkSize?: number;
 }
 
+/** No-op unless the active span is a retriever span. */
 export const updateRetrieverSpan = ({
   embedder,
   topK,
   chunkSize,
 }: UpdateRetrieverSpanParams) => {
-  otelHooks.updateExported?.("span", { embedder, topK, chunkSize });
-  const currentSpan = activeSpan();
-
-  if (!currentSpan) {
+  if (!shouldUpdateSpanType(SpanType.RETRIEVER)) {
     return;
   }
 
-  // TODO(tanay): check for instanceof RetrieverSpan and exit if not
+  otelHooks.updateExported?.("span", { embedder, topK, chunkSize });
+  const currentSpan = activeSpan();
+  if (!currentSpan) {
+    return;
+  }
   const retrieverSpan = currentSpan as RetrieverSpan;
 
   if (embedder !== undefined) {
