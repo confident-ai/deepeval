@@ -80,11 +80,17 @@ export class ArenaGEval extends BaseArenaMetric {
     testCase: ArenaTestCase,
     opts: { onStep?: () => void } = {},
   ): Promise<string> {
+    // compare() reuses this metric and reads these fields even after a
+    // skipped or failed case. Reset them before validation can throw.
     this.error = undefined;
+    this.winner = undefined;
+    this.reason = undefined;
+    this.verboseLogs = undefined;
+    this.success = undefined;
+    this.evaluationCost = this.usingNativeModel ? 0 : undefined;
     await this.startProgress();
     try {
       checkArenaTestCaseParams(testCase, this.evaluationParams, this);
-      this.evaluationCost = this.usingNativeModel ? 0 : undefined;
 
       this.evaluationSteps = await this.generateEvaluationSteps(
         testCase.multimodal,
@@ -95,12 +101,12 @@ export class ArenaGEval extends BaseArenaMetric {
         testCase.multimodal,
       );
       opts.onStep?.();
-      this.winner = dummyToReal[maskedWinner] ?? maskedWinner;
       this.reason = await this.generateRewrittenReason(
         maskedReason,
         dummyToReal,
       );
       opts.onStep?.();
+      this.winner = dummyToReal[maskedWinner] ?? maskedWinner;
       this.success = true;
 
       this.verboseLogs = constructVerboseLogs(this, [
