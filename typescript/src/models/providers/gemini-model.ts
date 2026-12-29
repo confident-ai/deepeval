@@ -122,10 +122,14 @@ export class GeminiModel extends DeepEvalBaseLLM {
     });
 
     const text: string = response.text ?? "";
-    const usage = this.resolveUsage(
-      response.usageMetadata?.promptTokenCount,
-      response.usageMetadata?.candidatesTokenCount,
-    );
+    const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount } =
+      response.usageMetadata ?? {};
+    // Thinking is billed as output, but isn't in the candidates' count.
+    const outputTokens =
+      candidatesTokenCount == null && thoughtsTokenCount == null
+        ? undefined
+        : (candidatesTokenCount ?? 0) + (thoughtsTokenCount ?? 0);
+    const usage = this.resolveUsage(promptTokenCount, outputTokens);
 
     if (schema) {
       return { output: schema.parse(extractJson(text)), ...usage };

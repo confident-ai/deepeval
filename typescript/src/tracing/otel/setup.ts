@@ -94,7 +94,24 @@ const NO_PROVIDER = new ProxyTracerProvider().getDelegate();
 let automatic = false;
 
 /**
- * Trace every library confident-trace supports, with no integration set up. The
+ * Not Mastra or LiveKit: confident-trace exports those through a pipeline of its
+ * own, which would send them to Confident AI without anyone having asked, and
+ * stops deepeval's Mastra integration from collecting anything.
+ */
+const TRACED_AUTOMATICALLY = [
+  "anthropic",
+  "google-genai",
+  "langchain",
+  "langgraph",
+  "openai",
+  "openai-agents",
+  "openrouter",
+  "portkey",
+  "vercel-ai",
+] as const;
+
+/**
+ * Trace the libraries above, with no integration set up. The
  * libraries have to load after {@link automaticTracingHook}, and this has to run
  * before anything else starts confident-trace.
  */
@@ -102,7 +119,7 @@ export function startAutomaticTracing(): void {
   // A worker that Vitest reuses runs this again for each test file.
   if (automatic || !tracesAutomatically()) return;
   automatic = !started && ensureConfidentTrace({ automatic: true });
-  // Some libraries, such as Mastra, deliver their spans after the call returns.
+  // Some libraries deliver their spans after the call returns.
   if (automatic)
     traceManager.addSettleHook(async () => {
       await flushConfidentTrace(SETTLE_TIMEOUT_MS);
@@ -162,8 +179,8 @@ export function confidentTraceModule<T>(subpath: string): T {
  *
  * Integrations attach confident-trace's manual adapters themselves, so no
  * automatic instrumentation or preload is needed. `exporter` replaces the
- * Confident AI exporter, and `automatic` traces every library confident-trace
- * supports. Both only apply to the call that starts it.
+ * Confident AI exporter, and `automatic` traces {@link TRACED_AUTOMATICALLY}.
+ * Both only apply to the call that starts it.
  */
 export function ensureConfidentTrace(
   options: { exporter?: SpanExporter; automatic?: boolean } = {},
@@ -173,10 +190,11 @@ export function ensureConfidentTrace(
   const bridge = new DeepEvalSpanBridge(() => automatic);
   const runtime = module.init({
     // Which libraries to trace can't be changed once it's running.
-    instrumentations: options.automatic ? "all" : [],
+    instrumentations: options.automatic ? TRACED_AUTOMATICALLY : [],
     globalProvider: sharesGlobalProvider(),
     exporter: new RemoteSpanExporter(
       options.exporter ?? new ConfidentOtlpExporter(),
+      () => automatic,
     ),
     spanProcessors: [new ScopeDefaults(), bridge],
     maxContentBytes: MAX_CONTENT_BYTES,

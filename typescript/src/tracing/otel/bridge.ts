@@ -28,10 +28,13 @@ import {
   type Trace,
   getCurrentSpan,
   getCurrentTrace,
+  derivedContent,
   isDescendant,
+  observedSpans,
   SpanType,
   traceManager,
   TraceSpanStatus,
+  TURN_SPAN,
 } from "@/tracing/tracing";
 import {
   applyPendingToSpan,
@@ -116,6 +119,8 @@ export class DeepEvalSpanBridge implements SpanProcessor {
     this.claims.set(key(span.spanContext()), claim);
     if (claim ? this.traces.get(claim.traceUuid)?.local : this.onlyCaptured())
       span.setAttribute(LOCAL_SPAN_ATTRIBUTE, true);
+    else if (this.onlyCaptured())
+      remember(allowedSpans, key(span.spanContext()));
   }
 
   onEnd(span: ReadableSpan): void {
@@ -182,6 +187,12 @@ export class DeepEvalSpanBridge implements SpanProcessor {
         const enclosing = getCurrentSpan();
         if (enclosing && isDescendant(enclosing, parentUuid))
           parentUuid = enclosing.uuid;
+        if (isTurnSpan(parentUuid)) {
+          // The root as far as the app knows, so it takes what a root does.
+          const trace = traceManager.getTraceByUuid(parentClaim.traceUuid);
+          const staged = popPendingTrace();
+          if (trace) fillUnset(trace, staged);
+        }
         return this.open(span, parentClaim.traceUuid, parentUuid);
       }
     }
@@ -281,6 +292,12 @@ export class DeepEvalSpanBridge implements SpanProcessor {
 const MAX_DROPPED = 10_000;
 const droppedTraces = new Set<string>();
 const droppedSpans = new Set<string>();
+// With automatic tracing, the only spans that may leave. A library can hand its
+// spans to the exporter without the bridge having seen, and marked, them.
+const allowedSpans = new Set<string>();
+
+const isTurnSpan = (uuid: string | undefined): boolean =>
+  !!uuid && traceManager.getSpanByUuid(uuid)?.name === TURN_SPAN;
 
 /** Keep `span`, or its whole trace, out of the export. */
 export function dropFromExport(
@@ -307,8 +324,9 @@ function sampled(traceId: string): boolean {
   return rate >= 1 || parseInt(traceId.slice(-8), 16) % 10_000 < rate * 10_000;
 }
 
-function exportable(span: ReadableSpan): boolean {
+function exportable(span: ReadableSpan, onlyAllowed: boolean): boolean {
   const context = span.spanContext();
+  if (!allowedSpans.delete(key(context)) && onlyAllowed) return false;
   if (span.attributes[LOCAL_SPAN_ATTRIBUTE] || !sampled(context.traceId))
     return false;
   if (droppedTraces.has(context.traceId)) return false;
@@ -335,13 +353,19 @@ function withEnvironment(span: ReadableSpan): ReadableSpan {
 
 /** Exports the spans that aren't local, dropped or sampled out. */
 export class RemoteSpanExporter implements SpanExporter {
-  constructor(private readonly exporter: SpanExporter) {}
+  constructor(
+    private readonly exporter: SpanExporter,
+    private readonly onlyAllowed: () => boolean = () => false,
+  ) {}
 
   export(
     spans: ReadableSpan[],
     resultCallback: (result: ExportResult) => void,
   ): void {
-    const remote = spans.filter(exportable).map(withEnvironment);
+    const onlyAllowed = this.onlyAllowed();
+    const remote = spans
+      .filter((span) => exportable(span, onlyAllowed))
+      .map(withEnvironment);
     if (remote.length === 0)
       return resultCallback({ code: ExportResultCode.SUCCESS });
     this.exporter.export(remote, resultCallback);
@@ -412,6 +436,7 @@ function addCollected(
   }
   const converted = convertSpan(span, collected.spanType);
   const converts = converted.span;
+  if (observed) observedSpans.add(converts);
   converts.traceUuid = trace.uuid;
   converts.parentUuid = parentUuid;
   Object.assign(converts, collected.overrides ?? {});
@@ -439,7 +464,11 @@ function addCollected(
     state.traceFields.set(converts.uuid, converted.traceFields);
     return converts;
   }
-  fillUnsetTrace(trace, converted.traceFields, !converts.parentUuid);
+  fillUnsetTrace(
+    trace,
+    converted.traceFields,
+    !converts.parentUuid || isTurnSpan(converts.parentUuid),
+  );
   if (!trace.threadId && converted.conversationId)
     trace.threadId = converted.conversationId;
   // `observe` gives its trace the root function's input and output.
@@ -664,6 +693,8 @@ function derive(
     (current && trace[field] === current.value && time >= current.time);
   if (!replaceable) return;
   state.derived.set(field, { time, value });
+  if (!derivedContent.has(trace)) derivedContent.set(trace, new Map());
+  derivedContent.get(trace)!.set(field, value);
   (trace as unknown as Record<string, unknown>)[field] = value;
 }
 

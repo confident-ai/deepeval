@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { traceManager } from "@/tracing";
 import type { Trace } from "@/tracing/tracing";
 
@@ -39,7 +40,8 @@ export function endTraceCapture(): void {
   s.unsubscribe = undefined;
   s.endEvaluation?.();
   s.endEvaluation = undefined;
-  traceManager.clearTraces();
+  // Another test in this file can be in the middle of one.
+  if (collecting.size === 0) traceManager.clearTraces();
 }
 
 export function isCapturingTraces(): boolean {
@@ -55,21 +57,36 @@ export function getLatestCapturedTrace(): Trace | undefined {
   return traces[traces.length - 1];
 }
 
-// Run `fn` and return the traces it produced.
+/** The calls to `collectTracesFrom()` that haven't finished. */
+const collecting = new Set<object>();
+const collector = new AsyncLocalStorage<object>();
+
+/**
+ * Run `fn` and return the traces it produced. Several can run at once, as in
+ * `Promise.all` or `test.concurrent`, and each only gets its own.
+ */
 export async function collectTracesFrom<T>(
   fn: () => T | Promise<T>,
 ): Promise<{ result: T; traces: Trace[] }> {
-  const ownsScope = !isCapturingTraces();
-  if (ownsScope) beginTraceCapture();
+  const id = {};
+  const traces: Trace[] = [];
+  const unsubscribe = traceManager.addTraceCaptureSink((trace) => {
+    const owner = collector.getStore();
+    // Some libraries deliver a trace later, from outside of the call.
+    if (!owner || owner === id || !collecting.has(owner)) traces.push(trace);
+  });
+  const endEvaluation = traceManager.beginEvaluation();
+  collecting.add(id);
   try {
-    const before = getCapturedTraces().length;
-    const result = await fn();
+    const result = await collector.run(id, async () => fn());
     await traceManager.awaitSettled();
-    // Slice rather than take the whole store: an outer scope may hold traces from
-    // earlier assertions in the same test.
-    return { result, traces: getCapturedTraces().slice(before) };
+    return { result, traces };
   } finally {
-    // The returned Trace objects stay valid — this only stops capturing.
-    if (ownsScope) endTraceCapture();
+    collecting.delete(id);
+    unsubscribe();
+    endEvaluation();
+    // The returned Trace objects stay valid.
+    if (!isCapturingTraces() && collecting.size === 0)
+      traceManager.clearTraces();
   }
 }

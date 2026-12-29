@@ -840,6 +840,21 @@ function errorMessage(error: unknown): string {
  * While it runs, deepeval code sees it through the bridge's placeholder, which
  * is the deepeval span the trace gets when it ends.
  */
+/** The span `deepeval test run` puts around a turn, which isn't the app's own. */
+export const TURN_SPAN = "deepeval.turn";
+
+/** What was guessed for a trace from the model calls in it, by field. */
+export const derivedContent = new WeakMap<Trace, Map<string, unknown>>();
+
+/** Whether a trace still has the guess, rather than what someone set. */
+export function isDerived(trace: Trace, field: "input" | "output"): boolean {
+  const derived = derivedContent.get(trace);
+  return !!derived?.has(field) && derived.get(field) === trace[field];
+}
+
+/** Spans of `observe`, which have what their function took and returned. */
+export const observedSpans = new WeakSet<BaseSpan>();
+
 export class Tracer {
   private readonly spanType: string;
   private readonly name: string;
@@ -973,7 +988,12 @@ export class Tracer {
       const trace = traceManager.getTraceByUuid(placeholder.traceUuid);
       if (trace) {
         if (trace.input === undefined) trace.input = input;
-        if (trace.output === undefined) trace.output = output;
+        // What the function returned, over what a model said on the way there.
+        const isGuess =
+          this.name !== TURN_SPAN &&
+          output !== undefined &&
+          isDerived(trace, "output");
+        if (trace.output === undefined || isGuess) trace.output = output;
         if (failed) trace.status = TraceSpanStatus.ERRORED;
       }
     }

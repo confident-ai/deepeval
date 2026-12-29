@@ -90,6 +90,16 @@ describe("a turn is one trace", () => {
     expect(chosen.output).toBe("set by the user");
   });
 
+  test("an agent is judged on what it returned, not what its model said", async () => {
+    const processed = observe({
+      type: "agent",
+      name: "processed",
+      fn: async (text: string) => `Final: ${await llm(text)}`,
+    });
+    const { traces } = await collectTurn(() => processed("q"), "question");
+    expect(traces[0].output).toBe("Final: q!");
+  });
+
   test("a turn that nothing was traced in has no trace", async () => {
     expect((await collectTurn(async () => "x", "question")).traces).toEqual([]);
   });

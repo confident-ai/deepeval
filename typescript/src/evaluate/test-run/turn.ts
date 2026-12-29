@@ -1,12 +1,13 @@
 import { collectTracesFrom } from "@/evaluate/test-run/trace-scope";
 import {
+  isDerived,
   observe,
+  observedSpans,
   SpanType,
+  TURN_SPAN,
   type BaseSpan,
   type Trace,
 } from "@/tracing/tracing";
-
-const TURN_SPAN = "deepeval.turn";
 
 /**
  * Run `fn` and collect what it did as one trace.
@@ -53,6 +54,15 @@ export function unwrapTurn(
     only.parentUuid = undefined;
     trace.rootSpans = [only];
     if (trace.name === TURN_SPAN) trace.name = only.name;
+    if (observedSpans.has(only)) {
+      // Its own input and output, over what was guessed from its model calls.
+      if (isDerived(trace, "input")) trace.input = only.input;
+      const isOurs =
+        trace.output === undefined ||
+        trace.output === turn.output ||
+        isDerived(trace, "output");
+      if (isOurs && only.output !== undefined) trace.output = only.output;
+    }
     if (!hasOwnInput) trace.input = only.input ?? input;
     return true;
   }
