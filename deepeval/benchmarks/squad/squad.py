@@ -254,13 +254,13 @@ class SQuAD(DeepEvalBaseBenchmark):
         return res
 
     def load_benchmark_dataset(self, task: SQuADTask) -> List[Golden]:
-        from datasets import load_dataset
+        if self.dataset is None:
+            from datasets import load_dataset
 
-        dataset = load_dataset("rajpurkar/squad")
-        self.dataset = dataset
+            self.dataset = load_dataset("rajpurkar/squad")
 
         # Construct test set
-        test_set = dataset["validation"].filter(
+        test_set = self.dataset["validation"].filter(
             lambda data: data["title"] == task.value
         )
         goldens: List[Golden] = []
