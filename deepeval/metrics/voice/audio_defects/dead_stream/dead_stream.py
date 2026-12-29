@@ -167,18 +167,25 @@ class DeadStreamMetric(BaseDefectMetric):
         before = [
             normalized_word
             for word in self._transcribe(agent[first:stop], sample_rate).split()
-            for normalized_word in words_for_error_rate(word)[:1]
+            for normalized_word in words_for_error_rate(word)
         ]
         if not before:
             return False
         across = self._transcribe(agent[first:last], sample_rate).split()
+        # One word can become two, such as "follow-up", so each normalized word
+        # keeps the word it comes from.
         normalized = [
-            next(iter(words_for_error_rate(word)), "") for word in across
+            (normalized_word, word)
+            for word in across
+            for normalized_word in words_for_error_rate(word)
         ]
         blocks = [
             block
             for block in difflib.SequenceMatcher(
-                None, normalized, before, autojunk=False
+                None,
+                [normalized_word for normalized_word, _ in normalized],
+                before,
+                autojunk=False,
             ).get_matching_blocks()
             if block.size
         ]
@@ -187,7 +194,8 @@ class DeadStreamMetric(BaseDefectMetric):
         # The last word heard before the hole, as written in the transcript
         # that runs on past it.
         last_block = max(blocks, key=lambda block: block.b + block.size)
-        return _ends_a_sentence(across[last_block.a + last_block.size - 1])
+        _, last_word = normalized[last_block.a + last_block.size - 1]
+        return _ends_a_sentence(last_word)
 
     def defect_share(self, test_case: ConversationalTestCase) -> DefectShare:
         replies = agent_replies(test_case, self.use_speech_detection)

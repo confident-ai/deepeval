@@ -212,6 +212,14 @@ def _dead_streams_heard(tmp_path, before, across):
             "Your budget is five million.",
             "Your budget is five million. Your order shipped today.",
         ),
+        (
+            "This is a follow-up.",
+            "This is a follow up. Your order shipped today.",
+        ),
+        (
+            "This is a follow up.",
+            "This is a follow-up. Your order shipped today.",
+        ),
     ],
 )
 def test_a_pause_after_a_finished_sentence_is_not_a_dead_stream(
