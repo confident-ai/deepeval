@@ -96,6 +96,10 @@ describe("uploading a test run", () => {
     sent = [];
     await postPersistedTestRun(cases(90), 1);
     expect(sent).toHaveLength(1);
+    process.env.CONFIDENT_TEST_CASE_BATCH_SIZE = "-1";
+    sent = [];
+    await postPersistedTestRun(cases(90), 1);
+    expect(sent).toHaveLength(3);
   });
 
   test("a failure is thrown, once the results are saved", async () => {
@@ -105,9 +109,10 @@ describe("uploading a test run", () => {
   });
 
   test("components' scores are sent by the kind and name of their span", async () => {
+    const skipped = { name: "Skipped", success: true };
     const trace = {
       toolSpans: [{ name: "search", metricsData: [scored("Useful", 1)] }],
-      baseSpans: [{ name: "step" }],
+      baseSpans: [{ name: "step", metricsData: [skipped] }],
     };
     const metricsData = [scored("Correct", 0)];
     await postPersistedTestRun(cases(1, { trace, metricsData }), 1);
@@ -184,7 +189,10 @@ describe("dataset files", () => {
     expect(
       await new EvaluationDataset().addGoldensFromCSV({ filePath: inputs }),
     ).toHaveLength(2);
-    const short = write("short.csv", "input,expected_output,name\na,b\n");
+    const short = write(
+      "short.csv",
+      "input,expected_output,persona,context\na,b\n",
+    );
     const [golden] = await new EvaluationDataset().addGoldensFromCSV({
       filePath: short,
     });

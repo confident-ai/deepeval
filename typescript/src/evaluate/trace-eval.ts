@@ -32,7 +32,11 @@ function goldenToTraceTestCase(golden: Golden, trace: Trace): LLMTestCase {
     expectedOutput: trace.expectedOutput ?? golden.expectedOutput,
     context: trace.context ?? golden.context,
     retrievalContext: trace.retrievalContext ?? golden.retrievalContext,
-    toolsCalled: asToolCalls(trace.toolsCalled ?? golden.toolsCalled),
+    // An empty list in the golden doesn't say what the agent called this time.
+    toolsCalled: asToolCalls(
+      trace.toolsCalled ??
+        (golden.toolsCalled?.length ? golden.toolsCalled : undefined),
+    ),
     expectedTools: asToolCalls(trace.expectedTools ?? golden.expectedTools),
     metadata: golden.additionalMetadata,
     comments: golden.comments,

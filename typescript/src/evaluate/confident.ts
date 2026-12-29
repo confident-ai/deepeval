@@ -162,6 +162,8 @@ function buildMetricsScores(cases: PersistedCase[]) {
     for (const [kind, key] of Object.entries(SPAN_KINDS))
       for (const { name = "", metricsData = [] } of trace?.[key] ?? [])
         for (const metric of metricsData) {
+          // Skipped, which isn't said in a trace.
+          if (metric.score == null && !metric.error) continue;
           all.add(metric);
           const spans = (byKind[kind] ??= {});
           (spans[name] ??= new ScoresByMetric()).add(metric);
@@ -190,7 +192,8 @@ const CASES_PER_REQUEST = 40;
 const CONVERSATIONS_PER_REQUEST = 20;
 
 function inBatches<T>(items: T[], defaultSize: number): T[][] {
-  const size = envNumber("CONFIDENT_TEST_CASE_BATCH_SIZE") || defaultSize;
+  const custom = envNumber("CONFIDENT_TEST_CASE_BATCH_SIZE") ?? 0;
+  const size = Number.isInteger(custom) && custom > 0 ? custom : defaultSize;
   const batches: T[][] = [];
   for (let from = 0; from < items.length; from += size)
     batches.push(items.slice(from, from + size));

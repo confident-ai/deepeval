@@ -75,7 +75,7 @@ export async function finishTestRun(
   };
   // Saved before posting so `deepeval view` can upload it later if the post
   // fails or there is no API key yet.
-  saveLatest(run);
+  const isSaved = saveLatest(run) !== null;
 
   let posted: Pick<FinishedTestRun, "link" | "testRunId"> = {
     link: null,
@@ -105,7 +105,10 @@ export async function finishTestRun(
   }
   if (failure !== undefined)
     throw new DeepEvalError(
-      `Couldn't upload the test run to Confident AI: ${(failure as Error).message}\nIts results are saved. Upload them with: npx deepeval view`,
+      `Couldn't upload the test run to Confident AI: ${(failure as Error).message}` +
+        (isSaved
+          ? "\nIts results are saved. Upload them with: npx deepeval view"
+          : ""),
     );
   return { ...posted, source };
 }

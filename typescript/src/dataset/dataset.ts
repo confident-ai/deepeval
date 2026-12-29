@@ -1186,6 +1186,8 @@ export class EvaluationDataset<
       const record: Record<string, unknown> = {};
       for (const column of meta.fields ?? []) {
         const value = row[column];
+        // The row ended before this column.
+        if (value === undefined) continue;
         if (value === "" && !listColumns.has(column)) continue;
         // Only a persona this SDK saved is JSON.
         if (column === keys.persona && !value.trim().startsWith("{")) continue;
