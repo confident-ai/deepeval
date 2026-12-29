@@ -109,7 +109,19 @@ class TestSamplingRateEdgeCases:
         manager.configure(sampling_rate=rate)
         assert manager.sampling_rate == rate
 
-    @pytest.mark.parametrize("rate", [-1.0, -0.001, 1.001, 2.0, 100.0])
+    @pytest.mark.parametrize(
+        "rate",
+        [
+            -1.0,
+            -0.001,
+            1.001,
+            2.0,
+            100.0,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        ],
+    )
     def test_invalid_sampling_rates(self, monkeypatch, rate):
         """Test invalid sampling rate values."""
         monkeypatch.delenv("CONFIDENT_TRACE_SAMPLE_RATE", raising=False)
