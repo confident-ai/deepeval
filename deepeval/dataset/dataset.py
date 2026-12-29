@@ -545,6 +545,36 @@ class EvaluationDataset:
                 )
             )
 
+    def add_test_cases_from_jsonl_file(
+        self,
+        file_path: str,
+        input_key_name: str = "input",
+        actual_output_key_name: str = "actual_output",
+        **kwargs: Any,
+    ) -> None:
+        """Append test cases from a single-turn or conversational JSONL file.
+
+        Additional keyword arguments, including key names, delimiters and
+        encoding_type, are forwarded to add_goldens_from_jsonl_file.
+        """
+        loaded = EvaluationDataset()
+        loaded.add_goldens_from_jsonl_file(
+            file_path,
+            input_key_name=input_key_name,
+            actual_output_key_name=actual_output_key_name,
+            **kwargs,
+        )
+        if loaded._multi_turn:
+            for conversation in convert_convo_goldens_to_convo_test_cases(
+                loaded._conversational_goldens
+            ):
+                self.add_test_case(conversation)
+        else:
+            cases = convert_goldens_to_test_cases(loaded._goldens)
+            for golden, case in zip(loaded._goldens, cases):
+                case.custom_column_key_values = golden.custom_column_key_values
+                self.add_test_case(case)
+
     def add_goldens_from_csv_file(
         self,
         file_path: str,
