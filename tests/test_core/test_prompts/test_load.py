@@ -198,19 +198,27 @@ class TestPromptLoad:
         finally:
             os.unlink(temp_file_path)
 
-    def test_load_malformed_messages_falls_back_to_text(self):
+    @pytest.mark.parametrize(
+        "messages",
+        [
+            '[{"invalid": "structure"}]',
+            '[{"role": "assistant", "tool_calls": []}]',
+            '[{"role": "user", "tool_calls": [{"id":"1","name":"lookup"}]}]',
+        ],
+    )
+    def test_load_malformed_messages_falls_back_to_text(self, messages):
         prompt = Prompt()
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".json", delete=False
         ) as temp_file:
-            temp_file.write('[{"invalid": "structure"}]')
+            temp_file.write(messages)
             temp_file_path = temp_file.name
         try:
             prompt.load(temp_file_path)
             assert (
                 prompt.alias == os.path.basename(temp_file_path).split(".")[0]
             )
-            assert prompt.text_template == '[{"invalid": "structure"}]'
+            assert prompt.text_template == messages
         finally:
             os.unlink(temp_file_path)
 
@@ -273,6 +281,32 @@ class TestPromptLoad:
         assert prompt.text_template is None
         assert prompt.interpolate(name="Ada") == [
             {"role": "user", "content": "Hello, Ada!"}
+        ]
+
+    @pytest.mark.parametrize("content", [{}, {"content": None}])
+    def test_load_assistant_tool_call_without_content(self, tmp_path, content):
+        call = {
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "lookup", "arguments": '{"id": 1}'},
+        }
+        reply = {"role": "tool", "tool_call_id": "call_1", "content": "Ada"}
+        messages = [
+            {"role": "user", "content": "Look up {name}"},
+            {"role": "assistant", "tool_calls": [call], **content},
+            reply,
+        ]
+        file_path = tmp_path / "lookup.json"
+        file_path.write_text(json.dumps(messages), encoding="utf-8")
+        prompt = Prompt()
+
+        prompt.load(str(file_path))
+
+        assert prompt.type == PromptType.LIST
+        assert prompt.interpolate(name="Ada") == [
+            {"role": "user", "content": "Look up Ada"},
+            {"role": "assistant", "content": "", "tool_calls": [call]},
+            reply,
         ]
 
     def test_load_json_dict_with_messages_key_then_interpolate(self, tmp_path):

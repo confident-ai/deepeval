@@ -210,6 +210,20 @@ class PromptMessage(BaseModel):
     tool_calls: Optional[List[PromptToolCall]] = None
     tool_call_id: Optional[str] = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_tool_call_content(cls, data: Any) -> Any:
+        # OpenAI allows assistant tool calls without text. Interpolation
+        # still needs a string, just like an explicit empty message.
+        if (
+            isinstance(data, dict)
+            and data.get("role") == "assistant"
+            and data.get("tool_calls")
+            and data.get("content") is None
+        ):
+            return {**data, "content": ""}
+        return data
+
 
 PromptMessageList = TypeAdapter(List[PromptMessage])
 
