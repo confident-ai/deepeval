@@ -25,7 +25,7 @@ def create_api_turn(turn: Turn, index: int) -> TurnApi:
     return TurnApi(
         role=turn.role,
         content=turn.content,
-        user_id=turn.user_id,
+        userId=turn.user_id,
         retrievalContext=retrieval_context,
         toolsCalled=turn.tools_called,
         metadata=turn.metadata,
