@@ -29,10 +29,11 @@ DEFAULT_BASE_URL = "https://api.elevenlabs.io"
 # and are slower, which is the wrong trade for a simulated caller.
 DEFAULT_TTS_MODEL = "eleven_flash_v2_5"
 
-# Deliberately not one of the legacy "Default" voices (Rachel, Adam, Bella...):
-# those are unavailable to accounts created after March 2026 and stop resolving
-# entirely on 2027-01-01. This is George, from the Voice Library.
-DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"
+# Deliberately not one of the "Default" voices (George, Sarah, Adam, Bella...):
+# those are unavailable to accounts created after March 2026 and expire on
+# December 31, 2026. This is Eldrin, the Voice Library voice ElevenLabs lists as
+# the replacement for George. It needs a paid plan over the API.
+DEFAULT_VOICE = "6WwXjDDEMyNmFG95zycZ"
 
 DEFAULT_SAMPLE_RATE = 24000
 

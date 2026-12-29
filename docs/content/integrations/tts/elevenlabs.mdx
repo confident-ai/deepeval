@@ -74,7 +74,7 @@ from deepeval.voice import VoiceConfig
 
 tts_model = ElevenLabsTTSModel(
     model="eleven_flash_v2_5",
-    voice="JBFqnCBsd6RMkjVDRZzb",
+    voice="6WwXjDDEMyNmFG95zycZ",
 )
 voice_config = VoiceConfig(
     tts_model=tts_model,
@@ -87,7 +87,7 @@ There are **ZERO** mandatory and **TEN** optional parameters when creating an `E
 - [Optional] `model`: A string specifying the name of the speech model to use. Defaulted to `eleven_flash_v2_5`.
 - [Optional] `api_key`: A string specifying your ElevenLabs API key. Defaults to `ELEVENLABS_API_KEY` if not passed; raises an error at runtime if neither is set.
 - [Optional] `base_url`: A string specifying a custom endpoint to reach the ElevenLabs API through. Defaulted to `https://api.elevenlabs.io`.
-- [Optional] `voice`: A string voice ID from the Voice Library or your own account. Defaulted to `JBFqnCBsd6RMkjVDRZzb` (George).
+- [Optional] `voice`: A string voice ID from the Voice Library or your own account. Defaulted to `6WwXjDDEMyNmFG95zycZ` (Eldrin), which needs a paid ElevenLabs plan.
 - [Optional] `sample_rate`: An integer sample rate to synthesize at — one of `8000`, `16000`, `22050`, `24000`, `32000`, `44100`, or `48000`. Anything else raises immediately. Defaulted to `24000`.
 - [Optional] `language_code`: A string [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes) code enforcing the language spoken. Defaulted to `None`.
 - [Optional] `voice_settings`: A dictionary of ElevenLabs voice settings such as `stability`, `similarity_boost`, and `speed`. Defaulted to `None`.
@@ -124,7 +124,7 @@ voice_config = VoiceConfig(
 )
 ```
 
-With `USE_ELEVENLABS_TTS` set, a bare model name is shorthand for `ElevenLabsTTSModel(model=...)`, which speaks in the default George voice. Pass the model object itself to pick another voice or change the sample rate.
+With `USE_ELEVENLABS_TTS` set, a bare model name is shorthand for `ElevenLabsTTSModel(model=...)`, which speaks in the default Eldrin voice. Pass the model object itself to pick another voice or change the sample rate.
 
 </Tab>
 </Tabs>
