@@ -927,6 +927,9 @@ class ConversationSimulator:
                     turns=turns,
                     thread_id=thread_id,
                 )
+                if inspect.isawaitable(assistant_turn):
+                    loop = get_or_create_event_loop()
+                    assistant_turn = loop.run_until_complete(assistant_turn)
             turns.append(assistant_turn)
             _dispatch_on_turn_sync(on_turn, turns, index)
 
@@ -1220,6 +1223,8 @@ class ConversationSimulator:
                         turns=turns,
                         thread_id=thread_id,
                     )
+                    if inspect.isawaitable(assistant_turn):
+                        assistant_turn = await assistant_turn
                     turns.append(assistant_turn)
 
                 await _dispatch_on_turn(on_turn, turns, index)
