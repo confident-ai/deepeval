@@ -36,9 +36,11 @@ class AssignmentConfig(ApiConfig):
         strategy = data.get("assignmentStrategy")
         return cls(
             strategy=AssignmentStrategy(strategy) if strategy else None,
-            reviewer_emails=[
-                reviewer["email"] for reviewer in data.get("reviewers") or []
-            ],
+            reviewer_emails=(
+                [reviewer["email"] for reviewer in data["reviewers"]]
+                if data.get("reviewers") is not None
+                else UNSET
+            ),
         )
 
 
