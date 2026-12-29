@@ -147,7 +147,7 @@ describe("Classifier", () => {
     const empty = { label: "", reason: "Nothing fits here." };
     const discovering = classifier(new ScriptedLLM(empty), {
       allowNone: true,
-      labelDiscoveryConfig: {},
+      labelDiscoveryConfig: { embeddingModel: new FakeEmbeddings({}) },
     });
     expect(await discovering.classify(testCase())).toBeUndefined();
     expect(discovering.error).toBeUndefined();
