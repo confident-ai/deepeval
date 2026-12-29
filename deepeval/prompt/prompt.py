@@ -845,9 +845,7 @@ class Prompt:
         self,
         text: Optional[str] = None,
         messages: Optional[List[PromptMessage]] = None,
-        interpolation_type: Optional[
-            PromptInterpolationType
-        ] = PromptInterpolationType.FSTRING,
+        interpolation_type: Optional[PromptInterpolationType] = None,
         model_settings: Optional[ModelSettings] = None,
         output_type: Optional[OutputType] = None,
         output_schema: Optional[Type[BaseModel]] = None,
@@ -923,9 +921,7 @@ class Prompt:
         version: Optional[str] = None,
         text: Optional[str] = None,
         messages: Optional[List[PromptMessage]] = None,
-        interpolation_type: Optional[
-            PromptInterpolationType
-        ] = PromptInterpolationType.FSTRING,
+        interpolation_type: Optional[PromptInterpolationType] = None,
         model_settings: Optional[ModelSettings] = None,
         output_type: Optional[OutputType] = None,
         output_schema: Optional[Type[BaseModel]] = None,
