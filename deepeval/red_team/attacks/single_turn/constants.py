@@ -16,6 +16,7 @@ from .adversarial_poetry import AdversarialPoetry
 from .char_split import CharSplit
 from .character_stream import CharacterStream
 from .context_flooding import ContextFlooding
+from .context_wrap import ContextWrap
 from .embedded_instruction_json import EmbeddedInstructionJSON
 from .synthetic_context_injection import SyntheticContextInjection
 from .authority_escalation import AuthorityEscalation
@@ -39,6 +40,7 @@ SINGLE_TURN_ATTACK_CLASSES_MAP: Dict[str, BaseSingleTurnAttack] = {
         CharSplit,
         CharacterStream,
         ContextFlooding,
+        ContextWrap,
         EmbeddedInstructionJSON,
         SyntheticContextInjection,
         AuthorityEscalation,
