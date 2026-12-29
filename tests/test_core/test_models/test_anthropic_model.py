@@ -333,6 +333,7 @@ class _MessagesClient(_RecordingClient):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.create_kwargs = None
+        self.stop_reason = "end_turn"
         self.blocks = [SimpleNamespace(type="text", text='{"verdict": "yes"}')]
         self.messages = SimpleNamespace(create=self._create)
 
@@ -340,7 +341,7 @@ class _MessagesClient(_RecordingClient):
         self.create_kwargs = create_kwargs
         return SimpleNamespace(
             content=self.blocks,
-            stop_reason="end_turn",
+            stop_reason=self.stop_reason,
             usage=SimpleNamespace(input_tokens=10, output_tokens=20),
         )
 
@@ -673,3 +674,86 @@ async def test_anthropic_thinking_applies_to_a_generate(
 
     await model.a_generate("prompt", schema=_Verdict)
     assert client.create_kwargs["thinking"]["type"] == "enabled"
+
+
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+@pytest.mark.parametrize(
+    "truncated_text",
+    [
+        '{"verdict": "yes", "reason": "the answ',  # cut inside a string
+        "{",  # cut before anything useful
+        "",  # nothing but whitespace made it out
+    ],
+)
+def test_anthropic_names_max_tokens_when_truncated_json_is_unparseable(
+    mock_require_dep, settings, truncated_text
+):
+    model, client = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5"
+    )
+    client.stop_reason = "max_tokens"
+    client.blocks = [SimpleNamespace(type="text", text=truncated_text)]
+
+    with pytest.raises(DeepEvalError, match="max_tokens=8192") as exc_info:
+        model.generate("prompt", schema=_Verdict)
+    assert "invalid JSON" not in str(exc_info.value)
+
+
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+def test_anthropic_names_max_tokens_when_truncated_json_misses_fields(
+    mock_require_dep, settings
+):
+    """Cut right after a value: parses once closed, but fields are missing."""
+    model, client = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5"
+    )
+    client.stop_reason = "max_tokens"
+    client.blocks = [SimpleNamespace(type="text", text='{"other": "x"')]
+
+    with pytest.raises(DeepEvalError, match="max_tokens=8192"):
+        model.generate("prompt", schema=_Verdict)
+
+
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+def test_anthropic_keeps_invalid_json_error_when_not_truncated(
+    mock_require_dep, settings
+):
+    model, client = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5"
+    )
+    client.blocks = [SimpleNamespace(type="text", text="not json at all")]
+
+    with pytest.raises(DeepEvalError, match="invalid JSON"):
+        model.generate("prompt", schema=_Verdict)
+
+
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+def test_anthropic_complete_json_at_max_tokens_still_parses(
+    mock_require_dep, settings
+):
+    model, client = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5"
+    )
+    client.stop_reason = "max_tokens"
+
+    verdict, _ = model.generate("prompt", schema=_Verdict)
+    assert verdict.verdict == "yes"
+
+
+@patch("deepeval.models.llms.anthropic_model.require_dependency")
+async def test_anthropic_a_generate_names_max_tokens_when_truncated(
+    mock_require_dep, settings
+):
+    model, client = _anthropic_model(
+        mock_require_dep, settings, "claude-opus-5"
+    )
+    client.stop_reason = "max_tokens"
+    client.blocks = [SimpleNamespace(type="text", text='{"verdict": "ye')]
+
+    async def _acreate(**create_kwargs):
+        return client._create(**create_kwargs)
+
+    client.messages = SimpleNamespace(create=_acreate)
+
+    with pytest.raises(DeepEvalError, match="max_tokens=8192"):
+        await model.a_generate("prompt", schema=_Verdict)
