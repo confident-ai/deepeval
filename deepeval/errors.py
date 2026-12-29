@@ -17,6 +17,10 @@ class LogProbsUnsupportedError(DeepEvalError, AttributeError):
     """
 
 
+class ToolCallingUnsupportedError(DeepEvalError):
+    """The model cannot call tools natively."""
+
+
 class UserAppError(Exception):
     """Represents exceptions thrown by user LLM apps/tools.
     We record these on traces or spans and keep the overall evaluation run alive.

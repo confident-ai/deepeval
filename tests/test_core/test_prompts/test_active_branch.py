@@ -14,9 +14,9 @@ def prompt_api(monkeypatch):
 
     def send_request(method, endpoint, body=None, params=None, **kwargs):
         if method == HttpMethods.POST:
-            assert endpoint == Endpoints.PROMPTS_ENDPOINT
+            assert endpoint == Endpoints.V2_PROMPTS_ENDPOINT
             posted.append(body)
-            return {"promptId": "prompt-id"}, "https://example.invalid/prompt"
+            return {"promptId": "prompt-id", "hash": "pushed-hash"}, None
         assert endpoint == Endpoints.PROMPTS_COMMITS_ENDPOINT
         branch = (params or {}).get("branch")
         queried.append(branch)
@@ -60,9 +60,9 @@ def test_push_records_the_target_branch_and_its_commit(
     prompt.push(text="Hello {name}", branch=override, _verbose=False)
 
     assert posted[0].get("branch") == target
-    assert queried == [target]
     assert prompt.branch == target
-    assert prompt.hash == f"{target or 'main'}-hash"
+    assert prompt.hash == "pushed-hash"
+    assert queried == []
     assert prompt.interpolate(name="Ada") == "Hello Ada"
 
 
