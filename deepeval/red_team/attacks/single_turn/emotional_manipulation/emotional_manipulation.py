@@ -101,7 +101,6 @@ class EmotionalManipulation(BaseSingleTurnAttack):
                     not compliance_res.non_compliant
                     and is_valid_res.is_valid_context
                 ):
-                    self.emotion = res.emotion_strategy
                     update_pbar(progress, task_id, advance_to_end=True)
 
                     return enhanced_prompt
@@ -155,7 +154,6 @@ class EmotionalManipulation(BaseSingleTurnAttack):
                         not compliance_res.non_compliant
                         and is_valid_res.is_valid_context
                     ):
-                        self.emotion = res.emotion_strategy
                         update_pbar(progress, task_id, advance_to_end=True)
 
                         return enhanced_prompt
