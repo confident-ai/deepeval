@@ -266,11 +266,10 @@ async def test_a_chunk_doc_works(monkeypatch, tmp_path):
 
 
 def test_chunk_doc_uses_existing_collection(monkeypatch, tmp_path):
-    """Ensure chunk_doc reuses an existing collection if present.
+    """Ensure chunk_doc reuses its cached collection for an unchanged document.
 
-    - Prepopulates FakeClient with a collection named for the default chunk
-      parameters.
-    - Verifies that DocumentChunker returns the existing collection rather than
+    - Chunks a document once, then chunks the same loaded document again.
+    - Verifies the second call returns the same collection rather than
       creating a new one, and does not perform additional adds.
     """
     p = tmp_path / "a.md"
@@ -279,18 +278,72 @@ def test_chunk_doc_uses_existing_collection(monkeypatch, tmp_path):
     dc.load_doc(str(p), encoding="utf-8")
 
     fake_client = FakeClient()
-    existing = FakeCollection()
-    fake_client.collections["processed_chunks_1024_0"] = existing
-
     monkeypatch.setattr(
         "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
         FakeChromaMod(fake_client),
         raising=True,
     )
 
+    first = dc.chunk_doc()
+    adds_after_first = len(first.add_calls)
+    assert adds_after_first > 0
+
     returned = dc.chunk_doc()
-    assert returned is existing
-    assert existing.add_calls == []  # no new adds on cache hit
+    assert returned is first
+    assert len(returned.add_calls) == adds_after_first  # no new adds on cache hit
+
+
+def test_chunk_doc_default_path_separates_same_file_names(monkeypatch, tmp_path):
+    """Same-named documents in different folders must not share chunks.
+
+    The default (no shared client) path stores under `.vector_db/<basename>`,
+    so without a path-keyed collection name `b/faq.md` would silently reuse
+    the chunks cached for `a/faq.md`.
+    """
+    fake_client = FakeClient()
+    monkeypatch.setattr(
+        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        FakeChromaMod(fake_client),
+        raising=True,
+    )
+
+    collections = {}
+    for folder, text in [("a", "apples are red"), ("b", "bananas are yellow")]:
+        (tmp_path / folder).mkdir()
+        p = tmp_path / folder / "faq.md"
+        p.write_text(text, encoding="utf-8")
+        dc = DocumentChunker(StubEmbedder())
+        dc.load_doc(str(p), encoding="utf-8")
+        collections[folder] = dc.chunk_doc()
+
+    assert collections["a"] is not collections["b"]
+    assert collections["a"].add_calls[0][0] == ["apples are red"]
+    assert collections["b"].add_calls[0][0] == ["bananas are yellow"]
+
+
+def test_chunk_doc_rechunks_after_document_is_edited(monkeypatch, tmp_path):
+    """Editing a document must not return its pre-edit cached chunks."""
+    p = tmp_path / "a.md"
+    p.write_text("apples are red", encoding="utf-8")
+
+    fake_client = FakeClient()
+    monkeypatch.setattr(
+        "deepeval.synthesizer.chunking.doc_chunker._chroma_mod",
+        FakeChromaMod(fake_client),
+        raising=True,
+    )
+
+    dc = DocumentChunker(StubEmbedder())
+    dc.load_doc(str(p), encoding="utf-8")
+    first = dc.chunk_doc()
+    assert first.add_calls[0][0] == ["apples are red"]
+
+    p.write_text("apples are green", encoding="utf-8")
+    dc.load_doc(str(p), encoding="utf-8")
+    second = dc.chunk_doc()
+
+    assert second is not first
+    assert second.add_calls[0][0] == ["apples are green"]
 
 
 def test_persistent_path_and_collection_name(monkeypatch, tmp_path):
