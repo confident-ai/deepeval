@@ -1,5 +1,4 @@
-import difflib
-from typing import Optional, Union
+from typing import List, Optional, Union
 
 from deepeval.metrics.voice.speech_quality.transcription_accuracy.utils import (
     words_for_error_rate,
@@ -49,6 +48,21 @@ STAMPED_REPLY_MAX_WORDS_PER_SECOND = 6.0
 # spoken, just not where it was stamped.
 REPLY_SEARCH_SECONDS = 15.0
 REPLY_HEARD_MIN_WORD_SHARE = 0.6
+
+
+def _ordered_word_matches(reply: List[str], heard: List[str]) -> int:
+    """Count the longest common subsequence so a repeated phrase in the
+    transcript cannot hide a better match with gaps between words."""
+    previous = [0] * (len(reply) + 1)
+    for word in heard:
+        current = [0]
+        for index, expected in enumerate(reply, start=1):
+            if word == expected:
+                current.append(previous[index - 1] + 1)
+            else:
+                current.append(max(previous[index], current[-1]))
+        previous = current
+    return previous[-1]
 
 
 class SilentReplyMetric(BaseDefectMetric):
@@ -139,14 +153,7 @@ class SilentReplyMetric(BaseDefectMetric):
             )
         )
         self.evaluation_cost = (self.evaluation_cost or 0.0) + (cost or 0.0)
-        # In order, so common words like "you" and "the" heard around the
-        # reply don't pass for the reply itself.
-        found = sum(
-            block.size
-            for block in difflib.SequenceMatcher(
-                None, words, words_for_error_rate(heard), autojunk=False
-            ).get_matching_blocks()
-        )
+        found = _ordered_word_matches(words, words_for_error_rate(heard))
         return found / len(words) >= REPLY_HEARD_MIN_WORD_SHARE
 
     def _stamp_is_off(

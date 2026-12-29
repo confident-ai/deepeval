@@ -105,6 +105,20 @@ def test_a_reply_heard_elsewhere_on_the_call_is_not_silent(tmp_path):
     assert _silent_reply_events(tmp_path, REPLY, heard) == []
 
 
+def test_an_earlier_phrase_does_not_hide_a_reply_heard_in_order(tmp_path):
+    heard = (
+        "The store on Friday? "
+        "Your order ships directly to the local store on Friday."
+    )
+    assert _silent_reply_events(tmp_path, REPLY, heard) == []
+
+
+def test_three_of_five_words_in_order_meet_the_silent_reply_cutoff(tmp_path):
+    reply = "Your order arrives on Friday."
+    heard = "On Friday? Your package arrives this Friday."
+    assert _silent_reply_events(tmp_path, reply, heard) == []
+
+
 def test_common_words_heard_nearby_do_not_count_as_the_reply(tmp_path):
     heard = "on the call you said to the store your friday was"
     [event] = _silent_reply_events(tmp_path, REPLY, heard)
