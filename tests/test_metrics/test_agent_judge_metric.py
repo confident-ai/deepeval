@@ -419,6 +419,50 @@ def test_a_span_list_is_queried_exactly():
     assert "No 'nope'" in missing["error"]
 
 
+def test_query_span_only_projects_keys_for_the_requested_page(monkeypatch):
+    import deepeval.metrics.agent_judge.agent_judge as module
+
+    projected = []
+    get = module._get
+
+    def track_get(row, key):
+        if key == "doc.title":
+            projected.append(row["rank"])
+        return get(row, key)
+
+    monkeypatch.setattr(module, "_get", track_get)
+    traced = LLMTestCase(input="q", actual_output="a")
+    traced._trace_dict = {
+        "name": "search",
+        "type": "tool",
+        "output": [
+            {"rank": i, "doc": {"title": str(i)}, "body": "x" * 5000}
+            for i in range(5, 0, -1)
+        ],
+    }
+    metric, model = judge(
+        [
+            call(
+                "query_span",
+                id="0",
+                field="output",
+                sort_by="rank",
+                offset=1,
+                limit=2,
+                keys=["doc.title"],
+            ),
+            verdict(1),
+        ]
+    )
+    metric.measure(traced, _show_indicator=False)
+
+    page = json.loads(_steps(model)[0]["result"])
+    assert page["items"] == [{"doc.title": "2"}, {"doc.title": "3"}]
+    assert page["matched"] == page["of"] == 5
+    assert "offset 3" in page["note"]
+    assert projected == [2, 3]
+
+
 def test_a_passing_verdict_cannot_follow_a_recorded_mismatch():
     metric, model = judge(
         [
