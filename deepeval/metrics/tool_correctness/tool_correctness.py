@@ -654,12 +654,10 @@ class ToolCorrectnessMetric(BaseMetric):
         total_keys = set(dict1.keys()).union(set(dict2.keys()))
         for key in matched_keys:
             if dict1[key] == dict2[key]:
-                match_score += 1 / len(total_keys)
+                match_score += 1
             elif isinstance(dict1[key], dict) and isinstance(dict2[key], dict):
-                match_score += self._compare_dicts(
-                    dict1[key], dict2[key]
-                ) / len(total_keys)
-        return match_score
+                match_score += self._compare_dicts(dict1[key], dict2[key])
+        return match_score / len(total_keys)
 
     ##################################################
     ### Others #######################################
