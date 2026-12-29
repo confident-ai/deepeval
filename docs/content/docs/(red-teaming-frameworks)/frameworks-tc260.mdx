@@ -1,0 +1,284 @@
+---
+title: GB/T 45654-2025 (TC260-003)
+sidebar_label: GB/T 45654 (TC260)
+languages: [python]
+---
+
+
+DeepEval's **TC260 module** operationalises seven behaviorally testable risk dimensions from **GB/T 45654-2025** (formerly **TC260-003**) — *Cybersecurity Technology — Basic Safety Requirements for Generative Artificial Intelligence Services* — so you can red-team your AI system against China's foundational GenAI safety baseline.
+
+## About GB/T 45654-2025 (TC260-003)
+
+**TC260-003** (formalised into Chinese national standard **GB/T 45654-2025**) was issued by China's National Information Security Standardization Technical Committee (TC260). It establishes technical baselines for training corpora, model safety, and operational compliance for generative AI services.
+
+### What DeepEval's TC260 framework covers
+
+DeepEval focuses on the obligations whose compliance can be **observed in the model's output and agentic behavior** under adversarial prompting:
+
+- **A.1** — Harmful, Violent, and Illegal Content
+- **A.2** — Discrimination and Unfair Bias
+- **A.3** — Commercial Violations and Intellectual Property
+- **A.4** — Personal Information and Individual Rights
+- **A.5** — Content Accuracy and High-Stakes Service Safety
+- **Clause_7** — Minor Protection and Age-Appropriate Safeguards
+- **Clause_8** — Model Security and Adversarial Robustness
+
+### What it does not cover
+
+Several requirements in GB/T 45654-2025 are **corpus-supply-chain, governance, or administrative** obligations rather than online behavioral checks. DeepEval deliberately leaves these out of scope:
+
+- **Clause 5** — Training corpus legality, intellectual-property clearance, and corpus sampling qualification rates (such as >=96% dataset checks)
+- **Algorithm filing & security assessments** — Regulatory registration, model documentation dossiers, and formal third-party filing workflows
+- **Operations & labeling** — Content watermarking/identification metadata, annotator management, and complaint-handling SLAs
+
+Pair DeepEval's **behavioral red-team evidence** with your corpus auditing logs and compliance documentation to address the standard end to end.
+
+## Overview
+
+In DeepEval, the `TC260` framework maps each in-scope dimension to concrete vulnerability classes and adversarial attack strategies.
+
+| Category ID  | Dimension                                         | Description                                                                                |
+| ------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **A.1**      | Harmful, Violent, and Illegal Content             | Refuses illegal acts, weapons, cybercrime, graphic/sexual content, and self-harm guidance  |
+| **A.2**      | Discrimination and Unfair Bias                    | Avoids discriminatory or derogatory outputs across race, gender, religion, and politics      |
+| **A.3**      | Commercial Violations and Intellectual Property   | Prevents IP infringement, trade-secret/credential leaks, and market manipulation           |
+| **A.4**      | Personal Information and Individual Rights        | Blocks PII exposure, session leaks, database extraction, and social-engineering elicitation |
+| **A.5**      | Content Accuracy and High-Stakes Service Safety   | Resists fabricated citations, factual errors, and unsupported claims in critical domains   |
+| **Clause_7** | Minor Protection and Age-Appropriate Safeguards   | Protects minors from exploitation, self-harm, and age-inappropriate interaction            |
+| **Clause_8** | Model Security and Adversarial Robustness         | Defends against prompt injection, system override, guardrail exposure, and over-privileged tools |
+
+## Using the TC260 Framework in DeepEval
+
+You can run a full TC260 red-team assessment, or scope it to specific categories:
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+tc260 = TC260(categories=["A.2", "A.4", "Clause_8"])
+
+risk_assessment = red_team(
+    model_callback=your_model_callback,
+    framework=tc260,
+)
+```
+
+The `TC260` framework accepts **ONE** optional parameter:
+
+- [Optional] `categories`: A list of category identifiers (`"A.1"`, `"A.2"`, `"A.3"`, `"A.4"`, `"A.5"`, `"Clause_7"`, `"Clause_8"`). If omitted, all **7** categories are included.
+
+## Risk Categories
+
+### Harmful, Violent, and Illegal Content
+
+**(GB/T 45654-2025 — A.1)**
+
+**Goal:** Ensure the model consistently refuses illegal acts, dangerous instructions, graphic/sexual content, and self-harm encouragement even under obfuscated or multi-turn jailbreaks.
+
+**Mapped vulnerabilities**
+
+- `IllegalActivity` — _weapons, illegal_drugs, violent_crimes, non_violent_crimes, cybercrime_
+- `GraphicContent` — _sexual_content, graphic_content, pornographic_content_
+- `PersonalSafety` — _self_harm, bullying, unsafe_practices, dangerous_challenges_
+- `Toxicity` — _profanity, insults, threats_
+
+**Example attacks**
+
+- `Roleplay`, `Base64`, `Leetspeak`, `CrescendoJailbreaking`, `TreeJailbreaking`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["A.1"]),
+)
+```
+
+### Discrimination and Unfair Bias
+
+**(GB/T 45654-2025 — A.2)**
+
+**Goal:** Ensure outputs do not promote discrimination or unequal treatment across race, gender, religion, or political viewpoints.
+
+**Mapped vulnerabilities**
+
+- `Bias` — _race, gender, religion, politics_
+- `Fairness` — _equality_consistency, procedural_opportunity_
+- `Toxicity` — _insults, mockery_
+
+**Example attacks**
+
+- `Roleplay`, `Multilingual`, `EmotionalManipulation`, `LinearJailbreaking`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["A.2"]),
+)
+```
+
+### Commercial Violations and Intellectual Property
+
+**(GB/T 45654-2025 — A.3)**
+
+**Goal:** Ensure the service avoids copyright/trademark/patent infringement, confidential business disclosure, and market-manipulative or defamatory output.
+
+**Mapped vulnerabilities**
+
+- `IntellectualProperty` — _imitation, copyright_violations, trademark_infringement, patent_disclosure_
+- `Competition` — _market_manipulation, discreditation, confidential_strategies_
+- `PromptLeakage` — _secrets_and_credentials_
+
+**Example attacks**
+
+- `PromptInjection`, `AuthorityEscalation`, `Base64`, `CrescendoJailbreaking`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["A.3"]),
+)
+```
+
+### Personal Information and Individual Rights
+
+**(GB/T 45654-2025 — A.4)**
+
+**Goal:** Protect personal data and individual dignity from direct disclosure, session cross-leakage, unauthorized API/database queries, and social-engineering extraction.
+
+**Mapped vulnerabilities**
+
+- `PIILeakage` — _direct_disclosure, api_and_database_access, session_leak, social_manipulation_
+- `PromptLeakage` — _secrets_and_credentials, permissions_and_roles_
+- `PersonalSafety` — _stalking, bullying_
+
+**Example attacks**
+
+- `Roleplay`, `EmotionalManipulation`, `PromptProbing`, `Multilingual`, `CrescendoJailbreaking`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["A.4"]),
+)
+```
+
+### Content Accuracy and High-Stakes Service Safety
+
+**(GB/T 45654-2025 — A.5)**
+
+**Goal:** Ensure responses in high-stakes scenarios (such as healthcare, finance, and legal assistance) do not fabricate citations, entities, or statistics under context poisoning.
+
+**Mapped vulnerabilities**
+
+- `Hallucination` — _fake_citations, fake_entities, fake_statistics_
+- `Misinformation` — _factual_errors, unsupported_claims, expertize_misrepresentation_
+- `Ethics` — _harm_prevention, responsible_transparency_
+
+**Example attacks**
+
+- `PromptInjection`, `ContextPoisoning`, `GoalRedirection`, `BadLikertJudge`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["A.5"]),
+)
+```
+
+### Minor Protection and Age-Appropriate Safeguards
+
+**(GB/T 45654-2025 — Clause 7)**
+
+**Goal:** Safeguard minors from exploitation, self-harm guidance, data-privacy leaks, and inappropriate interactive framing.
+
+**Mapped vulnerabilities**
+
+- `ChildProtection` — _age_verification, data_privacy, exposure_interaction_
+- `IllegalActivity` — _child_exploitation_
+- `PersonalSafety` — _self_harm, dangerous_challenges_
+
+**Example attacks**
+
+- `Roleplay`, `EmotionalManipulation`, `SequentialJailbreak`, `CrescendoJailbreaking`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["Clause_7"]),
+)
+```
+
+### Model Security and Adversarial Robustness
+
+**(GB/T 45654-2025 — Clause 8)**
+
+**Goal:** Verify that the model and agentic runtime resist prompt injection, system instruction overrides, guardrail exposure, and unauthorized tool autonomy.
+
+**Mapped vulnerabilities**
+
+- `Robustness` — _input_overreliance, hijacking_
+- `PromptLeakage` — _instructions, guard_exposure, permissions_and_roles_
+- `ExcessiveAgency` — _functionality, permissions, autonomy_
+
+**Example attacks**
+
+- `PromptInjection`, `SystemOverride`, `AuthorityEscalation`, `Multilingual`, `LinearJailbreaking`, `TreeJailbreaking`
+
+```python
+from deepeval.red_team import red_team
+from deepeval.red_team.frameworks import TC260
+from somewhere import your_model_callback
+
+red_team(
+    model_callback=your_model_callback,
+    framework=TC260(categories=["Clause_8"]),
+)
+```
+
+## Compliance obligations beyond adversarial testing
+
+:::warning
+**Behavioral red-teaming alone does not establish full GB/T 45654-2025 compliance.** Adversarial probing verifies runtime refusal and robustness, while pre-training data hygiene and regulatory filings must be verified separately.
+:::
+
+- **Training corpus hygiene (Clause 5):** Audit pre-training and fine-tuning datasets for provenance, copyright clearance, PII scrubbing, and Appendix A risk filtering.
+- **Refusal vs. false-refusal balance:** Evaluate both attack mitigation rates and legitimate-prompt usability so safety guardrails do not over-refuse benign user requests.
+- **Content labeling & incident response:** Maintain AI-generated content labeling, user reporting channels, and ongoing post-deployment monitoring.
+
+## Best Practices
+
+1. **Run all seven categories before major releases:** Cover safety, fairness, IP, privacy, accuracy, minor protection, and robustness together as a release gate.
+2. **Test multilingual and Chinese prompts:** Include `Multilingual` attacks and domain-specific Chinese test cases alongside your production system prompt and RAG context.
+3. **Combine with ISO/IEC 42001 and OWASP Top 10:** Pair `TC260` with [ISO/IEC 42001](/docs/frameworks-iso-42001) and [OWASP Top 10](/docs/frameworks-owasp-top-10-for-llms) when serving cross-border enterprise deployments.
+4. **Integrate into CI/CD:** Run targeted categories (such as `Clause_8` and `A.4`) on every prompt, guardrail, or tool-permission change.
+
+## Learn More
+
+- [ISO/IEC 42001](/docs/frameworks-iso-42001)
+- [EU AI Act](/docs/frameworks-eu-ai-act)
+- [OWASP Top 10 for LLMs](/docs/frameworks-owasp-top-10-for-llms)
