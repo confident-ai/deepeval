@@ -116,6 +116,18 @@ export function relativeTo(root: string, target: string): string {
   return path.relative(root, target).split(path.sep).join("/");
 }
 
+/** Where `testPath` is. A link stays a link, but not the folders it's in. */
+function resolveNamed(cwd: string, testPath: string): string {
+  const given = path.resolve(cwd, testPath);
+  return path.join(fs.realpathSync(path.dirname(given)), path.basename(given));
+}
+
+/** The same path for CI, which has the repository somewhere else, on Linux. */
+function pathInCi(cwd: string, testPath: string): string {
+  if (!path.isAbsolute(testPath)) return testPath.split(path.sep).join("/");
+  return relativeTo(cwd, resolveNamed(cwd, testPath)) || ".";
+}
+
 /** Files of `testPath` that aren't on the default branch yet. */
 function uncommittedFiles(
   root: string,
@@ -129,12 +141,8 @@ function uncommittedFiles(
     throw new LinkCiError(`${testPath} is outside the repository at ${root}.`);
   if (fs.statSync(absolute).isFile()) {
     // CI runs the path as it was given, so a link is needed as well as its target.
-    const given = path.resolve(cwd, testPath);
-    const named = path.join(
-      fs.realpathSync(path.dirname(given)),
-      path.basename(given),
-    );
-    const missing = [...new Set([relativeTo(root, named), relative])].filter(
+    const named = relativeTo(root, resolveNamed(cwd, testPath));
+    const missing = [...new Set([named, relative])].filter(
       (file) => !file.startsWith("..") && !existsOnRef(root, ref, file),
     );
     const secret = missing.find(isPrivate);
@@ -157,10 +165,23 @@ function uncommittedFiles(
 
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
-/** Never pushed, even when git doesn't ignore it: `deepeval login` writes keys here. */
+/** Where keys are kept, by `deepeval login` or by other tools. */
+const PRIVATE_FILES = [
+  /^\.(deepeval|aws|ssh|gnupg)$/,
+  /^\.env(rc)?($|\.)/,
+  /^\.(npmrc|netrc|pypirc|git-credentials)$/,
+  /^id_(rsa|dsa|ecdsa|ed25519)$/,
+  /\.(pem|key|p12|pfx|keystore|jks)$/i,
+  /^(credentials|service[-_]?account.*|client_secret.*)\.json$/i,
+];
+
+/** Never pushed, even when git doesn't ignore it. */
 function isPrivate(file: string): boolean {
   return (
-    `/${file}/`.includes(`/${HIDDEN_DIR}/`) || /(^|\/)\.env($|[./])/.test(file)
+    `/${file}/`.includes(`/${HIDDEN_DIR}/`) ||
+    file
+      .split("/")
+      .some((part) => PRIVATE_FILES.some((pattern) => pattern.test(part)))
   );
 }
 
@@ -206,6 +227,11 @@ export function assertBranchAvailable(
   repository: GitHubRepository,
   branch: string,
 ): void {
+  try {
+    runGit(["check-ref-format", `refs/heads/${branch}`], root);
+  } catch {
+    throw new LinkCiError(`'${branch}' isn't a valid name for a branch.`);
+  }
   const taken = listRemoteBranches(root);
   if (!taken.has(branch)) return;
   let suffix = 2;
@@ -331,7 +357,15 @@ export function fetchDefaultBranch(root: string): {
   ref: string;
 } {
   const defaultBranch = findDefaultBranch(root);
-  runGit(["fetch", "origin", defaultBranch], root);
+  // Spelled out, as a clone of a single branch doesn't track any other.
+  runGit(
+    [
+      "fetch",
+      "origin",
+      `+refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
+    ],
+    root,
+  );
   return { defaultBranch, ref: `origin/${defaultBranch}` };
 }
 
@@ -444,7 +478,10 @@ export async function linkCi(options: LinkCiOptions): Promise<void> {
 
   const localKeys = localApiKeys();
   let secretNames = secretsFor(localKeys);
-  const testRunArgs = [...invocation.paths, ...invocation.flags];
+  const testRunArgs = [
+    ...invocation.paths.map((testPath) => pathInCi(cwd, testPath)),
+    ...invocation.flags,
+  ];
   const command = `npx ${TEST_RUN_COMMAND} ${shellJoin(testRunArgs)}`;
   const uploadUrl = getBaseApiUrl();
 

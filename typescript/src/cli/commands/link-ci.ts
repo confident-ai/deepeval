@@ -41,10 +41,16 @@ export function registerLinkCiCommand(program: Command): void {
     .action(async (path: string | undefined, options) => {
       try {
         const { yes = false, branch } = options;
-        const isEvalGate =
-          options.dataset ||
-          options.datasetVersion ||
-          options.evaluatorCollection;
+        const gate = {
+          "--dataset": options.dataset,
+          "--dataset-version": options.datasetVersion,
+          "--evaluator-collection": options.evaluatorCollection,
+        };
+        // Such as from an unset variable, which mustn't set up something else.
+        for (const [flag, value] of Object.entries(gate))
+          if (value !== undefined && !value.trim())
+            throw new LinkCiError(`${flag} can't be empty.`);
+        const isEvalGate = Object.values(gate).some(Boolean);
         if (!isEvalGate) {
           await linkCi({ path, yes, branch });
           return;

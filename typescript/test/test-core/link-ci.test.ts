@@ -361,6 +361,50 @@ esac
     expect(git(remote, "branch", "--list", "deepeval/*")).toBe("");
   });
 
+  test("a new folder is added without files that hold keys", async () => {
+    write("work/evals/a.test.ts", "// test");
+    write("work/evals/helper.ts", "// helper");
+    for (const name of [".npmrc", "tls.key", "service-account.json"])
+      write(`work/evals/${name}`, "secret");
+    await run({ path: "evals" });
+    expect(
+      git(remote, "diff", "--name-only", "main", "deepeval/link-ci-cd").split(
+        "\n",
+      ),
+    ).toEqual([
+      ".github/workflows/deepeval.yml",
+      "evals/a.test.ts",
+      "evals/helper.ts",
+    ]);
+  });
+
+  test("an absolute path is written as CI has it", async () => {
+    await run({ path: path.join(work, "evals.test.ts") });
+    expect(
+      git(remote, "show", "deepeval/link-ci-cd:.github/workflows/deepeval.yml"),
+    ).toMatch(/deepeval test run evals\.test\.ts$/);
+  });
+
+  test("works in a clone of another branch only", async () => {
+    git(work, "push", "origin", "main:refs/heads/dev");
+    git(
+      work,
+      "config",
+      "remote.origin.fetch",
+      "+refs/heads/dev:refs/remotes/origin/dev",
+    );
+    git(work, "update-ref", "-d", "refs/remotes/origin/main");
+    await run();
+    expect(git(remote, "branch", "--list", "deepeval/*")).toContain("link-ci");
+  });
+
+  test("a branch name git won't take is refused before anything changes", async () => {
+    await expect(run({ branch: "bad..name" })).rejects.toThrow("valid name");
+    expect(
+      fs.existsSync(ghLog) ? fs.readFileSync(ghLog, "utf-8") : "",
+    ).not.toContain("secret set");
+  });
+
   test("a test that's a link is added with what it points to", async () => {
     fs.symlinkSync("evals.test.ts", path.join(work, "link.test.ts"));
     await run({ path: "link.test.ts" });
