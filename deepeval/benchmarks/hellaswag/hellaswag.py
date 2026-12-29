@@ -1,3 +1,4 @@
+import warnings
 from typing import List, Dict, Optional, Union
 from tqdm import tqdm
 
@@ -12,6 +13,13 @@ from deepeval.benchmarks.hellaswag.template import HellaSwagTemplate
 from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import MultipleChoiceSchema
 from deepeval.telemetry import capture_benchmark_run
+
+# Rowan/hellaswag misspells these activity labels; match the dataset's
+# spelling when loading, but keep the task names and values readable.
+DATASET_LABELS = {
+    HellaSwagTask.PLATFORM_DIVING: "Plataform diving",
+    HellaSwagTask.POLISHING_FURNITURE: "Polishing forniture",
+}
 
 
 class HellaSwag(DeepEvalBaseBenchmark):
@@ -130,6 +138,12 @@ class HellaSwag(DeepEvalBaseBenchmark):
                             )
 
                 if task_total_predictions == 0:
+                    warnings.warn(
+                        f"HellaSwag task {task.name} has no questions: no "
+                        "validation row has activity_label "
+                        f"{DATASET_LABELS.get(task, task.value)!r}. "
+                        "Its score is reported as 0."
+                    )
                     task_accuracy = 0
                 else:
                     task_accuracy = (
@@ -141,6 +155,11 @@ class HellaSwag(DeepEvalBaseBenchmark):
                 scores_row.append((task.value, task_accuracy))
 
             # Calculate overall accuracy
+            if overall_total_predictions == 0:
+                raise ValueError(
+                    "No HellaSwag questions were loaded for tasks: "
+                    + ", ".join(task.value for task in self.tasks)
+                )
             overall_accuracy = (
                 overall_correct_predictions / overall_total_predictions
             )
@@ -277,8 +296,9 @@ class HellaSwag(DeepEvalBaseBenchmark):
 
         # Construct test set (using validation here because HellaSwag
         # does not provide outputs for test set in HF dataset)
+        label = DATASET_LABELS.get(task, task.value)
         val_set = dataset["validation"].filter(
-            lambda data: data["activity_label"] == task.value
+            lambda data: data["activity_label"] == label
         )
         choices = ["A", "B", "C", "D"]
         goldens: List[Golden] = []
