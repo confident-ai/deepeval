@@ -1,3 +1,4 @@
+import math
 import re
 from typing import Any, Dict, List, Optional, Union
 
@@ -6,6 +7,7 @@ from deepeval.errors import DeepEvalError
 from deepeval.metrics.utils import initialize_system_one_model
 from deepeval.metrics.utils.decision import SYSTEM_ONE_YES_THRESHOLD
 from deepeval.metrics.voice.utils.call_activity import (
+    CALLER_PAUSE_SECONDS,
     caller_lines,
     silence_after_line,
 )
@@ -121,9 +123,17 @@ class RepromptMetric(BaseDefectMetric):
         system_one_model: Optional[
             Union[str, DeepEvalBaseSystemOneModel]
         ] = None,
+        min_wait_seconds: float = REPROMPT_MIN_WAIT_SECONDS,
         use_speech_detection: bool = True,
         flaky: bool = False,
     ):
+        if (
+            not math.isfinite(min_wait_seconds)
+            or min_wait_seconds < CALLER_PAUSE_SECONDS
+        ):
+            raise ValueError(
+                f"min_wait_seconds must be finite and at least {CALLER_PAUSE_SECONDS}."
+            )
         super().__init__(
             threshold=threshold,
             include_reason=include_reason,
@@ -132,6 +142,7 @@ class RepromptMetric(BaseDefectMetric):
             flaky=flaky,
         )
         self.system_one_model = system_one_model
+        self.min_wait_seconds = min_wait_seconds
         self.use_speech_detection = use_speech_detection
         if isinstance(system_one_model, DeepEvalBaseSystemOneModel):
             self.evaluation_model = system_one_model.get_model_name()
@@ -180,7 +191,7 @@ class RepromptMetric(BaseDefectMetric):
                 wait is None
                 or next_turn.audio is None
                 or next_turn.audio.start_time is None
-                or wait < REPROMPT_MIN_WAIT_SECONDS
+                or wait < self.min_wait_seconds
             ):
                 continue
             repeat = _line_text(turns, *next_line)
