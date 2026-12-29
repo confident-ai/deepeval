@@ -13,6 +13,7 @@ import datetime
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -175,7 +176,21 @@ def _dump(test_run: BaseModel, path: Path) -> None:
         body = test_run.model_dump(by_alias=True, exclude_none=True)
     except AttributeError:
         body = test_run.dict(by_alias=True, exclude_none=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(body, f, cls=TestRunEncoder)
-        f.flush()
-        os.fsync(f.fileno())
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            temporary_path = Path(f.name)
+            json.dump(body, f, cls=TestRunEncoder)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
