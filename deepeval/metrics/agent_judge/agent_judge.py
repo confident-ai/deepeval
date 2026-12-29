@@ -1302,17 +1302,17 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                 reverse=bool(args.get("descending")),
             )
             rows = present + absent
-        keys = args.get("keys")
-        if keys:
-            rows = [
-                {k: v for k in keys if (v := _get(r, k)) is not _MISSING}
-                for r in rows
-            ]
         offset = max(int(args.get("offset") or 0), 0)
         limit = max(
             min(int(args.get("limit") or _MAX_QUERY_ROWS), _MAX_QUERY_ROWS), 1
         )
         page = rows[offset : offset + limit]
+        keys = args.get("keys")
+        if keys:
+            page = [
+                {k: v for k in keys if (v := _get(r, k)) is not _MISSING}
+                for r in page
+            ]
         while page and len(json.dumps(page, default=str)) > _MAX_PAGE_CHARS:
             page = page[:-1]
         result: Dict[str, Any] = {}
