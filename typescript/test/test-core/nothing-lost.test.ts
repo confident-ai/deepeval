@@ -114,6 +114,12 @@ describe("goldens", () => {
     });
   });
 
+  test("a public dataset can be pulled", async () => {
+    send.mockResolvedValue({ data: { id: "d", goldens: [] } });
+    await new EvaluationDataset().pull({ alias: "a", public: true });
+    expect(send.mock.calls[0][3]).toMatchObject({ public: "true" });
+  });
+
   test("a dataset's own API key is enough to pull", async () => {
     delete process.env.CONFIDENT_API_KEY;
     send.mockResolvedValue({ data: { id: "d", goldens: [] } });

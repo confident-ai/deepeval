@@ -160,6 +160,22 @@ describe("saved copies", () => {
     expect(prompt.textTemplate).toBe("two");
   });
 
+  test("writeToCache: false saves nothing, unless it's refreshed", async () => {
+    await new Prompt({ alias: "a" }).pull({ refresh: 0, writeToCache: false });
+    expect(fs.existsSync(FILE)).toBe(false);
+    await new Prompt({ alias: "a" }).pull({ writeToCache: false });
+    expect(fs.existsSync(FILE)).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  test("update() is push(), and says so", async () => {
+    await new Prompt({ alias: "a" }).update({ text: "two" });
+    expect(request.mock.calls[0][0].data).toMatchObject({ text: "two" });
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining("Use 'push()'"),
+    );
+  });
+
   test("changing a pulled prompt doesn't change the saved copy", async () => {
     respondWith("", {
       type: "LIST",
@@ -220,6 +236,14 @@ describe("when a pull fails", () => {
     await expect(new Prompt({ alias: "a" }).pull(skipCache)).rejects.toThrow(
       "status 404",
     );
+  });
+
+  test("fallbackToCache: false throws instead of using the copy", async () => {
+    await new Prompt({ alias: "a" }).pull();
+    failWith(503);
+    await expect(
+      new Prompt({ alias: "a" }).pull({ ...skipCache, fallbackToCache: false }),
+    ).rejects.toThrow("status 503");
   });
 
   test("it throws if there's no saved copy", async () => {

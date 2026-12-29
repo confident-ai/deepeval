@@ -194,6 +194,15 @@ export const PullOptionsSchema = z
     refresh: z.number().min(0).optional(),
     /** Use the saved copy when there is one. Defaults to true. */
     defaultToCache: z.boolean().optional(),
+    /**
+     * Use the saved copy when Confident AI can't be reached. Defaults to true.
+     */
+    fallbackToCache: z.boolean().optional(),
+    /**
+     * Save a copy. Defaults to true. Only read with `refresh: 0`, as
+     * refreshing keeps a saved copy up to date.
+     */
+    writeToCache: z.boolean().optional(),
   })
   .optional();
 

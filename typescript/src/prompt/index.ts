@@ -377,6 +377,9 @@ export class Prompt {
     const validatedOptions = PullOptionsSchema.parse(options);
     const refresh = validatedOptions?.refresh ?? DEFAULT_REFRESH_SECONDS;
     const defaultToCache = validatedOptions?.defaultToCache ?? true;
+    const fallbackToCache = validatedOptions?.fallbackToCache ?? true;
+    const writeToCache =
+      refresh > 0 || (validatedOptions?.writeToCache ?? true);
     const projectId = validatedOptions?.projectId;
 
     const selector = this.pullSelector(validatedOptions);
@@ -392,11 +395,14 @@ export class Prompt {
           selector,
           projectId,
         );
-        savePrompt(key, response, generation);
+        if (writeToCache) savePrompt(key, response, generation);
         pulled = { fetchedAt: Date.now(), response };
       } catch (error) {
         // An error the API returned, such as a deleted label, isn't hidden.
-        pulled = isApiUnreachable(error) ? readSavedPrompt(key) : undefined;
+        pulled =
+          fallbackToCache && isApiUnreachable(error)
+            ? readSavedPrompt(key)
+            : undefined;
         if (!pulled) throw error;
         logger.warning(
           `Could not reach Confident AI to pull prompt '${key.alias}', so the ` +
@@ -688,6 +694,14 @@ export class Prompt {
     }
 
     return validatedResponse;
+  }
+
+  /** @deprecated Use `push()`, which this calls. Versions can't be changed. */
+  public async update(options?: PushOptions): Promise<any> {
+    console.warn(
+      "'update()' is deprecated: an existing version can't be changed, so this saves a new commit. Use 'push()' instead.",
+    );
+    return this.push(options);
   }
 
   // ==========================================

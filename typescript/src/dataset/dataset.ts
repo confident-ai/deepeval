@@ -515,6 +515,8 @@ export class EvaluationDataset<
     alias: string;
     finalized?: boolean;
     autoConvertGoldensToTestCases?: boolean;
+    /** Pull one of the public datasets, instead of your project's. */
+    public?: boolean;
     version?: string;
     projectId?: string;
   }): Promise<void> {
@@ -522,6 +524,7 @@ export class EvaluationDataset<
       alias,
       finalized = true,
       autoConvertGoldensToTestCases = false,
+      public: isPublic = false,
       version,
       projectId,
     } = params;
@@ -534,6 +537,7 @@ export class EvaluationDataset<
     const startTime = performance.now();
     const queryParams: Record<string, string> = {
       finalized: finalized.toString().toLowerCase(),
+      public: isPublic.toString(),
     };
     if (version !== undefined) {
       queryParams.version = version;
