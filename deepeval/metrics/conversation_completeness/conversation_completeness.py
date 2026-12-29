@@ -359,8 +359,10 @@ class ConversationCompletenessMetric(BaseConversationalMetric):
         )
 
     def _calculate_score(self) -> float:
-        # None verdicts (failed generation / out-of-vocabulary replies) are
-        # dropped by score_qag_verdicts.
+        if any(verdict is None for verdict in self.verdicts):
+            raise ValueError(
+                "The evaluation judge must return a valid verdict for each user intention."
+            )
         return score_qag_verdicts(self, self.verdicts, passing=(Verdict.YES,))
 
     @property
