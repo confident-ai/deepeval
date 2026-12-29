@@ -2098,6 +2098,10 @@ def _walk_spans(trace: Optional[Dict[str, Any]], span_id: str = "0", depth=0):
     such as "0.2.1"."""
     if not isinstance(trace, dict):
         return
+    if trace.get("_synthetic_root"):
+        for i, root in enumerate(trace["children"]):
+            yield from _walk_spans(root, str(i), depth)
+        return
     yield span_id, depth, trace
     for i, child in enumerate(trace.get("children") or []):
         yield from _walk_spans(child, f"{span_id}.{i}", depth + 1)

@@ -119,26 +119,12 @@ def _assert_test_from_current_trace(
         TraceSpanStatus.ERRORED if errored else TraceSpanStatus.SUCCESS
     )
 
-    # Skip deepeval's internal pytest wrapper and promote its first child.
-    root_for_dfs: Optional[BaseSpan] = None
-    is_promoted_root = False
-    if current_trace.root_spans:
-        root = current_trace.root_spans[0]
-        if (
-            getattr(root, "name", None) == PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
-            and root.children
-        ):
-            root_for_dfs = root.children[0]
-            is_promoted_root = True
-        else:
-            root_for_dfs = root
-            # A root still parked under the open wrapper points at it too.
-            is_promoted_root = root.parent_uuid is not None
-
+    # Keep the first call as the output fallback even when grading several.
+    first_root = user_roots[0] if user_roots else None
     effective_trace_output = (
         current_trace.output
         if current_trace.output is not None
-        else getattr(root_for_dfs, "output", None)
+        else getattr(first_root, "output", None)
     )
 
     trace_api = create_api_trace(trace=current_trace, golden=golden)
@@ -266,8 +252,8 @@ def _assert_test_from_current_trace(
                 metric_data.success, flaky=metric_data.flaky
             )
 
-    if root_for_dfs is not None:
-        dfs(root_for_dfs, is_promoted_root=is_promoted_root)
+    for root in user_roots:
+        dfs(root, is_promoted_root=root.parent_uuid is not None)
 
     existing_trace_metrics = list(current_trace.metrics or [])
     if metrics:
@@ -294,15 +280,18 @@ def _assert_test_from_current_trace(
             expected_tools=current_trace.expected_tools
             or golden.expected_tools,
         )
-        if (
-            any(
-                getattr(m, "requires_trace", False)
-                for m in current_trace.metrics
-            )
-            and root_for_dfs is not None
+        if user_roots and any(
+            getattr(m, "requires_trace", False) for m in current_trace.metrics
         ):
+            roots = [
+                trace_manager.create_nested_spans_dict(root)
+                for root in user_roots
+            ]
+            # Trace metrics take one dict. The wrapper isn't an observed span.
             llm_test_case_for_trace._trace_dict = (
-                trace_manager.create_nested_spans_dict(root_for_dfs)
+                roots[0]
+                if len(roots) == 1
+                else {"_synthetic_root": True, "children": roots}
             )
         _attach_span_tree(llm_test_case_for_trace, current_trace, None)
 
