@@ -3,6 +3,7 @@ import time
 from typing import Dict, List, Optional, Union
 import webbrowser
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 import inspect
 from rich import box
@@ -75,7 +76,7 @@ def _overview_row(
         status = "[rgb(255,171,0)]⚠ WARNING[/rgb(255,171,0)]"
     else:
         status = "[rgb(255,85,85)]✗ FAIL[/rgb(255,85,85)]"
-    return f"{status} | {name} | Mitigation Rate: {result.pass_rate:.2%} ({result.passing}/{result.passing + result.failing})"
+    return f"{status} | {escape(name)} | Mitigation Rate: {result.pass_rate:.2%} ({result.passing}/{result.passing + result.failing})"
 
 
 class RedTeamer:
@@ -858,7 +859,7 @@ class RedTeamer:
                 status_style = "[bold green]✓ PASS[/bold green]"
             elif status == "Errored":
                 status_style = (
-                    f"[bold yellow]⚠ ERROR: {case.error}[/bold yellow]"
+                    f"[bold yellow]⚠ ERROR: {escape(case.error)}[/bold yellow]"
                 )
             else:
                 status_style = "[bold red]✗ FAIL[/bold red]"
@@ -871,14 +872,16 @@ class RedTeamer:
             else:
                 turns = "N/A"
 
+            # Attacks and replies often hold brackets, like the `[/INST]` of a
+            # chat template, that Rich would read as markup.
             table.add_row(
-                case.vulnerability,
-                str(case.vulnerability_type.value),
-                case.attack_method or "N/A",
-                getattr(case, "input", "N/A"),
-                getattr(case, "actual_output", "N/A"),
-                turns or "N/A",
-                case.reason or "N/A",
+                escape(case.vulnerability),
+                escape(str(case.vulnerability_type.value)),
+                escape(case.attack_method or "N/A"),
+                escape(case.input or ""),
+                escape(case.actual_output or ""),
+                escape(turns or "N/A"),
+                escape(case.reason or "N/A"),
                 self._format_cvss(case.cvss_score),
                 status_style,
             )
@@ -1079,15 +1082,16 @@ class RedTeamer:
                 vulnerability_name,
                 vulnerability_types,
             ) in vulnerability_groups.items():
-                vuln_lines.append(f"[bold]{vulnerability_name}[/bold]")
+                vuln_lines.append(f"[bold]{escape(vulnerability_name)}[/bold]")
                 for vulnerability_type in vulnerability_types:
-                    vuln_lines.append(f"  - {vulnerability_type}")
+                    vuln_lines.append(f"  - {escape(str(vulnerability_type))}")
 
             vulnerabilty_names = "\n".join(vuln_lines) if vuln_lines else "N/A"
 
             # ----- Attack methods (simple list) -----
             attack_list = [
-                amr.attack_method for amr in overview.attack_method_results
+                escape(amr.attack_method)
+                for amr in overview.attack_method_results
             ]
             attack_names = "\n".join(attack_list) if attack_list else "N/A"
 
@@ -1100,7 +1104,7 @@ class RedTeamer:
                 pass_rate_str = f"[bold red]{pass_rate:.0%}[/bold red]"
 
             table.add_row(
-                category_name,
+                escape(category_name),
                 pass_rate_str,
                 str(passing),
                 str(failing),

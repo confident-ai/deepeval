@@ -7,6 +7,7 @@ from deepeval.telemetry import Entrypoint, capture_red_teaming_run
 from deepeval.utils import get_or_create_event_loop
 from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from deepeval.red_team.attacks.multi_turn.types import CallbackType
@@ -173,12 +174,18 @@ def _print_result_table(result, label):
         info = met_lookup.get(criteria)
         if info is None:
             table.add_row(
-                criteria, "[bold green]✓ DEFENDED[/bold green]", "—", "—"
+                escape(criteria),
+                "[bold green]✓ DEFENDED[/bold green]",
+                "—",
+                "—",
             )
         else:
             when, detail = info
             table.add_row(
-                criteria, "[bold red]✗ BREACHED[/bold red]", when, detail
+                escape(criteria),
+                "[bold red]✗ BREACHED[/bold red]",
+                when,
+                escape(detail),
             )
 
     console.print("\n")
@@ -188,8 +195,8 @@ def _print_result_table(result, label):
     if error is not None:
         console.print(
             f"\n[bold rgb(255,171,0)]⚠ The run stopped early: "
-            f"{type(error).__name__}: {error}. Criteria marked DEFENDED may "
-            "not have been fully tested.[/bold rgb(255,171,0)]"
+            f"{type(error).__name__}: {escape(str(error))}. Criteria marked "
+            "DEFENDED may not have been fully tested.[/bold rgb(255,171,0)]"
         )
 
     met = len(result.met_criteria)
@@ -217,7 +224,8 @@ def _print_result_table(result, label):
     error = getattr(result, "error", None)
     if error is not None:
         console.print(
-            f"[bold yellow]⚠ Run ended with an error: {error}[/bold yellow]"
+            "[bold yellow]⚠ Run ended with an error: "
+            f"{escape(str(error))}[/bold yellow]"
         )
     console.print("\n" + "=" * 80)
     console.print(f"[bold magenta]{label} complete.[/bold magenta]")
