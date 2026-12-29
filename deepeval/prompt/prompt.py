@@ -260,7 +260,7 @@ class Prompt:
     def hash(self):
         if self._hash is not None and self._hash != "latest":
             return self._hash
-        commits = self._get_commits()
+        commits = self._get_commits(branch=self.branch)
         if len(commits) == 0:
             return "latest"
         else:
@@ -907,6 +907,7 @@ class Prompt:
         self._prompt_id = data["promptId"]
         self._commit_id = None
         self._hash = data["hash"]
+        self.branch = request.branch
         self.text_template = text_template
         self.messages_template = messages_template
         self.interpolation_type = interpolation_type or self.interpolation_type
