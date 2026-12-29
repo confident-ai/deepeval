@@ -22,12 +22,15 @@ from deepeval.benchmarks.schema import (
 from deepeval.telemetry import capture_benchmark_run
 
 logger = logging.getLogger(__name__)
-# Internal separator used only to pack/unpack a golden's list of answer spans
-# into its `expected_output` string. It must NOT be a character that can occur
-# inside a DROP answer span — a "," (the previous value) shattered legitimate
-# answers such as "1,000" into ["1", "000"], so the correct prediction could
-# never match. The unit-separator control char cannot appear in DROP answers.
+# Internal separators used only to pack/unpack a golden's answers into its
+# `expected_output` string: DELIMITER goes between the parts of one answer, and
+# ANSWER_DELIMITER between alternative answers. They must NOT be characters that
+# can occur inside a DROP answer span — a "," (the previous value) shattered
+# legitimate answers such as "1,000" into ["1", "000"], so the correct
+# prediction could never match. The unit-separator and record-separator control
+# chars cannot appear in DROP answers.
 DELIMITER = "\x1f"
+ANSWER_DELIMITER = "\x1e"
 
 
 class DROP(DeepEvalBaseBenchmark):
@@ -206,10 +209,7 @@ class DROP(DeepEvalBaseBenchmark):
         prediction = str(prediction)
 
         # Define Metric
-        expected_output = DROPTemplate.parse_str_to_list(
-            golden.expected_output, DELIMITER
-        )
-        score = self.scorer.quasi_contains_score(expected_output, prediction)
+        score = self.score_prediction(golden, prediction)
         return {"prediction": prediction, "score": score}
 
     def batch_predict(
@@ -284,15 +284,19 @@ class DROP(DeepEvalBaseBenchmark):
             prediction = predictions[i]
             golden = goldens[i]
             # Define Metric
-            expected_output = DROPTemplate.parse_str_to_list(
-                golden.expected_output, DELIMITER
-            )
-            score = self.scorer.quasi_contains_score(
-                expected_output, prediction
-            )
+            score = self.score_prediction(golden, prediction)
             res.append({"prediction": prediction, "score": score})
 
         return res
+
+    def score_prediction(self, golden: Golden, prediction: str) -> int:
+        answers = [
+            DROPTemplate.parse_str_to_list(answer, DELIMITER)
+            for answer in DROPTemplate.parse_str_to_list(
+                golden.expected_output, ANSWER_DELIMITER
+            )
+        ]
+        return self.scorer.quasi_contains_all_parts_score(answers, prediction)
 
     def load_benchmark_dataset(self, task: DROPTask) -> List[Golden]:
         from datasets import load_dataset
@@ -301,7 +305,10 @@ class DROP(DeepEvalBaseBenchmark):
         if self.dataset:
             dataset = self.dataset
         else:
-            dataset = load_dataset("ucinlp/drop")
+            # Unlike "ucinlp/drop", this copy keeps the answers of different
+            # annotators apart, so the parts of one answer can be told from
+            # alternative answers.
+            dataset = load_dataset("EleutherAI/drop")
             self.dataset = dataset
 
         # construct example dataset
@@ -324,10 +331,15 @@ class DROP(DeepEvalBaseBenchmark):
         goldens: List[Golden] = []
         for data in val_set:
             input = DROPTemplate.format_question(data, include_answer=False)
+            answers = DROPTemplate.parse_answers(data)
             output = DROPTemplate.parse_list_to_str(
-                data["answers_spans"]["spans"], DELIMITER
+                [
+                    DROPTemplate.parse_list_to_str(parts, DELIMITER)
+                    for _, parts in answers
+                ],
+                ANSWER_DELIMITER,
             )
-            output_type = data["answers_spans"]["types"][0]
+            output_type = answers[0][0]
             golden = Golden(
                 input=input, expected_output=output, context=[output_type]
             )
