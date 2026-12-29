@@ -344,6 +344,13 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
     # Other generate functions
     ###############################################
 
+    def _cap_top_logprobs(self, top_logprobs: int) -> int:
+        max_log_probs = self.model_data.max_log_probs
+        if max_log_probs is None:
+            return top_logprobs
+
+        return min(top_logprobs, max_log_probs)
+
     @retry_azure
     def generate_raw_response(
         self,
@@ -363,7 +370,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                 else {}
             ),
             logprobs=True,
-            top_logprobs=top_logprobs,
+            top_logprobs=self._cap_top_logprobs(top_logprobs),
             **self.generation_kwargs,
         )
         # Cost calculation
@@ -396,7 +403,7 @@ class AzureOpenAIModel(DeepEvalBaseLLM):
                 else {}
             ),
             logprobs=True,
-            top_logprobs=top_logprobs,
+            top_logprobs=self._cap_top_logprobs(top_logprobs),
             **self.generation_kwargs,
         )
         # Cost calculation
