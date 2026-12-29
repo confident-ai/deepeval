@@ -4,7 +4,10 @@ from pydantic import BaseModel, SecretStr
 from deepeval.errors import DeepEvalError
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.models.llms.multimodal import multimodal_parts, reject_audio
-from deepeval.models.llms.utils import trim_and_load_json
+from deepeval.models.llms.utils import (
+    requires_arbitrary_keys,
+    trim_and_load_json,
+)
 from deepeval.models.retry_policy import (
     create_retry_decorator,
     sdk_retries_for,
@@ -281,13 +284,16 @@ class AnthropicModel(DeepEvalBaseLLM):
         """The `output_config.format` block constraining decoding to `schema`.
 
         None when there is no schema, the model predates Anthropic's native
-        structured outputs, the API already rejected one, or the installed SDK
-        is too old to build one (it would not accept `output_config` either).
+        structured outputs, the API already rejected one, the schema needs an
+        object with arbitrary keys (Claude can only return `{}` for it), or the
+        installed SDK is too old to build one (it would not accept
+        `output_config` either).
         """
         if (
             schema is None
             or self.model_data.supports_structured_outputs is not True
             or self._structured_outputs_rejected
+            or requires_arbitrary_keys(schema.model_json_schema())
         ):
             return None
         transform_schema = getattr(module, "transform_schema", None)

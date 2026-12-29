@@ -1,4 +1,4 @@
-from typing import Dict
+from typing import Any, Dict, Optional
 import re
 import json
 import asyncio
@@ -29,6 +29,47 @@ def trim_and_load_json(
             raise DeepEvalError(error_str)
     except Exception as e:
         raise Exception(f"An unexpected error occurred: {str(e)}")
+
+
+def requires_arbitrary_keys(
+    json_schema: Any, defs: Optional[Dict] = None
+) -> bool:
+    """Whether a JSON schema can only be answered with an object that has
+    arbitrary keys, such as the one a `Dict[str, str]` field produces.
+
+    Structured outputs only return the keys a schema lists, so a provider that
+    constrains decoding to such a schema can only return `{}` for that object.
+    A union that also accepts another type is left alone: the model can still
+    answer through it.
+    """
+    if not isinstance(json_schema, dict):
+        return False
+    if defs is None:
+        defs = dict(json_schema.get("$defs", {}))
+    if "$ref" in json_schema:
+        # Popped so that a model that refers to itself is only followed once.
+        target = defs.pop(json_schema["$ref"].rsplit("/", 1)[-1], None)
+        return requires_arbitrary_keys(target, defs)
+    options = json_schema.get("anyOf") or json_schema.get("oneOf")
+    if options:
+        options = [o for o in options if o.get("type") != "null"]
+        return bool(options) and all(
+            requires_arbitrary_keys(option, dict(defs)) for option in options
+        )
+    if json_schema.get("type") == "object":
+        properties = json_schema.get("properties")
+        if not properties:
+            return bool(
+                json_schema.get("additionalProperties")
+                or json_schema.get("patternProperties")
+            )
+        return any(
+            requires_arbitrary_keys(value, dict(defs))
+            for value in properties.values()
+        )
+    if json_schema.get("type") == "array":
+        return requires_arbitrary_keys(json_schema.get("items"), defs)
+    return False
 
 
 def safe_asyncio_run(coro):
