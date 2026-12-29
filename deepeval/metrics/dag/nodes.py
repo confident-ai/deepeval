@@ -42,7 +42,8 @@ class BaseNode(PromptMixin):
         text = ""
         if parents is not None:
             for parent in parents:
-                if isinstance(parent, TaskNode):
+                # A TaskNode on a branch whose verdict lost has no output.
+                if isinstance(parent, TaskNode) and parent in outputs:
                     text += f"{parent.output_label}:\n{outputs[parent]}{sep}"
         if self.evaluation_params is not None:
             for param in self.evaluation_params:
