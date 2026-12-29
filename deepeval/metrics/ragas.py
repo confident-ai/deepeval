@@ -3,6 +3,9 @@
 from typing import List, Optional, Union
 
 from deepeval.metrics import BaseMetric
+from deepeval.metrics.retrieval_context_display import (
+    retrieval_context_to_strings,
+)
 from deepeval.models import OpenAIModel
 from deepeval.models.llms.constants import DEFAULT_GPT_MODEL
 from deepeval.telemetry import record_metric
@@ -24,6 +27,13 @@ def _check_langchain_available():
         raise ImportError(
             "langchain_core is required for this functionality. Install it via your package manager"
         )
+
+
+def _ragas_contexts(test_case: LLMTestCase) -> Optional[List[str]]:
+    contexts = test_case.retrieval_context
+    if contexts is None:
+        return None
+    return retrieval_context_to_strings(contexts)
 
 
 def format_ragas_metric_name(name: str):
@@ -75,7 +85,7 @@ class RAGASContextualPrecisionMetric(BaseMetric):
 
         # Create a dataset from the test case
         data = {
-            "contexts": [test_case.retrieval_context],
+            "contexts": [_ragas_contexts(test_case)],
             "question": [test_case.input],
             "ground_truth": [test_case.expected_output],
         }
@@ -157,7 +167,7 @@ class RAGASContextualRecallMetric(BaseMetric):
         data = {
             "question": [test_case.input],
             "ground_truth": [test_case.expected_output],
-            "contexts": [test_case.retrieval_context],
+            "contexts": [_ragas_contexts(test_case)],
         }
         dataset = Dataset.from_dict(data)
         record_metric(
@@ -228,7 +238,7 @@ class RAGASContextualEntitiesRecall(BaseMetric):
 
         data = {
             "ground_truth": [test_case.expected_output],
-            "contexts": [test_case.retrieval_context],
+            "contexts": [_ragas_contexts(test_case)],
         }
         dataset = Dataset.from_dict(data)
 
@@ -379,7 +389,7 @@ class RAGASAnswerRelevancyMetric(BaseMetric):
         data = {
             "question": [test_case.input],
             "answer": [test_case.actual_output],
-            "contexts": [test_case.retrieval_context],
+            "contexts": [_ragas_contexts(test_case)],
         }
         dataset = Dataset.from_dict(data)
 
@@ -453,7 +463,7 @@ class RAGASFaithfulnessMetric(BaseMetric):
             chat_model = self.model
 
         data = {
-            "contexts": [test_case.retrieval_context],
+            "contexts": [_ragas_contexts(test_case)],
             "question": [test_case.input],
             "answer": [test_case.actual_output],
         }
