@@ -1,9 +1,9 @@
 from typing import Dict
-import re
 import json
 import asyncio
 
 from deepeval.errors import DeepEvalError
+from deepeval.utils import strip_trailing_commas
 
 
 def trim_and_load_json(
@@ -23,7 +23,7 @@ def trim_and_load_json(
         # and retry, but only after a direct parse fails, so valid JSON string
         # values containing ", ]" or ", }" are never corrupted.
         try:
-            return json.loads(re.sub(r",\s*([\]}])", r"\1", jsonStr))
+            return json.loads(strip_trailing_commas(jsonStr))
         except json.JSONDecodeError:
             error_str = "Evaluation LLM outputted an invalid JSON. Please use a better evaluation model."
             raise DeepEvalError(error_str)
