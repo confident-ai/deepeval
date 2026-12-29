@@ -14,6 +14,10 @@ class SampleSchema(BaseModel):
     field2: int
 
 
+class BadRequestError(Exception):
+    status_code = 400
+
+
 class TestOpenRouterModel:
     """Test suite for OpenRouterModel functionality"""
 
@@ -184,7 +188,7 @@ class TestOpenRouterModel:
             call_count["count"] += 1
             if call_count["count"] == 1:
                 # First call fails (structured output not supported)
-                raise Exception("Structured outputs not supported")
+                raise BadRequestError("Structured outputs not supported")
             # Second call succeeds (fallback)
             return mock_completion_fallback
 
