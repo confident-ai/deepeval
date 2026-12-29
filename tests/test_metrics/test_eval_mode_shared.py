@@ -19,6 +19,7 @@ from deepeval.metrics.utils import (
     effective_eval_mode,
     has_whole_metric_form,
 )
+from deepeval.metrics.voice.base_metric import BaseVoiceMetric
 from deepeval.config.eval_mode import EvalMode
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase
@@ -68,11 +69,25 @@ def _takes(cls, name):
     return name in inspect.signature(cls.__init__).parameters
 
 
+def _voice_metric(cls) -> bool:
+    """Whether the metric is outside the whole-chain System One contract.
+
+    `effective_eval_mode` reads a voice metric's own `eval_mode` as a
+    VoiceEvalModeName and answers `llm`, so the whole-chain Jev request these
+    guards look for can never run for one. The voice metrics that do need Jev
+    ask it themselves at a decision point (`RepromptMetric._confirmed`) or
+    hand the model to the part that asks it (`BaseRollUpMetric._parts`), and
+    neither is visible in a signature.
+    """
+    return issubclass(cls, BaseVoiceMetric)
+
+
 def test_every_system_one_metric_uses_its_system_one_model():
     missing = [
         cls.__name__
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
+        and not _voice_metric(cls)
         and cls.__name__ not in NO_WHOLE_METRIC_FORM
         and not has_whole_metric_form(object.__new__(cls))
     ]
@@ -85,9 +100,28 @@ def test_every_system_one_metric_takes_eval_mode():
         for cls in _metric_classes()
         if _takes(cls, "system_one_model")
         and not _takes(cls, "eval_mode")
+        and not _voice_metric(cls)
         and cls.__name__ not in {"JevEval", "ConversationalJevEval"}
     ]
     assert missing == []
+
+
+def test_voice_rollups_hand_their_system_one_model_to_a_part():
+    """What exempting a voice metric gives up, checked by construction: the
+    roll-up has to route the model it accepts to a part that asks it."""
+    from deepeval.metrics import (
+        AgentResponsivenessMetric,
+        VoiceReliabilityMetric,
+    )
+
+    jev = FakeSystemOneModel(answer_fn=answer_everything())
+    for cls in (AgentResponsivenessMetric, VoiceReliabilityMetric):
+        asked = [
+            part
+            for part in cls(system_one_model=jev)._parts()
+            if getattr(part, "system_one_model", None) is jev
+        ]
+        assert asked, cls.__name__
 
 
 def test_json_correctness_has_no_system_one_model():
