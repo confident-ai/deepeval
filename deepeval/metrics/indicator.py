@@ -297,6 +297,8 @@ async def measure_metrics_with_indicator(
                 metric.evaluation_model = metric_data.evaluation_model
                 metric.evaluation_cost = metric_data.evaluation_cost
                 metric.verbose_logs = metric_data.verbose_logs
+                if metric_data.expectations_data is not None:
+                    metric.verdicts = metric_data.expectations_data.verdicts
                 update_pbar(progress, pbar_eval_id)
                 if on_metric_measured is not None:
                     on_metric_measured(metric)

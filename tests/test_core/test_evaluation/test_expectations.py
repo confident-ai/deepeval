@@ -1047,3 +1047,62 @@ def test_pull_reads_expectations(monkeypatch, conversational):
     [pulled] = dataset.goldens
     assert pulled.expectations.must == ["Cite a source"]
     assert pulled.expectations.must_not == ["Insult"]
+
+
+@pytest.mark.parametrize("show_indicator", [False, True])
+@pytest.mark.parametrize("run_async", [False, True])
+def test_cached_rerun_keeps_verdicts(
+    judge, monkeypatch, tmp_path, run_async, show_indicator
+):
+    from deepeval.test_run.cache import global_test_run_cache_manager
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(global_test_run_cache_manager, "cached_test_run", None)
+    monkeypatch.setattr(
+        global_test_run_cache_manager, "temp_cached_test_run", None
+    )
+
+    def run_cached():
+        case = LLMTestCase(
+            input="hi",
+            actual_output="Hello!",
+            expectations={"must": ["Greet"], "must_not": ["Be rude"]},
+        )
+        return evaluate(
+            [case],
+            async_config=AsyncConfig(run_async=run_async),
+            display_config=DisplayConfig(
+                show_indicator=show_indicator, print_results=False
+            ),
+            cache_config=CacheConfig(use_cache=True, write_cache=True),
+        ).test_results[0]
+
+    first = run_cached()
+    calls = len(judge.prompts)
+    assert calls > 0
+    second = run_cached()
+
+    assert len(judge.prompts) == calls
+    assert first.success and second.success
+    expected = first.metrics_data[0].expectations_data.model_dump(
+        exclude={"evaluation_cost"}
+    )
+    assert expected["verdicts"]
+    assert (
+        second.metrics_data[0].expectations_data.model_dump(
+            exclude={"evaluation_cost"}
+        )
+        == expected
+    )
+
+
+def test_error_before_expectations_run_is_not_masked(judge):
+    class RaisingMetric(PassingMetric):
+        def measure(self, test_case, *args, **kwargs):
+            raise RuntimeError("metric failed")
+
+    case = LLMTestCase(
+        input="hi", actual_output="Hello!", expectations={"must": ["Greet"]}
+    )
+    with pytest.raises(RuntimeError, match="metric failed"):
+        run([case], metrics=[RaisingMetric()])
