@@ -69,7 +69,10 @@ from deepeval.cli.link_ci.constants import (
     EVAL_GATE_COMMIT_MESSAGE,
     EVAL_GATE_ENTRYPOINT,
     EVAL_GATE_ENTRYPOINT_PATH,
+    EVAL_GATE_RUN_SIGNATURE,
     EVAL_GATE_WORKFLOW_PATH,
+    MULTI_TURN_EVAL_GATE_ENTRYPOINT,
+    MULTI_TURN_EVAL_GATE_RUN_SIGNATURE,
     TEST_RUN_COMMAND,
     WORKFLOW_PATH,
 )
@@ -143,6 +146,12 @@ class EvalGateOptions:
     dataset_alias: Optional[str]
     dataset_version: Optional[str]
     evaluator_collection: Optional[str]
+
+
+@dataclass(frozen=True)
+class ConnectedRepository:
+    ci_cd_page: Optional[str]
+    multi_turn: bool
 
 
 class ExistingSecretChoice(Enum):
@@ -677,7 +686,7 @@ def _register_repository(
     repository_id: int,
     options: EvalGateOptions,
     pull_request_number: Optional[int] = None,
-) -> Optional[str]:
+) -> ConnectedRepository:
     repository = context.repository
     body = {
         "repoId": repository_id,
@@ -694,7 +703,7 @@ def _register_repository(
     if pull_request_number is not None:
         body["linkPullRequestNumber"] = pull_request_number
     try:
-        _, link = Api().send_request(
+        data, link = Api().send_request(
             method=HttpMethods.POST,
             endpoint=Endpoints.EVAL_GATE_REPOSITORIES_ENDPOINT,
             body=body,
@@ -703,7 +712,10 @@ def _register_repository(
         raise LinkCiError(
             f"Confident AI couldn't connect {repository.full_name}: {e}"
         ) from e
-    return link
+    return ConnectedRepository(
+        ci_cd_page=link,
+        multi_turn=(data or {}).get("multiTurn") is True,
+    )
 
 
 def _assert_repository_linkable(
@@ -1089,21 +1101,36 @@ def _pull_request_body(command: str, default_branch: str) -> str:
     )
 
 
-def _eval_gate_pull_request_body(default_branch: str) -> str:
+def _eval_gate_pull_request_body(
+    default_branch: str, multi_turn: bool = False
+) -> str:
+    signature = (
+        MULTI_TURN_EVAL_GATE_RUN_SIGNATURE
+        if multi_turn
+        else EVAL_GATE_RUN_SIGNATURE
+    )
+    calls = (
+        f"simulates a conversation with `{signature}` in "
+        f"`{EVAL_GATE_ENTRYPOINT_PATH}`"
+        if multi_turn
+        else f"calls `{signature}` in `{EVAL_GATE_ENTRYPOINT_PATH}`"
+    )
+    outputs = "conversations" if multi_turn else "outputs"
+    reply = "reply" if multi_turn else "output"
     return "\n".join(
         [
             f"Adds Confident AI's eval gate (`{EVAL_GATE_WORKFLOW_PATH}`). "
-            f"On every pull request into `{default_branch}` it calls `run(input)` "
-            f"in `{EVAL_GATE_ENTRYPOINT_PATH}` for each golden in the "
-            "repository's dataset, Confident AI scores the outputs with the "
+            f"On every pull request into `{default_branch}` it {calls} "
+            "for each golden in the "
+            f"repository's dataset, Confident AI scores the {outputs} with the "
             "repository's evaluator collection, and the pull request is "
             f"compared against the latest run on `{default_branch}`. Every "
             f"push to `{default_branch}` refreshes that baseline, and each "
             "run is listed under this repository on Confident AI's CI/CD page.",
             "",
             "Before merging:",
-            f"- Implement `run(input)` in `{EVAL_GATE_ENTRYPOINT_PATH}` so it "
-            "calls your app and returns its output as a string.",
+            f"- Implement `{signature}` in `{EVAL_GATE_ENTRYPOINT_PATH}` so it "
+            f"calls your app and returns its {reply} as a string.",
             "- Add the keys your app needs as repository secrets and to the "
             "job's `env`.",
             "- Check that the install step installs your app's dependencies.",
@@ -1228,17 +1255,43 @@ def _print_ci_cd_page(link: Optional[str]) -> None:
 
 def _connect_repository(
     context: RepositoryContext, repository_id: int, options: EvalGateOptions
-) -> Optional[str]:
+) -> ConnectedRepository:
     repository = context.repository
     with _status(
         f"Connecting {escape(repository.full_name)} to Confident AI..."
     ):
-        link = _register_repository(context, repository_id, options)
+        connected = _register_repository(context, repository_id, options)
     console.print(
         f"{DONE} Connected {escape(repository.full_name)} to Confident AI",
         soft_wrap=True,
     )
-    return link
+    return connected
+
+
+def _for_multi_turn_dataset(plan: LinkCiPlan) -> LinkCiPlan:
+    return replace(
+        plan,
+        generated_files={
+            path: (
+                MULTI_TURN_EVAL_GATE_ENTRYPOINT
+                if path == EVAL_GATE_ENTRYPOINT_PATH
+                else content
+            )
+            for path, content in plan.generated_files.items()
+        },
+        pull_request_body=_eval_gate_pull_request_body(
+            plan.default_branch, multi_turn=True
+        ),
+    )
+
+
+def _print_multi_turn_signature() -> None:
+    console.print(
+        f"{WARNING} The dataset is multi-turn, so {EVAL_GATE_ENTRYPOINT_PATH} "
+        f"needs [bold cyan]{MULTI_TURN_EVAL_GATE_RUN_SIGNATURE}[/] to follow "
+        "the conversation. Check yours before the next run.",
+        soft_wrap=True,
+    )
 
 
 def _record_pull_request(
@@ -1276,7 +1329,7 @@ def _link_eval_gate(
             _assert_branch_available(context, branch)
 
     if existing_workflow:
-        link = _connect_repository(context, repository_id, options)
+        connected = _connect_repository(context, repository_id, options)
         console.print(
             f"{DONE} {escape(existing_workflow)} on "
             f"{escape(context.default_branch)} already runs Confident AI's "
@@ -1284,7 +1337,9 @@ def _link_eval_gate(
             "Confident AI's CI/CD page:",
             soft_wrap=True,
         )
-        _print_ci_cd_page(link)
+        _print_ci_cd_page(connected.ci_cd_page)
+        if connected.multi_turn:
+            _print_multi_turn_signature()
         return
 
     with _status(
@@ -1296,7 +1351,9 @@ def _link_eval_gate(
     local_files = _confirm_local_files(plan, yes)
     plan = _choose_secrets(plan, yes)
     secrets = _plan_secrets(gh, plan, yes)
-    link = _connect_repository(context, repository_id, options)
+    connected = _connect_repository(context, repository_id, options)
+    if connected.multi_turn:
+        plan = _for_multi_turn_dataset(plan)
     missing_secrets = _apply_secrets(gh, plan, secrets)
     pull_request_url = _push_and_open_pull_request(
         plan, gh, branch, secrets, local_files
@@ -1313,11 +1370,18 @@ def _link_eval_gate(
         soft_wrap=True,
     )
     if EVAL_GATE_ENTRYPOINT_PATH in plan.generated_files:
+        signature = (
+            MULTI_TURN_EVAL_GATE_RUN_SIGNATURE
+            if connected.multi_turn
+            else EVAL_GATE_RUN_SIGNATURE
+        )
         console.print(
-            f"» Implement [bold cyan]run(input)[/] in "
+            f"» Implement [bold cyan]{signature}[/] in "
             f"{EVAL_GATE_ENTRYPOINT_PATH} so it calls your app.",
             soft_wrap=True,
         )
+    elif connected.multi_turn:
+        _print_multi_turn_signature()
     unset = [
         label
         for label, value in (
@@ -1338,7 +1402,7 @@ def _link_eval_gate(
             "Confident AI's CI/CD page:",
             soft_wrap=True,
         )
-    _print_ci_cd_page(link)
+    _print_ci_cd_page(connected.ci_cd_page)
 
 
 def link_ci_command(
@@ -1351,8 +1415,10 @@ def link_ci_command(
         None,
         "--dataset",
         help="Add Confident AI's eval gate instead of `deepeval test run`: "
-        "every pull request runs `run(input)` in "
-        f"{EVAL_GATE_ENTRYPOINT_PATH} on this dataset's goldens (its alias). "
+        f"every pull request runs `{EVAL_GATE_RUN_SIGNATURE}` in "
+        f"{EVAL_GATE_ENTRYPOINT_PATH} on this dataset's goldens (its alias), or "
+        "simulates a conversation with it for each golden of a multi-turn "
+        "dataset. "
         "Needs the GitHub CLI.",
     ),
     dataset_version: Optional[str] = typer.Option(
@@ -1364,7 +1430,8 @@ def link_ci_command(
         None,
         "--evaluator-collection",
         help="The evaluator collection Confident AI scores each pull request "
-        "with. Implies the eval gate, like --dataset.",
+        "with. Implies the eval gate, like --dataset. Pass a new one when "
+        "switching the repository between single-turn and multi-turn datasets.",
     ),
     yes: bool = typer.Option(
         False,
