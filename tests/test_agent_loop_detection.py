@@ -127,6 +127,19 @@ def test_no_trace_returns_zero():
     assert "No trace data" in metric.reason
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_no_trace_clears_previous_score_breakdown(async_mode):
+    metric = AgentLoopDetectionMetric(async_mode=async_mode)
+    traced = _make_test_case(_make_agent_span("planner", []))
+    untraced = LLMTestCase(input="x", actual_output="y")
+
+    metric.measure(traced, _show_indicator=False)
+    assert metric.score_breakdown is not None
+
+    assert metric.measure(untraced, _show_indicator=False) == 0.0
+    assert metric.score_breakdown is None
+
+
 # ---------------------------------------------------------------------------
 # Test 4: Stagnating LLM outputs → stagnation score < 1.0
 # ---------------------------------------------------------------------------

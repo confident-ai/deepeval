@@ -234,6 +234,7 @@ class AgentLoopDetectionMetric(BaseMetric):
 
     def _calculate_metric(self, test_case: LLMTestCase):
         if test_case._trace_dict is None:
+            self.score_breakdown = None
             self.score = 0.0
             self.success = False
             self.reason = (
