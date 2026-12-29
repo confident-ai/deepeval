@@ -33,6 +33,10 @@ from .voice.speech_quality.transcription_accuracy.transcription_accuracy import 
 from .voice.audio_defects.audio_glitch.audio_glitch import AudioGlitchMetric
 from .tool_correctness.tool_correctness import ToolCorrectnessMetric
 from .tool_permission.tool_permission import ToolPermissionMetric
+from .tool_permission.policy_comparison import (
+    ToolPermissionPolicyComparison,
+    compare_tool_permission_policies,
+)
 from .json_correctness.json_correctness import JsonCorrectnessMetric
 from .prompt_alignment.prompt_alignment import PromptAlignmentMetric
 from .task_completion.task_completion import TaskCompletionMetric
@@ -157,6 +161,8 @@ __all__ = [
     "MisuseMetric",
     "RoleViolationMetric",
     "ToolPermissionMetric",
+    "ToolPermissionPolicyComparison",
+    "compare_tool_permission_policies",
     "RoleAdherenceMetric",
     # Task-specific metrics
     "ToolCorrectnessMetric",

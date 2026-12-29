@@ -79,6 +79,55 @@ The `ToolPermissionMetric` score is calculated according to the following equati
 
 A tool call is **unauthorized** if the tool is in `denied_tools`, or if `allowed_tools` is provided and the tool is not in it. When no tools were called, the score is `1`. The metric is successful when the score is greater than or equal to the `threshold`.
 
+## Comparing Two Permission Policies
+
+When you change a permission policy, a tool that used to be denied can quietly become allowed. `compare_tool_permission_policies` checks a list of tool calls against the old and the new `ToolPermissionMetric` and tells you which decisions changed:
+
+```python
+from deepeval.metrics import (
+    ToolPermissionMetric,
+    compare_tool_permission_policies,
+)
+
+old_policy = ToolPermissionMetric(
+    allowed_tools=["search_kb", "reply_to_customer"],
+)
+new_policy = ToolPermissionMetric(
+    allowed_tools=["search_kb", "reply_to_customer", "issue_refund"],
+)
+
+result = compare_tool_permission_policies(
+    old_policy,
+    new_policy,
+    ["search_kb", "reply_to_customer", "issue_refund", "delete_account"],
+)
+
+print(result.summary())
+# Tool permission policy comparison: FAILED
+# Became allowed (loosened): ['issue_refund']
+# Became denied (tightened): []
+# Unchanged: 3
+```
+
+The tool calls can be tool names or `ToolCall` objects. Each name is checked once, in the order you passed it.
+
+- `became_allowed`: tool calls the old policy denied and the new policy allows.
+- `became_denied`: tool calls the old policy allowed and the new policy denies.
+- `unchanged`: tool calls that got the same decision from both policies.
+- `passed`: `True` when `became_allowed` is empty. A policy that only got tighter still passes.
+
+To fail a CI job when a policy change allows a tool that was denied before, assert on `passed`:
+
+```python
+def test_permission_policy_not_loosened():
+    result = compare_tool_permission_policies(
+        old_policy, new_policy, ["search_kb", "issue_refund"]
+    )
+    assert result.passed, result.summary()
+```
+
+Only tool calls you pass in are checked. A tool that is not in the list won't show up, even if the new policy allows it.
+
 ## FAQs
 
 <FAQs
