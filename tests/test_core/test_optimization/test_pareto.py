@@ -71,3 +71,20 @@ def test_frequency_weights_excludes_nonwinners_and_dominated():
     # Only a and b should be present with the current algorithm
     assert set(freq.keys()) == {"a", "b"}
     assert "c" not in freq
+
+
+def test_seeded_parent_selection_is_independent_of_configuration_ids():
+    """Renaming UUID-backed candidates must not change the seeded policy."""
+    first = {"0000": [1, 0, 1], "ffff": [0, 1, 0]}
+    second = {"ffff": [1, 0, 1], "0000": [0, 1, 0]}
+
+    # Both tables describe the same configurations inserted in the same
+    # order. Only the generated identifiers have changed.
+    for seed in range(32):
+        selected_first = select_prompt_configuration_pareto(
+            first, random_state=random.Random(seed)
+        )
+        selected_second = select_prompt_configuration_pareto(
+            second, random_state=random.Random(seed)
+        )
+        assert first[selected_first] == second[selected_second]

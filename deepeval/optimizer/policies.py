@@ -103,14 +103,19 @@ def frequency_weights(
         )
         per_instance_frontiers.append(instance_frontier)
 
-    # Global candidate set appearing in any winners
-    candidate_union = sorted(
-        {
-            prompt_configuration_id
-            for winners in per_instance_frontiers
-            for prompt_configuration_id in winners
-        }
-    )
+    # Keep the score table's insertion order. Configuration IDs are UUID4s
+    # generated separately from the optimizer's RNG, so sorting by ID would
+    # change the seeded choice between otherwise identical runs.
+    winning_ids = {
+        prompt_configuration_id
+        for winners in per_instance_frontiers
+        for prompt_configuration_id in winners
+    }
+    candidate_union = [
+        prompt_configuration_id
+        for prompt_configuration_id in all_candidates
+        if prompt_configuration_id in winning_ids
+    ]
     global_frontier = pareto_frontier(candidate_union, score_table)
 
     # Count frequency only for candidates on the global frontier
