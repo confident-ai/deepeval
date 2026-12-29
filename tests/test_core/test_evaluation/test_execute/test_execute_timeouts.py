@@ -2,9 +2,16 @@ import time
 import asyncio
 import pytest
 
+from deepeval.dataset import EvaluationDataset, Golden
 from deepeval.evaluate import execute as execute_module
 from deepeval.metrics.base_metric import BaseMetric
 from deepeval.test_case import LLMTestCase
+from deepeval.tracing import (
+    observe,
+    trace,
+    update_current_span,
+    update_current_trace,
+)
 from deepeval.evaluate.configs import (
     ErrorConfig,
     DisplayConfig,
@@ -68,6 +75,86 @@ async def test_failed_case_drains_in_flight_cases(show_indicator):
     finally:
         release.set()
         await asyncio.wait_for(stopped.wait(), timeout=5)
+
+
+@pytest.mark.parametrize("show_indicator", [False, True])
+def test_failed_trace_drains_in_flight_traces(show_indicator):
+    started, release, stopped = [asyncio.Event() for _ in range(3)]
+    metric = _GatedMetric(started, release, stopped)
+
+    seen = []
+
+    @observe()
+    async def run_agent(value: str) -> str:
+        seen.append(value)
+        update_current_trace(input=value, output="reply")
+        return "reply"
+
+    def run(*inputs):
+        dataset = EvaluationDataset(
+            goldens=[Golden(input=value) for value in inputs]
+        )
+        for golden in dataset.evals_iterator(
+            metrics=[metric],
+            async_config=AsyncConfig(run_async=True, max_concurrent=2),
+            display_config=DisplayConfig(
+                show_indicator=show_indicator, print_results=False
+            ),
+            cache_config=CacheConfig(write_cache=False),
+        ):
+            dataset.evaluate(run_agent(golden.input))
+
+    try:
+        with pytest.raises(RuntimeError, match="judge failed"):
+            run("fails", "in flight")
+        assert stopped.is_set()
+        seen.clear()
+        run("next evaluation")
+        assert seen == ["next evaluation"]
+    finally:
+        release.set()
+
+
+@pytest.mark.parametrize(
+    "nested", [False, True], ids=["root_spans", "child_spans"]
+)
+def test_failed_span_drains_in_flight_sibling_spans(nested):
+    started, release, stopped = [asyncio.Event() for _ in range(3)]
+    metric = _GatedMetric(started, release, stopped)
+
+    @observe(metrics=[metric])
+    async def step(label: str) -> str:
+        update_current_span(input=label, output="reply")
+        return "reply"
+
+    @observe()
+    async def nested_workflow() -> str:
+        await step("fails")
+        await step("in flight")
+        return "done"
+
+    async def multi_root_workflow() -> str:
+        with trace():
+            await step("fails")
+            await step("in flight")
+        return "done"
+
+    dataset = EvaluationDataset(goldens=[Golden(input="case")])
+    try:
+        with pytest.raises(RuntimeError, match="judge failed"):
+            for _ in dataset.evals_iterator(
+                async_config=AsyncConfig(run_async=True, max_concurrent=2),
+                display_config=DisplayConfig(
+                    show_indicator=False, print_results=False
+                ),
+                cache_config=CacheConfig(write_cache=False),
+            ):
+                dataset.evaluate(
+                    nested_workflow() if nested else multi_root_workflow()
+                )
+        assert stopped.is_set()
+    finally:
+        release.set()
 
 
 @pytest.mark.asyncio

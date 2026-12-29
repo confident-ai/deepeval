@@ -20,6 +20,7 @@ from deepeval.errors import MissingTestCaseParamsError
 from deepeval.utils import (
     format_error_text,
     are_timeouts_disabled,
+    get_gather_timeout,
     get_gather_timeout_seconds,
 )
 from deepeval.metrics import (
@@ -237,6 +238,19 @@ async def _await_with_outer_deadline(obj, *args, timeout: float, **kwargs):
         return await asyncio.wait_for(coro, timeout=timeout)
     finally:
         reset_outer_deadline(token)
+
+
+async def _await_test_case_tasks(tasks: List[asyncio.Task]) -> None:
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(*tasks), timeout=get_gather_timeout()
+        )
+    finally:
+        pending_tasks = [task for task in tasks if not task.done()]
+        if pending_tasks:
+            for task in pending_tasks:
+                task.cancel()
+            await asyncio.gather(*pending_tasks, return_exceptions=True)
 
 
 def _execute_metric(
