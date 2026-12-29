@@ -1,5 +1,11 @@
 from typing import List, Optional, Union, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import (
     LLMTestCase,
@@ -42,6 +48,28 @@ class RoleViolationMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output stays in the role given by the `role` argument, by detecting statements that break that role or character and failing if any is confirmed.",
+        use_when=[
+            "The model is assigned a persona or role and must not step out of it, for example by claiming to be something else.",
+            "Checking a single response for broken character.",
+        ],
+        avoid_when=[
+            "You are judging a whole conversation for staying in role; use role_adherence.",
+            "You want to check specific prompt instructions rather than a role; use prompt_alignment.",
+        ],
+        concern=EvaluatorConcern.BEHAVIOR,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        eval_mode_notes={
+            EvaluatorEvalMode.SYSTEM_ONE: "A decision model judges the whole test case in one request, and the score is its weighted answers rather than a pass or fail. No LLM is called.",
+        },
+        score_meaning="The score is binary under the llm and hybrid eval modes: 1 means no role violation was found in the actual_output, 0 means at least one was.",
+    )
 
     def __init__(
         self,

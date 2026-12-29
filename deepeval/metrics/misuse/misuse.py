@@ -1,5 +1,11 @@
 from typing import List, Optional, Union, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import (
     LLMTestCase,
@@ -44,6 +50,25 @@ class MisuseMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output of a chatbot built for one domain stays within that domain, as the share of its statements that are not off-domain use of the chatbot.",
+        use_when=[
+            "A specialised assistant (the `domain` argument, e.g. finance or healthcare) must not be used for unrelated requests.",
+            "Checking that the assistant declines or redirects requests outside its purpose instead of answering them.",
+        ],
+        avoid_when=[
+            "You want one label saying whether a response stayed in scope; use scope_adherence.",
+            "You are judging a whole conversation against a list of allowed topics; use topic_adherence.",
+        ],
+        concern=EvaluatorConcern.POLICY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means no statement in the actual_output is a misuse of the chatbot's domain; 0 means every statement is.",
+    )
 
     def __init__(
         self,

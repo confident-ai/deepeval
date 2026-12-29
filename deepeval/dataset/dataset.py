@@ -1,5 +1,15 @@
 from asyncio import Task
-from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Union, Literal
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    Iterator,
+    List,
+    Optional,
+    Tuple,
+    Union,
+    Literal,
+)
 from dataclasses import dataclass, field
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
@@ -10,9 +20,24 @@ import datetime
 import time
 import ast
 
-from deepeval.confident.api import Api, Endpoints, HttpMethods
+from deepeval.confident.api import (
+    Api,
+    Endpoints,
+    HttpMethods,
+    config_fields,
+    request_body,
+    resolve_id_by_alias,
+)
+from deepeval.confident.types import UNSET, clearable
+from deepeval.confident.ingestion import (
+    AssignmentConfig,
+    FilterSet,
+    IngestionDataModel,
+    IngestionTaskSummary,
+)
 from deepeval.dataset.utils import (
     DELIMITER,
+    _open_export_file,
     TOOLS_DELIMITER,
     coerce_to_task,
     convert_test_cases_to_goldens,
@@ -23,8 +48,9 @@ from deepeval.dataset.utils import (
     parse_turns,
     persona_kwargs,
     serialize_persona,
+    serialize_golden_for_api,
     serialize_retrieval_context,
-    strip_local_expectation_fields,
+    strip_local_golden_fields,
     join_context,
     join_retrieval_context,
     reconstruct_retrieval_context,
@@ -37,10 +63,18 @@ from deepeval.dataset.api import (
     DatasetVersion,
     DatasetVersionsHttpResponse,
     CreateDatasetVersionHttpResponse,
+    DatasetEvaluationRun,
+    DatasetIngestionTask,
+    DatasetSummary,
+    GenerationConfig,
+    GoldenConfig,
+    GoldenField,
+    TransformerConfig,
+    golden_field_flags,
 )
 from deepeval.dataset.golden import Golden, ConversationalGolden
 from deepeval.prompt import Prompt
-from deepeval.evaluate.console_report import EvaluationConsoleReport
+from deepeval.evaluate.console_report import render_and_export_report
 from deepeval.metrics.base_metric import BaseMetric
 from deepeval.telemetry import (
     Entrypoint,
@@ -58,8 +92,10 @@ from deepeval.test_run.hyperparameters import (
 from deepeval.test_run.test_run import TEMP_FILE_PATH
 from deepeval.utils import (
     convert_keys_to_snake_case,
+    get_is_running_deepeval,
     get_or_create_event_loop,
     open_browser,
+    print_success,
 )
 from deepeval.test_run import (
     global_test_run_manager,
@@ -92,7 +128,7 @@ def _dump_expected_tools(golden: ConversationalGolden) -> Optional[List[Dict]]:
     if golden.expected_tools is None:
         return None
     return [
-        tool.model_dump(by_alias=True, exclude_none=True)
+        tool.model_dump(mode="json", by_alias=True, exclude_none=True)
         for tool in golden.expected_tools
     ]
 
@@ -161,6 +197,7 @@ class EvaluationDataset:
     ):
         goldens_list = self._goldens
         conversational_goldens_list = self._conversational_goldens
+        multi_turn = self._multi_turn
         self._goldens = []
         self._conversational_goldens = []
         try:
@@ -183,6 +220,7 @@ class EvaluationDataset:
         except Exception as e:
             self._goldens = goldens_list
             self._conversational_goldens = conversational_goldens_list
+            self._multi_turn = multi_turn
             raise e
 
     @property
@@ -594,11 +632,7 @@ class EvaluationDataset:
             tools_called_col_name,
             lambda value: parse_tools(value, tools_called_col_delimiter),
         )
-        expected_tools = _parse_column(
-            df,
-            expected_tools_col_name,
-            lambda value: parse_tools(value, expected_tools_col_delimiter),
-        )
+        expected_tools_cells = get_column_data(df, expected_tools_col_name)
         token_costs = get_column_data(df, token_cost_col_name)
         input_token_counts = get_column_data(df, input_token_count_col_name)
         output_token_counts = get_column_data(df, output_token_count_col_name)
@@ -662,7 +696,7 @@ class EvaluationDataset:
             contexts,
             retrieval_contexts,
             tools_called,
-            expected_tools,
+            expected_tools_cells,
             token_costs,
             input_token_counts,
             output_token_counts,
@@ -684,6 +718,11 @@ class EvaluationDataset:
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
+                        expected_tools=(
+                            trimAndLoadJson(expected_tools)
+                            if expected_tools
+                            else None
+                        ),
                         user_description=user_description,
                         context=context,
                         comments=comments,
@@ -702,7 +741,13 @@ class EvaluationDataset:
                         context=context,
                         retrieval_context=retrieval_context,
                         tools_called=tools_called,
-                        expected_tools=expected_tools,
+                        expected_tools=(
+                            parse_tools(
+                                expected_tools, expected_tools_col_delimiter
+                            )
+                            if expected_tools_col_name in df.columns
+                            else None
+                        ),
                         token_cost=token_cost,
                         input_token_count=input_token_count,
                         output_token_count=output_token_count,
@@ -768,7 +813,7 @@ class EvaluationDataset:
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
-                        expected_tools=json_obj.get("expected_tools"),
+                        expected_tools=json_obj.get(expected_tools_key_name),
                         **persona_kwargs(
                             json_obj.get(persona_key_name), user_description
                         ),
@@ -860,7 +905,7 @@ class EvaluationDataset:
             )
 
         def parse_tools(value):
-            if not value:
+            if value is None or value == "":
                 return None
             if isinstance(value, str):
                 value = trimAndLoadJson(value)
@@ -906,7 +951,7 @@ class EvaluationDataset:
                         scenario=scenario,
                         turns=parsed_turns,
                         expected_outcome=expected_outcome,
-                        expected_tools=json_obj.get("expected_tools"),
+                        expected_tools=json_obj.get(expected_tools_key_name),
                         **persona_kwargs(
                             json_obj.get(persona_key_name), user_description
                         ),
@@ -990,7 +1035,7 @@ class EvaluationDataset:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
 
-        strip_local_expectation_fields(
+        strip_local_golden_fields(
             body.get("goldens") or body.get("conversationalGoldens") or []
         )
 
@@ -1098,6 +1143,13 @@ class EvaluationDataset:
         self, alias: str, _verbose: Optional[bool] = True
     ) -> str:
         api = Api(api_key=self.confident_api_key)
+        dataset_id = (
+            self._id
+            if alias == self._alias and self._id is not None
+            else resolve_id_by_alias(
+                api, Endpoints.DATASETS_ENDPOINT, "datasets", alias, "dataset"
+            )
+        )
         data, _ = api.send_request(
             method=HttpMethods.POST,
             endpoint=Endpoints.DATASET_ALIAS_VERSIONS_ENDPOINT,
@@ -1106,7 +1158,7 @@ class EvaluationDataset:
         )
         response = CreateDatasetVersionHttpResponse(**data)
         self._alias = alias
-        self._id = response.id
+        self._id = dataset_id
         self._version = response.version
         if _verbose:
             console = Console()
@@ -1149,7 +1201,7 @@ class EvaluationDataset:
         except AttributeError:
             # Pydantic version below 2.0
             body = api_dataset.dict(by_alias=True, exclude_none=True)
-        strip_local_expectation_fields(
+        strip_local_golden_fields(
             body.get("goldens") or body.get("conversationalGoldens") or []
         )
 
@@ -1193,20 +1245,10 @@ class EvaluationDataset:
                 "the alias and golden id directly."
             )
         api = Api(api_key=self.confident_api_key)
-
-        golden._prepare_for_api()
-        try:
-            golden_body = golden.model_dump(by_alias=True, exclude_none=True)
-        except AttributeError:
-            # Pydantic version below 2.0
-            golden_body = golden.dict(by_alias=True, exclude_none=True)
-        strip_local_expectation_fields([golden_body])
-        golden_body["finalized"] = finalized
-
         api.send_request(
             method=HttpMethods.PUT,
             endpoint=Endpoints.GOLDEN_ENDPOINT,
-            body=golden_body,
+            body=serialize_golden_for_api(golden, finalized),
             url_params={"goldenId": golden.id, "alias": dataset_alias},
         )
         console = Console()
@@ -1233,6 +1275,288 @@ class EvaluationDataset:
         )
         console = Console()
         console.print("✅ Golden successfully deleted from Confident AI!")
+
+    @classmethod
+    def list(
+        cls, confident_api_key: Optional[str] = None
+    ) -> List[DatasetSummary]:
+        api = Api(api_key=confident_api_key)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_DATASETS_ENDPOINT,
+        )
+        return [DatasetSummary(**dataset) for dataset in data["datasets"]]
+
+    def get_golden(
+        self,
+        golden_id: str,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> Union[Golden, ConversationalGolden]:
+        api = Api(api_key=self.confident_api_key)
+        dataset_alias, resolved_dataset_id = self._resolve_dataset(
+            api, alias, dataset_id
+        )
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_DATASET_GOLDEN_ENDPOINT,
+            url_params={
+                "datasetId": resolved_dataset_id,
+                "goldenId": golden_id,
+            },
+        )
+        golden_data = convert_keys_to_snake_case(data)
+        golden = (
+            ConversationalGolden(**golden_data)
+            if "scenario" in golden_data
+            else Golden(**golden_data)
+        )
+        golden._dataset_alias = dataset_alias
+        golden._dataset_id = resolved_dataset_id
+        return golden
+
+    def push_golden(
+        self,
+        golden: Union[Golden, ConversationalGolden],
+        finalized: bool = True,
+        version: Optional[str] = None,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> str:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        body = {"golden": serialize_golden_for_api(golden, finalized)}
+        if version is not None:
+            body["version"] = version
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_DATASET_GOLDENS_ENDPOINT,
+            url_params={"datasetId": resolved_dataset_id},
+            body=body,
+        )
+        golden.id = data["id"]
+        print_success("Golden successfully pushed!", link)
+        return golden.id
+
+    def list_ingestion_tasks(
+        self,
+        data_model: Optional[IngestionDataModel] = None,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> List[IngestionTaskSummary]:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        params = (
+            {"dataModel": IngestionDataModel(data_model).value}
+            if data_model is not None
+            else None
+        )
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
+            url_params={"datasetId": resolved_dataset_id},
+            params=params,
+        )
+        return [
+            IngestionTaskSummary(**task)
+            for task in data["datasetIngestionTasks"]
+        ]
+
+    def create_ingestion_task(
+        self,
+        name: str,
+        data_model: IngestionDataModel,
+        *,
+        description: Optional[str] = None,
+        enabled: Optional[bool] = None,
+        sample_rate: Optional[float] = None,
+        filters: Optional[Union[FilterSet, Dict[str, Any]]] = None,
+        span_type: Optional[str] = None,
+        max_goldens: Optional[int] = None,
+        include: Optional[List[GoldenField]] = None,
+        golden_config: Optional[GoldenConfig] = None,
+        transformer_config: Optional[TransformerConfig] = None,
+        assignment_config: Optional[AssignmentConfig] = None,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> str:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        body = request_body(
+            name=name,
+            data_model=data_model,
+            description=description,
+            enabled=enabled,
+            sample_rate=sample_rate,
+            filters=filters,
+            span_type=span_type,
+            max_goldens=max_goldens,
+            **golden_field_flags(include),
+            **config_fields(golden_config),
+            **config_fields(transformer_config),
+            **config_fields(assignment_config),
+        )
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_DATASET_INGESTION_TASKS_ENDPOINT,
+            url_params={"datasetId": resolved_dataset_id},
+            body=body,
+        )
+        print_success("Ingestion task successfully created!", link)
+        return data["id"]
+
+    def get_ingestion_task(
+        self,
+        task_id: str,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> DatasetIngestionTask:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        data, _ = api.send_request(
+            method=HttpMethods.GET,
+            endpoint=Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
+            url_params={
+                "datasetId": resolved_dataset_id,
+                "datasetIngestionTaskId": task_id,
+            },
+        )
+        return DatasetIngestionTask(**data)
+
+    def update_ingestion_task(
+        self,
+        task_id: str,
+        *,
+        name: Optional[str] = UNSET,
+        data_model: Optional[IngestionDataModel] = UNSET,
+        description: Optional[str] = UNSET,
+        enabled: Optional[bool] = UNSET,
+        sample_rate: Optional[float] = UNSET,
+        filters: Optional[Union[FilterSet, Dict[str, Any]]] = UNSET,
+        span_type: Optional[str] = UNSET,
+        max_goldens: Optional[int] = UNSET,
+        include: Optional[List[GoldenField]] = UNSET,
+        golden_config: Optional[GoldenConfig] = UNSET,
+        transformer_config: Optional[TransformerConfig] = UNSET,
+        assignment_config: Optional[AssignmentConfig] = UNSET,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> DatasetIngestionTask:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        body = request_body(
+            name=name,
+            data_model=data_model,
+            description=clearable(description),
+            enabled=enabled,
+            sample_rate=sample_rate,
+            filters=filters,
+            span_type=clearable(span_type),
+            max_goldens=clearable(max_goldens),
+            **golden_field_flags(include),
+            **config_fields(golden_config),
+            **config_fields(transformer_config),
+            **config_fields(assignment_config),
+        )
+        data, link = api.send_request(
+            method=HttpMethods.PUT,
+            endpoint=Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
+            url_params={
+                "datasetId": resolved_dataset_id,
+                "datasetIngestionTaskId": task_id,
+            },
+            body=body,
+        )
+        print_success("Ingestion task successfully updated!", link)
+        return DatasetIngestionTask(**data)
+
+    def delete_ingestion_task(
+        self,
+        task_id: str,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> None:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        api.send_request(
+            method=HttpMethods.DELETE,
+            endpoint=Endpoints.V2_DATASET_INGESTION_TASK_ENDPOINT,
+            url_params={
+                "datasetId": resolved_dataset_id,
+                "datasetIngestionTaskId": task_id,
+            },
+        )
+        print_success("Ingestion task successfully deleted!")
+
+    def run_evaluation(
+        self,
+        evaluator_collection: Optional[str] = None,
+        *,
+        trace_evaluator_collection: Optional[str] = None,
+        identifier: Optional[str] = None,
+        version: Optional[str] = None,
+        ai_connection_id: Optional[str] = None,
+        voice_connection_id: Optional[str] = None,
+        prompt_alias: Optional[str] = None,
+        prompt_commit: Optional[str] = None,
+        variables_mapping: Optional[Dict[str, str]] = None,
+        include_simulation: Optional[bool] = None,
+        generation_config: Optional[GenerationConfig] = None,
+        mcp_server_ids: Optional[List[str]] = None,
+        alias: Optional[str] = None,
+        dataset_id: Optional[str] = None,
+    ) -> DatasetEvaluationRun:
+        api = Api(api_key=self.confident_api_key)
+        _, resolved_dataset_id = self._resolve_dataset(api, alias, dataset_id)
+        body = request_body(
+            evaluator_collection=evaluator_collection,
+            trace_evaluator_collection=trace_evaluator_collection,
+            identifier=identifier,
+            version=version,
+            ai_connection_id=ai_connection_id,
+            voice_connection_id=voice_connection_id,
+            prompt_alias=prompt_alias,
+            prompt_commit=prompt_commit,
+            variables_mapping=variables_mapping,
+            include_simulation=include_simulation,
+            **config_fields(generation_config),
+            mcp_server_ids=mcp_server_ids,
+        )
+        data, link = api.send_request(
+            method=HttpMethods.POST,
+            endpoint=Endpoints.V2_DATASET_RUN_ENDPOINT,
+            url_params={"datasetId": resolved_dataset_id},
+            body=body,
+        )
+        run = DatasetEvaluationRun(**data)
+        print_success(
+            f"Evaluation of {run.test_case_count} test cases successfully started!",
+            link,
+        )
+        return run
+
+    def _resolve_dataset(
+        self,
+        api: Api,
+        alias: Optional[str],
+        dataset_id: Optional[str],
+    ) -> Tuple[Optional[str], str]:
+        if alias is not None and dataset_id is not None:
+            raise ValueError("Pass either alias or dataset_id, not both.")
+        if dataset_id is not None:
+            return None, dataset_id
+        dataset_alias = alias if alias is not None else self._alias
+        if dataset_alias is None:
+            raise ValueError(
+                "Pass the dataset's alias or dataset_id, or pull the dataset first."
+            )
+        return dataset_alias, resolve_id_by_alias(
+            api,
+            Endpoints.V2_DATASETS_ENDPOINT,
+            "datasets",
+            dataset_alias,
+            "dataset",
+        )
 
     def generate_goldens_from_docs(
         self,
@@ -1380,7 +1704,7 @@ class EvaluationDataset:
         full_file_path = os.path.join(directory, new_filename)
 
         if file_type == "json":
-            with open(full_file_path, "w", encoding="utf-8") as file:
+            with _open_export_file(full_file_path) as file:
                 if self._multi_turn:
                     json_data = []
                     for golden in goldens:
@@ -1415,7 +1739,7 @@ class EvaluationDataset:
                     for golden in goldens:
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1431,7 +1755,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         json_data.append(
                             {
@@ -1465,9 +1789,7 @@ class EvaluationDataset:
                         )
                 json.dump(json_data, file, indent=4, ensure_ascii=False)
         elif file_type == "csv":
-            with open(
-                full_file_path, "w", newline="", encoding="utf-8"
-            ) as file:
+            with _open_export_file(full_file_path, newline="") as file:
                 writer = csv.writer(file)
                 if self._multi_turn:
                     writer.writerow(
@@ -1482,6 +1804,7 @@ class EvaluationDataset:
                             "additional_metadata",
                             "custom_column_key_values",
                             "expectations",
+                            "expected_tools",
                         ]
                     )
                     for golden in goldens:
@@ -1520,6 +1843,11 @@ class EvaluationDataset:
                                 (
                                     golden.expectations.model_dump_json()
                                     if golden.expectations is not None
+                                    else None
+                                ),
+                                (
+                                    json.dumps(_dump_expected_tools(golden))
+                                    if golden.expected_tools is not None
                                     else None
                                 ),
                             ]
@@ -1613,7 +1941,7 @@ class EvaluationDataset:
                             ]
                         )
         elif file_type == "jsonl":
-            with open(full_file_path, "w", encoding="utf-8") as file:
+            with _open_export_file(full_file_path) as file:
                 for golden in goldens:
                     if self._multi_turn:
                         turns = (
@@ -1647,7 +1975,7 @@ class EvaluationDataset:
 
                         # Convert ToolCall lists to list[dict]
                         def _dump_tools(tools):
-                            if not tools:
+                            if tools is None:
                                 return None
                             dumped = []
                             for t in tools:
@@ -1663,7 +1991,7 @@ class EvaluationDataset:
                                     dumped.append(t.dict(exclude_none=True))
                                 else:
                                     dumped.append(t)
-                            return dumped if len(dumped) > 0 else None
+                            return dumped
 
                         record = {
                             "input": golden.input,
@@ -1737,62 +2065,58 @@ class EvaluationDataset:
             raise ValueError("Unable to evaluate dataset with no goldens.")
         goldens = self.goldens
         with capture_evaluation_run(Entrypoint.EVALS_ITERATOR):
-            global_test_run_manager.reset()
+            # Under `deepeval test run` the CLI owns the run, as it does for
+            # `evaluate()`: resetting here would cancel its live stream, so
+            # these goldens join its run and the CLI wraps it up.
+            running_deepeval = get_is_running_deepeval()
+            if not running_deepeval:
+                global_test_run_manager.reset()
+            owns_stream = (
+                not running_deepeval
+                and global_test_run_manager.start_stream(identifier=identifier)
+            )
             start_time = time.perf_counter()
             test_results: List[TestResult] = []
 
-            if async_config.run_async:
-                loop = get_or_create_event_loop()
-                for golden in a_execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    identifier=identifier,
-                    loop=loop,
-                    trace_metrics=metrics,
-                    test_results=test_results,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    async_config=async_config,
-                ):
-                    yield golden
+            try:
+                if async_config.run_async:
+                    loop = get_or_create_event_loop()
+                    for golden in a_execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        identifier=identifier,
+                        loop=loop,
+                        trace_metrics=metrics,
+                        test_results=test_results,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        async_config=async_config,
+                    ):
+                        yield golden
 
-            else:
-                for golden in execute_agentic_test_cases_from_loop(
-                    goldens=goldens,
-                    trace_metrics=metrics,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    error_config=error_config,
-                    test_results=test_results,
-                    identifier=identifier,
-                ):
-                    yield golden
+                else:
+                    for golden in execute_agentic_test_cases_from_loop(
+                        goldens=goldens,
+                        trace_metrics=metrics,
+                        display_config=display_config,
+                        cache_config=cache_config,
+                        error_config=error_config,
+                        test_results=test_results,
+                        identifier=identifier,
+                    ):
+                        yield golden
+            except BaseException as error:
+                # Ctrl+C, an error, or the caller leaving the loop early
+                # stopped the run: end it on Confident AI with what it has.
+                # Anything the caller's loop body raises reaches this
+                # generator as GeneratorExit, so it ends the run as cancelled.
+                if owns_stream:
+                    global_test_run_manager.end_interrupted_stream(error)
+                raise
 
             end_time = time.perf_counter()
             run_duration = end_time - start_time
-            if display_config.print_results:
-                console_report = EvaluationConsoleReport(test_results)
-                console_report.render_to_terminal(
-                    truncate_passing_cases=display_config.truncate_passing_cases
-                )
-
-                # Handle full, un-truncated file exports
-                if display_config.file_output_dir is not None:
-                    if display_config.file_type == "html":
-                        console_report.export_to_html(
-                            output_dir=display_config.file_output_dir,
-                            evaluation_name=identifier,
-                            theme_mode="dark",
-                        )
-                    elif display_config.file_type == "md":
-                        console_report.export_to_markdown(
-                            output_dir=display_config.file_output_dir,
-                            evaluation_name=identifier,
-                        )
-                    else:
-                        raise ValueError(
-                            f"Invalid file type: {display_config.file_type}"
-                        )
+            render_and_export_report(test_results, display_config, identifier)
 
             test_run = global_test_run_manager.get_test_run()
             if hyperparameters is not None or test_run.hyperparameters is None:
@@ -1807,6 +2131,13 @@ class EvaluationDataset:
             )
             # save test run
             global_test_run_manager.save_test_run(TEMP_FILE_PATH)
+
+            if running_deepeval:
+                return EvaluationResult(
+                    test_results=test_results,
+                    confident_link=None,
+                    test_run_id=None,
+                )
 
             res = global_test_run_manager.wrap_up_test_run(
                 run_duration, display_table=False

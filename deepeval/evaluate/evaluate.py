@@ -21,7 +21,7 @@ from deepeval.evaluate.utils import (
     validate_assert_test_inputs,
     validate_evaluate_inputs,
 )
-from deepeval.evaluate.console_report import EvaluationConsoleReport
+from deepeval.evaluate.console_report import render_and_export_report
 from deepeval.dataset import Golden
 from deepeval.prompt import Prompt
 from deepeval.test_case.utils import (
@@ -261,9 +261,22 @@ def evaluate(
         if metrics and not has_expectations:
             check_at_least_one_metric_has_threshold(metrics)
 
+        # Conversations a simulator streamed in a moment ago keep their run.
+        continues_stream = global_test_run_manager.continues_stream(test_cases)
         if not _skip_reset and not get_is_running_deepeval():
-            global_test_run_manager.reset()
+            global_test_run_manager.reset(keep_stream=continues_stream)
         set_test_run_official(official)
+        # Under `deepeval test run` the CLI owns the run's stream.
+        owns_stream = not get_is_running_deepeval() and (
+            continues_stream
+            or global_test_run_manager.start_stream(
+                identifier=identifier,
+                conversational=all(
+                    isinstance(test_case, ConversationalTestCase)
+                    for test_case in test_cases
+                ),
+            )
+        )
         start_time = time.perf_counter()
 
         if display_config.show_indicator:
@@ -282,57 +295,41 @@ def evaluate(
                 )
 
         with capture_evaluation_run(Entrypoint.EVALUATE):
-            if async_config.run_async:
-                loop = get_or_create_event_loop()
-                test_results = loop.run_until_complete(
-                    a_execute_test_cases(
+            try:
+                if async_config.run_async:
+                    loop = get_or_create_event_loop()
+                    test_results = loop.run_until_complete(
+                        a_execute_test_cases(
+                            test_cases,
+                            metrics or [],
+                            identifier=identifier,
+                            error_config=error_config,
+                            display_config=display_config,
+                            cache_config=cache_config,
+                            async_config=async_config,
+                            classifiers=classifiers,
+                        )
+                    )
+                else:
+                    test_results = execute_test_cases(
                         test_cases,
                         metrics or [],
                         identifier=identifier,
                         error_config=error_config,
                         display_config=display_config,
                         cache_config=cache_config,
-                        async_config=async_config,
                         classifiers=classifiers,
                     )
-                )
-            else:
-                test_results = execute_test_cases(
-                    test_cases,
-                    metrics or [],
-                    identifier=identifier,
-                    error_config=error_config,
-                    display_config=display_config,
-                    cache_config=cache_config,
-                    classifiers=classifiers,
-                )
+            except BaseException as error:
+                # Ctrl+C or an error stopped the run: end it on Confident AI
+                # with what it has instead of leaving it in progress.
+                if owns_stream:
+                    global_test_run_manager.end_interrupted_stream(error)
+                raise
 
         end_time = time.perf_counter()
         run_duration = end_time - start_time
-        if display_config.print_results:
-            console_report = EvaluationConsoleReport(test_results)
-            console_report.render_to_terminal(
-                truncate_passing_cases=display_config.truncate_passing_cases,
-                display_option=display_config.display_option,
-            )
-
-            # Handle full, un-truncated file exports
-            if display_config.file_output_dir is not None:
-                if display_config.file_type == "html":
-                    console_report.export_to_html(
-                        output_dir=display_config.file_output_dir,
-                        evaluation_name=identifier,
-                        theme_mode="dark",
-                    )
-                elif display_config.file_type == "md":
-                    console_report.export_to_markdown(
-                        output_dir=display_config.file_output_dir,
-                        evaluation_name=identifier,
-                    )
-                else:
-                    raise ValueError(
-                        f"Invalid file type: {display_config.file_type}"
-                    )
+        render_and_export_report(test_results, display_config, identifier)
 
         test_run = global_test_run_manager.get_test_run()
         if hyperparameters is not None or test_run.hyperparameters is None:

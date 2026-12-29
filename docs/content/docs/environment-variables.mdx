@@ -44,6 +44,7 @@ These are the core settings for controlling `deepeval`'s behavior, file paths, a
 | `CONFIDENT_BASE_URL`         | `string` / unset           | Base URL for the Confident AI API server (set only when using a custom or self-hosted endpoint). Takes precedence over `CONFIDENT_REGION`.                    |
 | `CONFIDENT_DISABLE_SSL`      | `1` / `0` / unset          | Disable TLS certificate verification for requests to the Confident AI API server. Only use with self-hosted endpoints that have self-signed certificates.     |
 | `CONFIDENT_OPEN_BROWSER`     | `1` / `0` / unset          | Open a browser automatically for Confident AI links and flows. Defaults to on; set `0` on CI and headless machines.                                           |
+| `CONFIDENT_TEST_RUN_STREAMING` | `1` / `0` / unset        | Stream test runs to Confident AI while they run, so each test case and metric shows up live. Defaults to on; set `0` to upload only when the run finishes. |
 | `DEEPEVAL_DISABLE_DOTENV`    | `1` / `0` / unset          | Disable dotenv autoload at import. Useful in CI to avoid loading local `.env*` files.                                                                         |
 | `ENV_DIR_PATH`               | `path` / unset             | Directory containing `.env` files (defaults to the current working directory).                                                                                |
 | `APP_ENV`                    | `string` / unset           | When set, loads `.env.{APP_ENV}` between `.env` and `.env.local`.                                                                                             |
@@ -213,7 +214,7 @@ The value is case-insensitive. Anything other than `stable` or `experimental` fa
 
 #### DeepEval eval mode
 
-`DEEPEVAL_EVAL_MODE` sets the [eval mode](/docs/evaluation-eval-modes), which picks who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>, and is how [Jev](/integrations/models/typesafe-ai), TypeSafe AI's System One model, takes part in an eval:
+`DEEPEVAL_EVAL_MODE` sets the [eval mode](/docs/evaluation-eval-modes), which picks who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>, and is how [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, takes part in an eval:
 
 - `llm` (the default): the LLM runs the whole metric.
 - `hybrid`: the LLM extracts and writes the reason; Jev answers the decision points. If a Jev call fails mid-run, the LLM makes that decision instead.
@@ -244,6 +245,22 @@ npx deepeval test run example.test.ts
 </Switch>
 
 Unset, it means `llm`, so existing setups behave as before; the `DEEPEVAL_MODE` feature channel has no effect on it. An <Term py="eval_mode" ts="evalMode"/> argument on a metric overrides it, and <Term py="deepeval set-eval-mode" ts="npx deepeval set-eval-mode"/> sets it for you. Unrecognised values mean unset. G-Eval metrics are LLM-as-a-judge by definition and ignore it.
+
+#### DeepEval voice eval mode
+
+`DEEPEVAL_VOICE_EVAL_MODE` sets how the voice metrics with an audio check decide:
+
+| Value           | What happens                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `deterministic` | The default. The metric's own detector decides and no model is called.                          |
+| `hybrid`        | An audio decision model (Hume by default) double-checks each flagged event before it is scored. |
+
+```bash
+export DEEPEVAL_VOICE_EVAL_MODE=hybrid
+export HUME_API_KEY=<your-hume-api-key>
+```
+
+An `eval_mode` argument on a voice metric overrides it, and `deepeval set-voice-eval-mode` sets it for you. Unrecognised values mean unset. It is separate from `DEEPEVAL_EVAL_MODE`.
 
 ## Tracing
 

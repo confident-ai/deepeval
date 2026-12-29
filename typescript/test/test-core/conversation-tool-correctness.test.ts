@@ -113,11 +113,63 @@ describe("ConversationToolCorrectnessMetric", () => {
       ),
     );
     expect(score).toBe(0.5);
-    expect(m.checkScores.map((c) => c.check)).toEqual([
-      "Turn 3",
-      "Rest of the conversation",
-    ]);
+    expect(m.checkScores.map((c) => c.check)).toEqual(["Turn 3", "Any turn"]);
     expect(m.reason).toContain("Turn 3 (0.00)");
+  });
+
+  it("doesn't count a pinned call again for any turn", async () => {
+    const score = await metric({ shouldExactMatch: true }).measure(
+      conversation(
+        [[search("1")], [book()]],
+        [search("1"), new ToolCall({ name: "book_flight", turn: 3 })],
+      ),
+    );
+    expect(score).toBe(1);
+  });
+
+  it("lets an unpinned tool be called on a pinned turn", async () => {
+    const score = await metric().measure(
+      conversation(
+        [[search("1"), book()], []],
+        [search("1"), new ToolCall({ name: "book_flight", turn: 1 })],
+      ),
+    );
+    expect(score).toBe(1);
+  });
+
+  it("doesn't let one call meet both a pinned and an unpinned tool", async () => {
+    const score = await metric().measure(
+      conversation(
+        [[book()]],
+        [book(), new ToolCall({ name: "book_flight", turn: 1 })],
+      ),
+    );
+    expect(score).toBe(0.5);
+  });
+
+  it("gives a pinned tool the call that matches its input parameters", async () => {
+    const m = metric({
+      evaluationParams: [ToolCallParams.INPUT_PARAMETERS],
+      shouldExactMatch: true,
+    });
+    const pinnedNyc = new ToolCall({
+      name: "search_flights",
+      inputParameters: { destination: "NYC" },
+      turn: 1,
+    });
+    const score = await m.measure(
+      conversation(
+        [[search("LAX"), search("NYC")]],
+        [search("LAX"), pinnedNyc],
+      ),
+    );
+    expect(score).toBe(0.5);
+    // Turn 1 holds two calls for one pinned tool, so its exact match fails,
+    // while the LAX call left over meets the unpinned tool.
+    expect(m.checkScores.map((c) => [c.check, c.score])).toEqual([
+      ["Turn 1", 0],
+      ["Any turn", 1],
+    ]);
   });
 
   it("rejects a turn that isn't an assistant turn", async () => {

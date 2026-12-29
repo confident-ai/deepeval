@@ -16,6 +16,7 @@ if TYPE_CHECKING:
         ReviewConfig,
     )
     from deepeval.config.eval_mode import EvalMode
+    from deepeval.semantic_layer.evaluator import EvaluatorInfo
     from deepeval.models import DeepEvalBaseLLM
     from deepeval.models.base_model import DeepEvalBaseSystemOneModel
     from deepeval.test_run.api import Classification
@@ -84,6 +85,12 @@ class BaseClassifier(PromptMixin):
 
     _template_feature = "classifiers"
     _template_attr = "classification_template"
+
+    # What it measures and when to use it; see `deepeval.semantic_layer.evaluator`.
+    evaluator_info: Optional[EvaluatorInfo] = None
+    # The labels a built-in classifier uses when none are passed in, readable
+    # without building an instance.
+    default_labels: Optional[List[Label]] = None
 
     name: str
     labels: List[Label]

@@ -1,5 +1,11 @@
 from typing import List, Optional, Union
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.test_case import (
     ConversationalTestCase,
 )
@@ -22,6 +28,24 @@ from deepeval.metrics.dag.utils import (
 
 
 class ConversationalDAGMetric(BaseConversationalMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures a conversation against a decision tree you build, where task nodes process the turns, judgement nodes pick a branch, and the verdict reached gives the score you assigned to it.",
+        use_when=[
+            "Your criteria for a conversation are conditional rules, such as failing at once when a required step is missing and judging quality only otherwise.",
+            "You want to fix the score for every outcome yourself instead of letting a judge choose a number.",
+        ],
+        avoid_when=[
+            "One holistic judgement of the conversation stated as plain-language criteria is enough; use conversational_g_eval.",
+            "You are judging one input and its output rather than a conversation; use dag.",
+        ],
+        concern=EvaluatorConcern.GENERAL_PURPOSE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+        ],
+        score_meaning="The score is the one you assigned to the verdict the graph reaches, divided by 10: 1 for a verdict you scored 10, 0 for a verdict you scored 0.",
+    )
 
     def __init__(
         self,

@@ -2,8 +2,11 @@ import asyncio
 import inspect
 import json
 import re
+import shutil
+import tempfile
+from contextlib import contextmanager
 
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Iterator, TextIO, Union
 
 from deepeval.dataset.api import Golden
 from deepeval.dataset.golden import ConversationalGolden, Persona
@@ -22,15 +25,51 @@ TOOLS_DELIMITER = ";"
 
 
 _LOCAL_ONLY_EXPECTATION_FIELDS = ("model", "eval_mode")
+# Expected labels feed local classifier evaluation; goldens on the platform
+# have nowhere to store them, and the API rejects the whole golden if sent.
+_LOCAL_ONLY_GOLDEN_FIELDS = ("expectedLabels",)
 
 
-def strip_local_expectation_fields(golden_bodies: List[Dict[str, Any]]):
+@contextmanager
+def _open_export_file(
+    file_path: str, newline: Optional[str] = None
+) -> Iterator[TextIO]:
+    """Serialize completely before opening the destination for replacement.
+
+    A disk-backed temporary stream avoids buffering a whole export in memory.
+    Serialization failures leave the destination untouched; copying failures
+    are still ordinary file I/O errors.
+    """
+    with tempfile.TemporaryFile(
+        mode="w+", encoding="utf-8", newline=newline
+    ) as buffer:
+        yield buffer
+        buffer.seek(0)
+        with open(
+            file_path, "w", encoding="utf-8", newline=newline
+        ) as destination:
+            shutil.copyfileobj(buffer, destination)
+
+
+def strip_local_golden_fields(golden_bodies: List[Dict[str, Any]]):
     for golden_body in golden_bodies:
+        for field in _LOCAL_ONLY_GOLDEN_FIELDS:
+            golden_body.pop(field, None)
         expectations = golden_body.get("expectations")
         if not expectations:
             continue
         for field in _LOCAL_ONLY_EXPECTATION_FIELDS:
             expectations.pop(field, None)
+
+
+def serialize_golden_for_api(
+    golden: Union[Golden, ConversationalGolden], finalized: bool
+) -> Dict[str, Any]:
+    golden._prepare_for_api()
+    golden_body = golden.model_dump(by_alias=True, exclude_none=True)
+    strip_local_golden_fields([golden_body])
+    golden_body["finalized"] = finalized
+    return golden_body
 
 
 # RetrievedContextData declares an @model_serializer, so a plain model_dump
@@ -184,6 +223,7 @@ def convert_convo_test_cases_to_convo_goldens(
             "scenario": test_case.scenario,
             "turns": test_case.turns,
             "expected_outcome": test_case.expected_outcome,
+            "expected_tools": test_case.expected_tools,
             # A test case only keeps the flattened text, so rebuild a minimal
             # persona rather than tripping the `user_description` deprecation.
             "persona": (

@@ -8,8 +8,9 @@ from pydantic import (
     model_validator,
     AliasChoices,
 )
-from typing import List, Optional, Dict, Literal, Union
+from typing import List, Optional, Dict, Literal, Tuple, Union
 from copy import deepcopy
+from dataclasses import dataclass
 from enum import Enum
 
 from deepeval.test_case.llm_test_case import (
@@ -27,7 +28,7 @@ from deepeval.test_case.mcp import (
     normalize_mcp_servers,
     validate_mcp_servers,
 )
-from deepeval.test_case.llm_test_case import _MLLM_IMAGE_REGISTRY
+from deepeval.test_case.llm_test_case import collect_images_mapping
 
 
 class MultiTurnParams(Enum):
@@ -221,10 +222,34 @@ class Turn(BaseModel):
         return data
 
 
+_CALL_RECORDING_PATH_DEPRECATION = (
+    "'call_recording_path' is deprecated. Use 'audio' instead, e.g. "
+    'audio=Audio(url="call.wav").'
+)
+
+
+def _recording_audio(path: Optional[str]) -> Optional[Audio]:
+    """The call recording at `path` as `Audio`, or None when there is none.
+    A missing file reads as no recording, as `call_recording_path` did."""
+    if not path:
+        return None
+    try:
+        return Audio(url=path, mimeType="audio/wav")
+    except (FileNotFoundError, ValueError):
+        return None
+
+
 class ConversationalTestCase(BaseModel):
     # Core
     turns: List[Turn]
-    call_recording_path: Optional[str] = Field(default=None, exclude=True)
+    # A recording of the whole call. As a stereo WAV (caller on the left
+    # channel, agent on the right) voice metrics read who made sound when from
+    # it. Kept out of serialization, so it is never sent anywhere.
+    audio: Optional[Audio] = Field(default=None, exclude=True)
+    # Which channel of a stereo `audio` is the agent; the other is the caller.
+    agent_channel: Literal["left", "right"] = Field(
+        default="right", exclude=True
+    )
     scenario: Optional[str] = Field(default=None)
     context: Optional[List[str]] = Field(default=None)
     name: Optional[str] = Field(default=None)
@@ -279,6 +304,9 @@ class ConversationalTestCase(BaseModel):
     _dataset_alias: Optional[str] = PrivateAttr(default=None)
     _dataset_id: Optional[str] = PrivateAttr(default=None)
     _dataset_version: Optional[str] = PrivateAttr(default=None)
+    # Set when the conversation was simulated into a streamed test run, so
+    # evaluating it continues that run's row instead of adding another.
+    _stream_uuid: Optional[str] = PrivateAttr(default=None)
 
     @property
     def additional_metadata(self) -> Optional[Dict]:
@@ -298,9 +326,44 @@ class ConversationalTestCase(BaseModel):
         )
         self.metadata = value
 
+    def model_copy(self, *, update=None, deep: bool = False):
+        if update and "call_recording_path" in update:
+            warnings.warn(
+                _CALL_RECORDING_PATH_DEPRECATION,
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            update = dict(update)
+            path = update.pop("call_recording_path")
+            update.setdefault("audio", _recording_audio(path))
+            if update["audio"] is not None:
+                update.setdefault("voice", True)
+        return super().model_copy(update=update, deep=deep)
+
+    @property
+    def call_recording_path(self) -> Optional[str]:
+        warnings.warn(
+            _CALL_RECORDING_PATH_DEPRECATION, DeprecationWarning, stacklevel=2
+        )
+        if self.audio is None or not self.audio.local:
+            return None
+        return self.audio.url
+
+    @call_recording_path.setter
+    def call_recording_path(self, value: Optional[str]):
+        warnings.warn(
+            _CALL_RECORDING_PATH_DEPRECATION, DeprecationWarning, stacklevel=2
+        )
+        self.audio = _recording_audio(value)
+        if self.audio is not None:
+            self.voice = True
+
     @model_validator(mode="after")
     def set_is_voice(self):
         if self.voice is True:
+            return self
+        if self.audio is not None:
+            self.voice = True
             return self
         if self.turns:
             for turn in self.turns:
@@ -355,6 +418,15 @@ class ConversationalTestCase(BaseModel):
 
     @model_validator(mode="before")
     def validate_input(cls, data):
+        if "call_recording_path" in data:
+            warnings.warn(
+                _CALL_RECORDING_PATH_DEPRECATION,
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            path = data.pop("call_recording_path")
+            if data.get("audio") is None:
+                data["audio"] = _recording_audio(path)
         turns = data.get("turns")
         context = data.get("context")
         mcp_servers = data.get("mcp_servers")
@@ -397,32 +469,13 @@ class ConversationalTestCase(BaseModel):
         return data
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.scenario)
-        extract_ids_from_string(self.expected_outcome)
-        extract_ids_from_list(self.context)
-        extract_ids_from_string(self.user_description)
+        texts = [
+            self.scenario,
+            self.expected_outcome,
+            *(self.context or []),
+            self.user_description,
+        ]
         for turn in self.turns:
-            extract_ids_from_string(turn.content)
-            extract_ids_from_list(turn.retrieval_context)
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+            texts.append(turn.content)
+            texts.extend(turn.retrieval_context or [])
+        return collect_images_mapping(texts)
