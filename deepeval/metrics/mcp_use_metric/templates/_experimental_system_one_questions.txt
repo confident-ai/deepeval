@@ -1,7 +1,7 @@
 [
   {
     "type": "noul",
-    "statement": "The MCP tools, resources and prompts the agent called (`mcp_tools_called`, `mcp_resources_called`, `mcp_prompts_called`, or `tools_called`) are the right ones among those in `mcp_servers` for what `input` asks, with no clearly better primitive missed and no unnecessary call.",
+    "statement": "The MCP tools, resources and prompts the agent called (`mcp_tools_called`, `mcp_resources_called`, `mcp_prompts_called`) are the right ones among those in `mcp_servers` for what `input` asks, with no clearly better primitive missed and no unnecessary call.",
     "weight": 2
   },
   {

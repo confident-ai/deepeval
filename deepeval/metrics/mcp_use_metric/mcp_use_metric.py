@@ -26,6 +26,8 @@ from deepeval.test_case import (
     MCPResourceCall,
     MCPPromptCall,
     ToolCall,
+    ToolCallType,
+    get_available_mcp_tool_names,
 )
 from deepeval.metrics import BaseMetric
 from deepeval.semantic_layer.evaluator import (
@@ -145,9 +147,7 @@ class MCPUseMetric(BaseMetric):
                 available_primitives, primitives_used = (
                     self._get_mcp_interaction_text(
                         mcp_servers=test_case.mcp_servers,
-                        mcp_tools_called=test_case.mcp_tools_called
-                        or test_case.tools_called
-                        or [],
+                        mcp_tools_called=self._mcp_tools_called(test_case),
                         mcp_resources_called=test_case.mcp_resources_called
                         or [],
                         mcp_prompts_called=test_case.mcp_prompts_called or [],
@@ -203,9 +203,7 @@ class MCPUseMetric(BaseMetric):
             available_primitives, primitives_used = (
                 self._get_mcp_interaction_text(
                     mcp_servers=test_case.mcp_servers,
-                    mcp_tools_called=test_case.mcp_tools_called
-                    or test_case.tools_called
-                    or [],
+                    mcp_tools_called=self._mcp_tools_called(test_case),
                     mcp_resources_called=test_case.mcp_resources_called or [],
                     mcp_prompts_called=test_case.mcp_prompts_called or [],
                 )
@@ -367,7 +365,7 @@ class MCPUseMetric(BaseMetric):
             "actual_output": test_case.actual_output,
             "mcp_servers": mcp_servers_state(test_case.mcp_servers),
             "primitives_used": mcp_calls_state(
-                test_case.mcp_tools_called or test_case.tools_called or [],
+                self._mcp_tools_called(test_case),
                 test_case.mcp_resources_called or [],
                 test_case.mcp_prompts_called or [],
             ),
@@ -411,16 +409,17 @@ class MCPUseMetric(BaseMetric):
             evaluation_params=[
                 SingleTurnParams.INPUT,
                 SingleTurnParams.ACTUAL_OUTPUT,
-                SingleTurnParams.MCP_TOOLS_CALLED,
-                SingleTurnParams.MCP_RESOURCES_CALLED,
-                SingleTurnParams.MCP_PROMPTS_CALLED,
-                SingleTurnParams.TOOLS_CALLED,
             ],
             questions=parse_questions(
                 self._get_prompt("_experimental_system_one_questions")
             ),
             extra_state={
-                "mcp_servers": mcp_servers_state(test_case.mcp_servers)
+                "mcp_servers": mcp_servers_state(test_case.mcp_servers),
+                **mcp_calls_state(
+                    self._mcp_tools_called(test_case),
+                    test_case.mcp_resources_called or [],
+                    test_case.mcp_prompts_called or [],
+                ),
             },
         )
 
@@ -447,6 +446,22 @@ class MCPUseMetric(BaseMetric):
             f"\t{argument_correctness_score.reason}\n"
             f"]\n"
         )
+
+    def _mcp_tools_called(
+        self, test_case: LLMTestCase
+    ) -> List[Union[MCPToolCall, ToolCall]]:
+        if test_case.mcp_tools_called is not None:
+            return test_case.mcp_tools_called
+        # Standalone measure() skips process_mcp_servers, so untyped calls
+        # to a server tool still count as MCP.
+        mcp_tool_names = get_available_mcp_tool_names(
+            test_case.mcp_servers or []
+        )
+        return [
+            tool
+            for tool in (test_case.tools_called or [])
+            if tool.type == ToolCallType.MCP or tool.name in mcp_tool_names
+        ]
 
     def _get_mcp_interaction_text(
         self,
