@@ -16,6 +16,7 @@ from deepeval.telemetry import (
     TelemetryKey,
     UserStatus,
 )
+from deepeval.telemetry import client as client_mod
 from deepeval.telemetry import context as context_mod
 from deepeval.telemetry import identity as identity_mod
 
@@ -442,9 +443,13 @@ class TestStandaloneMetrics:
 
 
 class TestIntegrations:
-    def test_an_integration_is_reported_once_per_process(self, backend):
+    def test_an_integration_is_reported_once_per_process(
+        self, backend, monkeypatch
+    ):
         from deepeval.tracing.integrations import Integration
 
+        # Simulate a fresh process even if another test registered LangChain.
+        monkeypatch.setattr(client_mod, "_installed_integrations", set())
         for _ in range(3):
             with telemetry.capture_tracing_integration(Integration.LANGCHAIN):
                 pass
