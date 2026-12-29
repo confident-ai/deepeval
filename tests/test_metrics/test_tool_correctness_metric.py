@@ -1,4 +1,3 @@
-import os
 import pytest
 from deepeval.metrics import ToolCorrectnessMetric
 from deepeval.test_case import (
@@ -8,11 +7,11 @@ from deepeval.test_case import (
     ToolCallType,
 )
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("OPENAI_API_KEY") is None
-    or not os.getenv("OPENAI_API_KEY").strip(),
-    reason="OPENAI_API_KEY is not set",
-)
+
+@pytest.fixture(autouse=True)
+def no_openai_key(monkeypatch):
+    # These tests score tool calls without a judge model, so they must pass with no key set.
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
 
 def build_test_case(called_type: ToolCallType, expected_type: ToolCallType):

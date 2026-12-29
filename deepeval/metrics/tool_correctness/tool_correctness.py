@@ -103,15 +103,26 @@ class ToolCorrectnessMetric(BaseMetric):
         self.available_tools = available_tools
         self.threshold = 1 if strict_mode else threshold
         self.eval_mode = resolve_eval_mode(eval_mode)
-        self.model, self.using_native_model = initialize_model(
-            model, self.eval_mode
+        # Without available_tools the score is computed in code only (as in
+        # ConversationToolCorrectnessMetric), so don't require model credentials.
+        self._code_only = (
+            not available_tools and model is None and system_one_model is None
         )
-        self.system_one_model = initialize_system_one_model(
-            system_one_model, self.eval_mode
-        )
-        self.evaluation_model = (
-            self.model or self.system_one_model
-        ).get_model_name()
+        if self._code_only:
+            self.model = None
+            self.using_native_model = None
+            self.system_one_model = None
+            self.evaluation_model = None
+        else:
+            self.model, self.using_native_model = initialize_model(
+                model, self.eval_mode
+            )
+            self.system_one_model = initialize_system_one_model(
+                system_one_model, self.eval_mode
+            )
+            self.evaluation_model = (
+                self.model or self.system_one_model
+            ).get_model_name()
         self.async_mode = async_mode
         self.include_reason = include_reason
         self.strict_mode = strict_mode
@@ -129,7 +140,9 @@ class ToolCorrectnessMetric(BaseMetric):
         _in_component: bool = False,
     ) -> float:
 
-        prepare_measure(self, test_case)
+        prepare_measure(
+            self, test_case, multimodal=False if self._code_only else None
+        )
         self.test_case = test_case
 
         with metric_progress_indicator(
@@ -227,7 +240,9 @@ class ToolCorrectnessMetric(BaseMetric):
         _show_indicator: bool = True,
         _in_component: bool = False,
     ) -> float:
-        prepare_measure(self, test_case)
+        prepare_measure(
+            self, test_case, multimodal=False if self._code_only else None
+        )
         with metric_progress_indicator(
             self,
             async_mode=True,
