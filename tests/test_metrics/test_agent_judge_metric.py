@@ -504,6 +504,62 @@ def test_a_native_passing_verdict_over_a_mismatch_goes_back_to_the_agent():
     assert "do not match: ['seat']" in refused["content"]
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("verdict_first", [False, True])
+def test_native_verdict_respects_checks_in_the_same_turn(
+    async_mode, verdict_first
+):
+    check = use(
+        "cross_check", claim="total", stated="5", found="4", matches=False
+    )
+    turn = [give(1.0), check] if verdict_first else [check, give(1.0)]
+    metric, model = native_judge(
+        [turn, [give(0.0, "wrong total")]], async_mode=async_mode
+    )
+
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.0
+    assert metric.reason == "wrong total"
+    replies = model.requests[1]["messages"][-2:]
+    assert [m["tool_call_id"] for m in replies] == ["call-1-0", "call-1-1"]
+    verdict, checked = replies if verdict_first else replies[::-1]
+    assert "do not match: ['total']" in verdict["content"]
+    assert json.loads(checked["content"])["not_matching"] == ["total"]
+
+
+def test_native_checks_keep_their_order_without_running_extra_tools():
+    metric, model = native_judge(
+        [
+            [
+                use(
+                    "cross_check",
+                    claim="total",
+                    stated="4",
+                    found="5",
+                    matches=False,
+                ),
+                give(1.0),
+                use("run_evaluator", name="exact_match"),
+                use(
+                    "cross_check",
+                    claim="total",
+                    stated="4",
+                    found="4",
+                    matches=True,
+                ),
+            ],
+            [give(0.0)],
+        ]
+    )
+
+    assert metric.measure(SINGLE, _show_indicator=False) == 1.0
+    assert len(model.requests) == 1
+    assert [step.get("tool") for step in metric.steps] == [
+        "cross_check",
+        "cross_check",
+        None,
+    ]
+
+
 def test_an_unknown_evaluator_filter_is_an_error_not_an_empty_list():
     metric, model = judge(
         [

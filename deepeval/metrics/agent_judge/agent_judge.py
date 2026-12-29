@@ -726,7 +726,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             )
             self._accrue_native(cost)
             messages.append(response.message)
-            for call in response.tool_calls:
+            replies = {}
+            for index, call in _native_call_order(response.tool_calls):
                 if call.name == _VERDICT_TOOL:
                     result = self._take_native_verdict(
                         run, response, call, force
@@ -746,7 +747,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                         or self._call(tool, args)
                     )
                     self._end_step(run, entry, result)
-                messages.append(_tool_message(call, result))
+                replies[index] = _tool_message(call, result)
+            messages.extend(replies[i] for i in sorted(replies))
             self._expect_tool_call(response, messages, force)
         raise AssertionError("unreachable: the last step forces a verdict")
 
@@ -770,7 +772,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
             )
             self._accrue_native(cost)
             messages.append(response.message)
-            for call in response.tool_calls:
+            replies = {}
+            for index, call in _native_call_order(response.tool_calls):
                 if call.name == _VERDICT_TOOL:
                     result = self._take_native_verdict(
                         run, response, call, force
@@ -790,7 +793,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                         or await self._a_call(tool, args)
                     )
                     self._end_step(run, entry, result)
-                messages.append(_tool_message(call, result))
+                replies[index] = _tool_message(call, result)
+            messages.extend(replies[i] for i in sorted(replies))
             self._expect_tool_call(response, messages, force)
         raise AssertionError("unreachable: the last step forces a verdict")
 
@@ -1824,6 +1828,23 @@ def _native_tools(
     if force:
         return [verdict], _FORCE_VERDICT
     return [*(_tool_schema(t) for t in tools), verdict], "required"
+
+
+def _native_call_order(
+    calls: List[LLMToolCall],
+) -> List[Tuple[int, LLMToolCall]]:
+    """Move trailing cross-checks ahead of the first verdict, in call order.
+
+    A valid verdict still short-circuits later evaluators. The original
+    indices keep tool replies in the order the model requested them.
+    """
+    indexed = list(enumerate(calls))
+    for i, call in indexed:
+        if call.name == _VERDICT_TOOL:
+            return indexed[:i] + sorted(
+                indexed[i:], key=lambda item: item[1].name != "cross_check"
+            )
+    return indexed
 
 
 def _band_label(rubric: Rubric) -> str:
