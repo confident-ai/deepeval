@@ -554,8 +554,13 @@ def validate_classifiers(
                 )
             if classifier.label_discovery_config is not None:
                 continue
+            # Matched the way `is_successful` scores it: case and surrounding
+            # whitespace do not matter.
+            declared_names = {
+                label.name.strip().lower() for label in classifier.labels
+            }
             for label in value if isinstance(value, list) else [value]:
-                if label not in classifier.labels:
+                if label.strip().lower() not in declared_names:
                     raise ValueError(
                         f"expected_labels['{key}'] = '{label}' is not one of classifier '{key}' labels: {', '.join(str(declared) for declared in classifier.labels)}."
                     )
