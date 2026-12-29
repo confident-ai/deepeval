@@ -564,15 +564,16 @@ class EvaluationDataset:
             actual_output_key_name=actual_output_key_name,
             **kwargs,
         )
-        cases = (
-            convert_convo_goldens_to_convo_test_cases(
+        if loaded._multi_turn:
+            for conversation in convert_convo_goldens_to_convo_test_cases(
                 loaded._conversational_goldens
-            )
-            if loaded._multi_turn
-            else convert_goldens_to_test_cases(loaded._goldens)
-        )
-        for case in cases:
-            self.add_test_case(case)
+            ):
+                self.add_test_case(conversation)
+        else:
+            cases = convert_goldens_to_test_cases(loaded._goldens)
+            for golden, case in zip(loaded._goldens, cases):
+                case.custom_column_key_values = golden.custom_column_key_values
+                self.add_test_case(case)
 
     def add_goldens_from_csv_file(
         self,

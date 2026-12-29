@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from deepeval.dataset import EvaluationDataset
+from deepeval.dataset import EvaluationDataset, Golden
 from deepeval.test_case import ConversationalTestCase, LLMTestCase, ToolCall
 
 
@@ -84,3 +84,22 @@ def test_bad_jsonl_line_does_not_append_partial_results(tmp_path):
         dataset.add_test_cases_from_jsonl_file(str(path))
 
     assert dataset.test_cases == []
+
+
+def test_jsonl_preserves_custom_columns_from_goldens(tmp_path):
+    columns = {"CustomerTier": "paid"}
+    golden = Golden.model_validate(
+        {
+            "input": "q",
+            "actual_output": "a",
+            "custom_column_key_values": columns,
+        }
+    )
+    path = EvaluationDataset(goldens=[golden]).save_as("jsonl", str(tmp_path))
+    loaded = EvaluationDataset()
+
+    loaded.add_test_cases_from_jsonl_file(path)
+
+    [case] = loaded.test_cases
+    assert isinstance(case, LLMTestCase)
+    assert case.custom_column_key_values == columns
