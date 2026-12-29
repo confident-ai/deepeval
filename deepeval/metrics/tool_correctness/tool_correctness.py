@@ -617,6 +617,14 @@ class ToolCorrectnessMetric(BaseMetric):
     # Consider ordering score
     def _compute_weighted_lcs(self) -> Tuple[List[ToolCall], float]:
         m, n = len(self.expected_tools), len(self.tools_called)
+        # A full match in order already reaches the maximum possible weight.
+        calls = iter(self.tools_called)
+        if m <= n and all(
+            any(self._match_score(expected, call) == 1 for call in calls)
+            for expected in self.expected_tools
+        ):
+            return self.expected_tools, float(m)
+
         dp = [[0.0] * (n + 1) for _ in range(m + 1)]
         for i in range(1, m + 1):
             for j in range(1, n + 1):
