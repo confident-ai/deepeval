@@ -470,12 +470,12 @@ Lastly, you can run evaluations on the list of test cases in your dataset:
 ```python title="test_llm_app.py" {5}
 import pytest
 
-from deepeval.metrics import ConversationalRelevancyMetric
+from deepeval.metrics import TurnRelevancyMetric
 ...
 
 @pytest.mark.parametrize("test_case", dataset.test_cases)
 def test_llm_app(test_case: ConversationalTestCase):
-    assert_test(test_case=test_case, metrics=[ConversationalRelevancyMetric()])
+    assert_test(test_case=test_case, metrics=[TurnRelevancyMetric()])
 ```
 
 And execute the test file:
@@ -524,11 +524,11 @@ You can learn more about `toPass()` in [this section.](/docs/evaluation-end-to-e
 <Case id="python">
 
 ```python title="main.py" {5}
-from deepeval.metrics import ConversationalRelevancyMetric
+from deepeval.metrics import TurnRelevancyMetric
 from deepeval import evaluate
 ...
 
-evaluate(test_cases=dataset.test_cases, metrics=[ConversationalRelevancyMetric()])
+evaluate(test_cases=dataset.test_cases, metrics=[TurnRelevancyMetric()])
 ```
 
 </Case>
