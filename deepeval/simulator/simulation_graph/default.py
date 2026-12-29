@@ -40,12 +40,20 @@ def default_simulation_node(
         template or SimulationTemplate
     )
 
-    async def _default_user_action(simulator, turns, golden):
+    def _default_user_action(simulator, turns, golden, async_mode=True):
+        if async_mode:
+            if len(turns) == 0:
+                return simulator.a_generate_first_user_input(
+                    golden, template=effective_template
+                )
+            return simulator.a_generate_next_user_input(
+                golden, turns, template=effective_template
+            )
         if len(turns) == 0:
-            return await simulator.a_generate_first_user_input(
+            return simulator.generate_first_user_input(
                 golden, template=effective_template
             )
-        return await simulator.a_generate_next_user_input(
+        return simulator.generate_next_user_input(
             golden, turns, template=effective_template
         )
 
