@@ -44,10 +44,14 @@ def construct_trace_dict(test_case: LLMTestCase) -> Dict[str, Any]:
 def _flatten_span_tree(span: Optional[Dict], spans: List[Dict]) -> List[Dict]:
     if not isinstance(span, dict):
         return spans
+    raw_status = _to_jsonable(span.get("status"))
+    is_errored = bool(span.get("error")) or (
+        isinstance(raw_status, str) and raw_status.upper() == "ERRORED"
+    )
     flattened_span: Dict[str, Any] = {
         "name": span.get("name") or "",
         "type": _to_jsonable(span.get("type")),
-        "status": "ERRORED" if span.get("error") else "SUCCESS",
+        "status": "ERRORED" if is_errored else "SUCCESS",
     }
     for field in _CAPPED_SPAN_FIELDS:
         truncated_value = truncate_span_field(_to_jsonable(span.get(field)))
