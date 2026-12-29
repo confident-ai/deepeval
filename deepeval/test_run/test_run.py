@@ -558,7 +558,13 @@ class TestRunManager:
         an evaluation of the conversations simulated into it (see
         ``continues_stream``); that evaluation now owns ending the run."""
         self.test_run = None
+        # Only `deepeval test run` shares the temp file between its pytest
+        # processes. Any other run gets its own, so that runs started in the
+        # same directory at the same time don't mix their test cases.
         self.temp_file_path = TEMP_FILE_PATH
+        if not get_is_running_deepeval():
+            root, ext = os.path.splitext(TEMP_FILE_PATH)
+            self.temp_file_path = f"{root}.{os.getpid()}{ext}"
         self.save_to_disk = False
         self.disable_request = False
         self.results_folder = None
