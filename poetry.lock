@@ -5283,6 +5283,7 @@ pydantic = ">=1.9.0,<3"
 sniffio = "*"
 tqdm = ">4"
 typing-extensions = ">=4.11,<5"
+websockets = {version = ">=13,<16", optional = true, markers = "extra == \"realtime\""}
 
 [package.extras]
 aiohttp = ["aiohttp", "httpx-aiohttp (>=0.1.8)"]
@@ -9287,7 +9288,7 @@ version = "15.0.1"
 description = "An implementation of the WebSocket Protocol (RFC 6455 & 7692)"
 optional = false
 python-versions = ">=3.9"
-groups = ["dev", "integrations"]
+groups = ["main", "dev", "integrations"]
 files = [
     {file = "websockets-15.0.1-cp310-cp310-macosx_10_9_universal2.whl", hash = "sha256:d63efaa0cd96cf0c5fe4d581521d9fa87744540d4bc999ae6e08595a1014b45b"},
     {file = "websockets-15.0.1-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:ac60e3b188ec7574cb761b08d50fcedf9d77f1530352db4eef1707fe9dee7205"},
@@ -9908,4 +9909,4 @@ red-team-harnesses = ["claude-agent-sdk", "cursor-sdk", "openai-codex"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10, <4.0"
-content-hash = "ee4de5f3bbe4d11a263befff45723d4ae0143bb30aa23350097630ed0cb9f238"
+content-hash = "3621ea1b63977876cb81938b4cdfcd0daba4c2955afcd20ba8e9d9f1fdd17bfb"

@@ -27,7 +27,9 @@ pytest-asyncio = "*"
 tabulate = "^0.9.0"
 rich = ">=13.6.0, <15.0.0"
 portalocker = "*"
-openai = "*"
+# `realtime` pulls in `websockets`, which `OpenAITTSModel` needs for its
+# default (Realtime-only) speech model.
+openai = { version = ">=1.107.0", extras = ["realtime"] }
 aiohttp = "*"
 typer = ">=0.9,<1.0.0"
 click = ">=8.0.0,<8.4.0"
