@@ -12,8 +12,8 @@ from tests.test_metrics.helpers import (
     caller_turn,
     clean_turns,
     measure,
+    timed_turn,
 )
-
 
 METRICS = [
     FailedResponseMetric,
@@ -32,6 +32,21 @@ def _metric(metric_class):
 @pytest.mark.parametrize("metric_class", METRICS)
 def test_a_clean_call_scores_one(metric_class):
     assert measure(_metric(metric_class), clean_turns()).score == 1.0
+
+
+@pytest.mark.parametrize("metric_class", [FailedResponseMetric, RepromptMetric])
+def test_a_sign_off_split_across_turns_needs_no_reply(metric_class):
+    turns = clean_turns() + [
+        timed_turn("user", 2.0, 21.0),
+        timed_turn("user", 1.0, 23.5, seed=1),
+    ]
+    turns[-2].content = "Thank"
+    turns[-1].content = "you!"
+
+    metric = measure(_metric(metric_class), turns)
+
+    assert metric.score == 1.0
+    assert metric.score_breakdown["eligible_turns"] == 3
 
 
 @pytest.mark.parametrize("metric_class", METRICS)

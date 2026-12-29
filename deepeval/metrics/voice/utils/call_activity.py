@@ -187,6 +187,11 @@ def caller_lines(
     return lines
 
 
+def caller_line_text(turns: Sequence[Turn], first: int, last: int) -> str:
+    """Join the transcript fragments of a single caller line."""
+    return " ".join(turn.content.strip() for turn in turns[first : last + 1])
+
+
 def silence_after_line(
     turns: Sequence[Turn], last: int, use_speech_detection: bool
 ) -> Dict[str, Any]:
