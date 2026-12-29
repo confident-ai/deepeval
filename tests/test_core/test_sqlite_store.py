@@ -851,6 +851,63 @@ class TestTestRunManagerIntegration:
         assert "disk I/O error" in capsys.readouterr().err
         assert mgr.last_saved_path is None
 
+    def test_storage_failure_warning_is_not_reflowed(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        """The path and the error reach stderr whole.
+
+        `rich` wraps at the console width, which is 80 columns whenever the
+        stream is not a terminal, so in a CI log the warning broke across
+        lines in the middle of the path and of the message.
+        """
+        monkeypatch.setenv("COLUMNS", "80")
+        monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", "sqlite")
+        results_folder = tmp_path / "deepeval_results" / "nightly_regression"
+
+        def boom(*_a, **_k):
+            raise sqlite3.OperationalError("database is locked")
+
+        monkeypatch.setattr(sqlite_store, "write_test_run", boom)
+        mgr = _TestRunManager()
+        mgr.set_test_run(_make_test_run(with_cases=False))
+        mgr.configure_local_store(results_folder=str(results_folder))
+
+        mgr.save_test_run_locally()
+
+        db_path = results_folder / "deepeval.db"
+        assert f"{db_path}: database is locked" in capsys.readouterr().err
+
+    def test_saved_path_keeps_square_brackets(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        """`rich` reads `[...]` as markup, which dropped a bracketed folder
+        from the path the run was saved to."""
+        monkeypatch.setenv("COLUMNS", "500")
+        monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", "sqlite")
+        results_folder = tmp_path / "[run 3]"
+        mgr = _TestRunManager()
+        mgr.set_test_run(_make_test_run(with_cases=False))
+        mgr.configure_local_store(results_folder=str(results_folder))
+
+        mgr.save_test_run_locally()
+
+        assert str(results_folder / "deepeval.db") in capsys.readouterr().out
+
+    def test_saved_path_keeps_colons(self, tmp_path: Path, monkeypatch, capsys):
+        """`rich` replaces `:name:` with an emoji, which rewrote a path whose
+        folder happened to hold one. `a:b:c` came out as the squared latin
+        capital B between `a` and `c`."""
+        monkeypatch.setenv("COLUMNS", "500")
+        monkeypatch.setenv("DEEPEVAL_LOCAL_STORE", "sqlite")
+        results_folder = tmp_path / "a:b:c"
+        mgr = _TestRunManager()
+        mgr.set_test_run(_make_test_run(with_cases=False))
+        mgr.configure_local_store(results_folder=str(results_folder))
+
+        mgr.save_test_run_locally()
+
+        assert str(results_folder / "deepeval.db") in capsys.readouterr().out
+
 
 # --------------------------------------------------------------------------- #
 # Schema parity with the shared `sqlite/schema.sql`
