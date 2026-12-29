@@ -24,6 +24,7 @@ import asyncio
 import inspect
 import json
 import logging
+import math
 import types
 import typing
 from dataclasses import dataclass, field
@@ -1987,6 +1988,14 @@ _CALC_OPS: Dict[type, Callable[..., Any]] = {
 def _calc(node: ast.AST) -> Any:
     """Evaluates the small expression language `calculate` offers; anything
     else is refused rather than run."""
+    # Check intermediate values too: min/max can hide a NaN argument.
+    value = _calc_node(node)
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("calculation must produce finite numbers")
+    return value
+
+
+def _calc_node(node: ast.AST) -> Any:
     if isinstance(node, ast.Expression):
         return _calc(node.body)
     if (

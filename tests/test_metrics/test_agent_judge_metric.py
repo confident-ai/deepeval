@@ -555,6 +555,29 @@ def test_calculate_does_arithmetic_and_dates_and_nothing_else():
     assert "between -15 and 15" in digits["error"]
 
 
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "1e400",
+        "1e308 * 10",
+        "min(5, 1e308 * 10 - 1e308 * 10)",
+    ],
+)
+def test_calculate_reports_overflow_to_the_judge(expression):
+    metric, model = judge(
+        [
+            call("calculate", expression=expression),
+            call("calculate", expression="6 * 7"),
+            verdict(0.5),
+        ]
+    )
+    metric.measure(SINGLE, _show_indicator=False)
+
+    failed, retried = (json.loads(s["result"]) for s in _steps(model))
+    assert "finite" in failed["error"]
+    assert retried["result"] == 42
+
+
 def test_reading_a_span_that_errored_is_not_a_failed_step():
     traced = LLMTestCase(input="q", actual_output="a")
     traced._trace_dict = {
