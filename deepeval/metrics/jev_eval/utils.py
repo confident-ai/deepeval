@@ -10,6 +10,7 @@ where ``v_i`` is the value each primitive's answer maps onto in ``[0, 1]``.
 Everything here is pure: no LLM, no network.
 """
 
+import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from pydantic import BaseModel
@@ -195,8 +196,12 @@ def aggregate(outcomes: Sequence[QuestionOutcome]) -> float:
     applicable = [o for o in outcomes if o.applicable and o.value is not None]
     if not applicable:
         return EMPTY_SCORE
-    total_weight = sum(o.weight for o in applicable)
-    return sum(o.weight * o.value for o in applicable) / total_weight
+    scale = max(o.weight for o in applicable)
+    total_weight = math.fsum(o.weight / scale for o in applicable)
+    return (
+        math.fsum((o.weight / scale) * o.value for o in applicable)
+        / total_weight
+    )
 
 
 ###############################################

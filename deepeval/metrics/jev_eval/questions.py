@@ -28,7 +28,7 @@ MIN_SCORE_LEVELS = 2
 
 
 class _Question(BaseModel):
-    weight: float = Field(default=1.0, gt=0)
+    weight: float = Field(default=1.0, gt=0, allow_inf_nan=False)
 
     @property
     def text(self) -> str:  # pragma: no cover - overridden
