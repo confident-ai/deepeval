@@ -43,9 +43,11 @@ def generate_test_cases(
                 QUESTION: {golden.input}
                 ANSWER:"""
 
-        tokenized_output = tokenizer(prompt, **tokenizer_args)
+        tokenized_output = tokenizer(
+            prompt, **{"return_tensors": "pt", **(tokenizer_args or {})}
+        )
         input_ids = tokenized_output.input_ids
-        outputs = model.generate(input_ids)
+        outputs = model.generate(input_ids.to(model.device))
         decoded_output = tokenizer.decode(outputs[0], skip_special_tokens=True)
         golden.actual_output = decoded_output
 
