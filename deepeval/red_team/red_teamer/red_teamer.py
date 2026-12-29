@@ -81,6 +81,7 @@ def _overview_row(
 class RedTeamer:
     risk_assessment: Optional[RiskAssessment] = None
     simulated_test_cases: Optional[List[RTTestCase]] = None
+    test_cases: Optional[List[RTTestCase]] = None
 
     def __init__(
         self,
@@ -100,6 +101,7 @@ class RedTeamer:
         self.evaluation_model, _ = initialize_model(evaluation_model)
         self.async_mode = async_mode
         self.synthetic_goldens: List[Golden] = []
+        self.test_cases: Optional[List[RTTestCase]] = None
         self.max_concurrent = max_concurrent
         self.user_attack_engine = attack_engine
         self.attack_simulator = AttackSimulator(
@@ -151,20 +153,7 @@ class RedTeamer:
                 "You can only pass either 'framework' or 'attacks' and 'vulnerabilities' at the same time"
             )
 
-        if isinstance(model_callback, str) or isinstance(
-            model_callback, DeepEvalBaseLLM
-        ):
-            model_callback = resolve_model_callback(
-                model_callback, self.async_mode
-            )
-
-        model_callback = wrap_model_callback(model_callback, self.async_mode)
-
         if self.async_mode:
-            validate_model_callback_signature(
-                model_callback=model_callback,
-                async_mode=self.async_mode,
-            )
             loop = get_or_create_event_loop()
             return loop.run_until_complete(
                 self.a_red_team(
@@ -186,10 +175,16 @@ class RedTeamer:
                 )
             )
         else:
+            if isinstance(model_callback, str) or isinstance(
+                model_callback, DeepEvalBaseLLM
+            ):
+                model_callback = resolve_model_callback(model_callback, False)
+
             validate_model_callback_signature(
                 model_callback=model_callback,
-                async_mode=self.async_mode,
+                async_mode=False,
             )
+            model_callback = wrap_model_callback(model_callback, False)
             if framework and not framework._has_dataset:
                 risk_assessment = self._assess_framework(
                     model_callback=model_callback,
@@ -374,16 +369,13 @@ class RedTeamer:
         if isinstance(model_callback, str) or isinstance(
             model_callback, DeepEvalBaseLLM
         ):
-            model_callback = resolve_model_callback(
-                model_callback, self.async_mode
-            )
-
-        model_callback = wrap_model_callback(model_callback, self.async_mode)
+            model_callback = resolve_model_callback(model_callback, True)
 
         validate_model_callback_signature(
             model_callback=model_callback,
-            async_mode=self.async_mode,
+            async_mode=True,
         )
+        model_callback = wrap_model_callback(model_callback, True)
 
         if not framework and not vulnerabilities:
             raise ValueError(
