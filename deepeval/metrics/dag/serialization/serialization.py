@@ -302,7 +302,12 @@ def _serialize_geval(geval: Any) -> Dict[str, Any]:
             continue
         if not hasattr(geval, name):
             continue
-        value = getattr(geval, name)
+        if name in geval._judge_model_args:
+            value = geval._judge_model_args[name]
+            if value is None:
+                continue
+        else:
+            value = getattr(geval, name)
         if name == "evaluation_params":
             payload[name] = _serialize_eval_params(value)
             continue

@@ -19,7 +19,12 @@ from deepeval.metrics.conversational_g_eval.conversational_g_eval import (
 )
 from deepeval.metrics.g_eval.utils import Rubric
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
+from deepeval.test_case import (
+    Audio,
+    ConversationalTestCase,
+    MultiTurnParams,
+    Turn,
+)
 from deepeval.metrics.dag.utils import (
     is_valid_dag_from_roots,
     extract_required_params,
@@ -747,11 +752,64 @@ class TestConversationalGEvalLeaf:
 
         assert dag_score == standalone_score
 
-    def test_child_metric_keeps_its_own_settings_and_the_dag_judge(self):
-        """Only the judge is the DAG's; the rest belongs to the leaf."""
+    @pytest.mark.parametrize(
+        "leaf_model, score_audio, audio_model, expected_judge",
+        [
+            (None, False, None, "dag"),
+            ("leaf", False, None, "leaf"),
+            (None, True, None, "dag"),
+            ("leaf", True, None, "leaf"),
+            (None, True, "audio", "audio"),
+        ],
+    )
+    def test_leaf_routes_scoring_to_the_configured_judge(
+        self, leaf_model, score_audio, audio_model, expected_judge, monkeypatch
+    ):
+        from deepeval.metrics.utils import initialize_model
+
+        judges = {
+            name: ConversationalGEvalLeafModel(name)
+            for name in ("default", "dag", "leaf", "audio")
+        }
+        monkeypatch.setattr(
+            "deepeval.metrics.conversational_g_eval.conversational_g_eval.initialize_model",
+            lambda model: initialize_model(
+                judges["default"] if model is None else model
+            ),
+        )
+        leaf = ConversationalGEval(
+            name="Tone",
+            evaluation_params=[
+                (
+                    MultiTurnParams.AUDIO
+                    if score_audio
+                    else MultiTurnParams.CONTENT
+                )
+            ],
+            evaluation_steps=["Score the tone."],
+            model=judges.get(leaf_model),
+            _audio_model=judges.get(audio_model),
+        )
+        metric = self._build_metric(leaf, judges["dag"], async_mode=False)
+        conversation = self._conversation()
+        if score_audio:
+            conversation.turns[0].audio = Audio.from_bytes(
+                b"RIFF-test", "audio/wav"
+            )
+
+        metric.measure(conversation, _show_indicator=False)
+
+        assert [
+            name
+            for name, judge in judges.items()
+            if "ReasonScore" in judge.schema_calls
+        ] == [expected_judge]
+
+    def test_child_metric_keeps_its_own_settings(self):
         dag_model = ConversationalGEvalLeafModel("dag-judge")
+        leaf_model = ConversationalGEvalLeafModel("leaf-judge")
         leaf = build_conversational_geval_leaf(
-            ConversationalGEvalLeafModel("leaf-judge"),
+            leaf_model,
             strict_mode=True,
             top_logprobs=5,
             async_mode=False,
@@ -760,11 +818,6 @@ class TestConversationalGEvalLeaf:
             _include_g_eval_suffix=False,
             evaluation_template=ConversationalGEvalLeafTemplate,
         )
-        # A custom judge is never native, so flip the flag by hand to stand in for
-        # a leaf that carries a native one. Building a real native model here would
-        # drag in an optional provider package that CI does not install.
-        leaf.using_native_model = True
-
         copied = self._copy_leaf(leaf, dag_model)
 
         assert copied.rubric == CONVERSATIONAL_LEAF_RUBRIC
@@ -776,13 +829,8 @@ class TestConversationalGEvalLeaf:
         assert copied.evaluation_template is ConversationalGEvalLeafTemplate
         # The leaf asked to be verbose; the DAG silences it on purpose.
         assert copied.verbose_mode is False
-        # The DAG's judge replaces the leaf's own model and 'using_native_model'
-        # is re-derived from it. Overriding an *explicit* model is a known
-        # defect that this fix deliberately leaves alone, not behaviour worth
-        # wanting; the assertions stay because they are the only thing pinning
-        # the injection a leaf without a model of its own depends on.
-        assert copied.model is dag_model
-        assert copied.evaluation_model == "dag-judge"
+        assert copied.model is leaf_model
+        assert copied.evaluation_model == "leaf-judge"
         assert copied.using_native_model is False
 
     def test_child_metric_keeps_a_threshold_strict_mode_did_not_set(self):

@@ -19,6 +19,11 @@ from deepeval.metrics.conversational_dag import (
     ConversationalTaskNode,
     ConversationalVerdictNode,
 )
+from deepeval.metrics.conversational_g_eval.conversational_g_eval import (
+    ConversationalGEval,
+)
+from deepeval.metrics.g_eval.g_eval import GEval
+from deepeval.metrics.utils import copy_metrics
 from deepeval.test_case import SingleTurnParams, MultiTurnParams
 
 
@@ -149,6 +154,10 @@ def copy_graph(original_dag: DeepAcyclicGraph) -> DeepAcyclicGraph:
         node: Union[BaseNode, ConversationalBaseNode],
     ) -> Union[BaseNode, ConversationalBaseNode]:
         if node in visited:
+            return visited[node]
+
+        if isinstance(node, (GEval, ConversationalGEval)):
+            visited[node] = copy_metrics([node])[0]
             return visited[node]
 
         node_class = type(node)
