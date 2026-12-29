@@ -2,6 +2,7 @@ import pytest
 
 from deepeval.metrics.voice.utils.call_activity import (
     Span,
+    _channel_spans,
     agent_starts,
     call_activity,
     call_end,
@@ -24,6 +25,47 @@ from tests.test_metrics.helpers import (
     to_audio,
     zeros,
 )
+
+
+@pytest.mark.parametrize("offset_frames", [0, 4, 100])
+@pytest.mark.parametrize(
+    "gap_frames, expected_spans", [(14, 1), (15, 2), (16, 2)]
+)
+def test_channel_spans_respect_gap_threshold_at_any_offset(
+    offset_frames, gap_frames, expected_spans
+):
+    # Frames are 20 ms: these gaps are 280, 300 and 320 ms.
+    talking = (
+        [False] * offset_frames
+        + [True] * 10
+        + [False] * gap_frames
+        + [True] * 10
+    )
+    spans = _channel_spans(talking)
+    assert len(spans) == expected_spans
+    assert spans[0].start == pytest.approx(offset_frames * 0.02)
+    assert spans[-1].end == pytest.approx(
+        (offset_frames + 20 + gap_frames) * 0.02
+    )
+    if expected_spans == 2:
+        assert spans[0].end == pytest.approx((offset_frames + 10) * 0.02)
+        assert spans[1].start == pytest.approx(
+            (offset_frames + 10 + gap_frames) * 0.02
+        )
+
+
+@pytest.mark.parametrize("offset_frames", [0, 4, 100])
+@pytest.mark.parametrize("length, expected_spans", [(2, 0), (3, 1), (4, 1)])
+def test_channel_spans_keep_exact_minimum_duration(
+    offset_frames, length, expected_spans
+):
+    # Three 20 ms frames must meet a 60 ms minimum.
+    spans = _channel_spans(
+        [False] * offset_frames + [True] * length, min_seconds=0.06
+    )
+    assert len(spans) == expected_spans
+    if spans:
+        assert spans[0].end - spans[0].start == pytest.approx(length * 0.02)
 
 
 def _starts(path):
