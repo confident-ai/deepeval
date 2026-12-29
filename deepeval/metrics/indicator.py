@@ -44,7 +44,9 @@ _CONTEXT_WINDOW_EXCEEDED_MARKERS = (
 
 
 def _is_context_window_exceeded(error: Optional[BaseException]) -> bool:
-    while error is not None:
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
         message = str(error).lower()
         if any(m in message for m in _CONTEXT_WINDOW_EXCEEDED_MARKERS):
             return True

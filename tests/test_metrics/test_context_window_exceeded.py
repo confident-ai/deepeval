@@ -2,6 +2,7 @@
 `ContextWindowExceededError` instead of the provider's raw error."""
 
 import asyncio
+import threading
 
 import anthropic
 import httpx
@@ -12,6 +13,7 @@ from google.genai import errors as genai_errors
 
 from deepeval.errors import ContextWindowExceededError
 from deepeval.metrics import AnswerRelevancyMetric, GEval, TaskCompletionMetric
+from deepeval.metrics.indicator import _is_context_window_exceeded
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase
 
@@ -190,3 +192,65 @@ def test_other_errors_propagate_unchanged(async_mode):
         _measure(metric, _test_case(with_trace=True), async_mode)
 
     assert info.value is error
+
+
+def _run_bounded(fn, timeout=1.0):
+    result = {}
+
+    def target():
+        try:
+            result["value"] = fn()
+        except BaseException as exc:
+            result["error"] = exc
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    assert not thread.is_alive(), "exception chain walk did not terminate"
+    return result
+
+
+def _bounded_walk(error):
+    return _run_bounded(lambda: _is_context_window_exceeded(error))["value"]
+
+
+def _circular_exhausted_error():
+    provider_error = RuntimeError("judge unavailable")
+    retry_error = _exhausted_retry(provider_error)
+    provider_error.__context__ = retry_error
+    return provider_error
+
+
+def test_self_referencing_exception_terminates():
+    error = RuntimeError("judge unavailable")
+    error.__cause__ = error
+
+    assert _bounded_walk(error) is False
+
+
+def test_two_exception_cycle_terminates():
+    first = RuntimeError("judge unavailable")
+    second = ValueError("retry exhausted")
+    first.__cause__ = second
+    second.__context__ = first
+
+    assert _bounded_walk(first) is False
+
+
+def test_cycle_containing_context_window_error_is_recognised():
+    overflow = _openai_overflow()
+    retry_error = _exhausted_retry(overflow)
+    overflow.__context__ = retry_error
+
+    assert _bounded_walk(overflow) is True
+
+
+def test_circular_chain_propagates_original_error():
+    error = _circular_exhausted_error()
+    metric = TaskCompletionMetric(model=RaisingLLM(error), async_mode=False)
+
+    result = _run_bounded(
+        lambda: _measure(metric, _test_case(with_trace=True), False)
+    )
+
+    assert result.get("error") is error
