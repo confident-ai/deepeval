@@ -27,6 +27,7 @@ from rich.progress import Progress
 from deepeval.config.settings import get_settings
 from deepeval.constants import (
     CONFIDENT_TRACE_VERBOSE,
+    PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME,
 )
 from deepeval.metrics import BaseMetric
 from deepeval.test_case.llm_test_case import ToolCall
@@ -319,6 +320,15 @@ class TraceManager:
                 else:
                     # print(f"Ending trace: {trace.root_spans}")
                     self.environment = Environment.TESTING
+                    # The wrapper span has no output; the app's call inside it does.
+                    if (
+                        trace.output is None
+                        and trace.root_spans
+                        and trace.root_spans[0].name
+                        == PYTEST_TRACE_TEST_WRAPPER_SPAN_NAME
+                        and len(trace.root_spans[0].children) == 1
+                    ):
+                        trace.output = trace.root_spans[0].children[0].output
                     if (
                         trace.root_spans
                         and len(trace.root_spans) > 0
