@@ -14,6 +14,24 @@ applications using eval results.
 
 ## Installation
 
+### Claude Code plugin
+
+The `deepeval` plugin is in Anthropic's official marketplace, which Claude Code
+includes by default:
+
+```
+/plugin install deepeval@claude-plugins-official
+```
+
+Or add this repository as a marketplace and install from it:
+
+```
+/plugin marketplace add confident-ai/deepeval
+/plugin install deepeval@deepeval-plugins
+```
+
+Both install all three skills.
+
 ### For Claude.ai (Web)
 
 1. Download the `skills/deepeval` folder from this repository.
