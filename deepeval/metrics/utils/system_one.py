@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
     Any,
+    Callable,
     Dict,
     List,
     Optional,
@@ -92,12 +93,14 @@ class SystemOneEvalSpec:
     name. `questions` are the decision points; each maps onto `[0, 1]` by the
     rules in `deepeval.metrics.jev_eval.utils`, and the score is their
     weighted mean. There is no reason prompt: the reason is built from the
-    answers.
+    answers. `finalize_score` lets a metric adjust the score and reason
+    before success and verbose logs are computed, batched or not.
     """
 
     evaluation_params: Sequence[Union[SingleTurnParams, MultiTurnParams]]
     questions: Sequence["JevQuestion"]
     extra_state: Dict[str, Any] = field(default_factory=dict)
+    finalize_score: Optional[Callable[[], None]] = None
 
 
 _TRACE_SPAN_KEYS = (
@@ -291,6 +294,8 @@ def _populate(
         if metric.include_reason
         else None
     )
+    if spec.finalize_score is not None:
+        spec.finalize_score()
     metric.success = metric.is_successful()
     metric.evaluation_model = metric.system_one_model.get_model_name()
     metric.verbose_logs = construct_verbose_logs(

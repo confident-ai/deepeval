@@ -111,7 +111,7 @@ class CitationFaithfulnessMetric(BaseMetric):
                 )
             else:
                 if run_system_one_eval(self, test_case):
-                    return self._round_system_one_score()
+                    return self.score
 
                 self.verdict = self._generate_verdict(test_case)
                 self.score = self._calculate_score()
@@ -141,7 +141,7 @@ class CitationFaithfulnessMetric(BaseMetric):
             _in_component=_in_component,
         ):
             if await a_run_system_one_eval(self, test_case):
-                return self._round_system_one_score()
+                return self.score
 
             self.verdict = await self._a_generate_verdict(test_case)
             self.score = self._calculate_score()
@@ -247,6 +247,7 @@ class CitationFaithfulnessMetric(BaseMetric):
                     test_case.retrieval_context
                 )
             },
+            finalize_score=self._round_system_one_score,
         )
 
     def _generate_reason(self) -> Optional[str]:
@@ -260,7 +261,7 @@ class CitationFaithfulnessMetric(BaseMetric):
             else "At least one citation marker points to a passage that does not support its claim."
         )
 
-    def _round_system_one_score(self) -> float:
+    def _round_system_one_score(self) -> None:
         """Jev's score is a weighted mean; this metric is pass/fail, so it
         is rounded onto the same 1.0 / 0.0 the LLM verdict gives."""
         raw = self.score
@@ -272,8 +273,6 @@ class CitationFaithfulnessMetric(BaseMetric):
                 f"\nRounded {raw:.2f} to {self.score:g}: citations are "
                 f"either faithful or not."
             )
-        self.success = self.is_successful()
-        return self.score
 
     def _calculate_score(self) -> float:
         faithful = self.verdict.verdict.strip().lower() == "faithful"
