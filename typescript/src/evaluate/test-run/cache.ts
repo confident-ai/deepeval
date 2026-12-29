@@ -27,6 +27,8 @@ interface MetricConfiguration {
   criteria?: string | null;
   evaluationSteps?: string[] | null;
   evaluationParams?: string[] | null;
+  shouldExactMatch?: boolean;
+  shouldConsiderOrdering?: boolean;
   rubric?: unknown[] | null;
   expectedSchema?: Record<string, unknown> | null;
   topLogprobs?: number | null;
@@ -39,6 +41,8 @@ interface MetricDefinition {
   criteria?: string;
   evaluationSteps?: string[];
   evaluationParams?: string[];
+  shouldExactMatch?: boolean;
+  shouldConsiderOrdering?: boolean;
   rubric?: unknown[];
   expectedSchema?: ZodType;
   topLogprobs?: number;
@@ -138,6 +142,8 @@ function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
     evaluationSteps:
       definition.criteria == null ? (definition.evaluationSteps ?? null) : null,
     evaluationParams: definition.evaluationParams ?? null,
+    shouldExactMatch: definition.shouldExactMatch,
+    shouldConsiderOrdering: definition.shouldConsiderOrdering,
     rubric: definition.rubric ?? null,
     expectedSchema: definition.expectedSchema
       ? toJsonSchema(definition.expectedSchema)
@@ -167,6 +173,8 @@ function sameConfiguration(
     sameValue(a.criteria, b.criteria) &&
     sameValue(a.evaluationSteps, b.evaluationSteps) &&
     sameValue(a.evaluationParams, b.evaluationParams) &&
+    a.shouldExactMatch === b.shouldExactMatch &&
+    a.shouldConsiderOrdering === b.shouldConsiderOrdering &&
     sameValue(a.rubric, b.rubric) &&
     sameValue(a.expectedSchema, b.expectedSchema) &&
     sameValue(a.topLogprobs, b.topLogprobs) &&

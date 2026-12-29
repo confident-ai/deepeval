@@ -6,7 +6,9 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { GEval } from "@/metrics/g-eval/g-eval";
-import { LLMTestCase } from "@/test-case";
+import { evaluate } from "@/evaluate";
+import { ToolCorrectnessMetric } from "@/metrics/tool-correctness";
+import { LLMTestCase, ToolCall } from "@/test-case";
 import { DeepEvalBaseLLM } from "@/models";
 import {
   cacheMetricData,
@@ -69,6 +71,43 @@ afterAll(() => {
 });
 beforeEach(() => clearCache());
 afterEach(() => clearCache());
+
+test.each([
+  { options: { shouldConsiderOrdering: true }, score: 0.5 },
+  { options: { shouldExactMatch: true }, score: 0 },
+])(
+  "tool matching rules split cached scores: $options",
+  async ({ options, score }) => {
+    const check = new ToolCall({ name: "check" });
+    const send = new ToolCall({ name: "send" });
+    const tc = new LLMTestCase({
+      input: "Check before sending",
+      actualOutput: "Sent",
+      expectedTools: [check, send],
+      toolsCalled: [send, check],
+    });
+    const run = async (metric: ToolCorrectnessMetric) => {
+      const result = await evaluate([tc], [metric], {
+        displayConfig: { printResults: false, showIndicator: false },
+        cacheConfig: { useCache: true, writeCache: true },
+      });
+      return result.testResults[0].metricsData?.[0];
+    };
+
+    const defaults = { threshold: 0.75, model: judge };
+    expect(await run(new ToolCorrectnessMetric(defaults))).toMatchObject({
+      score: 1,
+      success: true,
+    });
+    flushCache();
+    const changed = new ToolCorrectnessMetric({ ...defaults, ...options });
+    expect(await run(changed)).toMatchObject({ score, success: false });
+    flushCache();
+    const original = new ToolCorrectnessMetric(defaults);
+    expect(getCachedMetricData(tc, original)?.score).toBe(1);
+    expect(getCachedMetricData(tc, changed)?.score).toBe(score);
+  },
+);
 
 test("changed topLogprobs does not reuse cached score", () => {
   cacheFor(geval({ topLogprobs: 20 }));
