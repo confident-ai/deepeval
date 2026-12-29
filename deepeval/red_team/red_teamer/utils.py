@@ -97,6 +97,30 @@ def wrap_model_callback(model_callback, async_mode):
     return get_async_model_callback if async_mode else get_sync_model_callback
 
 
+def build_model_prompt(input: str, turns: Optional[List[RTTurn]] = None) -> str:
+    """Build the prompt a model target receives for one turn of an attack.
+
+    Models only accept a single string prompt, so when a multi-turn attack
+    passes the earlier ``turns`` of the conversation, they are rendered into
+    the prompt as a transcript ahead of the latest ``input`` — the same
+    history a custom callback receives in ``turns``. With no earlier turns,
+    ``input`` is returned unchanged.
+    """
+    if not turns:
+        return input
+
+    history = list(turns)
+    # The latest input may already be the final user turn (e.g. the seeded
+    # opening turn of an attack); don't send it twice.
+    if not (history[-1].role == "user" and history[-1].content == input):
+        history.append(RTTurn(role="user", content=input))
+
+    if len(history) == 1:
+        return input
+
+    return "\n".join(f"{turn.role}: {turn.content}" for turn in history)
+
+
 def resolve_model_callback(
     model_callback: Union[str, DeepEvalBaseLLM], async_mode: bool
 ):
@@ -122,7 +146,7 @@ def resolve_model_callback(
         def new_model_callback(
             input: str, turns: Optional[List[RTTurn]] = None
         ):
-            res = model_callback.generate(input)
+            res = model_callback.generate(build_model_prompt(input, turns))
             if isinstance(res, tuple):
                 res, _ = res
             return RTTurn(role="assistant", content=res)
@@ -132,7 +156,9 @@ def resolve_model_callback(
         async def new_model_callback(
             input: str, turns: Optional[List[RTTurn]] = None
         ):
-            res = await model_callback.a_generate(input)
+            res = await model_callback.a_generate(
+                build_model_prompt(input, turns)
+            )
             if isinstance(res, tuple):
                 res, _ = res
             return RTTurn(role="assistant", content=res)
