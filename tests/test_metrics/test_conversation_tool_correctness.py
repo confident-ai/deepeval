@@ -3,7 +3,10 @@ import pytest
 from deepeval.dataset import ConversationalGolden
 from deepeval.dataset.utils import convert_convo_goldens_to_convo_test_cases
 from deepeval.errors import MissingTestCaseParamsError
-from deepeval.metrics import ConversationToolCorrectnessMetric
+from deepeval.metrics import (
+    ConversationToolCorrectnessMetric,
+    ToolCorrectnessMetric,
+)
 from deepeval.test_case import (
     ConversationalTestCase,
     ToolCall,
@@ -50,6 +53,28 @@ def test_collects_tools_across_all_assistant_turns():
         "book_flight",
     ]
     assert metric.success is True
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{}, {"should_consider_ordering": True}, {"should_exact_match": True}],
+)
+def test_reason_reuses_the_tool_call_score(monkeypatch, options):
+    comparisons = 0
+    match_score = ToolCorrectnessMetric._match_score
+
+    def count_match(self, expected, called):
+        nonlocal comparisons
+        comparisons += 1
+        return match_score(self, expected, called)
+
+    monkeypatch.setattr(ToolCorrectnessMetric, "_match_score", count_match)
+    metric = ConversationToolCorrectnessMetric(**options)
+    case = _conversation([_book()], expected_tools=[_book()])
+
+    assert metric.measure(case, _show_indicator=False) == 1
+    assert "book_flight" in metric.reason
+    assert comparisons == 1
 
 
 def test_missing_expected_tool_lowers_the_score():

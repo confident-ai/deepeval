@@ -166,7 +166,8 @@ class ToolCorrectnessMetric(BaseMetric):
                 )
                 self.reason = (
                     self._construct_final_reason(
-                        self._generate_reason(), tool_selection_score.reason
+                        self._generate_reason(tool_calling_score),
+                        tool_selection_score.reason,
                     )
                     if self.include_reason
                     else None
@@ -255,7 +256,8 @@ class ToolCorrectnessMetric(BaseMetric):
             )
             self.reason = (
                 self._construct_final_reason(
-                    self._generate_reason(), tool_selection_score.reason
+                    self._generate_reason(tool_calling_score),
+                    tool_selection_score.reason,
                 )
                 if self.include_reason
                 else None
@@ -314,7 +316,7 @@ class ToolCorrectnessMetric(BaseMetric):
     ### Tool Correctness (Tool) ######################
     ##################################################
 
-    def _generate_reason(self):
+    def _generate_reason(self, tool_calling_score: float):
         expected_names = [tool.name for tool in self.expected_tools]
         called_names = [tool.name for tool in self.tools_called]
         summary = f"expected {expected_names}, called {called_names}"
@@ -322,7 +324,7 @@ class ToolCorrectnessMetric(BaseMetric):
         if self.should_exact_match:
             type_mismatches = self._get_type_mismatches()
             return (
-                f"{'Exact match' if self._calculate_exact_match_score() else 'Not an exact match'}: {summary}."
+                f"{'Exact match' if tool_calling_score == 1 else 'Not an exact match'}: {summary}."
                 + (
                     f" Tool type mismatches: {type_mismatches}."
                     if type_mismatches
@@ -330,7 +332,7 @@ class ToolCorrectnessMetric(BaseMetric):
                 )
                 + " See details above."
             )
-        if self._calculate_score() == 1:
+        if tool_calling_score == 1:
             if self.should_consider_ordering:
                 return f"Correct ordering: all expected tools {expected_names} were called in the correct order."
             return f"All expected tools {expected_names} were called (order not considered)."
