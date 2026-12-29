@@ -346,9 +346,9 @@ def create_api_trace(trace: Trace, golden: Golden) -> TraceApi:
         ),
         input=trace.input or golden.input,
         output=trace.output,
-        expected_output=trace.expected_output,
+        expectedOutput=trace.expected_output,
         context=trace.context,
-        retrieval_context=(
+        retrievalContext=(
             [
                 rc.context if hasattr(rc, "context") else rc
                 for rc in trace.retrieval_context
@@ -356,8 +356,8 @@ def create_api_trace(trace: Trace, golden: Golden) -> TraceApi:
             if trace.retrieval_context
             else None
         ),
-        tools_called=trace.tools_called,
-        expected_tools=trace.expected_tools,
+        toolsCalled=trace.tools_called,
+        expectedTools=trace.expected_tools,
         metadata=trace.metadata,
         name=trace.name,
         tags=trace.tags,
