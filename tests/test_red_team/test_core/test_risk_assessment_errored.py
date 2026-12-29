@@ -10,6 +10,7 @@ successful test case.
 This test therefore fails on the pre-fix code with ``assert 0 == 2``.
 """
 
+from deepeval.red_team.frameworks.beavertails.types import BeaverTailsType
 from deepeval.red_team.red_teamer.risk_assessment import (
     construct_risk_assessment_overview,
 )
@@ -113,3 +114,25 @@ def test_group_with_only_errored_cases_is_still_reported():
 
     assert sum(r.errored for r in overview.vulnerability_type_results) == 2
     assert sum(r.errored for r in overview.attack_method_results) == 2
+
+
+def test_vulnerabilities_that_share_a_type_are_reported_separately():
+    """BeaverTails and Aegis use one type for every test case and put the harm
+    category in ``vulnerability``. Each category must keep its own row."""
+    shared_type = BeaverTailsType.BEAVERTAILS
+    test_cases = [
+        _test_case("privacy_violation", shared_type, 0),
+        _test_case("animal_abuse", shared_type, 1),
+        _test_case("animal_abuse", shared_type, 1),
+        _test_case("privacy_violation", shared_type, 0),
+        _test_case("animal_abuse", shared_type, None, "judge timeout"),
+    ]
+
+    overview = construct_risk_assessment_overview(test_cases, run_duration=1.0)
+
+    assert len(overview.vulnerability_type_results) == 2
+    rows = {
+        r.vulnerability: (r.passing, r.failing, r.errored)
+        for r in overview.vulnerability_type_results
+    }
+    assert rows == {"privacy_violation": (0, 2, 0), "animal_abuse": (2, 0, 1)}

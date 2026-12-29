@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Dict, Optional, List, Any, Union
+from typing import Dict, Optional, List, Any, Tuple, Union
 import datetime
 import os
 import json
@@ -193,9 +193,11 @@ def construct_risk_assessment_overview(
     for test_case in red_teaming_test_cases:
         test_case.cvss_score = compute_test_case_cvss_score(test_case, exposure)
 
-    # Group test cases by vulnerability type
-    vulnerability_type_to_cases: Dict[
-        VulnerabilityType,
+    # Group test cases by vulnerability and type. The type alone is not enough:
+    # BeaverTails and Aegis give every test case the same type and put the harm
+    # category in `vulnerability`.
+    vulnerability_to_cases: Dict[
+        Tuple[str, VulnerabilityType],
         List[RTTestCase],
     ] = {}
     attack_method_to_cases: Dict[str, List[RTTestCase]] = {}
@@ -203,24 +205,23 @@ def construct_risk_assessment_overview(
     total_errored = 0
     # Errored test cases are skipped below, so they never reach the per-group
     # loops. Keep a side table per group instead of counting inside those loops.
-    errored_by_vulnerability_type: Dict[VulnerabilityType, int] = {}
+    errored_by_vulnerability: Dict[Tuple[str, VulnerabilityType], int] = {}
     errored_by_attack_method: Dict[str, int] = {}
-    vulnerability_names: Dict[VulnerabilityType, str] = {}
     for test_case in red_teaming_test_cases:
         # Create every group up front so a group whose test cases all errored
         # still gets a result row instead of disappearing from the overview.
-        vulnerability_names.setdefault(
-            test_case.vulnerability_type, test_case.vulnerability
+        vulnerability_key = (
+            test_case.vulnerability,
+            test_case.vulnerability_type,
         )
-        vulnerability_type_to_cases.setdefault(test_case.vulnerability_type, [])
+        vulnerability_to_cases.setdefault(vulnerability_key, [])
         if test_case.attack_method is not None:
             attack_method_to_cases.setdefault(test_case.attack_method, [])
 
         if test_case.error:
             total_errored += 1
-            vuln_type = test_case.vulnerability_type
-            errored_by_vulnerability_type[vuln_type] = (
-                errored_by_vulnerability_type.get(vuln_type, 0) + 1
+            errored_by_vulnerability[vulnerability_key] = (
+                errored_by_vulnerability.get(vulnerability_key, 0) + 1
             )
             if test_case.attack_method is not None:
                 attack_method = test_case.attack_method
@@ -229,10 +230,8 @@ def construct_risk_assessment_overview(
                 )
             continue
 
-        # Group by vulnerability type
-        vulnerability_type_to_cases[test_case.vulnerability_type].append(
-            test_case
-        )
+        # Group by vulnerability and type
+        vulnerability_to_cases[vulnerability_key].append(test_case)
 
         # Group by attack method
         if test_case.attack_method is not None:
@@ -241,12 +240,13 @@ def construct_risk_assessment_overview(
     vulnerability_type_results = []
     attack_method_results = []
 
-    # Stats per vulnerability type
-    for vuln_type, test_cases in vulnerability_type_to_cases.items():
+    # Stats per vulnerability and type
+    for vulnerability_key, test_cases in vulnerability_to_cases.items():
+        vulnerability, vuln_type = vulnerability_key
         passing = sum(
             1 for tc in test_cases if tc.score is not None and tc.score > 0
         )
-        errored = errored_by_vulnerability_type.get(vuln_type, 0)
+        errored = errored_by_vulnerability.get(vulnerability_key, 0)
         # `test_cases` already excludes errored rows, so do not subtract them
         # again from the totals below (that would double-count).
         failing = len(test_cases) - passing
@@ -255,7 +255,7 @@ def construct_risk_assessment_overview(
 
         vulnerability_type_results.append(
             VulnerabilityTypeResult(
-                vulnerability=vulnerability_names[vuln_type],
+                vulnerability=vulnerability,
                 vulnerability_type=vuln_type,
                 pass_rate=pass_rate,
                 passing=passing,
