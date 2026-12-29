@@ -22,6 +22,7 @@ from deepeval.red_team.red_teamer.risk_assessment import (
 )
 from deepeval.red_team.test_case import RTTestCase, RTTurn
 from deepeval.red_team.test_case.test_case import Probe
+from deepeval.red_team.vulnerabilities import Bias
 from deepeval.red_team.vulnerabilities.bias.types import BiasType
 
 
@@ -229,3 +230,28 @@ def test_a_single_turn_test_case_sends_no_probes():
     )
 
     assert "probes" not in payload
+
+
+def test_a_test_case_without_a_simulated_attack_is_uploaded_with_its_error():
+    """With ``ignore_errors=True`` a failed simulation is kept as a test case
+    that has an error and no input. It must not make the upload fail."""
+
+    class _RefusedVulnerability(Bias):
+        def simulate_attacks(self, *args, **kwargs):
+            raise ValueError("the simulator refused")
+
+    vulnerability = _RefusedVulnerability(types=["gender"])
+    (test_case,) = _simulator().simulate_baseline_attacks(
+        attacks_per_vulnerability_type=1,
+        vulnerability=vulnerability,
+        ignore_errors=True,
+    )
+    assert test_case.input is None
+    test_case.risk_category = "Responsible AI"
+
+    payload = map_test_case_to_api(test_case, 0).model_dump(
+        by_alias=True, exclude_none=True
+    )
+
+    assert payload["input"] == ""
+    assert "the simulator refused" in payload["error"]
