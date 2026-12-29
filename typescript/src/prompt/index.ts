@@ -15,6 +15,7 @@ import {
   type PromptActionParams,
   type PromptCommit,
   type PromptCommitTestRunList,
+  type PromptCommitTool,
   type PromptDetail,
   type PromptLabel,
   type PromptPullRequest,
@@ -154,6 +155,21 @@ async function requestPrompt(
   return PromptResponseSchema.parse(response);
 }
 
+function resolvePrompt(
+  api: Api,
+  alias: string,
+  projectId?: string,
+): Promise<string> {
+  return resolveId(api, {
+    endpoint: Endpoints.V2_PROMPTS_ENDPOINT,
+    key: "prompts",
+    field: "alias",
+    value: alias,
+    resource: "prompt",
+    projectId,
+  });
+}
+
 /** The list of messages a prompt file holds, or null when it's a text prompt. */
 function messagesIn(
   content: string,
@@ -274,6 +290,18 @@ interface ProjectOption {
   projectId?: string;
 }
 
+/** Where a pull found a commit, and the tools it had. */
+interface PulledCommit extends ProjectOption {
+  api: Api;
+  alias: string;
+  hash: string;
+  /** By id, as JSON to notice changes. */
+  tools: Map<string, string>;
+}
+
+/** For a tool that's pushed with another `Prompt` than the one it came with. */
+const pulledWith = new WeakMap<Tool, PulledCommit>();
+
 interface PageOptions extends ProjectOption {
   page?: number;
   pageSize?: number;
@@ -298,12 +326,14 @@ export class Prompt {
   private _modelSettings: ModelSettings | null = null;
   private _outputType: OutputType | null = null;
   private _outputSchema: OutputSchema | null = null;
-  /** The tools of the commit this holds, by id, as JSON to notice changes. */
-  #pulledTools = new Map<string, string>();
+  /** The last commit pulled. This can be pushed as another prompt since. */
+  #pulled: PulledCommit | null = null;
   /** Whether what this holds is a commit on Confident AI. */
   #synced = false;
   /** What a background fetch gets, while one is wanted. */
   #refreshing: {
+    /** Changing `alias` doesn't change which prompt is fetched. */
+    alias: string;
     selector: PromptSelector;
     seconds: number;
     projectId?: string;
@@ -429,7 +459,7 @@ export class Prompt {
     }
 
     this.stopRefreshing();
-    this.applyPulled(pulled.response, selector);
+    this.applyPulled(pulled.response, key.alias, selector, projectId);
     if (refresh > 0)
       this.startRefreshing(selector, refresh, pulled.fetchedAt, projectId);
 
@@ -454,7 +484,9 @@ export class Prompt {
 
   /** @internal Called with each copy a background fetch returns. */
   public applyRefreshedPrompt(response: PromptResponse): void {
-    if (this.#refreshing) this.applyPulled(response, this.#refreshing.selector);
+    if (!this.#refreshing) return;
+    const { alias, selector, projectId } = this.#refreshing;
+    this.applyPulled(response, alias, selector, projectId);
   }
 
   private startRefreshing(
@@ -472,24 +504,30 @@ export class Prompt {
       fetchPrompt: () =>
         requestPrompt(api, key.alias, selector, projectId, BACKGROUND_REQUEST),
     });
-    this.#refreshing = { selector, seconds, projectId, stop };
+    this.#refreshing = {
+      alias: key.alias,
+      selector,
+      seconds,
+      projectId,
+      stop,
+    };
   }
 
-  /** Whether this keeps up with the latest commit on `branch`. */
+  /** Whether this keeps up with the latest commit on this prompt's `branch`. */
   private isRefreshing(branch: string, projectId?: string): boolean {
-    const { selector, projectId: refreshed } = this.#refreshing ?? {};
+    const { alias, selector, projectId: refreshed } = this.#refreshing ?? {};
     return (
+      alias === this.alias &&
       selector?.by === "latest" &&
       selector.branch === branch &&
       refreshed === projectId
     );
   }
 
-  /** Go on refreshing, but from another branch or alias. */
-  private restartRefreshing(change: { branch?: string; alias?: string }): void {
+  /** Go on refreshing, but from another branch, or this prompt's new alias. */
+  private restartRefreshing(change: { branch?: string } = {}): void {
     const refreshing = this.#refreshing;
     this.stopRefreshing();
-    if (change.alias !== undefined) this.alias = change.alias;
     if (!refreshing) return;
     const { selector, seconds, projectId } = refreshing;
     this.startRefreshing(
@@ -516,7 +554,9 @@ export class Prompt {
 
   private applyPulled(
     response: PromptResponse,
+    alias: string,
     selector: PromptSelector,
+    projectId?: string,
   ): void {
     const { data } = response;
     const isSameCommit = this.#synced && !!data.hash && data.hash === this.hash;
@@ -539,43 +579,65 @@ export class Prompt {
     this._outputType = data.outputType || null;
     this._outputSchema = data.outputSchema || null;
     this._tools = data.tools?.map((tool) => new Tool(tool)) ?? null;
-    this.#pulledTools = new Map(
-      this._tools?.map((tool) => [tool.id, JSON.stringify(tool)]),
-    );
+    const pulled: PulledCommit = {
+      api: this.api,
+      alias,
+      projectId,
+      hash: this.hash,
+      tools: new Map(
+        this._tools?.map((tool) => [tool.id, JSON.stringify(tool)]),
+      ),
+    };
+    this.#pulled = pulled;
+    this._tools?.forEach((tool) => pulledWith.set(tool, pulled));
   }
 
   /**
    * A pull leaves out part of a tool's schema, such as `enum`, so pushing back
    * what it returned would change the tool for every prompt that uses it. One
-   * that wasn't changed is sent as the version the commit has instead.
+   * that wasn't changed is sent as the version the pulled commit has instead, or
+   * in full to another project, which doesn't have that version.
    */
   private async toolInputs(
     tools: Tool[],
     projectId?: string,
   ): Promise<Record<string, unknown>[]> {
-    const isUnchanged = (tool: Tool) =>
-      this.#pulledTools.get(tool.id) === JSON.stringify(tool);
-    if (!tools.some(isUnchanged))
-      return tools.map((tool) => tool.toPushInput());
-    const { data } = await callApi<{
-      tools?: { id: string; version: string }[];
-    }>(this.api, {
+    const scope = this.api.projectFingerprint(projectId);
+    const fetched = new Map<
+      PulledCommit,
+      Promise<Map<string, PromptCommitTool>>
+    >();
+    return Promise.all(
+      tools.map(async (tool) => {
+        const pulled = [this.#pulled, pulledWith.get(tool)].find(
+          (commit) => commit?.tools.get(tool.id) === JSON.stringify(tool),
+        );
+        if (!pulled) return tool.toPushInput();
+        if (!fetched.has(pulled)) fetched.set(pulled, this.toolsOf(pulled));
+        const original = (await fetched.get(pulled))?.get(tool.id);
+        if (!original) return tool.toPushInput();
+        const { id, version, name, description, mode, schema } = original;
+        return pulled.api.projectFingerprint(pulled.projectId) === scope
+          ? { id, version }
+          : { name, description, mode, schema };
+      }),
+    );
+  }
+
+  /** Read from where it was pulled, which needn't be where this is pushed. */
+  private async toolsOf({
+    api,
+    alias,
+    hash,
+    projectId,
+  }: PulledCommit): Promise<Map<string, PromptCommitTool>> {
+    const { data } = await callApi<{ tools?: PromptCommitTool[] }>(api, {
       method: HttpMethods.GET,
       endpoint: Endpoints.V2_PROMPT_COMMIT_ENDPOINT,
-      path: {
-        promptId: await this.resolvePromptId(projectId),
-        hash: this.hash,
-      },
+      path: { promptId: await resolvePrompt(api, alias, projectId), hash },
       projectId,
     });
-    const versions = new Map(
-      data.tools?.map(({ id, version }) => [id, version]),
-    );
-    return tools.map((tool) =>
-      isUnchanged(tool)
-        ? { id: tool.id, version: versions.get(tool.id) }
-        : tool.toPushInput(),
-    );
+    return new Map(data.tools?.map((tool) => [tool.id, tool]));
   }
 
   /** Returns the new version, such as `00.00.02`. */
@@ -670,7 +732,8 @@ export class Prompt {
     const interpolationType =
       pushed.interpolationType || this._interpolationType || "FSTRING";
     const modelSettings = pushed.modelSettings ?? this._modelSettings;
-    const tools = this._normalizeTools(pushed.tools) ?? this._tools;
+    // Not `pushed.tools`, whose tools are copies that weren't pulled.
+    const tools = this._normalizeTools(options?.tools) ?? this._tools;
     // The API takes any schema to mean the output type is `SCHEMA`, so one the
     // prompt already had isn't sent along with another type.
     const requestedType = pushed.outputType ?? this._outputType;
@@ -943,7 +1006,9 @@ export class Prompt {
     });
     const previousAlias = this.requireAlias();
     this.forgetAll(projectId);
-    this.restartRefreshing({ alias: newAlias });
+    this.alias = newAlias;
+    if (this.#pulled?.alias === previousAlias) this.#pulled.alias = newAlias;
+    if (this.#refreshing?.alias === previousAlias) this.restartRefreshing();
     reportSuccess(
       `Prompt successfully renamed from '${previousAlias}' to '${newAlias}'!`,
       link,
@@ -962,6 +1027,8 @@ export class Prompt {
     this.stopRefreshing();
     this.forgetAll(projectId);
     this.forgetCommit();
+    // Its commits can't be read anymore.
+    if (this.#pulled?.alias === this.alias) this.#pulled?.tools.clear();
     reportSuccess(`Prompt '${this.alias}' successfully deleted!`);
   }
 
@@ -1317,14 +1384,7 @@ export class Prompt {
   }
 
   private async resolvePromptId(projectId?: string): Promise<string> {
-    return resolveId(this.api, {
-      endpoint: Endpoints.V2_PROMPTS_ENDPOINT,
-      key: "prompts",
-      field: "alias",
-      value: this.requireAlias(),
-      resource: "prompt",
-      projectId,
-    });
+    return resolvePrompt(this.api, this.requireAlias(), projectId);
   }
 
   private async resolveBranchId(
@@ -1363,7 +1423,6 @@ export class Prompt {
     this._version = null;
     this._label = null;
     this._promptVersionId = null;
-    this.#pulledTools.clear();
     this.#synced = false;
   }
 

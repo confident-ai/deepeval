@@ -43,9 +43,11 @@ beforeEach(() => {
     },
   };
   send.mockReset();
-  send.mockImplementation(async (method, url) => ({
-    data: routes[`${method} ${url}`] ?? { id: "new" },
-  }));
+  send.mockImplementation(async (...request) => {
+    const [method, endpoint, , , , urlParams = {}] = request;
+    const url = endpoint.replace(/:(\w+)/g, (_, name) => urlParams[name]);
+    return { data: routes[`${method} ${url}`] ?? { id: "new" } };
+  });
   jest.spyOn(console, "log").mockImplementation(() => {});
 });
 afterEach(() => jest.useRealTimers());
@@ -133,6 +135,18 @@ describe("prompts", () => {
     expect(send).toHaveBeenCalledTimes(1);
     // Stops the background fetches.
     await renamed.pull({ refresh: 0 });
+  });
+
+  test("what's pushed under another alias isn't refreshed away", async () => {
+    jest.useFakeTimers();
+    const pulled = { type: "TEXT", text: "one", hash: "h" };
+    routes["GET /v1/prompts/support/commits/latest"] = pulled;
+    const copy = prompt();
+    await copy.pull({ refresh: 60, defaultToCache: false });
+    copy.alias = "help";
+    await copy.push({ text: "two" });
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(copy.interpolate()).toBe("two");
   });
 
   test("load() reads text and messages", async () => {

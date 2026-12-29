@@ -11,7 +11,7 @@ import {
 import { finishTestRun } from "@/evaluate/test-run/finish";
 import { resolveHyperparameters } from "@/evaluate/hyperparameters";
 import type { MetricData } from "@/evaluate/types";
-import { ModelProvider, Prompt } from "@/prompt";
+import { ModelProvider, Prompt, type ModelSettings } from "@/prompt";
 import { ConversationalTestCase, LLMTestCase, Turn } from "@/test-case";
 
 type Body = Record<string, any>;
@@ -179,14 +179,14 @@ test("a prompt that's only in code is pushed, to refer to it", async () => {
 });
 
 test("a prompt's settings are checked before they're sent", async () => {
-  const push = (provider: string) =>
-    new Prompt({ alias: "a" }).push({
-      text: "hi",
-      modelSettings: { provider },
-    });
-  await expect(push("openai")).rejects.toThrow("OPEN_AI");
-  await push(ModelProvider.OPEN_AI);
-  expect(sent).toHaveLength(1);
+  const push = (modelSettings: ModelSettings) =>
+    new Prompt({ alias: "a" }).push({ text: "hi", modelSettings });
+  await expect(push({ verbosity: "loud" as never })).rejects.toThrow("HIGH");
+  expect(sent).toHaveLength(0);
+  // Confident AI can have providers this version doesn't know.
+  await push({ provider: "NEW_PROVIDER" });
+  await push({ provider: ModelProvider.OPEN_AI });
+  expect(sent).toHaveLength(2);
 });
 
 describe("dataset files", () => {

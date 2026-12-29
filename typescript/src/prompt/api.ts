@@ -17,6 +17,16 @@ export interface PromptLabel {
   version: string;
 }
 
+/** A tool as a commit has it. Pulling a prompt gives less of its schema. */
+export interface PromptCommitTool {
+  id: string;
+  version: string;
+  name: string;
+  description: string | null;
+  mode: string;
+  schema: Record<string, unknown>;
+}
+
 export interface PromptCommit {
   id: string;
   hash: string;

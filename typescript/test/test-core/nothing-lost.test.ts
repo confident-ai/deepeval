@@ -362,4 +362,65 @@ describe("prompts", () => {
       expect.objectContaining({ name: "two", description: "New" }),
     ]);
   });
+
+  describe("tools pushed somewhere else than they were pulled from", () => {
+    const schema = {
+      type: "object",
+      properties: { size: { type: "string", enum: ["S", "L"] } },
+    };
+    const definition = {
+      name: "one",
+      description: null,
+      mode: "STRICT",
+      schema,
+    };
+    const pinned = [{ id: "one", version: "00.00.01" }];
+
+    const pull = async () => {
+      send.mockImplementation(async (_method, endpoint) => {
+        if (endpoint === "/v2/prompts/p/commits/h")
+          return { data: { tools: [{ ...pinned[0], ...definition }] } };
+        // There's no prompt named "copy" yet.
+        if (endpoint === "/v2/prompts" && !body())
+          return { data: { prompts: [{ id: "p", alias: "a" }] } };
+        const structuredSchema = { id: "one", name: null, fields: [] };
+        const tools = [
+          { ...definition, id: "one", description: "", structuredSchema },
+        ];
+        return { data: { type: "TEXT", hash: "h", text: "t", tools } };
+      });
+      const prompt = new Prompt({ alias: "a" });
+      await prompt.pull({ refresh: 0, defaultToCache: false });
+      return prompt;
+    };
+
+    test("to another alias", async () => {
+      const prompt = await pull();
+      prompt.alias = "copy";
+      await prompt.push();
+      expect(body()).toMatchObject({ alias: "copy", tools: pinned });
+    });
+
+    test("to another project, which doesn't have their versions", async () => {
+      const prompt = await pull();
+      await prompt.push({ projectId: "other" });
+      expect(body().tools).toEqual([definition]);
+    });
+
+    test("with another prompt", async () => {
+      const { tools } = await pull();
+      await new Prompt({ alias: "copy" }).push({ text: "t", tools: tools! });
+      expect(body().tools).toEqual(pinned);
+    });
+
+    test("with text from a file", async () => {
+      const prompt = await pull();
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), "prompts-"));
+      const file = path.join(directory, "copy.txt");
+      fs.writeFileSync(file, "New");
+      await prompt.load(file);
+      await prompt.push();
+      expect(body()).toMatchObject({ text: "New", tools: pinned });
+    });
+  });
 });
