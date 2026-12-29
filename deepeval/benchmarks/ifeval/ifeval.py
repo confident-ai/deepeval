@@ -22,7 +22,7 @@ from deepeval.telemetry import capture_benchmark_run
 class IFEvalResult(DeepEvalBaseBenchmarkResult):
     model_config = make_model_config(arbitrary_types_allowed=True)
     instruction_breakdown: dict[str, Any]
-    predictions: "pd.DataFrame"
+    predictions: Any
 
 
 class IFEvalInstructionVerifier:
