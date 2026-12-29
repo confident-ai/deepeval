@@ -1,5 +1,6 @@
 import re
-from typing import List, Tuple
+from itertools import takewhile
+from typing import List, Optional, Tuple
 
 # Differences the LLM judge is told are harmless are normalised away first,
 # so both modes agree on what counts as a misheard word.
@@ -26,7 +27,7 @@ NUMBER_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
 
 def _number_words_to_digits(words: List[str]) -> List[str]:
     converted: List[str] = []
-    total = current = 0
+    total = current = scale = 0
     last = None
 
     def flush():
@@ -36,21 +37,55 @@ def _number_words_to_digits(words: List[str]) -> List[str]:
         total = current = 0
         last = None
 
+    def digits_role(index: int) -> Optional[str]:
+        """Whether digits "start" a number written with a scale word, as in
+        "5 million", "continue" one, as the "50" of "2 hundred 50", or are
+        a number of their own (None)."""
+        if index >= len(words) or not words[index].isdecimal():
+            return None
+        before = words[index - 1] if index > 0 else ""
+        after = words[index + 1] if index + 1 < len(words) else ""
+        if before.isdecimal() or after.isdecimal():
+            # One piece of a longer number, such as "2.5" in "2.5 million".
+            return None
+        if after not in NUMBER_SCALES:
+            if last == "scale" and int(words[index]) < scale:
+                return "continue"
+            return None
+        own_scale = max(
+            NUMBER_SCALES[word]
+            for word in takewhile(NUMBER_SCALES.get, words[index + 1 :])
+        )
+        # "5 million 3 thousand" is one number, "5 million 3 million" two.
+        if last == "scale" and (own_scale < scale or scale == 100 < own_scale):
+            return "continue"
+        return "start"
+
     for index, word in enumerate(words):
         following = words[index + 1] if index + 1 < len(words) else None
         if (
             word == "and"
             and last == "scale"
-            and (following in NUMBER_UNITS or following in NUMBER_TENS)
+            and (
+                following in NUMBER_UNITS
+                or following in NUMBER_TENS
+                or digits_role(index + 1) == "continue"
+            )
         ):
             continue
-        if word in NUMBER_UNITS:
-            if last in ("unit", "teen"):
+        role = digits_role(index)
+        if role is not None:
+            if role == "start":
+                flush()
+            current += int(word)
+            last = "digits"
+        elif word in NUMBER_UNITS:
+            if last in ("unit", "teen", "digits"):
                 flush()
             current += NUMBER_UNITS[word]
             last = "unit" if NUMBER_UNITS[word] < 10 else "teen"
         elif word in NUMBER_TENS:
-            if last in ("unit", "teen", "ten"):
+            if last in ("unit", "teen", "ten", "digits"):
                 flush()
             current += NUMBER_TENS[word]
             last = "ten"
@@ -60,6 +95,7 @@ def _number_words_to_digits(words: List[str]) -> List[str]:
             else:
                 total += current * NUMBER_SCALES[word]
                 current = 0
+            scale = NUMBER_SCALES[word]
             last = "scale"
         else:
             flush()

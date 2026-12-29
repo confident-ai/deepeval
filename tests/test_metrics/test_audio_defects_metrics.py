@@ -197,15 +197,35 @@ def _dead_streams_heard(tmp_path, before, across):
     return metric.score_breakdown["events"]
 
 
-def test_a_pause_after_a_finished_sentence_is_not_a_dead_stream(tmp_path):
-    assert (
-        _dead_streams_heard(
-            tmp_path,
+@pytest.mark.parametrize(
+    "before,across",
+    [
+        (
             "Let me check on that for you.",
             "Let me check on that for you. Your order shipped today.",
-        )
-        == []
-    )
+        ),
+        (
+            "Your budget is 5 million.",
+            "Your budget is 5 million. Your order shipped today.",
+        ),
+        (
+            "Your budget is five million.",
+            "Your budget is five million. Your order shipped today.",
+        ),
+        (
+            "This is a follow-up.",
+            "This is a follow up. Your order shipped today.",
+        ),
+        (
+            "This is a follow up.",
+            "This is a follow-up. Your order shipped today.",
+        ),
+    ],
+)
+def test_a_pause_after_a_finished_sentence_is_not_a_dead_stream(
+    tmp_path, before, across
+):
+    assert _dead_streams_heard(tmp_path, before, across) == []
 
 
 @pytest.mark.parametrize(
