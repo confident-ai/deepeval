@@ -107,6 +107,9 @@ class SpeakingRateMetric(BaseDefectMetric):
         margin = (
             SECOND_CHECK_MARGIN if self.audio_decision_model is not None else 0
         )
+        midpoint = (
+            self.min_syllables_per_second + self.max_syllables_per_second
+        ) / 2
         eligible_turns = []
         defects = []
         for turn, reply in measurements.items():
@@ -133,12 +136,14 @@ class SpeakingRateMetric(BaseDefectMetric):
                 )
                 continue
             eligible_turns.append(turn)
-            if rate < self.min_syllables_per_second + margin:
-                event_type = "too_slow"
-            elif rate > self.max_syllables_per_second - margin:
-                event_type = "too_fast"
-            else:
+            if (
+                self.min_syllables_per_second + margin
+                <= rate
+                <= self.max_syllables_per_second - margin
+            ):
                 continue
+            # When the hybrid margins overlap, ask about the nearer limit.
+            event_type = "too_slow" if rate <= midpoint else "too_fast"
             defects.append(
                 VoiceEvent(
                     type=event_type,
