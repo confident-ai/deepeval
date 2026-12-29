@@ -146,7 +146,7 @@ async function findSameMeaning(
   closest = closest.slice(0, topK);
   if (closest.length === 0) return undefined;
   const sameAs = await askWhichIsSame(classifier, proposed, reason, closest);
-  return closest.find(({ name }) => name === sameAs);
+  return sameAs === undefined ? undefined : findByName(sameAs, closest);
 }
 
 const rank = (labels: Label[], scoreOf: (label: Label) => number) =>

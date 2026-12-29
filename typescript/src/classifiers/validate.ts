@@ -1,6 +1,7 @@
 import {
   BaseClassifier,
   normalizeLabel,
+  NONE_LABEL,
   type ClassifiableTestCase,
 } from "@/classifiers/base-classifier";
 import { DeepEvalError } from "@/errors";
@@ -42,7 +43,11 @@ export function validateClassifiers(
       if (!classifier.hasFixedLabels) continue;
       const labels = classifier.labels.map((label) => label.name);
       // As `isSuccessful()` compares them.
-      const known = new Set(labels.map(normalizeLabel));
+      const known = new Set(
+        [...labels, ...(classifier.allowNone ? [NONE_LABEL] : [])].map(
+          normalizeLabel,
+        ),
+      );
       const invalid = [expected]
         .flat()
         .find((label) => !known.has(normalizeLabel(label)));

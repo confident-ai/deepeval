@@ -32,6 +32,12 @@ function writeKeystore(data: KeystoreData): void {
   fs.writeFileSync(file, JSON.stringify(data), "utf-8");
 }
 
+/** Ollama takes no key. This stands in for one, to tell it from other servers. */
+const OLLAMA_PLACEHOLDER = "ollama";
+
+export const isSecretValue = (name: string, value: string): boolean =>
+  isSecretSetting(name) && value !== OLLAMA_PLACEHOLDER;
+
 /** `null` removes a key. Secrets are skipped rather than written in plaintext. */
 export function updateKeystore(updates: Record<string, string | null>): void {
   const data = readKeystore();
@@ -45,7 +51,7 @@ export function updateKeystore(updates: Record<string, string | null>): void {
       }
       continue;
     }
-    if (isSecretSetting(key)) {
+    if (isSecretValue(key, value)) {
       console.warn(
         `${key} is a secret setting, refusing to persist it to ` +
           `${HIDDEN_DIR}/${KEY_FILE}. Keep secrets in .env or .env.local instead.`,

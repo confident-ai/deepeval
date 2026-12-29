@@ -10,25 +10,25 @@ import { NONE_LABEL } from "@/classifiers/base-classifier";
 import type { Classifier } from "@/classifiers/classifier";
 import {
   fieldsOf,
-  fitText,
+  fitFields,
   fitTrace,
   fitTurns,
   singleTurnFields,
   traceOf,
   turnsOf,
 } from "@/classifiers/content";
-import {
-  generate,
-  isProgrammingError,
-  stopwatch,
-} from "@/classifiers/generate";
+import { generate, isUnreadable, stopwatch } from "@/classifiers/generate";
+import { findByName, saysNothingApplies } from "@/classifiers/labels";
 import { CandidateLabelsSchema } from "@/classifiers/schema";
-import { jsonable, type JsonObject } from "@/classifiers/serialize";
+import { jsonable, serialize, type JsonObject } from "@/classifiers/serialize";
 import { EvalMode } from "@/config/eval-mode";
 import { recordConfidence } from "@/metrics/system-one/decision";
 import { initializeModel } from "@/metrics/utils";
 import type { DeepEvalBaseSystemOneModel } from "@/models/system-one/base-system-one-model";
-import { JEV_MAX_REQUEST_TOKENS } from "@/models/system-one/constants";
+import {
+  JEV_MAX_REQUEST_TOKENS,
+  JEV_MAX_STATE_TOKENS,
+} from "@/models/system-one/constants";
 import { estimateTokens, pythonJson } from "@/models/system-one/limits";
 import type {
   ChoiceAnswer,
@@ -41,6 +41,8 @@ import { ConversationalTestCase } from "@/test-case";
 const CANDIDATE_COUNT = 5;
 const DEFAULT_MIN_PROBABILITY = 0.5;
 const REQUEST_TOKEN_MARGIN = 2_000;
+/** On the low side, as quotes and line breaks take more once they're JSON. */
+const CHARS_PER_TOKEN = 2.5;
 const NO_ISSUE_LABEL = "NO_ISSUE";
 const NO_ISSUE_DESCRIPTION =
   "The agent behaved correctly; none of these describe a problem in what the agent did.";
@@ -84,7 +86,7 @@ export async function classifyWithDecisionModel(
   classifiers.forEach((classifier) => classifier.start(testCase));
   const content = contentOf(
     testCase,
-    classifiers[0].maxContentChars,
+    contentBudget(classifiers[0].maxContentChars, model),
     options.metadataDescription,
   );
 
@@ -125,11 +127,23 @@ export async function classifyWithDecisionModel(
     content,
     suggested.filter(({ labels }) => labels.length > 0),
   );
+  for (const { classifier, labels } of suggested)
+    reuseLabel(classifier, labels);
   const suggesting = stopSuggesting();
   for (const classifier of undecided)
     classifier.steps.suggestion = classifier.snapshot(suggesting);
 
   classifiers.forEach(finish);
+}
+
+/** What's asked for, or less when that's all the model takes. */
+function contentBudget(
+  maxContentChars: number,
+  { maxStateTokens = JEV_MAX_STATE_TOKENS }: DeepEvalBaseSystemOneModel,
+): number {
+  if (maxStateTokens === null) return maxContentChars;
+  const tokens = Math.max(maxStateTokens - REQUEST_TOKEN_MARGIN, 0);
+  return Math.min(maxContentChars, Math.floor(tokens * CHARS_PER_TOKEN));
 }
 
 function sharedModel(classifiers: Classifier[]): DeepEvalBaseSystemOneModel {
@@ -386,21 +400,20 @@ function contentOf(
   const traced = !isConversation && testCase._traceDict != null;
   let state: JsonObject;
   if (isConversation) {
-    const fields = fieldsOf(testCase);
+    const fields = fitFields(
+      fieldsOf(testCase),
+      Math.floor(budget / 2),
+      serialize,
+    );
     state = {
-      turns: fitTurns(turnsOf(testCase), budget),
+      turns: fitTurns(turnsOf(testCase), budget - serialize(fields).length),
       ...(Object.keys(fields).length > 0 && { test_case: fields }),
     };
   } else if (traced) {
     state = { trace: fitTrace(traceOf(testCase), budget) };
   } else {
     state = {
-      test_case: Object.fromEntries(
-        Object.entries(singleTurnFields(testCase)).map(([name, value]) => [
-          name,
-          typeof value === "string" ? fitText(value, budget) : value,
-        ]),
-      ),
+      test_case: fitFields(singleTurnFields(testCase), budget, serialize),
     };
   }
   const { metadata } = testCase;
@@ -445,19 +458,37 @@ async function proposeLabels(
       1,
     ));
   } catch (error) {
-    if (isProgrammingError(error)) throw error;
-    return [];
+    // Anything else means that nothing was proposed, not that nothing fits.
+    if (!isUnreadable(error)) throw error;
+    proposed = [];
   }
-  const taken = new Set(
-    classifier.labels.map(({ name }) => name.toLowerCase()),
+  // Those found for earlier test cases come first, to be used again.
+  const known = classifier.labelPool.labels.filter(
+    ({ name }) => !findByName(name, classifier.labels),
   );
-  const candidates: Label[] = [];
+  const added: Label[] = [];
   for (const each of proposed) {
     const name = each.name.trim();
     const description = each.description.trim();
-    if (!name || !description || taken.has(name.toLowerCase())) continue;
-    taken.add(name.toLowerCase());
-    candidates.push({ name, description });
+    if (
+      !name ||
+      !description ||
+      [NONE_LABEL, NO_ISSUE_LABEL].includes(name.toUpperCase()) ||
+      saysNothingApplies(name, classifier.name) ||
+      findByName(name, [...classifier.labels, ...known, ...added])
+    )
+      continue;
+    added.push({ name, description });
   }
-  return candidates.slice(0, CANDIDATE_COUNT);
+  const max = classifier.labelDiscoveryConfig?.maxNewLabels ?? CANDIDATE_COUNT;
+  return [...known, ...added.slice(0, Math.min(max, CANDIDATE_COUNT))];
+}
+
+/** Keep the label that was picked for the test cases after this one. */
+function reuseLabel(classifier: Classifier, proposed: Label[]): void {
+  const pool = classifier.labelPool.labels;
+  for (const { label } of classifier.classifications) {
+    const picked = proposed.find(({ name }) => name === label);
+    if (picked && !findByName(picked.name, pool)) pool.push(picked);
+  }
 }

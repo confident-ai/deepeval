@@ -97,16 +97,12 @@ export abstract class BaseClassifier {
     return copyInstance(this);
   }
 
-  /** What a result depends on, or `undefined` if it can't be reused. */
+  /**
+   * What a result depends on, for one to be reused. It isn't by default, as a
+   * classifier of your own can have options that aren't known here.
+   */
   cacheConfiguration(): Record<string, unknown> | undefined {
-    return {
-      labels: this.labels,
-      description: this.description,
-      evaluationModel: this.evaluationModel,
-      includeReason: this.includeReason,
-      allowNone: this.allowNone,
-      multiLabel: this.multiLabel,
-    };
+    return undefined;
   }
 
   /** Whether it only ever assigns `labels`. */
@@ -130,7 +126,12 @@ export abstract class BaseClassifier {
       const assigned = new Set(
         labels.filter((label) => label !== undefined).map(normalizeLabel),
       );
-      if (Array.isArray(expectedLabel)) {
+      if (
+        typeof expectedLabel === "string" &&
+        normalizeLabel(expectedLabel) === normalizeLabel(NONE_LABEL)
+      ) {
+        this.success = assigned.size === 0;
+      } else if (Array.isArray(expectedLabel)) {
         const expected = new Set(expectedLabel.map(normalizeLabel));
         this.success =
           expected.size === assigned.size &&

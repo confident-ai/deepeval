@@ -91,7 +91,11 @@ export function verifyEvidence(
         turnIndex === (item.turn_index ?? undefined) &&
         spanIndex === (item.span_index ?? undefined),
     );
-    const found = findSource(quote, [...cited, ...sources]);
+    const found =
+      quote.length < MIN_QUOTE_CHARS
+        ? // Short enough to be anywhere, so only where it's said to be.
+          findExactly(quote, cited)
+        : findSource(quote, [...cited, ...sources]);
     verified.push({
       field: found?.source.field ?? item.field,
       quote: found?.quote ?? quote,
@@ -148,11 +152,17 @@ function textsOf(value: unknown): string[] {
   return [...items, pyRepr(value), pythonJson(JSON.parse(json)), json];
 }
 
+function findExactly(quote: string, sources: Source[]) {
+  const source = sources.find(({ texts }) =>
+    texts.some((text) => text.includes(quote)),
+  );
+  return source && { quote, source };
+}
+
 function findSource(
   quote: string,
   sources: Source[],
 ): { quote: string; source: Source } | undefined {
-  if (quote.length < MIN_QUOTE_CHARS) return undefined;
   const unescaped = quote
     .replaceAll("\\n", "\n")
     .replaceAll("\\r", "\r")

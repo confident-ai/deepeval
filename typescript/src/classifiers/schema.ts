@@ -92,11 +92,15 @@ export function classificationSchema(options: {
       if (data === null || typeof data !== "object") return data;
       const { labels } = data as { labels?: unknown };
       // The judge can answer with a single one, outside of a list.
-      if (labels === undefined && "label" in data)
-        return { labels: keepValid([data], item) };
-      return Array.isArray(labels)
-        ? { ...data, labels: keepValid(labels, item) }
-        : data;
+      const answers = labels === undefined && "label" in data ? [data] : labels;
+      if (!Array.isArray(answers)) return data;
+      const read = answers.map((answer) =>
+        typeof answer === "string" ? { label: answer } : answer,
+      );
+      const valid = keepValid(read, item);
+      // None that can be read isn't the same as none that fits, so it has to
+      // fail, for the judge to be asked again.
+      return { ...data, labels: valid.length ? valid : read };
     },
     z.object({ labels: z.array(item) }),
   );

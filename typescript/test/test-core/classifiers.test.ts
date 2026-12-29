@@ -158,6 +158,43 @@ describe("Classifier", () => {
     expect(strict.error).toBe("Judge returned no usable label.");
   });
 
+  it("doesn't take an answer it can't read for no label", async () => {
+    const options = { multiLabel: true, allowNone: true };
+    const strings = classifier(
+      new ScriptedLLM({ labels: ["Billing"] }),
+      options,
+    );
+    expect(await strings.classify(testCase())).toBe("Billing");
+    const unreadable = new ScriptedLLM({ labels: [{ name: "Billing" }] });
+    await expect(
+      classifier(unreadable, options).classify(testCase()),
+    ).rejects.toThrow();
+  });
+
+  it("can expect no label, and ignores spaces around names", async () => {
+    const none = classifier(new ScriptedLLM({ label: "NONE", reason: "" }), {
+      allowNone: true,
+    });
+    await none.classify(testCase());
+    expect(none.isSuccessful("none")).toBe(true);
+    expect(none.isSuccessful("Billing")).toBe(false);
+    const spaced = classifier(
+      new ScriptedLLM({ label: "Refund", reason: "" }),
+      {
+        labels: ["Refund ", "Billing"],
+      },
+    );
+    expect(await spaced.classify(testCase())).toBe("Refund");
+  });
+
+  it("shows the answer even when the input is far too long", async () => {
+    const model = new ScriptedLLM({ label: "Billing", reason: "" });
+    await classifier(model).classify(
+      testCase({ input: "x".repeat(200_000), actualOutput: "I CANNOT HELP" }),
+    );
+    expect(model.prompts[0]).toContain("I CANNOT HELP");
+  });
+
   it("matches expected labels by the rule that scores them", () => {
     const expecting = (label: string) => () =>
       validateClassifiers(

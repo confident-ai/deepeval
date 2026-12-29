@@ -94,8 +94,18 @@ export function singleTurnFields(testCase: LLMTestCase): JsonObject {
   return fields;
 }
 
-export const describeSingleTurn = (testCase: LLMTestCase) =>
-  describeFields(singleTurnFields(testCase), SINGLE_TURN_FIELDS);
+export function describeSingleTurn(
+  testCase: LLMTestCase,
+  budget: number,
+): string {
+  const fields = singleTurnFields(testCase);
+  const describe = (shown: JsonObject) =>
+    describeFields(shown, SINGLE_TURN_FIELDS);
+  const whole = describe(fields);
+  if (whole.length <= budget) return whole;
+  const titles = whole.length - lengthOf(fields, pyRepr);
+  return fitText(describe(fitFields(fields, budget - titles, pyRepr)), budget);
+}
 
 export const describeConversation = (testCase: ConversationalTestCase) =>
   describeFields(fieldsOf(testCase), MULTI_TURN_FIELDS);
@@ -211,6 +221,41 @@ export function fitText(text: string, budget: number): string {
   return text.slice(0, kept) + TRUNCATION_MARKER;
 }
 
+type Show = (value: unknown) => string;
+
+const shownAs = (value: unknown, show: Show) =>
+  typeof value === "string" ? value : show(value);
+
+const lengthOf = (fields: JsonObject, show: Show) =>
+  Object.values(fields).reduce<number>(
+    (sum, value) => sum + shownAs(value, show).length,
+    0,
+  );
+
+/**
+ * Shortens the longest fields, so that one long field, such as a document in the
+ * input, doesn't push out the answer that's being judged.
+ */
+export function fitFields(
+  fields: JsonObject,
+  budget: number,
+  show: Show,
+): JsonObject {
+  if (lengthOf(fields, show) <= budget) return fields;
+  const texts = Object.entries(fields)
+    .map(([name, value]) => ({ name, text: shownAs(value, show) }))
+    .sort((a, b) => a.text.length - b.text.length);
+  const fitted = { ...fields };
+  let left = Math.max(budget, 0);
+  texts.forEach(({ name, text }, i) => {
+    // What the shorter ones didn't need goes to the longer ones.
+    const share = Math.floor(left / (texts.length - i));
+    if (text.length > share) fitted[name] = fitText(text, share);
+    left -= Math.min(text.length, share);
+  });
+  return fitted;
+}
+
 /** Drops the least important spans. Text when that isn't enough. */
 export function fitTrace(
   trace: JsonObject,
@@ -226,10 +271,14 @@ export function fitTrace(
     const fitted = remaining.length ? { ...rest, spans: remaining } : rest;
     if (serialize(fitted).length <= budget) return fitted;
   }
-  return fitText(serialize(rest), budget);
+  const names = serialize(rest).length - lengthOf(rest, serialize);
+  const fitted = fitFields(rest, budget - names, serialize);
+  return serialize(fitted).length <= budget
+    ? fitted
+    : fitText(serialize(fitted), budget);
 }
 
-/** Drops the earliest turns, and then the end of the last one. */
+/** Drops the earliest turns, and then the ends of what the last one has. */
 export function fitTurns(turns: JsonObject[], budget: number): JsonObject[] {
   // Each turn's own length, plus the ", " or bracket beside it.
   const sizes = turns.map((turn) => pyRepr(turn).length + 2);
@@ -238,13 +287,13 @@ export function fitTurns(turns: JsonObject[], budget: number): JsonObject[] {
   while (first < turns.length - 1 && total > budget) total -= sizes[first++];
   const kept = turns.slice(first);
   const last = kept[kept.length - 1];
-  if (total > budget && typeof last?.content === "string")
+  if (last && total > budget) {
+    const { index, role, ...rest } = last;
     kept[kept.length - 1] = {
-      ...last,
-      content: fitText(
-        last.content,
-        Math.max(last.content.length - (total - budget), 0),
-      ),
+      ...(index !== undefined && { index }),
+      role,
+      ...fitFields(rest, lengthOf(rest, pyRepr) - (total - budget), pyRepr),
     };
+  }
   return kept;
 }

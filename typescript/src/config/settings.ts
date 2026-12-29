@@ -3,6 +3,7 @@ import { Environment } from "@/tracing/utils";
 import { cameFromDotenv, loadDotenvFiles } from "@/config/dotenv-load";
 import { DotenvHandler } from "@/config/dotenv-handler";
 import {
+  isSecretValue,
   keystoreLocation,
   readKeystore,
   updateKeystore,
@@ -248,7 +249,7 @@ export function editSettings(
 
   const keystoreUpdates: Record<string, string | null> = {};
   for (const [name, text] of Object.entries(updated)) {
-    if (!isSecretSetting(name)) keystoreUpdates[name] = text;
+    if (!isSecretValue(name, text)) keystoreUpdates[name] = text;
   }
   for (const name of removed) keystoreUpdates[name] = null;
   if (Object.keys(keystoreUpdates).length > 0) updateKeystore(keystoreUpdates);

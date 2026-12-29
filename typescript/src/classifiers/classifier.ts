@@ -189,7 +189,8 @@ export interface ClassificationPrompt {
   evidenceFields: string[];
 }
 
-function resolveClassifierEvalMode(evalMode?: ClassifierEvalMode) {
+/** @internal */
+export function resolveClassifierEvalMode(evalMode?: ClassifierEvalMode) {
   if (evalMode === undefined)
     // There's nothing for the LLM to extract first, so no `hybrid`.
     return configuredEvalMode() === EvalMode.SYSTEM_ONE
@@ -262,7 +263,10 @@ export class Classifier extends BaseClassifier {
 
     this.labelDiscoveryConfig = discovery && {
       ...discovery,
-      embeddingModel: initializeEmbeddingModel(discovery.embeddingModel),
+      // A decision model picks from the labels, so none are compared.
+      ...(!decides && {
+        embeddingModel: initializeEmbeddingModel(discovery.embeddingModel),
+      }),
     };
     this.labelPool = {
       labels: discovery?.candidateLabels?.length
@@ -313,7 +317,12 @@ export class Classifier extends BaseClassifier {
     // Its labels depend on the test cases before.
     if (this.labelDiscoveryConfig) return undefined;
     return {
-      ...super.cacheConfiguration(),
+      labels: this.labels,
+      description: this.description,
+      evaluationModel: this.evaluationModel,
+      includeReason: this.includeReason,
+      allowNone: this.allowNone,
+      multiLabel: this.multiLabel,
       evalMode: this.evalMode,
       templateClass: this.templateClass,
       maxContentChars: this.maxContentChars,
@@ -449,6 +458,12 @@ export class Classifier extends BaseClassifier {
         ({ label }) => !declared.includes((label as string).toLowerCase()),
       );
       this.take(discoverer);
+      if (!this.classifications.length && this.error === undefined) {
+        this.reason = this.includeReason
+          ? "None of the labels fit, and no new one was found."
+          : undefined;
+        if (!this.allowNone) this.error = this.describeUnresolved(undefined);
+      }
       this.steps.suggestion = discoverer.steps.classification;
       this.steps.labelDiscovery = discoverer.steps.labelDiscovery;
     }
@@ -643,7 +658,7 @@ export class Classifier extends BaseClassifier {
       };
     }
 
-    const content = fitText(describeSingleTurn(testCase), budget);
+    const content = describeSingleTurn(testCase, budget);
     const subject = "test case";
     return {
       text: this.getPrompt("classify_single_turn", {

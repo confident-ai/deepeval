@@ -1,10 +1,12 @@
 import {
   Classifier,
+  resolveClassifierEvalMode,
   type ClassifierOptions,
   type EvidenceConfig,
   type ReviewConfig,
 } from "@/classifiers/classifier";
 import { ISSUE_REVIEW } from "@/classifiers/schema";
+import { EvalMode } from "@/config/eval-mode";
 
 interface Checked {
   /** `null` to not ask for any. */
@@ -14,8 +16,17 @@ interface Checked {
 }
 
 /** They quote evidence and review their labels unless told not to. */
-const checked = ({ evidenceConfig = {}, reviewConfig = {} }: Checked) => ({
-  evidenceConfig,
+const checked = (
+  { evidenceConfig, reviewConfig = {} }: Checked,
+  evalMode?: ClassifierOptions["evalMode"],
+) => ({
+  // A decision model can't quote.
+  evidenceConfig:
+    evidenceConfig ??
+    (evidenceConfig === null ||
+    resolveClassifierEvalMode(evalMode) === EvalMode.SYSTEM_ONE
+      ? null
+      : {}),
   reviewConfig,
 });
 
@@ -37,7 +48,7 @@ export class IssueClassifier extends Classifier {
     super({
       evalMode: "llm",
       ...options,
-      ...checked(options),
+      ...checked(options, options.evalMode ?? "llm"),
       allowNone: true,
       multiLabel: true,
     });
@@ -61,7 +72,7 @@ export class TopicClassifier extends Classifier {
   constructor(options: TopicClassifierOptions) {
     super({
       ...options,
-      ...checked(options),
+      ...checked(options, "llm"),
       allowNone: options.allowNone ?? true,
       evalMode: "llm",
     });

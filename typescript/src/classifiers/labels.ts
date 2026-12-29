@@ -1,6 +1,10 @@
 // Matching what the judge answers to a label.
 
-import { NONE_LABEL, type Label } from "@/classifiers/base-classifier";
+import {
+  NONE_LABEL,
+  normalizeLabel,
+  type Label,
+} from "@/classifiers/base-classifier";
 
 export function normalizeLabels(labels: readonly (string | Label)[]): Label[] {
   if (!labels?.length)
@@ -8,10 +12,10 @@ export function normalizeLabels(labels: readonly (string | Label)[]): Label[] {
       "A classifier needs at least one label, or a 'labelDiscoveryConfig' to discover them.",
     );
   const normalized = labels.map((label): Label => {
-    if (typeof label === "string") return { name: label };
+    if (typeof label === "string") return { name: label.trim() };
     if (typeof label?.name !== "string")
       throw new TypeError("Labels must be strings, or have a 'name'.");
-    return { name: label.name, description: label.description };
+    return { name: label.name.trim(), description: label.description };
   });
   const seen = new Set<string>();
   const duplicates = new Set<string>();
@@ -54,8 +58,8 @@ export function resolveLabel(
 }
 
 export function findByName(name: string, labels: Label[]): Label | undefined {
-  const lowered = name.trim().toLowerCase();
-  return labels.find((label) => label.name.toLowerCase() === lowered);
+  const wanted = normalizeLabel(name);
+  return labels.find((label) => normalizeLabel(label.name) === wanted);
 }
 
 export interface ResolvedLabel {
@@ -127,7 +131,10 @@ const ABSENCE_NAMES = new Set([
 ]);
 
 /** Whether a proposed name, such as "No Topic", isn't really a label. */
-function saysNothingApplies(name: string, classifierName: string): boolean {
+export function saysNothingApplies(
+  name: string,
+  classifierName: string,
+): boolean {
   const words = (text: string) =>
     text.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
   const normalized = words(name);
