@@ -19,7 +19,7 @@ import mimetypes
 import base64
 import warnings
 from dataclasses import dataclass, field
-from urllib.parse import urlparse, unquote
+from urllib.parse import ParseResult, urlparse, unquote
 from deepeval.utils import make_model_config
 
 from deepeval.test_case.mcp import (
@@ -64,6 +64,16 @@ def serialize_images_mapping(texts: Iterable[Any]) -> Optional[Dict[str, Any]]:
     return TypeAdapter(Dict[str, MLLMImage]).dump_python(
         images_mapping, exclude_none=True
     )
+
+
+def _path_from_file_url(parsed: ParseResult) -> str:
+    path = unquote(
+        f"//{parsed.netloc}{parsed.path}" if parsed.netloc else parsed.path
+    )
+    # "file:///C:/a.png" parses to "/C:/a.png", which Windows can't open.
+    if os.name == "nt" and re.match(r"/[A-Za-z]:", path):
+        path = path[1:]
+    return path
 
 
 class ToolCallType(Enum):
@@ -153,13 +163,7 @@ class MLLMImage:
             return url
         parsed = urlparse(url)
         if parsed.scheme == "file":
-            raw_path = (
-                f"//{parsed.netloc}{parsed.path}"
-                if parsed.netloc
-                else parsed.path
-            )
-            path = unquote(raw_path)
-            return path
+            return _path_from_file_url(parsed)
         return url
 
     @staticmethod
@@ -168,13 +172,7 @@ class MLLMImage:
             return True
         parsed = urlparse(url)
         if parsed.scheme == "file":
-            raw_path = (
-                f"//{parsed.netloc}{parsed.path}"
-                if parsed.netloc
-                else parsed.path
-            )
-            path = unquote(raw_path)
-            return os.path.exists(path)
+            return os.path.exists(_path_from_file_url(parsed))
         return False
 
     def parse_multimodal_string(s: str):
@@ -839,12 +837,7 @@ class Audio:
             return url
         parsed = urlparse(url)
         if parsed.scheme == "file":
-            raw_path = (
-                f"//{parsed.netloc}{parsed.path}"
-                if parsed.netloc
-                else parsed.path
-            )
-            return unquote(raw_path)
+            return _path_from_file_url(parsed)
         return url
 
     @staticmethod
@@ -853,12 +846,7 @@ class Audio:
             return True
         parsed = urlparse(url)
         if parsed.scheme == "file":
-            raw_path = (
-                f"//{parsed.netloc}{parsed.path}"
-                if parsed.netloc
-                else parsed.path
-            )
-            return os.path.exists(unquote(raw_path))
+            return os.path.exists(_path_from_file_url(parsed))
         return False
 
     def __repr__(self) -> str:
