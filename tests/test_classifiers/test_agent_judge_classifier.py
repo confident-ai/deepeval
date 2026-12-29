@@ -284,3 +284,41 @@ def test_evaluate_compares_the_label_with_the_expected_one(
     )
     assert classification.success is True
     assert test_result.success is True
+
+
+@pytest.mark.parametrize("run_async", [False, True])
+def test_classifier_cache_respects_max_steps(tmp_path, monkeypatch, run_async):
+    from deepeval import evaluate
+    from deepeval.evaluate.configs import (
+        AsyncConfig,
+        CacheConfig,
+        DisplayConfig,
+    )
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
+
+    def evaluate_label(clf):
+        result = evaluate(
+            test_cases=[SINGLE],
+            classifiers=[clf],
+            display_config=DisplayConfig(
+                show_indicator=False, print_results=False
+            ),
+            async_config=AsyncConfig(run_async=run_async),
+            cache_config=CacheConfig(use_cache=True),
+        )
+        return result.test_results[0].classifications[0].label
+
+    short, _ = classifier([label("Wrong")], max_steps=1)
+    assert evaluate_label(short) == "Wrong"
+
+    long, judge = classifier(
+        [call("read_test_case"), label("Right")], max_steps=2
+    )
+    assert evaluate_label(long) == "Right"
+    assert len(judge.prompts) == 2
+
+    same_budget, judge = classifier([label("Wrong")], max_steps=2)
+    assert evaluate_label(same_budget) == "Right"
+    assert not judge.prompts
