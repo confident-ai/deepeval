@@ -82,9 +82,8 @@ class APIAnnotation(BaseModel):
             type(value) is int and 1 <= value <= 5
         ):
             raise ValueError("Five star rating must be between 1 and 5.")
-        if field_type == AnnotationFieldType.THUMBS_RATING and value not in (
-            0,
-            1,
+        if field_type == AnnotationFieldType.THUMBS_RATING and not (
+            type(value) is bool or (type(value) is int and value in (0, 1))
         ):
             raise ValueError("Thumbs rating must be either 0 or 1.")
         if rating is not None:
