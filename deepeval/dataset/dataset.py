@@ -329,6 +329,7 @@ class EvaluationDataset:
         expected_tools_col_name: Optional[str] = "expected_tools",
         expected_tools_col_delimiter: str = TOOLS_DELIMITER,
         additional_metadata_col_name: Optional[str] = "additional_metadata",
+        source_file_col_name: Optional[str] = "source_file",
     ):
         """
         Load test cases from a CSV file.
@@ -345,6 +346,7 @@ class EvaluationDataset:
             retrieval_context_col_name (str, optional): The column name in the CSV corresponding to the retrieval context for the test case. Defaults to None.
             retrieval_context_col_delimiter (str, optional): The delimiter used to separate items in the retrieval context list within the CSV file. Defaults to '|'.
             additional_metadata_col_name (str, optional): The column name in the CSV corresponding to additional metadata for the test case. Defaults to None.
+            source_file_col_name (str, optional): The column containing the source file for each test case. Defaults to "source_file".
 
         Returns:
             None: The method adds test cases to the Dataset instance but does not return anything.
@@ -364,14 +366,27 @@ class EvaluationDataset:
                 "Please install pandas to use this method. 'pip install pandas'"
             )
 
-        def get_column_data(df: pd.DataFrame, col_name: str, default=None):
+        def get_column_data(
+            df: pd.DataFrame, col_name: Optional[str], default=None
+        ):
             return (
                 df[col_name].values
                 if col_name in df.columns
                 else [default] * len(df)
             )
 
-        df = pd.read_csv(file_path)
+        # Pandas can still treat a string converter's "NA" as missing.
+        # Keep source names as bytes until inference is complete.
+        converters = (
+            {source_file_col_name: str.encode}
+            if source_file_col_name is not None
+            else {}
+        )
+        df = pd.read_csv(file_path, converters=converters)
+        if source_file_col_name in df.columns:
+            df[source_file_col_name] = df[source_file_col_name].map(
+                lambda value: value.decode() if value else None
+            )
         # Convert np.nan (default for missing values in pandas) to None for compatibility with Python and Pydantic
         df = df.astype(object).where(pd.notna(df), None)
 
@@ -380,6 +395,7 @@ class EvaluationDataset:
         expected_outputs = get_column_data(
             df, expected_output_col_name, default=None
         )
+        source_files = get_column_data(df, source_file_col_name)
 
         def parse_tools(value, field: str):
             if not value:
@@ -437,6 +453,7 @@ class EvaluationDataset:
             tools_called,
             expected_tools,
             metadata,
+            source_file,
         ) in zip(
             expectations_values,
             inputs,
@@ -447,6 +464,7 @@ class EvaluationDataset:
             tools_called,
             expected_tools,
             metadatas,
+            source_files,
         ):
             self.add_test_case(
                 LLMTestCase(
@@ -459,6 +477,7 @@ class EvaluationDataset:
                     tools_called=tools_called,
                     expected_tools=expected_tools,
                     metadata=metadata,
+                    source_file=source_file,
                 )
             )
 
@@ -474,6 +493,7 @@ class EvaluationDataset:
         expected_tools_key_name: Optional[str] = None,
         addtional_metadata_key_name: Optional[str] = None,
         encoding_type: str = "utf-8",
+        source_file_key_name: Optional[str] = "source_file",
     ):
         """
         Load test cases from a JSON file.
@@ -487,6 +507,7 @@ class EvaluationDataset:
             expected_output_key_name (str, optional): The key name in the JSON objects corresponding to the expected output for the test case. Defaults to None.
             context_key_name (str, optional): The key name in the JSON objects corresponding to the context for the test case. Defaults to None.
             retrieval_context_key_name (str, optional): The key name in the JSON objects corresponding to the retrieval context for the test case. Defaults to None.
+            source_file_key_name (str, optional): The key containing the source file for each test case. Defaults to "source_file".
 
         Returns:
             None: The method adds test cases to the Dataset instance but does not return anything.
@@ -541,6 +562,7 @@ class EvaluationDataset:
                     retrieval_context=retrieval_context,
                     tools_called=tools_called,
                     expected_tools=expected_tools,
+                    source_file=json_obj.get(source_file_key_name),
                     # additional_metadata=additional_metadata,
                 )
             )
