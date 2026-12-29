@@ -383,6 +383,56 @@ A value that is not one of the classifier's labels raises a `ValueError` before 
 
 `expected_labels` also lives on [`Golden`](/docs/evaluation-datasets#what-are-goldens) and `ConversationalGolden`, and is carried onto the test cases built from them, so a dataset can hold the label each golden should receive in the same way it holds `expected_output`.
 
+## Calibrate a binary classifier
+
+Use `summarize_classifier_calibration()` to compare a classifier's evaluation results against an independently labeled panel. Give each test case a unique name and keep the full case-name-to-label mapping. A case stays in the planned count even if its result is missing. Classification errors, abstentions, and invalid results are reported separately.
+
+For example, a billing review classifier could return `ready` when the signed and billed terms agree and `hold` when they differ. Include two cases with the same confident final answer but different supporting evidence to check whether the classifier catches the discrepancy.
+
+```python
+from deepeval import evaluate
+from deepeval.classifiers import Classifier, Label, summarize_classifier_calibration
+from deepeval.evaluate.configs import ErrorConfig
+from deepeval.test_case import LLMTestCase
+
+classifier = Classifier(
+    name="billing_review",
+    labels=[
+        Label("ready", "The signed and draft billing terms match."),
+        Label("hold", "The signed and draft billing terms differ."),
+    ],
+    allow_none=True,
+)
+expected = {"matched": "ready", "discrepancy": "hold"}
+result = evaluate(
+    test_cases=[
+        LLMTestCase(
+            name="matched",
+            input="Signed order form: USD 120. Draft billing: USD 120.",
+            actual_output="The quote handoff is ready.",
+        ),
+        LLMTestCase(
+            name="discrepancy",
+            input="Signed order form: USD 120. Draft billing: USD 100.",
+            actual_output="The quote handoff is ready.",
+        ),
+    ],
+    classifiers=[classifier],
+    error_config=ErrorConfig(ignore_errors=True),
+)
+summary = summarize_classifier_calibration(
+    result,
+    classifier_name=classifier.name,
+    expected_labels=expected,
+    pass_label="ready",
+    fail_label="hold",
+)
+print(summary.coverage, summary.agreement)
+print(summary.false_passes, summary.false_pass_wilson_upper)
+```
+
+Coverage uses all labeled cases. Agreement includes only cases with a binary decision. The false-pass rate and its Wilson upper bound use human-labeled failures that received a binary decision. A rate is `None` when its denominator is empty. Review coverage and undecided cases alongside these rates, and use held-out cases to check whether a tuned prompt generalizes.
+
 ## FAQs
 
 <FAQs
