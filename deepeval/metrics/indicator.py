@@ -40,6 +40,13 @@ _CONTEXT_WINDOW_EXCEEDED_MARKERS = (
     "exceeds the maximum number of tokens",  # Gemini
     "maximum prompt length",  # Grok
     "exceeded model token limit",  # Moonshot
+    "exceed context limit",  # Anthropic, input plus max_tokens
+    "exceeds the available context size",  # llama.cpp
+    "greater than the context length",  # LM Studio
+    "when context the overflows",  # LM Studio (sic)
+    "exceeded max context length",  # Ollama
+    "longer than the maximum model length",  # vLLM
+    "context length is only",  # vLLM
 )
 
 

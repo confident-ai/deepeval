@@ -72,6 +72,49 @@ def _gemini_overflow() -> Exception:
     )
 
 
+def _local_server_overflow(message: str) -> Exception:
+    """The 400 of a local OpenAI-compatible server, which sends no code."""
+    body = {"message": message, "type": "invalid_request_error"}
+    return openai.BadRequestError(
+        f"Error code: 400 - {{'error': {body}}}",
+        response=_response("http://localhost:1234/v1/chat/completions"),
+        body=body,
+    )
+
+
+LOCAL_SERVER_OVERFLOWS = {
+    "llama.cpp": "request (16605 tokens) exceeds the available context size "
+    "(4096 tokens), try increasing it",
+    "lm-studio": "The number of tokens to keep from the initial prompt is "
+    "greater than the context length.",
+    "lm-studio-keep": "Trying to keep the first 15857 tokens when context the "
+    "overflows. However, the model is loaded with context length of only 4096 "
+    "tokens, which is not enough.",
+    "ollama": "prompt too long; exceeded max context length by 668997 tokens",
+    "vllm": "The decoder prompt (length 40000) is longer than the maximum "
+    "model length of 32768.",
+    "vllm-counts": "You passed 202753 input tokens and requested 0 output "
+    "tokens. However, the model's context length is only 202752 tokens, "
+    "resulting in a maximum input length of 202752 tokens.",
+}
+
+
+def _anthropic_combined_overflow() -> Exception:
+    message = (
+        "input length and `max_tokens` exceed context limit: 196042 + 21333 > "
+        "200000, decrease input length or `max_tokens` and try again"
+    )
+    body = {
+        "type": "error",
+        "error": {"type": "invalid_request_error", "message": message},
+    }
+    return anthropic.BadRequestError(
+        f"Error code: 400 - {body}",
+        response=_response("https://api.anthropic.com/v1/messages"),
+        body=body,
+    )
+
+
 def _exhausted_retry(error: Exception) -> Exception:
     attempt = tenacity.Future(attempt_number=3)
     attempt.set_exception(error)
@@ -86,6 +129,13 @@ OVERFLOWS = [
     pytest.param(_gemini_overflow, id="gemini"),
     pytest.param(
         lambda: _exhausted_retry(_openai_overflow()), id="exhausted-retry"
+    ),
+    pytest.param(_anthropic_combined_overflow, id="anthropic-combined"),
+    *(
+        pytest.param(
+            lambda message=message: _local_server_overflow(message), id=name
+        )
+        for name, message in LOCAL_SERVER_OVERFLOWS.items()
     ),
 ]
 
@@ -176,9 +226,17 @@ def test_overflow_is_translated_for_every_metric(
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_other_errors_propagate_unchanged(async_mode):
+@pytest.mark.parametrize(
+    "message",
+    [
+        "invalid 'temperature'",
+        "max_tokens is too large: 131072. This model supports at most 128000 "
+        "completion tokens, whereas you provided 131072.",
+    ],
+)
+def test_other_errors_propagate_unchanged(message, async_mode):
     error = openai.BadRequestError(
-        "Error code: 400 - invalid 'temperature'",
+        f"Error code: 400 - {message}",
         response=_response("https://api.openai.com/v1/chat/completions"),
         body=None,
     )
