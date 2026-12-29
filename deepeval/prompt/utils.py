@@ -6,6 +6,7 @@ from typing import (
     Any,
     Dict,
     Type,
+    Tuple,
     Optional,
     List,
     Match,
@@ -179,7 +180,10 @@ def construct_base_model(
 
 
 def _process_array_item(
-    item_type: Any, field_name: str, parent_id: str
+    item_type: Any,
+    field_name: str,
+    parent_id: str,
+    ancestors: Tuple[Type[BaseModel], ...],
 ) -> List[OutputSchemaField]:
     field_id = str(uuid.uuid4())
     is_model = (
@@ -209,11 +213,13 @@ def _process_array_item(
         )
     ]
     if is_model:
-        fields.extend(_process_model(item_type, field_id))
+        fields.extend(_process_model(item_type, field_id, ancestors))
     elif field_type == "ARRAY":
         args = get_args(item_type)
         fields.extend(
-            _process_array_item(args[0] if args else str, field_name, field_id)
+            _process_array_item(
+                args[0] if args else str, field_name, field_id, ancestors
+            )
         )
     return fields
 
@@ -221,7 +227,13 @@ def _process_array_item(
 def _process_model(
     model_class: Type[BaseModel],
     parent_id: Optional[str] = None,
+    ancestors: Tuple[Type[BaseModel], ...] = (),
 ) -> List[OutputSchemaField]:
+    if model_class in ancestors:
+        raise ValueError(
+            f"Unsupported recursive output schema: {model_class.__name__}."
+        )
+    ancestors = (*ancestors, model_class)
     fields = []
     model_fields = model_class.model_fields
     for field_name, field_info in model_fields.items():
@@ -263,7 +275,9 @@ def _process_model(
                 parent_id=parent_id,
             )
             fields.append(array_field)
-            fields.extend(_process_array_item(item_type, field_name, field_id))
+            fields.extend(
+                _process_array_item(item_type, field_name, field_id, ancestors)
+            )
             continue
         elif hasattr(annotation, "__mro__") and BaseModel in annotation.__mro__:
             field_type = "OBJECT"
@@ -275,7 +289,7 @@ def _process_model(
                 parent_id=parent_id,
             )
             fields.append(parent_field)
-            nested_fields = _process_model(annotation, field_id)
+            nested_fields = _process_model(annotation, field_id, ancestors)
             fields.extend(nested_fields)
             continue
         required = field_info.is_required()
