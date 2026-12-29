@@ -206,6 +206,8 @@ Each optimization trial:
 
 Minibatch scoring is fast but noisy. Every `minibatch_full_eval_steps` trials (and always on the final trial), MIPROv2 runs full-dataset scoring (`score_pareto`) on Optuna's current best trial and stores those true validation scores.
 
+In both cases, a golden that was used as a demonstration is scored without that demonstration in the prompt, so copying its answer does not count. The returned prompt keeps every demonstration.
+
 #### Example: Trial Progression
 
 Here's what a typical optimization might look like with `num_candidates=5` and `num_demonstration_sets=4`:

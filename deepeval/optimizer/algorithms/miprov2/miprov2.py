@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import random
 import time
 import uuid
@@ -36,6 +37,7 @@ from deepeval.optimizer.algorithms.miprov2.proposer.proposer import (
 )
 from deepeval.optimizer.algorithms.miprov2.bootstrapper import (
     DemonstrationBootstrapper,
+    DemonstrationSet,
     render_prompt_with_demonstrations,
 )
 from deepeval.dataset.golden import Golden, ConversationalGolden
@@ -137,6 +139,64 @@ class MIPROV2(BaseAlgorithm):
 
         return config
 
+    def _hold_out_own_demo(
+        self,
+        config: PromptConfiguration,
+        instr_idx: int,
+        demo_idx: int,
+        golden: Union[Golden, ConversationalGolden],
+    ) -> PromptConfiguration:
+        """Leave out demos built from `golden`, so it is not scored with its own answer in the prompt."""
+        if isinstance(golden, Golden):
+            input_text = golden.input
+        else:
+            input_text = "\n".join(
+                t.content for t in (golden.turns or []) if t.role == "user"
+            )
+
+        demos = self.demo_sets[demo_idx].demonstrations
+        kept = [d for d in demos if d.input_text != input_text]
+        if len(kept) == len(demos):
+            return config
+
+        prompt = render_prompt_with_demonstrations(
+            self.candidates[instr_idx], DemonstrationSet(demonstrations=kept)
+        )
+        return PromptConfiguration(
+            id=config.id,
+            parent=config.parent,
+            prompts={self.SINGLE_MODULE_ID: prompt},
+        )
+
+    def _score_goldens(
+        self, instr_idx: int, demo_idx: int, goldens: List
+    ) -> List[float]:
+        config = self._build_config(instr_idx, demo_idx)
+        scores: List[float] = []
+        for golden in goldens:
+            held_out = self._hold_out_own_demo(
+                config, instr_idx, demo_idx, golden
+            )
+            scores.extend(self.scorer.score_pareto(held_out, [golden]))
+        return scores
+
+    async def _a_score_goldens(
+        self, instr_idx: int, demo_idx: int, goldens: List
+    ) -> List[float]:
+        config = self._build_config(instr_idx, demo_idx)
+        results = await asyncio.gather(
+            *[
+                self.scorer.a_score_pareto(
+                    self._hold_out_own_demo(
+                        config, instr_idx, demo_idx, golden
+                    ),
+                    [golden],
+                )
+                for golden in goldens
+            ]
+        )
+        return [score for scores in results for score in scores]
+
     def _update_step(self, message: str) -> None:
         """Updates the bottom text row (e.g., '⤷ Bootstrapping...')"""
         if self.step_callback is not None:
@@ -209,10 +269,10 @@ class MIPROV2(BaseAlgorithm):
                 "demo_idx", list(range(len(self.demo_sets)))
             )
 
-            config = self._build_config(instr_idx, demo_idx)
             minibatch = self._sample_minibatch(goldens)
 
-            score = self.scorer.score_minibatch(config, minibatch)
+            scores = self._score_goldens(instr_idx, demo_idx, minibatch)
+            score = sum(scores) / len(scores) if scores else 0.0
             study.tell(trial, score)
 
             self._iteration_log.append(
@@ -239,8 +299,10 @@ class MIPROV2(BaseAlgorithm):
                     best_trial.params["demo_idx"],
                 )
 
-                full_scores = self.scorer.score_pareto(
-                    best_eval_config, goldens
+                full_scores = self._score_goldens(
+                    best_trial.params["instr_idx"],
+                    best_trial.params["demo_idx"],
+                    goldens,
                 )
                 avg_full_score = sum(full_scores) / len(full_scores)
 
@@ -333,10 +395,10 @@ class MIPROV2(BaseAlgorithm):
                 "demo_idx", list(range(len(self.demo_sets)))
             )
 
-            config = self._build_config(instr_idx, demo_idx)
             minibatch = self._sample_minibatch(goldens)
 
-            score = await self.scorer.a_score_minibatch(config, minibatch)
+            scores = await self._a_score_goldens(instr_idx, demo_idx, minibatch)
+            score = sum(scores) / len(scores) if scores else 0.0
             study.tell(trial, score)
 
             self._iteration_log.append(
@@ -363,8 +425,10 @@ class MIPROV2(BaseAlgorithm):
                     best_trial.params["demo_idx"],
                 )
 
-                full_scores = await self.scorer.a_score_pareto(
-                    best_eval_config, goldens
+                full_scores = await self._a_score_goldens(
+                    best_trial.params["instr_idx"],
+                    best_trial.params["demo_idx"],
+                    goldens,
                 )
                 avg_full_score = sum(full_scores) / len(full_scores)
 
