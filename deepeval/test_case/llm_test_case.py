@@ -40,11 +40,14 @@ def collect_images_mapping(
 ) -> Optional[Dict[str, "MLLMImage"]]:
     """Map each image or PDF marker found in `texts` to its registered file.
 
-    Items that are not strings are skipped, so callers can pass optional
-    fields and mixed lists as they are. Returns None when nothing is found.
+    Read strings and the context of each RetrievedContextData, just as the
+    API serializes retrieval contexts. Ignore other items and return None
+    when nothing is found.
     """
     image_ids = set()
     for text in texts:
+        if isinstance(text, RetrievedContextData):
+            text = text.context
         if isinstance(text, str):
             image_ids.update(_MULTIMODAL_MARKER.findall(text))
     images_mapping = {

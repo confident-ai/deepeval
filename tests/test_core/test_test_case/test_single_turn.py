@@ -4,8 +4,12 @@ from unittest.mock import patch
 from pydantic import ValidationError
 
 from deepeval.test_case import (
+    ConversationalTestCase,
     LLMTestCase,
+    MLLMImage,
+    RetrievedContextData,
     ToolCall,
+    Turn,
     SingleTurnParams,
     ToolCallParams,
 )
@@ -628,6 +632,45 @@ class TestEdgeCases:
 
 
 class TestSerialization:
+
+    @pytest.mark.parametrize("conversational", [False, True])
+    @patch.dict("deepeval.test_case.llm_test_case._MLLM_IMAGE_REGISTRY")
+    def test_media_in_structured_retrieval_context(self, conversational):
+        image = MLLMImage(
+            dataBase64=(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lE"
+                "QVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ),
+            mimeType="image/png",
+        )
+        pdf = MLLMImage(url="https://example.com/page.pdf")
+        page = RetrievedContextData(context=f"Chart {image}", source="page")
+        retrieved = [page, str(pdf), page]
+        if conversational:
+            case = ConversationalTestCase(
+                turns=[
+                    Turn(role="user", content="Question"),
+                    Turn(
+                        role="assistant",
+                        content="Answer",
+                        retrieval_context=retrieved,
+                    ),
+                ]
+            )
+        else:
+            case = LLMTestCase(input="Question", retrieval_context=retrieved)
+
+        body = create_api_test_case(case, index=0).model_dump(
+            mode="json", by_alias=True, exclude_none=True
+        )
+        row = body["turns"][1] if conversational else body
+
+        assert row["retrievalContext"] == [page.context, str(pdf), page.context]
+        assert set(body["imagesMapping"]) == {image._id, pdf._id}
+        assert (
+            body["imagesMapping"][image._id]["dataBase64"] == image.dataBase64
+        )
+        assert body["imagesMapping"][pdf._id]["url"] == pdf.url
 
     def test_serialization_aliases(self):
         test_case = LLMTestCase(
