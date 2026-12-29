@@ -323,3 +323,117 @@ def test_classifier_only_evaluate_writes_test_run_with_classifications(
     (test_case,) = body["testCases"]
     (classification,) = test_case["classifications"]
     assert classification["label"] == "greeting"
+
+
+@pytest.mark.parametrize(
+    ("alias", "second_template", "second_temperature"),
+    [
+        (None, "Second instructions", 0.1),
+        ("shared", "Second instructions", 0.1),
+        ("shared", "First instructions", 0.8),
+    ],
+)
+def test_evaluate_keeps_distinct_local_prompts(
+    tmp_path: Path, alias, second_template, second_temperature
+):
+    from deepeval import evaluate
+    from deepeval.confident.api import is_confident
+    from deepeval.evaluate.configs import AsyncConfig, CacheConfig
+    from deepeval.metrics import ExactMatchMetric
+    from deepeval.prompt import Prompt
+    from deepeval.prompt.api import ModelSettings
+    from deepeval.test_case import LLMTestCase
+
+    assert not is_confident()
+    first = Prompt(
+        alias=alias,
+        text_template="First instructions",
+        model_settings=ModelSettings(temperature=0.1),
+    )
+    second = Prompt(
+        alias=alias,
+        text_template=second_template,
+        model_settings=ModelSettings(temperature=second_temperature),
+    )
+    identical = Prompt(
+        alias=alias,
+        text_template="First instructions",
+        model_settings=ModelSettings(temperature=0.1),
+    )
+    target = tmp_path / "prompt-results"
+    evaluate(
+        [
+            LLMTestCase(
+                input="hi", actual_output="hello", expected_output="hello"
+            )
+        ],
+        metrics=[ExactMatchMetric()],
+        hyperparameters={
+            "first": first,
+            "second": second,
+            "duplicate": identical,
+        },
+        async_config=AsyncConfig(run_async=False),
+        display_config=DisplayConfig(
+            show_indicator=False,
+            print_results=False,
+            results_folder=str(target),
+        ),
+        cache_config=CacheConfig(use_cache=False, write_cache=False),
+    )
+
+    (path,) = target.glob("test_run_*.json")
+    body = json.loads(path.read_text(encoding="utf-8"))
+    assert [
+        (
+            prompt.get("alias"),
+            prompt["text_template"],
+            prompt["model_settings"]["temperature"],
+        )
+        for prompt in body["prompts"]
+    ] == [
+        (alias, "First instructions", 0.1),
+        (alias, second_template, second_temperature),
+    ]
+
+
+def test_prompt_snapshots_still_deduplicate_remote_versions(monkeypatch):
+    from deepeval.prompt import Prompt
+    from deepeval.test_run import hyperparameters
+
+    monkeypatch.setattr(hyperparameters, "is_confident", lambda: True)
+    first = Prompt(alias="shared", text_template="First")
+    first.hash = "version-one"
+    second = Prompt(alias="shared", text_template="Second")
+    second.hash = "version-two"
+    duplicate = Prompt(alias="shared", text_template="Same remote commit")
+    duplicate.hash = "version-one"
+
+    snapshots = hyperparameters.process_prompts(
+        {"first": first, "second": second, "duplicate": duplicate}
+    )
+
+    assert [(prompt.hash, prompt.text_template) for prompt in snapshots] == [
+        ("version-one", "First"),
+        ("version-two", "Second"),
+    ]
+
+
+def test_prompt_snapshots_without_remote_commits_use_content(monkeypatch):
+    from deepeval.prompt import Prompt
+    from deepeval.test_run import hyperparameters
+
+    monkeypatch.setattr(hyperparameters, "is_confident", lambda: True)
+    monkeypatch.setattr(Prompt, "_get_commits", lambda self: [])
+    first = Prompt(alias="shared", text_template="First instructions")
+    second = Prompt(alias="shared", text_template="Second instructions")
+    duplicate = Prompt(alias="shared", text_template="First instructions")
+
+    snapshots = hyperparameters.process_prompts(
+        {"first": first, "second": second, "duplicate": duplicate}
+    )
+
+    assert [(prompt.hash, prompt.text_template) for prompt in snapshots] == [
+        ("latest", "First instructions"),
+        ("latest", "Second instructions"),
+    ]
