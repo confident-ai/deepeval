@@ -147,6 +147,11 @@ def value_from_answer(
         answer = answers.choices.get(key)
         if answer is None:
             raise DeepEvalError(f"Jev returned no Choice answer for {key}.")
+        unknown = answer.probabilities.keys() - question.options.keys()
+        if unknown:
+            raise DeepEvalError(
+                f"Jev returned unknown Choice options for {key}: {sorted(unknown)}."
+            )
         probabilities = {
             name: float(answer.probabilities.get(name, 0.0))
             for name in question.options
@@ -168,7 +173,9 @@ def value_from_answer(
                     / mass
                 )
             else:
-                applicable = False
+                raise DeepEvalError(
+                    f"Jev returned no probability mass for applicable Choice options for {key}."
+                )
         return QuestionOutcome(
             question=question.text,
             type="choice",
