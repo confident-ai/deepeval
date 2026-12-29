@@ -1,4 +1,4 @@
-import { Expectations, type ExpectationsOptions } from "@/dataset/expectations";
+import { Expectations } from "@/dataset/expectations";
 import { Golden, ConversationalGolden } from "@/dataset/golden";
 import { Persona, personaFromRecord } from "@/dataset/persona";
 import {
@@ -299,7 +299,7 @@ export function goldenFromApi(
       ...shared,
       scenario: data.scenario,
       expectedOutcome: data.expectedOutcome ?? undefined,
-      expectedTools: parseExpectedTools(data.expectedTools),
+      expectedTools: parseToolCalls(data.expectedTools),
       // Confident AI stores the flattened string, so rebuild the persona
       // instead of tripping the deprecation warning.
       persona: data.userDescription
@@ -323,6 +323,7 @@ export function goldenFromApi(
   });
 }
 
+/** Splits on `delimiter`, without the spaces around items or empty ones. */
 export const parseDelimited = (
   str: string | null | undefined,
   delimiter = DELIMITER,
@@ -425,7 +426,7 @@ export function pickKey(record: Record<string, unknown>, key: string): unknown {
   return record[key.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())];
 }
 
-function parseStringList(
+export function parseStringList(
   value: unknown,
   delimiter: string,
 ): string[] | undefined {
@@ -463,7 +464,6 @@ export function parseToolCalls(value: unknown): ToolCall[] | undefined {
   if (!Array.isArray(raw)) {
     throw new TypeError("Expected a JSON string or an array of tool calls.");
   }
-  if (raw.length === 0) return undefined;
   return raw.map((tool) => {
     if (tool instanceof ToolCall) return tool;
     if (tool == null || typeof tool !== "object") {
@@ -487,11 +487,8 @@ export function parseToolCalls(value: unknown): ToolCall[] | undefined {
   });
 }
 
-export function parseExpectedTools(value: unknown): ToolCall[] | undefined {
-  const raw = typeof value === "string" ? trimAndLoadJson(value) : value;
-  if (Array.isArray(raw) && raw.length === 0) return [];
-  return parseToolCalls(raw);
-}
+/** @deprecated The same as `parseToolCalls()`. */
+export const parseExpectedTools = parseToolCalls;
 
 function parseMcpCalls<T>(
   value: unknown,
@@ -614,14 +611,9 @@ export function goldenFromRecord(
   keys: GoldenKeyNames,
   delimiters: { context: string; retrievalContext: string },
 ): Golden | ConversationalGolden {
-  const rawExpectations = pickKey(record, keys.expectations ?? "expectations");
-  const expectations = rawExpectations
-    ? new Expectations(
-        (typeof rawExpectations === "string"
-          ? JSON.parse(rawExpectations)
-          : rawExpectations) as ExpectationsOptions,
-      )
-    : undefined;
+  const expectations = parseExpectations(
+    pickKey(record, keys.expectations ?? "expectations"),
+  );
   const context = parseStringList(
     pickKey(record, keys.context),
     delimiters.context,
@@ -658,7 +650,7 @@ export function goldenFromRecord(
       expectedOutcome: pickKey(record, keys.expectedOutcome) as
         | string
         | undefined,
-      expectedTools: parseExpectedTools(pickKey(record, keys.expectedTools)),
+      expectedTools: parseToolCalls(pickKey(record, keys.expectedTools)),
       persona,
       userDescription: persona
         ? undefined
@@ -705,5 +697,28 @@ export function goldenFromRecord(
     name,
     sourceFile: pickKey(record, keys.sourceFile) as string | undefined,
     ...labels,
+  });
+}
+
+/** For a file, with the names Python reads. */
+export function serializeExpectations(
+  expectations: Expectations | undefined,
+): Record<string, unknown> | null {
+  if (!expectations) return null;
+  const { must, mustNot, model, evalMode } = expectations.toJSON();
+  return { must, must_not: mustNot, model, eval_mode: evalMode };
+}
+
+/** From a file, which either SDK can have written. */
+export function parseExpectations(value: unknown): Expectations | undefined {
+  if (!value) return undefined;
+  const { must_not, eval_mode, ...rest } = (
+    typeof value === "string" ? trimAndLoadJson(value) : value
+  ) as Record<string, any>;
+  return new Expectations({
+    ...rest,
+    must: rest.must ?? undefined,
+    mustNot: rest.mustNot ?? must_not ?? undefined,
+    evalMode: rest.evalMode ?? eval_mode,
   });
 }

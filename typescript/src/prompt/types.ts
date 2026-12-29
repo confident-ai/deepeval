@@ -47,6 +47,62 @@ export const OutputType = {
   SCHEMA: "SCHEMA" as const,
 };
 
+export const PromptType = {
+  TEXT: "TEXT",
+  LIST: "LIST",
+} as const;
+
+export type PromptType = (typeof PromptType)[keyof typeof PromptType];
+
+export const PromptInterpolationType = {
+  MUSTACHE: "MUSTACHE",
+  MUSTACHE_WITH_SPACE: "MUSTACHE_WITH_SPACE",
+  FSTRING: "FSTRING",
+  DOLLAR_BRACKETS: "DOLLAR_BRACKETS",
+  JINJA: "JINJA",
+} as const;
+
+export type PromptInterpolationType =
+  (typeof PromptInterpolationType)[keyof typeof PromptInterpolationType];
+
+export const ModelProvider = {
+  OPEN_AI: "OPEN_AI",
+  ANTHROPIC: "ANTHROPIC",
+  GEMINI: "GEMINI",
+  X_AI: "X_AI",
+  DEEPSEEK: "DEEPSEEK",
+  BEDROCK: "BEDROCK",
+  OPENROUTER: "OPENROUTER",
+} as const;
+
+export type ModelProvider = (typeof ModelProvider)[keyof typeof ModelProvider];
+
+export const ReasoningEffort = {
+  MINIMAL: "MINIMAL",
+  LOW: "LOW",
+  MEDIUM: "MEDIUM",
+  HIGH: "HIGH",
+} as const;
+
+export type ReasoningEffort =
+  (typeof ReasoningEffort)[keyof typeof ReasoningEffort];
+
+export const Verbosity = {
+  LOW: "LOW",
+  MEDIUM: "MEDIUM",
+  HIGH: "HIGH",
+} as const;
+
+export type Verbosity = (typeof Verbosity)[keyof typeof Verbosity];
+
+/** Refused before it's sent, as Confident AI doesn't say what it accepts. */
+const oneOf = (values: Record<string, string>) => {
+  const allowed = Object.values(values);
+  return z.string().refine((value) => allowed.includes(value), {
+    message: `Use one of ${allowed.join(", ")}.`,
+  });
+};
+
 export const OutputSchemaFieldSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -83,6 +139,12 @@ export const ModelSettingsSchema = z.object({
 });
 
 export type ModelSettings = z.infer<typeof ModelSettingsSchema>;
+
+const PushedModelSettingsSchema = ModelSettingsSchema.extend({
+  provider: oneOf(ModelProvider).optional(),
+  reasoningEffort: oneOf(ReasoningEffort).optional(),
+  verbosity: oneOf(Verbosity).optional(),
+});
 
 /** A tool call an assistant message makes, in the OpenAI chat format. */
 export interface PromptToolCall {
@@ -255,10 +317,10 @@ export const PushOptionsSchema = z
   .object({
     text: z.string().optional(),
     messages: z.array(PromptMessageSchema).optional(),
-    interpolationType: z.string().optional(),
+    interpolationType: oneOf(PromptInterpolationType).optional(),
     version: z.string().optional(),
     label: z.string().optional(),
-    modelSettings: ModelSettingsSchema.optional(),
+    modelSettings: PushedModelSettingsSchema.optional(),
     outputType: OutputTypeEnum.optional(),
     outputSchema: z
       .union([OutputSchemaSchema, SchemaDefinitionSchema])

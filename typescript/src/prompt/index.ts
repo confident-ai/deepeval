@@ -42,8 +42,13 @@ import {
   outputSchemaToPushSchema,
 } from "@/prompt/utils";
 import {
+  ModelProvider,
+  PromptInterpolationType,
+  PromptType,
+  ReasoningEffort,
   ToolMode,
   OutputType,
+  Verbosity,
   ModelSettings,
   PromptMessageInput,
   PromptMessageType,
@@ -71,8 +76,13 @@ import {
 } from "@/prompt/types";
 
 export {
+  ModelProvider,
+  PromptInterpolationType,
+  PromptType,
+  ReasoningEffort,
   ToolMode,
   OutputType,
+  Verbosity,
   type ModelSettings,
   type SchemaDefinition,
   type PromptMessageInput,

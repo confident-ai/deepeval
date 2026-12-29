@@ -57,7 +57,11 @@ describe("versions", () => {
   });
 
   test("a new dataset version's id isn't taken for the dataset's", async () => {
-    send.mockResolvedValue({ data: { id: "version-id", version: "1" } });
+    send.mockImplementation(async (method) =>
+      method === "GET"
+        ? { data: { datasets: [{ id: "other-id", alias: "another" }] } }
+        : { data: { id: "version-id", version: "1" } },
+    );
     const dataset = new EvaluationDataset();
     const fields = dataset as unknown as { _id: string; _alias: string };
     fields._id = "dataset-id";
@@ -65,7 +69,7 @@ describe("versions", () => {
     await dataset.createVersion({ alias: "a" });
     expect(fields._id).toBe("dataset-id");
     await dataset.createVersion({ alias: "another" });
-    expect(fields._id).toBeNull();
+    expect(fields._id).toBe("other-id");
   });
 });
 

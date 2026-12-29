@@ -8,8 +8,9 @@ import {
   convertConvoGoldensToConvoTestCases,
   goldenFromApi,
   serializeGoldenForApi,
-  parseDelimited,
-  safeJsonParse,
+  parseExpectations,
+  parseStringList,
+  serializeExpectations,
   convertConvoTestCasesToConvoGoldens,
   convertTestCasesToGoldens,
   fileTimestamp,
@@ -74,9 +75,13 @@ import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
 import { resolveLocalStoreMode } from "@/sqlite-store/mode";
 import { mapWithConcurrency } from "@/env-flags";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
-import { currentGoldenScope, scopeEachTurn } from "@/dataset/golden-scope";
 import {
-  processHyperparameters,
+  currentGoldenScope,
+  scopeEachTurn,
+  type EnterGolden,
+} from "@/dataset/golden-scope";
+import {
+  resolveHyperparameters,
   type Hyperparameters,
 } from "@/evaluate/hyperparameters";
 import {
@@ -199,7 +204,7 @@ function singleTurnRecord(
     output_token_count: golden.outputTokenCount ?? null,
     additional_metadata: golden.additionalMetadata ?? null,
     custom_column_key_values: golden.customColumnKeyValues ?? null,
-    expectations: golden.expectations?.toJSON() ?? null,
+    expectations: serializeExpectations(golden.expectations),
   };
 }
 
@@ -223,7 +228,7 @@ function multiTurnRecord(
     expected_labels: golden.expectedLabels ?? null,
     additional_metadata: golden.additionalMetadata ?? null,
     custom_column_key_values: golden.customColumnKeyValues ?? null,
-    expectations: golden.expectations?.toJSON() ?? null,
+    expectations: serializeExpectations(golden.expectations),
   };
 }
 
@@ -247,7 +252,7 @@ function singleTurnCsvRow(golden: Golden): (string | null)[] {
     golden.outputTokenCount == null ? null : String(golden.outputTokenCount),
     asJsonCell(golden.additionalMetadata),
     asJsonCell(golden.customColumnKeyValues),
-    asJsonCell(golden.expectations),
+    asJsonCell(serializeExpectations(golden.expectations)),
   ];
 }
 
@@ -269,8 +274,21 @@ function multiTurnCsvRow(golden: ConversationalGolden): (string | null)[] {
     asJsonCell(golden.expectedLabels),
     asJsonCell(golden.additionalMetadata),
     asJsonCell(golden.customColumnKeyValues),
-    asJsonCell(golden.expectations),
+    asJsonCell(serializeExpectations(golden.expectations)),
   ];
+}
+
+/** What Papa reports as an error, but reads right. */
+const READABLE_CSV = ["UndetectableDelimiter", "TooFewFields"];
+
+function parseCsv(contents: string): Papa.ParseResult<Record<string, string>> {
+  const parsed = Papa.parse<Record<string, string>>(contents, {
+    header: true,
+    skipEmptyLines: true,
+  });
+  const error = parsed.errors.find(({ code }) => !READABLE_CSV.includes(code));
+  if (error) throw new Error(`CSV parse error: ${error.message}`);
+  return parsed;
 }
 
 async function readJsonArray(
@@ -643,6 +661,11 @@ export class EvaluationDataset<
   }): Promise<CreateDatasetVersionResponse> {
     const { alias, projectId } = params;
     const api = this.api();
+    // The response only has the version's own id, not the dataset's.
+    const datasetId =
+      alias === this._alias && this._id
+        ? this._id
+        : (await this.resolveDataset({ alias, projectId })).datasetId;
     const result = await api.sendRequest(
       HttpMethods.POST,
       Endpoints.DATASET_ALIAS_VERSIONS_ENDPOINT,
@@ -653,8 +676,7 @@ export class EvaluationDataset<
       projectId,
     );
     const data = (result?.data ?? result) as CreateDatasetVersionResponse;
-    // `data.id` is the version's own id, not the dataset's.
-    if (alias !== this._alias) this._id = null;
+    this._id = datasetId;
     this._alias = alias;
     this._version = data.version;
     console.log(`✅ New Dataset version successfully created: ${data.version}`);
@@ -1053,44 +1075,33 @@ export class EvaluationDataset<
     encoding?: BufferEncoding;
   }): Promise<LLMTestCase[]> {
     const csvData = await fs.promises.readFile(filePath, encoding);
-    const { data, errors, meta } = Papa.parse<Record<string, string>>(csvData, {
-      header: true,
-      skipEmptyLines: true,
-    });
-    if (errors.length) {
-      throw new Error(`CSV parse error: ${errors[0].message}`);
-    }
+    const { data, meta } = parseCsv(csvData);
 
     const columns = new Set(meta.fields ?? []);
     /** Undefined when the file has no such column at all. */
     const cell = (row: Record<string, string>, col: string) =>
       columns.has(col) ? row[col] : undefined;
 
+    /** An empty cell says that there were none. */
+    const tools = (row: Record<string, string>, col: string) =>
+      columns.has(col) ? parseToolCalls(row[col] || []) : undefined;
+
     const testCases = data.map((row) => {
       const context = cell(row, contextCol);
       const retrievalContext = cell(row, retrievalContextCol);
+      const metadata = cell(row, additionalMetadataCol);
       return new LLMTestCase({
         input: row[inputCol],
-        actualOutput: row[actualOutputCol],
-        expectedOutput: cell(row, expectedOutputCol),
-        expectations: cell(row, expectationsCol)
-          ? JSON.parse(cell(row, expectationsCol)!)
-          : undefined,
-        context:
-          context === undefined
-            ? undefined
-            : parseDelimited(context, contextDelimiter),
+        actualOutput: row[actualOutputCol] || undefined,
+        expectedOutput: cell(row, expectedOutputCol) || undefined,
+        expectations: parseExpectations(cell(row, expectationsCol)),
+        context: parseStringList(context, contextDelimiter),
         retrievalContext: reconstructRetrievalContext(
-          retrievalContext === undefined
-            ? undefined
-            : parseDelimited(retrievalContext, retrievalContextDelimiter),
+          parseStringList(retrievalContext, retrievalContextDelimiter),
         ),
-        toolsCalled: parseToolCalls(cell(row, toolsCalledCol) || undefined),
-        expectedTools: parseToolCalls(cell(row, expectedToolsCol) || undefined),
-        additionalMetadata: safeJsonParse(
-          cell(row, additionalMetadataCol),
-          undefined,
-        ),
+        toolsCalled: tools(row, toolsCalledCol),
+        expectedTools: tools(row, expectedToolsCol),
+        additionalMetadata: metadata ? trimAndLoadJson(metadata) : undefined,
       });
     });
 
@@ -1161,13 +1172,7 @@ export class EvaluationDataset<
       options.filePath,
       options.encoding ?? "utf-8",
     );
-    const { data, errors, meta } = Papa.parse<Record<string, string>>(csvData, {
-      header: true,
-      skipEmptyLines: true,
-    });
-    if (errors.length) {
-      throw new Error(`CSV parse error: ${errors[0].message}`);
-    }
+    const { data, meta } = parseCsv(csvData);
 
     // An empty cell reads as unset, except in a list column, where it is [].
     const listColumns = new Set([keys.context, keys.retrievalContext]);
@@ -1216,7 +1221,11 @@ export class EvaluationDataset<
           `Required keys '${keys.input}' and '${keys.actualOutput}' are missing in one or more JSON objects.`,
         );
       }
-      return goldenFromRecord(record, keys, delimiters) as Golden;
+      const golden = goldenFromRecord(record, keys, delimiters) as Golden;
+      // What a golden leaves open, a test case has: no tools were called.
+      golden.toolsCalled ??= [];
+      golden.expectedTools ??= [];
+      return golden;
     });
 
     const testCases = convertGoldensToTestCases(goldens);
@@ -1382,10 +1391,15 @@ export class EvaluationDataset<
 
   private async *iterateEvals(
     options: EvalsIteratorOptions,
-    enterGolden: (index: number) => void,
+    enterGolden: EnterGolden,
     iteratorId: object,
   ): AsyncGenerator<Goldens[number]> {
     const goldens: GoldenUnionArray = this.goldens;
+    if (goldens.length === 0)
+      throw new Error("Unable to evaluate dataset with no goldens.");
+    const hyperparameters = await resolveHyperparameters(
+      options.hyperparameters,
+    );
     const display = resolveDisplayConfig(options.displayConfig);
     const asyncConfig = resolveAsyncConfig(options.asyncConfig);
     const throttleMs = asyncConfig.throttleValue * 1000;
@@ -1470,7 +1484,7 @@ export class EvaluationDataset<
         recordGolden(golden);
         const start = captured.length;
         current = index;
-        enterGolden(index);
+        enterGolden(index, goldens[index]);
         this._registerTask = registerTask;
         yield golden as Goldens[number];
         if (deferred.has(index)) {
@@ -1586,7 +1600,6 @@ export class EvaluationDataset<
     const results: TestResult[] = [...goldenResults, ...componentResults];
     this._evalResults = results;
 
-    const hyperparameters = processHyperparameters(options.hyperparameters);
     const { printResults } = display;
     if (printResults && results.length > 0) {
       printResultsTable(results, {
