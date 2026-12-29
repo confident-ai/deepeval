@@ -290,9 +290,12 @@ def _settle(request: _Request, result: Any, ignore_errors: bool) -> None:
     answers, cost = result
     shares = _split_cost(cost, [len(e.questions) for e in request.entries])
     for j, (entry, share) in enumerate(zip(request.entries, shares)):
-        _populate(
-            entry.metric, entry.spec, request.answers_for(answers, j), share
-        )
+        try:
+            _populate(
+                entry.metric, entry.spec, request.answers_for(answers, j), share
+            )
+        except Exception as e:  # noqa: BLE001 - settled per error config
+            _fail(entry.metric, e, ignore_errors, False)
 
 
 # The runner sends the whole test case, the largest state any metric

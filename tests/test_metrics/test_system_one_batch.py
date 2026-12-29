@@ -3,6 +3,7 @@ case shares one Jev request."""
 
 import pytest
 
+from deepeval.errors import DeepEvalError
 from deepeval.evaluate import execute as execute_module
 from deepeval.evaluate.configs import (
     AsyncConfig,
@@ -195,6 +196,32 @@ async def test_failed_request_raises_without_ignore_errors(is_async):
     down = ExplodingSystemOneModel(RuntimeError("jev is down"))
     with pytest.raises(RuntimeError, match="jev is down"):
         await run([relevancy(down), faithfulness(down)], make_case(), is_async)
+
+
+@sync_and_async
+@pytest.mark.parametrize("ignore_errors", [False, True])
+@pytest.mark.asyncio
+async def test_missing_answers_in_one_metric(is_async, ignore_errors):
+    def omit_first_metric(questions):
+        return answer_everything()(
+            {k: v for k, v in questions.items() if not k.startswith("m0.")}
+        )
+
+    model = FakeSystemOneModel(answer_fn=omit_first_metric)
+    broken = relevancy(model)
+    healthy = faithfulness(model)
+
+    if not ignore_errors:
+        with pytest.raises(DeepEvalError, match="Jev returned no"):
+            await run([broken, healthy], make_case(), is_async)
+        return
+
+    await run([broken, healthy], make_case(), is_async, ignore_errors=True)
+
+    assert "Jev returned no" in broken.error
+    assert broken.success is False
+    assert healthy.error is None
+    assert healthy.score is not None
 
 
 @sync_and_async
