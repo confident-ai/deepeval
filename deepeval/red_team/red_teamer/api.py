@@ -141,7 +141,8 @@ def map_test_case_to_api(
         success = None
 
     return APIRTTestCase(
-        input=test_case.input,
+        # A test case whose attack could not be simulated has no input.
+        input=test_case.input or "",
         actualOutput=test_case.actual_output,
         retrievalContext=test_case.retrieval_context,
         toolsCalled=test_case.tools_called,
