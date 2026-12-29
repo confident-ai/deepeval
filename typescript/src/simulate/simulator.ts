@@ -36,6 +36,9 @@ import { VoiceConfig } from "@/voice/config";
 
 const logger = getLogger("deepeval.simulator");
 
+const AGENT_REQUIRED_MESSAGE =
+  "Pass either 'modelCallback', for an agent people write to, or 'voiceConfig', for one they speak to.";
+
 const DEFAULT_MAX_CONCURRENT = 5;
 const DEFAULT_MAX_USER_SIMULATIONS = 10;
 /** An agent that never stops talking can't keep the user from replying. */
@@ -82,6 +85,11 @@ export type ConversationSimulatorOptions = SharedOptions &
         voiceConfig: VoiceConfig;
         modelCallback?: undefined;
       }
+    | {
+        /** Without either, only `nextTurn()` can be used. */
+        modelCallback?: undefined;
+        voiceConfig?: undefined;
+      }
   );
 
 export interface SimulateOptions {
@@ -105,6 +113,47 @@ export interface SimulateOptions {
   ) => unknown;
 }
 
+/**
+ * Where a conversation driven by `nextTurn()` is. It's plain JSON, so it can be
+ * sent to another process and back between turns. Pass the one a step returned to
+ * the next call as it is.
+ *
+ * `node` and the keys of `nodeVisits` are positions in the simulation graph, so
+ * every call for one conversation needs a graph built the same way.
+ */
+export interface SimulationState {
+  threadId: string;
+  simulatedUserTurns: number;
+  node: number;
+  nodeVisits: Record<number, number>;
+  endsAfterReply: boolean;
+}
+
+/** One step of a conversation that you drive. */
+export interface SimulationStep {
+  /** Ends with the user's message to reply to, unless `completed` is true. */
+  turns: Turn[];
+  state: SimulationState;
+  completed: boolean;
+  /** Whether the last turn is the user's. */
+  awaitingReply: boolean;
+}
+
+export interface NextTurnOptions {
+  golden: ConversationalGolden;
+  /**
+   * The conversation so far, which can have been through JSON. Defaults to the
+   * golden's turns.
+   */
+  turns?: (Turn | ConstructorParameters<typeof Turn>[0])[];
+  /** The state the previous step returned. Leave it out to start. */
+  state?: SimulationState;
+  /** The most turns the user takes in the conversation. Defaults to 10. */
+  maxUserSimulations?: number;
+  /** The project whose Confident AI usage to simulate with. */
+  projectId?: string;
+}
+
 /** One `simulate()` call. */
 interface Run {
   maxUserSimulations: number;
@@ -123,8 +172,11 @@ interface Emission {
 }
 
 export class ConversationSimulator {
-  /** What the simulator model cost in the last run, in USD, when known. */
-  simulationCost?: number;
+  /**
+   * What the simulator model cost in the last run, in USD, when known.
+   * `nextTurn()` adds to it.
+   */
+  simulationCost?: number = 0;
   /** What the last run's speech cost in USD, as far as it's known. */
   ttsCost = 0;
   sttCost = 0;
@@ -135,12 +187,10 @@ export class ConversationSimulator {
   private readonly maxConcurrent: number;
   private model?: DeepEvalBaseLLM;
 
-  constructor(options: ConversationSimulatorOptions) {
-    const { modelCallback, voiceConfig } = options ?? {};
-    if ((modelCallback === undefined) === (voiceConfig === undefined))
-      throw new TypeError(
-        "Pass either 'modelCallback', for an agent people write to, or 'voiceConfig', for one they speak to.",
-      );
+  constructor(options: ConversationSimulatorOptions = {}) {
+    const { modelCallback, voiceConfig } = options;
+    if (modelCallback !== undefined && voiceConfig !== undefined)
+      throw new TypeError(AGENT_REQUIRED_MESSAGE);
     if (modelCallback !== undefined && typeof modelCallback !== "function")
       throw new TypeError("'modelCallback' must be a function.");
     if (voiceConfig !== undefined && !(voiceConfig instanceof VoiceConfig))
@@ -162,11 +212,10 @@ export class ConversationSimulator {
   }
 
   async simulate(args: SimulateOptions): Promise<ConversationalTestCase[]> {
+    if (!this.options.modelCallback && !this.options.voiceConfig)
+      throw new TypeError(AGENT_REQUIRED_MESSAGE);
     const goldens = args.conversationalGoldens;
-    const maxUserSimulations =
-      args.maxUserSimulations ?? DEFAULT_MAX_USER_SIMULATIONS;
-    if (!(maxUserSimulations > 0))
-      throw new Error("'maxUserSimulations' must be greater than 0.");
+    const maxUserSimulations = resolveMaxUserSimulations(args);
 
     captureConversationSimulatorRun(goldens.length);
     this.simulationCost = 0;
@@ -242,6 +291,85 @@ export class ConversationSimulator {
       `\u2705 Successfully simulated ${goldens.length} conversations`,
     );
     return conversations;
+  }
+
+  /**
+   * Simulate one user turn, for an agent the simulator can't call.
+   *
+   * `simulate()` calls your agent through `modelCallback`. When it can only be
+   * reached from another process, such as a CI job, drive the conversation
+   * yourself instead: reply to the last turn of the step this returns, add the
+   * reply to its turns, and pass them back with its state until it's completed.
+   * The conversation follows the same graph, stopping logic and turn limit as
+   * `simulate()`. Text only.
+   */
+  async nextTurn(args: NextTurnOptions): Promise<SimulationStep> {
+    const { golden, state: previous } = args;
+    if (this.options.voiceConfig)
+      throw new TypeError(
+        "'nextTurn' simulates text conversations. Use 'simulate' with a 'voiceConfig'.",
+      );
+    const maxUserSimulations = resolveMaxUserSimulations(args);
+
+    const turns = (args.turns ?? golden.turns ?? []).map((turn) =>
+      turn instanceof Turn ? turn : new Turn(turn),
+    );
+    const state: SimulationState = previous
+      ? { ...previous, nodeVisits: { ...previous.nodeVisits } }
+      : {
+          threadId: randomUUID(),
+          simulatedUserTurns: 0,
+          node: 0,
+          nodeVisits: {},
+          endsAfterReply: false,
+        };
+    const awaitsReply = () => turns.at(-1)?.role === "user";
+    const step = (completed: boolean): SimulationStep => ({
+      turns,
+      state,
+      completed,
+      awaitingReply: awaitsReply(),
+    });
+
+    // A retry of a step that hasn't been replied to.
+    if (previous && awaitsReply()) return step(false);
+    if (state.endsAfterReply || state.simulatedUserTurns >= maxUserSimulations)
+      return step(true);
+
+    const run = {
+      platform: this.usesPlatform()
+        ? new PlatformUser(args.projectId)
+        : undefined,
+    };
+    const position = GraphPosition.restore(this.graph, state);
+    const reply = turns.at(-1);
+    if (previous && reply) await this.followGraph(position, reply.content);
+    const shouldStop = await this.shouldStop(run, {
+      turns,
+      golden,
+      index: 0,
+      threadId: state.threadId,
+      simulatedUserTurns: state.simulatedUserTurns,
+      maxUserSimulations,
+      ...lastTurns(turns),
+    });
+    if (!shouldStop && !awaitsReply()) {
+      const emission = await this.nextUserTurn(
+        position,
+        golden,
+        turns,
+        state.threadId,
+        run,
+      );
+      if (emission) {
+        position.recordVisit();
+        turns.push(emission.turn);
+        state.simulatedUserTurns++;
+        state.endsAfterReply = emission.terminal;
+      }
+    }
+    Object.assign(state, position.save());
+    return step(shouldStop || !awaitsReply());
   }
 
   // ==========================================
@@ -448,7 +576,7 @@ export class ConversationSimulator {
   }
 
   private async shouldStop(
-    run: Run,
+    run: Pick<Run, "platform">,
     context: StoppingContext,
   ): Promise<boolean> {
     const { stoppingController } = this.options;
@@ -482,7 +610,7 @@ export class ConversationSimulator {
     golden: ConversationalGolden,
     turns: Turn[],
     threadId: string,
-    run: Run,
+    run: Pick<Run, "platform">,
   ): Promise<Emission | undefined> {
     if (position.isExhausted) return undefined;
     const node = position.current;
@@ -561,6 +689,16 @@ export class ConversationSimulator {
       return `The simulator model '${model.getModelName()}' didn't return the JSON it was asked for. Please use a more capable model.`;
     });
   }
+}
+
+function resolveMaxUserSimulations({
+  maxUserSimulations = DEFAULT_MAX_USER_SIMULATIONS,
+}: {
+  maxUserSimulations?: number;
+}): number {
+  if (!(maxUserSimulations > 0))
+    throw new Error("'maxUserSimulations' must be greater than 0.");
+  return maxUserSimulations;
 }
 
 const countUserTurns = (turns: Turn[]) =>

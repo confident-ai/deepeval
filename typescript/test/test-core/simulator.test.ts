@@ -7,6 +7,7 @@ import {
   end,
   proceed,
   SimulationNode,
+  type SimulationStep,
 } from "@/simulate";
 import { BaseClassifier } from "@/classifiers";
 import { resetSettings } from "@/config/settings";
@@ -299,7 +300,9 @@ test("Confident AI is only asked once the agent has replied", async () => {
 test("wrong options are rejected", async () => {
   const create = (options: unknown) => () =>
     new ConversationSimulator(options as never);
-  expect(create({})).toThrow("either");
+  await expect(simulate({ modelCallback: undefined })).rejects.toThrow(
+    "either",
+  );
   expect(create({ modelCallback: echo, voiceConfig: {} })).toThrow("either");
   expect(create({ voiceConfig: {} })).toThrow("VoiceConfig");
   expect(create({ modelCallback: echo, maxConcurrent: 0 })).toThrow(
@@ -311,6 +314,180 @@ test("wrong options are rejected", async () => {
   await expect(
     simulate({ modelCallback: async () => ({ role: "user" }) }),
   ).rejects.toThrow("modelCallback");
+});
+
+describe("nextTurn", () => {
+  const say = (text: string) => () => text;
+  const hi = new Turn({ role: "user", content: "hi" });
+  const hello = new Turn({ role: "assistant", content: "hello" });
+  const routed = () => {
+    const root = new SimulationNode(say("refund?"));
+    const details = root.addNode(defaultSimulationNode(), "Asks for details");
+    details.addNode(root, "Starts over");
+    details.addNode(
+      new SimulationNode(say("bye"), { terminal: true }),
+      "Confirms the refund",
+    );
+    return root;
+  };
+
+  /** A model that takes these edges, one for each reply. */
+  const routing = (edges: (number | null)[], completeAfter = Infinity) => {
+    const fake = new FakeModel("fake");
+    fake.completeAfter = completeAfter;
+    const generate = fake.generate.bind(fake);
+    let next = 0;
+    fake.generate = (prompt) => {
+      if (prompt.includes("You are routing")) fake.edge = edges[next++] ?? null;
+      return generate(prompt);
+    };
+    return fake;
+  };
+
+  /** Has a new simulator for every step, and sends everything as JSON. */
+  const drive = async (options: object, args: object) => {
+    let step: SimulationStep | undefined;
+    const threadIds = new Set<string>();
+    for (;;) {
+      const sent = step && JSON.parse(JSON.stringify(step));
+      step = await new ConversationSimulator(options).nextTurn({
+        golden: golden(),
+        ...args,
+        state: sent?.state,
+        turns: sent && [
+          ...sent.turns,
+          { role: "assistant", content: `re: ${sent.turns.at(-1).content}` },
+        ],
+      });
+      threadIds.add(step.state.threadId);
+      if (step.completed) {
+        expect(threadIds.size).toBe(1);
+        return step.turns;
+      }
+      expect(step.awaitingReply).toBe(true);
+    }
+  };
+
+  test.each<[string, object, () => object, () => FakeModel, number]>([
+    ["the turn limit", {}, () => ({}), () => routing([]), 3],
+    [
+      "the expected outcome",
+      { expectedOutcome: "Refunded." },
+      () => ({}),
+      () => routing([], 2),
+      9,
+    ],
+    [
+      "a terminal node",
+      {},
+      () => ({ simulationGraph: routed() }),
+      () => routing([1, 1, 1, 2]),
+      9,
+    ],
+    [
+      "the turn limit in a graph",
+      {},
+      () => ({ simulationGraph: routed() }),
+      () => routing([null, 1]),
+      4,
+    ],
+    [
+      "maxVisits",
+      {},
+      () => ({
+        simulationGraph: new SimulationNode(say("hello?"), { maxVisits: 2 }),
+      }),
+      () => routing([]),
+      5,
+    ],
+    [
+      "a stoppingController",
+      {},
+      () => ({
+        stoppingController: ({
+          simulatedUserTurns,
+        }: {
+          simulatedUserTurns: number;
+        }) => (simulatedUserTurns === 2 ? end() : proceed()),
+      }),
+      () => routing([]),
+      5,
+    ],
+    [
+      "turns that the agent spoke last in",
+      { turns: [hi, hello] },
+      () => ({ simulationGraph: routed() }),
+      () => routing([1]),
+      3,
+    ],
+    [
+      "turns that the user spoke last in",
+      { turns: [hi] },
+      () => ({ simulationGraph: routed() }),
+      () => routing([1]),
+      2,
+    ],
+  ])(
+    "has the same conversation as simulate, with %s",
+    async (_, extra, options, createModel, maxUserSimulations) => {
+      const { turns } = await simulate(
+        { ...options(), simulatorModel: createModel() },
+        { conversationalGoldens: [golden(extra)], maxUserSimulations },
+      );
+      const driven = await drive(
+        { ...options(), simulatorModel: createModel() },
+        { golden: golden(extra), maxUserSimulations },
+      );
+      const said = (all: Turn[]) =>
+        all.map(({ role, content }) => [role, content]);
+      expect(said(driven)).toEqual(said(turns));
+    },
+  );
+
+  test("a retry simulates nothing new", async () => {
+    const simulator = new ConversationSimulator({ simulatorModel: model });
+    const first = await simulator.nextTurn({
+      golden: golden(),
+      maxUserSimulations: 1,
+    });
+    const calls = model.prompts.length;
+    const retried = await simulator.nextTurn({
+      golden: golden(),
+      turns: first.turns,
+      state: first.state,
+      maxUserSimulations: 1,
+    });
+    expect(retried).toEqual(first);
+    expect(model.prompts).toHaveLength(calls);
+  });
+
+  test("its arguments aren't changed", async () => {
+    const given = golden({ turns: [hi, hello] });
+    const simulator = new ConversationSimulator({ simulatorModel: model });
+    const { state, ...first } = await simulator.nextTurn({ golden: given });
+    const turns = [...first.turns, hello];
+    const before = structuredClone(state);
+    await simulator.nextTurn({ golden: given, turns, state });
+    expect(given.turns).toHaveLength(2);
+    expect(turns).toHaveLength(4);
+    expect(state).toEqual(before);
+  });
+
+  test("a state from another graph is rejected", async () => {
+    await expect(
+      new ConversationSimulator({ simulatorModel: model }).nextTurn({
+        golden: golden(),
+        turns: [],
+        state: {
+          threadId: "t",
+          simulatedUserTurns: 0,
+          node: 3,
+          nodeVisits: {},
+          endsAfterReply: false,
+        },
+      }),
+    ).rejects.toThrow("doesn't match the simulation graph");
+  });
 });
 
 describe("streaming to Confident AI", () => {

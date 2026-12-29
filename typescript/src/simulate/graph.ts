@@ -90,11 +90,57 @@ export function resolveTemplate(
   return { ...defaultSimulationTemplate, ...template };
 }
 
+/** Nodes are given as their index in `nodesOf()`. */
+export interface SavedPosition {
+  node: number;
+  nodeVisits: Record<number, number>;
+}
+
+/** Every node that can be reached, breadth first. */
+function nodesOf(root: SimulationNode): SimulationNode[] {
+  // A Set also visits what's added to it on the way, and each node only once.
+  const nodes = new Set([root]);
+  for (const { edges } of nodes) edges.forEach(({ node }) => nodes.add(node));
+  return [...nodes];
+}
+
 /** Where one conversation is in the graph. */
 export class GraphPosition {
   private readonly visits = new Map<SimulationNode, number>();
+  private node: SimulationNode;
 
-  constructor(private node: SimulationNode) {}
+  constructor(private readonly root: SimulationNode) {
+    this.node = root;
+  }
+
+  /** The position that `save()` returned, in a graph built the same way. */
+  static restore(root: SimulationNode, saved: SavedPosition): GraphPosition {
+    const nodes = nodesOf(root);
+    const nodeAt = (index: number) => {
+      const node = nodes[index];
+      if (!node)
+        throw new Error(
+          "This simulation state doesn't match the simulation graph. Use the same graph for every turn of a conversation.",
+        );
+      return node;
+    };
+    const position = new GraphPosition(root);
+    position.node = nodeAt(saved.node);
+    for (const [index, count] of Object.entries(saved.nodeVisits))
+      position.visits.set(nodeAt(Number(index)), count);
+    return position;
+  }
+
+  /** With numbers for the nodes, which mean the same in another process. */
+  save(): SavedPosition {
+    const nodes = nodesOf(this.root);
+    return {
+      node: nodes.indexOf(this.node),
+      nodeVisits: Object.fromEntries(
+        [...this.visits].map(([node, count]) => [nodes.indexOf(node), count]),
+      ),
+    };
+  }
 
   get current(): SimulationNode {
     return this.node;

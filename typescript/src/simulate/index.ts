@@ -1,7 +1,10 @@
 export {
   ConversationSimulator,
   type ConversationSimulatorOptions,
+  type NextTurnOptions,
   type SimulateOptions,
+  type SimulationState,
+  type SimulationStep,
 } from "@/simulate/simulator";
 export type { ModelCallback, ModelCallbackArgs } from "@/simulate/channel";
 export {
