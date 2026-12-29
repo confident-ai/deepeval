@@ -775,6 +775,14 @@ async def _a_execute_llm_test_cases(
         test_case=test_case, index=count if not _is_assert_test else None
     )
     test_run_manager.start_streamed_test_case(api_test_case, metrics)
+    completed_ids = set()
+    classifier_cache = None
+
+    def report_metric(metric):
+        # A metric may set its score before a later step raises.
+        completed_ids.add(id(metric))
+        test_run_manager.stream_metric(api_test_case, metric)
+
     try:
         new_cached_test_case: CachedTestCase = CachedTestCase()
         test_start_time = time.perf_counter()
@@ -787,14 +795,15 @@ async def _a_execute_llm_test_cases(
             skip_on_missing_params=skip_on_missing_params,
             show_indicator=show_metrics_indicator,
             progress=progress,
+            # A later request can raise before the batch returns.
+            on_metric_settled=lambda metric: completed_ids.add(id(metric)),
         )
         if batched:
             update_pbar(progress, pbar_test_case_id, advance=len(batched))
         for metric in batched:
-            test_run_manager.stream_metric(api_test_case, metric)
-        batched_ids = {id(metric) for metric in batched}
+            report_metric(metric)
         await measure_metrics_with_indicator(
-            metrics=[m for m in metrics if id(m) not in batched_ids],
+            metrics=[m for m in metrics if id(m) not in completed_ids],
             test_case=test_case,
             cached_test_case=cached_test_case,
             skip_on_missing_params=skip_on_missing_params,
@@ -802,11 +811,10 @@ async def _a_execute_llm_test_cases(
             show_indicator=show_metrics_indicator,
             pbar_eval_id=pbar_test_case_id,
             progress=progress,
-            on_metric_measured=lambda metric: test_run_manager.stream_metric(
-                api_test_case, metric
-            ),
+            on_metric_measured=report_metric,
         )
         if classifiers:
+            classifier_cache = new_cached_test_case
             await classify_with_indicator(
                 classifiers=classifiers,
                 test_case=test_case,
@@ -849,7 +857,7 @@ async def _a_execute_llm_test_cases(
             metric_data = create_metric_data(metric)
             api_test_case.update_metric_data(metric_data)
 
-            if metric.error is None:
+            if metric.error is None and id(metric) in completed_ids:
                 cache_metric_data = deepcopy(metric_data)
                 cache_metric_data.evaluation_cost = (
                     0  # Create new copy and save 0 for cost
@@ -865,7 +873,7 @@ async def _a_execute_llm_test_cases(
                 )
 
         case_classifications = _collect_classifications(
-            classifiers, test_case, new_cached_test_case
+            classifiers, test_case, classifier_cache
         )
 
         test_end_time = time.perf_counter()
