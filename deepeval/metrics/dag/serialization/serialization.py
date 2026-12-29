@@ -168,6 +168,7 @@ def dag_from_dict(data: Dict[str, Any], multiturn: bool = False):
 
     with suppress_bottom_up_deprecation():
         root_nodes = [build(rid, set()) for rid in root_ids]
+    _validate_reachability(nodes_spec, built)
     return DeepAcyclicGraph(root_nodes=root_nodes)
 
 
@@ -386,6 +387,17 @@ def _maybe_jsonify(value: Any) -> Any:
 # ----------------------------------------------------------------------------
 # Deserialization helpers
 # ----------------------------------------------------------------------------
+
+
+def _validate_reachability(
+    nodes_spec: Dict[str, Any], built: Dict[str, Any]
+) -> None:
+    unreachable = [node_id for node_id in nodes_spec if node_id not in built]
+    if unreachable:
+        raise ValueError(
+            f"DAG contains nodes unreachable from any root: {unreachable}. "
+            "Check for a disconnected cycle."
+        )
 
 
 def _collect_referenced_ids(nodes_spec: Dict[str, Any]) -> Set[str]:
