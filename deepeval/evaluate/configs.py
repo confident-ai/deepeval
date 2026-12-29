@@ -1,5 +1,6 @@
 from typing import Literal, Optional
 from dataclasses import dataclass
+from operator import index
 
 from deepeval.test_run.test_run import TestRunResultDisplay
 
@@ -11,6 +12,10 @@ class AsyncConfig:
     max_concurrent: int = 20
 
     def __post_init__(self):
+        try:
+            self.max_concurrent = index(self.max_concurrent)
+        except TypeError as exc:
+            raise TypeError("'max_concurrent' must be an integer") from exc
         if self.max_concurrent < 1:
             raise ValueError("'max_concurrent' must be at least 1")
         if self.throttle_value < 0:
