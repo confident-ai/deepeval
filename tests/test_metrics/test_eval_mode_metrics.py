@@ -14,6 +14,7 @@ import sys
 import types
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from unittest.mock import patch
 
 import pytest
 from pydantic import BaseModel
@@ -869,6 +870,25 @@ async def test_system_one_no_plan_scores_one(cls, is_async):
         async_mode=is_async,
     )
     assert await measure(metric, traced_tc(), is_async) == 1.0
+
+
+@sync_and_async
+@pytest.mark.asyncio
+async def test_tool_call_reason_keeps_the_pre_selection_score(is_async):
+    metric = ToolCorrectnessMetric(
+        available_tools=TOOLS,
+        model=CannedLLM(SCORE),
+        eval_mode="llm",
+        async_mode=is_async,
+    )
+    with patch.object(
+        metric, "_match_score", wraps=metric._match_score
+    ) as match:
+        assert await measure(metric, traced_tc(), is_async) == 0.4
+
+    assert "All expected tools ['get_weather'] were called" in metric.reason
+    assert "Tool Selection Reason: LLM reason." in metric.reason
+    match.assert_called_once()
 
 
 @sync_and_async

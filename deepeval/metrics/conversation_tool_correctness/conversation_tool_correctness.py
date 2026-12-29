@@ -41,7 +41,8 @@ class _ToolCallScorer(ToolCorrectnessMetric):
     ) -> Tuple[float, str]:
         self.tools_called = tools_called
         self.expected_tools = expected_tools
-        return self._calculate_score(), self._generate_reason()
+        score = self._calculate_score()
+        return score, self._generate_reason(score)
 
 
 class ConversationToolCorrectnessMetric(BaseConversationalMetric):
