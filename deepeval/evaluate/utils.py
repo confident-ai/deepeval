@@ -1,4 +1,5 @@
 from typing import TYPE_CHECKING, Optional, List, Union
+import math
 import os
 import time
 
@@ -572,29 +573,16 @@ def write_test_result_to_file(
         return log_path
 
     def aggregate_metric_pass_rates_to_file(test_results: List[TestResult]):
-        metric_counts = {}
-        metric_successes = {}
-
-        for result in test_results:
-            if result.metrics_data:
-                for metric_data in result.metrics_data:
-                    metric_name = metric_data.name
-                    if metric_name not in metric_counts:
-                        metric_counts[metric_name] = 0
-                        metric_successes[metric_name] = 0
-                    metric_counts[metric_name] += 1
-                    if metric_data.success:
-                        metric_successes[metric_name] += 1
-
-        metric_pass_rates = {
-            metric: (metric_successes[metric] / metric_counts[metric])
-            for metric in metric_counts
-        }
+        metric_pass_rates, metric_errors = _metric_pass_rates(test_results)
         with open(out_file, "a", encoding="utf-8") as file:
             file.write("\n" + "=" * 70 + "\n")
             file.write("Overall Metric Pass Rates\n")
             for metric, pass_rate in metric_pass_rates.items():
-                file.write(f"{metric}: {pass_rate:.2%} pass rate")
+                file.write(
+                    _format_metric_pass_rate(
+                        metric, pass_rate, metric_errors[metric]
+                    )
+                )
             file.write("\n" + "=" * 70 + "\n")
 
     # Determine output Directory
@@ -663,12 +651,16 @@ def write_test_result_to_file(
     )
 
 
-def aggregate_metric_pass_rates(test_results: List[TestResult]) -> dict:
-    if not test_results:
-        return {}
+def _metric_pass_rates(test_results: List[TestResult]):
+    """Pass rate per metric, and how many of its results errored.
 
+    A metric that errored (kept by ``ignore_errors``) has no verdict, so it is
+    left out of the pass rate and counted on its own, as ``MetricScores.errors``
+    does for the test run. A metric with no verdict at all gets NaN.
+    """
     metric_counts = {}
     metric_successes = {}
+    metric_errors = {}
 
     for result in test_results:
         if result.metrics_data:
@@ -677,19 +669,45 @@ def aggregate_metric_pass_rates(test_results: List[TestResult]) -> dict:
                 if metric_name not in metric_counts:
                     metric_counts[metric_name] = 0
                     metric_successes[metric_name] = 0
+                    metric_errors[metric_name] = 0
+                if metric_data.error is not None:
+                    metric_errors[metric_name] += 1
+                    continue
                 metric_counts[metric_name] += 1
                 if metric_data.success:
                     metric_successes[metric_name] += 1
 
     metric_pass_rates = {
-        metric: (metric_successes[metric] / metric_counts[metric])
+        metric: (
+            metric_successes[metric] / metric_counts[metric]
+            if metric_counts[metric]
+            else float("nan")
+        )
         for metric in metric_counts
     }
+    return metric_pass_rates, metric_errors
+
+
+def _format_metric_pass_rate(metric: str, pass_rate: float, errors: int) -> str:
+    rate = "N/A" if math.isnan(pass_rate) else f"{pass_rate:.2%}"
+    line = f"{metric}: {rate} pass rate"
+    if errors:
+        line += f" ({errors} errored, not counted)"
+    return line
+
+
+def aggregate_metric_pass_rates(test_results: List[TestResult]) -> dict:
+    if not test_results:
+        return {}
+
+    metric_pass_rates, metric_errors = _metric_pass_rates(test_results)
 
     print("\n" + "=" * 70 + "\n")
     print("Overall Metric Pass Rates\n")
     for metric, pass_rate in metric_pass_rates.items():
-        print(f"{metric}: {pass_rate:.2%} pass rate")
+        print(
+            _format_metric_pass_rate(metric, pass_rate, metric_errors[metric])
+        )
     print("\n" + "=" * 70 + "\n")
 
     return metric_pass_rates
