@@ -87,6 +87,16 @@ def _matches_any(value: str, patterns: List[str]) -> bool:
     return any(fnmatch.fnmatch(value, pat) for pat in patterns)
 
 
+def _is_within_root(path: Path, resolved_root: Path) -> bool:
+    """Return True if ``path`` resolves inside ``resolved_root`` and outside ``SKIP_DIRS``."""
+    try:
+        resolved = path.resolve(strict=True)
+        rel = resolved.relative_to(resolved_root)
+    except (OSError, ValueError, RuntimeError):
+        return False
+    return not any(part in SKIP_DIRS for part in rel.parts[:-1])
+
+
 def _language_for(path: Path) -> Optional[str]:
     return LANGUAGE_BY_EXT.get(path.suffix.lower())
 

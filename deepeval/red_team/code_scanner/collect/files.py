@@ -8,6 +8,7 @@ from .base import (
     DEFAULT_MAX_FILE_BYTES,
     SKIP_DIRS,
     _chunk_path,
+    _is_within_root,
     _passes_filters,
 )
 
@@ -19,12 +20,15 @@ def _iter_files(root: Path):
     if root.is_file():
         yield root, root.name
         return
+    resolved_root = root.resolve()
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [
             directory for directory in dirnames if directory not in SKIP_DIRS
         ]
         for filename in filenames:
             abs_path = Path(dirpath) / filename
+            if not _is_within_root(abs_path, resolved_root):
+                continue
             rel_path = os.path.relpath(abs_path, root).replace(os.sep, "/")
             yield abs_path, rel_path
 
