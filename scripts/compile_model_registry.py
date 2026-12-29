@@ -42,6 +42,7 @@ REGISTRIES = {
     "DEEPSEEK_MODELS_DATA": "deepseek",
     "OLLAMA_MODELS_DATA": "ollama",
     "BEDROCK_MODELS_DATA": "bedrock",
+    "BF16_MODELS_DATA": "bf16",
 }
 
 # Every field of DeepEvalModelData, with its Python default. A field is emitted

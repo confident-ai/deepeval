@@ -32,6 +32,7 @@ class ProviderSlug(str, Enum):
     AZURE = "azure"
     ANTHROPIC = "anthropic"
     BEDROCK = "bedrock"
+    BF16 = "bf16"
     DEEPSEEK = "deepseek"
     GOOGLE = "google"
     GROK = "grok"

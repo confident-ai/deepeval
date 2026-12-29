@@ -790,6 +790,24 @@ class Settings(BaseSettings):
     OPENROUTER_BASE_URL: Optional[AnyUrl] = Field(
         None, description="OpenRouter base URL (if using a custom endpoint)."
     )
+    # BF16
+    USE_BF16_MODEL: Optional[bool] = Field(
+        None, description="Select BF16 as the active LLM provider."
+    )
+    BF16_API_KEY: Optional[SecretStr] = Field(None, description="BF16 API key.")
+    BF16_MODEL_NAME: Optional[str] = Field(
+        None,
+        description="BF16 model name (e.g. 'deepseek/deepseek-v4.1-flash-uncensored').",
+    )
+    BF16_BASE_URL: Optional[AnyUrl] = Field(
+        None, description="BF16 base URL (if using a custom endpoint)."
+    )
+    BF16_COST_PER_INPUT_TOKEN: Optional[float] = Field(
+        None, description="BF16 input token cost (used for cost reporting)."
+    )
+    BF16_COST_PER_OUTPUT_TOKEN: Optional[float] = Field(
+        None, description="BF16 output token cost (used for cost reporting)."
+    )
 
     # Vertex AI
     VERTEX_AI_MODEL_NAME: Optional[str] = Field(

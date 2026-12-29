@@ -36,6 +36,7 @@ from deepeval.models import (
     GrokModel,
     DeepSeekModel,
     OpenRouterModel,
+    BF16Model,
     TypeSafeModel,
 )
 from deepeval.models.base_model import (
@@ -51,6 +52,7 @@ from deepeval.models.llms.constants import (
     ANTHROPIC_MODELS_DATA,
     GROK_MODELS_DATA,
     KIMI_MODELS_DATA,
+    BF16_MODELS_DATA,
 )
 
 MULTIMODAL_SUPPORTED_MODELS = {
@@ -61,6 +63,7 @@ MULTIMODAL_SUPPORTED_MODELS = {
     KimiModel: KIMI_MODELS_DATA,
     AnthropicModel: ANTHROPIC_MODELS_DATA,
     GrokModel: GROK_MODELS_DATA,
+    BF16Model: BF16_MODELS_DATA,
 }
 
 SETTINGS = get_settings()
@@ -142,6 +145,13 @@ def should_use_openrouter_model():
     if SETTINGS.USE_OPENROUTER_MODEL:
         return True
     value = KEY_FILE_HANDLER.fetch_data(ModelKeyValues.USE_OPENROUTER_MODEL)
+    return value.lower() == "yes" if value is not None else False
+
+
+def should_use_bf16_model():
+    if SETTINGS.USE_BF16_MODEL:
+        return True
+    value = KEY_FILE_HANDLER.fetch_data(ModelKeyValues.USE_BF16_MODEL)
     return value.lower() == "yes" if value is not None else False
 
 
@@ -227,6 +237,8 @@ def _build_model(
         return DeepSeekModel(model=model), True
     elif should_use_openrouter_model():
         return OpenRouterModel(model=model), True
+    elif should_use_bf16_model():
+        return BF16Model(model=model), True
     elif should_use_anthropic_model():
         return AnthropicModel(model=model), True
     elif should_use_amazon_bedrock_model():

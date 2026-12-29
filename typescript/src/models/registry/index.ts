@@ -33,7 +33,8 @@ export type ModelNamespace =
   | "kimi"
   | "deepseek"
   | "ollama"
-  | "bedrock";
+  | "bedrock"
+  | "bf16";
 
 // The compile script omits any field equal to its default, so both sides must
 // agree on these.

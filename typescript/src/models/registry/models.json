@@ -2175,8 +2175,67 @@
       "supportsJson": false
     }
   },
+  "bf16": {
+    "deepseek/deepseek-v4.1-flash-uncensored": {
+      "supportsMultimodal": true,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 7.65e-08,
+      "outputPrice": 3.42e-07
+    },
+    "deepseek/deepseek-v4.1-flash-uncensored-fast": {
+      "supportsMultimodal": true,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 1.08e-07,
+      "outputPrice": 4.0500000000000004e-07
+    },
+    "moonshotai/kimi-k3.1-pro-uncensored": {
+      "supportsMultimodal": true,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 1.95e-06,
+      "outputPrice": 6.9e-06
+    },
+    "qwen/qwen4-35b-a3b-uncensored": {
+      "supportsMultimodal": true,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 5.8e-08,
+      "outputPrice": 3.4000000000000003e-07
+    },
+    "zai-org/glm-5.3-flash-uncensored": {
+      "supportsMultimodal": true,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 3e-07,
+      "outputPrice": 1.12e-06
+    },
+    "zai-org/glm-5.3-uncensored": {
+      "supportsMultimodal": false,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 1.35e-06,
+      "outputPrice": 4.2000000000000004e-06
+    },
+    "zai-org/glm-5.4-uncensored": {
+      "supportsMultimodal": true,
+      "supportsAudio": false,
+      "supportsStructuredOutputs": true,
+      "supportsJson": true,
+      "inputPrice": 2e-06,
+      "outputPrice": 4.4e-06
+    }
+  },
   "_defaults": {
     "anthropic": "claude-opus-5",
+    "bf16": "deepseek/deepseek-v4.1-flash-uncensored",
     "gemini": "gemini-3.6-flash",
     "openai": "gpt-5.4",
     "openrouter": "openai/gpt-5.4"

@@ -5,6 +5,7 @@
     "azure-openai",
     "ollama",
     "openrouter",
+    "bf16",
     "anthropic",
     "amazon-bedrock",
     "gemini",

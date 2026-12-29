@@ -1,0 +1,95 @@
+---
+id: bf16
+title: BF16
+sidebar_label: BF16
+languages: [python]
+---
+
+`deepeval`'s integration with [BF16](https://bf16.ai) allows you to use any [BF16 supported model](https://bf16.ai/pricing) through its OpenAI-compatible API to power all of `deepeval`'s metrics.
+
+### Command Line
+
+To configure your BF16 model through the CLI, run the following command:
+
+```bash
+deepeval set-bf16 \
+    --model "deepseek/deepseek-v4.1-flash-uncensored" \
+    --base-url "https://api.bf16.ai/v1" \
+    --temperature=0 \
+    --prompt-api-key \
+    --save=dotenv
+```
+
+:::info
+The CLI command above sets BF16 as the default provider for all metrics, unless overridden in code. To use a different default model provider, you must first unset BF16:
+
+```bash
+deepeval unset-bf16 --save=dotenv
+```
+:::
+
+:::tip[Persisting settings]
+You can persist CLI settings with the optional `--save` flag.
+See [Flags and Configs -> Persisting CLI settings](/docs/evaluation-flags-and-configs#persisting-cli-settings-with---save).
+:::
+
+### Python
+
+Alternatively, you can define `BF16Model` directly in code:
+
+<Tabs items={["Python", "ENV"]}>
+<Tab value="Python">
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.models import BF16Model
+
+model = BF16Model(
+    model="deepseek/deepseek-v4.1-flash-uncensored",
+    api_key="your-bf16-api-key",
+    # Optional: override the default BF16 endpoint
+    base_url="https://api.bf16.ai/v1",
+)
+
+answer_relevancy = AnswerRelevancyMetric(model=model)
+```
+
+There are **ZERO** mandatory and **SEVEN** optional parameters when creating a `BF16Model`:
+
+- [Optional] `model`: A string specifying the BF16 model to use. Defaults to `BF16_MODEL_NAME` if set; otherwise falls back to `deepseek/deepseek-v4.1-flash-uncensored`.
+- [Optional] `api_key`: A string specifying your [BF16 API key](https://bf16.ai/docs/api-keys) for authentication. Defaults to `BF16_API_KEY` if not passed; raises an error at runtime if unset.
+- [Optional] `base_url`: A string specifying the base URL for the BF16 API endpoint. Defaults to `BF16_BASE_URL` if set; otherwise falls back to `"https://api.bf16.ai/v1"`.
+- [Optional] `temperature`: A float specifying the model temperature. Defaults to `TEMPERATURE` if not passed; falls back to `0.0` if unset.
+- [Optional] `cost_per_input_token`: A float specifying the USD cost per input token. Defaults to `BF16_COST_PER_INPUT_TOKEN` if set. Both `cost_per_input_token` and `cost_per_output_token` (or their corresponding environment variables) must be set together to override response-reported cost and `deepeval`'s built-in BF16 pricing registry; if only one rate is provided, pricing falls back to response-reported cost or the built-in registry.
+- [Optional] `cost_per_output_token`: A float specifying the USD cost per output token. Defaults to `BF16_COST_PER_OUTPUT_TOKEN` if set. Both `cost_per_input_token` and `cost_per_output_token` (or their corresponding environment variables) must be set together to override response-reported cost and `deepeval`'s built-in BF16 pricing registry; if only one rate is provided, pricing falls back to response-reported cost or the built-in registry.
+- [Optional] `generation_kwargs`: A dictionary of additional generation parameters forwarded to BF16's `chat.completions.create(...)` call.
+
+Any additional `**kwargs` passed to `BF16Model(...)` are forwarded to the underlying OpenAI client constructor (for example `default_headers` or `timeout`).
+
+</Tab>
+<Tab value="ENV">
+
+To use any BF16 model directly in `deepeval`, set `USE_BF16_MODEL=1` and `BF16_API_KEY` in your environment and pass the model ID when initializing metrics:
+
+```python
+from deepeval.metrics import AnswerRelevancyMetric
+
+answer_relevancy = AnswerRelevancyMetric(
+    model="deepseek/deepseek-v4.1-flash-uncensored",
+)
+```
+
+</Tab>
+</Tabs>
+
+### Available BF16 Models
+
+Below are the BF16 catalog models with built-in token pricing in `deepeval` (see [bf16.ai/pricing](https://bf16.ai/pricing) or the machine-readable [pricing JSON](https://bf16.ai/pricing.json) for the live catalog; any model ID supported by `https://api.bf16.ai/v1/models`, including router aliases such as `bf16/auto`, can also be passed dynamically):
+
+- `deepseek/deepseek-v4.1-flash-uncensored` (default)
+- `deepseek/deepseek-v4.1-flash-uncensored-fast`
+- `qwen/qwen4-35b-a3b-uncensored`
+- `zai-org/glm-5.3-flash-uncensored`
+- `zai-org/glm-5.3-uncensored`
+- `zai-org/glm-5.4-uncensored`
+- `moonshotai/kimi-k3.1-pro-uncensored`

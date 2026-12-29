@@ -129,6 +129,7 @@ def _no_provider_flags(monkeypatch, settings):
             "USE_GROK_MODEL",
             "USE_DEEPSEEK_MODEL",
             "USE_OPENROUTER_MODEL",
+            "USE_BF16_MODEL",
             "USE_AWS_BEDROCK_MODEL",
         ):
             setattr(settings, flag, None)

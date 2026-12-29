@@ -292,6 +292,7 @@ def test_models_imports():
         LocalEmbeddingModel,
         OllamaEmbeddingModel,
         OpenRouterModel,
+        BF16Model,
     )
 
     # Verify all model classes can be imported
@@ -315,6 +316,7 @@ def test_models_imports():
         LocalEmbeddingModel,
         OllamaEmbeddingModel,
         OpenRouterModel,
+        BF16Model,
     ]
 
     for model_class in model_classes:

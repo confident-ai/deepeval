@@ -23,6 +23,7 @@ from deepeval.models.llms import (
     DeepSeekModel,
     PortkeyModel,
     OpenRouterModel,
+    BF16Model,
 )
 from deepeval.models.gateway import GatewayModel
 from deepeval.models.embedding_models import (
@@ -83,6 +84,7 @@ __all__ = [
     "OllamaEmbeddingModel",
     "PortkeyModel",
     "OpenRouterModel",
+    "BF16Model",
     "OpenAITTSModel",
     "OpenAISTTModel",
     "CartesiaTTSModel",

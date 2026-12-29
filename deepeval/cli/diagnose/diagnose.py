@@ -59,6 +59,7 @@ _PROVIDER_BY_CLASS = {
     "GrokModel": "Grok",
     "DeepSeekModel": "DeepSeek",
     "OpenRouterModel": "OpenRouter",
+    "BF16Model": "BF16",
     "PortkeyModel": "Portkey",
     "TypeSafeModel": "TypeSafe AI",
     "OpenAIEmbeddingModel": "OpenAI",
