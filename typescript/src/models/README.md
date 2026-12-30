@@ -172,7 +172,13 @@ it does not define it.
 | `AISDKModel` | from the AI SDK model | (per AI SDK provider) | `ai` (+ a provider, e.g. `@ai-sdk/openai`) | ✅ |
 
 - `GeminiModel` also supports **Vertex AI** (`useVertexAI` / `GOOGLE_GENAI_USE_VERTEXAI`,
-  with `project` / `location`).
+  with `project` / `location`). Pass `useInteractionsApi: true` to opt into the
+  Gemini Interactions API; `GenerateContent` remains the default. Interactions requests
+  default to `store: false`, map Zod schemas to `response_format`, and include thought
+  tokens when calculating output cost. Interactions-only options such as `background`,
+  `previous_interaction_id`, `service_tier`, and `generation_config` are forwarded inline.
+  The installed `@google/genai` SDK must expose `interactions.create()` (available in
+  supported SDK releases from 2.3.0 onward); the repository tests against SDK v3.
 - `AnthropicModel` sends `max_tokens` (default `4096`, configurable).
 - `AISDKModel` wraps any Vercel AI SDK `LanguageModel` (e.g. `openai("gpt-4o")`); uses
   `generateObject` for schemas, `generateText` otherwise.
@@ -180,8 +186,8 @@ it does not define it.
 ## Multimodal support
 
 Image slugs in the prompt are split into provider-specific text+image parts by
-`multimodal.ts` (`openAIContent`, `aiSdkContent`, `anthropicContent`, `geminiContents`,
-`ollamaMessages`, `bedrockContent`). Wired into **every** provider: the OpenAI-compatible
+`multimodal.ts` (`openAIContent`, `aiSdkContent`, `anthropicContent`,
+`geminiContents` / `geminiInteractionInput`, `ollamaMessages`, `bedrockContent`). Wired into **every** provider: the OpenAI-compatible
 base (so OpenAI/Azure/Grok/Kimi/Local/OpenRouter/Portkey), Anthropic, Gemini, AI SDK,
 Ollama, and Bedrock. Plain-text prompts pass through unchanged.
 
