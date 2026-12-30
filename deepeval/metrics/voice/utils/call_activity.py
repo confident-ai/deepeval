@@ -6,6 +6,7 @@ stretches inside it where the speaker is heard count, judged the same way for
 both speakers."""
 
 import hashlib
+import math
 import threading
 import wave
 from collections import OrderedDict
@@ -809,7 +810,9 @@ def agent_reply_gaps(
         if previous is None or previous.role != "user":
             continue
         latency_ms = test_case.turns[reply.turn_index].latency_ms
-        if latency_ms is not None:
+        # Non-finite recorded latencies do not provide timing evidence.
+        # Fall back to the existing speech timestamps just as for None.
+        if latency_ms is not None and math.isfinite(latency_ms):
             gaps[reply.turn_index] = latency_ms / 1000
             continue
         caller_end = speech[previous.turn_index][1]
