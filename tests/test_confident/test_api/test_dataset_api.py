@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 import pytest
 
 from deepeval.confident.api import ConfidentApiError
@@ -640,6 +642,18 @@ class TestIngestionTasks:
             "interruptionOverlap": "ADAPTIVE",
         }
 
+    def test_update_with_a_deepcopied_golden_config(self, server):
+        server.route("PUT", self.TASK, self.TASK_DATA)
+        tags = ["prod"]
+        config = deepcopy(GoldenConfig(tags=tags, metadata=None))
+        tags.append("staging")
+
+        _dataset().update_ingestion_task(
+            "t1", golden_config=config, dataset_id="d1"
+        )
+
+        assert server.calls[-1]["json"] == {"tags": ["prod"], "metadata": None}
+
     def test_deletes_a_task(self, server):
         server.route("DELETE", self.TASK, {"id": "t1"})
 
@@ -676,6 +690,17 @@ def test_run_evaluation_sends_the_evaluator_collection_and_given_options(
         "maxConcurrentGeneration": 4,
         "generationTimeout": 60,
     }
+
+
+def test_run_evaluation_omits_unset_fields_in_a_deepcopied_config(server):
+    server.route(
+        "POST", "/v2/datasets/d1/run", {"id": "run-1", "testCaseCount": 12}
+    )
+    config = deepcopy(GenerationConfig(max_concurrent=4))
+
+    _dataset().run_evaluation(generation_config=config, dataset_id="d1")
+
+    assert server.calls[-1]["json"] == {"maxConcurrentGeneration": 4}
 
 
 class TestCreateVersion:
