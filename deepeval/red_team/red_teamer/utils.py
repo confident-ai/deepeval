@@ -97,6 +97,19 @@ def wrap_model_callback(model_callback, async_mode):
     return get_async_model_callback if async_mode else get_sync_model_callback
 
 
+def _build_model_prompt(input: str, turns: Optional[List[RTTurn]]) -> str:
+    """Include prior conversation turns when a model object is used as the target."""
+    if not turns:
+        return input
+
+    history = [f"{turn.role.capitalize()}: {turn.content}" for turn in turns]
+    last_turn = turns[-1]
+    if last_turn.role != "user" or last_turn.content != input:
+        history.append(f"User: {input}")
+
+    return "Conversation history:\n" + "\n".join(history)
+
+
 def resolve_model_callback(
     model_callback: Union[str, DeepEvalBaseLLM], async_mode: bool
 ):
@@ -122,7 +135,8 @@ def resolve_model_callback(
         def new_model_callback(
             input: str, turns: Optional[List[RTTurn]] = None
         ):
-            res = model_callback.generate(input)
+            prompt = _build_model_prompt(input, turns)
+            res = model_callback.generate(prompt)
             if isinstance(res, tuple):
                 res, _ = res
             return RTTurn(role="assistant", content=res)
@@ -132,7 +146,8 @@ def resolve_model_callback(
         async def new_model_callback(
             input: str, turns: Optional[List[RTTurn]] = None
         ):
-            res = await model_callback.a_generate(input)
+            prompt = _build_model_prompt(input, turns)
+            res = await model_callback.a_generate(prompt)
             if isinstance(res, tuple):
                 res, _ = res
             return RTTurn(role="assistant", content=res)
