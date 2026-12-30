@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from deepeval.metrics.mcp.utils import turn_mcp_interaction_text
 from deepeval.test_case import MCPToolCall
 
@@ -25,7 +27,7 @@ def test_turn_mcp_interaction_text_reads_structured_content():
 
     text = turn_mcp_interaction_text(_turn_with_result(result))
 
-    assert "sunny" in text
+    assert "Result: \nsunny\n" in text
 
 
 def test_turn_mcp_interaction_text_reads_legacy_structured_content():
@@ -36,7 +38,17 @@ def test_turn_mcp_interaction_text_reads_legacy_structured_content():
 
     text = turn_mcp_interaction_text(_turn_with_result(result))
 
-    assert "sunny" in text
+    assert "Result: \nsunny\n" in text
+
+
+@pytest.mark.parametrize("field", ["structured_content", "structuredContent"])
+def test_turn_mcp_interaction_text_keeps_fields_alongside_result(field):
+    weather = {"result": "sunny", "source": "archive", "current": False}
+    result = SimpleNamespace(content=[], **{field: weather})
+
+    text = turn_mcp_interaction_text(_turn_with_result(result))
+
+    assert str(weather) in text
 
 
 def test_turn_mcp_interaction_text_falls_back_to_content_text():
