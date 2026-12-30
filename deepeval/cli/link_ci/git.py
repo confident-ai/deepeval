@@ -45,7 +45,7 @@ class GitHubRepository:
 
 
 _REMOTE_PATTERNS = [
-    re.compile(r"^git@(?P<host>[^:]+):(?P<path>.+)$"),
+    re.compile(r"^(?:git|org-\d+)@(?P<host>[^:]+):(?P<path>.+)$"),
     re.compile(
         r"^(?:https?|ssh|git)://(?:[^@/]+@)?(?P<host>[^/:]+)(?::\d+)?/(?P<path>.+)$"
     ),
