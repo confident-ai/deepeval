@@ -299,3 +299,38 @@ def test_on_simulation_complete_hook_multiple_conversations():
         idx = call["index"]
         assert call["test_case"] == cases[idx]
         assert call["test_case"].scenario == goldens[idx].scenario
+
+
+@pytest.mark.parametrize("async_mode", [True, False])
+@pytest.mark.parametrize("max_concurrent", [0, -1])
+def test_rejects_nonpositive_max_concurrent(async_mode, max_concurrent):
+    with pytest.raises(ValueError, match="'max_concurrent' must be at least 1"):
+        ConversationSimulator(
+            model_callback=static_callback,
+            simulator_model=StaticSimulatorModel(),
+            max_concurrent=max_concurrent,
+            async_mode=async_mode,
+        )
+
+
+@pytest.mark.parametrize("max_concurrent", [1, 2])
+def test_positive_max_concurrent_simulates_all_goldens(max_concurrent):
+    simulator = ConversationSimulator(
+        model_callback=static_callback,
+        simulator_model=StaticSimulatorModel(),
+        max_concurrent=max_concurrent,
+    )
+    goldens = [
+        ConversationalGolden(scenario=f"Synthetic scenario {i}")
+        for i in range(3)
+    ]
+
+    cases = simulator.simulate(goldens, max_user_simulations=1, stream=False)
+
+    assert [case.scenario for case in cases] == [
+        golden.scenario for golden in goldens
+    ]
+    assert all(
+        [turn.role for turn in case.turns] == ["user", "assistant"]
+        for case in cases
+    )
