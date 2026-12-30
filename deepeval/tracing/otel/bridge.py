@@ -105,7 +105,7 @@ _PLACEHOLDER_TYPES = {
 
 @dataclass
 class _Claim:
-    """A collected span while it is open."""
+    """A collected span until it and its children have ended."""
 
     trace_uuid: str
     # What deepeval code sees and updates until the span ends; every field
@@ -113,6 +113,9 @@ class _Claim:
     placeholder: BaseSpan
     # The type an integration staged for the span, over the one it records.
     span_type: Optional[SpanType] = None
+    observed: bool = False
+    unfinished_children: int = 0
+    ended: bool = False
 
     def overrides(self) -> Dict[str, Any]:
         return {
@@ -129,6 +132,9 @@ class _TraceState:
     # its spans aren't exported.
     local: bool = False
     open_spans: int = 0
+    # A streaming parent can end before its children. Track the original
+    # ancestry here even when the collected tree lifts a wrapper's children.
+    pending: Dict[str, _Claim] = field(default_factory=dict)
     spans: Dict[str, BaseSpan] = field(default_factory=dict)
     trace_fields: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     conversations: Dict[str, str] = field(default_factory=dict)
@@ -177,6 +183,16 @@ class DeepEvalSpanBridge(SpanProcessor):
                 logger.debug(
                     "Failed to collect span %s", span.name, exc_info=True
                 )
+            # Even a dropped or unconvertible child releases its parent.
+            for completed in _completed_subtrees(state, claim):
+                try:
+                    _finish_span(state, completed)
+                except Exception:
+                    logger.debug(
+                        "Failed to derive fields for span %s",
+                        completed.placeholder.name,
+                        exc_info=True,
+                    )
             state.open_spans -= 1
             if state.open_spans:
                 return
@@ -296,10 +312,19 @@ class DeepEvalSpanBridge(SpanProcessor):
             state = self._traces[trace_uuid] = _TraceState(
                 owned=owned, local=is_capturing_traces()
             )
-        state.open_spans += 1
-        return _Claim(
-            trace_uuid, placeholder, span_type if staged_type else None
+        scope = span.instrumentation_scope
+        claim = _Claim(
+            trace_uuid,
+            placeholder,
+            span_type if staged_type else None,
+            observed=scope is not None and scope.name == OBSERVE_SCOPE,
         )
+        state.open_spans += 1
+        state.pending[placeholder.uuid] = claim
+        parent = state.pending.get(parent_uuid)
+        if parent is not None:
+            parent.unfinished_children += 1
+        return claim
 
     def _drop_ended(self) -> None:
         """Forget the deepeval traces that ended with none of their spans open."""
@@ -319,8 +344,6 @@ class DeepEvalSpanBridge(SpanProcessor):
             return
         uuid = claim.placeholder.uuid
         parent_uuid = _lifted_parent(state, claim.placeholder.parent_uuid)
-        scope = span.instrumentation_scope
-        observed = scope is not None and scope.name == OBSERVE_SCOPE
         # As confident-trace exports them, non-AI spans stay only as
         # ancestors. Anything that ended inside this span is an orphan root.
         if (
@@ -338,19 +361,6 @@ class DeepEvalSpanBridge(SpanProcessor):
             if hasattr(collected, key):
                 setattr(collected, key, value)
         _attach(trace, state, collected)
-        if isinstance(collected, AgentSpan):
-            _fill_agent_content(collected)
-        if not collected.tools_called:
-            # Like ``@observe``, a span lists the tools run under it; an
-            # integration's agent also lists those its intermediate steps ran.
-            collected.tools_called = (
-                tool_calls_under(
-                    collected,
-                    descendants=isinstance(collected, AgentSpan)
-                    and not observed,
-                )
-                or collected.tools_called
-            )
         if converted.conversation_id:
             state.conversations[uuid] = converted.conversation_id
         if state.owned:
@@ -363,11 +373,7 @@ class DeepEvalSpanBridge(SpanProcessor):
         )
         if trace.thread_id is None:
             trace.thread_id = converted.conversation_id
-        if observed:
-            # ``@observe`` gives its trace the root function's input and output.
-            return
-        _derive_content(trace, state, collected)
-        if isinstance(collected, ToolSpan):
+        if not claim.observed and isinstance(collected, ToolSpan):
             _derive_tool_call(trace, state, collected)
 
 
@@ -522,6 +528,46 @@ def _attach(trace: Trace, state: _TraceState, span: BaseSpan) -> None:
     else:
         trace_manager.add_span_to_trace(span)
     state.spans[span.uuid] = span
+
+
+def _completed_subtrees(state: _TraceState, claim: _Claim) -> Iterator[_Claim]:
+    """Release each subtree once, from the last child up to its ancestors."""
+    claim.ended = True
+    while claim.ended and not claim.unfinished_children:
+        del state.pending[claim.placeholder.uuid]
+        yield claim
+        parent = state.pending.get(claim.placeholder.parent_uuid)
+        if parent is None:
+            break
+        parent.unfinished_children -= 1
+        claim = parent
+
+
+def _finish_span(state: _TraceState, claim: _Claim) -> None:
+    """Derive span fields only after the whole subtree is attached."""
+    span = state.spans.get(claim.placeholder.uuid)
+    if span is None:
+        return
+    if isinstance(span, AgentSpan):
+        _fill_agent_content(span)
+    if not span.tools_called:
+        # An integration's agent also lists its intermediate steps' tools.
+        # @observe only includes direct children.
+        span.tools_called = (
+            tool_calls_under(
+                span,
+                descendants=isinstance(span, AgentSpan) and not claim.observed,
+            )
+            or span.tools_called
+        )
+    if (
+        not state.owned
+        and not claim.observed
+        and isinstance(span, _CONTENT_TYPES)
+    ):
+        trace = trace_manager.get_trace_by_uuid(claim.trace_uuid)
+        if trace is not None:
+            _derive_content(trace, state, span)
 
 
 def _fill_unset(

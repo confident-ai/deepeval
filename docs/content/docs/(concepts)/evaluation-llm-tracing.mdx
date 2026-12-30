@@ -660,6 +660,12 @@ There are four built-in types plus a custom fallback. Each type accepts a few ty
 | `"agent"`               | An autonomous decision-making step   | `available_tools`, `handoff_agents`                                                                                                   |
 | anything else (default) | Custom — grouping or general-purpose | —                                                                                                                                     |
 
+When a framework records an OpenTelemetry agent span without an input or output,
+DeepEval fills the missing fields from the first request and last reply in its
+model calls and subagents. If the agent returns a stream, finish consuming it
+inside the trace so those child spans can finish too. Tools run by a subagent
+appear on that subagent's span and count toward the trace's tools.
+
 <Switch>
 
 <Case id="python">
