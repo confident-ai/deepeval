@@ -282,12 +282,9 @@ class FloorController:
             self.timers.awkward_until = now + self.awkward_silence_ms / 1000.0
             self.timers.restart_at = None
 
+        # The agent is usually still talking here: the caller only yields to an
+        # agent that ignored the barge, and a retry has to talk over it again.
         if self.state == FloorState.AWKWARD_SILENCE:
-            if self.agent_speaking:
-                self.state = FloorState.LISTENING
-                action.enter_listening = True
-                self.timers.awkward_until = None
-                return action
             if (
                 self.timers.awkward_until is not None
                 and now >= self.timers.awkward_until

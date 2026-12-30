@@ -601,6 +601,36 @@ async def test_an_agent_that_talks_through_the_barge_was_not_cut_off():
     assert schedule.interrupts_next_reply is False
 
 
+class _GivesWayToTheSecondBarge(_LiveWire):
+
+    async def stream_uplink(self, audio, *, trailing_silence: bool = True):
+        self.yields = len(self.frames_at) > 0
+        await super().stream_uplink(audio, trailing_silence=trailing_silence)
+
+
+@pytest.mark.asyncio
+async def test_a_caller_the_agent_talked_through_tries_again():
+    floor = FloorController(
+        interrupt_grace_ms=500,
+        awkward_silence_ms=200,
+        restart_backoff_ms=(0.0, 0.0),
+    )
+
+    turns, _ = await _run_scheduled(
+        _GivesWayToTheSecondBarge(_tone(6000)),
+        _scheduled_on_next_reply(),
+        floor=floor,
+    )
+
+    cut, ignored, retried, answer = turns[1:]
+    assert ignored.metadata["grace_missed_ms"] == 500
+    assert retried.metadata == {"barge_in": True, "frustrated": True}
+    assert retried.content == ignored.content
+    assert retried.audio.start_time - ignored.audio.start_time >= 0.7
+    assert cut.interrupted is True
+    assert answer.role == "assistant" and answer.interrupted is None
+
+
 class _AnswersOverTheCaller(_StillTalking):
 
     signals_turn_complete = False
