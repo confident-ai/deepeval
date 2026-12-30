@@ -71,7 +71,7 @@ class FakeClient:
             raise RuntimeError("not found")
         return self.collections[name]
 
-    def create_collection(self, name):
+    def create_collection(self, name, metadata=None):
         c = FakeCollection()
         self.collections[name] = c
         return c

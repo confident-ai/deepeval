@@ -148,7 +148,7 @@ def generate_command(
         help="Minimum context quality threshold.",
     ),
     context_similarity_threshold: float = typer.Option(
-        0.0,
+        0.5,
         "--context-similarity-threshold",
         help="Minimum context grouping similarity threshold.",
     ),
