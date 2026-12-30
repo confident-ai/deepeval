@@ -80,10 +80,21 @@ def _without_repeated_phrases(words: List[str]) -> List[str]:
     """Drop a phrase said twice in a row, which some speech-to-text engines
     emit for one utterance."""
     words = list(words)
+    # A phrase can only repeat if one of its words repeats, so a list of
+    # unique words has nothing to drop. Skipping the scan keeps long
+    # repetition-free transcripts from spending quadratic time in slices.
+    if len(set(words)) == len(words):
+        return words
     length = len(words) // 2
     while length >= 2:
         start = 0
         while start + 2 * length <= len(words):
+            # Compare the first word before slicing: a phrase only repeats
+            # when its first words match, so most candidates stop here
+            # instead of building two slices of the candidate phrase.
+            if words[start] != words[start + length]:
+                start += 1
+                continue
             if (
                 words[start : start + length]
                 == words[start + length : start + 2 * length]
