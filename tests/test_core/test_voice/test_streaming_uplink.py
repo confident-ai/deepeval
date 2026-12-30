@@ -18,7 +18,7 @@ from deepeval.voice.connectors.transports.websocket import (
     InboundEvent,
 )
 from deepeval.voice.connectors.types import ConnectorTurn
-from deepeval.voice.streaming import collect_pcm_chunks
+from deepeval.voice.streaming import collect_pcm_chunks, pcm_to_audio
 from deepeval.simulator.conversation_simulator import _VoiceSession
 
 _RATE = 24000
@@ -161,6 +161,24 @@ async def test_a_cancelled_uplink_stops_sending_but_keeps_recording():
     assert wire.bytes_sent == len(_FRAME)
     pcm, _, _ = audio_utils.wav_bytes_to_pcm16(result.audio.get_bytes())
     assert len(pcm) == len(_FRAME) * 3
+
+
+@pytest.mark.asyncio
+async def test_a_stopped_uplink_does_not_block_the_next_one():
+    wire = _Wire(trailing_silence_ms=0)
+    speech = pcm_to_audio(_FRAME * 12, _RATE)
+
+    stopped = asyncio.create_task(
+        wire.stream_uplink(speech, trailing_silence=False)
+    )
+    await asyncio.sleep(0.1)
+    await wire.stop_uplink()
+    await asyncio.gather(stopped, return_exceptions=True)
+    assert 0 < wire.bytes_sent < len(_FRAME) * 12
+
+    wire.sent.clear()
+    await wire.stream_uplink(speech, trailing_silence=False)
+    assert wire.bytes_sent == len(_FRAME) * 12
 
 
 @pytest.mark.asyncio

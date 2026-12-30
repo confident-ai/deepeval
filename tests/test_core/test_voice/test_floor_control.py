@@ -76,18 +76,16 @@ def test_floor_retries_once_per_agent_turn_after_yielding():
     floor.on_agent_speech_start(0.0)
     floor.on_user_barge_start(0.5)
     assert floor.tick(2.0).mark_frustrated is True
-    floor.on_agent_speech_end(2.0)
 
+    # The agent talks through every barge, so its speech never ends.
     retries = 0
     now = 2.0
     for _ in range(20):
         now += 0.1
         if floor.tick(now).retry_barge:
             retries += 1
-            floor.on_agent_speech_start(now)
             floor.on_user_barge_start(now)
             assert floor.tick(now + 2.0).mark_frustrated is True
-            floor.on_agent_speech_end(now + 2.0)
             now += 2.0
 
     assert retries == floor.max_retries_per_agent_turn == 1
