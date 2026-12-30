@@ -148,7 +148,7 @@ async function main() {
   }
 }
 
-await main();
+await main(); // Wait for the MCP session and recorded calls to finish before building a test case.
 ```
 
 </Case>
@@ -283,7 +283,7 @@ const testCase = new LLMTestCase({
 
 </Switch>
 
-Create the test case after the application finishes. In TypeScript, place it after `await main()` so the tool calls have been recorded.
+Create the test case only after the application finishes. In TypeScript, keep the `await main()` completion barrier immediately before this code (never call `main()` without `await`), so the MCP session and every recorded tool call have finished before `LLMTestCase` or `evaluate()` runs.
 
 <Only id="python">
 
