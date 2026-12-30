@@ -197,3 +197,55 @@ def test_successful_run_clears_the_error_of_a_previous_run(async_mode):
     assert metric.measure(_arena(), _show_indicator=False) == WINNING_CONTESTANT
     assert metric.error is None
     assert metric.is_successful() is True
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_failed_comparison_does_not_reuse_previous_result(async_mode):
+    metric = _metric(lambda name: name, async_mode)
+    assert metric.measure(_arena(), _show_indicator=False) == WINNING_CONTESTANT
+
+    metric.model.mutate = lambda name: "Tie"
+    with pytest.raises(DeepEvalError) as exc_info:
+        metric.measure(_arena(), _show_indicator=False)
+
+    assert metric.error == str(exc_info.value)
+    assert metric.is_successful() is False
+    assert metric.winner is None
+    assert metric.reason is None
+    assert metric.verbose_logs is None
+
+
+@pytest.mark.asyncio
+async def test_direct_async_validation_failure_clears_success():
+    metric = _metric(lambda name: name, async_mode=True)
+    await metric.a_measure(_arena(), _show_indicator=False)
+
+    invalid = _arena()
+    invalid.contestants[1].test_case.input = "different input"
+    with pytest.raises(ValueError, match="same 'input'"):
+        await metric.a_measure(invalid, _show_indicator=False)
+
+    assert metric.is_successful() is False
+    assert metric.winner is None
+    assert metric.reason is None
+    assert metric.verbose_logs is None
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_failed_reason_rewrite_does_not_publish_partial_winner(
+    async_mode, monkeypatch
+):
+    metric = _metric(lambda name: name, async_mode)
+    generate = metric.model.generate
+
+    def fail_rewrite(prompt, schema=None, **kwargs):
+        if schema.__name__ == "RewrittenReason":
+            raise RuntimeError("rewrite failed")
+        return generate(prompt, schema=schema, **kwargs)
+
+    monkeypatch.setattr(metric.model, "generate", fail_rewrite)
+    with pytest.raises(RuntimeError, match="rewrite failed"):
+        metric.measure(_arena(), _show_indicator=False)
+
+    assert metric.winner is None
+    assert metric.is_successful() is False
