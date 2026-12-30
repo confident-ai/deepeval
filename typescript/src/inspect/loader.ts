@@ -75,6 +75,9 @@ function sqliteModeRequested(): boolean {
 }
 
 function dbSource(dbPath: string, runId?: number | null): string {
+  if (!fs.existsSync(dbPath)) {
+    throw new InspectLoadError(`SQLite store not found: ${dbPath}`);
+  }
   return runId === undefined || runId === null
     ? dbPath
     : formatSource(dbPath, runId);
@@ -88,7 +91,7 @@ function dbSource(dbPath: string, runId?: number | null): string {
 function findLatestInFolder(folder: string, runId?: number | null): string {
   const dbPath = path.join(folder, DB_FILENAME);
   const hasDb = fs.existsSync(dbPath);
-  if (hasDb && (runId != null || sqliteModeRequested())) {
+  if (runId != null || (hasDb && sqliteModeRequested())) {
     return dbSource(dbPath, runId);
   }
   try {
@@ -111,18 +114,19 @@ export function resolveInspectTarget(
 ): string {
   if (target) {
     const parsed = parseSource(target);
-    if (parsed) {
-      if (!fs.existsSync(parsed.dbPath)) {
-        throw new InspectLoadError(`SQLite store not found: ${parsed.dbPath}`);
-      }
-      return dbSource(parsed.dbPath, runId ?? parsed.runId);
-    }
+    if (parsed) return dbSource(parsed.dbPath, runId ?? parsed.runId);
     if (!fs.existsSync(target)) {
       throw new InspectLoadError(`No such file or directory: ${target}`);
     }
-    return fs.statSync(target).isDirectory()
-      ? findLatestInFolder(target, runId)
-      : target;
+    if (fs.statSync(target).isDirectory()) {
+      return findLatestInFolder(target, runId);
+    }
+    if (runId != null) {
+      throw new InspectLoadError(
+        "--run-id requires a SQLite store, not a JSON export.",
+      );
+    }
+    return target;
   }
 
   const folder = folderOption || process.env[DEEPEVAL_RESULTS_FOLDER];
@@ -132,7 +136,7 @@ export function resolveInspectTarget(
 
   const defaultDb = resolveDbPath(undefined);
   const hasDefaultDb = fs.existsSync(defaultDb);
-  if (hasDefaultDb && (runId != null || sqliteModeRequested())) {
+  if (runId != null || (hasDefaultDb && sqliteModeRequested())) {
     return dbSource(defaultDb, runId);
   }
 
