@@ -21,7 +21,7 @@ To use the `TurnContextualPrecisionMetric`, you'll have to provide the following
 - `turns`
 - <Term py="expected_outcome" ts="expectedOutcome"/>
 
-You must provide the `role`, `content`, and <Term py="retrieval_context" ts="retrievalContext"/> for evaluation to happen. Read the [How Is It Calculated](#how-is-it-calculated) section below to learn more.
+Provide `role` and `content` for each turn. Put <Term py="retrieval_context" ts="retrievalContext"/> on the assistant turns that used retrieval, not on the user turns. See [How Is It Calculated?](#how-is-it-calculated) for how the metric uses those documents.
 
 ## Usage
 
@@ -95,21 +95,7 @@ await evaluate([convoTestCase], [metric]);
 
 </Switch>
 
-<Switch>
-
-<Case id="python">
-
-There are **TEN** optional parameters when creating a `TurnContextualPrecisionMetric`:
-
-</Case>
-
-<Case id="typescript">
-
-There are **SEVEN** optional parameters when creating a `TurnContextualPrecisionMetric`:
-
-</Case>
-
-</Switch>
+### Optional configuration
 
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
 - [Optional] `model`: a string specifying which of OpenAI's GPT models to use, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
@@ -119,6 +105,9 @@ There are **SEVEN** optional parameters when creating a `TurnContextualPrecision
     [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
+- <Only id="typescript">
+    [Optional] `showIndicator`: set to `false` to hide the progress indicator during standalone evaluation. Defaults to `true`.
+  </Only>
 - [Optional] <Term py="window_size" ts="windowSize"/>: an integer which defines the size of the sliding window of turns used during evaluation. Defaulted to `10`.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
