@@ -18,6 +18,7 @@ from typing import (
 from deepeval.models.base_model import DeepEvalBaseLLM
 
 from deepeval.errors import DeepEvalError
+from deepeval.metrics.utils import initialize_model
 from deepeval.optimizer.scorer.schema import ScorerDiagnosisResult
 from deepeval.optimizer.utils import Aggregator, mean_of_all
 from deepeval.optimizer.types import (
@@ -49,7 +50,6 @@ from deepeval.optimizer.policies import TieBreaker
 from deepeval.optimizer.algorithms.configs import (
     GEPA_MIN_DELTA,
     GEPA_TIE_TOLERANCE,
-    GEPA_REWRITE_INSTRUCTION_MAX_CHARS,
 )
 
 if TYPE_CHECKING:
@@ -79,6 +79,10 @@ class GEPA(BaseAlgorithm):
         RNG seed for reproducibility. If None, derived from time.time_ns().
     tie_breaker : TieBreaker
         Policy for breaking ties. Default is TieBreaker.PREFER_CHILD.
+    reflection_model : str or DeepEvalBaseLLM, optional
+        LLM that diagnoses failures. Defaults to the optimizer's `optimizer_model`.
+    mutation_model : str or DeepEvalBaseLLM, optional
+        LLM that rewrites the prompt. Defaults to the optimizer's `optimizer_model`.
     """
 
     name = "GEPA"
@@ -94,8 +98,8 @@ class GEPA(BaseAlgorithm):
         patience: int = 3,
         tie_breaker: TieBreaker = TieBreaker.PREFER_CHILD,
         aggregate_instances: Aggregator = mean_of_all,
-        reflection_model: Optional[DeepEvalBaseLLM] = "gpt-4o-mini",
-        mutation_model: Optional[DeepEvalBaseLLM] = "gpt-4o",
+        reflection_model: Optional[Union[str, DeepEvalBaseLLM]] = None,
+        mutation_model: Optional[Union[str, DeepEvalBaseLLM]] = None,
         scorer: Optional[BaseScorer] = None,
     ) -> None:
         if iterations < 1:
@@ -123,8 +127,8 @@ class GEPA(BaseAlgorithm):
         self.status_callback: Optional[RunnerStatusCallback] = None
         self.step_callback: Optional[Callable[[str], None]] = None
 
-        self.reflection_model: Optional["DeepEvalBaseLLM"] = reflection_model
-        self.mutation_model: Optional["DeepEvalBaseLLM"] = mutation_model
+        self.reflection_model = reflection_model
+        self.mutation_model = mutation_model
 
         self._rewriter: Optional[Rewriter] = None
 
@@ -142,12 +146,8 @@ class GEPA(BaseAlgorithm):
                 "run the optimizer."
             )
 
-        if self.reflection_model is not None:
-            self.scorer.optimizer_model = self.reflection_model
-        if self.mutation_model is not None:
-            self._rewriter.optimizer_model = self.mutation_model
-
         self._ensure_scorer()
+        self._apply_model_overrides()
         self.reset_state()
 
         d_feedback, d_pareto = split_goldens(
@@ -316,12 +316,8 @@ class GEPA(BaseAlgorithm):
                 "run the optimizer."
             )
 
-        if self.reflection_model is not None:
-            self.scorer.optimizer_model = self.reflection_model
-        if self.mutation_model is not None:
-            self._rewriter.optimizer_model = self.mutation_model
-
         self._ensure_scorer()
+        self._apply_model_overrides()
         self.reset_state()
 
         d_feedback, d_pareto = split_goldens(
@@ -518,6 +514,17 @@ class GEPA(BaseAlgorithm):
                 "GEPARunner requires a `scorer`. "
                 "Construct one (for example, Scorer) in "
                 "PromptOptimizer and assign it to `runner.scorer`."
+            )
+
+    def _apply_model_overrides(self) -> None:
+        # Scorer and Rewriter generate with `model`, so that is what to replace.
+        if self.reflection_model is not None:
+            self.scorer.model, self.scorer.using_native_model = (
+                initialize_model(self.reflection_model)
+            )
+        if self.mutation_model is not None:
+            self._rewriter.model, self._rewriter.using_native_model = (
+                initialize_model(self.mutation_model)
             )
 
     def _prompts_equivalent(
