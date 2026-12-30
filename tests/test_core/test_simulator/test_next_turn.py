@@ -157,6 +157,22 @@ def test_next_turn_has_the_same_conversation_as_simulate(
     ]
 
 
+@pytest.mark.parametrize("async_mode", [True, False])
+def test_stopped_step_does_not_await_reply_to_existing_user_turn(async_mode):
+    golden = make_golden(turns=[Turn(role="user", content="Never mind")])
+    simulator = ConversationSimulator(
+        simulator_model=StaticSimulatorModel(),
+        stopping_controller=end,
+        async_mode=async_mode,
+    )
+
+    step = simulator.next_turn(golden)
+
+    assert step.completed
+    assert step.turns == golden.turns
+    assert not step.awaiting_reply
+
+
 def test_retrying_a_step_that_awaits_a_reply_simulates_nothing_new():
     model = StaticSimulatorModel()
     simulator = ConversationSimulator(simulator_model=model)
@@ -170,6 +186,7 @@ def test_retrying_a_step_that_awaits_a_reply_simulates_nothing_new():
         max_user_simulations=1,
     )
 
+    assert first.awaiting_reply
     assert retried == first
     assert len(model.schema_calls) == calls
 

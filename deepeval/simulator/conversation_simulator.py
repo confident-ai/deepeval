@@ -395,7 +395,11 @@ class SimulationStep(BaseModel):
 
     @property
     def awaiting_reply(self) -> bool:
-        return len(self.turns) > 0 and self.turns[-1].role == "user"
+        return (
+            not self.completed
+            and len(self.turns) > 0
+            and self.turns[-1].role == "user"
+        )
 
 
 class ConversationSimulator:
