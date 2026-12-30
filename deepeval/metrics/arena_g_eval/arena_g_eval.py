@@ -69,14 +69,16 @@ class ArenaGEval(BaseArenaMetric):
         self._include_g_eval_suffix = _include_g_eval_suffix
         self.evaluation_template = evaluation_template
 
-    def measure(
-        self,
-        test_case: ArenaTestCase,
-        _show_indicator: bool = True,
-        _progress: Optional[Progress] = None,
-        _pbar_id: Optional[int] = None,
-    ) -> str:
+    def _prepare_measurement(self, test_case: ArenaTestCase) -> None:
+        # Even a case that fails validation must not expose an earlier verdict.
+        self.winner = None
+        self.reason = None
+        self.verbose_logs = None
+        self.success = False
         self.error = None
+        self.evaluation_cost = 0 if self.using_native_model else None
+        self.input_tokens = 0 if self.using_native_model else None
+        self.output_tokens = 0 if self.using_native_model else None
         check_arena_test_case_params(
             test_case,
             self.evaluation_params,
@@ -84,9 +86,15 @@ class ArenaGEval(BaseArenaMetric):
             self.model,
             test_case.multimodal,
         )
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+
+    def measure(
+        self,
+        test_case: ArenaTestCase,
+        _show_indicator: bool = True,
+        _progress: Optional[Progress] = None,
+        _pbar_id: Optional[int] = None,
+    ) -> str:
+        self._prepare_measurement(test_case)
 
         with metric_progress_indicator(self, _show_indicator=_show_indicator):
             if self.async_mode:
@@ -108,12 +116,13 @@ class ArenaGEval(BaseArenaMetric):
                 )
                 if _progress:
                     update_pbar(_progress, _pbar_id)
-                self.winner = self._resolve_winner(
+                winner = self._resolve_winner(
                     masked_winner, dummy_to_real_names
                 )
                 self.reason = self._generate_rewritten_reason(
                     masked_reason, dummy_to_real_names
                 )
+                self.winner = winner
                 if _progress:
                     update_pbar(_progress, _pbar_id)
                 self.success = True
@@ -136,17 +145,7 @@ class ArenaGEval(BaseArenaMetric):
         _progress: Optional[Progress] = None,
         _pbar_id: Optional[int] = None,
     ) -> str:
-        self.error = None
-        check_arena_test_case_params(
-            test_case,
-            self.evaluation_params,
-            self,
-            self.model,
-            test_case.multimodal,
-        )
-        self.evaluation_cost = 0 if self.using_native_model else None
-        self.input_tokens = 0 if self.using_native_model else None
-        self.output_tokens = 0 if self.using_native_model else None
+        self._prepare_measurement(test_case)
 
         with metric_progress_indicator(
             self,
@@ -163,12 +162,11 @@ class ArenaGEval(BaseArenaMetric):
             )
             if _progress:
                 update_pbar(_progress, _pbar_id)
-            self.winner = self._resolve_winner(
-                masked_winner, dummy_to_real_names
-            )
+            winner = self._resolve_winner(masked_winner, dummy_to_real_names)
             self.reason = await self._a_generate_rewritten_reason(
                 masked_reason, dummy_to_real_names
             )
+            self.winner = winner
             if _progress:
                 update_pbar(_progress, _pbar_id)
             self.success = True
