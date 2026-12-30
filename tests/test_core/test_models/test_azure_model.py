@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from pydantic import BaseModel, SecretStr
 import pytest
 from deepeval.config.settings import reset_settings
+from deepeval.errors import DeepEvalError
 from deepeval.models.llms.azure_model import AzureOpenAIModel
 from tests.test_core.stubs import _RecordingClient
 
@@ -662,6 +663,40 @@ def test_azure_calculate_cost_with_zero_tokens():
     model.model_data.output_price = 0.015
     cost = model.calculate_cost(input_tokens=0, output_tokens=0)
     assert cost == 0.0
+
+
+@patch("deepeval.models.llms.azure_model.AzureOpenAIModel.load_model")
+def test_generate_with_schema_raises_on_refusal(mock_load_model):
+    # With Structured Outputs, a refusal comes back as content=None,
+    # parsed=None and the refusal text in message.refusal.
+    mock_client = Mock()
+    mock_load_model.return_value = mock_client
+    mock_completion = Mock()
+    mock_completion.choices = [
+        Mock(
+            message=Mock(
+                content=None,
+                parsed=None,
+                refusal="I'm sorry, I can't help with that.",
+            )
+        )
+    ]
+    mock_completion.usage.prompt_tokens = 10
+    mock_completion.usage.completion_tokens = 5
+    mock_client.beta.chat.completions.parse.return_value = mock_completion
+
+    model = AzureOpenAIModel(
+        deployment_name="test-deployment",
+        model="gpt-4.1",
+        api_key="test-key",
+        base_url="test-endpoint",
+        api_version="2024-08-01-preview",
+    )
+
+    with pytest.raises(
+        DeepEvalError, match="refused.*I'm sorry, I can't help with that."
+    ):
+        model.generate("test prompt", SampleSchema)
 
 
 if __name__ == "__main__":
