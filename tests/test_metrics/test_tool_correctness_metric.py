@@ -202,6 +202,45 @@ class TestToolCorrectnessMatching:
 
 
 class TestToolCorrectnessReason:
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_zero_score_does_not_consume_a_later_exact_call(self, reverse):
+        north = ToolCall(
+            name="stock", input_parameters={"store": "N"}, output=10
+        )
+        south = ToolCall(
+            name="stock", input_parameters={"store": "S"}, output=20
+        )
+        west = ToolCall(
+            name="stock", input_parameters={"store": "W"}, output=10
+        )
+        called = [south, west] if reverse else [west, south]
+
+        metric = _measure(
+            called,
+            [north, south],
+            evaluation_params=[
+                ToolCallParams.INPUT_PARAMETERS,
+                ToolCallParams.OUTPUT,
+            ],
+        )
+
+        assert metric.score == 0.5
+        assert "different input parameters for ['stock']" in metric.reason
+        assert "different output" not in metric.reason
+
+    def test_zero_score_without_a_spare_call_reports_missing(self):
+        north = ToolCall(name="stock", input_parameters={"store": "N"})
+        south = ToolCall(name="stock", input_parameters={"store": "S"})
+        metric = _measure(
+            [south],
+            [north, south],
+            evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+        )
+
+        assert metric.score == 0.5
+        assert "missing tools ['stock']" in metric.reason
+        assert "different input parameters" not in metric.reason
+
     def test_reason_only_lists_tools_that_were_not_called(self):
         metric = _measure(
             [

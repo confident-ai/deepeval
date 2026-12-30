@@ -348,6 +348,8 @@ class ToolCorrectnessMetric(BaseMetric):
     def _issues(self) -> List[str]:
         missing, wrong_inputs, wrong_outputs, matched = [], [], [], []
         unpaired = list(self.tools_called)
+        deferred = []
+        pairs = []
         for expected_tool in self.expected_tools:
             same_name = [t for t in unpaired if t.name == expected_tool.name]
             if not same_name:
@@ -356,7 +358,27 @@ class ToolCorrectnessMetric(BaseMetric):
             call = max(
                 same_name, key=lambda t: self._match_score(expected_tool, t)
             )
+            # Unordered scoring leaves zero-score calls available. A later
+            # expectation may need this very call for an exact match.
+            if (
+                not self.should_consider_ordering
+                and self._match_score(expected_tool, call) == 0
+            ):
+                deferred.append(expected_tool)
+                continue
             unpaired.remove(call)
+            pairs.append((expected_tool, call))
+
+        # Diagnose zero-score attempts using only the remaining calls.
+        for expected_tool in deferred:
+            for index, call in enumerate(unpaired):
+                if call.name == expected_tool.name:
+                    pairs.append((expected_tool, unpaired.pop(index)))
+                    break
+            else:
+                missing.append(expected_tool.name)
+
+        for expected_tool, call in pairs:
             if self._input_parameters_score(expected_tool, call) < 1:
                 wrong_inputs.append(expected_tool.name)
             if not self._output_matches(expected_tool, call):
