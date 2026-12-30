@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
@@ -20,10 +21,10 @@ export class LocalModel extends DeepEvalOpenAICompatibleModel {
   constructor(options: LocalModelOptions = {}) {
     super({
       ...options,
-      model: options.model ?? process.env.LOCAL_MODEL_NAME,
+      model: options.model ?? readSetting("LOCAL_MODEL_NAME"),
       apiKey:
-        options.apiKey ?? process.env.LOCAL_MODEL_API_KEY ?? "local-no-key",
-      baseURL: options.baseURL ?? process.env.LOCAL_MODEL_BASE_URL,
+        options.apiKey ?? readSetting("LOCAL_MODEL_API_KEY") ?? "local-no-key",
+      baseURL: options.baseURL ?? readSetting("LOCAL_MODEL_BASE_URL"),
     });
 
     if (!this.baseURL) {

@@ -5,9 +5,10 @@ import * as fs from "fs";
 import { Command, InvalidArgumentError } from "commander";
 import { editSettings, type SettingsDraft } from "@/config/settings";
 import {
+  EMBEDDING_PROVIDERS,
   ownedSettings,
   PROVIDERS,
-  USE_LLM_FLAGS,
+  useFlagsLike,
   COST_OPTION_HELP,
   type ProviderSpec,
 } from "@/cli/providers";
@@ -48,7 +49,7 @@ function switchModelProvider(
   draft: SettingsDraft,
   provider: ProviderSpec,
 ): void {
-  for (const flag of USE_LLM_FLAGS) {
+  for (const flag of useFlagsLike(provider)) {
     if (flag !== provider.useFlag) {
       (draft as Record<string, unknown>)[flag] = null;
     }
@@ -56,10 +57,15 @@ function switchModelProvider(
   (draft as Record<string, unknown>)[provider.useFlag] = true;
 }
 
+const roleOf = ({ purpose }: ProviderSpec) =>
+  purpose === "embeddings" ? "embedding" : "LLM";
+
 function registerSetCommand(program: Command, provider: ProviderSpec): void {
   const command = program
     .command(`set-${provider.id}`)
-    .description(`Configure ${provider.label} as the active LLM provider.`)
+    .description(
+      `Configure ${provider.label} as the active ${roleOf(provider)} provider.`,
+    )
     .option(
       "-m, --model <model>",
       provider.modelHelp ?? "Model identifier to use for this provider.",
@@ -135,6 +141,13 @@ function registerSetCommand(program: Command, provider: ProviderSpec): void {
           )) {
             write(setting, value);
           }
+          // Left by Ollama, which would still be used in place of this one.
+          const keySetting = provider.apiKeyPrompt?.setting;
+          if (
+            keySetting &&
+            (draft as Record<string, unknown>)[keySetting] === "ollama"
+          )
+            write(keySetting, null);
           if (model !== null) write(provider.modelSetting, model);
           for (const secret of secrets) write(secret.setting, secret.value);
 
@@ -207,15 +220,24 @@ function registerSetCommand(program: Command, provider: ProviderSpec): void {
         quiet: options.quiet as boolean | undefined,
         successMessage:
           `🙌 Congratulations! You're now using ${provider.successNoun ?? provider.label} ` +
-          `\`${effectiveModel}\` for all evals that require an LLM.`,
+          `\`${effectiveModel}\` for all evals that require ` +
+          (provider.purpose === "embeddings" ? "text embeddings." : "an LLM."),
       });
     });
 }
 
+const AZURE_SHARED_SETTINGS: string[] = [
+  "AZURE_OPENAI_ENDPOINT",
+  "OPENAI_API_VERSION",
+  "AZURE_OPENAI_API_KEY",
+];
+
 function registerUnsetCommand(program: Command, provider: ProviderSpec): void {
   const command = program
     .command(`unset-${provider.id}`)
-    .description(`Unset ${provider.label} as the active LLM provider.`)
+    .description(
+      `Unset ${provider.label} as the active ${roleOf(provider)} provider.`,
+    )
     .option(
       "-s, --save [target]",
       `Remove only the ${provider.label} related environment variables from a ` +
@@ -233,13 +255,25 @@ function registerUnsetCommand(program: Command, provider: ProviderSpec): void {
     const save = normalizeSave(options.save);
     const result = editSettings(
       (draft) => {
-        for (const setting of ownedSettings(provider)) {
-          (draft as Record<string, unknown>)[setting] = null;
-        }
+        const values = draft as Record<string, unknown>;
+        // The Azure embedding model reads the same endpoint, version and key.
+        const shared =
+          provider.id === "azure-openai" && draft.USE_AZURE_OPENAI_EMBEDDING
+            ? AZURE_SHARED_SETTINGS
+            : [];
+        if (shared.length)
+          console.log(
+            `Keeping ${shared.join(", ")}, which Azure OpenAI embeddings use.`,
+          );
+        for (const setting of ownedSettings(provider))
+          if (!shared.includes(setting)) values[setting] = null;
+        for (const [setting, value] of Object.entries(
+          provider.fixedValues ?? {},
+        ))
+          if (values[setting] === value) values[setting] = null;
         if (options.clearSecrets) {
-          for (const setting of provider.secretSettings ?? []) {
-            (draft as Record<string, unknown>)[setting] = null;
-          }
+          for (const setting of provider.secretSettings ?? [])
+            if (!shared.includes(setting)) values[setting] = null;
         }
       },
       { save },
@@ -269,7 +303,7 @@ function registerUnsetCommand(program: Command, provider: ProviderSpec): void {
 }
 
 export function registerProviderCommands(program: Command): void {
-  for (const provider of PROVIDERS) {
+  for (const provider of [...PROVIDERS, ...EMBEDDING_PROVIDERS]) {
     registerSetCommand(program, provider);
     registerUnsetCommand(program, provider);
   }

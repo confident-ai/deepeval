@@ -78,7 +78,10 @@ export function registerViewCommand(program: Command): void {
           identifier: latest.identifier,
           hyperparameters: latest.hyperparameters,
         },
-      );
+      ).catch((error: Error) => {
+        console.error(error.message);
+        return { link: null, testRunId: null };
+      });
       if (!posted.link) {
         console.log("❌ The test run could not be uploaded.");
         process.exitCode = 1;

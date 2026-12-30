@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
@@ -23,10 +24,14 @@ export class KimiModel extends DeepEvalOpenAICompatibleModel {
     super({
       ...options,
       model:
-        options.model ?? process.env.MOONSHOT_MODEL_NAME ?? DEFAULT_KIMI_MODEL,
-      apiKey: options.apiKey ?? process.env.MOONSHOT_API_KEY,
+        options.model ??
+        readSetting("MOONSHOT_MODEL_NAME") ??
+        DEFAULT_KIMI_MODEL,
+      apiKey: options.apiKey ?? readSetting("MOONSHOT_API_KEY"),
       baseURL:
-        options.baseURL ?? process.env.MOONSHOT_BASE_URL ?? MOONSHOT_BASE_URL,
+        options.baseURL ??
+        readSetting("MOONSHOT_BASE_URL") ??
+        MOONSHOT_BASE_URL,
     });
   }
 }

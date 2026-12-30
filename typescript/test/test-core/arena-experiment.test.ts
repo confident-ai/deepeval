@@ -1,4 +1,5 @@
 import axios from "axios";
+import { Api } from "@/confident/api";
 import { postExperiment } from "@/evaluate/confident";
 import { ArenaTestCase, Contestant, LLMTestCase } from "@/test-case";
 import { type ArenaCaseResult } from "@/evaluate/types";
@@ -78,10 +79,10 @@ describe("postExperiment hyperparameters", () => {
 
   test("sends a pulled prompt by reference", async () => {
     const prompt = new Prompt({ alias: "First Prompt" });
-    // Stand in for a pulled prompt, which carries the version and type the
-    // platform references it by.
-    prompt.hash = "hash_123";
-    (prompt as unknown as { _type: string })._type = "TEXT";
+    jest
+      .spyOn(Api.prototype, "sendRequest")
+      .mockResolvedValueOnce({ data: { hash: "hash_123", type: "TEXT" } });
+    await prompt.pull({ refresh: 0, defaultToCache: false });
 
     const testCase = new ArenaTestCase({
       contestants: [contestant("Version 1", "Paris", { prompt })],

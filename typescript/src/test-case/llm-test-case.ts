@@ -13,9 +13,7 @@ import {
 } from "@/test-case/mcp";
 import {
   checkIfMultimodal,
-  extractImageIdsFromList,
-  extractImageIdsFromString,
-  MLLM_IMAGE_REGISTRY,
+  collectImagesMapping,
   MLLMImage,
 } from "@/test-case/mllm-image";
 import type { BaseSpan } from "@/tracing/tracing";
@@ -26,6 +24,8 @@ export enum SingleTurnParams {
   EXPECTED_OUTPUT = "expectedOutput",
   CONTEXT = "context",
   RETRIEVAL_CONTEXT = "retrievalContext",
+  METADATA = "metadata",
+  TAGS = "tags",
   TOOLS_CALLED = "toolsCalled",
   EXPECTED_TOOLS = "expectedTools",
   MCP_SERVERS = "mcpServers",
@@ -100,14 +100,21 @@ export function resolveRetrievalContext(
   );
 }
 
+/** The retrieved text alone, without the source it came from. */
+export function retrievedTexts(
+  retrievalContext: (string | RetrievedContextData)[] | null | undefined,
+): string[] | undefined {
+  return retrievalContext?.map((c) => (typeof c === "string" ? c : c.context));
+}
+
 export class LLMTestCase {
   expectations?: Expectations;
   input: string;
-  actualOutput: string;
+  actualOutput?: string;
   expectedOutput?: string;
   context?: string[];
   retrievalContext?: (string | RetrievedContextData)[];
-  additionalMetadata?: Record<string, any>;
+  metadata?: Record<string, any>;
   comments?: string;
   toolsCalled?: ToolCall[];
   expectedTools?: ToolCall[];
@@ -121,6 +128,12 @@ export class LLMTestCase {
   outputTokenCount?: number;
   completionTime?: number;
   name?: string;
+  tags?: string[];
+  /**
+   * Classifier name to the label it should give this test case, or for a
+   * multi-label classifier, the exact list of labels.
+   */
+  expectedLabels?: Record<string, string | string[]>;
   multimodal: boolean = false;
   /** A flaky test case reports its failures without failing the run. */
   flaky: boolean = false;
@@ -130,14 +143,17 @@ export class LLMTestCase {
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
     input: string;
-    actualOutput: string;
+    actualOutput?: string;
     expectedOutput?: string;
     context?: string[];
     retrievalContext?: (string | RetrievedContextData)[];
+    metadata?: Record<string, any>;
+    /** @deprecated Use `metadata` instead. */
     additionalMetadata?: Record<string, any>;
     comments?: string;
     toolsCalled?: ToolCall[];
@@ -152,11 +168,14 @@ export class LLMTestCase {
     outputTokenCount?: number;
     completionTime?: number;
     name?: string;
+    tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     multimodal?: boolean;
     flaky?: boolean;
     _datasetRank?: number;
     _datasetAlias?: string;
     _datasetId?: string;
+    _datasetVersion?: string;
   }) {
     this.expectations = resolveExpectations(params.expectations);
     this.input = params.input;
@@ -164,7 +183,7 @@ export class LLMTestCase {
     this.expectedOutput = params.expectedOutput;
     this.context = params.context;
     this.retrievalContext = params.retrievalContext;
-    this.additionalMetadata = params.additionalMetadata;
+    this.metadata = params.metadata ?? params.additionalMetadata;
     this.comments = params.comments;
     this.toolsCalled = params.toolsCalled;
     this.expectedTools = params.expectedTools;
@@ -178,38 +197,34 @@ export class LLMTestCase {
     this.outputTokenCount = params.outputTokenCount;
     this.completionTime = params.completionTime;
     this.name = params.name;
+    this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
     this.flaky = params.flaky ?? false;
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
+    this._datasetVersion = params._datasetVersion;
     this.multimodal = params.multimodal ?? this.detectMultimodal();
     this.validate();
   }
 
+  /** @deprecated Use {@link metadata} instead. */
+  get additionalMetadata(): Record<string, any> | undefined {
+    return this.metadata;
+  }
+
+  set additionalMetadata(value: Record<string, any> | undefined) {
+    this.metadata = value;
+  }
+
   public getImagesMapping(): Record<string, MLLMImage> | undefined {
-    const ids = new Set<string>();
-
-    extractImageIdsFromString(this.input, ids);
-    extractImageIdsFromString(this.actualOutput, ids);
-    extractImageIdsFromString(this.expectedOutput, ids);
-    extractImageIdsFromList(this.context, ids);
-
-    extractImageIdsFromList(
-      this.retrievalContext?.map((c) =>
-        typeof c === "string" ? c : c.context,
-      ),
-      ids,
-    );
-
-    if (ids.size === 0) return undefined;
-
-    const mapping: Record<string, MLLMImage> = {};
-    ids.forEach((id) => {
-      const img = MLLM_IMAGE_REGISTRY.get(id);
-      if (img) mapping[id] = img;
-    });
-
-    return mapping;
+    return collectImagesMapping([
+      this.input,
+      this.actualOutput,
+      this.expectedOutput,
+      ...(this.context ?? []),
+      ...(retrievedTexts(this.retrievalContext) ?? []),
+    ]);
   }
 
   /** Auto-detect multimodality from image slugs in the string fields (mirrors Python). */

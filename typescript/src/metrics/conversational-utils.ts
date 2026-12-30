@@ -54,7 +54,7 @@ export function checkConversationalTestCaseParams(
   }
   if (
     requiredParams.includes(MultiTurnParams.METADATA) &&
-    testCase.additionalMetadata == null
+    testCase.metadata == null
   ) {
     fail(
       `'metadata' in a conversational test case cannot be empty for the '${metric.name}' metric.`,

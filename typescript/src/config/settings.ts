@@ -3,6 +3,7 @@ import { Environment } from "@/tracing/utils";
 import { cameFromDotenv, loadDotenvFiles } from "@/config/dotenv-load";
 import { DotenvHandler } from "@/config/dotenv-handler";
 import {
+  isSecretValue,
   keystoreLocation,
   readKeystore,
   updateKeystore,
@@ -24,6 +25,11 @@ export { Environment };
 const DEFAULT_DOTENV_PATH = ".env.local";
 
 let _settingsSingleton: Settings | null = null;
+/** The environment `_settingsSingleton` was read from. */
+let _settingsEnvironment = "";
+
+const readEnvironment = (): string =>
+  JSON.stringify(SETTING_NAMES.map((name) => process.env[name] ?? null));
 
 /** Precedence: process env (dotenv included, loaded on import), then keystore. */
 function rawValues(): Record<string, string> {
@@ -41,6 +47,14 @@ function rawValues(): Record<string, string> {
     }
   }
   return raw;
+}
+
+/**
+ * One value as text, from wherever it was set. Unlike `process.env`, that
+ * includes what the `deepeval set-*` commands saved for later processes.
+ */
+export function readSetting(name: string): string | undefined {
+  return process.env[name] || readKeystore()[name] || undefined;
 }
 
 /**
@@ -83,9 +97,12 @@ function parseSettings(raw: Record<string, string>): Settings {
   return applyTelemetryOptOutAlias(settingsSchema.parse(raw));
 }
 
+/** Read again once the environment has changed, such as by a later dotenv. */
 export function getSettings(): Settings {
-  if (_settingsSingleton === null) {
+  const environment = readEnvironment();
+  if (_settingsSingleton === null || _settingsEnvironment !== environment) {
     _settingsSingleton = parseSettings(rawValues());
+    _settingsEnvironment = environment;
   }
   return _settingsSingleton;
 }
@@ -232,7 +249,7 @@ export function editSettings(
 
   const keystoreUpdates: Record<string, string | null> = {};
   for (const [name, text] of Object.entries(updated)) {
-    if (!isSecretSetting(name)) keystoreUpdates[name] = text;
+    if (!isSecretValue(name, text)) keystoreUpdates[name] = text;
   }
   for (const name of removed) keystoreUpdates[name] = null;
   if (Object.keys(keystoreUpdates).length > 0) updateKeystore(keystoreUpdates);
@@ -246,6 +263,7 @@ export function editSettings(
   }
 
   _settingsSingleton = applyTelemetryOptOutAlias(validated.data);
+  _settingsEnvironment = readEnvironment();
   return { handled: handled || !target, path, updated, removed };
 }
 

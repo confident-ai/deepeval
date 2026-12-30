@@ -82,6 +82,10 @@ export class JevEval extends BaseMetric {
     this.includeJevEvalSuffix = options.includeJevEvalSuffix ?? true;
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { questions: this.questions };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
@@ -105,11 +109,11 @@ export class JevEval extends BaseMetric {
       const state = this.evaluationParams
         ? constructSingleTurnState(this.evaluationParams, testCase)
         : { trace: compactTrace(testCase._traceDict) };
-      const { answers, cost } = await this.systemOneModel.decide(
+      const { answers, ...usage } = await this.systemOneModel.decide(
         state,
         buildQuestions(this.questions),
       );
-      this.accrueCost(cost);
+      this.accrueUsage(usage);
       this.finalize(outcomesFromAnswers(this.questions, answers));
       return this.score as number;
     } finally {

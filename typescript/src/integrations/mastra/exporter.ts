@@ -22,6 +22,8 @@ import {
 } from "@/tracing/otel/attribute-values";
 import {
   collectFinishedTrace,
+  isClaimed,
+  takeTree,
   traceFieldAttributes,
 } from "@/tracing/otel/bridge";
 import { GenAIAttr } from "@/tracing/otel/genai";
@@ -35,6 +37,10 @@ type MastraAdapter = typeof import("confident-trace/mastra");
 
 const { ConfidentMastraExporter } =
   confidentTraceModule<MastraAdapter>("mastra");
+
+type TracingEvent = Parameters<
+  InstanceType<typeof ConfidentMastraExporter>["exportTracingEvent"]
+>[0];
 
 export interface DeepEvalExporterConfig {
   /** @deprecated Ignored: a Confident AI platform setting. Don't build on it. */
@@ -139,6 +145,25 @@ export class DeepEvalExporter extends ConfidentMastraExporter {
     this.mastra = options.mastra;
     this.config.name ??= options.config?.serviceName;
   }
+
+  /**
+   * Automatic tracing puts a run under the test it's in. Here a run is a trace
+   * of its own, which takes this exporter's settings and the run's.
+   */
+  override exportTracingEvent(event: TracingEvent): Promise<void> {
+    const { exportedSpan: span } = event;
+    const parentId = span.externalParentSpanId;
+    return super.exportTracingEvent(
+      parentId && isClaimed(span.traceId, parentId)
+        ? {
+            ...event,
+            exportedSpan: Object.create(span, {
+              externalParentSpanId: { value: undefined },
+            }),
+          }
+        : event,
+    );
+  }
 }
 
 /** Groups Mastra's finished spans by trace until the root span ends. */
@@ -160,11 +185,14 @@ class FinishedTraces implements SpanExporter {
       this.pending.set(traceId, trace);
       const parent = span.parentSpanContext;
       if (parent && !parent.isRemote) continue;
-      this.pending.delete(traceId);
+      // Runs in one test share a trace id, and can overlap.
+      const { tree, rest } = takeTree(trace, span);
+      if (rest.length > 0) this.pending.set(traceId, rest);
+      else this.pending.delete(traceId);
       const fields = this.traceFields(span);
-      if (traceManager.isCapturingTraces) this.collect(trace, fields);
+      if (traceManager.isCapturingTraces) this.collect(tree, fields);
       else
-        exported.push(...trace.map((item) => this.withSettings(item, fields)));
+        exported.push(...tree.map((item) => this.withSettings(item, fields)));
     }
     while (this.pending.size > MAX_PENDING_TRACES)
       this.pending.delete(this.pending.keys().next().value!);

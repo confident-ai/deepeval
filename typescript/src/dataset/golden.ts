@@ -23,10 +23,15 @@ export class Golden {
   inputTokenCount?: number;
   outputTokenCount?: number;
   sourceFile?: string;
+  sourceFiles?: string[];
+  tags?: string[];
+  /** The label each classifier should give. Never sent to Confident AI. */
+  expectedLabels?: Record<string, string | string[]>;
   customColumnKeyValues?: Record<string, string>;
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
@@ -43,12 +48,16 @@ export class Golden {
     outputTokenCount?: number;
     additionalMetadata?: Record<string, any>;
     sourceFile?: string;
+    sourceFiles?: string[];
+    tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     customColumnKeyValues?: Record<string, string>;
     comments?: string;
     name?: string;
     _datasetRank?: number;
     _datasetAlias?: string;
     _datasetId?: string;
+    _datasetVersion?: string;
   }) {
     this.expectations = resolveExpectations(params.expectations);
     this.id = params.id;
@@ -64,11 +73,15 @@ export class Golden {
     this.outputTokenCount = params.outputTokenCount;
     this.additionalMetadata = params.additionalMetadata;
     this.sourceFile = params.sourceFile;
+    this.sourceFiles = params.sourceFiles;
+    this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
     this.comments = params.comments;
     this.name = params.name;
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
+    this._datasetVersion = params._datasetVersion;
     this.customColumnKeyValues = params.customColumnKeyValues;
   }
 }
@@ -86,11 +99,16 @@ export class ConversationalGolden {
   additionalMetadata?: Record<string, any>;
   comments?: string;
   name?: string;
+  sourceFiles?: string[];
+  tags?: string[];
+  /** The label each classifier should give. Never sent to Confident AI. */
+  expectedLabels?: Record<string, string | string[]>;
   customColumnKeyValues?: Record<string, string>;
   turns?: Turn[];
   _datasetRank?: number;
   _datasetAlias?: string;
   _datasetId?: string;
+  _datasetVersion?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;
@@ -105,11 +123,15 @@ export class ConversationalGolden {
     additionalMetadata?: Record<string, any>;
     comments?: string;
     name?: string;
+    sourceFiles?: string[];
+    tags?: string[];
+    expectedLabels?: Record<string, string | string[]>;
     customColumnKeyValues?: Record<string, string>;
     turns?: Turn[];
     _datasetRank?: number;
     _datasetAlias?: string;
     _datasetId?: string;
+    _datasetVersion?: string;
   }) {
     this.expectations = resolveExpectations(params.expectations);
     this.id = params.id;
@@ -123,10 +145,14 @@ export class ConversationalGolden {
     this.additionalMetadata = params.additionalMetadata;
     this.comments = params.comments;
     this.name = params.name;
+    this.sourceFiles = params.sourceFiles;
+    this.tags = params.tags;
+    this.expectedLabels = params.expectedLabels;
     this.customColumnKeyValues = params.customColumnKeyValues;
     this.turns = params.turns;
     this._datasetRank = params._datasetRank;
     this._datasetAlias = params._datasetAlias;
     this._datasetId = params._datasetId;
+    this._datasetVersion = params._datasetVersion;
   }
 }

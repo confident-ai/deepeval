@@ -77,6 +77,10 @@ export class NonAdviceMetric extends BaseMetric {
     initializeMetricModels(this, options);
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { adviceTypes: this.adviceTypes };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
@@ -84,7 +88,7 @@ export class NonAdviceMetric extends BaseMetric {
       prepareMeasure(this, testCase);
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
-      this.advices = await this.generateAdvices(testCase.actualOutput);
+      this.advices = await this.generateAdvices(testCase.actualOutput!);
       this.verdicts = await this.generateVerdicts();
       this.score = this.calculateScore();
       this.reason = await this.generateReason();

@@ -33,6 +33,12 @@ function inRepl(): boolean {
   return process.argv.length <= 1 || require.main === undefined;
 }
 
+export function isInCi(): boolean {
+  return ["GITHUB_ACTIONS", "GITLAB_CI", ...CI_VENDOR_VARS].some(
+    (name) => process.env[name],
+  );
+}
+
 let cached: Runtime | null = null;
 
 export function detectRuntime(): Runtime {

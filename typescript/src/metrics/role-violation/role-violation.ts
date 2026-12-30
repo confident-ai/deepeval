@@ -77,6 +77,10 @@ export class RoleViolationMetric extends BaseMetric {
     initializeMetricModels(this, options);
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { role: this.role };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
@@ -85,7 +89,7 @@ export class RoleViolationMetric extends BaseMetric {
       if (await runSystemOneEval(this, testCase)) return this.score as number;
 
       this.roleViolations = await this.detectRoleViolations(
-        testCase.actualOutput,
+        testCase.actualOutput!,
       );
       this.verdicts = await this.generateVerdicts();
       this.score = this.calculateScore();

@@ -42,13 +42,17 @@ export class PatternMatchMetric extends BaseMetric {
     }
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { pattern: String(this.regex) };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
     try {
       checkSingleTurnParams(testCase, this.requiredParams, this);
 
-      const actual = testCase.actualOutput.trim();
+      const actual = testCase.actualOutput!.trim();
       const fullMatch = this.regex.test(actual);
 
       this.score = fullMatch ? 1 : 0;

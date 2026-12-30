@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
@@ -21,9 +22,12 @@ export class GrokModel extends DeepEvalOpenAICompatibleModel {
   constructor(options: GrokModelOptions = {}) {
     super({
       ...options,
-      model: options.model ?? process.env.GROK_MODEL_NAME ?? DEFAULT_GROK_MODEL,
+      model:
+        options.model ?? readSetting("GROK_MODEL_NAME") ?? DEFAULT_GROK_MODEL,
       apiKey:
-        options.apiKey ?? process.env.GROK_API_KEY ?? process.env.XAI_API_KEY,
+        options.apiKey ??
+        readSetting("GROK_API_KEY") ??
+        readSetting("XAI_API_KEY"),
       baseURL: options.baseURL ?? GROK_BASE_URL,
     });
   }

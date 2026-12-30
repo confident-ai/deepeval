@@ -18,6 +18,7 @@
 
 import { EvalMode } from "@/config/eval-mode";
 import { MissingTestCaseParamsError } from "@/errors";
+import type { ModelUsage } from "@/models/utils";
 import { BaseMetric, startMeasure } from "@/metrics/base-metrics";
 import { BaseConversationalMetric } from "@/metrics/base-conversational-metric";
 import { prepareMeasure } from "@/metrics/prepare-measure";
@@ -100,7 +101,7 @@ class JevRequest {
     if (state === undefined) return false;
     const merged = new JevRequest([...this.entries, entry], state);
     try {
-      checkContextBudget(merged.state, merged.questions);
+      checkContextBudget(merged.state, merged.questions, this.model);
     } catch (err) {
       if (err instanceof SystemOneContextLimitError) return false;
       throw err;
@@ -195,6 +196,7 @@ function fail(
     metric.skipped = true;
   } else if (options.ignoreErrors) {
     metric.error = (err as Error).message;
+    metric.success = metric.threshold === null ? undefined : false;
   } else {
     throw err;
   }
@@ -239,18 +241,35 @@ function setup(
 ///////////////////////////////////////////////
 
 /** Each entry's share of a request's cost, by its share of the questions. */
-function splitCost(cost: number | null, weights: number[]): (number | null)[] {
+function splitUsage(usage: ModelUsage, weights: number[]): ModelUsage[] {
   const whole = weights.reduce((sum, weight) => sum + weight, 0);
-  return weights.map((weight) =>
-    cost === null ? null : (cost * weight) / whole,
-  );
+  // Rounded cumulatively, so the shares are whole tokens that add up exactly.
+  const tokenShare = (
+    tokens: number | undefined,
+    start: number,
+    end: number,
+  ) =>
+    tokens === undefined
+      ? undefined
+      : Math.round((tokens * end) / whole) -
+        Math.round((tokens * start) / whole);
+  let end = 0;
+  return weights.map((weight) => {
+    const start = end;
+    end += weight;
+    return {
+      cost: usage.cost === null ? null : (usage.cost * weight) / whole,
+      inputTokens: tokenShare(usage.inputTokens, start, end),
+      outputTokens: tokenShare(usage.outputTokens, start, end),
+    };
+  });
 }
 
 async function decide(request: JevRequest) {
   // The runner sends the whole test case, the largest state any metric
   // builds, so it checks the budget itself rather than relying on the model
   // to (a custom `DeepEvalBaseSystemOneModel` may not).
-  checkContextBudget(request.state, request.questions);
+  checkContextBudget(request.state, request.questions, request.model);
   return request.model.decide(request.state, request.questions);
 }
 
@@ -275,9 +294,9 @@ function settleRequest(
       fail(entry.metric, err, options, false);
     return;
   }
-  const { answers, cost } = result.value;
-  const shares = splitCost(
-    cost,
+  const { answers, ...usage } = result.value;
+  const shares = splitUsage(
+    usage,
     request.entries.map((entry) => Object.keys(entry.questions).length),
   );
   request.entries.forEach((entry, j) => {

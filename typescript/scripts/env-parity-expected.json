@@ -9,15 +9,6 @@
   "pythonOnly": {
     "blockedOnSubsystem": {
       "$comment": "Would be ported, but the feature they configure does not exist in TS yet.",
-      "embeddings": [
-        "AZURE_EMBEDDING_DEPLOYMENT_NAME",
-        "AZURE_EMBEDDING_MODEL_NAME",
-        "LOCAL_EMBEDDING_API_KEY",
-        "LOCAL_EMBEDDING_BASE_URL",
-        "LOCAL_EMBEDDING_MODEL_NAME",
-        "USE_AZURE_OPENAI_EMBEDDING",
-        "USE_LOCAL_EMBEDDINGS"
-      ],
       "timeoutSystem": [
         "DEEPEVAL_DISABLE_TIMEOUTS",
         "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
@@ -57,15 +48,11 @@
         ]
       },
       "voiceSimulation": {
-        "$comment": "Voice mode is Python-only: there is no VoiceConfig, connector, or TTS/STT model in typescript/src, so there is no audio for TS to write anywhere and no speech provider for it to authenticate against.",
+        "$comment": "Voice mode in TS only ships OpenAI speech models, so there is no other provider to authenticate against or to choose with a flag. Pass your own DeepEvalBaseTTS or DeepEvalBaseSTT for another.",
         "names": [
           "ASSEMBLYAI_API_KEY",
           "CARTESIA_API_KEY",
-          "DEEPEVAL_STT_MODEL",
-          "DEEPEVAL_TTS_MODEL",
-          "DEEPEVAL_VOICE_FOLDER",
           "DEEPGRAM_API_KEY",
-          "ELEVENLABS_API_KEY",
           "USE_ASSEMBLYAI_STT",
           "USE_CARTESIA_STT",
           "USE_CARTESIA_TTS",
@@ -76,8 +63,7 @@
           "USE_OPENAI_STT",
           "USE_OPENAI_TTS"
         ]
-      },
-      "other": ["DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING"]
+      }
     },
     "neverPorting": {
       "$comment": "Will not be ported. Each needs a reason, not just a listing.",
@@ -125,7 +111,9 @@
       "DEEPEVAL",
       "DEEPEVAL_DISPLAY",
       "DEEPEVAL_MAX_CONCURRENT",
+      "DEEPEVAL_NO_INSPECT_PROMPT",
       "DEEPEVAL_OFFICIAL",
+      "DEEPEVAL_REPEAT",
       "DEEPEVAL_RESULTS_DIR",
       "CONFIDENT_TRACING_ENABLED"
     ],

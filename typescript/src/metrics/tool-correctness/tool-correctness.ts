@@ -131,6 +131,14 @@ export class ToolCorrectnessMetric extends BaseMetric {
     initializeMetricModels(this, options);
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return {
+      availableTools: this.availableTools,
+      shouldExactMatch: this.shouldExactMatch,
+      shouldConsiderOrdering: this.shouldConsiderOrdering,
+    };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();

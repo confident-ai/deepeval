@@ -99,8 +99,10 @@ export class AISDKModel extends DeepEvalBaseLLM {
         maxOutputTokens: this.maxOutputTokens,
         ...this.extraParams,
       });
-      const cost = this.resolveCost(usage?.inputTokens, usage?.outputTokens);
-      return { output: object as T, cost };
+      return {
+        output: object as T,
+        ...this.resolveUsage(usage?.inputTokens, usage?.outputTokens),
+      };
     }
 
     const { text, usage } = await ai.generateText({
@@ -110,8 +112,10 @@ export class AISDKModel extends DeepEvalBaseLLM {
       maxOutputTokens: this.maxOutputTokens,
       ...this.extraParams,
     });
-    const cost = this.resolveCost(usage?.inputTokens, usage?.outputTokens);
-    return { output: text as T, cost };
+    return {
+      output: text as T,
+      ...this.resolveUsage(usage?.inputTokens, usage?.outputTokens),
+    };
   }
 
   getModelName(): string {

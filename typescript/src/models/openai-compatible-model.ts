@@ -107,15 +107,15 @@ export class DeepEvalOpenAICompatibleModel extends DeepEvalBaseLLM {
 
     const completion = await client.chat.completions.create(request);
     const content: string = completion.choices?.[0]?.message?.content ?? "";
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       completion.usage?.prompt_tokens,
       completion.usage?.completion_tokens,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(content)), cost };
+      return { output: schema.parse(extractJson(content)), ...usage };
     }
-    return { output: content as T, cost };
+    return { output: content as T, ...usage };
   }
 
   /**
@@ -147,7 +147,7 @@ export class DeepEvalOpenAICompatibleModel extends DeepEvalBaseLLM {
 
     const completion = await client.chat.completions.create(request);
     const choice = completion.choices?.[0];
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       completion.usage?.prompt_tokens,
       completion.usage?.completion_tokens,
     );
@@ -163,7 +163,7 @@ export class DeepEvalOpenAICompatibleModel extends DeepEvalBaseLLM {
       })),
     }));
 
-    return { output: choice?.message?.content ?? "", cost, logProbs };
+    return { output: choice?.message?.content ?? "", ...usage, logProbs };
   }
 
   getModelName(): string {

@@ -11,6 +11,7 @@ import {
   type SystemOneEvalSpec,
 } from "@/metrics/system-one/runner";
 import { ConversationalTestCase, LLMTestCase } from "@/test-case";
+import { omitFields } from "@/test-case/conversational-test-case";
 import {
   ExpectationKind,
   type ExpectationsData,
@@ -62,6 +63,12 @@ export function expectationEvidence(testCase: Case): Record<string, unknown> {
     "chatbotRole",
   ]) {
     if (source[key] != null) evidence[key] = source[key];
+  }
+  if (testCase instanceof ConversationalTestCase) {
+    // The platform's transcript would be judged as a second copy of the turn.
+    evidence.turns = testCase.turns.map((turn) =>
+      omitFields(turn, ["audio", "providerTranscript"]),
+    );
   }
   if (source._traceDict != null) evidence.trace = source._traceDict;
   return evidence;
@@ -122,6 +129,7 @@ async function measure(
   metric.systemOneOutcomes = undefined;
   metric.verdicts = undefined;
   metric.evaluationCost = metric.usingNativeModel ? 0 : undefined;
+  metric.inputTokens = metric.outputTokens = undefined;
   if (await runSystemOneEval(metric, testCase)) {
     checkUnknown(metric);
     return metric.score!;
@@ -185,6 +193,10 @@ class SingleTurnExpectations extends BaseMetric {
   }
   get name() {
     return "Expectations";
+  }
+  /** The expectations themselves are part of the test case. */
+  cacheConfiguration() {
+    return {};
   }
   systemOneEvalSpec(testCase: LLMTestCase) {
     this.success = false;

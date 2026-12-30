@@ -2,22 +2,13 @@ import * as fs from "fs";
 import * as path from "path";
 import { DEEPEVAL_RESULTS_DIR } from "@/constants";
 import { getDisplay, type TestRunDisplay } from "@/env-flags";
-import {
-  buildTestCaseEntry,
-  postPersistedTestRun,
-  type PersistedCase,
-} from "@/evaluate/confident";
+import { buildTestCaseEntry, type PersistedCase } from "@/evaluate/confident";
 import {
   printHyperparametersWarning,
   printResultsTable,
 } from "@/evaluate/console-report";
 import { readHyperparameters } from "@/evaluate/hyperparameters";
-import {
-  exportTestRun,
-  saveLatestTestRun,
-  summarizeCases,
-  type LocalTestRun,
-} from "@/evaluate/test-run/local";
+import { finishTestRun, postedTestRun } from "@/evaluate/test-run/finish";
 import { EvaluatedCase, MetricData, TestResult } from "@/evaluate/types";
 
 export function getResultsDir(): string | null {
@@ -50,13 +41,14 @@ export function readPersistedCases(dir: string): PersistedCase[] {
 }
 
 function persistedToTestResult(
-  { conversational, entry, metricsData }: PersistedCase,
+  { conversational, entry, metricsData, classifications }: PersistedCase,
   index: number,
 ): TestResult {
   return {
     name: (entry.name as string) ?? `test_case_${index}`,
-    success: entry.success as boolean,
+    success: entry.success as boolean | undefined,
     metricsData,
+    classifications,
     conversational,
     index,
     input: entry.input as string | undefined,
@@ -72,6 +64,7 @@ export interface WrapUpOptions {
   runDuration?: number;
   official?: boolean;
   identifier?: string;
+  testFile?: string;
   printResults?: boolean;
   display?: TestRunDisplay;
 }
@@ -87,54 +80,21 @@ export async function wrapUpTestRun(
   const hyperparameters = readHyperparameters(dir);
 
   if (options.printResults ?? true) {
-    const display = options.display ?? getDisplay();
-    const results = cases
-      .map(persistedToTestResult)
-      .filter(
-        (result) =>
-          display === "all" ||
-          (display === "passing" ? result.success : !result.success),
-      );
     // Every case still gets posted; `--display` only filters the terminal.
-    printResultsTable(results);
+    printResultsTable(cases.map(persistedToTestResult), {
+      display: options.display ?? getDisplay(),
+    });
     printHyperparametersWarning(hyperparameters);
   }
 
-  const runDuration = options.runDuration ?? 0;
-  const official = options.official ?? false;
-  const run: LocalTestRun = {
-    link: null,
-    savedAt: new Date().toISOString(),
-    runDuration,
-    official,
+  const finished = await finishTestRun(cases, options.runDuration ?? 0, {
+    official: options.official ?? false,
     identifier: options.identifier,
-    hyperparameters,
-    ...summarizeCases(cases),
-    cases,
-  };
-  // Saved before posting so `deepeval view` can upload it later if the post
-  // fails or there is no API key yet.
-  saveLatestTestRun(run);
-
-  const posted = await postPersistedTestRun(cases, runDuration, {
-    official,
-    identifier: options.identifier,
+    testFile: options.testFile,
     hyperparameters,
   });
-
-  run.link = posted.link;
-  run.testRunId = posted.testRunId;
-  saveLatestTestRun(run);
-  const exported = exportTestRun(run);
-  if (exported?.mode === "sqlite") {
-    console.log(
-      `✅ Test run saved to: ${exported.path} (run id ${exported.runId})`,
-    );
-  } else if (exported) {
-    console.log(`✅ Test run saved to: ${exported.path}`);
-  }
-
-  return posted;
+  postedTestRun.set(finished);
+  return finished;
 }
 
 export function _resetWorkerCaseCount(): void {

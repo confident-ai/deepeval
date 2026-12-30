@@ -1,11 +1,12 @@
 import {
   beginTraceCapture,
+  collectTracesFrom,
   endTraceCapture,
   isCapturingTraces,
   getCapturedTraces,
   getLatestCapturedTrace,
 } from "@/evaluate/test-run/trace-scope";
-import { traceManager } from "@/tracing";
+import { observe, traceManager } from "@/tracing";
 
 describe("trace-scope capture", () => {
   afterEach(() => {
@@ -74,5 +75,23 @@ describe("trace-scope capture", () => {
     endTraceCapture();
     beginTraceCapture();
     expect(getCapturedTraces()).toHaveLength(0);
+  });
+
+  it("keeps the traces of calls that overlap apart", async () => {
+    const agent = observe({
+      name: "agent",
+      fn: async (id: number) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return id;
+      },
+    });
+    const all = await Promise.all(
+      [1, 2, 3].map((id) => collectTracesFrom(() => agent(id))),
+    );
+    expect(all.map(({ traces }) => traces.map((t) => t.output))).toEqual([
+      [1],
+      [2],
+      [3],
+    ]);
   });
 });

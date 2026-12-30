@@ -65,6 +65,10 @@ export class ImageReferenceMetric extends BaseMetric {
     this.evaluationModel = this.model.getModelName();
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return { maxContextSize: this.maxContextSize };
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
@@ -72,7 +76,7 @@ export class ImageReferenceMetric extends BaseMetric {
       checkSingleTurnParams(testCase, this.requiredParams, this);
       this.evaluationCost = this.usingNativeModel ? 0 : undefined;
 
-      const actualOutput = convertToMultiModalArray(testCase.actualOutput);
+      const actualOutput = convertToMultiModalArray(testCase.actualOutput!);
       const imageIndices = getImageIndices(actualOutput);
       if (imageIndices.length === 0) {
         throw new Error(

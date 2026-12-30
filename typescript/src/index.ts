@@ -6,6 +6,7 @@ export * as testCase from "@/test-case";
 export * as tracing from "@/tracing";
 export * as openai from "@/openai";
 export * as metrics from "@/metrics";
+export * as classifiers from "@/classifiers";
 export * as governance from "@/governance";
 
 // Export common utilities
@@ -27,6 +28,8 @@ export {
   evaluate,
   compare,
   logHyperparameters,
+  onTestRunEnd,
+  TestRunResultDisplay,
   type EvaluationResult,
   type TestResult,
   type EvaluateOptions,
@@ -34,7 +37,14 @@ export {
   type Hyperparameters,
 } from "@/evaluate";
 export { Prompt } from "@/prompt";
-export { ConversationSimulator } from "@/simulate";
+export {
+  ConversationSimulator,
+  SimulationNode,
+  defaultSimulationNode,
+  type SimulationTemplate,
+  type StoppingController,
+} from "@/simulate";
+export { Evolution, Synthesizer, type SynthesizerOptions } from "@/synthesizer";
 export {
   assessGovernance,
   type GovernanceAssessment,

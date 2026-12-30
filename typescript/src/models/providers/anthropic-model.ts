@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import type { ZodType } from "zod";
 import {
   DeepEvalBaseLLM,
@@ -54,10 +55,10 @@ export class AnthropicModel extends DeepEvalBaseLLM {
 
     super(
       model ??
-        process.env.ANTHROPIC_MODEL_NAME ??
+        readSetting("ANTHROPIC_MODEL_NAME") ??
         defaultModelName("anthropic"),
     );
-    this.apiKey = apiKey ?? process.env.ANTHROPIC_API_KEY ?? "";
+    this.apiKey = apiKey ?? readSetting("ANTHROPIC_API_KEY") ?? "";
     this.temperature = temperature;
     this.maxTokens = maxTokens;
     this.costPerInputToken = costPerInputToken;
@@ -84,7 +85,7 @@ export class AnthropicModel extends DeepEvalBaseLLM {
    */
   private thinkingEnabled(): boolean {
     return (
-      (parseBool(process.env.DEEPEVAL_MODEL_THINKING) ?? false) &&
+      (parseBool(readSetting("DEEPEVAL_MODEL_THINKING")) ?? false) &&
       this.modelData.supportsThinking === true
     );
   }
@@ -158,15 +159,15 @@ export class AnthropicModel extends DeepEvalBaseLLM {
       .filter((block: any) => block.type === "text")
       .map((block: any) => block.text)
       .join("");
-    const cost = this.resolveCost(
+    const usage = this.resolveUsage(
       message.usage?.input_tokens,
       message.usage?.output_tokens,
     );
 
     if (schema) {
-      return { output: schema.parse(extractJson(text)), cost };
+      return { output: schema.parse(extractJson(text)), ...usage };
     }
-    return { output: text as T, cost };
+    return { output: text as T, ...usage };
   }
 
   getModelName(): string {

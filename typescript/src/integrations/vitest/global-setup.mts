@@ -5,6 +5,7 @@ import {
   DEEPEVAL_RUNNING,
   DEEPEVAL_OFFICIAL,
   DEEPEVAL_IDENTIFIER,
+  DEEPEVAL_TEST_FILE,
 } from "@/constants.js";
 import { createTestRunResultsDir } from "@/utils.js";
 import { wrapUpTestRun } from "@/evaluate/test-run/index.js";
@@ -32,11 +33,18 @@ export default function setup() {
     // Traces are posted in the background, so they have to land before the
     // test run is wrapped up and the process exits.
     if (traceFlushEnabled()) await flushTraces();
-    await wrapUpTestRun(resultsDir, {
-      runDuration,
-      official: process.env[DEEPEVAL_OFFICIAL] === "1",
-      identifier: process.env[DEEPEVAL_IDENTIFIER] || undefined,
-    });
+    try {
+      await wrapUpTestRun(resultsDir, {
+        runDuration,
+        official: process.env[DEEPEVAL_OFFICIAL] === "1",
+        identifier: process.env[DEEPEVAL_IDENTIFIER] || undefined,
+        testFile: process.env[DEEPEVAL_TEST_FILE] || undefined,
+      });
+    } catch (error) {
+      // Not left to Vitest, which exits with 0 if only this went wrong.
+      console.error(`\n❌ ${(error as Error).message}`);
+      process.exitCode = 1;
+    }
     try {
       fs.rmSync(resultsDir, { recursive: true, force: true });
     } catch {

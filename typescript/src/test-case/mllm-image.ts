@@ -7,8 +7,10 @@ import { randomUUID } from "node:crypto";
 // normal string fields as `[DEEPEVAL:IMAGE|PDF:{id}]` slugs (via toString) and
 // are looked back up by id from a global registry.
 
-export const SLUG_PATTERN = /\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]/;
-export const SLUG_PATTERN_G = /\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]/g;
+// Confident AI returns `[CONFIDENT:IMAGE|PDF:{url}]` for the ones it stored.
+
+export const SLUG_PATTERN = /\[(?:DEEPEVAL|CONFIDENT):(?:IMAGE|PDF):(.*?)\]/;
+export const SLUG_PATTERN_G = new RegExp(SLUG_PATTERN, "g");
 
 /** Global id → image registry (mirrors Python's `_MLLM_IMAGE_REGISTRY`). */
 export const MLLM_IMAGE_REGISTRY = new Map<string, MLLMImage>();
@@ -159,10 +161,13 @@ export class MLLMImage {
       const end = start + m[0].length;
       if (start > lastEnd) result.push(s.slice(lastEnd, start));
       const imgId = m[1];
-      const img =
-        MLLM_IMAGE_REGISTRY.get(imgId) ??
-        new MLLMImage({ url: imgId, id: imgId });
-      result.push(img);
+      const known = MLLM_IMAGE_REGISTRY.get(imgId);
+      // The text can be an agent's output, or something it retrieved, so it must
+      // not be able to have a local file read. The user's own are registered.
+      if (known) result.push(known);
+      else if (/^https?:\/\//.test(imgId))
+        result.push(new MLLMImage({ url: imgId, id: imgId }));
+      else result.push(m[0]);
       lastEnd = end;
     }
     if (lastEnd < s.length) result.push(s.slice(lastEnd));
@@ -183,22 +188,51 @@ export function convertToMultiModalArray(
   return input.flatMap((c) => MLLMImage.parseMultimodalString(c));
 }
 
-export function extractImageIdsFromString(
-  s: string | undefined | null,
-  targetSet: Set<string>,
-): void {
-  if (!s) return;
-  for (const m of s.matchAll(SLUG_PATTERN_G)) {
-    targetSet.add(m[1]);
+/** The registered image or PDF behind each marker in `texts`. */
+export function collectImagesMapping(
+  texts: Iterable<unknown>,
+): Record<string, MLLMImage> | undefined {
+  const mapping: Record<string, MLLMImage> = {};
+  for (const text of texts) {
+    if (typeof text !== "string") continue;
+    for (const [, id] of text.matchAll(SLUG_PATTERN_G)) {
+      const image = MLLM_IMAGE_REGISTRY.get(id);
+      if (image) mapping[id] = image;
+    }
   }
+  return Object.keys(mapping).length > 0 ? mapping : undefined;
 }
 
-export function extractImageIdsFromList(
-  lst: (string | undefined | null)[] | undefined | null,
-  targetSet: Set<string>,
-): void {
-  if (!lst) return;
-  for (const item of lst) {
-    extractImageIdsFromString(item, targetSet);
-  }
+export interface APIImage {
+  url: string;
+  local: boolean;
+  filename?: string;
+  mimeType?: string;
+  dataBase64?: string;
+}
+
+/** The API rejects an image with no `url`, even one sent as Base64 data. */
+export function toApiImages(
+  mapping: Record<string, MLLMImage> | undefined,
+): Record<string, APIImage> | undefined {
+  if (!mapping) return undefined;
+  return Object.fromEntries(
+    Object.entries(mapping).map(([id, image]) => [
+      id,
+      {
+        url: image.url ?? "",
+        local: image.local ?? true,
+        filename: image.filename,
+        mimeType: image.mimeType,
+        dataBase64: image.dataBase64,
+      },
+    ]),
+  );
+}
+
+/** A request's `imagesMapping`. Without it, only the markers are saved. */
+export function serializeImagesMapping(
+  texts: Iterable<unknown>,
+): Record<string, APIImage> | undefined {
+  return toApiImages(collectImagesMapping(texts));
 }

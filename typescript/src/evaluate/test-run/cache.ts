@@ -10,12 +10,17 @@ import { CACHE_FILE, HIDDEN_DIR } from "@/constants";
 import { isReadOnlyFileSystem } from "@/config/utils";
 import { getLogger } from "@/logger";
 import { ConversationalTestCase, resolveRetrievalContext } from "@/test-case";
+import type {
+  BaseClassifier,
+  Classification,
+} from "@/classifiers/base-classifier";
 import type { BaseMetricCore } from "@/metrics/base-metrics";
 import { toJsonSchema } from "@/models/utils";
 import type { AnyTestCase, MetricData } from "@/evaluate/types";
 
 const logger = getLogger("deepeval.cache");
-const CACHE_VERSION = 1;
+/** Bumped when older entries could be reused for something else. */
+const CACHE_VERSION = 2;
 
 /** The metric knobs that change a score. */
 interface MetricConfiguration {
@@ -32,6 +37,8 @@ interface MetricConfiguration {
   topLogprobs?: number | null;
   /** Fingerprint of the user's prompt overrides, never the functions. */
   evaluationTemplate?: string | null;
+  /** The metric's own options, as JSON. */
+  options?: string;
 }
 
 /** Read off a metric without importing the metric classes into the cache. */
@@ -50,9 +57,19 @@ interface CachedMetric {
   configuration: MetricConfiguration;
 }
 
+interface CachedClassifications {
+  /** The classifier's. */
+  name: string;
+  classifications: Classification[];
+  /** As JSON. */
+  configuration: string;
+}
+
 interface CacheFile {
   version: number;
   testCases: Record<string, CachedMetric[]>;
+  /** Not in a file from before there were classifiers. */
+  classifications?: Record<string, CachedClassifications[]>;
 }
 
 function cachePath(): string {
@@ -61,6 +78,7 @@ function cachePath(): string {
 
 let loaded: CacheFile | null = null;
 const pending = new Map<string, CachedMetric[]>();
+const pendingClassifications = new Map<string, CachedClassifications[]>();
 
 function emptyCache(): CacheFile {
   return { version: CACHE_VERSION, testCases: {} };
@@ -81,15 +99,32 @@ function readCache(): CacheFile {
   return loaded;
 }
 
+/**
+ * As in Python, only plain single-turn results are cached. The key can't cover
+ * a trace, or everything a conversational metric reads.
+ */
+function isCacheable(testCase: AnyTestCase): boolean {
+  return (
+    !(testCase instanceof ConversationalTestCase) &&
+    testCase._traceDict === undefined &&
+    testCase._traceRootSpans === undefined
+  );
+}
+
 /** Identity for a test case: every field a metric can read. */
 export function testCaseCacheKey(testCase: AnyTestCase): string {
-  if (testCase.expectations)
-    return JSON.stringify({
-      expectations: testCase.expectations.toJSON(),
-      evidence: expectationEvidence(testCase),
-    });
+  const fields = fieldsMetricsRead(testCase);
+  if (!testCase.expectations) return JSON.stringify(fields);
+  return JSON.stringify({
+    ...fields,
+    expectations: testCase.expectations.toJSON(),
+    evidence: expectationEvidence(testCase),
+  });
+}
+
+function fieldsMetricsRead(testCase: AnyTestCase): Record<string, unknown> {
   if (testCase instanceof ConversationalTestCase) {
-    return JSON.stringify({
+    return {
       turns: testCase.turns.map((turn) => ({
         role: turn.role,
         content: turn.content,
@@ -97,9 +132,9 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
       })),
       scenario: testCase.scenario,
       expectedOutcome: testCase.expectedOutcome,
-    });
+    };
   }
-  return JSON.stringify({
+  return {
     input: testCase.input,
     actualOutput: testCase.actualOutput,
     expectedOutput: testCase.expectedOutput,
@@ -107,7 +142,13 @@ export function testCaseCacheKey(testCase: AnyTestCase): string {
     retrievalContext: resolveRetrievalContext(testCase.retrievalContext),
     toolsCalled: testCase.toolsCalled,
     expectedTools: testCase.expectedTools,
-  });
+    metadata: testCase.metadata,
+    tags: testCase.tags,
+    mcpServers: testCase.mcpServers,
+    mcpToolsCalled: testCase.mcpToolsCalled,
+    mcpResourcesCalled: testCase.mcpResourcesCalled,
+    mcpPromptsCalled: testCase.mcpPromptsCalled,
+  };
 }
 
 /**
@@ -126,7 +167,12 @@ function templateFingerprint(override: unknown): string | null {
   );
 }
 
-function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
+/** `undefined` for a metric whose results can't be reused. */
+function metricConfiguration(
+  metric: BaseMetricCore,
+): MetricConfiguration | undefined {
+  const options = metric.cacheConfiguration();
+  if (!options) return undefined;
   const definition = metric as BaseMetricCore & MetricDefinition;
   return {
     evalMode: metric.evalMode,
@@ -146,6 +192,7 @@ function metricConfiguration(metric: BaseMetricCore): MetricConfiguration {
     // alternatives (g-eval/utils.ts), so it belongs beside the other knobs.
     topLogprobs: definition.topLogprobs ?? null,
     evaluationTemplate: templateFingerprint(definition.evaluationTemplate),
+    options: JSON.stringify({ flaky: metric.flaky, ...options }),
   };
 }
 
@@ -170,7 +217,8 @@ function sameConfiguration(
     sameValue(a.rubric, b.rubric) &&
     sameValue(a.expectedSchema, b.expectedSchema) &&
     sameValue(a.topLogprobs, b.topLogprobs) &&
-    sameValue(a.evaluationTemplate, b.evaluationTemplate)
+    sameValue(a.evaluationTemplate, b.evaluationTemplate) &&
+    a.options === b.options
   );
 }
 
@@ -178,9 +226,11 @@ export function getCachedMetricData(
   testCase: AnyTestCase,
   metric: BaseMetricCore,
 ): MetricData | null {
+  if (!isCacheable(testCase)) return null;
   const entries = readCache().testCases[testCaseCacheKey(testCase)];
   if (!entries) return null;
   const configuration = metricConfiguration(metric);
+  if (!configuration) return null;
   const hit = entries.find(
     (entry) =>
       entry.metricData.name === metric.name &&
@@ -195,12 +245,11 @@ export function cacheMetricData(
   metric: BaseMetricCore,
   metricData: MetricData,
 ): void {
-  if (metricData.error || metricData.skipped) return;
+  if (metricData.error || metricData.skipped || !isCacheable(testCase)) return;
+  const configuration = metricConfiguration(metric);
+  if (!configuration) return;
   const key = testCaseCacheKey(testCase);
-  const entry: CachedMetric = {
-    metricData,
-    configuration: metricConfiguration(metric),
-  };
+  const entry: CachedMetric = { metricData, configuration };
   const existing = pending.get(key) ?? [];
   pending.set(key, [
     ...existing.filter(
@@ -214,10 +263,58 @@ export function cacheMetricData(
   ]);
 }
 
+/** Its functions, such as prompt overrides, count as their source text. */
+const classifierConfiguration = (
+  classifier: BaseClassifier,
+): string | undefined =>
+  JSON.stringify(classifier.cacheConfiguration(), (_key, value) =>
+    typeof value === "function" ? String(value) : value,
+  );
+
+const isSameClassifier = (
+  a: Omit<CachedClassifications, "classifications">,
+  b: Omit<CachedClassifications, "classifications">,
+) => a.name === b.name && a.configuration === b.configuration;
+
+export function getCachedClassifications(
+  testCase: AnyTestCase,
+  classifier: BaseClassifier,
+): Classification[] | null {
+  const configuration = classifierConfiguration(classifier);
+  if (configuration === undefined || !isCacheable(testCase)) return null;
+  const { name } = classifier;
+  const entries = readCache().classifications?.[testCaseCacheKey(testCase)];
+  const hit = entries?.find((entry) =>
+    isSameClassifier(entry, { name, configuration }),
+  );
+  // The caller can change what it gets.
+  return hit?.classifications.length
+    ? structuredClone(hit.classifications)
+    : null;
+}
+
+export function cacheClassifications(
+  testCase: AnyTestCase,
+  classifier: BaseClassifier,
+  classifications: Classification[],
+): void {
+  const configuration = classifierConfiguration(classifier);
+  if (configuration === undefined || !isCacheable(testCase)) return;
+  const key = testCaseCacheKey(testCase);
+  const entry = { name: classifier.name, classifications, configuration };
+  pendingClassifications.set(key, [
+    ...(pendingClassifications.get(key) ?? []).filter(
+      (other) => !isSameClassifier(other, entry),
+    ),
+    entry,
+  ]);
+}
+
 export function flushCache(): void {
-  if (pending.size === 0) return;
+  if (pending.size === 0 && pendingClassifications.size === 0) return;
   if (isReadOnlyFileSystem()) {
     pending.clear();
+    pendingClassifications.clear();
     return;
   }
 
@@ -243,11 +340,19 @@ export function flushCache(): void {
     );
     onDisk.testCases[key] = [...merged, ...entries];
   }
+  for (const [key, entries] of pendingClassifications) {
+    onDisk.classifications ??= {};
+    const others = (onDisk.classifications[key] ?? []).filter(
+      (other) => !entries.some((entry) => isSameClassifier(entry, other)),
+    );
+    onDisk.classifications[key] = [...others, ...entries];
+  }
 
   try {
     fs.mkdirSync(path.dirname(cachePath()), { recursive: true });
     fs.writeFileSync(cachePath(), JSON.stringify(onDisk), "utf-8");
     pending.clear();
+    pendingClassifications.clear();
     loaded = onDisk;
   } catch (error) {
     logger.warning(`Could not write ${CACHE_FILE}`, error as Error);
@@ -256,6 +361,7 @@ export function flushCache(): void {
 
 export function clearCache(): void {
   pending.clear();
+  pendingClassifications.clear();
   loaded = null;
   if (isReadOnlyFileSystem()) return;
   try {

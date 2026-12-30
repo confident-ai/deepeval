@@ -31,6 +31,10 @@ export class ExactMatchMetric extends BaseMetric {
     ];
   }
 
+  cacheConfiguration(): Record<string, unknown> {
+    return {};
+  }
+
   async measure(testCase: LLMTestCase): Promise<number> {
     this.error = undefined;
     await this.startProgress();
@@ -38,7 +42,7 @@ export class ExactMatchMetric extends BaseMetric {
       checkSingleTurnParams(testCase, this.requiredParams, this);
 
       const expected = (testCase.expectedOutput ?? "").trim();
-      const actual = testCase.actualOutput.trim();
+      const actual = testCase.actualOutput!.trim();
 
       if (expected === actual) {
         this.score = this.precision = this.recall = this.f1 = 1;

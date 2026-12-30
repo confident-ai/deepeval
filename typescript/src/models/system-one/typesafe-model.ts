@@ -75,7 +75,7 @@ export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
     questions: Record<string, SystemOneQuestion>,
   ): Promise<SystemOneDecision> {
     const sdkQuestions = this.toSdkQuestions(questions);
-    checkContextBudget(state, sdkQuestions);
+    checkContextBudget(state, sdkQuestions, this);
     const client = await this.loadModel();
     const response = await client.systemOne({
       model: this.modelName,
@@ -161,7 +161,12 @@ export class TypeSafeModel extends DeepEvalBaseSystemOneModel {
     const usage = response?.usage ?? {};
     const inputTokens = Number(usage.input_tokens ?? usage.inputTokens ?? 0);
     const outputTokens = Number(usage.output_tokens ?? usage.outputTokens ?? 0);
-    return { answers, cost: this.calculateCost(inputTokens, outputTokens) };
+    return {
+      answers,
+      cost: this.calculateCost(inputTokens, outputTokens),
+      inputTokens,
+      outputTokens,
+    };
   }
 
   private calculateCost(

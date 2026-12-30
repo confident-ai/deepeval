@@ -1,3 +1,4 @@
+import { readSetting } from "@/config/settings";
 import {
   DeepEvalOpenAICompatibleModel,
   type OpenAICompatibleModelOptions,
@@ -29,18 +30,18 @@ export class AzureOpenAIModel extends DeepEvalOpenAICompatibleModel {
     const resolvedDeployment =
       deployment ??
       rest.model ??
-      process.env.AZURE_DEPLOYMENT_NAME ??
-      process.env.AZURE_MODEL_NAME;
+      readSetting("AZURE_DEPLOYMENT_NAME") ??
+      readSetting("AZURE_MODEL_NAME");
 
     super({
       ...rest,
       model: resolvedDeployment,
-      apiKey: rest.apiKey ?? process.env.AZURE_OPENAI_API_KEY,
+      apiKey: rest.apiKey ?? readSetting("AZURE_OPENAI_API_KEY"),
     });
 
-    this.endpoint = endpoint ?? process.env.AZURE_OPENAI_ENDPOINT;
-    this.apiVersion = apiVersion ?? process.env.OPENAI_API_VERSION;
-    this.adToken = adToken ?? process.env.AZURE_OPENAI_AD_TOKEN;
+    this.endpoint = endpoint ?? readSetting("AZURE_OPENAI_ENDPOINT");
+    this.apiVersion = apiVersion ?? readSetting("OPENAI_API_VERSION");
+    this.adToken = adToken ?? readSetting("AZURE_OPENAI_AD_TOKEN");
     this.deployment = resolvedDeployment;
     // Requests route by deployment, but pricing belongs to the underlying model.
     this.registryModelName = options.model;
@@ -70,7 +71,9 @@ export class AzureOpenAIModel extends DeepEvalOpenAICompatibleModel {
         };
     return new AzureOpenAI({
       ...credential,
-      endpoint: this.endpoint,
+      endpoint: this.endpoint?.replace(/\/+$/, ""),
+      // Else `OPENAI_BASE_URL` is read, which can't go with an endpoint.
+      baseURL: null,
       apiVersion: this.apiVersion,
       deployment: this.deployment,
     });

@@ -79,8 +79,28 @@ export const settingsSchema = z.object({
   CONFIDENT_DISABLE_SSL: optionalBool().describe(
     "Skip TLS certificate verification for Confident AI requests. Intended for self-signed certificates; unsafe otherwise.",
   ),
+  CONFIDENT_TEST_RUN_STREAMING: boolWithDefault(true).describe(
+    "Show simulated conversations on Confident AI as they happen. Set to 0 to only upload a test run once it's finished.",
+  ),
+  CONFIDENT_CI_LINK_OPT_OUT: optionalBool().describe(
+    "Don't send the repository, branch, commit and pull request of a `deepeval test run` in GitHub Actions to Confident AI, so the run isn't listed on the CI/CD page.",
+  ),
   CONFIDENT_OPEN_BROWSER: boolWithDefault(true).describe(
     "Open a browser automatically for Confident AI links and flows.",
+  ),
+
+  // Voice simulations
+  DEEPEVAL_VOICE_FOLDER: optionalString().describe(
+    "Directory that voice simulations write conversation audio into (created if missing). Overridden by `new VoiceConfig({ outputDir })`. Defaults to `.deepeval-voice-simulations` in the current working directory.",
+  ),
+  DEEPEVAL_TTS_MODEL: optionalString().describe(
+    "OpenAI model that voice simulations speak with.",
+  ),
+  DEEPEVAL_STT_MODEL: optionalString().describe(
+    "OpenAI model that voice simulations transcribe with.",
+  ),
+  ELEVENLABS_API_KEY: secretString(
+    "ElevenLabs API key, for simulating calls to an ElevenLabs agent.",
   ),
 
   // General
@@ -252,6 +272,9 @@ export const settingsSchema = z.object({
     .max(1)
     .default(1.0)
     .describe("Fraction of traces to sample, between 0 and 1."),
+  DEEPEVAL_AUTO_TRACE: boolWithDefault(true).describe(
+    "Trace model calls and agents of every supported library while `deepeval test run` runs. Set to false to trace only `observe` code and the integrations you set up.",
+  ),
   CONFIDENT_OTEL_URL: z
     .string()
     .default("https://otel.confident-ai.com")
@@ -353,6 +376,34 @@ export const settingsSchema = z.object({
   LOCAL_MODEL_API_KEY: secretString("API key for the local model server."),
   LOCAL_MODEL_FORMAT: optionalString().describe(
     "Response format requested from the local model (e.g. json).",
+  ),
+
+  // Synthesizer
+  DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING: optionalNumber().describe(
+    "The most documents the synthesizer works on at once. Defaults to 2.",
+  ),
+
+  // Embeddings
+  USE_AZURE_OPENAI_EMBEDDING: optionalBool().describe(
+    "Use Azure OpenAI for embeddings.",
+  ),
+  AZURE_EMBEDDING_MODEL_NAME: optionalString().describe(
+    "Azure embedding model name.",
+  ),
+  AZURE_EMBEDDING_DEPLOYMENT_NAME: optionalString().describe(
+    "Azure embedding deployment name.",
+  ),
+  USE_LOCAL_EMBEDDINGS: optionalBool().describe(
+    "Use a local OpenAI-compatible server (or Ollama) for embeddings.",
+  ),
+  LOCAL_EMBEDDING_MODEL_NAME: optionalString().describe(
+    "Local embedding model name.",
+  ),
+  LOCAL_EMBEDDING_BASE_URL: optionalString().describe(
+    "Base URL of the local embeddings server.",
+  ),
+  LOCAL_EMBEDDING_API_KEY: secretString(
+    "API key for the local embeddings server.",
   ),
 
   // Grok
