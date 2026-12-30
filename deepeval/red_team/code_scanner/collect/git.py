@@ -12,10 +12,13 @@ from .base import (
 
 
 def _git_changed_files(root: Path, base: str, head: Optional[str]) -> List[str]:
+    """Changed files under `root`, relative to `root`. Without --relative, git
+    prints paths relative to the repository's top level, which do not resolve
+    against `root` when it is a subdirectory."""
     ref = f"{base}..{head}" if head else base
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), "diff", "--name-only", ref],
+            ["git", "-C", str(root), "diff", "--name-only", "--relative", ref],
             capture_output=True,
             text=True,
             check=True,
@@ -37,12 +40,18 @@ def collect_changed_files(
     """Collect chunks for only the files changed between two git refs.
 
     Scans whole changed files (not line-level hunks), coarse but reliable for
-    PR/commit scanning. `path` should be the repository root. If `head` is
-    omitted, compares `base` against the working tree.
+    PR/commit scanning. `path` is the repository root, or a directory or file
+    inside it to limit the scan to. If `head` is omitted, compares `base`
+    against the working tree.
     """
     root = Path(path)
+    only = None
+    if root.is_file():
+        root, only = root.parent, root.name
     chunks: List[CodeChunk] = []
     for rel_path in _git_changed_files(root, base, head):
+        if only is not None and rel_path != only:
+            continue
         abs_path = root / rel_path
         if not abs_path.is_file():
             continue  # deleted or renamed away
