@@ -425,6 +425,9 @@ class ConversationSimulator:
             )
             stopping_controller = controller
 
+        if max_concurrent < 1:
+            raise ValueError("'max_concurrent' must be at least 1")
+
         if model_callback is not None and voice_config is not None:
             raise TypeError(AGENT_REQUIRED_MESSAGE)
 
