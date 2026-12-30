@@ -23,6 +23,7 @@ from deepeval.config.eval_mode import EvalMode
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase
 
+from tests.test_metrics.helpers import measure, reprompted_turns
 from tests.test_metrics.system_one_fakes import (
     ExplodingSystemOneModel,
     FakeSystemOneModel,
@@ -53,6 +54,29 @@ NO_WHOLE_METRIC_FORM = {
 }
 
 
+# These voice metrics use System One to classify a candidate reprompt within
+# a call. Their scores are computed across exchanges, not by a single judge.
+REPROMPT_METRICS = (
+    metrics_module.RepromptMetric,
+    metrics_module.AgentResponsivenessMetric,
+    metrics_module.VoiceReliabilityMetric,
+)
+
+
+@pytest.mark.parametrize("metric_class", REPROMPT_METRICS)
+def test_voice_metrics_send_reprompt_candidates_to_the_supplied_model(
+    metric_class,
+):
+    model = FakeSystemOneModel(answer_fn=noul_answers(0.9))
+    metric = metric_class(system_one_model=model, use_speech_detection=False)
+    measure(metric, reprompted_turns())
+    [(state, questions)] = model.calls
+    assert (
+        state["candidates"][0]["caller_next_line"] == "Hello? Can you hear me?"
+    )
+    assert "candidate_0" in questions
+
+
 def _metric_classes():
     for name in dir(metrics_module):
         obj = getattr(metrics_module, name)
@@ -60,6 +84,7 @@ def _metric_classes():
             inspect.isclass(obj)
             and issubclass(obj, (BaseMetric, BaseConversationalMetric))
             and obj not in (BaseMetric, BaseConversationalMetric)
+            and obj not in REPROMPT_METRICS
         ):
             yield obj
 
