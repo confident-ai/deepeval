@@ -24,6 +24,7 @@ import asyncio
 import inspect
 import json
 import logging
+import math
 import types
 import typing
 from dataclasses import dataclass, field
@@ -824,7 +825,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         try:
             args = json.loads(call.arguments) if call.arguments else {}
             score = float(args["score"])
-        except (ValueError, TypeError, KeyError) as e:
+        except (ValueError, TypeError, KeyError, OverflowError) as e:
             if force:
                 raise self._no_verdict_error() from e
             return {
@@ -879,6 +880,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         gives_verdict = (
             verdict.tool is None
             and verdict.score is not None
+            and math.isfinite(verdict.score)
             and (band is not None or not self.rubric or force)
         )
         if gives_verdict:
@@ -937,6 +939,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         verdict = cast(JudgeAction, action)
         if verdict.score is None:
             return {"error": "Call a tool, or give a score."}
+        if not math.isfinite(verdict.score):
+            return {"error": "Give a finite score between 0 and 1."}
         if self.rubric and self._band(verdict.band) is None:
             return {"error": self._band_error()}
         return {"error": self._mismatch_error()}

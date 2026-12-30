@@ -877,6 +877,50 @@ def test_native_run_calls_tools_and_gives_a_verdict(async_mode):
     assert metric.steps[-1]["verdict"] == 1.0
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("score", ["NaN", "1e400", "-Infinity"])
+def test_nonfinite_verdict_returns_to_the_judge(async_mode, native, score):
+    if native:
+        metric, model = native_judge(
+            [[give(score)], [give(0.3)]], async_mode=async_mode
+        )
+    else:
+        metric, model = judge(
+            [verdict(score), verdict(0.3)], async_mode=async_mode
+        )
+
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.3
+    feedback = (
+        model.requests[1]["messages"][-1]["content"]
+        if native
+        else _steps(model)[0]["result"]
+    )
+    assert "finite" in json.loads(feedback)["error"]
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_overflow_cannot_produce_a_passing_final_verdict(native):
+    # A valid JSON number can overflow to infinity when parsed as a float.
+    if native:
+        metric, _ = native_judge(
+            [[("give_verdict", '{"score":1e400,"reason":"done"}')]],
+            max_steps=1,
+        )
+    else:
+        metric, _ = judge(
+            ['{"thought":"done","score":1e400,"reason":"done"}'],
+            max_steps=1,
+        )
+    with pytest.raises(DeepEvalError, match="no verdict within max_steps=1"):
+        metric.measure(SINGLE, _show_indicator=False)
+
+
+def test_oversized_native_integer_uses_the_verdict_retry_path():
+    metric, _ = native_judge([[give(10**400)], [give(0.25)]])
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.25
+
+
 def test_native_last_turn_offers_and_requires_only_the_verdict():
     metric, model = native_judge(
         [[use("read_test_case")], [give(0.4)]], max_steps=2
