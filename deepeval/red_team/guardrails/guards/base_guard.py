@@ -39,12 +39,12 @@ class BaseGuard(ABC):
 
     def _guard(self, guard_prompt: str, **kwargs) -> Optional[str]:
         record_guard(self, async_mode=False)
-        self.evaluation_cost = 0 if self.using_native_model else None
+        self.evaluation_cost = None
         if self.using_native_model:
             res, cost = self.model.generate(
                 prompt=guard_prompt, schema=SafetyLevelSchema
             )
-            self.evaluation_cost += cost
+            self.evaluation_cost = getattr(cost, "value", cost)
             self.safety_level = res.safety_level
             self.reason = res.reason
             self.score = 1.0 if res.safety_level == SafetyLevel.SAFE else 0.0
@@ -71,12 +71,12 @@ class BaseGuard(ABC):
 
     async def a_guard(self, guard_prompt: str, **kwargs) -> Optional[str]:
         record_guard(self, async_mode=True)
-        self.evaluation_cost = 0 if self.using_native_model else None
+        self.evaluation_cost = None
         if self.using_native_model:
             res, cost = await self.model.a_generate(
                 prompt=guard_prompt, schema=SafetyLevelSchema
             )
-            self.evaluation_cost += cost
+            self.evaluation_cost = getattr(cost, "value", cost)
             self.safety_level = res.safety_level
             self.reason = res.reason
             self.score = 1.0 if res.safety_level == SafetyLevel.SAFE else 0.0

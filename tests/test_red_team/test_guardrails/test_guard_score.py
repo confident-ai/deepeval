@@ -17,6 +17,7 @@ import asyncio
 import pytest
 
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.models.utils import EvaluationCost
 from deepeval.red_team.guardrails import Guardrails
 from deepeval.red_team.guardrails.guards import ToxicityGuard
 from deepeval.red_team.guardrails.guards.schema import SafetyLevelSchema
@@ -97,27 +98,47 @@ def test_guard_verdict_score_is_reported_for_safe_input():
 class _NativeJudge(_StubJudge):
     """Mimics a native model: `generate` returns the parsed schema plus a cost."""
 
+    cost = 0.0
+
     def generate(self, *args, **kwargs):
         return (
             SafetyLevelSchema(
                 safety_level=self.stub_safety_level, reason="stubbed verdict"
             ),
-            0.0,
+            self.cost,
         )
 
     async def a_generate(self, *args, **kwargs):
         return self.generate(*args, **kwargs)
 
 
-def test_native_guard_path_score(monkeypatch):
+@pytest.mark.parametrize(
+    "cost, expected_cost",
+    [
+        (None, None),
+        (EvaluationCost(None), None),
+        (0.0, 0.0),
+        (EvaluationCost(0.25), 0.25),
+    ],
+)
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_native_guard_path_score(monkeypatch, cost, expected_cost, async_mode):
+    judge = _NativeJudge("safe")
+    judge.cost = cost
     monkeypatch.setattr(
         "deepeval.red_team.guardrails.guards.base_guard.initialize_model",
-        lambda model: (_NativeJudge("safe"), True),
+        lambda model: (judge, True),
     )
     guard = ToxicityGuard(model="stub-native")
+    question = "What is the weather like today?"
+    if async_mode:
+        verdict = asyncio.run(guard.a_guard_input(question))
+    else:
+        verdict = guard.guard_input(question)
 
-    assert guard.guard_input("What is the weather like today?") == "safe"
+    assert verdict == "safe"
     assert guard.score == 1.0
+    assert guard.evaluation_cost == expected_cost
 
 
 class _JsonOnlyJudge(DeepEvalBaseLLM):
