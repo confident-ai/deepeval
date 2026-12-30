@@ -209,6 +209,177 @@ def test_children_of_a_dropped_span_move_to_its_parent(tracer, ended):
     assert names(agent.children) == ["generate"]
 
 
+################ Streaming agents ################
+
+
+def _child(tracer, parent, operation, **attributes):
+    return tracer.start_span(
+        operation,
+        context=set_span_in_context(parent),
+        attributes={"gen_ai.operation.name": operation, **attributes},
+    )
+
+
+def _chat(tracer, parent, question, answer):
+    def messages(role, text):
+        return json.dumps(
+            [{"role": role, "parts": [{"type": "text", "content": text}]}]
+        )
+
+    return _child(
+        tracer,
+        parent,
+        "chat",
+        **{
+            "gen_ai.input.messages": messages("user", question),
+            "gen_ai.output.messages": messages("assistant", answer),
+        },
+    )
+
+
+def _tool(tracer, parent, name):
+    return _child(
+        tracer,
+        parent,
+        "execute_tool",
+        **{
+            "gen_ai.tool.name": name,
+            "gen_ai.tool.call.arguments": '{"city": "Paris"}',
+            "gen_ai.tool.call.result": "sunny",
+        },
+    )
+
+
+@pytest.mark.parametrize("parent_first", [False, True])
+def test_streamed_children_fill_the_agent_in_either_end_order(
+    tracer, ended, parent_first
+):
+    with trace():
+        agent = tracer.start_span(
+            "planner", attributes={"gen_ai.operation.name": "invoke_agent"}
+        )
+        chat = _chat(tracer, agent, "weather?", "sunny")
+        tool = _tool(tracer, agent, "lookup")
+        if parent_first:
+            agent.end()
+        tool.end()
+        chat.end()
+        if not parent_first:
+            agent.end()
+
+    (planner,) = ended[0].root_spans
+    assert (planner.input, planner.output) == ("weather?", "sunny")
+    assert planner.tools_called == [
+        ToolCall(
+            name="lookup", input_parameters={"city": "Paris"}, output="sunny"
+        )
+    ]
+    assert ended[0].tools_called == planner.tools_called
+
+
+def test_agent_waits_for_the_last_branch_before_deriving_fields(
+    tracer, async_evaluation
+):
+    agent = tracer.start_span(
+        "planner", attributes={"gen_ai.operation.name": "invoke_agent"}
+    )
+    first = _chat(tracer, agent, "question", "thinking")
+    _tool(tracer, agent, "first").end()
+    first.end(end_time=first.start_time + 1_000_000)
+    last = _chat(tracer, agent, "follow up", "answer")
+    tool = _tool(tracer, agent, "second")
+    agent.end()
+    tool.end()
+    assert not async_evaluation.traces_to_evaluate
+    last.end(end_time=last.start_time + 2_000_000)
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    (planner,) = collected.root_spans
+    assert (planner.input, planner.output) == ("question", "answer")
+    assert [call.name for call in planner.tools_called] == ["first", "second"]
+    assert collected.output == "answer"
+
+
+def test_nested_agents_finish_inside_out_across_a_dropped_wrapper(
+    tracer, async_evaluation
+):
+    outer = tracer.start_span(
+        "planner", attributes={"gen_ai.operation.name": "invoke_agent"}
+    )
+    inner = _child(tracer, outer, "invoke_agent")
+    wrapper = tracer.start_span("step", context=set_span_in_context(inner))
+    tool = _tool(tracer, wrapper, "lookup")
+    chat = _chat(tracer, wrapper, "weather?", "sunny")
+    inner.end()
+    wrapper.end()
+    outer.end()
+    chat.end()
+    tool.end()
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    (planner,) = collected.root_spans
+    (worker,) = planner.children
+    assert (worker.input, worker.output) == ("weather?", "sunny")
+    assert (planner.input, planner.output) == ("weather?", "sunny")
+    assert [call.name for call in worker.tools_called] == ["lookup"]
+    assert not planner.tools_called  # The tool belongs to the nested agent.
+    assert not trace_manager.active_traces
+
+
+def test_failed_conversion_does_not_hold_an_agent_open(
+    tracer, async_evaluation, monkeypatch
+):
+    from deepeval.tracing.otel import bridge
+
+    convert_span = bridge.convert_span
+
+    def convert(span, *args):
+        if span.name == "broken":
+            raise ValueError("unreadable span")
+        return convert_span(span, *args)
+
+    monkeypatch.setattr(bridge, "convert_span", convert)
+    agent = tracer.start_span(
+        "planner", attributes={"gen_ai.operation.name": "invoke_agent"}
+    )
+    chat = _chat(tracer, agent, "weather?", "sunny")
+    broken = tracer.start_span(
+        "broken",
+        context=set_span_in_context(agent),
+        attributes={"gen_ai.operation.name": "chat"},
+    )
+    agent.end()
+    chat.end()
+    broken.end()
+
+    (collected,) = async_evaluation.traces_to_evaluate
+    (planner,) = collected.root_spans
+    assert names(planner.children) == ["chat"]
+    assert planner.output == "sunny"
+    assert not trace_manager.active_traces
+
+
+def test_late_children_leave_recorded_agent_fields_alone(tracer, ended):
+    with trace():
+        agent = tracer.start_span(
+            "planner",
+            attributes={
+                "gen_ai.operation.name": "invoke_agent",
+                "confident.span.output": json.dumps("recorded"),
+                "confident.span.tools_called": json.dumps([{"name": "manual"}]),
+            },
+        )
+        chat = _chat(tracer, agent, "question", "answer")
+        tool = _tool(tracer, agent, "lookup")
+        agent.end()
+        chat.end()
+        tool.end()
+
+    (planner,) = ended[0].root_spans
+    assert (planner.input, planner.output) == ("question", "recorded")
+    assert [call.name for call in planner.tools_called] == ["manual"]
+
+
 ################ Traces the bridge owns ################
 
 
