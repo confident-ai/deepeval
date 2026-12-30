@@ -67,8 +67,7 @@
           "USE_OPENAI_STT",
           "USE_OPENAI_TTS"
         ]
-      },
-      "other": ["DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING"]
+      }
     },
     "neverPorting": {
       "$comment": "Will not be ported. Each needs a reason, not just a listing.",

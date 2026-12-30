@@ -3,6 +3,7 @@ import { Command } from "commander";
 import { registerAuthCommands } from "@/cli/commands/auth";
 import { registerDiagnoseCommand } from "@/cli/commands/diagnose";
 import { registerGateCommand } from "@/cli/commands/gate";
+import { registerGenerateCommand } from "@/cli/commands/generate";
 import { registerInspectCommand } from "@/cli/commands/inspect";
 import { registerLinkCiCommand } from "@/cli/commands/link-ci";
 import { registerProviderCommands } from "@/cli/commands/providers";
@@ -29,6 +30,7 @@ export function buildProgram(): Command {
   registerTestCommands(program);
   registerGateCommand(program);
   registerLinkCiCommand(program);
+  registerGenerateCommand(program);
   registerSettingsCommands(program);
   registerDiagnoseCommand(program);
   registerProviderCommands(program);

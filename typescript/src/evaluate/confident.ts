@@ -10,6 +10,7 @@ import { envNumber } from "@/env-flags";
 import { DeepEvalError } from "@/errors";
 import type { Classification } from "@/classifiers/base-classifier";
 import { defaultTestRunIdentifier } from "@/evaluate/test-run/identifier";
+import type { SimulationStream } from "@/evaluate/test-run/stream";
 import { toApiImages } from "@/test-case/mllm-image";
 import {
   MetricData,
@@ -208,6 +209,8 @@ export interface PersistedCase {
   datasetId?: string;
   datasetVersion?: string;
   displayOnly?: boolean;
+  /** Which conversation of a streamed run it is. */
+  streamUuid?: string;
 }
 
 export function buildTestCaseEntry(
@@ -245,6 +248,7 @@ export function buildTestCaseEntry(
     datasetId: testCase._datasetId,
     datasetVersion: testCase._datasetVersion,
     displayOnly: evaluated.displayOnly,
+    streamUuid: conversational ? testCase._streamUuid : undefined,
     entry: conversational
       ? { ...conversationFields(testCase), name, ...results }
       : { ...singleTurnFields(testCase), name, ...results, trace },
@@ -259,6 +263,8 @@ export interface PostTestRunOptions {
   /** What `deepeval test run` was given to run. */
   testFile?: string;
   hyperparameters?: ProcessedHyperparameters;
+  /** The run its conversations were streamed to, to finish. */
+  stream?: SimulationStream;
 }
 
 export interface PostedTestRun {
@@ -276,7 +282,8 @@ async function sendTestRun(
   runDuration: number,
   options: PostTestRunOptions,
 ): Promise<PostedTestRun> {
-  const { official, silent, identifier, testFile, hyperparameters } = options;
+  const { official, silent, identifier, testFile, hyperparameters, stream } =
+    options;
   const apiKey = process.env.CONFIDENT_API_KEY;
   if (!apiKey || apiKey.trim() === "" || persisted.length === 0) {
     return { link: null, testRunId: null };
@@ -321,6 +328,7 @@ async function sendTestRun(
     official: official || undefined,
     identifier:
       identifier ||
+      stream?.name ||
       defaultTestRunIdentifier(new Date(Date.now() - runDuration * 1000)),
     datasetAlias: datasetAlias || undefined,
     datasetId: datasetId || undefined,
@@ -330,6 +338,14 @@ async function sendTestRun(
         ? hyperparameters
         : undefined,
   };
+
+  const streamed = await stream?.complete(summary, postable);
+  if (streamed) {
+    if (streamed.link && !silent)
+      console.log(`\n✅ Test run posted to Confident AI: ${streamed.link}`);
+    return streamed;
+  }
+  await stream?.stop("cancelled");
 
   const api = new Api();
   const [firstCases = [], ...moreCases] = inBatches(
@@ -390,7 +406,11 @@ export async function postPersistedTestRun(
   if (!hasBoth) return sendTestRun(persisted, runDuration, options);
 
   // Confident AI takes one kind in a test run.
-  const first = await sendTestRun(singleTurn, runDuration, options);
+  // Only conversations are streamed.
+  const first = await sendTestRun(singleTurn, runDuration, {
+    ...options,
+    stream: undefined,
+  });
   if (!first.testRunId) return first;
   try {
     const second = await sendTestRun(multiTurn, runDuration, options);

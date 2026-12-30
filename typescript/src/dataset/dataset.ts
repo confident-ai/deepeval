@@ -105,12 +105,23 @@ import {
   type ErrorConfig,
 } from "@/evaluate/configs";
 import type { BaseMetric } from "@/metrics/base-metrics";
+import {
+  Synthesizer,
+  type GenerateGoldensFromContextsOptions,
+  type GenerateGoldensFromDocsOptions,
+  type GenerateGoldensFromScratchOptions,
+} from "@/synthesizer";
 import { Entrypoint, beginEvaluationRun, recordGolden } from "@/telemetry";
 
 export type GoldenUnion = Golden | ConversationalGolden;
 export type GoldenUnionArray = Golden[] | ConversationalGolden[];
 export type TestCaseUnion = LLMTestCase | ConversationalTestCase;
 export type TestCaseUnionArray = LLMTestCase[] | ConversationalTestCase[];
+
+interface WithSynthesizer {
+  /** Defaults to a new one with no options. */
+  synthesizer?: Synthesizer;
+}
 
 export interface LoadGoldensOptions {
   filePath: string;
@@ -1262,6 +1273,55 @@ export class EvaluationDataset<
       this.addTestCase(testCase);
     }
     return testCases;
+  }
+
+  ////////////////////////////////////////////////////////
+  // Generating Goldens
+  ////////////////////////////////////////////////////////
+
+  /** Add single-turn goldens generated from documents. Returns the new ones. */
+  async generateGoldensFromDocs({
+    synthesizer,
+    ...options
+  }: GenerateGoldensFromDocsOptions & WithSynthesizer): Promise<Golden[]> {
+    return this.addGenerated(synthesizer, (one) =>
+      one.generateGoldensFromDocs(options),
+    );
+  }
+
+  /** Add single-turn goldens generated from contexts. Returns the new ones. */
+  async generateGoldensFromContexts({
+    synthesizer,
+    ...options
+  }: GenerateGoldensFromContextsOptions & WithSynthesizer): Promise<Golden[]> {
+    return this.addGenerated(synthesizer, (one) =>
+      one.generateGoldensFromContexts(options),
+    );
+  }
+
+  /**
+   * Add single-turn goldens generated from a description. Needs a `synthesizer`
+   * with a `stylingConfig`. Returns the new ones.
+   */
+  async generateGoldensFromScratch({
+    synthesizer,
+    ...options
+  }: GenerateGoldensFromScratchOptions & WithSynthesizer): Promise<Golden[]> {
+    return this.addGenerated(synthesizer, (one) =>
+      one.generateGoldensFromScratch(options),
+    );
+  }
+
+  private async addGenerated(
+    synthesizer: Synthesizer | undefined,
+    generate: (synthesizer: Synthesizer) => Promise<Golden[]>,
+  ): Promise<Golden[]> {
+    // Before paying for goldens that couldn't be added.
+    if (this._multiTurn)
+      throw new TypeError("You cannot add 'Golden' to a multi-turn dataset.");
+    const goldens = await generate(synthesizer ?? new Synthesizer());
+    for (const golden of goldens) this.addGolden(golden);
+    return goldens;
   }
 
   /** Returns the path written. The layout matches Python's `save_as`. */

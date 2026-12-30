@@ -37,7 +37,14 @@ export {
   type Hyperparameters,
 } from "@/evaluate";
 export { Prompt } from "@/prompt";
-export { ConversationSimulator } from "@/simulate";
+export {
+  ConversationSimulator,
+  SimulationNode,
+  defaultSimulationNode,
+  type SimulationTemplate,
+  type StoppingController,
+} from "@/simulate";
+export { Evolution, Synthesizer, type SynthesizerOptions } from "@/synthesizer";
 export {
   assessGovernance,
   type GovernanceAssessment,

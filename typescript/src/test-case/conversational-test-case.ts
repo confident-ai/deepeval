@@ -189,6 +189,8 @@ export class ConversationalTestCase {
   _datasetAlias?: string;
   _datasetId?: string;
   _datasetVersion?: string;
+  /** @internal Which conversation of a streamed run it was simulated as. */
+  _streamUuid?: string;
 
   constructor(params: {
     expectations?: Expectations | ExpectationsOptions;

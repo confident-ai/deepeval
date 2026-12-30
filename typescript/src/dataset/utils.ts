@@ -436,7 +436,13 @@ export function reconstructRetrievalContext(
     );
   }
   return retrievalContext.map((item) => {
-    if (typeof item !== "string") return item;
+    if (typeof item !== "string") {
+      // What one becomes in JSON.
+      return typeof item?.context === "string" &&
+        typeof item.source === "string"
+        ? new RetrievedContextData(item)
+        : item;
+    }
     const match = RETRIEVED_CONTEXT_MARKER.exec(item);
     return match
       ? new RetrievedContextData({ source: match[1], context: match[2] })

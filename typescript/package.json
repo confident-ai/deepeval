@@ -63,6 +63,16 @@
       "require": "./dist/prompt/index.js",
       "types": "./dist/prompt/index.d.ts"
     },
+    "./simulator": {
+      "import": "./dist/simulate/index.js",
+      "require": "./dist/simulate/index.js",
+      "types": "./dist/simulate/index.d.ts"
+    },
+    "./synthesizer": {
+      "import": "./dist/synthesizer/index.js",
+      "require": "./dist/synthesizer/index.js",
+      "types": "./dist/synthesizer/index.d.ts"
+    },
     "./sqlite-store": {
       "import": "./dist/sqlite-store/index.js",
       "require": "./dist/sqlite-store/index.js",
@@ -140,6 +150,12 @@
       ],
       "prompt": [
         "dist/prompt/index.d.ts"
+      ],
+      "simulator": [
+        "dist/simulate/index.d.ts"
+      ],
+      "synthesizer": [
+        "dist/synthesizer/index.d.ts"
       ],
       "sqlite-store": [
         "dist/sqlite-store/index.d.ts"
@@ -245,6 +261,7 @@
     "husky": "^9.1.7",
     "jest": "^29.5.0",
     "jiti": "^2.6.1",
+    "js-tiktoken": "^1.0.21",
     "lint-staged": "^16.2.6",
     "prettier": "3.6.2",
     "ts-jest": "^29.1.0",
@@ -268,7 +285,10 @@
     "@openai/agents": ">=0.17.0 <0.18.0",
     "@typesafe-ai/sdk": ">=0.6.0",
     "ai": ">=7.0.93 <8",
+    "js-tiktoken": ">=1.0.10 <2",
+    "mammoth": ">=1.6.0 <2",
     "ollama": ">=0.5.0",
+    "unpdf": ">=1.0.0",
     "vitest": ">=1.0.0"
   },
   "peerDependenciesMeta": {
@@ -282,6 +302,12 @@
       "optional": true
     },
     "@langchain/core": {
+      "optional": true
+    },
+    "js-tiktoken": {
+      "optional": true
+    },
+    "mammoth": {
       "optional": true
     },
     "@mastra/core": {
@@ -300,6 +326,9 @@
       "optional": true
     },
     "ollama": {
+      "optional": true
+    },
+    "unpdf": {
       "optional": true
     },
     "vitest": {

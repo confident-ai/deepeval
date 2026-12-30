@@ -51,6 +51,7 @@ import { validateClassifiers } from "@/classifiers/validate";
 import { getLogger } from "@/logger";
 import { joinCommandLineRun } from "@/evaluate/test-run/collector";
 import { finishTestRun, offerInspect } from "@/evaluate/test-run/finish";
+import { SimulationStream } from "@/evaluate/test-run/stream";
 import { resolveLocalStoreMode } from "@/sqlite-store/mode";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { canCopyMetric, copyMetric } from "@/metrics/copy";
@@ -131,6 +132,25 @@ async function runEvaluation(
   testCases: AnyTestCase[],
   metrics: AnyMetric[],
   options: EvaluateOptions,
+): Promise<EvaluationResult> {
+  if (options.metricCollection !== undefined)
+    return evaluateCases(testCases, metrics, options);
+  const stream = SimulationStream.claim(testCases);
+  try {
+    const result = await evaluateCases(testCases, metrics, options, stream);
+    await stream?.stopUnlessFinished();
+    return result;
+  } catch (error) {
+    await stream?.stop("failed");
+    throw error;
+  }
+}
+
+async function evaluateCases(
+  testCases: AnyTestCase[],
+  metrics: AnyMetric[],
+  options: EvaluateOptions,
+  stream?: SimulationStream,
 ): Promise<EvaluationResult> {
   const { metricCollection, classifiers = [] } = options;
   validateInputs(testCases, metrics, options);
@@ -354,6 +374,7 @@ async function runEvaluation(
       hyperparameters,
       resultsFolder: display.resultsFolder,
       resultsSubfolder: display.resultsSubfolder,
+      stream,
     },
   );
 

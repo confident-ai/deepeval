@@ -79,6 +79,9 @@ export const settingsSchema = z.object({
   CONFIDENT_DISABLE_SSL: optionalBool().describe(
     "Skip TLS certificate verification for Confident AI requests. Intended for self-signed certificates; unsafe otherwise.",
   ),
+  CONFIDENT_TEST_RUN_STREAMING: boolWithDefault(true).describe(
+    "Show simulated conversations on Confident AI as they happen. Set to 0 to only upload a test run once it's finished.",
+  ),
   CONFIDENT_CI_LINK_OPT_OUT: optionalBool().describe(
     "Don't send the repository, branch, commit and pull request of a `deepeval test run` in GitHub Actions to Confident AI, so the run isn't listed on the CI/CD page.",
   ),
@@ -359,6 +362,11 @@ export const settingsSchema = z.object({
   LOCAL_MODEL_API_KEY: secretString("API key for the local model server."),
   LOCAL_MODEL_FORMAT: optionalString().describe(
     "Response format requested from the local model (e.g. json).",
+  ),
+
+  // Synthesizer
+  DEEPEVAL_MAX_CONCURRENT_DOC_PROCESSING: optionalNumber().describe(
+    "The most documents the synthesizer works on at once. Defaults to 2.",
   ),
 
   // Embeddings
