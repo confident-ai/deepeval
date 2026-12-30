@@ -386,13 +386,6 @@ class BaseWebSocketConnector(BaseVoiceConnector):
             )
         # Cancel any prior uplink, then start a fresh one.
         await self.stop_uplink()
-        if self._uplink.task is not None:
-            try:
-                await self._uplink.task
-            except Exception:
-                pass
-            self._uplink.task = None
-
         self._uplink.begin()
         pcm = self._prepare_outbound_pcm(
             audio, trailing_silence=trailing_silence
