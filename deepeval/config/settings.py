@@ -15,6 +15,7 @@ import logging
 import math
 import os
 import re
+import sys
 import threading
 
 from contextvars import ContextVar
@@ -72,6 +73,8 @@ _DEPRECATED_TO_OVERRIDE = {
 }
 # Track which secrets we've warned about when loading from the legacy keyfile
 _LEGACY_KEYFILE_SECRET_WARNED: set[str] = set()
+# Track which keyfiles we've reported as invalid
+_LEGACY_KEYFILE_INVALID_WARNED: set[Path] = set()
 
 
 def _family_of_use_flag(env_key: str) -> str:
@@ -155,8 +158,15 @@ def _merge_legacy_keyfile_into_env() -> None:
         with key_path.open("r", encoding="utf-8") as f:
             try:
                 data = json.load(f)
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as e:
                 # Corrupted file -> ignore, same as KeyFileHandler
+                if key_path.absolute() not in _LEGACY_KEYFILE_INVALID_WARNED:
+                    _LEGACY_KEYFILE_INVALID_WARNED.add(key_path.absolute())
+                    print(
+                        f"Warning: ignoring {key_path}, which is not valid "
+                        f"JSON: {e}",
+                        file=sys.stderr,
+                    )
                 return
     except FileNotFoundError:
         # No legacy store -> nothing to merge

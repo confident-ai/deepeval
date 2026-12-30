@@ -1,8 +1,12 @@
 """File for handling API key"""
 
+import contextlib
 import os
 import json
 import logging
+import shutil
+import sys
+import tempfile
 
 from enum import Enum
 from functools import lru_cache
@@ -221,12 +225,80 @@ class SpeechKeyValues(Enum):
     ELEVENLABS_API_KEY = "ELEVENLABS_API_KEY"
 
 
+def _copy_access(source: str, target: str):
+    """Gives a new file the mode of `source` and, on Linux, its ACL. The mode
+    alone would turn the mask of that ACL into access for the whole group."""
+    acl = "system.posix_acl_access"
+    with contextlib.suppress(AttributeError, OSError):  # Not supported here
+        os.removexattr(target, acl)  # The folder can have given it one
+    with contextlib.suppress(AttributeError, OSError):  # Nothing to copy
+        os.setxattr(target, acl, os.getxattr(source, acl))
+    shutil.copymode(source, target)
+
+
 class KeyFileHandler:
     def __init__(self):
         self.data = {}
 
     def _ensure_dir(self):
         os.makedirs(HIDDEN_DIR, exist_ok=True)
+
+    def _load_for_update(self):
+        """Loads the stored data before changing it. A file that is not valid
+        JSON is moved aside, because saving would erase what it holds."""
+        path = f"{HIDDEN_DIR}/{KEY_FILE}"
+        self.data = {}
+        try:
+            with open(path, "r") as f:
+                self.data = json.load(f)
+        except FileNotFoundError:
+            pass
+        except json.JSONDecodeError as e:
+            if e.doc.strip():  # An empty file holds nothing to keep
+                backup = f"{path}.corrupt"
+                # Not renamed: the file can be a symlink or a mount point
+                shutil.copyfile(path, backup)
+                _copy_access(path, backup)
+                self._save()
+                print(
+                    f"Warning: moved {path} to {backup} because it is not "
+                    "valid JSON.",
+                    file=sys.stderr,
+                )
+
+    def _save(self):
+        """Writes a new file, then renames it over the stored one, so that a
+        failed or interrupted write leaves the stored settings intact."""
+        self._ensure_dir()
+        # Follow a symlink instead of replacing it
+        path = os.path.realpath(f"{HIDDEN_DIR}/{KEY_FILE}")
+        folder = os.path.dirname(path)
+        if not os.access(folder, os.W_OK):
+            # No new file can be created here, so write the stored one in place
+            with open(path, "w") as f:
+                json.dump(self.data, f)
+            return
+        fd, temp = tempfile.mkstemp(prefix=f"{KEY_FILE}.", dir=folder)
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(self.data, f)
+                f.flush()
+                os.fsync(f.fileno())
+            # Like open(path, "w"): default mode if new, an error if read-only
+            open(path, "a").close()
+            try:
+                _copy_access(path, temp)
+                if hasattr(os, "chown"):  # Not on Windows
+                    stored = os.stat(path)
+                    os.chown(temp, stored.st_uid, stored.st_gid)
+                os.replace(temp, path)
+            except OSError:
+                # Owned by another user, bind-mounted into a container, with a mode
+                # that can't be copied or, on Windows, open elsewhere
+                shutil.copyfile(temp, path)
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(temp)
 
     def write_key(
         self,
@@ -246,25 +318,12 @@ class KeyFileHandler:
             )
             return
 
-        try:
-            with open(f"{HIDDEN_DIR}/{KEY_FILE}", "r") as f:
-                # Load existing data
-                try:
-                    self.data = json.load(f)
-                except json.JSONDecodeError:
-                    # Handle corrupted JSON file
-                    self.data = {}
-        except FileNotFoundError:
-            # If file doesn't exist, start with an empty dictionary
-            self.data = {}
+        self._load_for_update()
 
         # Update the data with the new key-value pair
         self.data[key.value] = value
 
-        # Write the updated data back to the file
-        self._ensure_dir()
-        with open(f"{HIDDEN_DIR}/{KEY_FILE}", "w") as f:
-            json.dump(self.data, f)
+        self._save()
 
     def fetch_data(
         self,
@@ -311,20 +370,10 @@ class KeyFileHandler:
         ],
     ):
         """Removes the specified key from the data."""
-        try:
-            with open(f"{HIDDEN_DIR}/{KEY_FILE}", "r") as f:
-                try:
-                    self.data = json.load(f)
-                except json.JSONDecodeError:
-                    # Handle corrupted JSON file
-                    self.data = {}
-            self.data.pop(key.value, None)  # Remove the key if it exists
-            self._ensure_dir()
-            with open(f"{HIDDEN_DIR}/{KEY_FILE}", "w") as f:
-                json.dump(self.data, f)
-        except FileNotFoundError:
-            # Handle the case when the file doesn't exist
-            pass  # No action needed if the file doesn't exist
+        self._load_for_update()
+        if key.value in self.data:
+            del self.data[key.value]
+            self._save()
 
 
 KEY_FILE_HANDLER = KeyFileHandler()
