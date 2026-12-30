@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from deepeval.classifiers.base_classifier import NONE_LABEL, Label
 from deepeval.classifiers.classifier.steps.classification import (
+    CODE_ERRORS,
     PROVIDER_ERRORS,
     ClassificationStep,
 )
@@ -581,6 +582,8 @@ def _propose_labels(
             extract_json=CandidateLabels.model_validate,
             model=_discovery_model(classifier),
         )
+    except CODE_ERRORS:
+        raise
     except (*PROVIDER_ERRORS, ValueError, DeepEvalError):
         classifier.error = None
         return []
@@ -599,6 +602,8 @@ async def _a_propose_labels(
             extract_json=CandidateLabels.model_validate,
             model=_discovery_model(classifier),
         )
+    except CODE_ERRORS:
+        raise
     except (*PROVIDER_ERRORS, ValueError, DeepEvalError):
         classifier.error = None
         return []

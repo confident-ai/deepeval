@@ -18,6 +18,7 @@ from deepeval.classifiers.classifier.schema import (
     LabelMergeResult,
 )
 from deepeval.classifiers.classifier.steps.classification import (
+    CODE_ERRORS,
     MAX_GENERATION_ATTEMPTS,
     PROVIDER_ERRORS,
 )
@@ -292,6 +293,8 @@ def _ask_merge_judge(classifier: "Classifier", prompt: str) -> Optional[str]:
             )
         except (ValueError, DeepEvalError):
             classifier.error = None
+        except CODE_ERRORS:
+            raise
         except PROVIDER_ERRORS as error:
             logger.warning(
                 f"Merge judge call failed; keeping the label: {error}"
@@ -310,6 +313,8 @@ async def _a_ask_merge_judge(
             )
         except (ValueError, DeepEvalError):
             classifier.error = None
+        except CODE_ERRORS:
+            raise
         except PROVIDER_ERRORS as error:
             logger.warning(
                 f"Merge judge call failed; keeping the label: {error}"
@@ -332,6 +337,8 @@ def _embed_labels(classifier: "Classifier", labels: List[Label]) -> bool:
                     names
                 )
             )
+        except CODE_ERRORS:
+            raise
         except PROVIDER_ERRORS as error:
             logger.warning(f"Label embedding failed: {error}")
             continue
@@ -359,6 +366,8 @@ async def _a_embed_labels(
             embeddings = await classifier.label_discovery_config.embedding_model.a_embed_texts(
                 names
             )
+        except CODE_ERRORS:
+            raise
         except PROVIDER_ERRORS as error:
             logger.warning(f"Label embedding failed: {error}")
             continue

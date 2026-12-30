@@ -23,6 +23,16 @@ MAX_GENERATION_ATTEMPTS = 2
 # its own errors, and a custom model can raise anything.
 PROVIDER_ERRORS = (Exception,)
 
+# These point to a bug or a missing package, not to a failed call, so they are
+# raised. Check them before PROVIDER_ERRORS.
+CODE_ERRORS = (
+    TypeError,
+    AttributeError,
+    NameError,
+    ImportError,
+    NotImplementedError,
+)
+
 OutputSchema = Type[Union[ClassificationResult, ClassificationResults]]
 
 

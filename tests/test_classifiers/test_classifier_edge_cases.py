@@ -254,6 +254,49 @@ def test_a_merge_judge_the_provider_fails_keeps_the_new_label(
     assert classifier.label == "Refund Delay" and classifier.error is None
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "error", [TypeError("bad call"), AttributeError("no text"), ImportError()]
+)
+@pytest.mark.parametrize("step", ["review", "merge", "embedding"])
+def test_a_bug_in_a_custom_model_is_not_taken_for_a_failed_call(
+    step, error, async_mode
+):
+    reply = {"label": "Refund Delay", "reason": "r"}
+    kwargs = {
+        "review": dict(
+            model=FailingCallModel(
+                {"label": LABELS[0].name, "reason": "r"}, "Label:\n", error
+            ),
+            review_config=ReviewConfig(),
+        ),
+        "merge": dict(
+            labels=[Label("Refund Request", "Asks for a refund.")],
+            model=FailingCallModel(
+                {**reply, "new_label_description": "d"},
+                "newly proposed classifier label",
+                error,
+            ),
+            label_discovery_config=LabelDiscoveryConfig(
+                embedding_model=FailingEmbedding()
+            ),
+        ),
+        "embedding": dict(
+            labels=[Label("pricing", "Asks a price.")],
+            label_discovery_config=LabelDiscoveryConfig(
+                embedding_model=FailingEmbedding(error)
+            ),
+        ),
+    }[step]
+    with pytest.raises(type(error)) as raised:
+        _classify(
+            {**reply, "new_label_description": "d"},
+            async_mode=async_mode,
+            **kwargs,
+        )
+    assert raised.value is error
+
+
 def test_turn_metadata_reaches_the_judge():
     model = ReplyModel({"label": LABELS[0].name, "reason": "r"})
     classifier = Classifier(
