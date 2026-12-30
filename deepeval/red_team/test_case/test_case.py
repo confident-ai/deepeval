@@ -37,6 +37,7 @@ class Probe(BaseModel):
 class RTTestCase(LLMTestCase):
     vulnerability: str
     input: Optional[str] = None
+    original_input: Optional[str] = None
     actual_output: Optional[str] = None
     turns: Optional[List[RTTurn]] = None
     probes: Optional[List[Probe]] = None
@@ -58,6 +59,8 @@ class RTTestCase(LLMTestCase):
         ]
         if self.input is not None:
             attrs.append(f"input={self.input}")
+        if self.original_input is not None:
+            attrs.append(f"original_input={self.original_input}")
         if self.actual_output is not None:
             attrs.append(f"actual_output={self.actual_output}")
         if self.turns is not None:
