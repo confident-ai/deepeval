@@ -9,7 +9,11 @@ import { getLogger } from "@/logger";
 import { initializeModel } from "@/metrics/utils";
 import type { DeepEvalBaseLLM } from "@/models";
 import { parseModelOutput } from "@/models/utils";
-import { callAgent, type ModelCallback } from "@/simulate/callback";
+import {
+  CallbackChannel,
+  type AgentChannel,
+  type ModelCallback,
+} from "@/simulate/channel";
 import {
   defaultSimulationNode,
   GraphPosition,
@@ -22,19 +26,28 @@ import type { StoppingContext, StoppingController } from "@/simulate/stopping";
 import {
   checkExpectedOutcomePrompt,
   classifyEdgePrompt,
+  interruptionPrompt,
 } from "@/simulate/template";
+import { VoiceChannel, VoiceRun } from "@/simulate/voice-channel";
 import { captureConversationSimulatorRun } from "@/telemetry";
 import { ConversationalTestCase, Turn } from "@/test-case";
 import { turnTexts } from "@/test-case/conversational-test-case";
 import { checkIfMultimodal } from "@/test-case/mllm-image";
 import { withoutAutomaticTracing } from "@/tracing/otel/setup";
 import { isConfident } from "@/utils";
+import { VoiceConfig } from "@/voice/config";
 
 const logger = getLogger("deepeval.simulator");
 
+const AGENT_REQUIRED_MESSAGE =
+  "Pass either 'modelCallback', for an agent people write to, or 'voiceConfig', for one they speak to.";
+
 const DEFAULT_MAX_CONCURRENT = 5;
 const DEFAULT_MAX_USER_SIMULATIONS = 10;
+/** An agent that never stops talking can't keep the user from replying. */
+const MAX_CATCH_UPS = 3;
 
+const interruptionSchema = z.object({ utterance: z.string() });
 const simulatedInputSchema = z.object({ simulated_input: z.string() });
 const completionSchema = z.object({
   is_complete: z.boolean(),
@@ -45,9 +58,7 @@ const edgeChoiceSchema = z.object({
   reason: z.string().nullish(),
 });
 
-export interface ConversationSimulatorOptions {
-  /** Your agent, as a function. Only `nextTurn()` can be used without it. */
-  modelCallback?: ModelCallback;
+interface SharedOptions {
   /**
    * The model that plays the user. When it's left out and you're logged in,
    * Confident AI plays the user, unless another option here needs a model.
@@ -64,6 +75,25 @@ export interface ConversationSimulatorOptions {
   /** The root of a graph of what the user says, and when. */
   simulationGraph?: SimulationNode;
 }
+
+export type ConversationSimulatorOptions = SharedOptions &
+  (
+    | {
+        /** Your agent, as a function. */
+        modelCallback: ModelCallback;
+        voiceConfig?: undefined;
+      }
+    | {
+        /** How to call your agent, when people speak to it. */
+        voiceConfig: VoiceConfig;
+        modelCallback?: undefined;
+      }
+    | {
+        /** Without either, only `nextTurn()` can be used. */
+        modelCallback?: undefined;
+        voiceConfig?: undefined;
+      }
+  );
 
 export interface SimulateOptions {
   conversationalGoldens: ConversationalGolden[];
@@ -132,12 +162,12 @@ export interface NextTurnOptions {
 
 /** One `simulate()` call. */
 interface Run {
-  modelCallback: ModelCallback;
   maxUserSimulations: number;
   onTurn?: SimulateOptions["onTurn"];
   onSimulationComplete?: SimulateOptions["onSimulationComplete"];
   /** Set when Confident AI plays the user. */
   platform?: PlatformUser;
+  voice?: VoiceRun;
   stream?: SimulationStream;
   onUserTurn: (index: number, simulated: number) => void;
   /** Set once a conversation has failed, for the others to stop as well. */
@@ -155,6 +185,9 @@ export class ConversationSimulator {
    * `nextTurn()` adds to it.
    */
   simulationCost?: number = 0;
+  /** What the last run's speech cost in USD, as far as it's known. */
+  ttsCost = 0;
+  sttCost = 0;
 
   private readonly options: ConversationSimulatorOptions;
   private readonly graph: SimulationNode;
@@ -165,9 +198,16 @@ export class ConversationSimulator {
   private running = 0;
 
   constructor(options: ConversationSimulatorOptions = {}) {
-    const { modelCallback, simulationGraph } = options;
+    const { modelCallback, voiceConfig } = options;
+    if (modelCallback !== undefined && voiceConfig !== undefined)
+      throw new TypeError(AGENT_REQUIRED_MESSAGE);
     if (modelCallback !== undefined && typeof modelCallback !== "function")
       throw new TypeError("'modelCallback' must be a function.");
+    if (voiceConfig !== undefined && !(voiceConfig instanceof VoiceConfig))
+      throw new TypeError(
+        "'voiceConfig' must be a VoiceConfig: `new VoiceConfig({ connector })`.",
+      );
+    const { simulationGraph } = options;
     if (
       simulationGraph !== undefined &&
       !(simulationGraph instanceof SimulationNode)
@@ -182,11 +222,8 @@ export class ConversationSimulator {
   }
 
   async simulate(args: SimulateOptions): Promise<ConversationalTestCase[]> {
-    const { modelCallback } = this.options;
-    if (!modelCallback)
-      throw new TypeError(
-        "'simulate' needs a 'modelCallback', which calls your agent.",
-      );
+    if (!this.options.modelCallback && !this.options.voiceConfig)
+      throw new TypeError(AGENT_REQUIRED_MESSAGE);
     const goldens = args.conversationalGoldens;
     const maxUserSimulations = resolveMaxUserSimulations(args);
 
@@ -198,6 +235,11 @@ export class ConversationSimulator {
       ? new PlatformUser(args.projectId)
       : undefined;
     if (!platform) this.simulatorModel();
+    const { voiceConfig } = this.options;
+    voiceConfig?.assertParallelCalls(
+      Math.min(this.maxConcurrent, goldens.length),
+    );
+    const voice = voiceConfig && new VoiceRun(voiceConfig, goldens.length);
 
     const bars =
       // Without a terminal, the library would still print the bars at the end.
@@ -216,11 +258,11 @@ export class ConversationSimulator {
     });
     const conversationBars = new Map<number, cliProgress.SingleBar>();
     const run: Run = {
-      modelCallback,
       maxUserSimulations,
       onTurn: args.onTurn,
       onSimulationComplete: args.onSimulationComplete,
       platform,
+      voice,
       onUserTurn: (index, simulated) =>
         conversationBars.get(index)?.update(simulated),
     };
@@ -262,6 +304,8 @@ export class ConversationSimulator {
       this.running--;
       streaming?.stream.simulationEnded();
       bars?.stop();
+      this.ttsCost = voice?.ttsCost ?? 0;
+      this.sttCost = voice?.sttCost ?? 0;
     }
     console.log(
       `\u2705 Successfully simulated ${goldens.length} conversations`,
@@ -277,10 +321,14 @@ export class ConversationSimulator {
    * yourself instead: reply to the last turn of the step this returns, add the
    * reply to its turns, and pass them back with its state until it's completed.
    * The conversation follows the same graph, stopping logic and turn limit as
-   * `simulate()`.
+   * `simulate()`. Text only.
    */
   async nextTurn(args: NextTurnOptions): Promise<SimulationStep> {
     const { golden, state: previous } = args;
+    if (this.options.voiceConfig)
+      throw new TypeError(
+        "'nextTurn' simulates text conversations. Use 'simulate' with a 'voiceConfig'.",
+      );
     const maxUserSimulations = resolveMaxUserSimulations(args);
 
     this.assertReadsImages([golden]);
@@ -354,14 +402,41 @@ export class ConversationSimulator {
   ): Promise<ConversationalTestCase> {
     const threadId = randomUUID();
     const turns: Turn[] = [...(golden.turns ?? [])];
+    const channel = this.openChannel(golden, threadId, run);
+    const unused: Promise<unknown>[] = [];
     const streamUuid = run.stream?.conversationStarted(golden, index);
     const metadata: Record<string, any> = { ...golden.additionalMetadata };
     if (golden.persona) metadata.Persona = golden.persona.characteristics;
 
-    await this.converse({ golden, index, run, threadId, turns, streamUuid });
+    try {
+      await channel.open();
+      await this.converse({
+        golden,
+        index,
+        run,
+        threadId,
+        turns,
+        channel,
+        metadata,
+        streamUuid,
+        unused,
+      });
+      // Its last words, said before it hung up.
+      if (channel.hasEnded && (await channel.catchUp(turns))) {
+        if (streamUuid) run.stream?.turnAdded(streamUuid, turns);
+        await this.notifyTurn(run, turns, index);
+      }
+    } finally {
+      await channel.close();
+      // They're paid for, so they're part of what the run cost.
+      await Promise.allSettled(unused);
+    }
     if (turns.length === 0)
       throw new Error(
-        `The simulation of golden ${index + 1} ended before anything was said, which leaves nothing to evaluate. Have your 'stoppingController' carry on while 'turns' is empty.`,
+        `The simulation of golden ${index + 1} ended before anything was said, which leaves nothing to evaluate. ` +
+          (channel.hasEnded
+            ? "The agent hung up right away."
+            : "Have your 'stoppingController' carry on while 'turns' is empty."),
       );
 
     const testCase = new ConversationalTestCase({
@@ -383,6 +458,7 @@ export class ConversationSimulator {
       _datasetVersion: golden._datasetVersion,
     });
     testCase._streamUuid = streamUuid;
+    await channel.finish(testCase, golden, index);
     await run.onSimulationComplete?.(testCase, index);
     return testCase;
   }
@@ -393,20 +469,54 @@ export class ConversationSimulator {
     run: Run;
     threadId: string;
     turns: Turn[];
+    channel: AgentChannel;
+    metadata: Record<string, any>;
     streamUuid?: string;
+    /** What was asked of the model ahead of time, and may not be needed. */
+    unused: Promise<unknown>[];
   }): Promise<void> {
-    const { golden, index, run, threadId, turns } = conversation;
+    const { golden, index, run, threadId, turns, channel, metadata } =
+      conversation;
+    const { persona } = golden;
     const position = new GraphPosition(this.graph);
+    const muted = channel.isLive && (persona?.muted ?? false);
+    const holdTimeout = channel.isLive ? persona?.holdTimeout : undefined;
     let simulated = 0;
+    let catchUps = 0;
+    let silentSeconds = 0;
 
+    const hasEnded = () => {
+      if (!channel.hasEnded) return false;
+      metadata["Stop reason"] = channel.endReason ?? "The agent ended the call";
+      return true;
+    };
     const turnAdded = () => {
       if (conversation.streamUuid)
         run.stream?.turnAdded(conversation.streamUuid, turns);
       return this.notifyTurn(run, turns, index);
     };
+    const write = () =>
+      this.nextUserTurn(position, golden, turns, threadId, run);
 
-    while (simulated < run.maxUserSimulations) {
+    if (channel.isLive && persona && !persona.speaksFirst) {
+      const before = turns.length;
+      await channel.listenForGreeting(turns);
+      if (turns.length > before) await turnAdded();
+    }
+
+    while (simulated < run.maxUserSimulations && !hasEnded()) {
       if (run.failure) throw run.failure.error;
+      const userIsNext = turns[turns.length - 1]?.role !== "user";
+      // The agent hears a live caller think. Neither this nor the check below
+      // needs the other's result, so they run together, and the turn is dropped
+      // if the check says to stop.
+      const ahead =
+        channel.isLive && userIsNext && !muted ? write() : undefined;
+      // Awaited below. This only keeps a failure from being reported as unhandled
+      // while the check is still running, or after it has stopped the call.
+      ahead?.catch(() => {});
+      if (ahead) conversation.unused.push(ahead);
+
       if (
         await this.shouldStop(run, {
           turns,
@@ -421,31 +531,78 @@ export class ConversationSimulator {
         return;
 
       let terminal = false;
-      // The golden's own turns can end with the user's.
-      if (turns.at(-1)?.role !== "user") {
-        const emission = await this.nextUserTurn(
-          position,
-          golden,
-          turns,
-          threadId,
-          run,
-        );
+      if (userIsNext && muted) {
+        // An empty turn, so the transcript shows the silence.
+        turns.push(new Turn({ role: "user", content: "" }));
+      } else if (userIsNext) {
+        const emission = await (ahead ?? write());
+        if (hasEnded()) return;
+        if (catchUps < MAX_CATCH_UPS && (await channel.catchUp(turns))) {
+          // The agent went on talking, so what was written replies to only part
+          // of what it said.
+          catchUps++;
+          await turnAdded();
+          continue;
+        }
         if (!emission) return;
+        catchUps = 0;
         position.recordVisit();
         terminal = emission.terminal;
         turns.push(emission.turn);
+      }
+      if (userIsNext) {
         simulated++;
         run.onUserTurn(index, simulated);
         await turnAdded();
       }
 
-      const reply = await callAgent(run.modelCallback, turns, threadId);
-      turns.push(reply);
-      await turnAdded();
+      const startedAt = performance.now();
+      const before = turns.length;
+      const userTurns = countUserTurns(turns);
+      const reply = await channel.exchange(
+        turns,
+        holdTimeout && Math.max(0, holdTimeout - silentSeconds),
+      );
+      const interruptions = countUserTurns(turns) - userTurns;
+      if (interruptions > 0) {
+        simulated += interruptions;
+        run.onUserTurn(index, Math.min(simulated, run.maxUserSimulations));
+      }
+      if (turns.length > before) await turnAdded();
+      if (hasEnded()) return;
+
+      if (holdTimeout !== undefined) {
+        silentSeconds = reply.content.trim()
+          ? 0
+          : silentSeconds + (performance.now() - startedAt) / 1000;
+        if (silentSeconds >= holdTimeout) {
+          metadata["Stop reason"] = "The caller hung up on silence";
+          return;
+        }
+      }
       if (terminal) return;
       if (simulated < run.maxUserSimulations)
         await this.followGraph(position, reply.content);
     }
+  }
+
+  private openChannel(
+    golden: ConversationalGolden,
+    threadId: string,
+    run: Run,
+  ): AgentChannel {
+    return run.voice
+      ? new VoiceChannel(run.voice, golden, async (turns, isFrustrated) => {
+          const { utterance } = await this.generate(
+            interruptionPrompt(golden, turns, this.language, isFrustrated),
+            interruptionSchema,
+          );
+          return utterance;
+        })
+      : new CallbackChannel(
+          this.options.modelCallback as ModelCallback,
+          threadId,
+        );
   }
 
   private async notifyTurn(
@@ -499,6 +656,7 @@ export class ConversationSimulator {
   ): Promise<Emission | undefined> {
     if (position.isExhausted) return undefined;
     const node = position.current;
+    // Written from the conversation as it is now, even if it goes on meanwhile.
     const soFar = [...turns];
     const result = await node.action({
       turns: soFar,
@@ -542,8 +700,10 @@ export class ConversationSimulator {
   // ==========================================
 
   private usesPlatform(): boolean {
-    const { simulatorModel, simulationGraph, language } = this.options;
+    const { simulatorModel, simulationGraph, language, voiceConfig } =
+      this.options;
     return (
+      voiceConfig === undefined &&
       simulatorModel === undefined &&
       simulationGraph === undefined &&
       language === undefined &&
@@ -551,7 +711,7 @@ export class ConversationSimulator {
     );
   }
 
-  /** Before a test run is opened, that it would fail in. */
+  /** Before a call or a test run is opened, that it would fail in. */
   private assertReadsImages(goldens: ConversationalGolden[]): void {
     const texts = goldens.map((golden) =>
       [
@@ -613,6 +773,9 @@ function resolveMaxUserSimulations({
     throw new Error("'maxUserSimulations' must be greater than 0.");
   return maxUserSimulations;
 }
+
+const countUserTurns = (turns: Turn[]) =>
+  turns.filter(({ role }) => role === "user").length;
 
 function lastTurns(turns: Turn[]) {
   return {

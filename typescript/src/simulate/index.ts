@@ -6,7 +6,7 @@ export {
   type SimulationState,
   type SimulationStep,
 } from "@/simulate/simulator";
-export type { ModelCallback, ModelCallbackArgs } from "@/simulate/callback";
+export type { ModelCallback, ModelCallbackArgs } from "@/simulate/channel";
 export {
   defaultSimulationNode,
   SimulationNode,

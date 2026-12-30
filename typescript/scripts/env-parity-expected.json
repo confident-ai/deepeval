@@ -48,15 +48,11 @@
         ]
       },
       "voiceSimulation": {
-        "$comment": "Voice mode is Python-only: there is no VoiceConfig, connector, or TTS/STT model in typescript/src, so there is no audio for TS to write anywhere and no speech provider for it to authenticate against.",
+        "$comment": "Voice mode in TS only ships OpenAI speech models, so there is no other provider to authenticate against or to choose with a flag. Pass your own DeepEvalBaseTTS or DeepEvalBaseSTT for another.",
         "names": [
           "ASSEMBLYAI_API_KEY",
           "CARTESIA_API_KEY",
-          "DEEPEVAL_STT_MODEL",
-          "DEEPEVAL_TTS_MODEL",
-          "DEEPEVAL_VOICE_FOLDER",
           "DEEPGRAM_API_KEY",
-          "ELEVENLABS_API_KEY",
           "USE_ASSEMBLYAI_STT",
           "USE_CARTESIA_STT",
           "USE_CARTESIA_TTS",

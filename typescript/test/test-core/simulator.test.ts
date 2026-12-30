@@ -365,9 +365,10 @@ test("wrong options are rejected", async () => {
   const create = (options: unknown) => () =>
     new ConversationSimulator(options as never);
   await expect(simulate({ modelCallback: undefined })).rejects.toThrow(
-    "needs a 'modelCallback'",
+    "either",
   );
-  expect(create({ modelCallback: "agent" })).toThrow("must be a function");
+  expect(create({ modelCallback: echo, voiceConfig: {} })).toThrow("either");
+  expect(create({ voiceConfig: {} })).toThrow("VoiceConfig");
   expect(create({ modelCallback: echo, maxConcurrent: 0 })).toThrow(
     "at least 1",
   );

@@ -89,6 +89,20 @@ export const settingsSchema = z.object({
     "Open a browser automatically for Confident AI links and flows.",
   ),
 
+  // Voice simulations
+  DEEPEVAL_VOICE_FOLDER: optionalString().describe(
+    "Directory that voice simulations write conversation audio into (created if missing). Overridden by `new VoiceConfig({ outputDir })`. Defaults to `.deepeval-voice-simulations` in the current working directory.",
+  ),
+  DEEPEVAL_TTS_MODEL: optionalString().describe(
+    "OpenAI model that voice simulations speak with.",
+  ),
+  DEEPEVAL_STT_MODEL: optionalString().describe(
+    "OpenAI model that voice simulations transcribe with.",
+  ),
+  ELEVENLABS_API_KEY: secretString(
+    "ElevenLabs API key, for simulating calls to an ElevenLabs agent.",
+  ),
+
   // General
   APP_ENV: z
     .string()

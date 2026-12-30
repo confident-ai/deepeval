@@ -98,3 +98,15 @@ export {
   type OllamaEmbeddingModelOptions,
   type OpenAIEmbeddingModelOptions,
 } from "@/models/embeddings";
+
+// Speech models, for voice simulations.
+export {
+  DeepEvalBaseSTT,
+  DeepEvalBaseTTS,
+  OpenAISTTModel,
+  OpenAITTSModel,
+  type OpenAISTTModelOptions,
+  type OpenAITTSModelOptions,
+  type SynthesisResult,
+  type TranscriptionResult,
+} from "@/models/speech";
