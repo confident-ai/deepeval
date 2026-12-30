@@ -1218,30 +1218,26 @@ While a `Synthesizer` generates goldens, the `ConversationSimulator` works sligh
 <Case id="python">
 
 ```python
+from deepeval.dataset import ConversationalGolden
 from deepeval.simulator import ConversationSimulator
-
-# Define simulator
-simulator = ConversationSimulator(
-    user_intentions={"Opening a bank account": 1},
-    user_profile_items=[
-        "full name",
-        "current address",
-        "bank account number",
-        "date of birth",
-        "mother's maiden name",
-        "phone number",
-        "country code",
-    ],
-)
+from deepeval.test_case import Turn
 
 # Define model callback
-async def model_callback(input: str, conversation_history: List[Dict[str, str]]) -> str:
-    return f"I don't know how to answer this: {input}"
+async def model_callback(input: str) -> Turn:
+    return Turn(role="assistant", content=f"I don't know how to answer this: {input}")
 
-# Start simluation
+# Define simulator
+simulator = ConversationSimulator(model_callback=model_callback)
+
+# Start simulation
 convo_test_cases = simulator.simulate(
-  model_callback=model_callback,
-  stopping_criteria="Stop when the user's banking request has been fully resolved.",
+    conversational_goldens=[
+        ConversationalGolden(
+            scenario="A user opening a bank account",
+            expected_outcome="The user's banking request is fully resolved.",
+        )
+    ],
+    max_user_simulations=10,
 )
 print(convo_test_cases)
 ```
