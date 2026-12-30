@@ -6,7 +6,8 @@ parent when that is an LLM span, else the latest LLM sibling that started
 before it. Tool calls with no such LLM span are left out.
 """
 
-from typing import List, Optional, Sequence, Tuple
+from itertools import groupby
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from deepeval.test_case import LLMTestCase, ToolCall
 from deepeval.tracing.types import BaseSpan, LlmSpan, ToolSpan
@@ -37,7 +38,8 @@ def with_tool_calls_from_trace(test_case: LLMTestCase) -> LLMTestCase:
             input = str(llm_span.input)
             tool_calls = [_as_tool_call(span)]
         elif isinstance(span, LlmSpan):
-            tool_calls = _owned_tool_calls(span, parent, siblings)
+            by_llm = _sibling_tools_by_llm(_by_start_time(siblings), parent)
+            tool_calls = _owned_tool_calls(span, by_llm)
         else:
             tool_calls = _tool_calls_within(span.children, parent=span)
 
@@ -64,10 +66,32 @@ def _owning_llm_span(
     return max(earlier, key=lambda sibling: sibling.start_time, default=None)
 
 
+def _sibling_tools_by_llm(
+    ordered: Sequence[BaseSpan], parent: Optional[BaseSpan]
+) -> Dict[int, List[ToolSpan]]:
+    """Index sibling calls once per level, preserving _owning_llm_span ties."""
+    by_llm: Dict[int, List[ToolSpan]] = {}
+    if isinstance(parent, LlmSpan):
+        # A direct LLM parent owns all its tool children.
+        return by_llm
+
+    latest = None
+    for _, group in groupby(ordered, key=lambda span: span.start_time):
+        # The first LLM at this time also owns tools listed before it at the
+        # same timestamp. Stable sorting preserves the original sibling order.
+        simultaneous = list(group)
+        latest = next(
+            (span for span in simultaneous if isinstance(span, LlmSpan)), latest
+        )
+        if latest is not None:
+            for span in simultaneous:
+                if isinstance(span, ToolSpan):
+                    by_llm.setdefault(id(latest), []).append(span)
+    return by_llm
+
+
 def _owned_tool_calls(
-    llm_span: LlmSpan,
-    parent: Optional[BaseSpan],
-    siblings: Sequence[BaseSpan],
+    llm_span: LlmSpan, by_llm: Dict[int, List[ToolSpan]]
 ) -> List[ToolCall]:
     # Tool calls the LLM span lists itself (from its output messages, or set
     # by the user) describe the same calls as its tool spans, so they win.
@@ -76,12 +100,7 @@ def _owned_tool_calls(
     tool_spans = [
         child for child in llm_span.children if isinstance(child, ToolSpan)
     ]
-    tool_spans += [
-        sibling
-        for sibling in siblings
-        if isinstance(sibling, ToolSpan)
-        and _owning_llm_span(sibling, parent, siblings) is llm_span
-    ]
+    tool_spans.extend(by_llm.get(id(llm_span), []))
     return [
         _as_tool_call(tool_span) for tool_span in _by_start_time(tool_spans)
     ]
@@ -93,9 +112,11 @@ def _tool_calls_within(
     """Tool calls of every LLM span in `spans` and below, nested agents
     included."""
     tool_calls = []
-    for span in _by_start_time(spans):
+    ordered = _by_start_time(spans)
+    by_llm = _sibling_tools_by_llm(ordered, parent)
+    for span in ordered:
         if isinstance(span, LlmSpan):
-            tool_calls += _owned_tool_calls(span, parent, spans)
+            tool_calls += _owned_tool_calls(span, by_llm)
         tool_calls += _tool_calls_within(span.children, parent=span)
     return tool_calls
 

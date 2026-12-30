@@ -14,6 +14,9 @@ from deepeval.metrics.argument_correctness.schema import (
     ArgumentCorrectnessVerdict,
     Verdicts,
 )
+from deepeval.metrics.argument_correctness.utils import (
+    with_tool_calls_from_trace,
+)
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase, ToolCall
 from deepeval.tracing import observe
@@ -214,6 +217,56 @@ def test_trace_level_judges_every_llm_owned_tool_call():
 
     assert _judged_tools(prompt) == ["lookup_visa_quota", "file_report"]
     assert "trace input" in prompt
+
+
+def test_wide_trace_does_not_rescan_siblings_for_every_tool():
+    class CountingSpans(list):
+        visits = 0
+
+        def __iter__(self):
+            for item in super().__iter__():
+                self.visits += 1
+                yield item
+
+    spans = CountingSpans()
+    for i in reversed(range(24)):
+        spans.append(_span(ToolSpan, f"lookup_{i}", 2 * i + 1))
+        spans.append(_span(LlmSpan, f"plan_{i}", 2 * i))
+    case = with_tool_calls_from_trace(_traced(None, spans))
+    assert [tool.name for tool in case.tools_called] == [
+        f"lookup_{i}" for i in range(24)
+    ]
+    assert spans.visits <= 4 * len(spans)
+
+
+def test_tied_start_times_keep_the_first_llm_and_tool_order():
+    first = _span(LlmSpan, "first", 2, input="first prompt")
+    second = _span(LlmSpan, "second", 2, input="second prompt")
+    lookup = _span(ToolSpan, "lookup", 2)
+    report = _span(ToolSpan, "report", 2)
+    spans = [_span(LlmSpan, "earlier", 1), lookup, first, second, report]
+    for target in (None, first):
+        case = with_tool_calls_from_trace(_traced(target, spans))
+        assert [tool.name for tool in case.tools_called] == ["lookup", "report"]
+    assert (
+        with_tool_calls_from_trace(_traced(second, spans)).tools_called is None
+    )
+    assert (
+        with_tool_calls_from_trace(_traced(lookup, spans)).input
+        == "first prompt"
+    )
+
+
+def test_nested_llm_does_not_take_its_parents_tool():
+    tool = _span(ToolSpan, "lookup", 3)
+    nested = _span(LlmSpan, "nested", 2)
+    parent = _span(LlmSpan, "parent", 1, children=[nested, tool])
+    case = with_tool_calls_from_trace(_traced(None, [parent]))
+    assert [call.name for call in case.tools_called] == ["lookup"]
+    assert (
+        with_tool_calls_from_trace(_traced(nested, [parent])).tools_called
+        is None
+    )
 
 
 def test_tool_calls_the_llm_span_lists_itself_are_not_duplicated():
