@@ -25,11 +25,22 @@ _SARIF_LEVEL = {
 }
 
 
+def normalize_severity(severity: str) -> str:
+    """`severity` as one of `SEVERITY_ORDER`'s keys, ignoring case and
+    surrounding whitespace. Raises `ValueError` for anything else."""
+    normalized = str(severity).strip().lower()
+    if normalized not in SEVERITY_ORDER:
+        raise ValueError(
+            f"must be one of {' | '.join(SEVERITY_ORDER)}, " f"got {severity!r}"
+        )
+    return normalized
+
+
 def filter_by_severity(
     findings: List[CodeFinding], min_severity: str = "low"
 ) -> List[CodeFinding]:
     """Keep only findings at or above `min_severity`."""
-    threshold = SEVERITY_ORDER.get(min_severity, 0)
+    threshold = SEVERITY_ORDER[normalize_severity(min_severity)]
     return [
         f for f in findings if SEVERITY_ORDER.get(f.severity, 0) >= threshold
     ]
