@@ -23,6 +23,7 @@ from deepeval.cli.link_ci.constants import (
     EVAL_GATE_ENTRYPOINT,
     EVAL_GATE_ENTRYPOINT_PATH,
     EVAL_GATE_WORKFLOW_PATH,
+    MULTI_TURN_EVAL_GATE_ENTRYPOINT,
     WORKFLOW_PATH,
 )
 from deepeval.cli.link_ci.workflow import (
@@ -595,6 +596,7 @@ class FakeRegistration:
         self.repo = repo
         self.error = error
         self.source: Optional[str] = None
+        self.multi_turn: Optional[bool] = None
         self.check_error: Optional[Exception] = None
         self.checks: List[SimpleNamespace] = []
         self.calls: List[SimpleNamespace] = []
@@ -622,7 +624,10 @@ class FakeRegistration:
         )
         if self.error:
             raise self.error
-        return {"id": "repository-1"}, CI_CD_PAGE
+        data = {"id": "repository-1"}
+        if self.multi_turn is not None:
+            data["multiTurn"] = self.multi_turn
+        return data, CI_CD_PAGE
 
 
 @pytest.fixture
@@ -872,6 +877,74 @@ def test_eval_gate_pushes_a_local_confident_eval_as_it_is(repo, eval_gate):
         "def run(input):\n    return input\n"
     )
     assert "Implement" not in result.output
+
+
+def test_eval_gate_for_a_multi_turn_dataset_pushes_a_stub_that_follows_the_conversation(
+    repo, eval_gate
+):
+    eval_gate.registration.multi_turn = True
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    stub = _remote_file(repo, BRANCH, EVAL_GATE_ENTRYPOINT_PATH)
+    assert stub == MULTI_TURN_EVAL_GATE_ENTRYPOINT
+    assert "def run(input, turns=None, thread_id=None):" in stub
+    compile(stub, EVAL_GATE_ENTRYPOINT_PATH, "exec")
+    pr_args = eval_gate.gh.calls[-1].args
+    body = pr_args[pr_args.index("--body") + 1]
+    assert "run(input, turns, thread_id)" in body
+    assert "run(input)" not in body
+    assert "Implement run(input, turns, thread_id)" in result.output
+
+
+def test_eval_gate_for_a_single_turn_dataset_keeps_the_single_input_stub(
+    repo, eval_gate
+):
+    eval_gate.registration.multi_turn = False
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert (
+        _remote_file(repo, BRANCH, EVAL_GATE_ENTRYPOINT_PATH)
+        == EVAL_GATE_ENTRYPOINT
+    )
+    assert "turns" not in result.output
+
+
+def test_eval_gate_points_out_the_signature_when_a_multi_turn_repository_has_its_own_run(
+    repo, eval_gate
+):
+    eval_gate.registration.multi_turn = True
+    (repo.work / EVAL_GATE_ENTRYPOINT_PATH).write_text(
+        "def run(input):\n    return input\n"
+    )
+
+    result = runner.invoke(app, EVAL_GATE_ARGS)
+
+    assert result.exit_code == 0, result.output
+    assert _remote_file(repo, BRANCH, EVAL_GATE_ENTRYPOINT_PATH) == (
+        "def run(input):\n    return input\n"
+    )
+    assert "needs run(input, turns, thread_id)" in result.output
+
+
+def test_eval_gate_pushes_nothing_when_the_new_dataset_needs_other_evaluators(
+    repo, eval_gate
+):
+    message = (
+        'Dataset "chats" is multi-turn, but evaluator collection "Quality" is '
+        "single-turn. Pass a multi-turn evaluator collection with "
+        "--evaluator-collection."
+    )
+    eval_gate.registration.error = ConfidentApiError(message)
+
+    result = runner.invoke(app, ["link-ci", "--dataset", "chats", "--yes"])
+
+    assert result.exit_code == 1
+    assert message in result.output
+    assert _remote_file(repo, BRANCH, EVAL_GATE_WORKFLOW_PATH) is None
 
 
 def test_eval_gate_already_on_the_default_branch_only_updates_the_settings(

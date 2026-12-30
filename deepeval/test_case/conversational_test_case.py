@@ -28,7 +28,7 @@ from deepeval.test_case.mcp import (
     normalize_mcp_servers,
     validate_mcp_servers,
 )
-from deepeval.test_case.llm_test_case import _MLLM_IMAGE_REGISTRY
+from deepeval.test_case.llm_test_case import collect_images_mapping
 
 
 class MultiTurnParams(Enum):
@@ -469,32 +469,13 @@ class ConversationalTestCase(BaseModel):
         return data
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.scenario)
-        extract_ids_from_string(self.expected_outcome)
-        extract_ids_from_list(self.context)
-        extract_ids_from_string(self.user_description)
+        texts = [
+            self.scenario,
+            self.expected_outcome,
+            *(self.context or []),
+            self.user_description,
+        ]
         for turn in self.turns:
-            extract_ids_from_string(turn.content)
-            extract_ids_from_list(turn.retrieval_context)
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+            texts.append(turn.content)
+            texts.extend(turn.retrieval_context or [])
+        return collect_images_mapping(texts)
