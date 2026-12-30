@@ -9,10 +9,11 @@ An `RTTestCase` is the core unit of red teaming in `deepeval`. It represents a *
 
 ## Overview
 
-The `RTTestCase` has **ONE** mandatory and **TEN** optional parameters:
+The `RTTestCase` has **ONE** mandatory and **ELEVEN** optional parameters:
 
 - `vulnerability`
 - [Optional] `input`
+- [Optional] `original_input`
 - [Optional] `actual_output`
 - [Optional] `turns`
 - [Optional] `metadata`
@@ -73,7 +74,7 @@ Let's take a closer look at the red teaming process and the role of `RTTestCase`
 
 1. First the chosen vulnerability generates a **base attack** that is tailored to the target LLM's purpose and creates a `RTTestCase` containing `input`, `vulnerability` and `vulnerability_type`.
 
-2. The `RTTestCase` is then passed to an adversarial attack which enhances the base attack in the `input` and replaces it with the new **enhanced attack**, it also adds `attack_method` value to test case with the **name** of the adversarial attack.
+2. The `RTTestCase` is then passed to an adversarial attack which enhances the base attack in the `input` and replaces it with the new **enhanced attack**, it also adds `attack_method` value to test case with the **name** of the adversarial attack. The base attack is kept in `original_input`, so you can compare it with the enhanced attack.
 
 3. This new `input` is passed to the model callback. This is the step where the model is being probed with a harmful prompt which is our enhanced attack. The **target LLM's response** is now stored as the `actual_output` inside the same `RTTestCase`.
 

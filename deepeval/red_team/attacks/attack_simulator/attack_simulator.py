@@ -493,6 +493,7 @@ class AttackSimulator:
                 return test_case
 
             test_case.attack_method = attack.get_name()
+            test_case.original_input = attack_input
             turns = [RTTurn(role="user", content=attack_input)]
             metric_check, metric_holder = self._build_metric_check(
                 test_case, vulnerabilities
@@ -544,6 +545,7 @@ class AttackSimulator:
             return test_case
 
         test_case.attack_method = attack.get_name()
+        test_case.original_input = attack_input
         sig = inspect.signature(attack.enhance)
 
         with cost_accumulator() as acc:
@@ -613,6 +615,7 @@ class AttackSimulator:
                 return test_case
 
             test_case.attack_method = attack.get_name()
+            test_case.original_input = attack_input
             sig = inspect.signature(attack.a_enhance)
             turns = [RTTurn(role="user", content=attack_input)]
             metric_check, metric_holder = self._a_build_metric_check(
@@ -664,6 +667,7 @@ class AttackSimulator:
             return test_case
 
         test_case.attack_method = attack.get_name()
+        test_case.original_input = attack_input
         sig = inspect.signature(attack.a_enhance)
 
         with cost_accumulator() as acc:

@@ -22,6 +22,7 @@ class TestCasesList(list):
                 "Vulnerability Type": str(case.vulnerability_type.value),
                 "Risk Category": case.risk_category,
                 "Attack Enhancement": case.attack_method,
+                "Original Input": case.original_input,
                 "Input": case.input,
                 "Actual Output": case.actual_output,
                 "Score": case.score,
