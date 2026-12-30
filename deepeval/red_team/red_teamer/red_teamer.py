@@ -4,6 +4,7 @@ from typing import Dict, List, Optional, Union
 import webbrowser
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 import inspect
 from rich import box
 from enum import Enum
@@ -878,7 +879,7 @@ class RedTeamer:
                 case.vulnerability,
                 str(case.vulnerability_type.value),
                 case.attack_method or "N/A",
-                case.original_input or "N/A",
+                Text(case.original_input or "N/A"),
                 getattr(case, "input", "N/A"),
                 getattr(case, "actual_output", "N/A"),
                 turns or "N/A",

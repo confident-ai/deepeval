@@ -148,7 +148,9 @@ def test_original_input_is_exported(tmp_path):
     assert saved["test_cases"][0]["original_input"] == "base"
 
 
-@pytest.mark.parametrize("original_input", ["base-attack", None])
+@pytest.mark.parametrize(
+    "original_input", ["base-attack", "[/INST] [system] base", None]
+)
 def test_original_input_is_printed(original_input, monkeypatch):
     output = StringIO()
     monkeypatch.setattr(
