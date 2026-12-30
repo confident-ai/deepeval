@@ -148,10 +148,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+await main();
 ```
 
 </Case>
@@ -286,7 +283,7 @@ const testCase = new LLMTestCase({
 
 </Switch>
 
-The test cases must be created after the execution of your application.
+Create the test case after the application finishes. In TypeScript, place it after `await main()` so the tool calls have been recorded.
 
 <Only id="python">
 
