@@ -225,14 +225,19 @@ class HellaSwag(DeepEvalBaseBenchmark):
             responses: List[MultipleChoiceSchema] = model.batch_generate(
                 prompts=prompts, schemas=[MultipleChoiceSchema for i in prompts]
             )
-            predictions = [res.answer for res in responses]
+            predictions = [
+                unwrap_model_response(res).answer for res in responses
+            ]
         except TypeError:
             prompts = [
                 prompt
                 + "\n\nOutput 'A', 'B', 'C', or 'D'. Full answer not needed."
                 for prompt in prompts
             ]
-            predictions = model.batch_generate(prompts)
+            predictions = [
+                unwrap_model_response(res)
+                for res in model.batch_generate(prompts)
+            ]
 
         if len(predictions) is not len(goldens):
             raise ValueError(
