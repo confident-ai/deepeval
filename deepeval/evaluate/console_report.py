@@ -163,9 +163,17 @@ class EvaluationConsoleReport:
         case: TestResult, display_option: TestRunResultDisplay
     ) -> bool:
         """Mirrors ``TestRunManager._should_skip_test_case``."""
-        if display_option == TestRunResultDisplay.PASSING and not case.success:
+        # A case with no verdict (success=None) is neither passing nor
+        # failing, so both filters hide it.
+        if (
+            display_option == TestRunResultDisplay.PASSING
+            and case.success is not True
+        ):
             return True
-        elif display_option == TestRunResultDisplay.FAILING and case.success:
+        elif (
+            display_option == TestRunResultDisplay.FAILING
+            and case.success is not False
+        ):
             return True
         return False
 
@@ -326,17 +334,27 @@ class EvaluationConsoleReport:
             total = len(self.test_results)
             plural = "s" if total != 1 else ""
             if display_option == TestRunResultDisplay.FAILING:
+                note = (
+                    f"✅ All {total} test case{plural} passed — no failing test cases to display."
+                    if all(c.success is True for c in self.test_results)
+                    else "✅ No failing test cases to display."
+                )
                 renderables.append(
                     Panel(
-                        f"[{DEEPEVAL_GREEN} bold]✅ All {total} test case{plural} passed — no failing test cases to display.[/{DEEPEVAL_GREEN} bold]",
+                        f"[{DEEPEVAL_GREEN} bold]{note}[/{DEEPEVAL_GREEN} bold]",
                         border_style=DEEPEVAL_GREEN,
                         expand=True,
                     )
                 )
             elif display_option == TestRunResultDisplay.PASSING:
+                note = (
+                    f"❌ All {total} test case{plural} failed — no passing test cases to display."
+                    if all(c.success is False for c in self.test_results)
+                    else "❌ No passing test cases to display."
+                )
                 renderables.append(
                     Panel(
-                        f"[{FAIL_RED} bold]❌ All {total} test case{plural} failed — no passing test cases to display.[/{FAIL_RED} bold]",
+                        f"[{FAIL_RED} bold]{note}[/{FAIL_RED} bold]",
                         border_style=FAIL_RED,
                         expand=True,
                     )
