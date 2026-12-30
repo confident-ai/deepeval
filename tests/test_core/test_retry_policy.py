@@ -205,6 +205,19 @@ def test_network_is_retry(pred, exc):
     assert pred(exc) is True
 
 
+def test_httpx2_network_error_is_retry():
+    httpx2 = pytest.importorskip("httpx2")
+    pred = make_is_transient(
+        ErrorPolicy(
+            auth_excs=(),
+            rate_limit_excs=(),
+            network_excs=rp._httpx_net_excs(),
+            http_excs=(),
+        )
+    )
+    assert pred(httpx2.ReadError("connection dropped")) is True
+
+
 @pytest.mark.parametrize(
     "exc, expected",
     [
