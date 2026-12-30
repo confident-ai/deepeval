@@ -103,6 +103,7 @@ class ConversationalGEval(BaseConversationalMetric):
         self.criteria = criteria
         self.rubric = validate_and_sort_rubrics(rubric)
         self.model, self.using_native_model = initialize_model(model)
+        self._user_provided_model = model is not None
         self.evaluation_model = self.model.get_model_name()
         self.evaluation_steps = (
             evaluation_steps
