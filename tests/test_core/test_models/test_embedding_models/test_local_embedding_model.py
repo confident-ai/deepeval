@@ -103,4 +103,7 @@ def test_local_embedding_api_key_enum_value_is_string():
     from deepeval.key_handler import EmbeddingKeyValues
 
     assert isinstance(EmbeddingKeyValues.LOCAL_EMBEDDING_API_KEY.value, str)
-    assert EmbeddingKeyValues.LOCAL_EMBEDDING_API_KEY.value == "LOCAL_EMBEDDING_API_KEY"
+    assert (
+        EmbeddingKeyValues.LOCAL_EMBEDDING_API_KEY.value
+        == "LOCAL_EMBEDDING_API_KEY"
+    )
