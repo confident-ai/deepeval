@@ -34,6 +34,7 @@ Retry logging (settings; read at call time):
 from __future__ import annotations
 
 import asyncio
+import importlib
 import inspect
 import itertools
 import functools
@@ -690,10 +691,6 @@ def create_retry_decorator(provider: Provider):
 
 
 def _httpx_net_excs() -> tuple[type, ...]:
-    try:
-        import httpx
-    except Exception:
-        return ()
     names = (
         "RequestError",  # base for transport errors
         "TimeoutException",  # base for timeouts
@@ -703,7 +700,15 @@ def _httpx_net_excs() -> tuple[type, ...]:
         "WriteTimeout",
         "PoolTimeout",
     )
-    return tuple(getattr(httpx, n) for n in names if hasattr(httpx, n))
+    excs: tuple[type, ...] = ()
+    # google-genai 3.x raises httpx2 errors, which are separate classes
+    for module_name in ("httpx", "httpx2"):
+        try:
+            module = importlib.import_module(module_name)
+        except Exception:
+            continue
+        excs += tuple(getattr(module, n) for n in names if hasattr(module, n))
+    return excs
 
 
 def _requests_net_excs() -> tuple[type, ...]:
