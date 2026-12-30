@@ -635,3 +635,32 @@ def test_missing_test_case_param_raises():
     metric = make_metric()
     with pytest.raises(Exception):
         metric.measure(LLMTestCase(input="hi", actual_output="there"))
+
+
+@pytest.mark.parametrize(
+    "probabilities, passed",
+    [
+        ({0: 0.5, 1: 0.5}, False),
+        ({1: 0.5, 0: 0.5}, False),
+        ({1: 0.51, 0: 0.49}, True),
+        ({0: 0.49, 1: 0.51}, True),
+    ],
+)
+def test_strict_score_uses_rubric_order_for_ties(probabilities, passed):
+    from deepeval.metrics.jev_eval.utils import aggregate_strict, mark_strict
+
+    questions = [Score("Is the tool output grounded?", levels=["No", "Yes"])]
+    answers = SystemOneAnswers(
+        scores={
+            "q_0": ScoreAnswer(
+                score=probabilities[1],
+                probabilities=probabilities,
+                confidence=max(probabilities.values()),
+            )
+        }
+    )
+    outcomes = outcomes_from_answers(questions, answers)
+    assert outcomes[0].value == probabilities[1]
+    marked = mark_strict(questions, outcomes)
+    assert marked[0].passed is passed
+    assert aggregate_strict(marked) == float(passed)

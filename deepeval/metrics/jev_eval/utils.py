@@ -220,7 +220,13 @@ def passes_strictly(question: JevQuestion, outcome: QuestionOutcome) -> bool:
     if isinstance(question, Noul):
         return outcome.probabilities.get("true", 0.0) >= STRICT_NOUL_THRESHOLD
     if isinstance(question, Score):
-        return _argmax(outcome.probabilities) == question.levels[-1]
+        # Break ties in rubric order (worst first), independent of JSON key order.
+        ordered = {
+            level: outcome.probabilities[level]
+            for level in question.levels
+            if level in outcome.probabilities
+        }
+        return _argmax(ordered) == question.levels[-1]
     if isinstance(question, Choice):
         credits = question.applicable_options
         chosen = _argmax(
