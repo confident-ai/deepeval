@@ -90,6 +90,47 @@ def _is_rejected_param(error: Exception, hints: Tuple[str, ...]) -> bool:
     return any(hint in message for hint in hints)
 
 
+def _requires_arbitrary_keys(
+    json_schema: Any, defs: Optional[Dict] = None
+) -> bool:
+    """Whether a JSON schema requires an object with arbitrary keys (e.g. a
+    `Dict[str, str]` field).
+
+    Strict structured outputs force `additionalProperties: false` on every
+    object node, which leaves `{}` as the only valid response for a free-form
+    mapping. A union that also accepts another type is left alone so providers
+    can still constrain decoding through that branch.
+    """
+    if not isinstance(json_schema, dict):
+        return False
+    if defs is None:
+        defs = dict(json_schema.get("$defs", {}))
+    if "$ref" in json_schema:
+        # Popped so a self-referential model is followed at most once.
+        target = defs.pop(json_schema["$ref"].rsplit("/", 1)[-1], None)
+        return _requires_arbitrary_keys(target, defs)
+    options = json_schema.get("anyOf") or json_schema.get("oneOf")
+    if options:
+        options = [o for o in options if o.get("type") != "null"]
+        return bool(options) and all(
+            _requires_arbitrary_keys(option, dict(defs)) for option in options
+        )
+    if json_schema.get("type") == "object":
+        properties = json_schema.get("properties")
+        if not properties:
+            return bool(
+                json_schema.get("additionalProperties")
+                or json_schema.get("patternProperties")
+            )
+        return any(
+            _requires_arbitrary_keys(value, dict(defs))
+            for value in properties.values()
+        )
+    if json_schema.get("type") == "array":
+        return _requires_arbitrary_keys(json_schema.get("items"), defs)
+    return False
+
+
 def _request_timeout_seconds() -> float:
     timeout = float(get_settings().DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS or 0)
     return timeout if timeout > 0 else 30.0
@@ -433,24 +474,32 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
         messages = self._build_messages(prompt, audio)
 
         if schema:
-            # Try the gateway's native JSON-Schema structured output first.
+            # Try the gateway's native JSON-Schema structured output first,
+            # unless the schema requires arbitrary object keys (e.g.
+            # `Dict[str, str]` in KnowledgeRetentionMetric), where
+            # `additionalProperties: false` under `strict: true` leaves `{}` as
+            # the only valid output.
             try:
-                completion = await client.chat.completions.create(
-                    model=self.name,
-                    messages=messages,
-                    response_format=self._schema_response_format(schema),
-                    temperature=self.temperature,
-                    **self.generation_kwargs,
-                )
-                json_output = trim_and_load_json(
-                    completion.choices[0].message.content
-                )
-                cost = self.calculate_cost(
-                    completion.usage.prompt_tokens,
-                    completion.usage.completion_tokens,
-                    response=completion,
-                )
-                return schema.model_validate(json_output), cost
+                json_schema = schema.model_json_schema()
+                if not _requires_arbitrary_keys(json_schema):
+                    completion = await client.chat.completions.create(
+                        model=self.name,
+                        messages=messages,
+                        response_format=self._schema_response_format(
+                            schema, json_schema=json_schema
+                        ),
+                        temperature=self.temperature,
+                        **self.generation_kwargs,
+                    )
+                    json_output = trim_and_load_json(
+                        completion.choices[0].message.content
+                    )
+                    cost = self.calculate_cost(
+                        completion.usage.prompt_tokens,
+                        completion.usage.completion_tokens,
+                        response=completion,
+                    )
+                    return schema.model_validate(json_output), cost
             except Exception as e:
                 warnings.warn(
                     f"Structured outputs not supported for model '{self.name}'. "
@@ -607,8 +656,11 @@ class DeepEvalOpenAICompatibleModel(DeepEvalBaseGatewayModel):
     @staticmethod
     def _schema_response_format(
         schema: Union[Type[BaseModel], BaseModel],
+        *,
+        json_schema: Optional[Dict] = None,
     ) -> Dict:
-        json_schema = schema.model_json_schema()
+        if json_schema is None:
+            json_schema = schema.model_json_schema()
         schema_name = (
             schema.__name__
             if inspect.isclass(schema)

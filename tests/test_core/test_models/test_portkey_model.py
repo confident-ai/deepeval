@@ -203,6 +203,43 @@ def test_portkey_generate_with_structured_outputs(
     assert output.field2 == 42
 
 
+@patch("deepeval.models.llms.gateway_model.AsyncOpenAI")
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_portkey_arbitrary_key_schema_skips_strict_response_format(
+    mock_async_openai_class, is_async, settings
+):
+    from deepeval.metrics.knowledge_retention.schema import Knowledge
+
+    _seed_settings(settings)
+
+    mock_client = MagicMock()
+    mock_async_openai_class.return_value = mock_client
+    mock_completion = Mock()
+    mock_completion.choices = [
+        Mock(message=Mock(content='{"data": {"city": "Boston"}}'))
+    ]
+    mock_completion.usage.prompt_tokens = 10
+    mock_completion.usage.completion_tokens = 12
+
+    calls = []
+
+    async def async_create(*args, **kwargs):
+        calls.append(kwargs)
+        return mock_completion
+
+    mock_client.chat.completions.create = async_create
+
+    model = PortkeyModel()
+    if is_async:
+        output, _cost = await model.a_generate("extract", schema=Knowledge)
+    else:
+        output, _cost = model.generate("extract", schema=Knowledge)
+
+    assert len(calls) == 1
+    assert "response_format" not in calls[0]
+    assert output == Knowledge(data={"city": "Boston"})
+
+
 ###################
 # client building #
 ###################
