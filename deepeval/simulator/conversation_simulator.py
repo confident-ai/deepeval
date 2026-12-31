@@ -948,6 +948,7 @@ class ConversationSimulator:
             user_description=golden.user_description,
             context=golden.context,
             name=golden.name,
+            tags=golden.tags,
             additional_metadata={
                 **(golden.additional_metadata or {}),
                 **additional_metadata,
@@ -1282,6 +1283,7 @@ class ConversationSimulator:
             user_description=golden.user_description,
             context=golden.context,
             name=golden.name,
+            tags=golden.tags,
             additional_metadata={
                 **(golden.additional_metadata or {}),
                 **additional_metadata,
