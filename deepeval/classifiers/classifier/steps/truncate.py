@@ -75,15 +75,23 @@ def _truncate_text(text: str, budget: int) -> str:
 
 
 def fit_turns(turns: List[Dict[str, Any]], budget: int) -> List[Dict[str, Any]]:
-    first_kept_turn = 0
-    while (
-        first_kept_turn < len(turns) - 1
-        and len(str(turns[first_kept_turn:])) > budget
-    ):
-        first_kept_turn += 1
+    if not turns:
+        return []
+
+    # Keep the latest turn even if it needs truncation. In a list repr the
+    # brackets cost two characters, as does each additional ", " separator.
+    first_kept_turn = len(turns) - 1
+    size = len(repr(turns[-1])) + 2
+    while first_kept_turn > 0 and size < budget:
+        previous_size = len(repr(turns[first_kept_turn - 1])) + 2
+        if size + previous_size > budget:
+            break
+        first_kept_turn -= 1
+        size += previous_size
+
     kept_turns = turns[first_kept_turn:]
-    overflow = len(str(kept_turns)) - budget
-    if overflow > 0 and kept_turns:
+    overflow = size - budget
+    if overflow > 0:
         content = kept_turns[-1].get("content")
         if isinstance(content, str):
             kept_turns[-1] = {

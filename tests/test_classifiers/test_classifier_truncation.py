@@ -120,3 +120,32 @@ def test_evidence_turn_index_points_at_the_original_turn():
     )
     [evidence] = classifier.classifications[0].evidence
     assert evidence.matched and evidence.turn_index == 5
+
+
+def test_conversation_budget_counts_escaped_turns_and_separators():
+    turns = [
+        {"role": "user", "content": "first"},
+        {"role": "assistant", "content": "line one\nline two", "index": 2},
+        {"role": "user", "content": "I'm ready", "metadata": {"key": "a\\b"}},
+    ]
+    budget = len(str(turns[-2:]))
+    assert fit_turns(turns, budget) == turns[-2:]
+    assert fit_turns(turns, budget - 1) == turns[-1:]
+    assert fit_turns(turns, len(str(turns))) == turns
+    assert fit_turns([], budget) == []
+
+
+def test_conversation_budget_does_not_rerender_every_suffix():
+    render_count = 0
+
+    class CountedTurn(dict):
+        def __repr__(self):
+            nonlocal render_count
+            render_count += 1
+            return super().__repr__()
+
+    turns = [CountedTurn(role="user", content=str(i)) for i in range(100)]
+    budget = len(str(turns[-3:]))
+    render_count = 0
+    assert fit_turns(turns, budget) == turns[-3:]
+    assert render_count <= len(turns)
