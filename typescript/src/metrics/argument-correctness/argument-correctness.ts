@@ -141,7 +141,7 @@ export class ArgumentCorrectnessMetric extends BaseMetric {
   }
 
   systemOneEvalSpec(testCase: LLMTestCase): SystemOneEvalSpec | undefined {
-    if (testCase.multimodal) return undefined;
+    if (testCase.multimodal || !testCase.toolsCalled?.length) return undefined;
     return {
       evaluationParams: this.requiredParams,
       questions: parseQuestions(
