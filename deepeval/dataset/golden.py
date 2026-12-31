@@ -440,7 +440,31 @@ def prepared_for_api(
     `_prepare_for_api` drops the name and flattens retrieval context sources in
     place. Uploading a dataset must not do that to the caller's own goldens,
     which are still used locally after a push or a queue.
+
+    Only the fields the API strips are replaced on the copy. Everything else is
+    shared, including a live judge held in `expectations.model`: that object
+    owns an HTTP client, which a deep copy cannot reproduce.
     """
-    prepared = golden.model_copy(deep=True)
-    prepared._prepare_for_api()
+    prepared = golden.model_copy(deep=False)
+    prepared.name = None
+    prepared.images_mapping = golden._get_images_mapping()
+
+    retrieval_context = getattr(golden, "retrieval_context", None)
+    if retrieval_context:
+        prepared.retrieval_context = [
+            rc.context if hasattr(rc, "context") else rc
+            for rc in retrieval_context
+        ]
+
+    if isinstance(golden, ConversationalGolden) and golden.turns:
+        prepared.turns = []
+        for turn in golden.turns:
+            turn_copy = turn.model_copy(deep=False)
+            if turn.retrieval_context:
+                turn_copy.retrieval_context = [
+                    rc.context if hasattr(rc, "context") else rc
+                    for rc in turn.retrieval_context
+                ]
+            prepared.turns.append(turn_copy)
+
     return prepared
