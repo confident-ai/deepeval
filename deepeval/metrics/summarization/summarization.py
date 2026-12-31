@@ -24,6 +24,7 @@ from deepeval.metrics.utils import (
     prepare_measure,
     generate_qag_verdicts,
     a_generate_qag_verdicts,
+    normalize_qag_verdict,
     SystemOneEvalSpec,
     SystemOneVerdictSpec,
     initialize_system_one_model,
@@ -49,7 +50,6 @@ from deepeval.metrics.summarization.schema import (
 )
 from deepeval.metrics.faithfulness.schema import Truths, Claims
 from deepeval.templates import make_template_class
-
 
 SummarizationTemplate = make_template_class("SummarizationMetric")
 
@@ -252,8 +252,10 @@ class SummarizationMetric(BaseMetric):
         if self.coverage_verdicts:
             for verdict in self.coverage_verdicts:
                 if (
-                    verdict.original_verdict.strip().lower() == "yes"
-                    and verdict.summary_verdict.strip().lower() == "no"
+                    normalize_qag_verdict(verdict.original_verdict)
+                    == Verdict.YES
+                    and normalize_qag_verdict(verdict.summary_verdict)
+                    == Verdict.NO
                 ):
                     questions.append(verdict.question)
 
@@ -297,8 +299,10 @@ class SummarizationMetric(BaseMetric):
         if self.coverage_verdicts:
             for verdict in self.coverage_verdicts:
                 if (
-                    verdict.original_verdict.strip().lower() == "yes"
-                    and verdict.summary_verdict.strip().lower() == "no"
+                    normalize_qag_verdict(verdict.original_verdict)
+                    == Verdict.YES
+                    and normalize_qag_verdict(verdict.summary_verdict)
+                    == Verdict.NO
                 ):
                     questions.append(verdict.question)
 
@@ -343,9 +347,15 @@ class SummarizationMetric(BaseMetric):
             total = 0
             coverage_count = 0
             for verdict in self.coverage_verdicts:
-                if verdict.original_verdict.strip().lower() == "yes":
+                if (
+                    normalize_qag_verdict(verdict.original_verdict)
+                    == Verdict.YES
+                ):
                     total += 1
-                    if verdict.summary_verdict.strip().lower() == "yes":
+                    if (
+                        normalize_qag_verdict(verdict.summary_verdict)
+                        == Verdict.YES
+                    ):
                         coverage_count += 1
 
             if total == 0:
