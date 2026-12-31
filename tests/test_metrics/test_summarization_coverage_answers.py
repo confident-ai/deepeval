@@ -10,6 +10,8 @@ their verdicts through ``normalize_qag_verdict``.
 The judge here is scripted, so no provider key is needed.
 """
 
+import asyncio
+
 import pytest
 
 from deepeval.metrics import SummarizationMetric
@@ -30,6 +32,7 @@ CASE = LLMTestCase(
 
 class _ScriptedJudge(DeepEvalBaseLLM):
     def __init__(self, coverage_answer: str, summary_answer: str = None):
+        self.prompts = []
         self.coverage_answer = coverage_answer
         self.summary_answer = (
             coverage_answer if summary_answer is None else summary_answer
@@ -43,6 +46,7 @@ class _ScriptedJudge(DeepEvalBaseLLM):
         return "scripted-judge"
 
     def generate(self, prompt, schema=None, **kwargs):
+        self.prompts.append(prompt)
         fields = schema.model_fields
         if schema.__name__ == "Answers":
             self.answers_given += 1
@@ -90,3 +94,41 @@ def test_a_no_answer_still_scores_no_coverage():
     metric.measure(CASE, _show_indicator=False)
 
     assert metric.score_breakdown["Coverage"] == 0
+
+
+def _reason_prompts(judge):
+    return [
+        prompt
+        for prompt in judge.prompts
+        if "Questions the original text can answer" in prompt
+    ]
+
+
+def test_sync_reason_names_the_question_a_qualified_yes_answers():
+    judge = _ScriptedJudge("Yes.", summary_answer="No, the summary omits this")
+    metric = SummarizationMetric(
+        model=judge,
+        assessment_questions=QUESTIONS,
+        async_mode=False,
+        include_reason=True,
+    )
+    metric.measure(CASE, _show_indicator=False)
+
+    prompts = _reason_prompts(judge)
+    assert prompts, "the reason prompt should list the missed question"
+    assert any(question in prompts[-1] for question in QUESTIONS)
+
+
+def test_async_reason_names_the_question_a_qualified_yes_answers():
+    judge = _ScriptedJudge("Yes.", summary_answer="No, the summary omits this")
+    metric = SummarizationMetric(
+        model=judge,
+        assessment_questions=QUESTIONS,
+        async_mode=True,
+        include_reason=True,
+    )
+    asyncio.run(metric.a_measure(CASE, _show_indicator=False))
+
+    prompts = _reason_prompts(judge)
+    assert prompts, "the reason prompt should list the missed question"
+    assert any(question in prompts[-1] for question in QUESTIONS)
