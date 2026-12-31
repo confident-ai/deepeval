@@ -58,8 +58,9 @@ class LogiQA(DeepEvalBaseBenchmark):
         import pandas as pd
 
         with capture_benchmark_run("LogiQA", len(self.tasks)):
-            overall_correct_predictions = 0
-            overall_total_predictions = 0
+            # A question can carry several reasoning types. Predict it once and
+            # reuse the result, so the overall score counts each question once.
+            question_results: Dict[int, tuple] = {}
             predictions_row = []
             scores_row = []
             use_batch = should_use_batch(model, batch_size)
@@ -73,7 +74,6 @@ class LogiQA(DeepEvalBaseBenchmark):
                     goldens = goldens[: self.n_problems_per_task]
                 task_correct_predictions = 0
                 task_total_predictions = len(goldens)
-                overall_total_predictions += len(goldens)
 
                 # Calculate task accuracy
                 if use_batch:
@@ -82,17 +82,31 @@ class LogiQA(DeepEvalBaseBenchmark):
                         desc=f"Batch Processing {task.value} (batch_size={batch_size})",
                     ):
                         goldens_batch = goldens[i : i + batch_size]
-                        batch_predictions = self.batch_predict(
-                            model, goldens_batch
-                        )
-                        for golden, prediction_dict in zip(
-                            goldens_batch, batch_predictions
-                        ):
-                            prediction = prediction_dict["prediction"]
-                            score = prediction_dict["score"]
+                        new_goldens = [
+                            golden
+                            for golden in goldens_batch
+                            if golden.additional_metadata["row"]
+                            not in question_results
+                        ]
+                        if new_goldens:
+                            batch_predictions = self.batch_predict(
+                                model, new_goldens
+                            )
+                            for golden, prediction_dict in zip(
+                                new_goldens, batch_predictions
+                            ):
+                                question_results[
+                                    golden.additional_metadata["row"]
+                                ] = (
+                                    prediction_dict["prediction"],
+                                    prediction_dict["score"],
+                                )
+                        for golden in goldens_batch:
+                            prediction, score = question_results[
+                                golden.additional_metadata["row"]
+                            ]
                             if score:
                                 task_correct_predictions += 1
-                                overall_correct_predictions += 1
                             predictions_row.append(
                                 (
                                     task.value,
@@ -106,10 +120,14 @@ class LogiQA(DeepEvalBaseBenchmark):
                     for idx, golden in enumerate(
                         tqdm(goldens, desc=f"Processing {task.value}")
                     ):
-                        prediction, score = self.predict(model, golden).values()
+                        row = golden.additional_metadata["row"]
+                        if row not in question_results:
+                            question_results[row] = tuple(
+                                self.predict(model, golden).values()
+                            )
+                        prediction, score = question_results[row]
                         if score:
                             task_correct_predictions += 1
-                            overall_correct_predictions += 1
                         predictions_row.append(
                             (
                                 task.value,
@@ -138,8 +156,14 @@ class LogiQA(DeepEvalBaseBenchmark):
                 scores_row.append((task.value, task_accuracy))
 
             # Calculate overall accuracy
+            overall_correct_predictions = sum(
+                1 for _, score in question_results.values() if score
+            )
+            overall_total_predictions = len(question_results)
             overall_accuracy = (
                 overall_correct_predictions / overall_total_predictions
+                if overall_total_predictions
+                else 0
             )
             print(f"Overall LogiQA Accuracy: {overall_accuracy}")
 
@@ -246,7 +270,7 @@ class LogiQA(DeepEvalBaseBenchmark):
 
         # Construct test set
         goldens: List[Golden] = []
-        for data in dataset:
+        for row, data in enumerate(dataset):
             types: Dict = data["type"]
             # The upstream test split misspells the necessary reasoning label.
             if types.get(task.value) is True or (
@@ -255,7 +279,11 @@ class LogiQA(DeepEvalBaseBenchmark):
             ):
                 input = LogiQATemplate.format_question(data)
                 expected_output = LogiQATemplate.format_output(data)
-                golden = Golden(input=input, expected_output=expected_output)
+                golden = Golden(
+                    input=input,
+                    expected_output=expected_output,
+                    additional_metadata={"row": row},
+                )
                 goldens.append(golden)
 
         return goldens
