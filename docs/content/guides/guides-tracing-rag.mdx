@@ -127,6 +127,8 @@ trace_manager.configure(
 
 The mask function is applied to all span inputs and outputs before they leave your application. It receives the raw value and should return the sanitized version.
 
+Objects and tuples that it leaves as they are go to it again as the dictionaries, lists and strings they are exported as, so a mask for those types also covers their content. The text of an exception raised in an observed function is masked too.
+
 ## Instrumenting Your LLM Pipeline
 
 The core of `deepeval`'s tracing system is the `@observe` decorator. When you apply this decorator to a function, `deepeval` automatically intercepts the function call, records the arguments as the span `input`, records the return value as the span `output`, and calculates the exact execution latency.
