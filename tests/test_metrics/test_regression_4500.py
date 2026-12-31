@@ -25,9 +25,7 @@ class FixedModel(DeepEvalBaseSystemOneModel):
         answers = SystemOneAnswers()
         for name, question in questions.items():
             if hasattr(question, "levels"):
-                table = {
-                    i: float(i == 1) for i in range(len(question.levels))
-                }
+                table = {i: float(i == 1) for i in range(len(question.levels))}
                 answers.scores[name] = ScoreAnswer(
                     score=1.0, probabilities=table, confidence=1.0
                 )
