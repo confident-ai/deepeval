@@ -40,19 +40,20 @@ def _call_wrapped_up(test_case: ConversationalTestCase) -> bool:
         (turn for turn in reversed(test_case.turns) if turn.role == "user"),
         None,
     )
-    last_agent = next(
+    last_speaker = next(
         (
             turn
             for turn in reversed(test_case.turns)
-            if turn.role == "assistant"
+            if turn.role in ("user", "assistant")
         ),
         None,
     )
     return (
         last_caller is not None and not response_was_owed(last_caller.content)
     ) or (
-        last_agent is not None
-        and FAREWELL.search(last_agent.content.lower()) is not None
+        last_speaker is not None
+        and last_speaker.role == "assistant"
+        and FAREWELL.search(last_speaker.content.lower()) is not None
     )
 
 
