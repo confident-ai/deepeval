@@ -5,6 +5,7 @@ from deepeval.metrics.utils import (
     prepare_measure,
     construct_verbose_logs,
     get_unit_interactions,
+    split_user_turns,
     print_tools_called,
     initialize_model,
     initialize_system_one_model,
@@ -23,6 +24,13 @@ from deepeval.metrics.utils import (
 from deepeval.config.eval_mode import EvalModeName, resolve_eval_mode
 from deepeval.test_case import ConversationalTestCase, MultiTurnParams, Turn
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.goal_accuracy.schema import (
@@ -58,6 +66,26 @@ class GoalAccuracyMetric(BaseConversationalMetric):
         MultiTurnParams.ROLE,
         MultiTurnParams.CONTENT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how well an AI agent achieved each goal the user stated in `turns` and how well it planned and followed its plan, averaging a goal score and a plan score over the interactions.",
+        use_when=[
+            "You want to know whether an AI agent reached the user's goals over a multi-turn conversation.",
+            "You also want the agent's planning and its adherence to the plan reflected in the score.",
+        ],
+        avoid_when=[
+            "You are evaluating a single run or trace of an AI agent rather than a conversation; use task_completion.",
+            "You only care about which tools were chosen and with what arguments; use tool_use.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.TASK_SUCCESS,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every goal was fully achieved with a clear plan that was followed; 0 means no goal was achieved and there was no usable plan.",
+    )
 
     def __init__(
         self,
@@ -211,15 +239,13 @@ class GoalAccuracyMetric(BaseConversationalMetric):
     ) -> List[GoalSteps]:
         goal_and_steps_taken = []
         for unit_interaction in unit_interactions:
+            user_turns, later_turns = split_user_turns(unit_interaction)
             user_messages = "User messages: \n"
-            for turn in unit_interaction:
-                if turn.role == "user":
-                    user_messages += turn.content + "\n"
-                else:
-                    break
+            for turn in user_turns:
+                user_messages += turn.content + "\n"
             new_goal_steps = GoalSteps(user_goal=user_messages, steps_taken=[])
             assistant_messages = "Assistant messages: \n"
-            for turn in unit_interaction[1:]:
+            for turn in later_turns:
                 if turn.role == "assistant":
                     assistant_messages += f"{turn.content} \n"
                     if turn.tools_called:

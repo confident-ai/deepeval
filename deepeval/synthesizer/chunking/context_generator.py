@@ -579,7 +579,7 @@ class ContextGenerator:
                 similar_chunk_texts = similar_chunk_texts[1:]
             for j, similar_chunk_text in enumerate(similar_chunk_texts):
                 similar_chunk_similarity_score = (
-                    1 - similar_chunks["distances"][num_query_docs][j]
+                    1 - similar_chunks["distances"][num_query_docs][j + 1]
                 )
                 if (
                     similar_chunk_text not in context
@@ -685,7 +685,7 @@ class ContextGenerator:
 
             for j, similar_chunk_text in enumerate(similar_chunk_texts):
                 similar_chunk_similarity_score = (
-                    1 - similar_chunks["distances"][num_query_docs][j]
+                    1 - similar_chunks["distances"][num_query_docs][j + 1]
                 )
                 if (
                     similar_chunk_text not in context

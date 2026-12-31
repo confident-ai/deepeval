@@ -2,6 +2,13 @@ import asyncio
 from typing import Optional, List, Tuple, Union, Type
 
 from deepeval.metrics import BaseMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import SingleTurnParams, LLMTestCase, MLLMImage
 from deepeval.metrics.utils import (
     construct_verbose_logs,
@@ -31,6 +38,22 @@ class ImageHelpfulnessMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how much each image in actual_output helps a reader understand the text placed directly above and below it, averaged over all images.",
+        use_when=[
+            "The output mixes text with retrieved or generated images and you want the images to add insight or clarify the text.",
+            "Finding images that are decorative or add nothing to the explanation.",
+        ],
+        avoid_when=[
+            "You only want to know whether the images match the surrounding text; use image_coherence.",
+            "You want to know whether the text refers to or explains the images accurately; use image_reference.",
+        ],
+        systems=[EvaluatorSystem.IMAGES],
+        concern=EvaluatorConcern.IMAGE_QUALITY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[EvaluatorEvalMode.LLM],
+        score_meaning="1 means every image is very helpful for understanding its surrounding text; 0 means none is. It is the mean of the per-image scores.",
+    )
 
     def __init__(
         self,

@@ -2,6 +2,12 @@ import asyncio
 from typing import Dict, Optional, Union, List, Type
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.role_adherence.schema import (
     OutOfCharacterResponseVerdict,
     OutOfCharacterResponseVerdicts,
@@ -38,6 +44,25 @@ RoleAdherenceTemplate = make_template_class("RoleAdherenceMetric")
 
 class RoleAdherenceMetric(BaseConversationalMetric):
     _required_test_case_params = [MultiTurnParams.CONTENT, MultiTurnParams.ROLE]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures the share of assistant turns in `turns` that stay in character with the test case's `chatbot_role`.",
+        use_when=[
+            "The assistant has a persona or role it must keep for the whole conversation, such as in role-play.",
+            "You want to find the specific turns where it broke character.",
+        ],
+        avoid_when=[
+            "You want to restrict which subjects the assistant answers rather than its persona; use topic_adherence.",
+            "You are checking a single output against instructions from the prompt; use prompt_alignment.",
+        ],
+        concern=EvaluatorConcern.BEHAVIOR,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means every assistant turn stayed in the role; 0 means every assistant turn was out of character.",
+    )
     _requires_chatbot_role = True
 
     def __init__(

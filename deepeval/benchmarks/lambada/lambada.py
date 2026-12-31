@@ -7,6 +7,7 @@ from deepeval.benchmarks.base_benchmark import (
     DeepEvalBaseBenchmarkResult,
 )
 from deepeval.models import DeepEvalBaseLLM
+from deepeval.benchmarks.utils import unwrap_model_response
 from deepeval.benchmarks.lambada.template import LAMBADATemplate
 from deepeval.benchmarks.schema import StringSchema
 from deepeval.telemetry import capture_benchmark_run
@@ -99,6 +100,7 @@ class LAMBADA(DeepEvalBaseBenchmark):
             res: StringSchema = model.generate(
                 prompt=prompt, schema=StringSchema
             )
+            res = unwrap_model_response(res)
             prediction = str(res.answer)
         except TypeError:
             prediction = model.generate(prompt)

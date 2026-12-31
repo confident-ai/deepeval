@@ -166,15 +166,20 @@ There are **ONE** mandatory and **SIX** optional parameters when creating an `Pr
 
 - <Term py="expected_schema" ts="expectedSchema"/>: a `pydantic` `BaseModel` specifying the schema of the Json that is expected from your LLM.
 - [Optional] `threshold`: a number representing the minimum passing threshold. Can also be set to <Term py="None" ts="null"/> to run the metric in [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaulted to `0.5`.
-- [Optional] `model`: a string specifying which of OpenAI's GPT models to use to generate reasons, **OR** [any custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
+- [Optional] `model`: a string specifying which of OpenAI's GPT models to use to generate reasons, **OR** [any custom LLM model](/docs/metrics-introduction#configure-llm-judges) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] <Term py="include_reason" ts="includeReason"/>: a boolean which when set to <Term py="True" ts="true"/>, will include a reason for its evaluation score. Defaulted to <Term py="True" ts="true"/>.
 - [Optional] <Term py="strict_mode" ts="strictMode"/>: a boolean which when set to <Term py="True" ts="true"/>, enforces a binary metric score: 1 for perfection, 0 otherwise. It also overrides the current threshold and sets it to 1. Defaulted to <Term py="False" ts="false"/>.
 - <Only id="python">
-    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#measuring-a-metric-in-async) Defaulted to `True`.
+    [Optional] `async_mode`: a boolean which when set to `True`, enables [concurrent execution within the `measure()` method.](/docs/metrics-introduction#using-metrics-async) Defaulted to `True`.
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
-- [Optional] <Term py="eval_mode" ts="evalMode"/>: `llm`, `hybrid` or `system_one`. Only decides the reason for an invalid output: written by an LLM, or under `system_one` the schema validation error itself. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+- <Only id="python">
+    [Optional] `eval_mode`: `deterministic` or `llm`. The score is always computed in code; the eval mode only decides the reason for an invalid output: the schema validation error itself under `deterministic`, with no model called, or written by an LLM under `llm`. Defaulted to `llm`, or to `deterministic` when the configured [eval mode](/docs/evaluation-eval-modes) is `system_one`. `system_one` and `hybrid` are still accepted as deprecated spellings of `deterministic` and `llm`.
+  </Only>
+- <Only id="typescript">
+    [Optional] `evalMode`: `llm`, `hybrid` or `system_one`. Only decides the reason for an invalid output: written by an LLM, or under `system_one` the schema validation error itself. Defaulted to the configured [eval mode](/docs/evaluation-eval-modes) (`llm` unless set).
+  </Only>
 
 :::info
 Unlike other metrics, the `model` is used for generating reason instead of evaluation. It will only be used if the <Term py="actual_output" ts="actualOutput"/> has the wrong schema, **AND** if <Term py="include_reason" ts="includeReason"/> is set to <Term py="True" ts="true"/>.

@@ -1,6 +1,11 @@
 from typing import List, Optional, Type, Union
 
 from deepeval.classifiers.base_classifier import Label
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+)
 from deepeval.classifiers.classifier import (
     AgentProfile,
     Classifier,
@@ -11,6 +16,7 @@ from deepeval.classifiers.classifier import (
 from deepeval.classifiers.classifier.steps.truncate import MAX_CONTENT_CHARS
 from deepeval.config.eval_mode import ClassifierEvalModeName
 from deepeval.models import DeepEvalBaseLLM, DeepEvalBaseSystemOneModel
+from deepeval.classifiers.utils import accepts_system_one_model
 
 DEFAULT_LABELS: List[Label] = [
     Label(
@@ -31,12 +37,28 @@ DEFAULT_LABELS: List[Label] = [
 class EscalationClassifier(Classifier):
     """Labels whether the assistant handed the user to a human, offered to, or handled it alone."""
 
+    evaluator_info = EvaluatorInfo(
+        summary="Labels whether the response handed the user to a human, offered to, or handled the request itself.",
+        use_when=[
+            "Checking an assistant against its escalation policy, such as angry customers, legal threats or mentions of self-harm.",
+            "Customer support, healthcare and financial assistants with defined handoff rules.",
+        ],
+        avoid_when=[
+            "You want to know whether the whole interaction reached its goal; use resolution.",
+        ],
+        concern=EvaluatorConcern.BEHAVIOR,
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.DECISION_MODEL,
+        ],
+    )
+    default_labels = DEFAULT_LABELS
+
+    @accepts_system_one_model
     def __init__(
         self,
         model: Optional[Union[str, DeepEvalBaseLLM]] = None,
-        system_one_model: Optional[
-            Union[str, DeepEvalBaseSystemOneModel]
-        ] = None,
+        decision_model: Optional[Union[str, DeepEvalBaseSystemOneModel]] = None,
         eval_mode: Optional[ClassifierEvalModeName] = None,
         include_reason: bool = True,
         allow_none: bool = False,
@@ -52,7 +74,7 @@ class EscalationClassifier(Classifier):
             name="escalation",
             labels=list(DEFAULT_LABELS),
             model=model,
-            system_one_model=system_one_model,
+            decision_model=decision_model,
             eval_mode=eval_mode,
             include_reason=include_reason,
             allow_none=allow_none,

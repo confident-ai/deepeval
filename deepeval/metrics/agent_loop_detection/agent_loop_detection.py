@@ -2,6 +2,13 @@ import json
 from difflib import SequenceMatcher
 from typing import Optional, List, Tuple, Dict
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorSystem,
+    EvaluatorTarget,
+)
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from deepeval.metrics import BaseMetric
 from deepeval.metrics.utils import (
@@ -115,6 +122,23 @@ class AgentLoopDetectionMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    requires_trace = True
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether an AI agent got stuck repeating itself, by checking its trace in code for repeated identical tool calls, near-identical consecutive LLM outputs and cycles in the call graph.",
+        use_when=[
+            "Finding runs where an AI agent loops on the same tool call or reasoning step.",
+            "You have a trace of the agent's run and need a free, repeatable check with no model call.",
+        ],
+        avoid_when=[
+            "You want a judgement of whether each step was necessary for the task, not only whether steps repeat; use step_efficiency.",
+            "You want to know whether the agent achieved its task; use task_completion.",
+        ],
+        systems=[EvaluatorSystem.AI_AGENT],
+        concern=EvaluatorConcern.EFFICIENCY,
+        targets=[EvaluatorTarget.TRAJECTORY],
+        eval_modes=[EvaluatorEvalMode.DETERMINISTIC],
+        score_meaning="1 means no loop pattern was found in the trace; 0 means severe looping in every enabled check, or that the test case had no trace.",
+    )
 
     def __init__(
         self,
