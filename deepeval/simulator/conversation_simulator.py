@@ -450,8 +450,9 @@ class ConversationSimulator:
         self.is_callback_async = inspect.iscoroutinefunction(
             self.model_callback
         )
+        if max_concurrent < 0:
+            raise ValueError("max_concurrent cannot be negative")
         self.max_concurrent = max_concurrent
-        self.semaphore = asyncio.Semaphore(max_concurrent)
         self.async_mode = async_mode
         self.language = language
         self.simulated_conversations: List[ConversationalTestCase] = []
@@ -641,11 +642,14 @@ class ConversationSimulator:
         self._check_parallel_calls(len(conversational_goldens))
         self.simulation_cost = 0 if self.using_native_model else None
 
+        # A contended semaphore binds to the loop running this batch.
+        semaphore = asyncio.Semaphore(self.max_concurrent)
+
         async def simulate_conversations(
             golden: ConversationalGolden,
             conversation_index: int,
         ):
-            async with self.semaphore:
+            async with semaphore:
                 return await self._a_simulate_single_conversation(
                     golden=golden,
                     max_user_simulations=max_user_simulations,

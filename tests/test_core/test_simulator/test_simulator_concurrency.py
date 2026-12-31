@@ -117,3 +117,41 @@ def test_text_mode_still_waits_for_the_stopping_check():
     simulator.simulate([_golden()], max_user_simulations=2)
 
     assert not model.overlaps("ConversationCompletion", "SimulatedInput")
+
+
+def test_reuse_simulator_across_event_loops(monkeypatch):
+    active = 0
+    peak = 0
+
+    async def reply(input: str):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        try:
+            # Give the second conversation a chance to wait for its permit.
+            await asyncio.sleep(0)
+            return await async_static_callback(input)
+        finally:
+            active -= 1
+
+    simulator = ConversationSimulator(
+        simulator_model=StaticSimulatorModel(),
+        model_callback=reply,
+        max_concurrent=1,
+    )
+    for _ in range(2):
+        loop = asyncio.new_event_loop()
+        monkeypatch.setattr(
+            "deepeval.simulator.conversation_simulator.get_or_create_event_loop",
+            lambda: loop,
+        )
+        try:
+            results = simulator.simulate(
+                [_golden(), _golden()], max_user_simulations=1, stream=False
+            )
+            assert len(results) == 2
+            assert all(len(case.turns) == 2 for case in results)
+        finally:
+            loop.close()
+
+    assert peak == 1
