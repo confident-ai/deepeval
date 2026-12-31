@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 import {
   AnswerRelevancyMetric,
+  ArgumentCorrectnessMetric,
   FaithfulnessMetric,
   MultiTurnMCPUseMetric,
   RoleAdherenceMetric,
@@ -324,6 +325,25 @@ describe("evaluate()", () => {
     displayConfig: { showIndicator: false, printResults: false },
     cacheConfig: { useCache: false, writeCache: false },
   };
+
+  it("keeps the no-tool score when another metric uses System One", async () => {
+    const model = jev();
+    const { testResults } = await evaluate(
+      [makeCase({ toolsCalled: [] })],
+      [
+        jevJudged(ArgumentCorrectnessMetric, model),
+        jevJudged(AnswerRelevancyMetric, model),
+      ],
+      options,
+    );
+
+    expect(testResults[0].metricsData?.[0]).toMatchObject({
+      score: 1,
+      reason: "No tool calls provided",
+    });
+    expect(model.calls).toHaveLength(1);
+    expect(model.calls[0].state.test_case).not.toHaveProperty("tools_called");
+  });
 
   it.each([
     [
