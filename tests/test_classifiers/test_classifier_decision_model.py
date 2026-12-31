@@ -55,11 +55,11 @@ def _answering(choices=None, nouls=None):
 def _classifier(jev, **kwargs):
     kwargs.setdefault("labels", LABELS)
     kwargs.setdefault("allow_none", True)
+    kwargs.setdefault("async_mode", False)
     return Classifier(
         name="topic",
         eval_mode="decision_model",
         decision_model=jev,
-        async_mode=False,
         **kwargs,
     )
 
@@ -214,6 +214,27 @@ def test_discovered_label_below_its_confidence_is_dropped():
     )
     assert classifier.label is None
     assert classifier.reason == "The decision model found no label that fits."
+
+
+class BrokenModel(ReplyModel):
+    def respond(self, prompt):
+        raise TypeError("bad call")
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_a_bug_in_the_discovery_model_is_raised(async_mode):
+    classifier = _classifier(
+        FakeSystemOneModel(
+            answers=[SystemOneAnswers(choices={"0": _choice("Billing", 0.5)})]
+        ),
+        async_mode=async_mode,
+        review_config=ReviewConfig(min_confidence=0.8),
+        label_discovery_config=LabelDiscoveryConfig(
+            model=BrokenModel(), min_confidence=0.8
+        ),
+    )
+    with pytest.raises(TypeError, match="bad call"):
+        classifier.classify(TEST_CASE, _show_indicator=False)
 
 
 def test_confident_declared_label_skips_discovery():

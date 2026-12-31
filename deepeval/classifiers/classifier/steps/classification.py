@@ -1,8 +1,5 @@
-import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, List, Type, Union
-
-from openai import APIError
 
 from deepeval.classifiers.classifier.schema import (
     ClassificationResult,
@@ -22,8 +19,19 @@ if TYPE_CHECKING:
 MAX_GENERATION_ATTEMPTS = 2
 
 # A failed provider call during review or label merging keeps the label
-# rather than failing the whole classification.
-PROVIDER_ERRORS = (APIError, asyncio.TimeoutError, TimeoutError)
+# rather than failing the whole classification. Every provider's SDK raises
+# its own errors, and a custom model can raise anything.
+PROVIDER_ERRORS = (Exception,)
+
+# These point to a bug or a missing package, not to a failed call, so they are
+# raised. Check them before PROVIDER_ERRORS.
+CODE_ERRORS = (
+    TypeError,
+    AttributeError,
+    NameError,
+    ImportError,
+    NotImplementedError,
+)
 
 OutputSchema = Type[Union[ClassificationResult, ClassificationResults]]
 

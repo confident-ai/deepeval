@@ -26,7 +26,7 @@ def _classify(reply, **kwargs):
         name="t",
         labels=kwargs.pop("labels", LABELS),
         model=kwargs.pop("model", None) or ReplyModel(reply),
-        async_mode=False,
+        async_mode=kwargs.pop("async_mode", False),
         **kwargs,
     )
     classifier.classify(CASE, _show_indicator=False)
@@ -157,48 +157,70 @@ def test_tiny_budget_is_rejected():
         Classifier(name="t", labels=LABELS, max_content_chars=3)
 
 
+class ProviderError(Exception):
+    """A failed call to a provider other than OpenAI, or to a custom model.
+    Their errors do not derive from ``openai.APIError``."""
+
+
+PROVIDER_FAILURES = [
+    openai.APITimeoutError(request=httpx.Request("POST", "http://m")),
+    ProviderError("529 overloaded"),
+]
+
+
 class ShortEmbedding(WordEmbedding):
     def embed_texts(self, texts):
         return super().embed_texts(texts)[:1]
 
 
 class FailingEmbedding(WordEmbedding):
+    def __init__(self, error=PROVIDER_FAILURES[0]):
+        self.error = error
+
     def embed_texts(self, texts):
-        raise openai.APITimeoutError(request=httpx.Request("POST", "http://e"))
+        raise self.error
 
 
-@pytest.mark.parametrize("embedding", [ShortEmbedding(), FailingEmbedding()])
-def test_a_failed_embedding_falls_back_to_shared_words(embedding):
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "embedding",
+    [ShortEmbedding(), *(FailingEmbedding(e) for e in PROVIDER_FAILURES)],
+)
+def test_a_failed_embedding_falls_back_to_shared_words(embedding, async_mode):
     classifier = _classify(
         {"label": "Refund Delay", "reason": "r", "new_label_description": "d"},
         labels=[Label("pricing", "Asks a price.")],
         label_discovery_config=LabelDiscoveryConfig(embedding_model=embedding),
+        async_mode=async_mode,
     )
     assert classifier.label == "Refund Delay" and classifier.error is None
 
 
 class FailingCallModel(ReplyModel):
-    def __init__(self, reply, failing_prompt):
+    def __init__(self, reply, failing_prompt, error):
         super().__init__(reply)
         self.failing_prompt = failing_prompt
+        self.error = error
 
     def respond(self, prompt):
         if self.failing_prompt in prompt:
-            raise openai.APITimeoutError(
-                request=httpx.Request("POST", "http://m")
-            )
+            raise self.error
         return self.reply
 
 
-def test_a_review_the_provider_fails_keeps_the_label_unreviewed():
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("error", PROVIDER_FAILURES, ids=["openai", "other"])
+def test_a_review_the_provider_fails_keeps_the_label_unreviewed(
+    error, async_mode
+):
     classifier = Classifier(
         name="t",
         labels=LABELS,
         model=FailingCallModel(
-            {"label": LABELS[0].name, "reason": "r"}, "Label:\n"
+            {"label": LABELS[0].name, "reason": "r"}, "Label:\n", error
         ),
         review_config=ReviewConfig(),
-        async_mode=False,
+        async_mode=async_mode,
     )
     classifier.classify(CASE, _show_indicator=False)
     assert classifier.label == LABELS[0].name
@@ -207,7 +229,11 @@ def test_a_review_the_provider_fails_keeps_the_label_unreviewed():
     assert review.kept and review.reason == "The reviewer did not respond."
 
 
-def test_a_merge_judge_the_provider_fails_keeps_the_new_label():
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("error", PROVIDER_FAILURES, ids=["openai", "other"])
+def test_a_merge_judge_the_provider_fails_keeps_the_new_label(
+    error, async_mode
+):
     classifier = _classify(
         {"label": "Refund Delay", "reason": "r", "new_label_description": "d"},
         labels=[Label("Refund Request", "Asks for a refund.")],
@@ -218,12 +244,57 @@ def test_a_merge_judge_the_provider_fails_keeps_the_new_label():
                 "new_label_description": "d",
             },
             "newly proposed classifier label",
+            error,
         ),
         label_discovery_config=LabelDiscoveryConfig(
             embedding_model=FailingEmbedding()
         ),
+        async_mode=async_mode,
     )
     assert classifier.label == "Refund Delay" and classifier.error is None
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "error", [TypeError("bad call"), AttributeError("no text"), ImportError()]
+)
+@pytest.mark.parametrize("step", ["review", "merge", "embedding"])
+def test_a_bug_in_a_custom_model_is_not_taken_for_a_failed_call(
+    step, error, async_mode
+):
+    reply = {"label": "Refund Delay", "reason": "r"}
+    kwargs = {
+        "review": dict(
+            model=FailingCallModel(
+                {"label": LABELS[0].name, "reason": "r"}, "Label:\n", error
+            ),
+            review_config=ReviewConfig(),
+        ),
+        "merge": dict(
+            labels=[Label("Refund Request", "Asks for a refund.")],
+            model=FailingCallModel(
+                {**reply, "new_label_description": "d"},
+                "newly proposed classifier label",
+                error,
+            ),
+            label_discovery_config=LabelDiscoveryConfig(
+                embedding_model=FailingEmbedding()
+            ),
+        ),
+        "embedding": dict(
+            labels=[Label("pricing", "Asks a price.")],
+            label_discovery_config=LabelDiscoveryConfig(
+                embedding_model=FailingEmbedding(error)
+            ),
+        ),
+    }[step]
+    with pytest.raises(type(error)) as raised:
+        _classify(
+            {**reply, "new_label_description": "d"},
+            async_mode=async_mode,
+            **kwargs,
+        )
+    assert raised.value is error
 
 
 def test_turn_metadata_reaches_the_judge():

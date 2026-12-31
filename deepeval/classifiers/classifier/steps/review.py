@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, List, Optional, Union
 
 from deepeval.classifiers.classifier.schema import LabelReview
 from deepeval.classifiers.classifier.steps.classification import (
+    CODE_ERRORS,
     MAX_GENERATION_ATTEMPTS,
     PROVIDER_ERRORS,
 )
@@ -79,6 +80,8 @@ def _review(
         except (ValueError, DeepEvalError) as error:
             logger.warning(f"Unreadable review: {error}")
             classifier.error = None
+        except CODE_ERRORS:
+            raise
         except PROVIDER_ERRORS as error:
             logger.warning(f"Review call failed; keeping the label: {error}")
             return _NO_RESPONSE
@@ -101,6 +104,8 @@ async def _a_review(
         except (ValueError, DeepEvalError) as error:
             logger.warning(f"Unreadable review: {error}")
             classifier.error = None
+        except CODE_ERRORS:
+            raise
         except PROVIDER_ERRORS as error:
             logger.warning(f"Review call failed; keeping the label: {error}")
             return _NO_RESPONSE
