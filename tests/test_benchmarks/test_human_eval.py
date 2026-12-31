@@ -45,6 +45,12 @@ def test_humaneval_scores_every_problem_with_the_selected_entry_point(reverse):
     assert benchmark.predictions["Correct"].tolist() == (
         [0, 1] if reverse else [1, 0]
     )
+    scores = benchmark.task_scores
+    assert list(scores.columns) == ["Task", "Score", "Task ID"]
+    assert scores.set_index("Task ID")["Score"].to_dict() == {
+        "HumanEval/53": 1,
+        "HumanEval/85": 0,
+    }
     assert result.overall_accuracy == 0.5
 
 

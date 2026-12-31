@@ -154,7 +154,7 @@ class HumanEval(DeepEvalBaseBenchmark):
                 print(
                     f"HumanEval Task Accuracy (task={task.value}): {task_correct}"
                 )
-                scores_row.append((task.value, task_correct))
+                scores_row.append((task.value, task_correct, golden.id))
 
             # Calculate overall accuracy
             overall_accuracy = (
@@ -176,7 +176,7 @@ class HumanEval(DeepEvalBaseBenchmark):
                 ],
             )
             self.task_scores = pd.DataFrame(
-                scores_row, columns=["Task", "Score"]
+                scores_row, columns=["Task", "Score", "Task ID"]
             )
             self.overall_score = overall_accuracy
 
