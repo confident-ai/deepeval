@@ -4,6 +4,7 @@ from tenacity import Retrying, wait_fixed, retry_if_exception_type
 from tenacity.wait import wait_base
 from tenacity.stop import stop_after_attempt, stop_base
 from deepeval.utils import (
+    batcher,
     convert_keys_to_snake_case,
     read_env_int,
     read_env_float,
@@ -13,6 +14,14 @@ from deepeval.utils import (
 from deepeval.evaluate.utils import _is_metric_successful
 from deepeval.models.retry_policy import dynamic_wait, dynamic_stop
 from tests.test_core.stubs import DummyProgress
+
+
+@pytest.mark.parametrize("batch_size", [0, -1])
+def test_batcher_rejects_invalid_size_before_consuming_input(batch_size):
+    items = iter([1, 2])
+    with pytest.raises(ValueError, match="batch_size"):
+        next(batcher(items, batch_size=batch_size))
+    assert list(items) == [1, 2]
 
 
 def test_read_env_int_valid(monkeypatch):
