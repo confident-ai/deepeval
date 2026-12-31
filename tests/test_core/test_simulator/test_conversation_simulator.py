@@ -118,6 +118,22 @@ def test_invalid_max_user_simulations():
         simulator.simulate([golden], max_user_simulations=0)
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_simulated_conversation_preserves_golden_tags(async_mode):
+    golden = ConversationalGolden(
+        scenario="Reschedule a flight", tags=["travel", "rescheduling"]
+    )
+    simulator = ConversationSimulator(
+        model_callback=static_callback,
+        simulator_model=StaticSimulatorModel(),
+        async_mode=async_mode,
+    )
+
+    (case,) = simulator.simulate([golden], max_user_simulations=1, stream=False)
+
+    assert case.tags == ["travel", "rescheduling"]
+
+
 def test_custom_simulation_template_is_used():
     class FormalTemplate(SimulationTemplate):
         @staticmethod
