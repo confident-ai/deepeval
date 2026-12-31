@@ -273,24 +273,32 @@ def connect(db_path: "str | Path") -> sqlite3.Connection:
     return conn
 
 
-def _ensure_schema(conn: sqlite3.Connection) -> None:
+def _schema_version(conn: sqlite3.Connection) -> int:
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version == SCHEMA_VERSION:
-        return
     if version > SCHEMA_VERSION:
         raise sqlite3.OperationalError(
             f"deepeval.db schema version {version} is newer than this "
             f"deepeval supports ({SCHEMA_VERSION}); please upgrade deepeval."
         )
+    return version
+
+
+def _ensure_schema(conn: sqlite3.Connection) -> None:
+    if _schema_version(conn) == SCHEMA_VERSION:
+        return
     # `executescript` issues a COMMIT first, so drive the transaction by hand:
     # every pending step plus the version stamp land atomically, and a crash
     # midway leaves the file at its old version for the next open to retry.
-    conn.execute("BEGIN")
+    # Another opener can finish an upgrade between the fast check and
+    # acquiring the write lock. Only plan migrations once we own that lock.
+    conn.execute("BEGIN IMMEDIATE")
     try:
+        version = _schema_version(conn)
         for step in range(version + 1, SCHEMA_VERSION + 1):
             for statement in _split_statements(_MIGRATIONS[step]):
                 conn.execute(statement)
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        if version < SCHEMA_VERSION:
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")

@@ -341,6 +341,39 @@ class TestSchemaUpgrade:
         sqlite_store.connect(db).close()
         assert _user_version(db) == 2
 
+    @pytest.mark.parametrize("other_version", [2, 3])
+    def test_another_writer_upgrades_before_begin(
+        self, tmp_path: Path, future_release, other_version: int
+    ):
+        db = tmp_path / "deepeval.db"
+        sqlite_store.write_test_run(_make_test_run(with_cases=False), db)
+        store = future_release()
+
+        # Interleave a real second connection just before the first one
+        # starts its transaction, without timing sleeps or thread scheduling.
+        class InterleavedConnection(sqlite3.Connection):
+            def execute(self, sql, *args, **kwargs):
+                if sql.startswith("BEGIN"):
+                    with closing(sqlite3.connect(db)) as other, other:
+                        other.execute("BEGIN")
+                        other.execute(_PROBE_MIGRATION)
+                        other.execute(f"PRAGMA user_version = {other_version}")
+                return super().execute(sql, *args, **kwargs)
+
+        with closing(
+            sqlite3.connect(db, factory=InterleavedConnection)
+        ) as conn:
+            if other_version == store.SCHEMA_VERSION:
+                store._ensure_schema(conn)
+            else:
+                with pytest.raises(sqlite3.OperationalError, match="newer"):
+                    store._ensure_schema(conn)
+            assert not conn.in_transaction
+
+        assert _user_version(db) == other_version
+        assert "_probe" in _columns(db, "test_runs")
+        assert _q(db, "SELECT count(*) FROM test_runs")[0][0] == 1
+
     def test_fresh_file_applies_all_steps(self, tmp_path: Path, future_release):
         db = tmp_path / "deepeval.db"
         future_release()
