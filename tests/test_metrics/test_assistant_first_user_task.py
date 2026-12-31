@@ -177,3 +177,34 @@ def test_goal_accuracy_a_measure_sends_user_request_to_judge():
         )
     )
     assert any(REQUEST.content in prompt for prompt in judge.prompts)
+
+
+def test_goal_accuracy_steps_hold_one_assistant_turn_each():
+    steps = [
+        Turn(role="assistant", content="STEP-A"),
+        Turn(role="assistant", content="STEP-B"),
+        Turn(role="assistant", content="STEP-C"),
+    ]
+    metric = GoalAccuracyMetric(model=_StubLLM(), eval_mode="llm")
+    (goal,) = metric._goal_and_steps_taken(_units([REQUEST, *steps]))
+
+    assert len(goal.steps_taken) == 3
+    assert goal.steps_taken[0].count("STEP-A") == 1
+    assert "STEP-B" not in goal.steps_taken[0]
+    assert "STEP-A" not in goal.steps_taken[1]
+    assert goal.steps_taken[1].count("STEP-B") == 1
+    assert "STEP-A" not in goal.steps_taken[2]
+    assert goal.steps_taken[2].count("STEP-C") == 1
+
+
+def test_goal_accuracy_prompt_text_lists_each_turn_once():
+    steps = [
+        Turn(role="assistant", content="STEP-A"),
+        Turn(role="assistant", content="STEP-B"),
+    ]
+    metric = GoalAccuracyMetric(model=_StubLLM(), eval_mode="llm")
+    (goal,) = metric._goal_and_steps_taken(_units([REQUEST, *steps]))
+    rendered = "\n".join(goal.steps_taken)
+
+    assert rendered.count("STEP-A") == 1
+    assert rendered.count("STEP-B") == 1

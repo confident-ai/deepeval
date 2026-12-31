@@ -40,7 +40,6 @@ from deepeval.metrics.goal_accuracy.schema import (
 )
 from deepeval.templates import make_template_class
 
-
 GoalAccuracyTemplate = make_template_class("GoalAccuracyMetric")
 
 GOAL_ACCURACY_LEVELS = [
@@ -243,14 +242,16 @@ class GoalAccuracyMetric(BaseConversationalMetric):
             user_messages = "User messages: \n"
             for turn in user_turns:
                 user_messages += turn.content + "\n"
-            new_goal_steps = GoalSteps(user_goal=user_messages, steps_taken=[])
-            assistant_messages = "Assistant messages: \n"
+            steps_taken = []
             for turn in later_turns:
                 if turn.role == "assistant":
-                    assistant_messages += f"{turn.content} \n"
+                    step = f"Assistant messages: \n{turn.content} \n"
                     if turn.tools_called:
-                        assistant_messages += f"Tools called: \n{print_tools_called(turn.tools_called)} \n"
-                    new_goal_steps.steps_taken.append(assistant_messages)
+                        step += f"Tools called: \n{print_tools_called(turn.tools_called)} \n"
+                    steps_taken.append(step)
+            new_goal_steps = GoalSteps(
+                user_goal=user_messages, steps_taken=steps_taken
+            )
             goal_and_steps_taken.append(new_goal_steps)
         return goal_and_steps_taken
 
