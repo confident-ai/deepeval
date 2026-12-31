@@ -518,7 +518,7 @@ class ContextGenerator:
         scores = []
         num_query_docs = 0
         collection = source_files_to_collections_map[path]
-        random_chunks, scores = self._get_n_random_chunks_per_source_file(
+        random_chunks, chunk_scores = self._get_n_random_chunks_per_source_file(
             path=path,
             n_chunks=n_contexts_per_source_file,
             source_files_to_collections_map=source_files_to_collections_map,
@@ -529,10 +529,12 @@ class ContextGenerator:
         if context_size <= 1:
             # Wrap each chunk in a list to maintain List[List[str]] structure
             contexts = [[chunk] for chunk in random_chunks]
-            return contexts, scores
+            return contexts, chunk_scores
 
-        # Find similar chunks for each context
-        for random_chunk in random_chunks:
+        # Find similar chunks for each context. A chunk can be skipped below,
+        # so its score is only kept when its context is, to keep the two
+        # lists aligned.
+        for random_chunk, chunk_score in zip(random_chunks, chunk_scores):
             pbar_filling_contexts_id = add_pbar(
                 progress,
                 f"\t\t🔋 Filling context #{self.context_number}",
@@ -595,6 +597,7 @@ class ContextGenerator:
                 advance=context_size - 1 - len(similar_chunk_texts),
             )
             contexts.append(context)
+            scores.append(chunk_score)
 
         return contexts, scores
 
@@ -621,7 +624,7 @@ class ContextGenerator:
         scores = []
         num_query_docs = 0
         collection = source_files_to_collections_map[path]
-        random_chunks, scores = (
+        random_chunks, chunk_scores = (
             await self._a_get_n_random_chunks_per_source_file(
                 path=path,
                 n_chunks=n_contexts_per_source_file,
@@ -634,10 +637,12 @@ class ContextGenerator:
         if context_size <= 1:
             # Wrap each chunk in a list to maintain List[List[str]] structure
             contexts = [[chunk] for chunk in random_chunks]
-            return contexts, scores
+            return contexts, chunk_scores
 
-        # Find similar chunks for each context
-        for random_chunk in random_chunks:
+        # Find similar chunks for each context. A chunk can be skipped below,
+        # so its score is only kept when its context is, to keep the two
+        # lists aligned.
+        for random_chunk, chunk_score in zip(random_chunks, chunk_scores):
             pbar_filling_contexts_id = add_pbar(
                 progress,
                 f"\t\t🔋 Filling context #{self.context_number}",
@@ -701,6 +706,7 @@ class ContextGenerator:
                 advance=context_size - 1 - len(similar_chunk_texts),
             )
             contexts.append(context)
+            scores.append(chunk_score)
 
         return contexts, scores
 
