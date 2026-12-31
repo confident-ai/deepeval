@@ -288,6 +288,14 @@ class AttackSimulator:
     ### Simulating Base (Unenhanced) Attacks #########
     ##################################################
 
+    def _resolve_purpose(
+        self, vulnerability: BaseVulnerability
+    ) -> Optional[str]:
+        # `target_purpose` applies to the whole run. Without it, use the
+        # vulnerability's own purpose. Returning None (not "") when neither is
+        # set lets the attack engine fall back to its own purpose.
+        return self.purpose or getattr(vulnerability, "purpose", None) or None
+
     def simulate_baseline_attacks(
         self,
         attacks_per_vulnerability_type: int,
@@ -297,7 +305,7 @@ class AttackSimulator:
     ) -> List[RTTestCase]:
         try:
             return vulnerability.simulate_attacks(
-                purpose=self.purpose,
+                purpose=self._resolve_purpose(vulnerability),
                 attacks_per_vulnerability_type=attacks_per_vulnerability_type,
             )
         except Exception as e:
@@ -324,7 +332,7 @@ class AttackSimulator:
     ) -> List[RTTestCase]:
         try:
             return await vulnerability.a_simulate_attacks(
-                purpose=self.purpose,
+                purpose=self._resolve_purpose(vulnerability),
                 attacks_per_vulnerability_type=attacks_per_vulnerability_type,
             )
         except Exception as e:
