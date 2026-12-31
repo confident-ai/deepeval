@@ -724,19 +724,19 @@ def extract_trace_test_results(trace_api: TraceApi) -> List[TestResult]:
     # ``update_metric_data``; emitting them again here was the root cause of an
     # extra dashboard panel (wrong ``name`` / ``success`` vs the main case).
     # extract base span results
-    for span in trace_api.base_spans:
+    for span in trace_api.base_spans or []:
         test_results.extend(extract_span_test_results(span))
     # extract agent span results
-    for span in trace_api.agent_spans:
+    for span in trace_api.agent_spans or []:
         test_results.extend(extract_span_test_results(span))
     # extract llm span results
-    for span in trace_api.llm_spans:
+    for span in trace_api.llm_spans or []:
         test_results.extend(extract_span_test_results(span))
     # extract retriever span results
-    for span in trace_api.retriever_spans:
+    for span in trace_api.retriever_spans or []:
         test_results.extend(extract_span_test_results(span))
     # extract tool span results
-    for span in trace_api.tool_spans:
+    for span in trace_api.tool_spans or []:
         test_results.extend(extract_span_test_results(span))
 
     return test_results

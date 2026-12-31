@@ -33,6 +33,8 @@ class DisplayConfig:
     # saves the full TestRun as a structured JSON readable by AI tools.
     file_type: Literal["html", "md"] = None
     file_output_dir: Optional[str] = None
+    # Optional file path for a JUnit XML report that CI systems can show.
+    junit_xml_path: Optional[str] = None
 
 
 @dataclass

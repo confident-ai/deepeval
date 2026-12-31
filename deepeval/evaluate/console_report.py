@@ -10,6 +10,7 @@ from rich.tree import Tree
 from rich.terminal_theme import TerminalTheme
 
 from deepeval.evaluate.configs import DisplayConfig
+from deepeval.evaluate.junit import export_junit_xml
 from deepeval.evaluate.types import TestResult
 from deepeval.test_run.test_run import TestRunResultDisplay
 
@@ -641,7 +642,16 @@ def render_and_export_report(
     identifier: Optional[str],
 ):
     """Print the results to the terminal and export the full report to
-    ``display_config.file_output_dir``, as ``display_config`` asks."""
+    ``display_config.file_output_dir``, as ``display_config`` asks. Also
+    write a JUnit XML report to ``display_config.junit_xml_path`` when set."""
+    if display_config.junit_xml_path:
+        path = export_junit_xml(
+            test_results,
+            display_config.junit_xml_path,
+            suite_name=identifier,
+        )
+        print(f"✅ JUnit XML report saved to: {path}")
+
     if (
         display_config.print_results
         or display_config.file_output_dir is not None
