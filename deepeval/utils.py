@@ -19,7 +19,8 @@ from typing import Any, Dict, List, Optional, Protocol, Sequence, Union
 from collections.abc import Iterable
 from dataclasses import asdict, is_dataclass
 from pydantic import BaseModel
-from rich.progress import Progress
+from rich import get_console
+from rich.progress import Progress, ProgressColumn
 from rich.console import Console, Theme
 
 from deepeval.errors import DeepEvalError
@@ -765,6 +766,24 @@ def clean_nested_dict(data):
         return data.replace("\x00", "")
     else:
         return data
+
+
+def evaluation_progress(
+    *columns: ProgressColumn,
+    console: Optional[Console] = None,
+    transient: bool = False,
+) -> Progress:
+    console = console if console is not None else get_console()
+    # IPython's plain-text display publisher writes back to stdout. Sending
+    # that write through Rich's notebook display again causes recursion.
+    redirect = not console.is_jupyter
+    return Progress(
+        *columns,
+        console=console,
+        transient=transient,
+        redirect_stdout=redirect,
+        redirect_stderr=redirect,
+    )
 
 
 def update_pbar(

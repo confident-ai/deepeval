@@ -19,7 +19,7 @@ from deepeval.metrics import (
 from deepeval.test_case import LLMTestCase, ConversationalTestCase
 from deepeval.test_run.cache import CachedTestCase, Cache
 from deepeval.telemetry import record_metric
-from deepeval.utils import update_pbar
+from deepeval.utils import evaluation_progress, update_pbar
 from deepeval.config.settings import get_settings
 
 if TYPE_CHECKING:
@@ -100,7 +100,7 @@ def metric_progress_indicator(
     console = Console(file=sys.stderr)  # Direct output to standard error
     try:
         if _show_indicator:
-            with Progress(
+            with evaluation_progress(
                 SpinnerColumn(style="rgb(106,0,255)"),
                 BarColumn(bar_width=60),
                 TextColumn("[progress.description]{task.description}"),
@@ -238,7 +238,7 @@ async def measure_metrics_with_indicator(
     """``on_metric_measured`` is called with each metric as soon as it has a
     result, so callers can report metrics one by one."""
     if show_indicator:
-        with Progress(
+        with evaluation_progress(
             SpinnerColumn(style="rgb(106,0,255)"),
             BarColumn(bar_width=60),
             TextColumn("[progress.description]{task.description}"),
@@ -383,7 +383,7 @@ async def classify_with_indicator(
         return
 
     if show_indicator:
-        with Progress(
+        with evaluation_progress(
             SpinnerColumn(style="rgb(106,0,255)"),
             BarColumn(bar_width=60),
             TextColumn("[progress.description]{task.description}"),
