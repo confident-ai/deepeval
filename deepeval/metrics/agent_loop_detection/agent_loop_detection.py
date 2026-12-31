@@ -91,7 +91,7 @@ class AgentLoopDetectionMetric(BaseMetric):
     3. **Call Graph Cycles** — DFS on the nested ``children`` tree.  A
        cycle is flagged when a span with the same ``type:name:input_hash``
        label appears twice on the same root-to-leaf ancestry path.
-       Including a truncated input hash in the label reduces false
+       Including a short digest of the complete input in the label reduces false
        positives when two structurally different spans happen to share a
        name (see *Limitations* in the metric documentation).
 
@@ -109,7 +109,7 @@ class AgentLoopDetectionMetric(BaseMetric):
     ~~~~~~~~~~~
     * **Cycle detection** relies on ``type:name:input_hash`` identity.
       Two genuinely different spans that share the same type, name, *and*
-      a truncated input hash could still be false-positived.  The trace
+      a colliding input digest could still be false-positived.  The trace
       dict (``_trace_dict``) does not expose span UUIDs, so this is the
       best available heuristic.
     * **Stagnation detection** uses structural text similarity (bigram
@@ -386,7 +386,9 @@ class AgentLoopDetectionMetric(BaseMetric):
                 raw = json.dumps(raw, sort_keys=True)
             except (TypeError, ValueError):
                 raw = str(raw)
-        return hashlib.sha256(str(raw).encode("utf-8")).hexdigest()[:16]
+        return hashlib.sha256(
+            str(raw).encode("utf-8", "surrogatepass")
+        ).hexdigest()[:16]
 
     def _score_call_graph_cycles(
         self, trace_dict: Optional[Dict]
@@ -402,7 +404,7 @@ class AgentLoopDetectionMetric(BaseMetric):
         different spans that happen to share the same ``type:name`` (e.g.
         ``agent:planner`` at the root and a delegated ``agent:planner``
         with different input deeper in the tree) would be false-positived.
-        Incorporating a truncated input hash makes the label specific
+        Incorporating a digest of the complete input makes the label specific
         enough to avoid this while still detecting true recursive loops
         (which, by definition, pass the same or similar input back).
 
