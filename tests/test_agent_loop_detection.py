@@ -372,7 +372,6 @@ def test_reordered_stagnation_detected():
     assert metric.score_breakdown["reasoning_stagnation"] < 1.0
 
 
-
 # ---------------------------------------------------------------------------
 # Regression: inputs sharing a long (>64 char) prefix must not look identical
 # ---------------------------------------------------------------------------
@@ -395,9 +394,7 @@ def test_long_shared_prefix_inputs_are_not_a_false_cycle():
     assert input_a[:64] == input_b[:64]
     assert input_a != input_b
 
-    inner_planner = _make_tool_span(
-        "planner", {"query": input_b}, children=[]
-    )
+    inner_planner = _make_tool_span("planner", {"query": input_b}, children=[])
     outer_planner = _make_tool_span(
         "planner",
         {"query": input_a},
@@ -419,3 +416,17 @@ def test_long_shared_prefix_inputs_are_not_a_false_cycle():
     # Different inputs -> different labels -> no cycle.
     assert metric.score_breakdown["call_graph_cycles"] == 1.0
     assert metric.success is True
+
+
+def test_input_hash_handles_unpaired_surrogates_in_plain_string_input():
+    """Plain-string trace inputs may contain unpaired surrogates.
+
+    They can arrive via JSON containing a lone surrogate escape or via
+    filenames decoded with surrogateescape. Hashing must not raise
+    UnicodeEncodeError, and distinct surrogates must stay distinct.
+    """
+    first = AgentLoopDetectionMetric._input_hash({"input": "prefix \ud800"})
+    second = AgentLoopDetectionMetric._input_hash({"input": "prefix \ud801"})
+
+    assert len(first) == 16
+    assert first != second
