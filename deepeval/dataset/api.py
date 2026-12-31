@@ -10,6 +10,7 @@ from deepeval.dataset.golden import (
     ConversationalGolden,
     Golden,
     InterruptionBehavior,
+    prepared_for_api,
 )
 
 
@@ -23,10 +24,13 @@ class APIDataset(BaseModel):
 
     @model_validator(mode="after")
     def prepare_goldens_for_api(self):
-        for golden in self.goldens or []:
-            golden._prepare_for_api()
-        for golden in self.conversational_goldens or []:
-            golden._prepare_for_api()
+        if self.goldens:
+            self.goldens = [prepared_for_api(golden) for golden in self.goldens]
+        if self.conversational_goldens:
+            self.conversational_goldens = [
+                prepared_for_api(golden)
+                for golden in self.conversational_goldens
+            ]
         return self
 
 
@@ -39,10 +43,13 @@ class APIQueueDataset(BaseModel):
 
     @model_validator(mode="after")
     def prepare_goldens_for_api(self):
-        for golden in self.goldens or []:
-            golden._prepare_for_api()
-        for golden in self.conversational_goldens or []:
-            golden._prepare_for_api()
+        if self.goldens:
+            self.goldens = [prepared_for_api(golden) for golden in self.goldens]
+        if self.conversational_goldens:
+            self.conversational_goldens = [
+                prepared_for_api(golden)
+                for golden in self.conversational_goldens
+            ]
         return self
 
 

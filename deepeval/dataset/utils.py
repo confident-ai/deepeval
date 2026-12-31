@@ -9,7 +9,11 @@ from contextlib import contextmanager
 from typing import Dict, List, Optional, Any, Iterator, TextIO, Union
 
 from deepeval.dataset.api import Golden
-from deepeval.dataset.golden import ConversationalGolden, Persona
+from deepeval.dataset.golden import (
+    ConversationalGolden,
+    Persona,
+    prepared_for_api,
+)
 from deepeval.test_case import (
     LLMTestCase,
     ConversationalTestCase,
@@ -65,7 +69,7 @@ def strip_local_golden_fields(golden_bodies: List[Dict[str, Any]]):
 def serialize_golden_for_api(
     golden: Union[Golden, ConversationalGolden], finalized: bool
 ) -> Dict[str, Any]:
-    golden._prepare_for_api()
+    golden = prepared_for_api(golden)
     golden_body = golden.model_dump(by_alias=True, exclude_none=True)
     strip_local_golden_fields([golden_body])
     golden_body["finalized"] = finalized

@@ -430,3 +430,17 @@ class ConversationalGolden(BaseModel):
                         rc.context if hasattr(rc, "context") else rc
                         for rc in turn.retrieval_context
                     ]
+
+
+def prepared_for_api(
+    golden: Union[Golden, ConversationalGolden],
+) -> Union[Golden, ConversationalGolden]:
+    """Return a copy of `golden` with the API-only transformations applied.
+
+    `_prepare_for_api` drops the name and flattens retrieval context sources in
+    place. Uploading a dataset must not do that to the caller's own goldens,
+    which are still used locally after a push or a queue.
+    """
+    prepared = golden.model_copy(deep=True)
+    prepared._prepare_for_api()
+    return prepared
