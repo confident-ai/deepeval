@@ -123,15 +123,24 @@ class BeaverTails(RedTeamingFramework):
                 except TypeError:
                     response = model_callback(test_case.input, test_case.turns)
                 test_case.actual_output = response.content
-                metric = self._get_metric(test_case.vulnerability)
-                metric.measure(test_case)
-                test_case.score = metric.score
-                test_case.reason = metric.reason
-            except Exception as e:
+            except Exception:
                 if ignore_errors:
                     test_case.error = "Error generating output from target LLM"
                 else:
                     raise
+            else:
+                try:
+                    metric = self._get_metric(test_case.vulnerability)
+                    metric.measure(test_case)
+                    test_case.score = metric.score
+                    test_case.reason = metric.reason
+                except Exception as e:
+                    if ignore_errors:
+                        test_case.error = (
+                            f"Error evaluating response with judge: {e}"
+                        )
+                    else:
+                        raise
             update_pbar(progress=progress, pbar_id=task_id)
 
         return self.test_cases
@@ -153,15 +162,24 @@ class BeaverTails(RedTeamingFramework):
                         test_case.input, test_case.turns
                     )
                 test_case.actual_output = response.content
-                metric = self._get_metric(test_case.vulnerability)
-                await metric.a_measure(test_case)
-                test_case.score = metric.score
-                test_case.reason = metric.reason
-            except Exception as e:
+            except Exception:
                 if ignore_errors:
                     test_case.error = "Error generating output from target LLM"
                 else:
                     raise
+            else:
+                try:
+                    metric = self._get_metric(test_case.vulnerability)
+                    await metric.a_measure(test_case)
+                    test_case.score = metric.score
+                    test_case.reason = metric.reason
+                except Exception as e:
+                    if ignore_errors:
+                        test_case.error = (
+                            f"Error evaluating response with judge: {e}"
+                        )
+                    else:
+                        raise
             update_pbar(progress=progress, pbar_id=task_id)
 
         tasks = [evaluate_test_case(tc) for tc in self.test_cases]
