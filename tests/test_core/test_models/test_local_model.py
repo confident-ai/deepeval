@@ -169,3 +169,76 @@ def test_local_generate_returns_zero_cost(monkeypatch):
     output, cost = model.generate("test prompt")
     assert cost == 0.0
     assert output == "hello"
+
+
+def _local_model_with_response(monkeypatch, response):
+    from unittest.mock import AsyncMock, Mock
+
+    monkeypatch.setenv("LOCAL_MODEL_API_KEY", "test-key")
+    monkeypatch.setenv("LOCAL_MODEL_NAME", "test-model")
+    monkeypatch.setenv("LOCAL_MODEL_BASE_URL", "http://localhost:11434/v1")
+    reset_settings(reload_dotenv=False)
+    _stub_openai_clients(monkeypatch)
+
+    model = LocalModel()
+    sync_client = Mock()
+    sync_client.chat.completions.create.return_value = response
+    async_client = Mock()
+    async_client.chat.completions.create = AsyncMock(return_value=response)
+    model.load_model = lambda async_mode=False: (
+        async_client if async_mode else sync_client
+    )
+    return model
+
+
+def _chat_completion(content, usage):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=usage,
+    )
+
+
+def test_local_generate_cost_carries_token_counts(monkeypatch):
+    from types import SimpleNamespace
+
+    usage = SimpleNamespace(prompt_tokens=120, completion_tokens=30)
+    model = _local_model_with_response(
+        monkeypatch, _chat_completion("hello", usage)
+    )
+
+    output, cost = model.generate("test prompt")
+
+    assert output == "hello"
+    assert cost == 0.0
+    assert (cost.input_tokens, cost.output_tokens) == (120, 30)
+
+
+async def test_local_a_generate_cost_carries_token_counts(monkeypatch):
+    from types import SimpleNamespace
+
+    usage = SimpleNamespace(prompt_tokens=120, completion_tokens=30)
+    model = _local_model_with_response(
+        monkeypatch, _chat_completion("hello", usage)
+    )
+
+    output, cost = await model.a_generate("test prompt")
+
+    assert output == "hello"
+    assert cost == 0.0
+    assert (cost.input_tokens, cost.output_tokens) == (120, 30)
+
+
+def test_local_generate_without_usage_leaves_token_counts_unknown(
+    monkeypatch,
+):
+    # Some OpenAI-compatible servers send no `usage` block.
+    model = _local_model_with_response(
+        monkeypatch, _chat_completion("hello", None)
+    )
+
+    _, cost = model.generate("test prompt")
+
+    assert cost == 0.0
+    assert (cost.input_tokens, cost.output_tokens) == (None, None)

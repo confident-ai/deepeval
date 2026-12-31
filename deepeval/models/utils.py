@@ -63,6 +63,19 @@ def token_cost(
     return None
 
 
+def zero_cost(input_tokens: Any, output_tokens: Any) -> EvaluationCost:
+    """A cost of 0 for a model that is free to call (a local server), still
+    carrying the token counts the server reported. A count that isn't an int
+    is left as ``None``."""
+
+    def count(value: Any) -> Optional[int]:
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        return None
+
+    return EvaluationCost(0.0, count(input_tokens), count(output_tokens))
+
+
 def prompt_audio_tokens(usage: Any) -> int:
     details = getattr(usage, "prompt_tokens_details", None)
     audio_tokens = getattr(details, "audio_tokens", None)

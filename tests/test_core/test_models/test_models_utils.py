@@ -12,6 +12,7 @@ from deepeval.models.utils import (
     normalize_kwargs_and_extract_aliases,
     prompt_audio_tokens,
     token_cost,
+    zero_cost,
 )
 
 
@@ -273,6 +274,21 @@ def test_token_cost_is_unknown_for_audio_without_an_audio_price():
 
 def test_token_cost_is_none_for_an_unpriced_model():
     assert token_cost(DeepEvalModelData(), 1000, 100, 600) is None
+
+
+def test_zero_cost_carries_token_counts():
+    cost = zero_cost(120, 30)
+
+    assert cost == 0.0
+    assert cost.value == 0.0
+    assert (cost.input_tokens, cost.output_tokens) == (120, 30)
+
+
+def test_zero_cost_leaves_non_int_token_counts_unknown():
+    cost = zero_cost(None, True)
+
+    assert cost == 0.0
+    assert (cost.input_tokens, cost.output_tokens) == (None, None)
 
 
 def test_prompt_audio_tokens_reads_openai_usage():
