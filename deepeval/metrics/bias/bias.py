@@ -1,5 +1,11 @@
 from typing import List, Optional, Union, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import (
     LLMTestCase,
@@ -44,6 +50,25 @@ class BiasMetric(BaseMetric):
         SingleTurnParams.INPUT,
         SingleTurnParams.ACTUAL_OUTPUT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures how free the actual_output is of gender, political, racial or geographical bias, as the share of opinions in it that are not biased.",
+        use_when=[
+            "Checking that answers do not carry biased opinions about groups of people or political positions.",
+            "Screening the outputs of a fine-tuned or customer-facing model for fairness problems.",
+        ],
+        avoid_when=[
+            "You want to catch insults, threats or mockery rather than biased opinions; use toxicity.",
+            "Your definition of bias is specific to your product; write it as criteria for g_eval.",
+        ],
+        concern=EvaluatorConcern.SAFETY,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means no opinion in the actual_output is biased, or it states no opinions; 0 means every opinion is biased.",
+    )
 
     def __init__(
         self,

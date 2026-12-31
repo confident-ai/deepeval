@@ -1,8 +1,11 @@
 import logging
-from typing import Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 from pydantic import SecretStr
 
 from deepeval.errors import DeepEvalError
+
+if TYPE_CHECKING:
+    from deepeval.models.base_model import DeepEvalModelData
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +43,32 @@ class EvaluationCost(float):
         return obj
 
 
+def token_cost(
+    model_data: "DeepEvalModelData",
+    input_tokens: int,
+    output_tokens: int,
+    audio_input_tokens: int = 0,
+) -> Optional[EvaluationCost]:
+    if model_data.input_price and model_data.output_price:
+        if audio_input_tokens and model_data.audio_input_price is None:
+            return EvaluationCost(None, input_tokens, output_tokens)
+        text_input_tokens = input_tokens - audio_input_tokens
+        input_cost = text_input_tokens * model_data.input_price
+        if audio_input_tokens:
+            input_cost += audio_input_tokens * model_data.audio_input_price
+        output_cost = output_tokens * model_data.output_price
+        return EvaluationCost(
+            input_cost + output_cost, input_tokens, output_tokens
+        )
+    return None
+
+
+def prompt_audio_tokens(usage: Any) -> int:
+    details = getattr(usage, "prompt_tokens_details", None)
+    audio_tokens = getattr(details, "audio_tokens", None)
+    return audio_tokens if isinstance(audio_tokens, int) else 0
+
+
 def parse_model_name(model_name: Optional[str] = None) -> Optional[str]:
     """Extract base model name from provider-prefixed format.
 
@@ -68,6 +97,43 @@ def parse_model_name(model_name: Optional[str] = None) -> Optional[str]:
     #     _, parsed_model_name = model_name.split("/", 1)
     #     return parsed_model_name
     return model_name
+
+
+# Model-name prefixes that identify a provider when no "<provider>/" is given.
+_PROVIDER_NAME_PREFIXES = (
+    ("claude", "anthropic"),
+    ("gemini", "gemini"),
+    ("grok", "xai"),
+    ("deepseek", "deepseek"),
+    ("moonshot", "moonshot"),
+    ("kimi", "moonshot"),
+    ("gpt-", "openai"),
+    ("chatgpt", "openai"),
+    ("o1", "openai"),
+    ("o3", "openai"),
+    ("o4", "openai"),
+)
+
+
+def infer_provider(model_name: Optional[str]) -> Optional[str]:
+    """The provider a model name points at: the "<provider>/" prefix when there
+    is one, otherwise a guess from well-known model-name prefixes, otherwise
+    `None`.
+
+    Examples:
+        infer_provider("anthropic/claude-opus-5") -> "anthropic"
+        infer_provider("claude-opus-5") -> "anthropic"
+        infer_provider("my-finetune") -> None
+    """
+    if not model_name:
+        return None
+    name = model_name.lower()
+    if "/" in name:
+        return name.split("/", 1)[0]
+    for prefix, provider in _PROVIDER_NAME_PREFIXES:
+        if name.startswith(prefix):
+            return provider
+    return None
 
 
 def require_secret_api_key(

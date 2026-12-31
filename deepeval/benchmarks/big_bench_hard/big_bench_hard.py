@@ -9,7 +9,7 @@ from deepeval.benchmarks.base_benchmark import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.benchmarks.big_bench_hard.task import BigBenchHardTask
 from deepeval.benchmarks.big_bench_hard.template import BigBenchHardTemplate
-from deepeval.benchmarks.utils import should_use_batch
+from deepeval.benchmarks.utils import should_use_batch, unwrap_model_response
 from deepeval.benchmarks.schema import *
 from deepeval.telemetry import capture_benchmark_run
 
@@ -209,6 +209,7 @@ class BigBenchHard(DeepEvalBaseBenchmark):
         pydantic_model = bbh_models_dict[task.value]
         try:
             res = model.generate(prompt=prompt, schema=pydantic_model)
+            res = unwrap_model_response(res)
             prediction = str(res.answer)
         except (AttributeError, TypeError):
             prompt += self.confinement_instructions_dict[task]

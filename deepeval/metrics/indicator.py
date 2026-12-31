@@ -5,9 +5,12 @@ import time
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, List, Optional, Union
+from typing import TYPE_CHECKING, Awaitable, Callable, List, Optional, Union
 
-from deepeval.errors import MissingTestCaseParamsError
+from deepeval.errors import (
+    ContextWindowExceededError,
+    MissingTestCaseParamsError,
+)
 from deepeval.metrics import (
     BaseMetric,
     BaseConversationalMetric,
@@ -24,6 +27,29 @@ if TYPE_CHECKING:
     from deepeval.test_run.cache import CachedClassification
 
 logger = logging.getLogger(__name__)
+
+# Providers share no exception type for an over-long prompt, so an overflow is
+# recognised by the wording each one uses.
+_CONTEXT_WINDOW_EXCEEDED_MARKERS = (
+    "context_length_exceeded",  # OpenAI, Azure OpenAI
+    "maximum context length",  # OpenAI, DeepSeek, Mistral, OpenRouter
+    "exceeds the context window",  # OpenAI Responses API
+    "contextwindowexceedederror",  # LiteLLM
+    "prompt is too long",  # Anthropic
+    "input is too long",  # Amazon Bedrock
+    "exceeds the maximum number of tokens",  # Gemini
+    "maximum prompt length",  # Grok
+    "exceeded model token limit",  # Moonshot
+)
+
+
+def _is_context_window_exceeded(error: Optional[BaseException]) -> bool:
+    while error is not None:
+        message = str(error).lower()
+        if any(m in message for m in _CONTEXT_WINDOW_EXCEEDED_MARKERS):
+            return True
+        error = error.__cause__ or error.__context__
+    return False
 
 
 def format_metric_description(
@@ -72,21 +98,32 @@ def metric_progress_indicator(
 ):
     start_measure(metric, async_mode=async_mode, in_component=_in_component)
     console = Console(file=sys.stderr)  # Direct output to standard error
-    if _show_indicator:
-        with Progress(
-            SpinnerColumn(style="rgb(106,0,255)"),
-            BarColumn(bar_width=60),
-            TextColumn("[progress.description]{task.description}"),
-            console=console,  # Use the custom console
-            transient=transient,
-        ) as progress:
-            progress.add_task(
-                description=format_metric_description(metric, async_mode),
-                total=total,
-            )
+    try:
+        if _show_indicator:
+            with Progress(
+                SpinnerColumn(style="rgb(106,0,255)"),
+                BarColumn(bar_width=60),
+                TextColumn("[progress.description]{task.description}"),
+                console=console,  # Use the custom console
+                transient=transient,
+            ) as progress:
+                progress.add_task(
+                    description=format_metric_description(metric, async_mode),
+                    total=total,
+                )
+                yield
+        else:
             yield
-    else:
-        yield
+    except Exception as error:
+        if not isinstance(
+            error, ContextWindowExceededError
+        ) and _is_context_window_exceeded(error):
+            raise ContextWindowExceededError(
+                "Too large to evaluate: the test case or trace exceeds the "
+                "evaluation model's context window. Evaluate a smaller test "
+                "case or span, or use a model with a larger context window."
+            ) from error
+        raise
 
 
 async def measure_metric_task(
@@ -171,6 +208,21 @@ async def measure_metric_task(
         break
 
 
+MetricMeasuredCallback = Callable[
+    [Union[BaseMetric, BaseConversationalMetric]], None
+]
+
+
+async def _measure_then_report(
+    measurement: Awaitable[None],
+    metric: Union[BaseMetric, BaseConversationalMetric],
+    on_metric_measured: Optional[MetricMeasuredCallback],
+):
+    await measurement
+    if on_metric_measured is not None:
+        on_metric_measured(metric)
+
+
 async def measure_metrics_with_indicator(
     metrics: List[Union[BaseMetric, BaseConversationalMetric]],
     test_case: Union[LLMTestCase, LLMTestCase, ConversationalTestCase],
@@ -181,7 +233,10 @@ async def measure_metrics_with_indicator(
     progress: Optional[Progress] = None,
     pbar_eval_id: Optional[int] = None,
     _in_component: bool = False,
+    on_metric_measured: Optional[MetricMeasuredCallback] = None,
 ):
+    """``on_metric_measured`` is called with each metric as soon as it has a
+    result, so callers can report metrics one by one."""
     if show_indicator:
         with Progress(
             SpinnerColumn(style="rgb(106,0,255)"),
@@ -198,15 +253,19 @@ async def measure_metrics_with_indicator(
                     total=100,
                 )
                 tasks.append(
-                    measure_metric_task(
-                        task_id,
-                        progress,
+                    _measure_then_report(
+                        measure_metric_task(
+                            task_id,
+                            progress,
+                            metric,
+                            test_case,
+                            cached_test_case,
+                            ignore_errors,
+                            skip_on_missing_params,
+                            _in_component=_in_component,
+                        ),
                         metric,
-                        test_case,
-                        cached_test_case,
-                        ignore_errors,
-                        skip_on_missing_params,
-                        _in_component=_in_component,
+                        on_metric_measured,
                     )
                 )
             await asyncio.gather(*tasks)
@@ -239,16 +298,22 @@ async def measure_metrics_with_indicator(
                 metric.evaluation_cost = metric_data.evaluation_cost
                 metric.verbose_logs = metric_data.verbose_logs
                 update_pbar(progress, pbar_eval_id)
+                if on_metric_measured is not None:
+                    on_metric_measured(metric)
             else:
                 tasks.append(
-                    safe_a_measure(
+                    _measure_then_report(
+                        safe_a_measure(
+                            metric,
+                            test_case,
+                            ignore_errors,
+                            skip_on_missing_params,
+                            progress=progress,
+                            pbar_eval_id=pbar_eval_id,
+                            _in_component=_in_component,
+                        ),
                         metric,
-                        test_case,
-                        ignore_errors,
-                        skip_on_missing_params,
-                        progress=progress,
-                        pbar_eval_id=pbar_eval_id,
-                        _in_component=_in_component,
+                        on_metric_measured,
                     )
                 )
 
@@ -275,6 +340,9 @@ def hydrate_classifier_from_cache(
     classification = cached.classification
     classifier.label = classification.label
     classifier.reason = classification.reason
+    classifier.classifications = [
+        c.model_copy(deep=True) for c in cached.classifications
+    ]
     classifier.error = None
     classifier.evaluation_model = classification.evaluation_model
     classifier.evaluation_cost = classification.evaluation_cost

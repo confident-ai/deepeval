@@ -5,12 +5,11 @@ sidebar_label: CLI Settings
 languages: [python, typescript]
 ---
 
-import { ASSETS } from "@site/src/assets";
-
 ## Quick Summary
 
 `deepeval` provides a CLI for managing common tasks directly from the terminal. You can use it for:
 
+- Setting up a first evaluation with a coding agent (<Term py="deepeval setup" ts="npx deepeval setup"/>)
 - Logging in/out and viewing test runs
 - Running evaluations from test files
 - Checking a project against its governance policy (<Term py="deepeval gate" ts="npx deepeval gate"/>)
@@ -18,6 +17,7 @@ import { ASSETS } from "@site/src/assets";
 - Enabling/disabling debug
 - Opting into experimental features (<Term py="deepeval set-mode experimental" ts="npx deepeval set-mode experimental"/>)
 - Choosing who decides in LLM-as-a-judge metrics: the LLM, or a System One model (<Term py="deepeval set-eval-mode" ts="npx deepeval set-eval-mode"/>)
+- Choosing whether voice metrics double-check flagged events with an audio decision model (`deepeval set-voice-eval-mode`)
 - Selecting an LLM provider (OpenAI, Azure OpenAI, Gemini, Grok, DeepSeek, OpenRouter, local/Ollama)
 - Setting/unsetting provider-specific options (model, endpoint, deployment, etc.)
 - Listing and updating any deepeval setting (<Term py="deepeval settings -l" ts="npx deepeval settings -l"/>, <Term py="deepeval settings --set KEY=VALUE" ts="npx deepeval settings --set KEY=VALUE"/>)
@@ -80,6 +80,16 @@ Point `deepeval` at a different directory with `ENV_DIR_PATH=/path/to/project`, 
 :::
 
 ## Core Commands
+
+### `setup`
+
+Use <Term py="deepeval setup" ts="npx deepeval setup"/> to set up a first evaluation for your project with a coding agent. It downloads the newest setup wizard from GitHub releases (macOS and Linux), verifies its checksum, caches it, and runs it from an interactive terminal. See the [Vibe Coder Quickstart](/docs/vibe-coder-quickstart#run-the-setup-wizard) for what it does. Wizard options are passed straight through:
+
+| Option                 | Description                                                  |
+| ---------------------- | ------------------------------------------------------------ |
+| `--project-dir <path>` | Project directory. Defaults to the current directory.        |
+| `--org-id <id>`        | Require this Confident AI organization.                      |
+| `--proj-id <id>`       | Select this Confident AI project.                            |
 
 <Only id="python">
 
@@ -303,8 +313,7 @@ npx deepeval inspect --folder ./experiments # same, via explicit flag
 This allows you to inspect traces and spans locally on your machine:
 
 <ImageDisplayer
-  src={ASSETS.deepevalTuiInspect}
-  alt="deepeval inspect TUI showing a trace tree with per-span scores and metric reasons"
+  id="screenshots/deepeval/inspect-trace-tree"
 />
 
 <Switch>
@@ -426,7 +435,7 @@ Adding `--json` is handy in CI or bug reports — it's safe to share since all s
 
 ## Confident AI Commands
 
-Use these commands to connect `deepeval` to **Confident AI** (`deepeval` Cloud) so your local evaluations can be uploaded, organized, and viewed as rich test run reports on the cloud. If you don’t have an account yet, [sign up here](https://app.confident-ai.com?utm_source=deepeval&utm_medium=docs&utm_content=cli_confident_commands_signup&ref_page=/docs/command-line-interface).
+Use these commands to connect `deepeval` to [Confident AI](https://www.confident-ai.com/products/llm-observability), AI monitoring for apps in production. Once connected, test runs are uploaded there as well. If you don’t have an account yet, [sign up here](https://cloud.confident-ai.com?utm_source=deepeval&utm_medium=docs&utm_content=cli_confident_commands_signup&ref_page=/docs/command-line-interface).
 
 ### `login` & `logout`
 
@@ -551,7 +560,7 @@ To opt out, run <Term py="deepeval set-mode stable" ts="npx deepeval set-mode st
 
 ### `set-eval-mode`
 
-Set the [eval mode](/docs/evaluation-eval-modes), which chooses who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>. This is how you bring [Jev](/integrations/models/typesafe-ai), TypeSafe AI's System One model, into an eval:
+Set the [eval mode](/docs/evaluation-eval-modes), which chooses who decides in `deepeval`'s LLM-as-a-judge metrics<Only id="python"> and classifiers</Only>. This is how you bring [Jev](/integrations/decision-models/typesafe-ai), TypeSafe AI's System One model, into an eval:
 
 - `llm` (the default): the LLM runs the whole metric, end to end.
 - `hybrid`: the LLM extracts and writes the reason; Jev answers the decision points. If a Jev call fails mid-run, the LLM makes that one decision instead. A missing `TYPESAFE_API_KEY`<Only id="python"> or SDK</Only> still fails when the metric is created.
@@ -586,6 +595,25 @@ npx deepeval set-eval-mode system_one --save=dotenv
 | `--quiet`, `-q` | Suppress printing to the terminal (useful for CI).                      |
 
 Every built-in LLM-as-a-judge metric<Only id="python"> and classifier</Only> follows the eval mode. `GEval`, `ConversationalGEval` and `ArenaGEval` are LLM-as-a-judge by definition and ignore it; use [`JevEval`](/docs/metrics-jev-eval) for a custom metric decided by Jev. The DAG metrics' task nodes need the LLM, so under `system_one` they run as `hybrid`.
+
+### `set-voice-eval-mode`
+
+Set how the voice metrics with an audio check (Echo, Abrupt Cut-off, Background Noise, Agent Interruption, User Interruption and Turn-Taking Naturalness) decide:
+
+- `deterministic` (the default): the metric's own detector decides. No model is called.
+- `hybrid`: an audio decision model hears a short clip of each flagged event and dismisses the ones it judges not real. `HumeDecisionModel` is used unless the metric is given another `audio_decision_model`, and a missing `HUME_API_KEY` fails when the metric is created.
+
+Under the hood this sets [`DEEPEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#deepeval-voice-eval-mode). An `eval_mode` argument on a metric overrides it. It is separate from [`set-eval-mode`](#set-eval-mode), which the voice metrics above ignore.
+
+```bash
+deepeval set-voice-eval-mode hybrid --save=dotenv
+```
+
+| Option          | Description                                                                  |
+| --------------- | ---------------------------------------------------------------------------- |
+| `MODE`          | Positional argument. One of `deterministic` or `hybrid`.                     |
+| `--save`, `-s`  | Persist `DEEPEVAL_VOICE_EVAL_MODE` to a dotenv file. Usage: `dotenv[:path]`. |
+| `--quiet`, `-q` | Suppress printing to the terminal (useful for CI).                           |
 
 ### `gate`
 
@@ -708,7 +736,7 @@ deepeval set-debug \
   --retry-before-level INFO \
   --retry-after-level ERROR \
   --grpc --grpc-verbosity DEBUG --grpc-trace list_tracers \
-  --trace-verbose --trace-env staging --trace-flush \
+  --trace-env staging \
   --save=dotenv
 ```
 
@@ -723,7 +751,7 @@ npx deepeval set-debug \
   --retry-before-level INFO \
   --retry-after-level ERROR \
   --grpc --grpc-verbosity DEBUG --grpc-trace list_tracers \
-  --trace-verbose --trace-env staging --trace-flush \
+  --trace-env staging \
   --save=dotenv
 ```
 

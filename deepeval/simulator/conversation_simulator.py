@@ -2,18 +2,20 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Awaitable,
+    Dict,
     Optional,
     List,
+    Set,
     Tuple,
     Type,
     Union,
     Callable,
 )
 from contextlib import AsyncExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from rich.progress import Progress
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import inspect
 import asyncio
 import logging
@@ -21,6 +23,7 @@ import time
 import uuid
 import warnings
 
+from deepeval.errors import DeepEvalError
 from deepeval.utils import (
     get_or_create_event_loop,
     update_pbar,
@@ -30,15 +33,17 @@ from deepeval.metrics.utils import (
     initialize_model,
     trimAndLoadJson,
 )
-from deepeval.test_case import ConversationalTestCase, Turn
+from deepeval.test_case import Audio, ConversationalTestCase, Turn
 from deepeval.simulator.template import (
     SimulationTemplate,
 )
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.metrics.utils import MULTIMODAL_SUPPORTED_MODELS
 from deepeval.simulator.schema import (
+    KeypadSimulatedInput,
     SimulatedInput,
 )
+from deepeval.voice.keypad import keypad_audio, keypad_turn_text
 from deepeval.simulator.controller.controller import (
     SimulationController,
     expected_outcome_controller,
@@ -50,28 +55,123 @@ from deepeval.simulator.simulation_graph import (
 from deepeval.simulator.simulation_graph.runner import (
     _SimulationGraphRunner,
     _GraphConversationState,
+    TurnEmission,
 )
 from deepeval.progress_context import conversation_simulator_progress_context
 from deepeval.voice.recording import CallRecorder, RecordingConnector
 from deepeval.dataset import ConversationalGolden
+from deepeval.test_run import global_test_run_manager
 
 if TYPE_CHECKING:
     from deepeval.dataset import Persona
     from deepeval.models.base_model import DeepEvalBaseSTT, DeepEvalBaseTTS
-    from deepeval.test_case import Audio
     from deepeval.voice.connectors.transports.base import BaseVoiceConnector
     from deepeval.voice.config import VoiceConfig
+    from deepeval.voice.connectors.types import AgentEvent
     from deepeval.voice.floor_control import FloorController
-    from deepeval.voice.interruption import InterruptionPolicy
+    from deepeval.voice.duplex import DuplexExchange
+    from deepeval.voice.interruption import InterruptionSchedule
 
 logger = logging.getLogger(__name__)
 
 _MISSING = object()
 
+AGENT_REQUIRED_MESSAGE = (
+    "Provide exactly one of `model_callback` (text agents) or "
+    "`voice_config` (voice agents)."
+)
+
 # Length of the silent uplink used to hear the agent out without speaking.
 _SILENCE_PROBE_SECONDS = 1.0
 _GREETING_TIMEOUT_S = 15.0
 _AGENT_BACKLOG_MIN_SPEECH_S = 0.3
+_MAX_AGENT_CATCH_UPS = 3
+
+
+@dataclass
+class _AgentBacklog:
+    """Agent speech that arrived while the caller was not listening for it.
+
+    Anything said before the first voiced frame belongs to a turn that has
+    already been recorded, so its transcript and end signal are ignored.
+    """
+
+    sample_rate: int
+    silence_threshold_rms: float
+    pcm: bytearray = field(default_factory=bytearray)
+    speech_len: int = 0
+    voiced_bytes: int = 0
+    voiced_at: Optional[float] = None
+    trailing_silence_s: float = 0.0
+    transcript: Optional[str] = None
+    finished: bool = False
+
+    @property
+    def voiced_s(self) -> float:
+        return self.voiced_bytes / 2 / self.sample_rate
+
+    def add(self, event: "AgentEvent") -> None:
+        if event.audio:
+            self._add_audio(event)
+        if self.voiced_at is None:
+            return
+        if event.transcript:
+            self.transcript = event.transcript
+        if event.turn_complete:
+            self.finished = True
+
+    def _add_audio(self, event: "AgentEvent") -> None:
+        from deepeval.voice.connectors import audio_utils
+
+        silent = audio_utils.is_silent(event.audio, self.silence_threshold_rms)
+        if self.voiced_at is None:
+            if silent:
+                return
+            self.voiced_at = event.received_at or time.perf_counter()
+        self.pcm.extend(event.audio)
+        if silent:
+            self.trailing_silence_s += len(event.audio) / 2 / self.sample_rate
+            return
+        self.speech_len = len(self.pcm)
+        self.voiced_bytes += len(event.audio)
+        self.trailing_silence_s = 0.0
+
+
+def _continued_agent_turn(previous: Turn, content: str, audio: "Audio") -> Turn:
+    """The agent's turn with what it went on to say before the caller spoke.
+
+    A pause long enough to end the turn is still the same turn when nobody
+    answered it, so the two halves are joined with the pause kept between them.
+    """
+    from deepeval.voice.connectors import audio_utils
+    from deepeval.voice.duplex import _pcm_to_audio
+
+    joined = " ".join(
+        part for part in (previous.content.strip(), content.strip()) if part
+    )
+    earlier_audio = previous.audio
+    if earlier_audio is None or earlier_audio.start_time is None:
+        return previous.model_copy(update={"content": joined, "audio": audio})
+    try:
+        earlier, rate, channels = audio_utils.wav_bytes_to_pcm16(
+            earlier_audio.get_bytes()
+        )
+        later, later_rate, later_channels = audio_utils.wav_bytes_to_pcm16(
+            audio.get_bytes()
+        )
+    except (TypeError, ValueError):
+        return previous.model_copy(update={"content": joined})
+    earlier = audio_utils.downmix_to_mono(earlier, channels)
+    later = audio_utils.downmix_to_mono(later, later_channels)
+    if later_rate != rate:
+        later = audio_utils.resample_pcm16(later, later_rate, rate)
+    earlier_end = earlier_audio.start_time + len(earlier) / 2 / rate
+    pause_s = max(0.0, (audio.start_time or earlier_end) - earlier_end)
+    merged = _pcm_to_audio(
+        earlier + b"\x00\x00" * int(pause_s * rate) + later, rate
+    )
+    merged.start_time = earlier_audio.start_time
+    return previous.model_copy(update={"content": joined, "audio": merged})
 
 
 @dataclass
@@ -80,16 +180,15 @@ class _VoiceSession:
 
     connector: "BaseVoiceConnector"
     persona: Optional["Persona"]
-    policy: Optional["InterruptionPolicy"] = None
+    schedule: Optional["InterruptionSchedule"] = None
     floor: Optional["FloorController"] = None
     started_at: Optional[float] = None
-    barges: int = 0
     recorder: Optional[CallRecorder] = None
 
     @property
     def is_duplex(self) -> bool:
-        """A barge policy or a full-duplex line both take the duplex path."""
-        return self.policy is not None or self.connector.supports_duplex
+        """A barge schedule or a full-duplex line both take the duplex path."""
+        return self.schedule is not None or self.connector.supports_duplex
 
 
 @dataclass
@@ -121,7 +220,7 @@ class _VoiceRun:
     def open_session(
         self,
         persona: Optional["Persona"],
-        policy: Optional["InterruptionPolicy"],
+        schedule: Optional["InterruptionSchedule"],
         floor: Optional["FloorController"],
     ) -> _VoiceSession:
         from deepeval.voice.floor_control import FloorController
@@ -133,7 +232,7 @@ class _VoiceRun:
         return _VoiceSession(
             connector=connector,
             persona=persona,
-            policy=policy,
+            schedule=schedule,
             floor=floor or FloorController(),
             recorder=recorder,
         )
@@ -189,6 +288,42 @@ def _populate_audio_duration(audio) -> None:
 OnTurnCallback = Callable[[List[Turn], int], Union[None, Awaitable[None]]]
 
 
+def _stream_simulation_hooks(
+    goldens: List[ConversationalGolden],
+    on_turn: Optional[OnTurnCallback],
+    on_simulation_complete: Optional[
+        Callable[[ConversationalTestCase, int], None]
+    ],
+) -> Tuple[OnTurnCallback, Callable[[ConversationalTestCase, int], None]]:
+    """Wrap the caller's hooks so each conversation also streams to the open
+    test run: its row on the first turn, the conversation so far after every
+    turn, and its stream id on the finished test case, so evaluating it
+    continues the same row."""
+    test_case_uuids = [str(uuid.uuid4()) for _ in goldens]
+    started: Set[int] = set()
+
+    def streamed_on_turn(turns: List[Turn], index: int):
+        test_case_uuid = test_case_uuids[index]
+        if index not in started:
+            started.add(index)
+            global_test_run_manager.stream_simulated_conversation(
+                test_case_uuid, goldens[index], index
+            )
+        global_test_run_manager.stream_simulated_turns(test_case_uuid, turns)
+        if on_turn is not None:
+            return on_turn(turns, index)
+        return None
+
+    def streamed_on_simulation_complete(
+        test_case: ConversationalTestCase, index: int
+    ) -> None:
+        test_case._stream_uuid = test_case_uuids[index]
+        if on_simulation_complete is not None:
+            on_simulation_complete(test_case, index)
+
+    return streamed_on_turn, streamed_on_simulation_complete
+
+
 async def _dispatch_on_turn(
     on_turn: Optional[OnTurnCallback], turns: List[Turn], index: Optional[int]
 ) -> None:
@@ -229,6 +364,40 @@ async def _discard_task(task: Optional[asyncio.Task]) -> None:
         logger.exception("Discarded simulated user generation failed")
 
 
+class SimulationState(BaseModel):
+    """Where a conversation driven by `ConversationSimulator.next_turn` is.
+
+    It holds only JSON-safe values, so it can be sent to another process and
+    back between turns. Treat it as opaque: pass the one a step returned to the
+    next call.
+
+    `node` and the keys of `node_visits` are positions in the simulation graph,
+    so every call for one conversation needs a graph built the same way.
+    """
+
+    thread_id: str
+    simulated_user_turns: int = 0
+    node: int = 0
+    node_visits: Dict[int, int] = Field(default_factory=dict)
+    ends_after_reply: bool = False
+
+
+class SimulationStep(BaseModel):
+    """One step of a conversation the caller drives.
+
+    Unless `completed` is True, `turns` ends with the user message your
+    application should reply to.
+    """
+
+    turns: List[Turn]
+    state: SimulationState
+    completed: bool
+
+    @property
+    def awaiting_reply(self) -> bool:
+        return len(self.turns) > 0 and self.turns[-1].role == "user"
+
+
 class ConversationSimulator:
     def __init__(
         self,
@@ -256,11 +425,8 @@ class ConversationSimulator:
             )
             stopping_controller = controller
 
-        if (model_callback is None) == (voice_config is None):
-            raise TypeError(
-                "Provide exactly one of `model_callback` (text agents) or "
-                "`voice_config` (voice agents)."
-            )
+        if model_callback is not None and voice_config is not None:
+            raise TypeError(AGENT_REQUIRED_MESSAGE)
 
         self._voice: Optional[_VoiceRun] = None
         if voice_config is not None:
@@ -284,6 +450,7 @@ class ConversationSimulator:
         self.is_callback_async = inspect.iscoroutinefunction(
             self.model_callback
         )
+        self.max_concurrent = max_concurrent
         self.semaphore = asyncio.Semaphore(max_concurrent)
         self.async_mode = async_mode
         self.language = language
@@ -291,6 +458,7 @@ class ConversationSimulator:
         self.simulator_model, self.using_native_model = initialize_model(
             simulator_model
         )
+        self.simulation_cost = 0 if self.using_native_model else None
         # `None` is rewritten to the default node so the runtime path is
         # uniform: `_SimulationGraphRunner` always drives user-turn generation.
         # To customize the prompt template, pass
@@ -327,6 +495,27 @@ class ConversationSimulator:
             return None
         return self._voice.config.connector
 
+    def _check_parallel_calls(self, num_goldens: int) -> None:
+        from deepeval.voice.connectors.transports.base import (
+            BaseVoiceConnector,
+        )
+
+        if self._voice is None:
+            return
+        connector = self._voice.config.connector
+        if not isinstance(connector, BaseVoiceConnector):
+            return
+        if connector.supports_parallel_calls:
+            return
+        parallel_calls = min(self.max_concurrent, num_goldens)
+        if parallel_calls > 1:
+            raise DeepEvalError(
+                f"{type(connector).__name__} is tied to one room, so "
+                f"{parallel_calls} parallel calls would all join it. Pass a "
+                "function that builds a new connector to "
+                "`VoiceConfig(connector=...)`, or set `max_concurrent=1`."
+            )
+
     def simulate(
         self,
         conversational_goldens: List[ConversationalGolden],
@@ -335,83 +524,39 @@ class ConversationSimulator:
             Callable[[ConversationalTestCase, int], None]
         ] = None,
         on_turn: Optional[OnTurnCallback] = None,
+        stream: bool = True,
     ) -> List[ConversationalTestCase]:
+        if self.model_callback is None and self._voice is None:
+            raise TypeError(AGENT_REQUIRED_MESSAGE)
         self.simulation_cost = 0 if self.using_native_model else None
         if self._voice is not None:
             self._voice.begin_run(len(conversational_goldens))
 
-        with conversation_simulator_progress_context(
-            simulator_model=self.simulator_model.get_model_name(),
-            num_conversations=len(conversational_goldens),
-            async_mode=self.async_mode,
-        ) as (progress, pbar_id), progress:
-
-            if self.async_mode:
-                loop = get_or_create_event_loop()
-                loop.run_until_complete(
-                    self._a_simulate(
-                        conversational_goldens=conversational_goldens,
-                        max_user_simulations=max_user_simulations,
-                        on_simulation_complete=on_simulation_complete,
-                        on_turn=on_turn,
-                        progress=progress,
-                        pbar_id=pbar_id,
-                    )
-                )
-            else:
-                multimodal = any(
-                    [golden.multimodal for golden in conversational_goldens]
-                )
-                if multimodal:
-                    if (
-                        not self.simulator_model
-                        or not self.simulator_model.supports_multimodal()
-                    ):
-                        if (
-                            self.simulator_model
-                            and type(self.simulator_model)
-                            in MULTIMODAL_SUPPORTED_MODELS
-                        ):
-                            raise ValueError(
-                                f"The evaluation model {self.simulator_model.name} does not support multimodal evaluations at the moment. Available multi-modal models for the {self.simulator_model.__class__.__name__} provider includes {', '.join(self.simulator_model.__class__.valid_multimodal_models)}."
-                            )
-                        else:
-                            raise ValueError(
-                                f"The evaluation model {self.simulator_model.name} does not support multimodal inputs, please use one of the following evaluation models: {', '.join([cls.__name__ for cls in MULTIMODAL_SUPPORTED_MODELS])}"
-                            )
-                conversational_test_cases: List[ConversationalTestCase] = []
-                for conversation_index, golden in enumerate(
-                    conversational_goldens
-                ):
-                    conversational_test_case = (
-                        self._simulate_single_conversation(
-                            golden=golden,
-                            max_user_simulations=max_user_simulations,
-                            index=conversation_index,
-                            progress=progress,
-                            pbar_id=pbar_id,
-                            on_simulation_complete=on_simulation_complete,
-                            on_turn=on_turn,
-                        )
-                    )
-                    conversational_test_cases.append(conversational_test_case)
-
-                self.simulated_conversations = conversational_test_cases
-
+        owns_stream = (
+            stream and global_test_run_manager.start_simulation_stream()
+        )
+        if stream and global_test_run_manager.stream is not None:
+            on_turn, on_simulation_complete = _stream_simulation_hooks(
+                conversational_goldens, on_turn, on_simulation_complete
+            )
+        try:
+            self._simulate_with_progress(
+                conversational_goldens,
+                max_user_simulations,
+                on_simulation_complete,
+                on_turn,
+            )
+        except BaseException as error:
+            # Ctrl+C or an error stopped the simulation: end the run it
+            # started on Confident AI instead of leaving it in progress.
+            if owns_stream:
+                global_test_run_manager.end_interrupted_stream(error)
+            raise
         return self.simulated_conversations
 
-    async def _a_simulate(
-        self,
-        conversational_goldens: List[ConversationalGolden],
-        max_user_simulations: int,
-        on_simulation_complete: Optional[
-            Callable[[ConversationalTestCase, int], None]
-        ] = None,
-        on_turn: Optional[OnTurnCallback] = None,
-        progress: Optional[Progress] = None,
-        pbar_id: Optional[int] = None,
-    ) -> List[ConversationalTestCase]:
-
+    def _check_multimodal_support(
+        self, conversational_goldens: List[ConversationalGolden]
+    ) -> None:
         multimodal = any(
             [golden.multimodal for golden in conversational_goldens]
         )
@@ -433,6 +578,67 @@ class ConversationSimulator:
                         f"The evaluation model {self.simulator_model.name} does not support multimodal inputs, please use one of the following evaluation models: {', '.join([cls.__name__ for cls in MULTIMODAL_SUPPORTED_MODELS])}"
                     )
 
+    def _simulate_with_progress(
+        self,
+        conversational_goldens: List[ConversationalGolden],
+        max_user_simulations: int,
+        on_simulation_complete: Optional[
+            Callable[[ConversationalTestCase, int], None]
+        ],
+        on_turn: Optional[OnTurnCallback],
+    ) -> None:
+        with conversation_simulator_progress_context(
+            simulator_model=self.simulator_model.get_model_name(),
+            num_conversations=len(conversational_goldens),
+            async_mode=self.async_mode,
+        ) as (progress, pbar_id), progress:
+
+            if self.async_mode:
+                loop = get_or_create_event_loop()
+                loop.run_until_complete(
+                    self._a_simulate(
+                        conversational_goldens=conversational_goldens,
+                        max_user_simulations=max_user_simulations,
+                        on_simulation_complete=on_simulation_complete,
+                        on_turn=on_turn,
+                        progress=progress,
+                        pbar_id=pbar_id,
+                    )
+                )
+            else:
+                self._check_multimodal_support(conversational_goldens)
+                conversational_test_cases: List[ConversationalTestCase] = []
+                for conversation_index, golden in enumerate(
+                    conversational_goldens
+                ):
+                    conversational_test_case = (
+                        self._simulate_single_conversation(
+                            golden=golden,
+                            max_user_simulations=max_user_simulations,
+                            index=conversation_index,
+                            progress=progress,
+                            pbar_id=pbar_id,
+                            on_simulation_complete=on_simulation_complete,
+                            on_turn=on_turn,
+                        )
+                    )
+                    conversational_test_cases.append(conversational_test_case)
+
+                self.simulated_conversations = conversational_test_cases
+
+    async def _a_simulate(
+        self,
+        conversational_goldens: List[ConversationalGolden],
+        max_user_simulations: int,
+        on_simulation_complete: Optional[
+            Callable[[ConversationalTestCase, int], None]
+        ] = None,
+        on_turn: Optional[OnTurnCallback] = None,
+        progress: Optional[Progress] = None,
+        pbar_id: Optional[int] = None,
+    ) -> List[ConversationalTestCase]:
+        self._check_multimodal_support(conversational_goldens)
+        self._check_parallel_calls(len(conversational_goldens))
         self.simulation_cost = 0 if self.using_native_model else None
 
         async def simulate_conversations(
@@ -455,6 +661,167 @@ class ConversationSimulator:
             for i, golden in enumerate(conversational_goldens)
         ]
         self.simulated_conversations = await asyncio.gather(*tasks)
+
+    ############################################
+    ### Simulate Turn by Turn ##################
+    ############################################
+
+    def next_turn(
+        self,
+        golden: ConversationalGolden,
+        turns: Optional[List[Turn]] = None,
+        state: Optional[SimulationState] = None,
+        max_user_simulations: int = 10,
+    ) -> SimulationStep:
+        """Simulate one user turn, for an application the simulator can't call.
+
+        `simulate` calls your application through `model_callback`. When it is
+        only reachable from another process, such as a CI job, drive the
+        conversation yourself instead: reply to the last turn of the step this
+        returns, append the reply to its turns, and pass them back with its
+        state until it is completed. The conversation follows the same graph,
+        stopping logic and turn limit as `simulate`. Text only.
+
+        Args:
+            golden: The golden to simulate.
+            turns: The conversation so far. Defaults to the golden's turns.
+            state: The state the previous step returned. Omit it to start.
+            max_user_simulations: The most user turns to simulate.
+        """
+        if self.async_mode:
+            loop = get_or_create_event_loop()
+            return loop.run_until_complete(
+                self.a_next_turn(
+                    golden=golden,
+                    turns=turns,
+                    state=state,
+                    max_user_simulations=max_user_simulations,
+                )
+            )
+
+        step, graph_state = self._start_step(
+            golden, turns, state, max_user_simulations
+        )
+        if graph_state is None:
+            return step
+
+        if state is not None and step.turns:
+            self._graph_runner.advance(
+                self, graph_state, step.turns[-1].content
+            )
+        should_stop = self.stopping_controller.run(
+            turns=step.turns,
+            golden=golden,
+            index=0,
+            thread_id=step.state.thread_id,
+            simulation_counter=step.state.simulated_user_turns,
+            max_user_simulations=max_user_simulations,
+        )
+        emission = None
+        if not should_stop and not step.awaiting_reply:
+            emission = self._graph_runner.run(
+                self,
+                graph_state,
+                step.turns,
+                golden,
+                step.state.thread_id,
+                self.language,
+            )
+        return self._finish_step(step, graph_state, should_stop, emission)
+
+    async def a_next_turn(
+        self,
+        golden: ConversationalGolden,
+        turns: Optional[List[Turn]] = None,
+        state: Optional[SimulationState] = None,
+        max_user_simulations: int = 10,
+    ) -> SimulationStep:
+        """Async version of `next_turn`."""
+        step, graph_state = self._start_step(
+            golden, turns, state, max_user_simulations
+        )
+        if graph_state is None:
+            return step
+
+        if state is not None and step.turns:
+            await self._graph_runner.a_advance(
+                self, graph_state, step.turns[-1].content
+            )
+        should_stop = await self.stopping_controller.a_run(
+            turns=step.turns,
+            golden=golden,
+            index=0,
+            thread_id=step.state.thread_id,
+            simulation_counter=step.state.simulated_user_turns,
+            max_user_simulations=max_user_simulations,
+        )
+        emission = None
+        if not should_stop and not step.awaiting_reply:
+            emission = await self._graph_runner.a_run(
+                self,
+                graph_state,
+                step.turns,
+                golden,
+                step.state.thread_id,
+                self.language,
+            )
+        return self._finish_step(step, graph_state, should_stop, emission)
+
+    def _start_step(
+        self,
+        golden: ConversationalGolden,
+        turns: Optional[List[Turn]],
+        state: Optional[SimulationState],
+        max_user_simulations: int,
+    ) -> Tuple[SimulationStep, Optional[_GraphConversationState]]:
+        """The step so far, and the graph state to simulate from, which is None
+        when there is nothing to simulate."""
+        if self._voice is not None:
+            raise TypeError(
+                "`next_turn` simulates text conversations. Use `simulate` "
+                "with a `voice_config`."
+            )
+        if max_user_simulations <= 0:
+            raise ValueError("max_user_simulations must be greater than 0")
+        self._check_multimodal_support([golden])
+
+        step = SimulationStep(
+            turns=list(turns if turns is not None else golden.turns or []),
+            state=(
+                state.model_copy(deep=True)
+                if state is not None
+                else SimulationState(thread_id=str(uuid.uuid4()))
+            ),
+            completed=False,
+        )
+        if state is not None and step.awaiting_reply:
+            return step, None
+        if (
+            step.state.ends_after_reply
+            or step.state.simulated_user_turns >= max_user_simulations
+        ):
+            step.completed = True
+            return step, None
+        return step, self._graph_runner.restore_conversation_state(
+            step.state.node, step.state.node_visits
+        )
+
+    def _finish_step(
+        self,
+        step: SimulationStep,
+        graph_state: _GraphConversationState,
+        should_stop: bool,
+        emission: Optional[TurnEmission],
+    ) -> SimulationStep:
+        if emission is not None and emission.turn is not None:
+            step.turns.append(emission.turn)
+            step.state.simulated_user_turns += 1
+            step.state.ends_after_reply = emission.end
+        step.state.node, step.state.node_visits = (
+            self._graph_runner.export_conversation_state(graph_state)
+        )
+        step.completed = should_stop or not step.awaiting_reply
+        return step
 
     ############################################
     ### Simulate Single Conversation ###########
@@ -576,6 +943,8 @@ class ConversationSimulator:
             turns=turns,
             scenario=golden.scenario,
             expected_outcome=golden.expected_outcome,
+            expected_tools=golden.expected_tools,
+            expectations=golden.expectations,
             user_description=golden.user_description,
             context=golden.context,
             name=golden.name,
@@ -584,10 +953,11 @@ class ConversationSimulator:
                 **additional_metadata,
             },
             comments=golden.comments,
-            _dataset_rank=golden._dataset_rank,
-            _dataset_alias=golden._dataset_alias,
-            _dataset_id=golden._dataset_id,
         )
+        conversational_test_case._dataset_rank = golden._dataset_rank
+        conversational_test_case._dataset_alias = golden._dataset_alias
+        conversational_test_case._dataset_id = golden._dataset_id
+        conversational_test_case._dataset_version = golden._dataset_version
         if on_simulation_complete:
             on_simulation_complete(conversational_test_case, index)
         return conversational_test_case
@@ -635,8 +1005,8 @@ class ConversationSimulator:
         voice = self._voice
         session: Optional[_VoiceSession] = None
         if voice is not None:
-            policy, floor = self._build_interruption(golden)
-            session = voice.open_session(golden.persona, policy, floor)
+            schedule, floor = self._build_interruption(golden)
+            session = voice.open_session(golden.persona, schedule, floor)
 
         async with AsyncExitStack() as stack:
             # Voice mode: one live session per conversation. The connector is
@@ -650,6 +1020,8 @@ class ConversationSimulator:
                 )
                 await stack.enter_async_context(session.connector)
                 session.started_at = time.perf_counter()
+                if session.recorder is not None:
+                    session.recorder.start(session.started_at)
                 logger.debug(
                     "Voice connector connected after %.2fs",
                     time.perf_counter() - connect_started,
@@ -660,6 +1032,7 @@ class ConversationSimulator:
             muted = voice_mode and persona is not None and persona.muted
             hold_timeout = persona.hold_timeout if persona is not None else None
             silent_for = 0.0
+            agent_catch_ups = 0
 
             def _call_ended() -> bool:
                 if not (voice_mode and session.connector.call_ended):
@@ -746,6 +1119,7 @@ class ConversationSimulator:
 
                 # Generate turn from user (via simulation graph)
                 emission_end = False
+                keypad = None
                 if len(turns) > 0 and turns[-1].role == "user":
                     user_input = turns[-1].content
                 elif muted:
@@ -775,12 +1149,34 @@ class ConversationSimulator:
                         "Simulated user generation finished after %.2fs",
                         time.perf_counter() - user_started,
                     )
+                    if _call_ended():
+                        update_pbar(progress, pbar_max_user_simluations_id)
+                        break
+                    if (
+                        session is not None
+                        and session.is_duplex
+                        and agent_catch_ups < _MAX_AGENT_CATCH_UPS
+                        and await self._take_agent_backlog(
+                            session,
+                            turns,
+                            session.started_at or time.perf_counter(),
+                        )
+                    ):
+                        logger.debug(
+                            "The agent kept talking; regenerating the caller's "
+                            "reply to what it said"
+                        )
+                        agent_catch_ups += 1
+                        await _dispatch_on_turn(on_turn, turns, index)
+                        continue
                     emission_end = emission.end
                     if emission.turn is None:
                         logger.debug("Simulation graph emitted no user turn")
                         update_pbar(progress, pbar_max_user_simluations_id)
                         break
+                    agent_catch_ups = 0
                     turns.append(emission.turn)
+                    keypad = (emission.turn.metadata or {}).get("dtmf")
                     user_input = emission.turn.content
                     logger.debug("Simulated user turn: %r", user_input)
                     update_pbar(progress, pbar_max_user_simluations_id)
@@ -798,7 +1194,7 @@ class ConversationSimulator:
                         1 for turn in turns if turn.role == "user"
                     )
                     assistant_turn = await self._voice_duplex_exchange(
-                        session, user_input, turns, golden
+                        session, user_input, turns, golden, keypad=keypad
                     )
                     simulation_counter += (
                         sum(1 for turn in turns if turn.role == "user")
@@ -806,7 +1202,7 @@ class ConversationSimulator:
                     )
                 elif session is not None:
                     assistant_turn = await self._voice_model_callback(
-                        session, user_input, turns
+                        session, user_input, turns, keypad=keypad
                     )
                     turns.append(assistant_turn)
                 elif self.is_callback_async:
@@ -881,6 +1277,8 @@ class ConversationSimulator:
             turns=turns,
             scenario=golden.scenario,
             expected_outcome=golden.expected_outcome,
+            expected_tools=golden.expected_tools,
+            expectations=golden.expectations,
             user_description=golden.user_description,
             context=golden.context,
             name=golden.name,
@@ -889,11 +1287,16 @@ class ConversationSimulator:
                 **additional_metadata,
             },
             comments=golden.comments,
-            _dataset_rank=golden._dataset_rank,
-            _dataset_alias=golden._dataset_alias,
-            _dataset_id=golden._dataset_id,
         )
-        conversational_test_case.call_recording_path = call_recording_path
+        conversational_test_case._dataset_rank = golden._dataset_rank
+        conversational_test_case._dataset_alias = golden._dataset_alias
+        conversational_test_case._dataset_id = golden._dataset_id
+        conversational_test_case._dataset_version = golden._dataset_version
+        if call_recording_path is not None:
+            conversational_test_case.audio = Audio(
+                url=call_recording_path, mimeType="audio/wav"
+            )
+            conversational_test_case.voice = True
         if voice is not None and voice.config.output_dir is not None:
             save_started = time.perf_counter()
             logger.debug("Saving voice audio to %s", voice.config.output_dir)
@@ -991,6 +1394,23 @@ class ConversationSimulator:
         )
         return result.audio, result.first_frame_at or time.perf_counter()
 
+    async def _press_keys(
+        self,
+        session: _VoiceSession,
+        digits: str,
+        *,
+        trailing_silence: bool,
+    ) -> Tuple["Audio", float]:
+        connector = session.connector
+        sample_rate, _ = connector.audio_format
+        audio = keypad_audio(digits, sample_rate)
+        started_at = time.perf_counter()
+        if not await connector.send_dtmf(digits):
+            await connector.stream_uplink(
+                audio, trailing_silence=trailing_silence
+            )
+        return audio, started_at
+
     @staticmethod
     def _silence_audio(session: _VoiceSession, seconds: float) -> "Audio":
         """Digital silence in the connector's uplink format."""
@@ -1055,14 +1475,14 @@ class ConversationSimulator:
         return await self._voice_exchange(session, silence, turns)
 
     def _build_interruption(self, golden: ConversationalGolden):
-        """Build this conversation's barge-in policy and floor controller.
+        """Build this conversation's barge-in schedule and floor controller.
 
         The golden's persona wins; `VoiceConfig.interruption_settings` is the
         deprecated run-wide fallback. Returns `(None, None)` when nobody
         barges; a full-duplex transport still runs the duplex exchange then.
         """
         from deepeval.voice.floor_control import FloorController
-        from deepeval.voice.interruption import interruption_policy
+        from deepeval.voice.interruption import InterruptionSchedule
 
         behavior = (
             golden.persona.interruption_behavior
@@ -1074,10 +1494,9 @@ class ConversationSimulator:
         if behavior is None:
             return None, None
 
-        policy = interruption_policy(behavior.frequency)
-        return policy, FloorController.from_overlap_behavior(
-            behavior.overlap, policy=policy
-        )
+        return InterruptionSchedule(
+            behavior.every
+        ), FloorController.from_overlap_behavior(behavior.overlap)
 
     def _save_voice_audio(
         self,
@@ -1113,6 +1532,12 @@ class ConversationSimulator:
     ):
         tmpl = template or SimulationTemplate
         prompt = tmpl.simulate_first_user_turn(golden, self.language)
+        if self._keypad_input:
+            return self._keypad_turn(
+                self.generate_schema(
+                    prompt + tmpl.keypad_option(), KeypadSimulatedInput
+                )
+            )
         simulated_input: SimulatedInput = self.generate_schema(
             prompt, SimulatedInput
         )
@@ -1125,6 +1550,12 @@ class ConversationSimulator:
     ):
         tmpl = template or SimulationTemplate
         prompt = tmpl.simulate_first_user_turn(golden, self.language)
+        if self._keypad_input:
+            return self._keypad_turn(
+                await self.a_generate_schema(
+                    prompt + tmpl.keypad_option(), KeypadSimulatedInput
+                )
+            )
         simulated_input: SimulatedInput = await self.a_generate_schema(
             prompt, SimulatedInput
         )
@@ -1138,6 +1569,12 @@ class ConversationSimulator:
     ):
         tmpl = template or SimulationTemplate
         prompt = tmpl.simulate_user_turn(golden, turns, self.language)
+        if self._keypad_input:
+            return self._keypad_turn(
+                self.generate_schema(
+                    prompt + tmpl.keypad_option(), KeypadSimulatedInput
+                )
+            )
         simulated_input: SimulatedInput = self.generate_schema(
             prompt, SimulatedInput
         )
@@ -1151,10 +1588,30 @@ class ConversationSimulator:
     ):
         tmpl = template or SimulationTemplate
         prompt = tmpl.simulate_user_turn(golden, turns, self.language)
+        if self._keypad_input:
+            return self._keypad_turn(
+                await self.a_generate_schema(
+                    prompt + tmpl.keypad_option(), KeypadSimulatedInput
+                )
+            )
         simulated_input: SimulatedInput = await self.a_generate_schema(
             prompt, SimulatedInput
         )
         return simulated_input.simulated_input
+
+    @property
+    def _keypad_input(self) -> bool:
+        return bool(self.voice_config and self.voice_config.keypad_input)
+
+    @staticmethod
+    def _keypad_turn(simulated: KeypadSimulatedInput) -> Union[str, Turn]:
+        if not simulated.keypad:
+            return simulated.simulated_input
+        return Turn(
+            role="user",
+            content=keypad_turn_text(simulated.keypad),
+            metadata={"dtmf": simulated.keypad},
+        )
 
     ############################################
     ### Generate Structured Response ###########
@@ -1245,13 +1702,29 @@ class ConversationSimulator:
         )
 
     async def _voice_model_callback(
-        self, session: _VoiceSession, input: str, turns: List[Turn]
+        self,
+        session: _VoiceSession,
+        input: str,
+        turns: List[Turn],
+        keypad: Optional[str] = None,
     ) -> Turn:
         """Half-duplex voice callback: TTS → exchange_turn → STT.
 
         The fallback for transports that cannot carry both voices at once;
         everything else goes through `_voice_duplex_exchange`.
         """
+        if keypad:
+            sample_rate, _ = session.connector.audio_format
+            user_audio = keypad_audio(keypad, sample_rate)
+            if turns and turns[-1].role == "user":
+                turns[-1].audio = user_audio
+            signalled = await session.connector.send_dtmf(keypad)
+            played = (
+                self._silence_audio(session, user_audio.duration or 0.0)
+                if signalled
+                else user_audio
+            )
+            return await self._voice_exchange(session, played, turns)
         voice = self._voice
         tts_started = time.perf_counter()
         logger.debug("User TTS started: characters=%d", len(input))
@@ -1299,14 +1772,10 @@ class ConversationSimulator:
             input_ended_at = (
                 conn_turn.input_audio_ended_at or time.perf_counter()
             )
-            if conn_turn.latency_ms is not None:
-                assistant_audio_started_at = (
-                    input_ended_at + conn_turn.latency_ms / 1000.0
-                )
-        if (
-            assistant_audio_started_at is not None
-            and conn_turn.audio is not None
-        ):
+            assistant_audio_started_at = input_ended_at + (
+                (conn_turn.latency_ms or 0.0) / 1000.0
+            )
+        if conn_turn.audio is not None:
             conn_turn.audio.start_time = max(
                 0.0, assistant_audio_started_at - call_started_at
             )
@@ -1354,6 +1823,7 @@ class ConversationSimulator:
             content=agent_text,
             audio=conn_turn.audio if replied else None,
             latency_ms=conn_turn.latency_ms if replied else None,
+            provider_transcript=conn_turn.provider_transcript,
         )
 
     async def _voice_duplex_exchange(
@@ -1362,6 +1832,7 @@ class ConversationSimulator:
         input: str,
         turns: List[Turn],
         golden: ConversationalGolden,
+        keypad: Optional[str] = None,
     ) -> Turn:
         """Duplex voice exchange with mid-speech barge-in and floor control.
 
@@ -1370,9 +1841,21 @@ class ConversationSimulator:
         """
         call_started_at = session.started_at or time.perf_counter()
         await self._take_agent_backlog(session, turns, call_started_at)
-        user_audio, uplink_started_at = await self._send_user_utterance(
-            session, input, golden.persona, trailing_silence=True
-        )
+        exchange = self._duplex_exchange(session, golden)
+        prepared = exchange.prepare_barge(turns)
+        try:
+            if keypad:
+                user_audio, uplink_started_at = await self._press_keys(
+                    session, keypad, trailing_silence=True
+                )
+            else:
+                user_audio, uplink_started_at = await self._send_user_utterance(
+                    session, input, golden.persona, trailing_silence=True
+                )
+        except BaseException:
+            if prepared is not None:
+                prepared.cancel()
+            raise
         user_audio.start_time = max(0.0, uplink_started_at - call_started_at)
         if turns and turns[-1].role == "user":
             turns[-1].audio = user_audio
@@ -1382,7 +1865,14 @@ class ConversationSimulator:
         # in-process ones return before a single frame has been heard.
         sent_at = uplink_started_at + (user_audio.duration or 0.0)
 
-        assistant_turn = await self._run_duplex(session, golden, turns, sent_at)
+        assistant_turn = await self._run_duplex(
+            session,
+            exchange,
+            turns,
+            sent_at,
+            prepared_barge=prepared,
+            caller_spoke=(uplink_started_at, sent_at),
+        )
         if assistant_turn is not None:
             return assistant_turn
         if session.connector.call_ended:
@@ -1399,77 +1889,116 @@ class ConversationSimulator:
         session: _VoiceSession,
         turns: List[Turn],
         call_started_at: float,
-    ) -> None:
-        from deepeval.voice.connectors import audio_utils
+    ) -> bool:
+        """Record what the agent said while the caller was not listening.
+
+        The agent may still be mid-turn, so the caller waits for it to finish
+        rather than talking over it. True when an agent turn was recorded.
+        """
         from deepeval.voice.duplex import _pcm_to_audio
 
         connector = session.connector
-        pcm = bytearray()
-        speech_len = 0
-        voiced_bytes = 0
-        voiced_at: Optional[float] = None
-        for event in connector.take_pending_agent_events():
-            if not event.audio:
-                continue
-            silent = audio_utils.is_silent(
-                event.audio, connector.silence_threshold_rms
-            )
-            if voiced_at is None:
-                if silent:
-                    continue
-                voiced_at = event.received_at or time.perf_counter()
-            pcm.extend(event.audio)
-            if not silent:
-                speech_len = len(pcm)
-                voiced_bytes += len(event.audio)
         rate = connector.recv_sample_rate
-        if voiced_at is None or voiced_bytes / 2 / rate < (
-            _AGENT_BACKLOG_MIN_SPEECH_S
-        ):
-            return
-        audio = _pcm_to_audio(bytes(pcm[:speech_len]), rate)
-        audio.start_time = max(0.0, voiced_at - call_started_at)
-        voice = self._voice
-        text, stt_cost = await voice.stt_model.a_transcribe(
-            audio, **self._stt_kwargs(session)
+        backlog = _AgentBacklog(
+            sample_rate=rate,
+            silence_threshold_rms=connector.silence_threshold_rms,
         )
-        if stt_cost is not None:
-            voice.stt_cost += stt_cost
+        for event in connector.take_pending_agent_events():
+            backlog.add(event)
+        if backlog.voiced_s < _AGENT_BACKLOG_MIN_SPEECH_S:
+            return False
+        if not backlog.finished:
+            await self._hear_agent_out(connector, backlog)
+        audio = _pcm_to_audio(bytes(backlog.pcm[: backlog.speech_len]), rate)
+        audio.start_time = max(0.0, backlog.voiced_at - call_started_at)
+        text = backlog.transcript
+        if not text:
+            voice = self._voice
+            text, stt_cost = await voice.stt_model.a_transcribe(
+                audio, **self._stt_kwargs(session)
+            )
+            if stt_cost is not None:
+                voice.stt_cost += stt_cost
         index = len(turns)
         if turns and turns[-1].role == "user":
             index -= 1
+        if index > 0 and turns[index - 1].role == "assistant":
+            turns[index - 1] = _continued_agent_turn(
+                turns[index - 1], text or "", audio
+            )
+            return True
+        if session.schedule is not None:
+            session.schedule.on_agent_reply_start()
         turns.insert(
             index, Turn(role="assistant", content=text or "", audio=audio)
         )
+        return True
 
-    async def _run_duplex(
-        self,
-        session: _VoiceSession,
-        golden: ConversationalGolden,
-        turns: List[Turn],
-        sent_at: float,
-    ) -> Optional[Turn]:
-        """Listen until the agent's turn ends; None if it never spoke."""
+    @staticmethod
+    async def _hear_agent_out(
+        connector: "BaseVoiceConnector", backlog: _AgentBacklog
+    ) -> None:
+        signals_end = connector.signals_turn_complete
+        silence_s = connector.end_of_turn_silence_ms / 1000.0
+        deadline = time.perf_counter() + connector.max_turn_timeout_s
+        events = connector.iter_agent_events()
+        try:
+            while not backlog.finished:
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0:
+                    return
+                try:
+                    event = await asyncio.wait_for(
+                        events.__anext__(),
+                        timeout=(
+                            remaining
+                            if signals_end
+                            else min(remaining, silence_s)
+                        ),
+                    )
+                except (asyncio.TimeoutError, StopAsyncIteration):
+                    return
+                backlog.add(event)
+                if not signals_end and backlog.trailing_silence_s >= silence_s:
+                    return
+        finally:
+            await events.aclose()
+
+    def _duplex_exchange(
+        self, session: _VoiceSession, golden: ConversationalGolden
+    ) -> "DuplexExchange":
         from deepeval.voice.duplex import DuplexExchange
 
         voice = self._voice
-        exchange = DuplexExchange(
+        return DuplexExchange(
             connector=session.connector,
             tts_model=voice.tts_model,
             stt_model=voice.stt_model,
-            policy=session.policy,
+            schedule=session.schedule,
             floor=session.floor,
             golden=golden,
             language=self.language,
             a_generate_schema=self.a_generate_schema,
             call_started_at=session.started_at or time.perf_counter(),
         )
+
+    async def _run_duplex(
+        self,
+        session: _VoiceSession,
+        exchange: "DuplexExchange",
+        turns: List[Turn],
+        sent_at: float,
+        prepared_barge: Optional[asyncio.Task] = None,
+        caller_spoke: Optional[Tuple[float, float]] = None,
+    ) -> Optional[Turn]:
+        """Listen until the agent's turn ends; None if it never spoke."""
+        voice = self._voice
         result = await exchange.run(
             turns=turns,
             sent_at=sent_at,
-            barges_this_conversation=session.barges,
+            prepared_barge=prepared_barge,
+            caller_spoke=caller_spoke,
         )
-        session.barges += result.barges
         voice.tts_cost += result.tts_cost
         voice.stt_cost += result.stt_cost
         return next(
@@ -1494,9 +2023,16 @@ class ConversationSimulator:
             if persona is not None and persona.hold_timeout
             else _GREETING_TIMEOUT_S
         )
+        exchange = self._duplex_exchange(session, golden)
         try:
             await asyncio.wait_for(
-                self._run_duplex(session, golden, turns, time.perf_counter()),
+                self._run_duplex(
+                    session,
+                    exchange,
+                    turns,
+                    time.perf_counter(),
+                    prepared_barge=exchange.prepare_barge(turns),
+                ),
                 timeout=timeout,
             )
         except asyncio.TimeoutError:

@@ -1,5 +1,11 @@
 from typing import Optional, Union, List, Type
 
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.test_case import (
     LLMTestCase,
     SingleTurnParams,
@@ -44,6 +50,25 @@ class HallucinationMetric(BaseMetric):
         SingleTurnParams.ACTUAL_OUTPUT,
         SingleTurnParams.CONTEXT,
     ]
+    evaluator_info = EvaluatorInfo(
+        summary="Measures whether the actual_output agrees with the `context` it was given, as the share of context documents that the output does not contradict.",
+        use_when=[
+            "You have ground-truth `context` for the input and want to catch answers that contradict it.",
+            "Checking factual consistency of an application that has no retrieval step.",
+        ],
+        avoid_when=[
+            "The documents come from a retriever at run time (retrieval_context); use faithfulness.",
+            "You are checking a summary against its source text; use summarization.",
+        ],
+        concern=EvaluatorConcern.GROUNDING,
+        targets=[EvaluatorTarget.SINGLE_TURN],
+        eval_modes=[
+            EvaluatorEvalMode.LLM,
+            EvaluatorEvalMode.HYBRID,
+            EvaluatorEvalMode.SYSTEM_ONE,
+        ],
+        score_meaning="1 means the actual_output agrees with every document in context; 0 means it contradicts every one.",
+    )
 
     def __init__(
         self,

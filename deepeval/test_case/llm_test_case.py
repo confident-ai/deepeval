@@ -1,3 +1,4 @@
+from deepeval.dataset.expectations import Expectations
 from pydantic import (
     Field,
     BaseModel,
@@ -6,8 +7,9 @@ from pydantic import (
     AliasChoices,
     model_serializer,
     field_serializer,
+    TypeAdapter,
 )
-from typing import List, Optional, Dict, Any, Union
+from typing import Iterable, List, Optional, Dict, Any, Union
 from enum import Enum
 import json
 import uuid
@@ -30,6 +32,38 @@ from deepeval.test_case.mcp import (
 )
 
 _MLLM_IMAGE_REGISTRY: Dict[str, "MLLMImage"] = {}
+_MULTIMODAL_MARKER = re.compile(r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]")
+
+
+def collect_images_mapping(
+    texts: Iterable[Any],
+) -> Optional[Dict[str, "MLLMImage"]]:
+    """Map each image or PDF marker found in `texts` to its registered file.
+
+    Items that are not strings are skipped, so callers can pass optional
+    fields and mixed lists as they are. Returns None when nothing is found.
+    """
+    image_ids = set()
+    for text in texts:
+        if isinstance(text, str):
+            image_ids.update(_MULTIMODAL_MARKER.findall(text))
+    images_mapping = {
+        image_id: _MLLM_IMAGE_REGISTRY[image_id]
+        for image_id in image_ids
+        if image_id in _MLLM_IMAGE_REGISTRY
+    }
+    return images_mapping if images_mapping else None
+
+
+def serialize_images_mapping(texts: Iterable[Any]) -> Optional[Dict[str, Any]]:
+    """`collect_images_mapping`, dumped the way a model's `imagesMapping`
+    field is, for request bodies built outside a model."""
+    images_mapping = collect_images_mapping(texts)
+    if images_mapping is None:
+        return None
+    return TypeAdapter(Dict[str, MLLMImage]).dump_python(
+        images_mapping, exclude_none=True
+    )
 
 
 class ToolCallType(Enum):
@@ -256,6 +290,7 @@ class ToolCall(BaseModel):
         serialization_alias="inputParameters",
         validation_alias=AliasChoices("inputParameters", "input_parameters"),
     )
+    turn: Optional[int] = None
 
     @field_serializer("type")
     def serialize_type(self, value: ToolCallType) -> str:
@@ -303,6 +338,8 @@ class ToolCall(BaseModel):
             fields.append(f'description="{self.description}"')
         if self.reasoning:
             fields.append(f'reasoning="{self.reasoning}"')
+        if self.turn is not None:
+            fields.append(f"turn={self.turn}")
 
         # Handle nested fields like input_parameters
         if self.input_parameters:
@@ -432,17 +469,22 @@ class LLMTestCase(BaseModel):
             "customColumnKeyValues", "custom_column_key_values"
         ),
     )
-    # Classifier name -> label this test case should receive. A classifier
-    # only produces a pass/fail verdict when its name is present here.
-    expected_labels: Optional[Dict[str, str]] = Field(
+    expectations: Optional[Expectations] = Field(default=None)
+    # Classifier name -> the label, or for a multi_label classifier the
+    # exact list of labels, this test case should receive. A classifier only
+    # produces a pass/fail verdict when its name is present here.
+    expected_labels: Optional[Dict[str, Union[str, List[str]]]] = Field(
         default=None,
         serialization_alias="expectedLabels",
         validation_alias=AliasChoices("expectedLabels", "expected_labels"),
     )
     _trace_dict: Optional[Dict] = PrivateAttr(default=None)
+    _trace_root_spans: Optional[List[Any]] = PrivateAttr(default=None)
+    _trace_span: Optional[Any] = PrivateAttr(default=None)
     _dataset_rank: Optional[int] = PrivateAttr(default=None)
     _dataset_alias: Optional[str] = PrivateAttr(default=None)
     _dataset_id: Optional[str] = PrivateAttr(default=None)
+    _dataset_version: Optional[str] = PrivateAttr(default=None)
     _identifier: Optional[str] = PrivateAttr(
         default_factory=lambda: str(uuid.uuid4())
     )
@@ -629,43 +671,32 @@ class LLMTestCase(BaseModel):
             expected_labels = data.get("expectedLabels")
         if expected_labels is not None:
             if not isinstance(expected_labels, dict) or not all(
-                isinstance(k, str) and isinstance(v, str)
+                isinstance(k, str)
+                and (
+                    isinstance(v, str)
+                    or (
+                        isinstance(v, list)
+                        and all(isinstance(label, str) for label in v)
+                    )
+                )
                 for k, v in expected_labels.items()
             ):
                 raise TypeError(
-                    "'expected_labels' must be None or a Dict[str, str] mapping classifier name to label"
+                    "'expected_labels' must be None or a dict mapping classifier name to a label or a list of labels"
                 )
 
         return data
 
     def _get_images_mapping(self) -> Dict[str, MLLMImage]:
-        pattern = r"\[DEEPEVAL:(?:IMAGE|PDF):(.*?)\]"
-        image_ids = set()
-
-        def extract_ids_from_string(s: Optional[str]) -> None:
-            """Helper to extract image IDs from a string."""
-            if s is not None and isinstance(s, str):
-                matches = re.findall(pattern, s)
-                image_ids.update(matches)
-
-        def extract_ids_from_list(lst: Optional[List[str]]) -> None:
-            """Helper to extract image IDs from a list of strings."""
-            if lst is not None:
-                for item in lst:
-                    extract_ids_from_string(item)
-
-        extract_ids_from_string(self.input)
-        extract_ids_from_string(self.actual_output)
-        extract_ids_from_string(self.expected_output)
-        extract_ids_from_list(self.context)
-        extract_ids_from_list(self.retrieval_context)
-
-        images_mapping = {}
-        for img_id in image_ids:
-            if img_id in _MLLM_IMAGE_REGISTRY:
-                images_mapping[img_id] = _MLLM_IMAGE_REGISTRY[img_id]
-
-        return images_mapping if len(images_mapping) > 0 else None
+        return collect_images_mapping(
+            [
+                self.input,
+                self.actual_output,
+                self.expected_output,
+                *(self.context or []),
+                *(self.retrieval_context or []),
+            ]
+        )
 
 
 @dataclass

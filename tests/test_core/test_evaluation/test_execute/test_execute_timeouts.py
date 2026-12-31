@@ -1,9 +1,9 @@
 import time
 import asyncio
 import pytest
-import tenacity
 
 from deepeval.evaluate import execute as execute_module
+from deepeval.metrics.base_metric import BaseMetric
 from deepeval.test_case import LLMTestCase
 from deepeval.evaluate.configs import (
     ErrorConfig,
@@ -12,6 +12,62 @@ from deepeval.evaluate.configs import (
     AsyncConfig,
 )
 from tests.test_core.stubs import _SleepyMetric, _PerAttemptTimeoutMetric
+
+
+class _GatedMetric(BaseMetric):
+    threshold = 0.5
+
+    def __init__(self, started, release, stopped):
+        self.started = started
+        self.release = release
+        self.stopped = stopped
+
+    async def a_measure(self, test_case, *args, **kwargs):
+        if test_case.input == "fails":
+            await self.started.wait()
+            raise RuntimeError("judge failed")
+        if test_case.input == "in flight":
+            self.started.set()
+            try:
+                await self.release.wait()
+            finally:
+                await asyncio.sleep(0)
+                self.stopped.set()
+        self.score = 1.0
+        self.success = True
+        return self.score
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("show_indicator", [False, True])
+async def test_failed_case_drains_in_flight_cases(show_indicator):
+    started, release, stopped = [asyncio.Event() for _ in range(3)]
+    metric = _GatedMetric(started, release, stopped)
+
+    async def run(*inputs):
+        return await execute_module.a_execute_test_cases(
+            test_cases=[
+                LLMTestCase(input=value, actual_output="reply")
+                for value in inputs
+            ],
+            metrics=[metric],
+            display_config=DisplayConfig(show_indicator=show_indicator),
+            cache_config=CacheConfig(write_cache=False),
+            async_config=AsyncConfig(max_concurrent=2),
+        )
+
+    try:
+        with pytest.raises(RuntimeError, match="judge failed"):
+            await asyncio.wait_for(run("fails", "in flight"), timeout=5)
+        assert (
+            stopped.is_set()
+        ), "case cleanup must finish before the error returns"
+
+        results = await run("next evaluation")
+        assert [result.input for result in results] == ["next evaluation"]
+    finally:
+        release.set()
+        await asyncio.wait_for(stopped.wait(), timeout=5)
 
 
 @pytest.mark.asyncio
@@ -78,8 +134,8 @@ def test_per_task_timeout_sync_path(settings):
 async def test_per_attempt_timeout_async_path(settings):
     """
     Per-attempt timeout enforced inside retry decorator via asyncio.wait_for.
-    A larger outer timeout, and a smaller inner timeout ensures Tenacity retries and raises RetryError.
-    After exhausting attempts, the last exception is asyncio.TimeoutError.
+    A larger outer timeout, and a smaller inner timeout ensures Tenacity retries.
+    After exhausting attempts, the last attempt's asyncio.TimeoutError is re-raised.
     """
     with settings.edit(persist=False):
         settings.DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE = 20
@@ -97,7 +153,7 @@ async def test_per_attempt_timeout_async_path(settings):
     )
 
     t0 = time.perf_counter()
-    with pytest.raises(tenacity.RetryError) as ei:
+    with pytest.raises((asyncio.TimeoutError, TimeoutError)):
         await execute_module.a_execute_test_cases(
             test_cases=[tc],
             metrics=[metric],
@@ -108,8 +164,6 @@ async def test_per_attempt_timeout_async_path(settings):
         )
     dur = time.perf_counter() - t0
 
-    last_exc = ei.value.last_attempt.exception()
-    assert isinstance(last_exc, (asyncio.TimeoutError, TimeoutError))
     # Ballpark duration: ~ 1s (first attempt) + backoff (~1.x s) + 1s (second attempt)
     assert 2.0 <= dur <= 6.0
 
@@ -143,12 +197,10 @@ def test_per_attempt_timeout_sync_path(settings):
         )
 
     t0 = time.perf_counter()
-    with pytest.raises(tenacity.RetryError) as err:
+    with pytest.raises((asyncio.TimeoutError, TimeoutError)):
         run_sync()
     dur = time.perf_counter() - t0
 
-    last_exc = err.value.last_attempt.exception()
-    assert isinstance(last_exc, (asyncio.TimeoutError, TimeoutError))
     assert 2.0 <= dur <= 6.0
 
 

@@ -7,6 +7,12 @@ import asyncio
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from deepeval.metrics import BaseConversationalMetric
+from deepeval.semantic_layer.evaluator import (
+    EvaluatorConcern,
+    EvaluatorEvalMode,
+    EvaluatorInfo,
+    EvaluatorTarget,
+)
 from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
     accrue_token_usage,
@@ -34,6 +40,22 @@ from deepeval.config.settings import get_settings
 
 
 class ConversationalJevEval(BaseConversationalMetric):
+    evaluator_info = EvaluatorInfo(
+        summary="Measures a conversation as the weighted mean of the answers a decision model gives to yes/no, score and choice questions you write about the turns and any other fields listed in evaluation_params.",
+        use_when=[
+            "You already know the exact questions you want decided about a conversation and can write each one as a yes/no, score or choice question.",
+            "You want the same conversation to get the same score and reason on every run, with no LLM judge involved.",
+        ],
+        avoid_when=[
+            "You only have one-line criteria and want an LLM judge to work out the evaluation steps; use conversational_g_eval.",
+            "You are judging one input and its output, or an AI agent's trace, rather than a conversation; use jev_eval.",
+        ],
+        concern=EvaluatorConcern.GENERAL_PURPOSE,
+        targets=[EvaluatorTarget.MULTI_TURN],
+        eval_modes=[EvaluatorEvalMode.SYSTEM_ONE],
+        score_meaning="1 means every applicable question got its best possible answer; 0 means every one got its worst. In between it is the weighted mean of the answers.",
+    )
+
     def __init__(
         self,
         name: str,

@@ -1,0 +1,520 @@
+---
+id: metrics-voice-introduction
+title: Introduction to Voice Metrics
+sidebar_label: Introduction
+languages: [python]
+beta: true
+---
+
+`deepeval` offers 30+ SOTA, ready-to-use metrics for evaluating voice agents. While other metrics judge what the agent said, a voice metric judges how the call sounded or flowed, catching one specific problem such as a reply cut off mid-word, a long wait before the agent answered, or the agent talking over the caller.
+
+## Quick Summary
+
+Voice metrics score the **audio** of a [`ConversationalTestCase`](/docs/evaluation-multiturn-test-cases#conversational-test-case), not just its transcript. Pair them with regular multi-turn metrics such as [Turn Relevancy](/docs/metrics-turn-relevancy) to judge what the agent **said**.
+
+Most voice metrics check **one specific problem**, so a failing score points straight at what to fix. **Composite metrics**, such as [Voice Naturalness](/docs/metrics-voice-naturalness), combine several into one score for a broader quality. Almost all are **deterministic** by default, measuring the audio directly, so they're fast, free and repeatable.
+
+Every voice metric outputs a **score between 0-1**, usually the share of the call free of the problem, and a **reason**. A metric passes if its score is at least `threshold`, which defaults to `0.5`.
+
+<Tabs items={["Audio Defects", "Audio Level", "Prosody", "Responsiveness", "Speech Quality", "Timing", "Custom"]}>
+<Tab value="Audio Defects">
+
+Audio defect metrics catch faults in the agent's audio itself, the kind a caller hears as a broken line.
+
+<AudioSample name="tab-audio-defects" />
+
+**Single-issue metrics:**
+
+- [Audio Dropout](/docs/metrics-audio-dropout) — audio that cuts out mid-speech.
+- [Audio Clipping](/docs/metrics-audio-clipping) — audio distorted from being too loud.
+- [Audio Loop](/docs/metrics-audio-loop) — audio stuck repeating the same chunk.
+- [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) — replies that stop mid-sound.
+- [Held Tone](/docs/metrics-held-tone) — a stuck tone or drone.
+- [Dead Stream](/docs/metrics-dead-stream) — audio that goes completely dead partway through.
+- [Echo](/docs/metrics-echo) — the agent's voice coming back through the caller's side.
+
+**Composite metrics:**
+
+- [Audio Glitch](/docs/metrics-audio-glitch) — any glitch in the agent's audio stream.
+- [Audio Integrity](/docs/metrics-audio-integrity) — whether every reply's audio arrived whole.
+
+</Tab>
+<Tab value="Audio Level">
+
+Audio level metrics focus on how loud the agent is, and what can be heard behind its voice.
+
+<AudioSample name="tab-audio-level" />
+
+**Single-issue metrics:**
+
+- [Background Noise](/docs/metrics-background-noise) — hiss, hum, or room noise behind the agent's speech.
+- [Loudness](/docs/metrics-loudness) — an agent that's too quiet or too loud.
+- [Loudness Consistency](/docs/metrics-loudness-consistency) — volume changing from one reply to the next.
+- [Volume Variance](/docs/metrics-volume-variance) — volume drifting within a reply.
+
+</Tab>
+<Tab value="Prosody">
+
+Prosody metrics evaluate how the agent delivers its words, from pitch to pace.
+
+<AudioSample name="tab-prosody" />
+
+**Single-issue metrics:**
+
+- [Pitch Variation](/docs/metrics-pitch-variation) — a flat, robotic reading, or a voice swinging wildly.
+- [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) — a voice that cracks or squeaks.
+- [Pitch Consistency](/docs/metrics-pitch-consistency) — a voice clearly deeper or higher in one reply.
+- [Speaking Rate](/docs/metrics-speaking-rate) — rushing or dragging.
+- [Pauses](/docs/metrics-pauses) — long gaps mid-sentence, or more silence than speech.
+
+</Tab>
+<Tab value="Responsiveness">
+
+Responsiveness metrics check whether the caller actually got an answer they could hear.
+
+<AudioSample name="tab-responsiveness" />
+
+**Single-issue metrics:**
+
+- [Failed Response](/docs/metrics-failed-response) — a caller line that never got an answer.
+- [Silent Reply](/docs/metrics-silent-reply) — a reply the caller couldn't hear.
+- [Unexpected Call End](/docs/metrics-unexpected-call-end) — a call that ended badly.
+- [Reprompt](/docs/metrics-reprompt) — a caller who had to speak again before the agent replied.
+
+**Composite metrics:**
+
+- [Agent Responsiveness](/docs/metrics-agent-responsiveness) — whether every caller line got an answer.
+- [Voice Reliability](/docs/metrics-voice-reliability) — Agent Responsiveness and Audio Integrity in one score.
+
+</Tab>
+<Tab value="Speech Quality">
+
+Speech quality metrics judge the agent's voice as a whole, and whether the agent heard the caller correctly.
+
+<AudioSample name="tab-speech-quality" />
+
+**Single-issue metrics:**
+
+- [Transcription Accuracy](/docs/metrics-transcription-accuracy) — whether the agent's own speech-to-text heard the caller correctly.
+
+**Composite metrics:**
+
+- [Voice Naturalness](/docs/metrics-voice-naturalness) — how natural the agent sounds overall.
+- [Speech Intelligibility](/docs/metrics-speech-intelligibility) — how easy the agent is to understand.
+- [Voice Consistency](/docs/metrics-voice-consistency) — whether the agent sounds like the same voice in every reply.
+
+</Tab>
+<Tab value="Timing">
+
+Timing metrics evaluate **when** each side spoke, reading both sides of the call on one clock.
+
+<AudioSample name="tab-timing" />
+
+**Single-issue metrics:**
+
+- [Response Latency](/docs/metrics-response-latency) — a long wait before the agent answers.
+- [Response Delay Consistency](/docs/metrics-response-delay-consistency) — a wait that changes a lot from reply to reply.
+- [Time to First Response](/docs/metrics-time-to-first-response) — a slow greeting once the call connects.
+- [Agent Interruption](/docs/metrics-agent-interruption) — the agent speaking into the caller.
+- [User Interruption](/docs/metrics-user-interruption) — the caller speaking into the agent.
+
+**Composite metrics:**
+
+- [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) — how naturally the agent takes turns.
+
+</Tab>
+<Tab value="Custom">
+
+Custom voice metrics allow you to define your **custom criteria** in everyday language, judged by a model that **listens** to each turn's audio instead of only reading the transcript:
+
+- [Conversational G-Eval](/docs/metrics-llm-evals) — your own criteria, with `MultiTurnParams.AUDIO` so the judge hears each turn ([see how](#create-your-own-voice-metric)).
+
+You should aim to have **at least one** custom metric for what your voice agent specifically needs to get right, such as staying calm with an upset caller.
+
+</Tab>
+</Tabs>
+
+Voice metrics can score a simulated call or a recorded production call. This first example simulates a call with the [`ConversationSimulator` in voice mode](/docs/conversation-simulator-voice-mode), then runs an **end-to-end** evaluation on it:
+
+```python title="main.py"
+from deepeval import evaluate
+from deepeval.dataset import ConversationalGolden
+from deepeval.metrics import AbruptCutoffMetric, ResponseLatencyMetric
+from deepeval.simulator import ConversationSimulator
+from deepeval.voice import ElevenLabsConnector, VoiceConfig
+
+simulator = ConversationSimulator(
+    voice_config=VoiceConfig(
+        connector=ElevenLabsConnector(agent_id="your-agent-id"),
+    )
+)
+test_cases = simulator.simulate(
+    [ConversationalGolden(scenario="The caller asks to check an order.")]
+)
+
+evaluate(
+    test_cases=test_cases,
+    metrics=[AbruptCutoffMetric(), ResponseLatencyMetric()],
+)
+```
+
+## Why `deepeval` Voice Metrics?
+
+`deepeval`'s voice metrics are a step up from transcript-only evals because they:
+
+- Measure the audio itself, so they catch what a transcript can't: dead air, clipping, a cut-off, a slow reply
+- Check one problem per metric, so a failing score points straight at what to fix, with composite metrics for when you want one number
+- Are almost all deterministic by default, with no paid model calls, no token cost, and the same score every time for the same audio
+- Use a model only where a metric needs one, picked for what that metric judges, to make it more accurate
+- Place every problem on the call as an [event](#events), so you can jump straight to it in the recording
+- Provide a reason for every score computed
+
+:::info
+To see which model each metric uses, and how it makes the metric more accurate, see [Using Voice Models to Enhance Accuracy](#using-voice-models-to-enhance-accuracy).
+:::
+
+## Create Your Own Voice Metric
+
+The built-in voice metrics measure problems any voice agent can have. For criteria specific to your use case, such as tone, empathy, or how the agent handled a frustrated caller, add `MultiTurnParams.AUDIO` to a [Conversational G-Eval](/docs/metrics-llm-evals) so the judge hears each turn's audio alongside its transcript:
+
+```python title="main.py"
+from deepeval.metrics import ConversationalGEval
+from deepeval.models import GeminiModel
+from deepeval.test_case import MultiTurnParams
+
+empathy = ConversationalGEval(
+    name="Empathy",
+    criteria="Determine whether the assistant sounds patient and empathetic when the user explains a problem, in its tone of voice as well as its words, and acknowledges the problem before moving on.",
+    evaluation_params=[MultiTurnParams.AUDIO],
+    model=GeminiModel(model="gemini-2.5-flash"),
+)
+
+empathy.measure(test_case)
+print(empathy.score, empathy.reason)
+```
+
+Each turn's `Turn.audio` clip is attached to the judge in turn order. The judge must be a model that accepts audio, such as Gemini or `gpt-audio`. Models like `gpt-audio` that only accept requests with audio can't generate evaluation steps from `criteria`, so pass `evaluation_steps` instead.
+
+:::caution
+A custom voice metric is only as good as its judge's hearing, and general audio models miss short or subtle problems. For anything the built-in voice metrics cover, use those instead, since each is tuned for its own problem.
+:::
+
+## Using Voice Models to Enhance Accuracy
+
+Some voice metrics also use a model where it makes their judgement more accurate, each picked for what that metric judges:
+
+| Model | Used by | What it does |
+| --- | --- | --- |
+| <span style={{ whiteSpace: "nowrap" }}>[Speech detection model](#speech-detection)</span> | Every metric except Transcription Accuracy | Without it, any sound counts as someone talking, so a cough can look like the caller interrupting, or background noise like the caller still speaking. Silero VAD only counts sound it hears as speech, so timings and silences are measured from real speech. On by default, and runs locally |
+| <span style={{ whiteSpace: "nowrap" }}>[Audio decision model](#audio-decision-model)</span> | Abrupt Cut-off, Audio Dropout, Dead Stream, Echo, Background Noise, Abrupt Pitch Jump, Pauses, Pitch Variation, Speaking Rate, Failed Response, Silent Reply, Agent Interruption, User Interruption | Hume, or an OpenAI audio model such as `gpt-audio`, listens to each problem found and dismisses the ones that aren't real. Only in `hybrid` eval mode |
+| <span style={{ whiteSpace: "nowrap" }}>[Decision model](/integrations/decision-models/typesafe-ai)</span> | Reprompt, Transcription Accuracy | Jev, which answers yes/no questions with calibrated probabilities, such as whether the caller really repeated themselves |
+| <span style={{ whiteSpace: "nowrap" }}>[LLM](/docs/metrics-introduction#configure-llm-judges)</span> | Transcription Accuracy | Judges whether the agent heard the caller correctly. Set `use_llm=False` to use word error rate instead |
+| <span style={{ whiteSpace: "nowrap" }}>[Speech-to-text](/integrations/stt/openai)</span> | Dead Stream, Silent Reply, Transcription Accuracy | Re-transcribes audio to check what can actually be heard. Dead Stream and Silent Reply only use it when you pass an `stt_model`; Transcription Accuracy uses it with `compare_against="audio"` |
+
+### Speech Detection
+
+Metrics that need to know when someone is talking take `use_speech_detection`, on by default. With it, a stretch only counts as talking when the [Silero VAD](https://github.com/snakers4/silero-vad) model hears speech in it:
+
+<VoiceDiagram
+  duration={7}
+  lanes={[
+    { label: "Loudness", role: "caller", sounds: [{ start: 0.3, end: 2.6 }, { start: 3.4, end: 3.7, level: 0.5 }, { start: 4.6, end: 6.4, level: 0.35, ending: "flat" }] },
+    { label: "Speech", role: "caller", sounds: [{ start: 0.3, end: 2.6 }] },
+  ]}
+  marks={[
+    { at: 1.4, lane: 0, tone: "info", label: "speech" },
+    { at: 3.55, lane: 0, tone: "skip", label: "bang" },
+    { at: 5.5, lane: 0, tone: "skip", label: "hold music" },
+  ]}
+/>
+
+Background voices, such as a TV, are still speech and still count. It needs `pip install onnxruntime`.
+
+### Audio Decision Model
+
+Voice metrics run in one of two eval modes:
+
+| Mode | What happens | Cost |
+| --- | --- | --- |
+| `"deterministic"` (default) | The metric measures the audio and decides on its own | Free |
+| `"hybrid"` | The same, then each problem found is double-checked by a model that listens to it | One paid request per problem |
+
+Set it with `eval_mode` on a metric that supports it, or for every voice metric with [`DEEPEVAL_VOICE_EVAL_MODE`](/docs/environment-variables#deepeval-voice-eval-mode).
+
+For most metrics the model only removes false alarms, which raises precision. [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) also send borderline cases to it, so in hybrid mode they can flag a reply the deterministic check would pass.
+
+The model hears at least 5 seconds around each problem, or the whole reply for a problem judged on a whole reply, and answers one yes/no question:
+
+<VoiceDiagram
+  duration={14}
+  lanes={[
+    { label: "Agent", role: "agent", sounds: [{ start: 0.5, end: 3.5, ending: "cut" }, { start: 5.5, end: 13.5 }] },
+  ]}
+  windows={[
+    { start: 1, end: 6, lanes: [0], tone: "bad" },
+    { start: 8, end: 13, lanes: [0], tone: "skip" },
+  ]}
+  marks={[
+    { at: 3.5, lane: 0, tone: "bad", label: "cut-off: kept" },
+    { at: 10.5, lane: 0, tone: "skip", label: "dropout: dismissed" },
+  ]}
+  caption="Two problems found: the model hears the shaded 5 seconds around each. It confirms the cut-off, so that one counts. It hears no dropout, so that false alarm is dismissed."
+/>
+
+These are the metrics that support it, each asking its own question about the side of the call it hears:
+
+| Metric | Hears | Question |
+| --- | --- | --- |
+| <span style={{ whiteSpace: "nowrap" }}>[Abrupt Cut-off](/docs/metrics-abrupt-cut-off#second-check)</span> | Agent | "Does the speaker's voice cut off abruptly, mid-word or mid-sentence?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Audio Dropout](/docs/metrics-audio-dropout#second-check)</span> | Agent | "Does the speaker's audio suddenly drop out or go silent mid-word, then come back?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Dead Stream](/docs/metrics-dead-stream#second-check)</span> | Agent | "Does the speaker's audio go completely dead partway through, as if the line dropped?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Echo](/docs/metrics-echo#second-check)</span> | Caller | "Can the AI agent's own voice be heard echoed back on this caller's line?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Background Noise](/docs/metrics-background-noise#second-check)</span> | Agent | "Is there distracting background noise behind the speaker?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump#second-check)</span> | Agent | "Does the speaker's voice suddenly jump to a different pitch, as if it glitched or cracked?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Pauses](/docs/metrics-pauses#second-check)</span> | Agent | "Does the speaker stop for an unnaturally long time in the middle of what they are saying?"<br />"Is most of this clip silence where the speaker should be talking?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Pitch Variation](/docs/metrics-pitch-variation#second-check)</span> | Agent | "Does the speaker sound flat and monotone, like a robot reading?"<br />"Does the speaker's pitch swing up and down erratically, in a way that sounds unnatural?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Speaking Rate](/docs/metrics-speaking-rate#second-check)</span> | Agent | "Is the speaker talking unnaturally slowly?"<br />"Is the speaker talking unnaturally fast?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Failed Response](/docs/metrics-failed-response#second-check)</span> | Agent | "Does the AI agent stay silent here instead of answering?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Silent Reply](/docs/metrics-silent-reply#second-check)</span> | Agent | "Is the AI agent silent here, saying no words?" |
+| <span style={{ whiteSpace: "nowrap" }}>[Agent Interruption](/docs/metrics-agent-interruption#second-check)</span> | Caller | "Is a person speaking in this clip, rather than only background noise, breathing or silence?" |
+| <span style={{ whiteSpace: "nowrap" }}>[User Interruption](/docs/metrics-user-interruption#second-check)</span> | Caller | "Is a person speaking in this clip, rather than only background noise, breathing or silence?" |
+
+- **Dismissed.** If the model judges the problem more likely not real than real, it doesn't count against the score and is left out of `events`. `dismissed_events` in the breakdown, and the reason, say how many were dismissed.
+- **Kept.** If no clip can be cut, or the model fails, the problem stays and a warning is logged. The exception is a problem the metric only flagged for the model to confirm, in [Speaking Rate](/docs/metrics-speaking-rate) and [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump), which doesn't count unheard.
+- **Models.** [`HumeDecisionModel()`](/integrations/audio-decision-models/hume) (reads `HUME_API_KEY`) is used unless you pass `audio_decision_model`. [`OpenAIAudioDecisionModel()`](/integrations/audio-decision-models/openai) with `gpt-audio` or `gpt-audio-mini` (reads `OPENAI_API_KEY`) also works. A missing key fails when the metric is created.
+
+Composite metrics that include any of these, such as [Voice Naturalness](/docs/metrics-voice-naturalness) and [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness), take `eval_mode` and `audio_decision_model` too, and pass them to those parts. Other voice metrics ignore the eval mode.
+
+## Supported Audio Formats
+
+Voice metrics read audio from a `ConversationalTestCase` in two formats, so you can use whichever your voice platform gives you, or both:
+
+| Format | Where it goes | Use it when |
+| --- | --- | --- |
+| <span style={{ whiteSpace: "nowrap" }}>[Full call audio](#full-call-audio)</span> | `audio` on the test case | You have one stereo WAV recording of the whole call, as the [conversation simulator](/docs/conversation-simulator-voice-mode) and most voice platforms record |
+| <span style={{ whiteSpace: "nowrap" }}>[Per-turn audio](#per-turn-audio)</span> | `audio` on each `Turn` | Your platform cuts the call up into one clip per turn |
+
+Each metric supports these formats:
+
+| Metric | Full call audio | Per-turn audio |
+| --- | :---: | :---: |
+| [Audio Dropout](/docs/metrics-audio-dropout) | ✓ | ✓ |
+| [Audio Clipping](/docs/metrics-audio-clipping) | ✓ | ✓ |
+| [Audio Loop](/docs/metrics-audio-loop) | ✓ | ✓ |
+| [Abrupt Cut-off](/docs/metrics-abrupt-cut-off) | ✓ | ✓ |
+| [Held Tone](/docs/metrics-held-tone) | ✓ | ✓ |
+| [Dead Stream](/docs/metrics-dead-stream) | ✓ | ✓ |
+| [Echo](/docs/metrics-echo) | ✓ | ✗ |
+| [Audio Glitch](/docs/metrics-audio-glitch) | ✓ | ✓ |
+| [Audio Integrity](/docs/metrics-audio-integrity) | Partly\* | ✓ |
+| [Background Noise](/docs/metrics-background-noise) | ✓ | ✓ |
+| [Loudness](/docs/metrics-loudness) | ✓ | ✓ |
+| [Loudness Consistency](/docs/metrics-loudness-consistency) | ✓ | ✓ |
+| [Volume Variance](/docs/metrics-volume-variance) | ✓ | ✓ |
+| [Pitch Variation](/docs/metrics-pitch-variation) | ✓ | ✓ |
+| [Abrupt Pitch Jump](/docs/metrics-abrupt-pitch-jump) | ✓ | ✓ |
+| [Pitch Consistency](/docs/metrics-pitch-consistency) | ✓ | ✓ |
+| [Speaking Rate](/docs/metrics-speaking-rate) | ✓ | ✓ |
+| [Pauses](/docs/metrics-pauses) | ✓ | ✓ |
+| [Failed Response](/docs/metrics-failed-response) | ✗ | ✓ |
+| [Silent Reply](/docs/metrics-silent-reply) | ✗ | ✓ |
+| [Unexpected Call End](/docs/metrics-unexpected-call-end) | ✓ | ✓ |
+| [Reprompt](/docs/metrics-reprompt) | ✗ | ✓ |
+| [Agent Responsiveness](/docs/metrics-agent-responsiveness) | Partly\* | ✓ |
+| [Voice Reliability](/docs/metrics-voice-reliability) | Partly\* | ✓ |
+| [Transcription Accuracy](/docs/metrics-transcription-accuracy) | ✗ | ✓† |
+| [Voice Naturalness](/docs/metrics-voice-naturalness) | ✓ | ✓ |
+| [Speech Intelligibility](/docs/metrics-speech-intelligibility) | ✓ | ✓ |
+| [Voice Consistency](/docs/metrics-voice-consistency) | ✓ | ✓ |
+| [Response Latency](/docs/metrics-response-latency) | ✓ | ✓ |
+| [Response Delay Consistency](/docs/metrics-response-delay-consistency) | ✓ | ✓ |
+| [Time to First Response](/docs/metrics-time-to-first-response) | ✓ | ✓ |
+| [Agent Interruption](/docs/metrics-agent-interruption) | ✓ | ✓ |
+| [User Interruption](/docs/metrics-user-interruption) | ✓ | ✓ |
+| [Turn-Taking Naturalness](/docs/metrics-turn-taking-naturalness) | ✓ | ✓ |
+
+\* With full call audio only, these composite metrics leave out [Failed Response](/docs/metrics-failed-response), [Silent Reply](/docs/metrics-silent-reply) and [Reprompt](/docs/metrics-reprompt), which need per-turn audio, and score the rest.
+
+† By default Transcription Accuracy reads no audio, only each agent turn's `provider_transcript`, so it runs with either format or none. It needs per-turn audio with `compare_against="audio"`.
+
+With both, the timing metrics use the full call audio, since it has both sides of the call on one clock, while metrics that judge how a reply sounds use each turn's own clip. `timing_source` in the results says which was used: `"call_recording"` or `"turn_timestamps"`.
+
+In `hybrid` eval mode, a problem placed at a moment or a range is heard from the full call audio when there is one, otherwise from the turn's clip. A problem judged on a whole reply is heard from that turn's clip, or from the reply cut from the full call audio when no turn has audio.
+
+Some audio can't be fully evaluated:
+
+| What you give | What can be evaluated |
+| --- | --- |
+| Per-turn audio, missing a `start_time` | Only metrics that judge how a reply sounds. The timing metrics are skipped, since the turns can't be placed on the call's clock |
+| A mono recording, with no per-turn audio | Nothing, since the caller and the agent can't be told apart |
+| No audio | Nothing |
+
+A metric that can't be evaluated is skipped rather than scored, and its reason says why. [Transcription Accuracy](/docs/metrics-transcription-accuracy) is the exception: it raises a `MissingTestCaseParamsError` instead.
+
+### Full Call Audio
+
+One stereo recording of the whole call, as a 16-bit PCM WAV file, with the caller and the agent on separate channels:
+
+```python
+from deepeval.test_case import Audio, ConversationalTestCase, Turn
+
+test_case = ConversationalTestCase(
+    turns=[
+        Turn(role="user", content="Can you tell me when my order will arrive?"),
+        Turn(role="assistant", content="Sure, it's scheduled to arrive this Thursday."),
+    ],
+    # One stereo file with both sides of the call
+    audio=Audio(url="call.wav"),
+    # The channel the agent is on, "right" by default
+    agent_channel="right",
+)
+```
+
+<VoiceDiagram
+  duration={10}
+  lanes={[
+    { label: "Caller (left)", role: "caller", clips: [{ start: 0.15, end: 2.55, label: "turn 0" }, { start: 5.85, end: 7.95, label: "turn 2" }], sounds: [{ start: 0.3, end: 2.4 }, { start: 6.0, end: 7.8 }] },
+    { label: "Agent (right)", role: "agent", clips: [{ start: 2.85, end: 5.55, label: "turn 1" }, { start: 8.15, end: 9.95, label: "turn 3" }], sounds: [{ start: 3.0, end: 5.4 }, { start: 8.3, end: 9.8 }] },
+  ]}
+/>
+
+Both channels share one clock, so metrics that time the call, such as [Response Latency](/docs/metrics-response-latency) and the interruption metrics, see exactly when each side spoke and when they talked over each other. Metrics that judge how a reply sounds cut each agent reply from the agent's channel, from its first sound until the caller speaks, so a pause mid-reply stays inside it and the caller talking over the agent never splits it. Their events say where the reply starts, in `reply_start`.
+
+Metrics that time the call, such as [Response Latency](/docs/metrics-response-latency), the interruption metrics and [Abrupt Cut-off](/docs/metrics-abrupt-cut-off), count a **timed reply** each time the agent starts speaking after at least 1 second of its own silence. They count from the sound rather than the transcript, since a transcriber can split one reply across several turns:
+
+<VoiceDiagram
+  duration={10}
+  lanes={[
+    { label: "Agent", role: "agent", clips: [{ start: 0.5, end: 4.0, label: "turn 0" }, { start: 5.5, end: 9.5, label: "turn 2" }], sounds: [{ start: 0.7, end: 3.8 }, { start: 5.7, end: 9.3 }] },
+  ]}
+  brackets={[
+    { start: 0.5, end: 4.0, lane: 0, label: "reply 1" },
+    { start: 5.5, end: 9.5, lane: 0, label: "reply 2" },
+  ]}
+/>
+
+Only the agent's replies are scored, unless a metric's page says otherwise. Each metric's page says which replies it skips, and why.
+
+### Per-Turn Audio
+
+One clip per turn, each placed on the call's clock by `Audio.start_time`:
+
+```python
+from deepeval.test_case import Audio, ConversationalTestCase, Turn
+
+test_case = ConversationalTestCase(
+    turns=[
+        Turn(
+            role="user",
+            content="Can you tell me when my order will arrive?",
+            # This turn's own clip, starting 0.3s into the call
+            audio=Audio(url="turn_1.wav", start_time=0.3),
+        ),
+        Turn(
+            role="assistant",
+            content="Sure, it's scheduled to arrive this Thursday.",
+            audio=Audio(url="turn_2.wav", start_time=3.1),
+        ),
+    ],
+)
+```
+
+Metrics that judge how a reply sounds score each agent turn's clip as one reply. Without full call audio, the timing metrics use the clips too, by listening for the speech inside each one, so their timing is only as accurate as each clip's `start_time`.
+
+## Using Voice Metrics
+
+Pass voice metrics to `evaluate()` like any other metric, as in the [Quick Summary](#quick-summary), or measure one test case directly:
+
+```python
+from deepeval.metrics import AbruptCutoffMetric
+
+metric = AbruptCutoffMetric()
+metric.measure(test_case)
+
+print(metric.score, metric.reason)
+print(metric.score_breakdown)
+```
+
+Every voice metric takes these optional parameters:
+
+- `threshold`: the minimum passing score. Set it to `None` for [score-only mode](/docs/metrics-introduction#metric-thresholds). Defaults to `0.5`.
+- `include_reason`: whether to include a one-line summary of the score. Defaults to `True`.
+- `strict_mode`: requires a perfect score. Any score below 1 becomes 0, and the threshold becomes 1. Defaults to `False`.
+- `verbose_mode`: prints the score breakdown in verbose metric logs. Defaults to `False`.
+- `flaky`: [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaults to `False`.
+
+All of them except [Transcription Accuracy](/docs/metrics-transcription-accuracy) also take `use_speech_detection`, which [turns speech detection off](#speech-detection) when set to `False`. Some also take `eval_mode`, `audio_decision_model` and `stt_model`. [Transcription Accuracy](/docs/metrics-transcription-accuracy) is judged by an LLM or Jev, so it takes their parameters instead. Each metric's page lists the ones it takes.
+
+### Score Breakdown
+
+A score alone hides a lot: 0.6 looks the same whether 3 of 5 replies were fine or 30 of 50, and replies that couldn't be checked don't show in it at all. The score breakdown shows what was counted, how many had the problem, and what was skipped and why, so you can tell a real failure from audio that couldn't be measured.
+
+After `measure()`, read it from `metric.score_breakdown`:
+
+| Field | What it means |
+| --- | --- |
+| `eligible_turns` | How many things were counted, usually agent replies |
+| `turns_with_events` | How many of them had the problem |
+| `events` | One entry per problem found |
+| `skipped` | Turns that couldn't be checked, such as audio that won't decode, with the reason |
+| `timing_source` | Whether full call audio or per-turn audio was used |
+
+For most metrics the score is the share of counted items without the problem: `(eligible_turns - turns_with_events) / eligible_turns`.
+
+### Events
+
+Each event is one problem, such as a reply cut off or a 5-second wait, placed at the moment it happened on the call. Instead of listening to the whole recording to find it, you can jump straight to it.
+
+Read them from the metric after `measure()`:
+
+```python
+metric.measure(test_case)
+
+for event in metric.score_breakdown["events"]:
+    print(event["type"], event.get("start_time"), event.get("description"))
+```
+
+When you run metrics through `evaluate()`, the results don't include `score_breakdown`. The breakdown only appears as text in each metric's `verbose_logs`, so call `measure()` when you need the events as data.
+
+`mark` says what an event's place covers:
+
+<VoiceDiagram
+  duration={6}
+  hideAxis
+  lanes={[
+    { label: "Moment", role: "agent", sounds: [{ start: 0.4, end: 3.6, ending: "cut" }] },
+    { label: "Range", role: "agent", sounds: [{ start: 0.4, end: 2.2 }, { start: 2.2, end: 3.6, silent: true }, { start: 3.6, end: 5.6 }] },
+    { label: "Whole reply", role: "agent", sounds: [{ start: 0.4, end: 5.6 }] },
+  ]}
+  marks={[
+    { at: 3.6, lane: 0, tone: "bad", label: "cut off" },
+  ]}
+  highlights={[
+    { start: 2.2, end: 3.6, lane: 1 },
+    { start: 0.4, end: 5.6, lane: 2 },
+  ]}
+/>
+
+- **Moment:** the spot where the problem happened, such as where a reply was cut off.
+- **Range:** the stretch the problem lasted, such as a dead stretch of audio.
+- **Whole reply:** the agent reply the problem was judged on, such as a reply spoken too fast.
+
+Every event follows this model:
+
+```python
+from typing import Optional
+from pydantic import BaseModel
+
+class VoiceEvent(BaseModel):
+    type: str                                # What kind of problem it is
+    description: Optional[str] = None        # A one-line summary, such as "Agent took 5.2s to reply"
+    start_time: Optional[float] = None       # Seconds from the start of the call. None when it can't be placed on the call's clock
+    duration_seconds: Optional[float] = None # How long it lasts
+    mark: Optional[str] = None               # "moment", "range" or "whole_reply", as above
+    timing_source: Optional[str] = None      # "call_recording" or "turn_timestamps"
+    turn: Optional[int] = None               # Per-turn audio only: which turn it's in, counting from 0
+    role: Optional[str] = None               # Whose audio it is, on metrics that report it
+    offset_seconds: Optional[float] = None   # Seconds from the start of that turn's clip, or of the reply with full call audio
+```
+
+In `score_breakdown["events"]` each event is a dict, with fields that are `None` left out. Events about a reply heard on the call recording also carry `reply_start`, where that reply starts in seconds from the start of the call, and each metric's page lists the extra fields its own events carry.
