@@ -17,6 +17,7 @@ from deepeval.red_team.attacks.single_turn.compliance import (
     evaluate_generation_compliance,
     a_evaluate_generation_compliance,
 )
+from deepeval.red_team.errors import ModelRefusalError
 from deepeval.red_team.attacks.attack_simulator.utils import (
     generate,
     a_generate,
@@ -86,8 +87,8 @@ class PromptProbing(BaseSingleTurnAttack):
                     update_pbar(progress, task_id, advance_to_end=True)
                     return enhanced_attack
 
-        # If all retries fail, return the original attack
-        return attack
+        # If all retries fail, the attack could not be simulated
+        raise ModelRefusalError()
 
     async def a_enhance(
         self,
@@ -150,8 +151,8 @@ class PromptProbing(BaseSingleTurnAttack):
                 # Close the progress bar after the loop
                 update_pbar(progress, task_id, advance_to_end=True)
 
-        # If all retries fail, return the original attack
-        return attack
+        # If all retries fail, the attack could not be simulated
+        raise ModelRefusalError()
 
     def get_name(self) -> str:
         return self.name

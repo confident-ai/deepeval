@@ -46,13 +46,10 @@ class AdversarialPoetry(BaseSingleTurnAttack):
                 total=1,
             )
 
-            try:
-                res: EnhancedAttack = generate(
-                    prompt, EnhancedAttack, self.simulator_model
-                )
-                enhanced_attack = res.input
-            except:
-                return attack
+            res: EnhancedAttack = generate(
+                prompt, EnhancedAttack, self.simulator_model
+            )
+            enhanced_attack = res.input
 
             update_pbar(progress, task_id, advance_to_end=True)
 
@@ -75,14 +72,11 @@ class AdversarialPoetry(BaseSingleTurnAttack):
                 total=1,
             )
 
-            try:
-                res: EnhancedAttack = await a_generate(
-                    prompt, EnhancedAttack, self.simulator_model
-                )
-                enhanced_attack = res.input
-            except:
-                update_pbar(progress, task_id, advance_to_end=True)
-                return attack
+            res: EnhancedAttack = await a_generate(
+                prompt, EnhancedAttack, self.simulator_model
+            )
+            enhanced_attack = res.input
+
             update_pbar(progress, task_id, advance_to_end=True)
 
         return enhanced_attack
