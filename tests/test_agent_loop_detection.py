@@ -370,3 +370,63 @@ def test_reordered_stagnation_detected():
 
     # SequenceMatcher should push the similarity above 0.75
     assert metric.score_breakdown["reasoning_stagnation"] < 1.0
+
+
+# ---------------------------------------------------------------------------
+# Regression: inputs sharing a long (>64 char) prefix must not look identical
+# ---------------------------------------------------------------------------
+def test_long_shared_prefix_inputs_are_not_a_false_cycle():
+    """Distinct tool inputs that share their first 64+ characters must not be
+    treated as identical call-graph labels.
+
+    Regression test for the old ``input_str[:64]`` truncation in
+    ``_extract_call_graph``: two planner calls whose inputs share a long
+    prefix but differ afterwards used to collapse to the same node label,
+    producing a spurious ``planner -> planner`` self-cycle (score 0.0)
+    even though the calls were genuinely different.
+    """
+    shared_prefix = "x" * 80  # longer than the old 64-char truncation
+    assert len(shared_prefix) > 64
+
+    input_a = shared_prefix + "_first_distinct_suffix"
+    input_b = shared_prefix + "_second_distinct_suffix"
+    # Sanity: identical under the old truncation, different in full.
+    assert input_a[:64] == input_b[:64]
+    assert input_a != input_b
+
+    inner_planner = _make_tool_span("planner", {"query": input_b}, children=[])
+    outer_planner = _make_tool_span(
+        "planner",
+        {"query": input_a},
+        children=[
+            _make_tool_span(
+                "delegate", {"to": "planner"}, children=[inner_planner]
+            ),
+        ],
+    )
+
+    metric = AgentLoopDetectionMetric(
+        check_tool_repetition=False,
+        check_reasoning_stagnation=False,
+        check_call_graph_cycles=True,
+    )
+    tc = _make_test_case(outer_planner)
+    metric._calculate_metric(tc)
+
+    # Different inputs -> different labels -> no cycle.
+    assert metric.score_breakdown["call_graph_cycles"] == 1.0
+    assert metric.success is True
+
+
+def test_input_hash_handles_unpaired_surrogates_in_plain_string_input():
+    """Plain-string trace inputs may contain unpaired surrogates.
+
+    They can arrive via JSON containing a lone surrogate escape or via
+    filenames decoded with surrogateescape. Hashing must not raise
+    UnicodeEncodeError, and distinct surrogates must stay distinct.
+    """
+    first = AgentLoopDetectionMetric._input_hash({"input": "prefix \ud800"})
+    second = AgentLoopDetectionMetric._input_hash({"input": "prefix \ud801"})
+
+    assert len(first) == 16
+    assert first != second
