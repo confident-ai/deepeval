@@ -148,9 +148,12 @@ class AssemblyAISTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
     ) -> Multipart:
         lang = language or self.language
         config = AssemblyAISyncConfig(
-            sample_rate=audio.sampleRate or None,
-            language_code=None if lang == "auto" else lang,
-            **{**self.transcription_kwargs, **kwargs},
+            **{
+                "sample_rate": audio.sampleRate or None,
+                "language_code": None if lang == "auto" else lang,
+                **self.transcription_kwargs,
+                **kwargs,
+            },
         )
         dumped = dump_request(config)
 
@@ -179,9 +182,12 @@ class AssemblyAISTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
             AssemblyAITranscriptRequest(
                 audio_url=upload_url,
                 speech_models=[self.name],
-                language_code=None if auto else lang,
-                language_detection=True if auto else None,
-                **{**self.transcription_kwargs, **kwargs},
+                **{
+                    "language_code": None if auto else lang,
+                    "language_detection": True if auto else None,
+                    **self.transcription_kwargs,
+                    **kwargs,
+                },
             )
         )
 

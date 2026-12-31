@@ -341,6 +341,89 @@ def test_assemblyai_does_not_default_to_the_deprecated_slam_model():
 
 
 #
+# transcription_kwargs that name a parameter deepeval also sets
+#
+
+
+@pytest.mark.asyncio
+async def test_deepgram_transcription_kwargs_override_what_deepeval_sets():
+    model, transport = _with_transport(
+        _deepgram(
+            transcription_kwargs={
+                "detect_language": True,
+                "smart_format": False,
+            }
+        ),
+        json=_deepgram_payload("hi"),
+    )
+
+    await model.a_transcribe(wav_audio())
+
+    assert transport.last["params"] == {
+        "model": "nova-3",
+        "smart_format": False,
+        "detect_language": True,
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "factory,field",
+    [(_elevenlabs, "language_code"), (_cartesia, "language")],
+    ids=["11labs", "cartesia"],
+)
+async def test_transcription_kwargs_override_the_configured_language(
+    factory, field
+):
+    model, transport = _with_transport(
+        factory(language="en", transcription_kwargs={field: "es"}),
+        json={"text": "hola"},
+    )
+
+    await model.a_transcribe(wav_audio())
+
+    assert transport.last["multipart"].fields[field] == "es"
+
+
+@pytest.mark.asyncio
+async def test_a_per_call_kwarg_overrides_transcription_kwargs():
+    model, transport = _with_transport(
+        _elevenlabs(transcription_kwargs={"language_code": "es"}),
+        json={"text": "salut"},
+    )
+
+    await model.a_transcribe(wav_audio(), language_code="fr")
+
+    assert transport.last["multipart"].fields["language_code"] == "fr"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("seconds", [1.0, 3600.0], ids=["one-shot", "upload"])
+async def test_assemblyai_takes_language_detection_at_any_clip_length(seconds):
+    # The two endpoints have different schemas, so the same kwargs used to work
+    # on a short clip and raise a TypeError once a clip passed the sync ceiling.
+    model, transport = _with_transport(
+        _assemblyai(transcription_kwargs={"language_detection": True}),
+        json={
+            "upload_url": "https://cdn/x",
+            "id": "t1",
+            "status": "completed",
+            "text": "hi",
+        },
+    )
+
+    await model.a_transcribe(wav_audio(duration=seconds))
+
+    sent = transport.last
+    body = (
+        jsonlib.loads(sent["multipart"].fields["config"])
+        if "multipart" in sent
+        else sent["json"]
+    )
+    assert body["language_detection"] is True
+
+
+#
 # The buffered partial-transcript stream, shared by every STT model
 #
 
