@@ -1,3 +1,4 @@
+import math
 from typing import Literal, Optional
 from dataclasses import dataclass
 
@@ -15,6 +16,10 @@ class AsyncConfig:
             raise ValueError("'max_concurrent' must be at least 1")
         if self.throttle_value < 0:
             raise ValueError("'throttle_value' must be at least 0")
+        if not isinstance(self.throttle_value, int) and not math.isfinite(
+            self.throttle_value
+        ):
+            raise ValueError("'throttle_value' must be finite")
 
 
 @dataclass
