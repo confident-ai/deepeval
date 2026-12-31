@@ -105,6 +105,7 @@ class HumanEvalTask(Enum):
     ROUNDED_AVG = "rounded_avg"
     UNIQUE_DIGITS = "unique_digits"
     BY_LENGTH = "by_length"
+    F = "f"
     EVEN_ODD_PALINDROME = "even_odd_palindrome"
     COUNT_NUMS = "count_nums"
     MOVE_ONE_BALL = "move_one_ball"
