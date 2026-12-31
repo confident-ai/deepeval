@@ -504,6 +504,62 @@ def test_content_blocks_in_events_read_as_text():
     assert span.output == "Sunny."
 
 
+@pytest.mark.parametrize("operation", ["chat", "invoke_agent"])
+@pytest.mark.parametrize(
+    "answer",
+    ['["Paris", "Rome"]', '[{"name": "Paris"}]', "[]", '{"city": "Paris"}'],
+)
+@pytest.mark.parametrize("in_body", [False, True])
+def test_json_answers_in_events_stay_text(operation, answer, in_body):
+    choice = (
+        {
+            "body": json.dumps(
+                {"message": {"role": "assistant", "content": answer}}
+            )
+        }
+        if in_body
+        else {"message": answer}
+    )
+    span = convert_span(
+        synthetic_span(
+            {"gen_ai.operation.name": operation},
+            [{"name": "gen_ai.choice", "attributes": choice}],
+        )
+    ).span
+    assert span.output == answer
+
+
+def test_json_prompts_in_events_stay_text():
+    span = convert_span(
+        synthetic_span(
+            {"gen_ai.operation.name": "chat"},
+            [
+                {
+                    "name": "gen_ai.user.message",
+                    "attributes": {"content": "[3, 1, 2]"},
+                }
+            ],
+        )
+    ).span
+    assert span.input == [{"role": "user", "content": "[3, 1, 2]"}]
+
+
+def test_a_json_encoded_choice_message_is_still_read():
+    message = {"role": "assistant", "content": [{"text": "Sunny."}]}
+    span = convert_span(
+        synthetic_span(
+            {"gen_ai.operation.name": "chat"},
+            [
+                {
+                    "name": "gen_ai.choice",
+                    "attributes": {"message": json.dumps(message)},
+                }
+            ],
+        )
+    ).span
+    assert span.output == "Sunny."
+
+
 @pytest.mark.parametrize(
     "name, attributes, start_type",
     [
