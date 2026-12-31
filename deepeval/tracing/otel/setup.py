@@ -344,6 +344,19 @@ def observed_context(span: OtelSpan) -> Context:
     return ctx
 
 
+def resume_observed_context(ctx: Context) -> Context:
+    """Use the live trace entry, or its current recording descendant."""
+    try:
+        from confident_trace._core.spans import _ENTRY
+    except ImportError:
+        return ctx
+    entry = otel_context.get_value(_ENTRY, ctx)
+    span = otel_trace.get_current_span(ctx)
+    if entry is not None and not entry.is_recording() and span.is_recording():
+        return otel_context.set_value(_ENTRY, span, ctx)
+    return ctx
+
+
 def export_on(span: OtelSpan, scope: str = "span", **values: Any) -> None:
     """Export span or trace ``values`` on ``span``, if confident-trace exports it."""
     with otel_trace.use_span(span, end_on_exit=False):
@@ -368,6 +381,12 @@ def is_exported(span: Optional[OtelSpan]) -> bool:
 def open_collected_spans(trace_uuid: str) -> int:
     """How many collected spans of the deepeval trace are still open."""
     return _bridge.open_spans(trace_uuid) if _bridge is not None else 0
+
+
+def finish_observed_trace(trace_uuid: str) -> None:
+    """Finish a root observer after all its collected descendants close."""
+    if _bridge is not None:
+        _bridge.finish_observed_trace(trace_uuid)
 
 
 def drop_current(whole_trace: bool) -> None:
@@ -409,7 +428,16 @@ def update_exported_trace(**values: Any) -> None:
         return
     import confident_trace
 
-    _send(confident_trace.update_trace, values, _EXPORTED_TRACE_FIELDS)
+    # A parent can finish while a streamed child is awaiting. The
+    # parent's ended OpenTelemetry span cannot receive new fields.
+    current = otel_context.get_current()
+    live = resume_observed_context(current)
+    token = otel_context.attach(live) if live is not current else None
+    try:
+        _send(confident_trace.update_trace, values, _EXPORTED_TRACE_FIELDS)
+    finally:
+        if token is not None:
+            otel_context.detach(token)
 
 
 def suppress_confident_trace() -> ContextManager:

@@ -128,6 +128,7 @@ class _TraceState:
     # True when an evaluation or a trace-shape test consumes the trace, so
     # its spans aren't exported.
     local: bool = False
+    observer_finished: bool = False
     open_spans: int = 0
     spans: Dict[str, BaseSpan] = field(default_factory=dict)
     trace_fields: Dict[str, Dict[str, Any]] = field(default_factory=dict)
@@ -180,6 +181,10 @@ class DeepEvalSpanBridge(SpanProcessor):
             state.open_spans -= 1
             if state.open_spans:
                 return
+            if state.observer_finished:
+                del self._traces[claim.trace_uuid]
+                trace_manager.end_trace(claim.trace_uuid)
+                return
             if not state.owned:
                 # Later spans may still join the deepeval trace, and must see
                 # what these derived for it; ``_open`` drops the state once
@@ -218,6 +223,15 @@ class DeepEvalSpanBridge(SpanProcessor):
         """How many collected spans of the deepeval trace are still open."""
         state = self._traces.get(trace_uuid)
         return state.open_spans if state is not None else 0
+
+    def finish_observed_trace(self, trace_uuid: str) -> None:
+        with self._lock:
+            state = self._traces.get(trace_uuid)
+            if state is not None and state.open_spans:
+                state.observer_finished = True
+            else:
+                self._traces.pop(trace_uuid, None)
+                trace_manager.end_trace(trace_uuid)
 
     def _claim(self, span: Span) -> Optional[_Claim]:
         parent = span.parent

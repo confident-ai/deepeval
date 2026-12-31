@@ -12,9 +12,12 @@ from typing import (
     Union,
 )
 from time import perf_counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 import functools
 import inspect
 import asyncio
+import threading
 import sys
 import uuid
 from deepeval.test_case import MLLMImage
@@ -86,26 +89,114 @@ if TYPE_CHECKING:
 DEFAULT_TRACE_FLUSH_TIMEOUT = 30.0
 
 
+_generator_scope = ContextVar("generator_observation", default=None)
+
+
+class _GeneratorObservation:
+    """Keep a generator's observation separate from the resuming caller."""
+
+    def __init__(self, observer):
+        self.observer = observer
+        self.entered = False
+        self.done = False
+        self.context = None
+        self.span = None
+        self.trace = None
+        self.nested = []
+        self.step_owner = None
+
+    @staticmethod
+    def _execution_identity():
+        try:
+            task = asyncio.current_task()
+        except RuntimeError:
+            task = None
+        return threading.get_ident(), task
+
+    def is_current_step(self):
+        return self.step_owner == self._execution_identity()
+
+    @contextmanager
+    def step(self):
+        caller_trace = current_trace_context.set(current_trace_context.get())
+        caller_span = current_span_context.set(current_span_context.get())
+        token = None
+        scope_token = _generator_scope.set(self)
+        self.step_owner = self._execution_identity()
+        task = self.step_owner[1]
+        old_binding = (
+            trace_manager.task_bindings.get(task) if task is not None else None
+        )
+        if old_binding is not None:
+            old_binding = old_binding.copy()
+        try:
+            if not self.entered:
+                self.observer.start()
+                self.entered = True
+                self.span = self.observer.span
+                self.trace = (
+                    trace_manager.get_trace_by_uuid(self.observer.trace_uuid)
+                    if self.span is not None
+                    else None
+                )
+                if self.observer._otel_span is not None:
+                    from deepeval.tracing.otel import setup
+
+                    self.context = setup.observed_context(
+                        self.observer._otel_span
+                    )
+            self.nested = [
+                entry
+                for entry in self.nested
+                if entry[0]._otel_span is not None
+            ]
+            span, context = self.span, self.context
+            if self.nested:
+                observer, context = self.nested[-1]
+                span = observer.span
+            current_span_context.set(span)
+            current_trace_context.set(self.trace)
+            if context is not None:
+                from deepeval.tracing.otel import setup
+
+                token = otel_context.attach(
+                    setup.resume_observed_context(context)
+                )
+            yield
+        finally:
+            if token is not None:
+                otel_context.detach(token)
+            current_span_context.reset(caller_span)
+            current_trace_context.reset(caller_trace)
+            if old_binding is not None:
+                trace_manager.task_bindings[task] = old_binding
+            self.step_owner = None
+            _generator_scope.reset(scope_token)
+
+    def finish(self, error=None):
+        if self.entered and not self.done:
+            self.done = True
+            try:
+                self.observer.finish(error)
+            finally:
+                self.context = self.span = self.trace = None
+                self.nested.clear()
+                self.observer = None
+
+
 class _ObservedAsyncGenIter:
-    """Class-based async iterator that wraps an observed async generator.
+    """Class-based wrapper to finalize an abandoned observed async generator.
 
-    Python 3.11's ``async for`` with ``break`` does NOT call ``aclose()``
-    on the async generator — the generator is silently abandoned.  This
-    means neither ``finally`` blocks nor ``except GeneratorExit`` handlers
-    will fire, and the observer span leaks.
-
-    By using a class with ``__del__``, CPython's reference-counting GC
-    calls cleanup the moment the iterator goes out of scope (immediately
-    after ``break``), ensuring the span is always closed.
+    A break from an async for loop need not close the underlying generator.
+    CPython finalizes the wrapper when its last reference is released.
     """
 
-    __slots__ = ("_agen_iter", "_observer", "_entered", "_done")
+    __slots__ = ("_agen_iter", "_observation", "_running")
 
     def __init__(self, agen, observer):
         self._agen_iter = agen.__aiter__()
-        self._observer = observer
-        self._entered = False
-        self._done = False
+        self._observation = _GeneratorObservation(observer)
+        self._running = False
 
     def __aiter__(self):
         return self
@@ -113,45 +204,40 @@ class _ObservedAsyncGenIter:
     async def __anext__(self):
         return await self._step(self._agen_iter.__anext__)
 
-    async def _step(self, advance):
-        # The span is current only while the generator runs, as each step may
-        # resume in another context.
-        if not self._entered:
-            self._observer.start()
-            self._entered = True
-        self._observer.activate()
+    async def _step(self, advance, closing=False):
+        observation = self._observation
+        if observation.done or (closing and not observation.entered):
+            return await advance()
+        if self._running:
+            raise RuntimeError("async generator already running")
+        self._running = True
         try:
-            value = await advance()
-        except StopAsyncIteration:
-            self._observer.deactivate()
-            self._finish()
-            raise
-        except Exception as e:
-            self._observer.deactivate()
-            self._finish_err(e)
-            raise
-        self._observer.deactivate()
-        return value
-
-    def _finish(self):
-        if self._entered and not self._done:
-            self._done = True
-            self._observer.finish()
-
-    def _finish_err(self, e):
-        if self._entered and not self._done:
-            self._done = True
-            self._observer.finish(e)
+            with observation.step():
+                try:
+                    value = await advance()
+                except (StopAsyncIteration, GeneratorExit):
+                    observation.finish()
+                    raise
+                except Exception as error:
+                    observation.finish(error)
+                    raise
+                if closing:
+                    observation.finish()
+                return value
+        finally:
+            self._running = False
 
     async def aclose(self):
-        self._finish()
-        await self._agen_iter.aclose()
+        return await self._step(self._agen_iter.aclose, closing=True)
 
     async def athrow(self, typ, val=None, tb=None):
         return await self._step(lambda: self._agen_iter.athrow(typ, val, tb))
 
     def __del__(self):
-        self._finish()
+        observation = self._observation
+        if observation.entered and not observation.done:
+            with observation.step():
+                observation.finish()
 
 
 class TraceManager:
@@ -880,6 +966,8 @@ class Observer:
         self.span: Optional[BaseSpan] = None
         self._otel_span: Any = None
         self._otel_token: Any = None
+        self._generator_owner = None
+        self._generator_previous_otel_context = None
         self._previous_span: Optional[BaseSpan] = None
         self._started_trace: Optional[str] = None
 
@@ -964,16 +1052,41 @@ class Observer:
 
     def activate(self) -> None:
         """Make the span current for the code it wraps."""
-        if self._otel_span is not None and self._otel_token is None:
+        if (
+            self._otel_span is not None
+            and self._otel_token is None
+            and self._generator_owner is None
+        ):
             from deepeval.tracing.otel import setup
 
-            self._otel_token = otel_context.attach(
-                setup.observed_context(self._otel_span)
-            )
+            context = setup.observed_context(self._otel_span)
+            scope = _generator_scope.get()
+            if scope is not None and scope.is_current_step():
+                # Nested observer spans can live across generator yields.
+                # A token belongs to the caller's context, not the observer.
+                # The outer generator step restores the caller's token;
+                # nested scopes restore context by value within that step.
+                self._generator_owner = scope
+                self._generator_previous_otel_context = (
+                    otel_context.get_current()
+                )
+                scope.nested.append((self, context))
+                otel_context.attach(context)
+            else:
+                self._otel_token = otel_context.attach(context)
 
     def deactivate(self) -> None:
         """Restore the OpenTelemetry context ``activate`` replaced."""
-        if self._otel_token is not None:
+        if self._generator_owner is not None:
+            owner = self._generator_owner
+            owner.nested = [
+                entry for entry in owner.nested if entry[0] is not self
+            ]
+            if _generator_scope.get() is owner and owner.is_current_step():
+                otel_context.attach(self._generator_previous_otel_context)
+            self._generator_owner = None
+            self._generator_previous_otel_context = None
+        elif self._otel_token is not None:
             otel_context.detach(self._otel_token)
             self._otel_token = None
 
@@ -1059,10 +1172,8 @@ class Observer:
                 and previous.status == TraceSpanStatus.IN_PROGRESS
             )
             current_span_context.set(previous if still_open else None)
-            if trace is not None and not setup.open_collected_spans(
-                self.trace_uuid
-            ):
-                trace_manager.end_trace(self.trace_uuid)
+            if trace is not None:
+                setup.finish_observed_trace(self.trace_uuid)
                 current_trace_context.set(None)
         if self._progress is not None and self._pbar_callback_id is not None:
             self._progress.update(self._pbar_callback_id, advance=1)
