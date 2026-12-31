@@ -742,6 +742,9 @@ def select_freer_gpu():
 
 
 def batcher(iterator, batch_size=4, progress=False):
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+
     if progress:
         iterator = tqdm.tqdm(iterator)
 
