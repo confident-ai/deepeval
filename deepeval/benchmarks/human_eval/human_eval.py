@@ -1,3 +1,5 @@
+from collections import defaultdict
+from functools import cached_property
 from typing import List, Optional, Dict
 
 from deepeval.dataset import Golden
@@ -113,17 +115,25 @@ class HumanEval(DeepEvalBaseBenchmark):
     ) -> DeepEvalBaseBenchmarkResult:
         import pandas as pd
 
-        with capture_benchmark_run("HumanEval", len(self.tasks)):
-            assert self.n >= k
+        assert self.n >= k
+        problems = [
+            (task, golden)
+            for task in self.tasks
+            for golden in self.load_benchmark_dataset(task)
+        ]
+        if not problems:
+            raise ValueError("No HumanEval problems match the selected tasks.")
+
+        with capture_benchmark_run("HumanEval", len(problems)):
             overall_correct_predictions = 0
-            overall_total_predictions = 0
             predictions_row = []
             scores_row = []
 
-            for task in self.tasks:
-                golden: Golden = self.load_benchmark_dataset(task)
+            for task, golden in problems:
+                label = (
+                    f"{task.value} ({golden.id})" if golden.id else task.value
+                )
                 task_correct = 0
-                overall_total_predictions += 1
 
                 # Calculate task accuracy
                 prediction, score = self.predict(
@@ -140,25 +150,21 @@ class HumanEval(DeepEvalBaseBenchmark):
                         task_correct,
                         golden.expected_output,
                         score,
+                        golden.id,
                     )
                 )
                 if self.verbose_mode:
                     self.print_verbose_logs(
-                        task.value, golden.input, prediction, score
+                        label, golden.input, prediction, score
                     )
-                print(
-                    f"HumanEval Task Accuracy (task={task.value}): {task_correct}"
-                )
-                scores_row.append((task.value, task_correct))
+                print(f"HumanEval Task Accuracy (task={label}): {task_correct}")
+                scores_row.append((task.value, task_correct, golden.id))
 
             # Calculate overall accuracy
-            overall_accuracy = (
-                overall_correct_predictions / overall_total_predictions
-            )
+            overall_accuracy = overall_correct_predictions / len(problems)
             print(f"Overall HumanEval Accuracy: {overall_accuracy}")
 
             # Create a DataFrame from task_results_data
-            # Columns: 'Task', 'Input', 'Prediction', 'Score'
             self.predictions = pd.DataFrame(
                 predictions_row,
                 columns=[
@@ -168,10 +174,11 @@ class HumanEval(DeepEvalBaseBenchmark):
                     "Correct",
                     "Expected Output",
                     "Score",
+                    "Task ID",
                 ],
             )
             self.task_scores = pd.DataFrame(
-                scores_row, columns=["Task", "Score"]
+                scores_row, columns=["Task", "Score", "Task ID"]
             )
             self.overall_score = overall_accuracy
 
@@ -187,9 +194,11 @@ class HumanEval(DeepEvalBaseBenchmark):
         k: int,
     ) -> Dict:
 
-        # functional correctness
-        c = self.c.get(task.value, None)
-        functions = self.functions.get(task.value, None)
+        # Custom datasets may omit task_id. The function name alone is
+        # ambiguous even within a single benchmark run.
+        key = golden.id or (task.value, golden.input, golden.expected_output)
+        c = self.c.get(key)
+        functions = self.functions.get(key)
         if c is None:
             # Define prompt template
             prompt: dict = HumanEvalTemplate.generate_output(
@@ -209,32 +218,34 @@ class HumanEval(DeepEvalBaseBenchmark):
                     pass
                 except Exception:
                     pass
-            self.c[task.value] = c
-            self.functions[task.value] = functions
+            self.c[key] = c
+            self.functions[key] = functions
 
         # Define Metric
         score = self.scorer.pass_at_k(self.n, c, k)
         return {"prediction": functions, "score": score}
 
+    @cached_property
+    def _problems_by_entry_point(self) -> Dict[str, List[Golden]]:
+        if self.dataset is None:
+            from datasets import load_dataset
+
+            self.dataset = load_dataset("openai_humaneval")
+
+        problems = defaultdict(list)
+        for row in self.dataset["test"]:
+            problems[row["entry_point"]].append(
+                Golden(
+                    id=row.get("task_id"),
+                    input=row["prompt"],
+                    expected_output=row["test"],
+                )
+            )
+        return problems
+
     def load_benchmark_dataset(self, task: HumanEvalTask) -> List[Golden]:
-        from datasets import load_dataset
-
-        # Cache
-        if self.dataset:
-            dataset = self.dataset
-        else:
-            dataset = load_dataset("openai_humaneval")
-            self.dataset = dataset
-
-        # Filter tasks
-        test_set = dataset["test"].filter(
-            lambda data: data["entry_point"] == task.value
-        )[0]
-        # Construct test set
-        golden = Golden(
-            input=test_set["prompt"], expected_output=test_set["test"]
-        )
-        return golden
+        """Return every problem with the requested function name."""
+        return self._problems_by_entry_point.get(task.value, [])
 
     def print_verbose_logs(
         self, task_value: str, input: str, prediction: str, score: int

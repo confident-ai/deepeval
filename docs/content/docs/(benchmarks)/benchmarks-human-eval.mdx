@@ -15,7 +15,7 @@ The **HumanEval** benchmark is a dataset designed to evaluate an LLM’s code ge
 
 There are **TWO** optional arguments when using the `HumanEval` benchmark:
 
-- [Optional] `tasks`: a list of tasks (`HumanEvalTask` enums), specifying which of the **164 programming tasks** to evaluate in the language model. By default, this is set to all tasks. Detailed descriptions of the `HumanEvalTask` enum can be found [here](#humaneval-tasks).
+- [Optional] `tasks`: a list of [`HumanEvalTask` values](#humaneval-tasks) that select problems by function name. By default, all **164 programming problems** are evaluated.
 - [Optional] `n`: the number of code generation samples for each task for model evaluation using the pass@k metric. This is set to **200 by default**. A more detailed description of the `pass@k` metric and `n` parameter can be found [here](#passk-metric).
 
 :::caution
@@ -76,7 +76,7 @@ Using n helps ensure that the evaluation metric considers the full range of gene
 
 ## HumanEval Tasks
 
-The HumanEvalTask enum classifies the diverse range of subject areas covered in the HumanEval benchmark.
+Some HumanEval problems share a function name. For example, `HumanEvalTask.ADD` selects both `HumanEval/53` and `HumanEval/85`. Each problem is scored separately. In `predictions` and `task_scores`, the `Task` column contains the function name and `Task ID` identifies the problem.
 
 ```python
 from deepeval.benchmarks.tasks import HumanEvalTask
@@ -189,6 +189,7 @@ Below is the comprehensive list of all available tasks:
 - `ROUNDED_AVG`
 - `UNIQUE_DIGITS`
 - `BY_LENGTH`
+- `F`
 - `EVEN_ODD_PALINDROME`
 - `COUNT_NUMS`
 - `MOVE_ONE_BALL`
