@@ -94,10 +94,13 @@ class ElevenLabsSTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
         lang = language or self.language
         request = ElevenLabsSTTRequest(
             model_id=self.name,
-            # Scribe detects the language whenever `language_code` is absent,
-            # so "auto" means leaving it out.
-            language_code=None if lang == "auto" else lang,
-            **{**self.transcription_kwargs, **kwargs},
+            **{
+                # Scribe detects the language whenever `language_code` is
+                # absent, so "auto" means leaving it out.
+                "language_code": None if lang == "auto" else lang,
+                **self.transcription_kwargs,
+                **kwargs,
+            },
         )
         return Multipart(
             file_field="file",

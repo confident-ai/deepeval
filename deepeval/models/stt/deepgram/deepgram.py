@@ -95,12 +95,15 @@ class DeepgramSTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
         return dump_request(
             DeepgramListenParams(
                 model=self.name,
-                smart_format=self.smart_format,
-                # Deepgram detects only when asked to, so "auto" turns
-                # detection on instead of omitting the field.
-                language=None if auto else lang,
-                detect_language=True if auto else None,
-                **{**self.transcription_kwargs, **kwargs},
+                **{
+                    "smart_format": self.smart_format,
+                    # Deepgram detects only when asked to, so "auto" turns
+                    # detection on instead of omitting the field.
+                    "language": None if auto else lang,
+                    "detect_language": True if auto else None,
+                    **self.transcription_kwargs,
+                    **kwargs,
+                },
             )
         )
 

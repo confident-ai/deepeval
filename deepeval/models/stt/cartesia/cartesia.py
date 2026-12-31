@@ -94,10 +94,14 @@ class CartesiaSTTModel(BufferedTranscribeMixin, DeepEvalBaseSTT):
         lang = language or self.language
         request = CartesiaSTTRequest(
             model=self.name,
-            # Cartesia defaults to English when `language` is absent rather
-            # than detecting, so "auto" has to be dropped instead of forwarded.
-            language=None if lang == "auto" else lang,
-            **{**self.transcription_kwargs, **kwargs},
+            **{
+                # Cartesia defaults to English when `language` is absent rather
+                # than detecting, so "auto" has to be dropped instead of
+                # forwarded.
+                "language": None if lang == "auto" else lang,
+                **self.transcription_kwargs,
+                **kwargs,
+            },
         )
         return Multipart(
             file_field="file",
