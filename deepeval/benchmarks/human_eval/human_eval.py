@@ -113,15 +113,20 @@ class HumanEval(DeepEvalBaseBenchmark):
     ) -> DeepEvalBaseBenchmarkResult:
         import pandas as pd
 
-        with capture_benchmark_run("HumanEval", len(self.tasks)):
-            assert self.n >= k
+        assert self.n >= k
+        # Several HumanEval problems share an entry point (e.g. 53 and 85).
+        problems = [
+            (task, golden)
+            for task in self.tasks
+            for golden in self.load_benchmark_dataset(task)
+        ]
+        with capture_benchmark_run("HumanEval", len(problems)):
             overall_correct_predictions = 0
             overall_total_predictions = 0
             predictions_row = []
             scores_row = []
 
-            for task in self.tasks:
-                golden: Golden = self.load_benchmark_dataset(task)
+            for task, golden in problems:
                 task_correct = 0
                 overall_total_predictions += 1
 
@@ -188,8 +193,9 @@ class HumanEval(DeepEvalBaseBenchmark):
     ) -> Dict:
 
         # functional correctness
-        c = self.c.get(task.value, None)
-        functions = self.functions.get(task.value, None)
+        key = golden.id or (task.value, golden.input, golden.expected_output)
+        c = self.c.get(key)
+        functions = self.functions.get(key)
         if c is None:
             # Define prompt template
             prompt: dict = HumanEvalTemplate.generate_output(
@@ -209,8 +215,8 @@ class HumanEval(DeepEvalBaseBenchmark):
                     pass
                 except Exception:
                     pass
-            self.c[task.value] = c
-            self.functions[task.value] = functions
+            self.c[key] = c
+            self.functions[key] = functions
 
         # Define Metric
         score = self.scorer.pass_at_k(self.n, c, k)
@@ -226,15 +232,15 @@ class HumanEval(DeepEvalBaseBenchmark):
             dataset = load_dataset("openai_humaneval")
             self.dataset = dataset
 
-        # Filter tasks
-        test_set = dataset["test"].filter(
-            lambda data: data["entry_point"] == task.value
-        )[0]
-        # Construct test set
-        golden = Golden(
-            input=test_set["prompt"], expected_output=test_set["test"]
-        )
-        return golden
+        return [
+            Golden(
+                id=row.get("task_id"),
+                input=row["prompt"],
+                expected_output=row["test"],
+            )
+            for row in dataset["test"]
+            if row["entry_point"] == task.value
+        ]
 
     def print_verbose_logs(
         self, task_value: str, input: str, prediction: str, score: int
