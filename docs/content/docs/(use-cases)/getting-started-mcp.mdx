@@ -31,7 +31,7 @@ This quickstart's host talks to its server over streamable HTTP and calls Anthro
 <Case id="python">
 
 ```bash
-pip install -U deepeval mcp anthropic
+pip install -U deepeval "mcp>=2,<3" anthropic
 ```
 
 </Case>
@@ -81,78 +81,89 @@ MCP metrics judge with an LLM, which defaults to OpenAI. You can judge with any 
 <Step>
 ### Create an MCP server
 
-Connect your application to MCP servers and create the `MCPServer` object for all the MCP servers you're using.
+Replace `https://example.com/mcp` with your server URL. Run this step on its own to verify that the client can list tools and record their schemas in `MCPServer`. No LLM is needed yet.
 
 <Switch>
 
 <Case id="python">
 
-```python title="main.py" showLineNumbers {6,19-23}
-import mcp
+```python title="main.py" showLineNumbers {13-21}
+import asyncio
 
-from contextlib import AsyncExitStack
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 from deepeval.test_case import MCPServer
 
 url = "https://example.com/mcp"
-
 mcp_servers = []
 tools_called = []
 
+
 async def main():
-    read, write, _  = await AsyncExitStack().enter_async_context(streamablehttp_client(url))
-    session = await AsyncExitStack().enter_async_context(ClientSession(read, write))
-    await session.initialize()
+    async with streamable_http_client(url) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            tool_list = await session.list_tools()
+            mcp_servers.append(MCPServer(
+                server_name=url,
+                transport="streamable-http",
+                available_tools=tool_list.tools,
+            ))
+            print([tool.name for tool in tool_list.tools])
+            # Track tool calls here while the session is open.
 
-    tool_list = await session.list_tools()
 
-    mcp_servers.append(MCPServer(
-        server_name=url,
-        transport="streamable-http",
-        available_tools=tool_list.tools,
-    ))
+actual_output = asyncio.run(main())
 ```
 
 </Case>
 
 <Case id="typescript">
 
-```typescript title="main.ts" showLineNumbers {3,19-23}
+```typescript title="main.ts" showLineNumbers {12-20}
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { MCPServer, MCPToolCall } from "deepeval/test-case";
 
 const url = "https://example.com/mcp";
-
 const mcpServers: MCPServer[] = [];
 const toolsCalled: MCPToolCall[] = [];
 
 async function main() {
   const session = new Client({ name: "my-mcp-client", version: "1.0.0" });
-  await session.connect(new StreamableHTTPClientTransport(new URL(url)));
-
-  const toolList = await session.listTools();
-
-  mcpServers.push(
-    new MCPServer({
-      serverName: url,
-      transport: "streamable-http",
-      availableTools: toolList.tools,
-    }),
-  );
+  try {
+    await session.connect(new StreamableHTTPClientTransport(new URL(url)));
+    const toolList = await session.listTools();
+    mcpServers.push(
+      new MCPServer({
+        serverName: url,
+        transport: "streamable-http",
+        availableTools: toolList.tools,
+      }),
+    );
+    console.log(toolList.tools.map((tool) => tool.name));
+    // Track tool calls here while the session is open.
+  } finally {
+    await session.close();
+  }
 }
+
+const actualOutput = await main();
 ```
 
 </Case>
 
 </Switch>
 
+:::tip
+For a keyless connection check, set `url` to `https://www.bitpont.com/api/v1/mcp` ([Bitpont setup guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/)). The list should include `bitpont_discoverTools`. A read-only call to that tool with `{"q": "llamalend.markets", "limit": 1}` returns the LlamaLend market endpoint. Switch back to your own server before running the model.
+:::
+
 </Step>
 <Step>
 ### Track your MCP interactions
 
-In your MCP application's main file, you need to track all the MCP interactions during run time. This includes adding <Term py="tools_called" ts="toolsCalled"/>, <Term py="resources_called" ts="resourcesCalled"/> and <Term py="prompts_called" ts="promptsCalled"/> whenever your host uses them.
+Keep imports at the top of the file. Replace the tracking comment inside `main` with the code below, matching its indentation. Your host supplies the user's `query`, the corresponding `messages`, a `model` ID and an `anthropic` client (`AsyncAnthropic` in Python). Record <Term py="tools_called" ts="toolsCalled"/>, <Term py="resources_called" ts="resourcesCalled"/> and <Term py="prompts_called" ts="promptsCalled"/> whenever your host uses them.
 
 <ImageDisplayer
   id="diagrams/in-house/agents/mcp-tools-called-tracking"
@@ -162,16 +173,17 @@ In your MCP application's main file, you need to track all the MCP interactions 
 
 <Case id="python">
 
-```python title="main.py" showLineNumbers {1,20-24}
+```python title="main.py" showLineNumbers {1,21-25}
 from deepeval.test_case import MCPToolCall
 
 available_tools = [
-    {"name": tool.name, "description": tool.description, "input_schema": tool.inputSchema}
-    for tool in tool_list
+    {"name": tool.name, "description": tool.description, "input_schema": tool.input_schema}
+    for tool in tool_list.tools
 ]
 
-response = self.anthropic.messages.create(
-    model="claude-3-5-sonnet-20241022",
+response = await anthropic.messages.create(
+    model=model,
+    max_tokens=1024,
     messages=messages,
     tools=available_tools,
 )
@@ -187,23 +199,23 @@ for content in response.content:
             args=tool_args,
             result=result
         ))
+
+return response.model_dump_json(include={"content"})
 ```
 
 </Case>
 
 <Case id="typescript">
 
-```typescript title="main.ts" showLineNumbers {1,22-26}
-import { MCPToolCall } from "deepeval/test-case";
-
+```typescript title="main.ts" showLineNumbers {23-25}
 const availableTools = toolList.tools.map((tool) => ({
   name: tool.name,
   description: tool.description,
   input_schema: tool.inputSchema,
 }));
 
-const response = await this.anthropic.messages.create({
-  model: "claude-3-5-sonnet-20241022",
+const response = await anthropic.messages.create({
+  model,
   messages,
   tools: availableTools,
   max_tokens: 1024,
@@ -223,6 +235,8 @@ for (const content of response.content) {
     );
   }
 }
+
+return JSON.stringify({ content: response.content });
 ```
 
 </Case>
@@ -235,7 +249,7 @@ You can also track any [resources](https://www.deepeval.com/docs/evaluation-mcp#
 <Step>
 ### Create a test case
 
-You can now create a test case for your MCP application using the above interactions.
+Build the test case after `main` finishes. The example returns the model's content blocks as a JSON string so a turn containing only tool requests still has an output. If your application continues until the model writes a final answer, return that answer instead.
 
 <Switch>
 
@@ -247,7 +261,7 @@ from deepeval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input=query,
-    actual_output=response,
+    actual_output=actual_output,
     mcp_servers=mcp_servers,
     mcp_tools_called=tools_called,
 )
@@ -263,7 +277,7 @@ import { LLMTestCase } from "deepeval/test-case";
 
 const testCase = new LLMTestCase({
   input: query,
-  actualOutput: response,
+  actualOutput,
   mcpServers,
   mcpToolsCalled: toolsCalled,
 });
@@ -273,7 +287,7 @@ const testCase = new LLMTestCase({
 
 </Switch>
 
-The test cases must be created after the execution of your application.
+In TypeScript, keep `const actualOutput = await main()` before `new LLMTestCase(...)` so the test case includes all recorded calls.
 
 <Only id="python">
 
