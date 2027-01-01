@@ -35,7 +35,6 @@ from deepeval.semantic_layer.evaluator import (
 from deepeval.metrics.tool_correctness.schema import ToolSelectionScore
 from deepeval.templates import make_template_class
 
-
 ToolCorrectnessTemplate = make_template_class("ToolCorrectnessMetric")
 
 TOOL_SELECTION_LEVELS = [
@@ -45,6 +44,79 @@ TOOL_SELECTION_LEVELS = [
     "Mostly appropriate",
     "Fully appropriate",
 ]
+
+
+def _maximum_weight_assignment(
+    weights: List[List[float]],
+) -> List[Tuple[int, int]]:
+    """Maximum-weight rectangular assignment, using Hungarian potentials."""
+    if not weights or not weights[0]:
+        return []
+    if len(weights) > len(weights[0]):
+        return [
+            (column, row)
+            for row, column in _maximum_weight_assignment(
+                [list(column) for column in zip(*weights)]
+            )
+        ]
+    rows, columns = len(weights), len(weights[0])
+    # If distinct row maxima are available, their sum attains the upper
+    # bound. Avoid cubic matching for common unambiguous or identical calls.
+    available = set(range(columns))
+    greedy = []
+    for row, scores in enumerate(weights):
+        column = max(available, key=scores.__getitem__)
+        if scores[column] != max(scores):
+            break
+        greedy.append((row, column))
+        available.remove(column)
+    if len(greedy) == rows:
+        return greedy
+    u, v = [0.0] * (rows + 1), [0.0] * (columns + 1)
+    matched, way = [0] * (columns + 1), [0] * (columns + 1)
+
+    for row in range(1, rows + 1):
+        matched[0] = row
+        minimum = [float("inf")] * (columns + 1)
+        used = [False] * (columns + 1)
+        column = 0
+        while True:
+            used[column] = True
+            current = matched[column]
+            delta, next_column = float("inf"), 0
+            for candidate in range(1, columns + 1):
+                if used[candidate]:
+                    continue
+                cost = (
+                    1.0
+                    - weights[current - 1][candidate - 1]
+                    - u[current]
+                    - v[candidate]
+                )
+                if cost < minimum[candidate]:
+                    minimum[candidate] = cost
+                    way[candidate] = column
+                if minimum[candidate] < delta:
+                    delta, next_column = minimum[candidate], candidate
+            for candidate in range(columns + 1):
+                if used[candidate]:
+                    u[matched[candidate]] += delta
+                    v[candidate] -= delta
+                else:
+                    minimum[candidate] -= delta
+            column = next_column
+            if matched[column] == 0:
+                break
+        while column:
+            previous = way[column]
+            matched[column] = matched[previous]
+            column = previous
+
+    return [
+        (matched[column] - 1, column - 1)
+        for column in range(1, columns + 1)
+        if matched[column]
+    ]
 
 
 class ToolCorrectnessMetric(BaseMetric):
@@ -347,16 +419,12 @@ class ToolCorrectnessMetric(BaseMetric):
 
     def _issues(self) -> List[str]:
         missing, wrong_inputs, wrong_outputs, matched = [], [], [], []
-        unpaired = list(self.tools_called)
-        for expected_tool in self.expected_tools:
-            same_name = [t for t in unpaired if t.name == expected_tool.name]
-            if not same_name:
+        pairs = self._match_unordered()
+        for index, expected_tool in enumerate(self.expected_tools):
+            if index not in pairs:
                 missing.append(expected_tool.name)
                 continue
-            call = max(
-                same_name, key=lambda t: self._match_score(expected_tool, t)
-            )
-            unpaired.remove(call)
+            call = self.tools_called[pairs[index]]
             if self._input_parameters_score(expected_tool, call) < 1:
                 wrong_inputs.append(expected_tool.name)
             if not self._output_matches(expected_tool, call):
@@ -590,29 +658,41 @@ class ToolCorrectnessMetric(BaseMetric):
             )
         )
 
+    def _match_unordered(self) -> Dict[int, int]:
+        # Calls of different names have zero weight, so solve each name
+        # independently. Keep zero-weight same-name pairs for diagnostics.
+        expected_by_name, called_by_name = {}, {}
+        for index, tool in enumerate(self.expected_tools):
+            expected_by_name.setdefault(tool.name, []).append(index)
+        for index, tool in enumerate(self.tools_called):
+            called_by_name.setdefault(tool.name, []).append(index)
+
+        pairs = {}
+        for name, expected in expected_by_name.items():
+            called = called_by_name.get(name, [])
+            if not called:
+                continue
+            weights = [
+                [
+                    self._match_score(
+                        self.expected_tools[i], self.tools_called[j]
+                    )
+                    for j in called
+                ]
+                for i in expected
+            ]
+            for i, j in _maximum_weight_assignment(weights):
+                pairs[expected[i]] = called[j]
+        return pairs
+
     # Non exact matching score
     def _calculate_non_exact_match_score(self) -> float:
-        total_score = 0.0
-        used = set()
-        for expected_tool in self.expected_tools:
-            scores = [
-                (self._match_score(expected_tool, called_tool), index)
-                for index, called_tool in enumerate(self.tools_called)
-                if index not in used
-            ]
-            best_score, best_index = max(scores, default=(0.0, None))
-            if best_score > 0:
-                total_score += best_score
-                used.add(best_index)
-        return (
-            1.0
-            if not self.expected_tools and not self.tools_called
-            else (
-                0.0
-                if not self.expected_tools
-                else total_score / len(self.expected_tools)
-            )
-        )
+        if not self.expected_tools:
+            return 0.0 if self.tools_called else 1.0
+        return sum(
+            self._match_score(self.expected_tools[i], self.tools_called[j])
+            for i, j in self._match_unordered().items()
+        ) / len(self.expected_tools)
 
     # Consider ordering score
     def _compute_weighted_lcs(self) -> Tuple[List[ToolCall], float]:

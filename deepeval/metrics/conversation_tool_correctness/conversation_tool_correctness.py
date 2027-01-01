@@ -178,7 +178,23 @@ class ConversationToolCorrectnessMetric(BaseConversationalMetric):
             if turn.role != "assistant":
                 continue
             calls = list(turn.tools_called or [])
-            for expected in pinned.get(index, []):
+            expected_tools = pinned.get(index, [])
+            if (
+                not scorer.should_exact_match
+                and not scorer.should_consider_ordering
+            ):
+                scorer.expected_tools = expected_tools
+                scorer.tools_called = calls
+                consumed = {
+                    j
+                    for i, j in scorer._match_unordered().items()
+                    if scorer._match_score(expected_tools[i], calls[j]) > 0
+                }
+                left.extend(
+                    call for j, call in enumerate(calls) if j not in consumed
+                )
+                continue
+            for expected in expected_tools:
                 # Detach the call this pinned tool consumed *by position*.
                 # `ToolCall.__eq__` compares name, input parameters and output
                 # only, so it ignores `type` (and `turn`): `calls.remove(best)`

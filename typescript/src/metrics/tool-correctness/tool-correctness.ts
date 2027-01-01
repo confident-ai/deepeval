@@ -67,6 +67,87 @@ function toolCallType(tool: ToolCall): ToolCallType {
   return tool.type ?? ToolCallType.FUNCTION;
 }
 
+/** Maximum-weight rectangular assignment using Hungarian potentials. */
+function maximumWeightAssignment(weights: number[][]): [number, number][] {
+  if (!weights.length || !weights[0].length) return [];
+  if (weights.length > weights[0].length) {
+    return maximumWeightAssignment(
+      weights[0].map((_, column) => weights.map((row) => row[column])),
+    ).map(([row, column]) => [column, row]);
+  }
+  const rows = weights.length;
+  const columns = weights[0].length;
+  // Distinct row maxima attain the upper bound; avoid cubic matching for
+  // common unambiguous or identical calls.
+  const available = new Set(Array.from({ length: columns }, (_, i) => i));
+  const greedy: [number, number][] = [];
+  for (let row = 0; row < rows; row++) {
+    let best = -Infinity;
+    let column = -1;
+    let rowMax = -Infinity;
+    for (let j = 0; j < columns; j++) {
+      const score = weights[row][j];
+      rowMax = Math.max(rowMax, score);
+      if (available.has(j) && score > best) {
+        best = score;
+        column = j;
+      }
+    }
+    if (best !== rowMax) break;
+    greedy.push([row, column]);
+    available.delete(column);
+  }
+  if (greedy.length === rows) return greedy;
+  const u = Array<number>(rows + 1).fill(0);
+  const v = Array<number>(columns + 1).fill(0);
+  const matched = Array<number>(columns + 1).fill(0);
+  const way = Array<number>(columns + 1).fill(0);
+  for (let row = 1; row <= rows; row++) {
+    matched[0] = row;
+    const minimum = Array<number>(columns + 1).fill(Infinity);
+    const used = Array<boolean>(columns + 1).fill(false);
+    let column = 0;
+    do {
+      used[column] = true;
+      const current = matched[column];
+      let delta = Infinity;
+      let nextColumn = 0;
+      for (let candidate = 1; candidate <= columns; candidate++) {
+        if (used[candidate]) continue;
+        const cost =
+          1 - weights[current - 1][candidate - 1] - u[current] - v[candidate];
+        if (cost < minimum[candidate]) {
+          minimum[candidate] = cost;
+          way[candidate] = column;
+        }
+        if (minimum[candidate] < delta) {
+          delta = minimum[candidate];
+          nextColumn = candidate;
+        }
+      }
+      for (let candidate = 0; candidate <= columns; candidate++) {
+        if (used[candidate]) {
+          u[matched[candidate]] += delta;
+          v[candidate] -= delta;
+        } else {
+          minimum[candidate] -= delta;
+        }
+      }
+      column = nextColumn;
+    } while (matched[column] !== 0);
+    while (column !== 0) {
+      const previous = way[column];
+      matched[column] = matched[previous];
+      column = previous;
+    }
+  }
+  const pairs: [number, number][] = [];
+  for (let column = 1; column <= columns; column++) {
+    if (matched[column] !== 0) pairs.push([matched[column] - 1, column - 1]);
+  }
+  return pairs;
+}
+
 export interface ToolCorrectnessMetricOptions {
   /** If provided (and non-empty), an LLM also judges tool *selection*. */
   availableTools?: ToolCall[];
@@ -251,6 +332,26 @@ export class ToolCorrectnessMetric extends BaseMetric {
     ).matchScore(expected, called);
   }
 
+  /** Indices consumed by the unordered assignment, excluding zero-score pairs. */
+  static unorderedMatchedCallIndices(
+    toolsCalled: ToolCall[],
+    expectedTools: ToolCall[],
+    options: ToolCallScoringOptions = {},
+  ): Set<number> {
+    const scorer = ToolCorrectnessMetric.scorer(
+      toolsCalled,
+      expectedTools,
+      options,
+    );
+    return new Set(
+      [...scorer.matchUnordered()]
+        .filter(
+          ([i, j]) => scorer.matchScore(expectedTools[i], toolsCalled[j]) > 0,
+        )
+        .map(([, j]) => j),
+    );
+  }
+
   private static scorer(
     toolsCalled: ToolCall[],
     expectedTools: ToolCall[],
@@ -334,28 +435,41 @@ export class ToolCorrectnessMetric extends BaseMetric {
       : 0;
   }
 
-  private calculateNonExactMatchScore(): number {
-    let totalScore = 0;
-    const matchedCalled = new Set<number>();
-    for (const expected of this.expectedTools) {
-      let bestScore = 0;
-      let bestIdx = -1;
-      for (let j = 0; j < this.toolsCalled.length; j++) {
-        if (matchedCalled.has(j)) continue;
-        const score = this.matchScore(expected, this.toolsCalled[j]);
-        if (score > bestScore) {
-          bestScore = score;
-          bestIdx = j;
-        }
-      }
-      if (bestScore > 0) {
-        totalScore += bestScore;
-        matchedCalled.add(bestIdx);
+  private matchUnordered(): Map<number, number> {
+    // Calls of different names have zero weight. Match each name separately,
+    // retaining zero-weight same-name pairs for diagnostics.
+    const group = (tools: ToolCall[]): Map<string, number[]> => {
+      const byName = new Map<string, number[]>();
+      tools.forEach((tool, index) => {
+        const indices = byName.get(tool.name) ?? [];
+        indices.push(index);
+        byName.set(tool.name, indices);
+      });
+      return byName;
+    };
+    const calledByName = group(this.toolsCalled);
+    const pairs = new Map<number, number>();
+    for (const [name, expected] of group(this.expectedTools)) {
+      const called = calledByName.get(name);
+      if (!called) continue;
+      const weights = expected.map((i) =>
+        called.map((j) =>
+          this.matchScore(this.expectedTools[i], this.toolsCalled[j]),
+        ),
+      );
+      for (const [i, j] of maximumWeightAssignment(weights)) {
+        pairs.set(expected[i], called[j]);
       }
     }
-    if (this.expectedTools.length === 0 && this.toolsCalled.length === 0)
-      return 1;
-    if (this.expectedTools.length === 0) return 0;
+    return pairs;
+  }
+
+  private calculateNonExactMatchScore(): number {
+    if (!this.expectedTools.length) return this.toolsCalled.length ? 0 : 1;
+    let totalScore = 0;
+    for (const [i, j] of this.matchUnordered()) {
+      totalScore += this.matchScore(this.expectedTools[i], this.toolsCalled[j]);
+    }
     return totalScore / this.expectedTools.length;
   }
 
@@ -482,19 +596,14 @@ export class ToolCorrectnessMetric extends BaseMetric {
     const wrongInputs: string[] = [];
     const wrongOutputs: string[] = [];
     const matched: string[] = [];
-    const unpaired = [...this.toolsCalled];
-    for (const expected of this.expectedTools) {
-      const sameName = unpaired.filter((t) => t.name === expected.name);
-      if (sameName.length === 0) {
+    const pairs = this.matchUnordered();
+    for (const [index, expected] of this.expectedTools.entries()) {
+      const calledIndex = pairs.get(index);
+      if (calledIndex === undefined) {
         missing.push(expected.name);
         continue;
       }
-      const call = sameName.reduce((best, t) =>
-        this.matchScore(expected, t) > this.matchScore(expected, best)
-          ? t
-          : best,
-      );
-      unpaired.splice(unpaired.indexOf(call), 1);
+      const call = this.toolsCalled[calledIndex];
       if (this.inputParametersScore(expected, call) < 1)
         wrongInputs.push(expected.name);
       if (!this.outputMatches(expected, call)) wrongOutputs.push(expected.name);

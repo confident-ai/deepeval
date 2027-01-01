@@ -94,6 +94,24 @@ describe("ConversationToolCorrectnessMetric", () => {
     const [tc] = convertConvoGoldensToConvoTestCases([golden]);
     expect(tc.expectedTools?.map((t) => t.name)).toEqual(["book_flight"]);
   });
+  it("does not leave a call consumed by the optimal pinned matching for any turn", async () => {
+    const m = metric({ evaluationParams: [ToolCallParams.INPUT_PARAMETERS] });
+    const wildcard = new ToolCall({ name: "search_flights", turn: 1 });
+    const constrained = new ToolCall({
+      name: "search_flights",
+      inputParameters: { destination: "NYC" },
+      turn: 1,
+    });
+    expect(
+      await m.measure(
+        conversation(
+          [[search("NYC"), search("LAX")]],
+          [wildcard, constrained, search("LAX")],
+        ),
+      ),
+    ).toBe(0.5);
+    expect(m.checkScores.map((check) => check.score)).toEqual([1, 0]);
+  });
   it("checks a pinned tool on its own turn", async () => {
     const pinned = new ToolCall({ name: "book_flight", turn: 3 });
     expect(
