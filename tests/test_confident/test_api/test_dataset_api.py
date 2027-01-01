@@ -198,6 +198,48 @@ class TestGetGolden:
         assert golden._dataset_alias is None
         assert golden._dataset_id == "d1"
 
+    def test_preserves_images_mapping_for_single_and_multi_turn_goldens(
+        self, server
+    ):
+        images = {"imgOne": {"dataBase64": "aGVsbG8=", "mimeType": "image/png"}}
+        server.route(
+            "GET",
+            "/v2/datasets/d1/goldens/g1",
+            {
+                **SINGLE_TURN_GOLDEN,
+                "input": "Describe [DEEPEVAL:IMAGE:imgOne]",
+                "imagesMapping": images,
+            },
+        )
+        server.route(
+            "GET",
+            "/v2/datasets/d1/goldens/g2",
+            {
+                "id": "g2",
+                "scenario": "Check [DEEPEVAL:IMAGE:imgOne]",
+                "imagesMapping": images,
+            },
+        )
+        server.route(
+            "GET",
+            "/v2/datasets/d1/goldens/g3",
+            {**SINGLE_TURN_GOLDEN, "id": "g3", "imagesMapping": None},
+        )
+
+        single = _dataset().get_golden("g1", dataset_id="d1")
+        convo = _dataset().get_golden("g2", dataset_id="d1")
+        empty = _dataset().get_golden("g3", dataset_id="d1")
+
+        assert single.images_mapping is not None
+        assert single.images_mapping["imgOne"].dataBase64 == "aGVsbG8="
+        assert single.images_mapping["imgOne"].mimeType == "image/png"
+        assert "imagesMapping" in single.model_dump(
+            by_alias=True, exclude_none=True
+        )
+        assert convo.images_mapping is not None
+        assert convo.images_mapping["imgOne"].dataBase64 == "aGVsbG8="
+        assert empty.images_mapping is None
+
 
 class TestPushGolden:
     def test_creates_the_golden_in_the_given_version_and_returns_its_id(

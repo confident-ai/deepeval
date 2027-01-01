@@ -119,13 +119,14 @@ def camel_to_snake(name: str) -> str:
 
 
 # Their values are keyed by the user (metadata, custom columns, tool
-# arguments and outputs), so only the key itself is converted, never the
-# keys inside the value.
+# arguments and outputs) or carry image IDs with camelCase MLLMImage fields,
+# so only the key itself is converted, never the keys inside the value.
 _KEYS_WITH_USER_DEFINED_VALUES = frozenset(
     {
         "additionalMetadata",
         "metadata",
         "customColumnKeyValues",
+        "imagesMapping",
         "inputParameters",
         "output",
     }
