@@ -398,6 +398,23 @@ metric.measure(test_case)
 print(metric.is_successful())
 ```
 
+### Deterministic checks on versioned evidence
+
+For historical RAG, an answer and citation can be correct even when the input contains a document published after the requested cutoff. A custom metric can check this separately from semantic quality, without an LLM judge.
+
+See the [historical evidence example](https://github.com/confident-ai/deepeval/blob/main/examples/rag_evaluation/asof_evidence.py) for an optional, local adapter using the open-source [AsOf Guard](https://github.com/Akashsinghpanwar/asof-guard) library. The two scripted refund-policy cases use identical answers and citations in the clean and contaminated runs; the strict cutoff check rejects the one case with a planted future source.
+
+To reproduce locally in a fresh virtual environment (Python 3.12), install the optional dependencies and run the example from the repository root:
+
+```sh
+python -m pip install deepeval==4.3.7 'https://github.com/Akashsinghpanwar/asof-guard/releases/download/v0.5.0/asof_guard-0.5.0-py3-none-any.whl#sha256=a1f80af54c971c3a29c0f5610c992973d752d7679d8aa4d8abfbf189e7b5b4f6'
+python examples/rag_evaluation/asof_evidence.py
+```
+
+The script prints both results for comparison (2/2 versus 1/2 strict passes), rather than treating the deliberately contaminated run as an unexpected failure. It disables SDK telemetry and dotenv loading before import. Use an unsigned-in environment without API credentials or real customer data.
+
+The test case in this example contains captured source IDs instead of text chunks. Use a separate text-based test case for semantic metrics, preserve a trusted reference manifest, and check complete test-case coverage independently of per-case scores. This example checks identifiers and dates, not textual entailment or source authenticity.
+
 ### Composite Metrics
 
 In this example, we'll be combining two default `deepeval` metrics as our custom metric, hence why we're calling it a "composite" metric.
