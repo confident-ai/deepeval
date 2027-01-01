@@ -482,6 +482,149 @@ def test_a_last_passing_verdict_over_a_mismatch_fails():
     )
 
 
+def test_a_last_passing_verdict_over_a_mismatch_fails_even_at_zero_threshold():
+    metric, model = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E, a middle seat",
+                matches=False,
+            ),
+            verdict(0.9),
+        ],
+        threshold=0.0,
+        max_steps=2,
+    )
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.0
+    assert metric.success is False
+    assert metric.is_successful() is False
+    assert "Fails because these checks did not match: seat" in metric.reason
+
+    # A subsequent clean run on the same metric instance resets mismatch state.
+    model.replies = [verdict(0.0, "clean pass at threshold 0")]
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.0
+    assert metric.success is True
+    assert metric.is_successful() is True
+
+
+@pytest.mark.parametrize("show_indicator", [False, True])
+def test_cached_mismatch_failure_at_zero_threshold_stays_failed_in_evaluate(
+    tmp_path, monkeypatch, show_indicator
+):
+    from deepeval import evaluate
+    from deepeval.evaluate import AsyncConfig, CacheConfig, DisplayConfig
+    from deepeval.test_run.cache import global_test_run_cache_manager
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".deepeval").mkdir()
+    monkeypatch.setattr(global_test_run_cache_manager, "cached_test_run", None)
+    monkeypatch.setattr(
+        global_test_run_cache_manager, "temp_cached_test_run", None
+    )
+
+    metric, _ = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E, a middle seat",
+                matches=False,
+            ),
+            verdict(0.9),
+        ],
+        threshold=0.0,
+        max_steps=2,
+        use_default_decision_models=False,
+    )
+    first = evaluate(
+        [SINGLE],
+        [metric],
+        async_config=AsyncConfig(run_async=True),
+        cache_config=CacheConfig(use_cache=False, write_cache=True),
+        display_config=DisplayConfig(
+            show_indicator=show_indicator, print_results=False
+        ),
+    )
+    assert first.test_results[0].success is False
+    assert first.test_results[0].metrics_data[0].score == 0.0
+    assert first.test_results[0].metrics_data[0].success is False
+
+    global_test_run_cache_manager.cached_test_run = None
+    global_test_run_cache_manager.temp_cached_test_run = None
+    cached_metric, cached_model = judge(
+        [verdict(1.0, "should not be invoked on cache hit")],
+        threshold=0.0,
+        max_steps=2,
+        use_default_decision_models=False,
+    )
+    second = evaluate(
+        [SINGLE],
+        [cached_metric],
+        async_config=AsyncConfig(run_async=True),
+        cache_config=CacheConfig(use_cache=True, write_cache=True),
+        display_config=DisplayConfig(
+            show_indicator=show_indicator, print_results=False
+        ),
+    )
+    assert len(cached_model.prompts) == 0
+    assert second.test_results[0].success is False
+    assert second.test_results[0].metrics_data[0].score == 0.0
+    assert second.test_results[0].metrics_data[0].success is False
+
+
+def test_a_last_passing_verdict_over_a_mismatch_keeps_boundary_rubric_band():
+    boundary_rubric = [
+        Rubric(score_range=(0, 5), expected_outcome="Wrong"),
+        Rubric(score_range=(6, 10), expected_outcome="Right"),
+    ]
+    metric, _ = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E, a middle seat",
+                matches=False,
+            ),
+            band_verdict("0.6 to 1", 0.9),
+        ],
+        rubric=boundary_rubric,
+        threshold=0.5,
+        max_steps=2,
+    )
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.49
+    assert metric.steps[-1]["band"] == "0 to 0.5"
+    assert metric.success is False
+
+    # When threshold sits just above band lower bound, clamp inside band below threshold.
+    narrow_rubric = [
+        Rubric(score_range=(0, 4), expected_outcome="Low"),
+        Rubric(score_range=(5, 7), expected_outcome="Mid"),
+        Rubric(score_range=(8, 10), expected_outcome="High"),
+    ]
+    metric_narrow, _ = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E",
+                matches=False,
+            ),
+            band_verdict("0.8 to 1", 0.9),
+        ],
+        rubric=narrow_rubric,
+        threshold=0.505,
+        max_steps=2,
+    )
+    assert metric_narrow.measure(SINGLE, _show_indicator=False) == 0.5
+    assert metric_narrow.steps[-1]["band"] == "0.5 to 0.7"
+    assert metric_narrow.success is False
+
+
 def test_a_native_passing_verdict_over_a_mismatch_goes_back_to_the_agent():
     metric, model = native_judge(
         [

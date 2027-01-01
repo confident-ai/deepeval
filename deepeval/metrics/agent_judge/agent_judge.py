@@ -222,6 +222,8 @@ class AgentJudgeRun:
     checks: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     # Whether the agent called its tools natively rather than through JSON.
     native: bool = False
+    # Whether the last step was forced to fail over a recorded mismatch.
+    mismatch_failed: bool = False
 
 
 class AgentJudge(BaseMetric, BaseConversationalMetric):
@@ -303,6 +305,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         self.evaluation_template = evaluation_template
         self.target: Optional[EvaluatorTarget] = None
         self.steps: List[Dict[str, Any]] = []
+        self._mismatch_failed: bool = False
 
         # Settled once, here, so every test case and every run offers the
         # judge agent the same evaluators: an evaluator that cannot run with
@@ -892,6 +895,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
                     return False
                 band, score = self._failing(score)
                 reason = self._mismatch_reason()
+                run.mismatch_failed = True
             step = {"thought": action.thought, "verdict": score}
             if band is not None:
                 step = {**step, "band": _band_label(band)}
@@ -951,15 +955,17 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
     def _failing(self, score: float) -> Tuple[Optional[Rubric], float]:
         """The highest failing band and score below `self.threshold`, for a
         last-step verdict that passes over a recorded mismatch."""
+        below = max(0.0, round(self.threshold - 0.01, 10))
         failing = [
             b
             for b in self.rubric or []
-            if b.score_range[1] / 10 < self.threshold
+            if b.score_range[0] / 10 < self.threshold
         ]
         if failing:
             band = max(failing, key=lambda b: b.score_range[1])
-            return band, band.score_range[1] / 10
-        return None, min(score, max(0.0, self.threshold - 0.01))
+            low, high = band.score_range[0] / 10, band.score_range[1] / 10
+            return band, min(high, max(low, below))
+        return None, min(score, below)
 
     def _band(self, label: Optional[str]) -> Optional[Rubric]:
         if label is None:
@@ -1578,10 +1584,31 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
 
     def _finish(self, tools: List[JudgeTool], run: AgentJudgeRun) -> None:
         score = run.score
-        self.score = 0 if self.strict_mode and score < self.threshold else score
+        self._mismatch_failed = run.mismatch_failed
+        self.score = (
+            0
+            if self.strict_mode
+            and (score < self.threshold or run.mismatch_failed)
+            else score
+        )
         self.reason = run.reason if self.include_reason else None
         self.success = self.is_successful()
         self.verbose_logs = self._verbose_logs(tools, run)
+
+    def is_successful(self) -> Optional[bool]:
+        if self._mismatch_failed:
+            self.success = False
+            return self.success
+        if (
+            self.success is False
+            and not self.steps
+            and self.error is None
+            and self.score is not None
+            and self.threshold is not None
+            and self.score >= self.threshold
+        ):
+            return False
+        return super().is_successful()
 
     @staticmethod
     def _resolve_decision_model(
@@ -1757,6 +1784,8 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
 
         self.target = target
         self.steps = []
+        self._mismatch_failed = False
+        self.success = None
         native = self.using_native_model
         self.evaluation_cost = 0 if native else None
         self.input_tokens = 0 if native else None
