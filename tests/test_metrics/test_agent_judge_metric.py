@@ -482,6 +482,83 @@ def test_a_last_passing_verdict_over_a_mismatch_fails():
     )
 
 
+def test_a_last_passing_verdict_over_a_mismatch_fails_even_at_zero_threshold():
+    metric, model = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E, a middle seat",
+                matches=False,
+            ),
+            verdict(0.9),
+        ],
+        threshold=0.0,
+        max_steps=2,
+    )
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.0
+    assert metric.success is False
+    assert metric.is_successful() is False
+    assert "Fails because these checks did not match: seat" in metric.reason
+
+    # A subsequent clean run on the same metric instance resets mismatch state.
+    model.replies = [verdict(0.0, "clean pass at threshold 0")]
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.0
+    assert metric.success is True
+    assert metric.is_successful() is True
+
+
+def test_a_last_passing_verdict_over_a_mismatch_keeps_boundary_rubric_band():
+    boundary_rubric = [
+        Rubric(score_range=(0, 5), expected_outcome="Wrong"),
+        Rubric(score_range=(6, 10), expected_outcome="Right"),
+    ]
+    metric, _ = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E, a middle seat",
+                matches=False,
+            ),
+            band_verdict("0.6 to 1", 0.9),
+        ],
+        rubric=boundary_rubric,
+        threshold=0.5,
+        max_steps=2,
+    )
+    assert metric.measure(SINGLE, _show_indicator=False) == 0.49
+    assert metric.steps[-1]["band"] == "0 to 0.5"
+    assert metric.success is False
+
+    # When threshold sits just above band lower bound, clamp inside band below threshold.
+    narrow_rubric = [
+        Rubric(score_range=(0, 4), expected_outcome="Low"),
+        Rubric(score_range=(5, 7), expected_outcome="Mid"),
+        Rubric(score_range=(8, 10), expected_outcome="High"),
+    ]
+    metric_narrow, _ = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E",
+                matches=False,
+            ),
+            band_verdict("0.8 to 1", 0.9),
+        ],
+        rubric=narrow_rubric,
+        threshold=0.505,
+        max_steps=2,
+    )
+    assert metric_narrow.measure(SINGLE, _show_indicator=False) == 0.5
+    assert metric_narrow.steps[-1]["band"] == "0.5 to 0.7"
+    assert metric_narrow.success is False
+
+
 def test_a_native_passing_verdict_over_a_mismatch_goes_back_to_the_agent():
     metric, model = native_judge(
         [
