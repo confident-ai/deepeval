@@ -113,7 +113,7 @@ async def main():
             # Track tool calls here while the session is open.
 
 
-asyncio.run(main())
+actual_output = asyncio.run(main())
 ```
 
 </Case>
@@ -148,7 +148,7 @@ async function main() {
   }
 }
 
-await main(); // Wait for the MCP session and recorded calls to finish before building a test case.
+const actualOutput = await main();
 ```
 
 </Case>
@@ -163,7 +163,7 @@ For a keyless connection check, set `url` to `https://www.bitpont.com/api/v1/mcp
 <Step>
 ### Track your MCP interactions
 
-Keep imports at the top of the file. Insert the tracking code at the comment inside `main`, before the session closes. The snippets assume your host provides an `anthropic` client (`AsyncAnthropic` in Python), a `model` ID and `messages`. Record <Term py="tools_called" ts="toolsCalled"/>, <Term py="resources_called" ts="resourcesCalled"/> and <Term py="prompts_called" ts="promptsCalled"/> whenever your host uses them.
+Keep imports at the top of the file. Replace the tracking comment inside `main` with the code below, matching its indentation. Your host supplies the user's `query`, the corresponding `messages`, a `model` ID and an `anthropic` client (`AsyncAnthropic` in Python). Record <Term py="tools_called" ts="toolsCalled"/>, <Term py="resources_called" ts="resourcesCalled"/> and <Term py="prompts_called" ts="promptsCalled"/> whenever your host uses them.
 
 <ImageDisplayer
   id="diagrams/in-house/agents/mcp-tools-called-tracking"
@@ -199,6 +199,8 @@ for content in response.content:
             args=tool_args,
             result=result
         ))
+
+return response.model_dump_json(include={"content"})
 ```
 
 </Case>
@@ -233,6 +235,8 @@ for (const content of response.content) {
     );
   }
 }
+
+return JSON.stringify({ content: response.content });
 ```
 
 </Case>
@@ -245,7 +249,7 @@ You can also track any [resources](https://www.deepeval.com/docs/evaluation-mcp#
 <Step>
 ### Create a test case
 
-You can now create a test case for your MCP application using the above interactions.
+Build the test case after `main` finishes. The example returns the model's content blocks as a JSON string so a turn containing only tool requests still has an output. If your application continues until the model writes a final answer, return that answer instead.
 
 <Switch>
 
@@ -257,7 +261,7 @@ from deepeval.test_case import LLMTestCase
 
 test_case = LLMTestCase(
     input=query,
-    actual_output=response,
+    actual_output=actual_output,
     mcp_servers=mcp_servers,
     mcp_tools_called=tools_called,
 )
@@ -273,7 +277,7 @@ import { LLMTestCase } from "deepeval/test-case";
 
 const testCase = new LLMTestCase({
   input: query,
-  actualOutput: response,
+  actualOutput,
   mcpServers,
   mcpToolsCalled: toolsCalled,
 });
@@ -283,7 +287,7 @@ const testCase = new LLMTestCase({
 
 </Switch>
 
-Create the test case only after the application finishes. In TypeScript, keep the `await main()` completion barrier immediately before this code (never call `main()` without `await`), so the MCP session and every recorded tool call have finished before `LLMTestCase` or `evaluate()` runs.
+In TypeScript, keep `const actualOutput = await main()` before `new LLMTestCase(...)` so the test case includes all recorded calls.
 
 <Only id="python">
 
