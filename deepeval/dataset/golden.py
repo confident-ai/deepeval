@@ -238,8 +238,10 @@ class Golden(BaseModel):
         validation_alias=AliasChoices("expectedLabels", "expected_labels"),
     )
     multimodal: bool = Field(False, exclude=True)
-    images_mapping: Dict[str, MLLMImage] = Field(
-        default=None, alias="imagesMapping"
+    images_mapping: Optional[Dict[str, MLLMImage]] = Field(
+        default=None,
+        serialization_alias="imagesMapping",
+        validation_alias=AliasChoices("imagesMapping", "images_mapping"),
     )
     _dataset_rank: Optional[int] = PrivateAttr(default=None)
     _dataset_alias: Optional[str] = PrivateAttr(default=None)
@@ -345,8 +347,10 @@ class ConversationalGolden(BaseModel):
     )
     turns: Optional[List[Turn]] = Field(default=None)
     multimodal: bool = Field(False, exclude=True)
-    images_mapping: Dict[str, MLLMImage] = Field(
-        default=None, alias="imagesMapping"
+    images_mapping: Optional[Dict[str, MLLMImage]] = Field(
+        default=None,
+        serialization_alias="imagesMapping",
+        validation_alias=AliasChoices("imagesMapping", "images_mapping"),
     )
     _dataset_rank: Optional[int] = PrivateAttr(default=None)
     _dataset_alias: Optional[str] = PrivateAttr(default=None)

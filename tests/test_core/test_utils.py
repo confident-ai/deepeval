@@ -233,6 +233,9 @@ def test_convert_keys_to_snake_case_keeps_keys_the_user_chose():
         "expectedOutput": "Paris",
         "customColumnKeyValues": {"myRegion": "EU"},
         "additionalMetadata": {"sourceDoc": "a.pdf"},
+        "imagesMapping": {
+            "imgOne": {"dataBase64": "abc", "mimeType": "image/png"}
+        },
         "toolsCalled": [
             {
                 "name": "search",
@@ -248,6 +251,9 @@ def test_convert_keys_to_snake_case_keeps_keys_the_user_chose():
         "expected_output": "Paris",
         "custom_column_key_values": {"myRegion": "EU"},
         "additional_metadata": {"sourceDoc": "a.pdf"},
+        "images_mapping": {
+            "imgOne": {"dataBase64": "abc", "mimeType": "image/png"}
+        },
         "tools_called": [
             {
                 "name": "search",
