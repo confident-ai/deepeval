@@ -41,13 +41,18 @@ const TOOL_SELECTION_LEVELS = [
   "Fully appropriate",
 ];
 
-/** Order-insensitive deep equality (matches Python `==` on dicts/values). */
+/** Type-preserving JSON equality; object key order is ignored. */
 function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a == null || b == null) return a === b;
   if (typeof a !== typeof b) return false;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((x, i) => deepEqual(x, b[i]));
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((x, i) => deepEqual(x, b[i]))
+    );
   }
   if (typeof a === "object" && typeof b === "object") {
     const ka = Object.keys(a as object);
