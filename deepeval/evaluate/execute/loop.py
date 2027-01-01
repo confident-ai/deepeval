@@ -48,6 +48,7 @@ from deepeval.utils import (
     shorten,
     len_medium,
     format_error_text,
+    evaluation_progress,
     get_per_task_timeout_seconds,
     get_gather_timeout,
 )
@@ -482,7 +483,7 @@ def execute_agentic_test_cases_from_loop(
     stop_automatic_tracing = start_automatic_tracing()
     try:
         if display_config.show_indicator and _use_bar_indicator:
-            progress = Progress(
+            progress = evaluation_progress(
                 TextColumn("{task.description}"),
                 BarColumn(bar_width=60),
                 TaskProgressColumn(),
@@ -921,7 +922,7 @@ def a_execute_agentic_test_cases_from_loop(
     stop_automatic_tracing = start_automatic_tracing()
     try:
         if display_config.show_indicator and _use_bar_indicator:
-            progress = Progress(
+            progress = evaluation_progress(
                 TextColumn("{task.description}"),
                 BarColumn(bar_width=60),
                 TaskProgressColumn(),

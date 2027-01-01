@@ -20,6 +20,7 @@ from deepeval.utils import (
     add_pbar,
     update_pbar,
     custom_console,
+    evaluation_progress,
     get_or_create_event_loop,
     open_browser,
 )
@@ -213,7 +214,7 @@ async def a_execute_arena_test_cases(
         await asyncio.gather(*tasks)
 
     if show_indicator:
-        progress = Progress(
+        progress = evaluation_progress(
             TextColumn("{task.description}"),
             BarColumn(bar_width=60),
             TaskProgressColumn(),
@@ -295,7 +296,7 @@ def execute_arena_test_cases(
             )
 
     if show_indicator:
-        progress = Progress(
+        progress = evaluation_progress(
             TextColumn("{task.description}"),
             BarColumn(bar_width=60),
             TaskProgressColumn(),

@@ -34,6 +34,7 @@ from deepeval.metrics.utils.system_one_batch import (
     a_measure_system_one_batch,
 )
 from deepeval.utils import (
+    evaluation_progress,
     get_per_task_timeout_seconds,
     get_gather_timeout,
 )
@@ -480,7 +481,7 @@ def execute_test_cases(
                     reset_outer_deadline(deadline_token)
 
     if display_config.show_indicator and _use_bar_indicator:
-        progress = Progress(
+        progress = evaluation_progress(
             TextColumn("{task.description}"),
             BarColumn(bar_width=60),
             TaskProgressColumn(),
@@ -568,7 +569,7 @@ async def a_execute_test_cases(
     tasks = []
 
     if display_config.show_indicator and _use_bar_indicator:
-        progress = Progress(
+        progress = evaluation_progress(
             TextColumn("{task.description}"),
             BarColumn(bar_width=60),
             TaskProgressColumn(),
