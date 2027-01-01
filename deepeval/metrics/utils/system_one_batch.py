@@ -42,7 +42,12 @@ from deepeval.models.system_one.schema import (
 from deepeval.models.utils import EvaluationCost
 from deepeval.test_case import ConversationalTestCase, LLMTestCase
 from deepeval.test_run.cache import Cache, CachedTestCase
-from deepeval.utils import add_pbar, format_error_text, update_pbar
+from deepeval.utils import (
+    add_pbar,
+    evaluation_progress,
+    format_error_text,
+    update_pbar,
+)
 
 from .decision import Metric, _unwrap, context_limit_error, effective_eval_mode
 from .system_one import SystemOneEvalSpec, _populate, _request_for
@@ -354,7 +359,7 @@ def _indicator(
     if not show_indicator:
         yield
         return
-    with Progress(
+    with evaluation_progress(
         SpinnerColumn(style="rgb(106,0,255)"),
         BarColumn(bar_width=60),
         TextColumn("[progress.description]{task.description}"),
