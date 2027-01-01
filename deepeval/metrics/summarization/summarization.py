@@ -19,8 +19,9 @@ from deepeval.metrics.faithfulness.faithfulness import (
     _faithfulness_truths_multimodal_instruction,
 )
 from deepeval.utils import get_or_create_event_loop, prettify_list
-from deepeval.metrics.base_metric import Verdict, YES_NO_BORDERLINE
+from deepeval.metrics.base_metric import Verdict, YES_NO, YES_NO_BORDERLINE
 from deepeval.metrics.utils import (
+    normalize_qag_verdict,
     prepare_measure,
     generate_qag_verdicts,
     a_generate_qag_verdicts,
@@ -52,6 +53,16 @@ from deepeval.templates import make_template_class
 
 
 SummarizationTemplate = make_template_class("SummarizationMetric")
+
+
+def _coverage_answer(raw: Optional[str]) -> Optional[Verdict]:
+    """A coverage answer ("yes" / "no") as a ``Verdict``, or ``None``.
+
+    Uses the shared QAG normalizer, so "Yes." or "yes, it does" count the same
+    as "yes" instead of silently counting as a non-answer. Anything outside
+    yes/no (for example "Not mentioned") becomes ``None``.
+    """
+    return normalize_qag_verdict(raw, YES_NO)
 
 
 class SummarizationMetric(BaseMetric):
@@ -251,9 +262,11 @@ class SummarizationMetric(BaseMetric):
         questions = []
         if self.coverage_verdicts:
             for verdict in self.coverage_verdicts:
+                # Same rule as the coverage score: a question the original
+                # answers "yes" is missed unless the summary also answers "yes".
                 if (
-                    verdict.original_verdict.strip().lower() == "yes"
-                    and verdict.summary_verdict.strip().lower() == "no"
+                    _coverage_answer(verdict.original_verdict) == Verdict.YES
+                    and _coverage_answer(verdict.summary_verdict) != Verdict.YES
                 ):
                     questions.append(verdict.question)
 
@@ -296,9 +309,11 @@ class SummarizationMetric(BaseMetric):
         questions = []
         if self.coverage_verdicts:
             for verdict in self.coverage_verdicts:
+                # Same rule as the coverage score: a question the original
+                # answers "yes" is missed unless the summary also answers "yes".
                 if (
-                    verdict.original_verdict.strip().lower() == "yes"
-                    and verdict.summary_verdict.strip().lower() == "no"
+                    _coverage_answer(verdict.original_verdict) == Verdict.YES
+                    and _coverage_answer(verdict.summary_verdict) != Verdict.YES
                 ):
                     questions.append(verdict.question)
 
@@ -343,9 +358,9 @@ class SummarizationMetric(BaseMetric):
             total = 0
             coverage_count = 0
             for verdict in self.coverage_verdicts:
-                if verdict.original_verdict.strip().lower() == "yes":
+                if _coverage_answer(verdict.original_verdict) == Verdict.YES:
                     total += 1
-                    if verdict.summary_verdict.strip().lower() == "yes":
+                    if _coverage_answer(verdict.summary_verdict) == Verdict.YES:
                         coverage_count += 1
 
             if total == 0:
