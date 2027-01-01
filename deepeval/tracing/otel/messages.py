@@ -22,6 +22,28 @@ _LEGACY_CHOICE_EVENT = "gen_ai.choice"
 _LEGACY_MESSAGE_EVENT = re.compile(
     r"^gen_ai\.(system|user|assistant|tool)\.message$"
 )
+_MESSAGE_ROLES = frozenset(
+    ("system", "developer", "user", "assistant", "model", "tool")
+)
+_MESSAGE_CONTENT_KEYS = frozenset(("content", "tool_calls"))
+# Bedrock names a block by its key; other providers give it a ``type``.
+_BLOCK_KEYS = frozenset(
+    (
+        "type",
+        "text",
+        "json",
+        "image",
+        "document",
+        "video",
+        "audio",
+        "toolUse",
+        "toolResult",
+        "reasoningContent",
+        "guardContent",
+        "citationsContent",
+        "cachePoint",
+    )
+)
 
 
 def llm_io(span: ReadableSpan) -> Tuple[Any, Any]:
@@ -203,7 +225,7 @@ def _legacy_event_io(
             if isinstance(message, str):
                 parsed = structured_value(message)
                 # An answer that happens to be JSON, like "56", stays text.
-                if isinstance(parsed, (dict, list)):
+                if _is_message(parsed):
                     message = parsed
             if message is not None and not isinstance(message, dict):
                 # Plain text or a content-block list.
@@ -239,10 +261,13 @@ def block_text(content: Any) -> Any:
     """Content blocks, such as ``[{"text": ...}]``, as their joined text.
 
     Events carry them as JSON text. Blocks without text, like a lone tool
-    call, stay structured.
+    call, stay structured. Other JSON text, like an answer that is a JSON
+    array, stays text.
     """
     blocks = structured_value(content) if isinstance(content, str) else content
     if not isinstance(blocks, list):
+        return content
+    if isinstance(content, str) and not _are_content_blocks(blocks):
         return content
     texts = [
         block["text"]
@@ -250,6 +275,24 @@ def block_text(content: Any) -> Any:
         if isinstance(block, dict) and isinstance(block.get("text"), str)
     ]
     return "\n".join(texts) if texts else blocks
+
+
+def _is_message(value: Any) -> bool:
+    """Whether parsed JSON is a chat message, not an answer that shares a key
+    with one, like ``{"city": "Paris", "content": "old town"}``."""
+    if not isinstance(value, dict) or not _MESSAGE_CONTENT_KEYS & set(value):
+        return False
+    if "role" in value:
+        role = value["role"]
+        return isinstance(role, str) and role in _MESSAGE_ROLES
+    # The role may be left out when it is "assistant".
+    return set(value) <= _MESSAGE_CONTENT_KEYS
+
+
+def _are_content_blocks(items: List[Any]) -> bool:
+    return bool(items) and all(
+        isinstance(item, dict) and _BLOCK_KEYS & set(item) for item in items
+    )
 
 
 def message_tool_calls(messages: Any) -> Optional[List[ToolCall]]:
