@@ -529,6 +529,25 @@ def test_json_answers_in_events_stay_text(operation, answer, in_body):
     assert span.output == answer
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"city": "Paris", "content": "old town"}',
+        '{"role": "admin", "name": "Sam"}',
+        '{"role": "admin", "content": "Sam"}',
+        '{"role": "user", "name": "Sam"}',
+    ],
+)
+def test_json_answers_sharing_a_key_with_messages_stay_text(answer):
+    span = convert_span(
+        synthetic_span(
+            {"gen_ai.operation.name": "chat"},
+            [{"name": "gen_ai.choice", "attributes": {"message": answer}}],
+        )
+    ).span
+    assert span.output == answer
+
+
 def test_json_prompts_in_events_stay_text():
     span = convert_span(
         synthetic_span(
@@ -544,8 +563,16 @@ def test_json_prompts_in_events_stay_text():
     assert span.input == [{"role": "user", "content": "[3, 1, 2]"}]
 
 
-def test_a_json_encoded_choice_message_is_still_read():
-    message = {"role": "assistant", "content": [{"text": "Sunny."}]}
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"role": "assistant", "content": [{"text": "Sunny."}]},
+        {"role": "assistant", "content": "Sunny.", "refusal": None},
+        # The role is optional when it is "assistant".
+        {"content": "Sunny."},
+    ],
+)
+def test_a_json_encoded_choice_message_is_still_read(message):
     span = convert_span(
         synthetic_span(
             {"gen_ai.operation.name": "chat"},
