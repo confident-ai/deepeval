@@ -80,10 +80,22 @@ def test_simba_generate_summary_table_renders_iteration_log() -> None:
     assert len(tables) >= 1
 
 
-def test_simba_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
+def _full_scorer(child_score: float):
+    def score(config, goldens):
+        prompt = config.prompts[SIMBA.SINGLE_MODULE_ID]
+        value = 0.5 if prompt.text_template == "root" else child_score
+        return [value] * len(goldens)
+
+    return score
+
+
+@pytest.mark.parametrize("child_score", [0.25, 0.5, 0.75])
+def test_simba_execute_compares_against_root(
+    monkeypatch: pytest.MonkeyPatch, child_score: float
+) -> None:
     goldens = _goldens(3)
     runner = SIMBA(
-        iterations=1,
+        iterations=2,
         minibatch_size=1,
         num_candidates=1,
         num_samples=2,
@@ -110,7 +122,7 @@ def test_simba_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
 
     scorer = MagicMock()
     scorer.score_minibatch.return_value = 0.99
-    scorer.score_pareto.return_value = [1.0]
+    scorer.score_pareto.side_effect = _full_scorer(child_score)
     runner.scorer = scorer
 
     trace_calls: list[int] = []
@@ -129,16 +141,28 @@ def test_simba_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(best, Prompt)
     assert isinstance(report, OptimizationReport)
     assert report.optimization_id
-    assert "CHILD" in (best.text_template or "")
+    assert ("CHILD" in (best.text_template or "")) == (child_score > 0.5)
+    assert len(report.accepted_iterations) == int(child_score > 0.5)
+    if report.accepted_iterations:
+        assert report.accepted_iterations[0].before == 0.5
+    assert report.pareto_scores[report.best_id] == [
+        max(0.5, child_score)
+    ] * len(goldens)
+    assert runner._iteration_log[0].before == 0.5
+    assert runner._iteration_log[0].after == child_score
+    assert runner._iteration_log[1].before == max(0.5, child_score)
     proposer.rewrite_from_introspection.assert_called()
-    scorer.score_pareto.assert_called()
+    assert scorer.score_pareto.call_count == 3
 
 
 @pytest.mark.asyncio
-async def test_simba_a_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("child_score", [0.25, 0.5, 0.75])
+async def test_simba_a_execute_compares_against_root(
+    monkeypatch: pytest.MonkeyPatch, child_score: float
+) -> None:
     goldens = _goldens(3)
     runner = SIMBA(
-        iterations=1,
+        iterations=2,
         minibatch_size=1,
         num_candidates=1,
         num_samples=2,
@@ -165,7 +189,7 @@ async def test_simba_a_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
 
     scorer = MagicMock()
     scorer.a_score_minibatch = AsyncMock(return_value=0.99)
-    scorer.a_score_pareto = AsyncMock(return_value=[1.0])
+    scorer.a_score_pareto = AsyncMock(side_effect=_full_scorer(child_score))
     runner.scorer = scorer
 
     trace_calls: list[int] = []
@@ -184,6 +208,15 @@ async def test_simba_a_execute_smoke(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(best, Prompt)
     assert isinstance(report, OptimizationReport)
     assert report.optimization_id
-    assert "CHILD" in (best.text_template or "")
+    assert ("CHILD" in (best.text_template or "")) == (child_score > 0.5)
+    assert len(report.accepted_iterations) == int(child_score > 0.5)
+    if report.accepted_iterations:
+        assert report.accepted_iterations[0].before == 0.5
+    assert report.pareto_scores[report.best_id] == [
+        max(0.5, child_score)
+    ] * len(goldens)
+    assert runner._iteration_log[0].before == 0.5
+    assert runner._iteration_log[0].after == child_score
+    assert runner._iteration_log[1].before == max(0.5, child_score)
     proposer.a_rewrite_from_introspection.assert_awaited()
-    scorer.a_score_pareto.assert_awaited()
+    assert scorer.a_score_pareto.await_count == 3
