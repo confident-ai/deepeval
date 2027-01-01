@@ -59,7 +59,7 @@ class TurnTakingNaturalnessMetric(BaseRollUpMetric):
     _on_recording: bool
     _replies: List[Span]
     _reply_of_turn: Dict[Optional[int], Optional[int]]
-    _caller_start_at: Dict[Optional[float], float]
+    _caller_starts_at: Dict[Optional[float], List[float]]
 
     def __init__(
         self,
@@ -121,12 +121,11 @@ class TurnTakingNaturalnessMetric(BaseRollUpMetric):
             )
             for span in activity.agent
         }
-        self._caller_start_at = {}
+        self._caller_starts_at = {}
         for start in caller_starts(activity):
-            self._caller_start_at.setdefault(
-                round(start.at, 2) if self._on_recording else start.turn,
-                start.at,
-            )
+            self._caller_starts_at.setdefault(
+                round(start.at, 2) if self._on_recording else start.turn, []
+            ).append(start.at)
 
     def _reply_key(self, reply: Span) -> Optional[float]:
         return round(reply.start, 2) if self._on_recording else reply.turn
@@ -152,9 +151,17 @@ class TurnTakingNaturalnessMetric(BaseRollUpMetric):
         defect: Optional[VoiceEvent] = None,
     ) -> Optional[float]:
         if isinstance(part, UserInterruptionMetric):
-            at = self._caller_start_at.get(key)
-            reply = None if at is None else self._reply_cut_into(at)
-            return None if reply is None else self._reply_key(reply)
+            # A caller who pauses inside a turn starts speaking more than once
+            # in it, and only the event says which start cut in.
+            if defect is not None and defect.start_time is not None:
+                starts = [defect.start_time]
+            else:
+                starts = self._caller_starts_at.get(key, [])
+            for at in starts:
+                reply = self._reply_cut_into(at)
+                if reply is not None:
+                    return self._reply_key(reply)
+            return None
         if self._on_recording:
             return key
         turn = int(key)
