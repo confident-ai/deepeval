@@ -90,8 +90,8 @@ There are **TWO** required parameters and **FOUR** optional parameters when crea
 - `model_callback`: a callback that wraps around your LLM app.
 - [Optional] `optimizer_model`: a string specifying which of OpenAI's GPT models to use for scoring feedback and rewriting prompts, **OR** [any custom LLM model](/docs/metrics-introduction#using-a-custom-llm) of type `DeepEvalBaseLLM`. Defaulted to <DefaultLLMModel />.
 - [Optional] `algorithm`: an instance of the optimization algorithm to be used. Defaulted to `GEPA()`.
-- [Optional] `async_config`: an instance of type `AsyncConfig` that allows you to [customize the degree of concurrency](something) during optimization. Defaulted to the default `AsyncConfig` values.
-- [Optional] `display_config`: an instance of type `DisplayConfig` that allows you to [customize what is displayed](something) in the console during optimization. Defaulted to the default `DisplayConfig` values.
+- [Optional] `async_config`: an instance of type `AsyncConfig` that allows you to [customize the degree of concurrency](#async-configs) during optimization. Defaulted to the default `AsyncConfig` values.
+- [Optional] `display_config`: an instance of type `DisplayConfig` that allows you to [customize what is displayed](#display-configs) in the console during optimization. Defaulted to the default `DisplayConfig` values.
 
 :::info
 If you want full control over algorithm-specific settings (for example, GEPA's `iterations`, minibatch sizing, or tie-breaking), construct a `GEPA` instance with custom parameters and pass it via the `algorithm` argument. The [GEPA page](/docs/prompt-optimization-gepa) covers those fields in detail.
