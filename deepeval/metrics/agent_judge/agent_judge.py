@@ -1599,6 +1599,15 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         if self._mismatch_failed:
             self.success = False
             return self.success
+        if (
+            self.success is False
+            and not self.steps
+            and self.error is None
+            and self.score is not None
+            and self.threshold is not None
+            and self.score >= self.threshold
+        ):
+            return False
         return super().is_successful()
 
     @staticmethod
@@ -1776,6 +1785,7 @@ class AgentJudge(BaseMetric, BaseConversationalMetric):
         self.target = target
         self.steps = []
         self._mismatch_failed = False
+        self.success = None
         native = self.using_native_model
         self.evaluation_cost = 0 if native else None
         self.input_tokens = 0 if native else None

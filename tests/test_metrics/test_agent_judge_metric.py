@@ -509,6 +509,72 @@ def test_a_last_passing_verdict_over_a_mismatch_fails_even_at_zero_threshold():
     assert metric.is_successful() is True
 
 
+@pytest.mark.parametrize("show_indicator", [False, True])
+def test_cached_mismatch_failure_at_zero_threshold_stays_failed_in_evaluate(
+    tmp_path, monkeypatch, show_indicator
+):
+    from deepeval import evaluate
+    from deepeval.evaluate import AsyncConfig, CacheConfig, DisplayConfig
+    from deepeval.test_run.cache import global_test_run_cache_manager
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".deepeval").mkdir()
+    monkeypatch.setattr(global_test_run_cache_manager, "cached_test_run", None)
+    monkeypatch.setattr(
+        global_test_run_cache_manager, "temp_cached_test_run", None
+    )
+
+    metric, _ = judge(
+        [
+            call(
+                "cross_check",
+                claim="seat",
+                stated="window",
+                found="22E, a middle seat",
+                matches=False,
+            ),
+            verdict(0.9),
+        ],
+        threshold=0.0,
+        max_steps=2,
+        use_default_decision_models=False,
+    )
+    first = evaluate(
+        [SINGLE],
+        [metric],
+        async_config=AsyncConfig(run_async=True),
+        cache_config=CacheConfig(use_cache=False, write_cache=True),
+        display_config=DisplayConfig(
+            show_indicator=show_indicator, print_results=False
+        ),
+    )
+    assert first.test_results[0].success is False
+    assert first.test_results[0].metrics_data[0].score == 0.0
+    assert first.test_results[0].metrics_data[0].success is False
+
+    global_test_run_cache_manager.cached_test_run = None
+    global_test_run_cache_manager.temp_cached_test_run = None
+    cached_metric, cached_model = judge(
+        [verdict(1.0, "should not be invoked on cache hit")],
+        threshold=0.0,
+        max_steps=2,
+        use_default_decision_models=False,
+    )
+    second = evaluate(
+        [SINGLE],
+        [cached_metric],
+        async_config=AsyncConfig(run_async=True),
+        cache_config=CacheConfig(use_cache=True, write_cache=True),
+        display_config=DisplayConfig(
+            show_indicator=show_indicator, print_results=False
+        ),
+    )
+    assert len(cached_model.prompts) == 0
+    assert second.test_results[0].success is False
+    assert second.test_results[0].metrics_data[0].score == 0.0
+    assert second.test_results[0].metrics_data[0].success is False
+
+
 def test_a_last_passing_verdict_over_a_mismatch_keeps_boundary_rubric_band():
     boundary_rubric = [
         Rubric(score_range=(0, 5), expected_outcome="Wrong"),
