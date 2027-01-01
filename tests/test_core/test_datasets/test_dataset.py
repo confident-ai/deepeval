@@ -361,6 +361,23 @@ class TestSaveAndLoad:
                 getattr(reloaded, loader)(path)
                 assert reloaded.goldens[0].persona == persona, fmt
 
+    @pytest.mark.parametrize("cell", ["A free-text persona label", 42])
+    @pytest.mark.parametrize("column", ["persona", "custom_persona"])
+    def test_single_turn_csv_ignores_unused_persona_column(
+        self, tmp_path, cell, column
+    ):
+        path = tmp_path / "single-turn.csv"
+        with path.open("w", newline="", encoding="utf-8") as file:
+            writer = csv.writer(file)
+            writer.writerow(["input", column])
+            writer.writerow(["Hello", cell])
+
+        dataset = EvaluationDataset()
+        dataset.add_goldens_from_csv_file(str(path), persona_col_name=column)
+        assert len(dataset.goldens) == 1
+        assert isinstance(dataset.goldens[0], Golden)
+        assert dataset.goldens[0].input == "Hello"
+
     def test_csv_without_a_persona_column_keeps_user_description(self):
         """Files written before personas existed carry only `user_description`;
         the absent column must upgrade to a persona rather than become a

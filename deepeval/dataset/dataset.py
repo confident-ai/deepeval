@@ -626,7 +626,7 @@ class EvaluationDataset:
         turns_raw = get_column_data(df, turns_col_name)
         expected_outcomes = get_column_data(df, expected_outcome_col_name)
         user_descriptions = get_column_data(df, user_description_col_name)
-        personas = _parse_column(df, persona_col_name, parse_mapping)
+        personas = get_column_data(df, persona_col_name)
 
         expectations_values = _parse_column(
             df,
@@ -692,7 +692,9 @@ class EvaluationDataset:
                             if expected_tools
                             else None
                         ),
-                        **persona_kwargs(persona, user_description),
+                        **persona_kwargs(
+                            parse_mapping(persona), user_description
+                        ),
                         context=context,
                         comments=comments,
                         name=name,
