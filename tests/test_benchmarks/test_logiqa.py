@@ -108,3 +108,51 @@ def test_evaluate_batch_counts_a_multi_type_question_once():
 
     assert sum(batches) == 2
     assert benchmark.overall_score == 0.5
+
+
+def test_evaluate_batch_reuses_cached_question_in_mixed_batch():
+    first = LogiQATask.CATEGORICAL_REASONING
+    second = LogiQATask.DISJUNCTIVE_REASONING
+
+    def row(question, *types):
+        return {
+            "text": "Passage",
+            "question": question,
+            "options": ["w", "x", "y", "z"],
+            "answer": 0,
+            "type": {t.value: True for t in types},
+        }
+
+    # Q1 is in both tasks, so the second task's batch holds a cached question
+    # (Q1) next to a new one (Q2).
+    dataset = [row("Q1", first, second), row("Q2", second)]
+    benchmark = LogiQA(tasks=[first, second], n_shots=0, dataset=dataset)
+    sent_prompts = []
+
+    class BatchModel(_FixedModel):
+        def should_use_batch_generate(self):
+            return True
+
+        def batch_generate(self, prompts, schemas=None):
+            from deepeval.benchmarks.schema import MultipleChoiceSchema
+
+            sent_prompts.append(list(prompts))
+            return [
+                MultipleChoiceSchema(answer="A" if "Q1" in p else "B")
+                for p in prompts
+            ]
+
+    benchmark.evaluate(BatchModel(), batch_size=2)
+
+    # Q1 is sent once (first task); only Q2 is sent for the second task.
+    assert len(sent_prompts) == 2
+    assert len(sent_prompts[0]) == 1 and "Q1" in sent_prompts[0][0]
+    assert len(sent_prompts[1]) == 1 and "Q2" in sent_prompts[1][0]
+    # The cached Q1 still shows up in the second task's scores and predictions.
+    scores = dict(
+        zip(benchmark.task_scores["Task"], benchmark.task_scores["Score"])
+    )
+    assert scores[first.value] == 1.0
+    assert scores[second.value] == 0.5
+    assert len(benchmark.predictions) == 3
+    assert benchmark.overall_score == 0.5
