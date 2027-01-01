@@ -349,18 +349,24 @@ def _loud_frames(levels: Sequence[float]) -> List[bool]:
 def _channel_spans(
     talking: Sequence[bool], min_seconds: float = MIN_SOUND_SECONDS
 ) -> List[Span]:
-    frame_seconds = audio_utils.DEFAULT_FRAME_MS / 1000
-    bounds: List[List[float]] = []
+    frame_ms = audio_utils.DEFAULT_FRAME_MS
+    # Compare frame counts before converting to timestamps, so a gap at
+    # the threshold has the same result wherever it occurs in the audio.
+    bounds: List[List[int]] = []
     for index, is_talking in enumerate(talking):
         if not is_talking:
             continue
-        start = index * frame_seconds
-        if bounds and start - bounds[-1][1] < SOUND_GAP_SECONDS:
-            bounds[-1][1] = start + frame_seconds
+        if (
+            bounds
+            and (index - bounds[-1][1]) * frame_ms / 1000 < SOUND_GAP_SECONDS
+        ):
+            bounds[-1][1] = index + 1
         else:
-            bounds.append([start, start + frame_seconds])
+            bounds.append([index, index + 1])
     return [
-        Span(start, end) for start, end in bounds if end - start >= min_seconds
+        Span(start * frame_ms / 1000, end * frame_ms / 1000)
+        for start, end in bounds
+        if (end - start) * frame_ms / 1000 >= min_seconds
     ]
 
 

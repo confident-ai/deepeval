@@ -1,7 +1,16 @@
 import pytest
 
+from deepeval.metrics.voice.timing import (
+    AgentInterruptionMetric,
+    ResponseDelayConsistencyMetric,
+    ResponseLatencyMetric,
+    TimeToFirstResponseMetric,
+    TurnTakingNaturalnessMetric,
+    UserInterruptionMetric,
+)
 from deepeval.metrics.voice.utils.call_activity import (
     Span,
+    _channel_spans,
     agent_starts,
     call_activity,
     call_end,
@@ -22,8 +31,93 @@ from tests.test_metrics.helpers import (
     timed_call,
     timed_turn,
     to_audio,
+    tone,
     zeros,
 )
+
+
+@pytest.mark.parametrize("offset_frames", [0, 4, 100])
+@pytest.mark.parametrize(
+    "gap_frames, expected_spans", [(14, 1), (15, 2), (16, 2)]
+)
+def test_channel_spans_respect_gap_threshold_at_any_offset(
+    offset_frames, gap_frames, expected_spans
+):
+    # Frames are 20 ms: these gaps are 280, 300 and 320 ms.
+    talking = (
+        [False] * offset_frames
+        + [True] * 10
+        + [False] * gap_frames
+        + [True] * 10
+    )
+    spans = _channel_spans(talking)
+    assert len(spans) == expected_spans
+    assert spans[0].start == pytest.approx(offset_frames * 0.02)
+    assert spans[-1].end == pytest.approx(
+        (offset_frames + 20 + gap_frames) * 0.02
+    )
+    if expected_spans == 2:
+        assert spans[0].end == pytest.approx((offset_frames + 10) * 0.02)
+        assert spans[1].start == pytest.approx(
+            (offset_frames + 10 + gap_frames) * 0.02
+        )
+
+
+@pytest.mark.parametrize("offset_frames", [0, 4, 100])
+@pytest.mark.parametrize("length, expected_spans", [(2, 0), (3, 1), (4, 1)])
+def test_channel_spans_keep_exact_minimum_duration(
+    offset_frames, length, expected_spans
+):
+    # Three 20 ms frames must meet a 60 ms minimum.
+    spans = _channel_spans(
+        [False] * offset_frames + [True] * length, min_seconds=0.06
+    )
+    assert len(spans) == expected_spans
+    if spans:
+        assert spans[0].end - spans[0].start == pytest.approx(length * 0.02)
+
+
+@pytest.mark.parametrize("offset_seconds", [0.0, 0.08, 2.0])
+def test_leading_silence_preserves_call_timing_scores(tmp_path, offset_seconds):
+    # The first reply overlaps 0.8 s of caller audio. Counting the 300 ms
+    # pause as speech would push it over the 1 s talk-over threshold.
+    first = tone(0.8, 200) + zeros(0.3) + tone(0.6, 200)
+    line, reply = tone(1.2, 200), tone(1.2, 300)
+    path = tmp_path / "call.wav"
+    stereo_recording(
+        path,
+        caller=[(0, first), (3, line), (6, line), (9, line)],
+        agent=[(0.6, tone(2, 300)), (4.6, reply), (7.6, reply), (15.2, reply)],
+    )
+    # Pad both channels together without rounding individual clip positions.
+    pcm, rate, channels = audio_utils.wav_bytes_to_pcm16(path.read_bytes())
+    padding = zeros(offset_seconds).tobytes() * channels
+    wav = audio_utils.pcm16_to_wav_bytes(padding + pcm, rate, channels)
+    case = ConversationalTestCase(
+        turns=timed_call([-1.1, 0.4, 0.4, 5.0]),
+        audio=Audio.from_bytes(wav, "audio/wav"),
+    )
+
+    # Only the last reply is late, with a five-second wait.
+    expected = {
+        AgentInterruptionMetric: 1.0,
+        UserInterruptionMetric: 1.0,
+        ResponseLatencyMetric: 0.75,
+        ResponseDelayConsistencyMetric: 0.75,
+        TimeToFirstResponseMetric: 1.0,
+        TurnTakingNaturalnessMetric: 0.75,
+    }
+    scores = {}
+    for metric_type in expected:
+        metric = metric_type(use_speech_detection=False)
+        scores[metric_type] = metric.measure(case, _show_indicator=False)
+    assert scores == expected
+
+    activity = call_activity(case, use_speech_detection=False)
+    assert activity.source == "call_recording"
+    assert activity.caller[0].end == pytest.approx(offset_seconds + 0.8)
+    assert activity.caller[1].start == pytest.approx(offset_seconds + 1.1)
+    assert activity.agent[0].start == pytest.approx(offset_seconds + 0.6)
 
 
 def _starts(path):
