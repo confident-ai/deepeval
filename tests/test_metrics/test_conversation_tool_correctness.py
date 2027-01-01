@@ -318,3 +318,21 @@ def test_pinned_call_removal_is_by_position_not_by_equality():
     )
     assert score == 1
     assert [c["score"] for c in metric.check_scores] == [1, 1]
+
+
+def test_unordered_pinned_assignment_cannot_reuse_a_call_for_any_turn():
+    constrained = _pinned(_search("NYC"), 1)
+    wildcard = _pinned(ToolCall(name="search_flights"), 1)
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    score = metric.measure(
+        _conversation(
+            [_search("NYC"), _search("LAX")],
+            expected_tools=[wildcard, constrained, _search("LAX")],
+        ),
+        _show_indicator=False,
+    )
+    # Both calls are consumed by the maximum-weight pinned assignment.
+    assert score == 0.5
+    assert [check["score"] for check in metric.check_scores] == [1, 0]

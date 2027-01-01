@@ -125,7 +125,17 @@ export class ConversationToolCorrectnessMetric extends BaseConversationalMetric 
     turns.forEach((turn, index) => {
       if (turn.role !== "assistant") return;
       const calls = [...(turn.toolsCalled ?? [])];
-      for (const expected of pinned.get(index) ?? []) {
+      const expectedTools = pinned.get(index) ?? [];
+      if (!this.shouldExactMatch && !this.shouldConsiderOrdering) {
+        const consumed = ToolCorrectnessMetric.unorderedMatchedCallIndices(
+          calls,
+          expectedTools,
+          options,
+        );
+        left.push(...calls.filter((_, i) => !consumed.has(i)));
+        return;
+      }
+      for (const expected of expectedTools) {
         let bestIndex = -1;
         let bestScore = 0;
         calls.forEach((call, i) => {
