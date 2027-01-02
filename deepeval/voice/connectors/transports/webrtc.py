@@ -391,6 +391,7 @@ class WebRTCConnector(BaseVoiceConnector):
         self._uplink: Optional[UplinkStream] = None
         self._current_transcript: Optional[str] = None
         self._transcript_ready: Optional[asyncio.Event] = None
+        self._call_ended = False
 
     @property
     def audio_format(self) -> Tuple[int, str]:
@@ -403,6 +404,10 @@ class WebRTCConnector(BaseVoiceConnector):
     @property
     def supports_duplex(self) -> bool:
         return True
+
+    @property
+    def call_ended(self) -> bool:
+        return self._call_ended
 
     async def connect(self) -> None:
         self._aiortc = require_dependency(
@@ -421,6 +426,7 @@ class WebRTCConnector(BaseVoiceConnector):
         self._transcript_ready = asyncio.Event()
         self._uplink = UplinkStream()
         self._current_transcript = None
+        self._call_ended = False
 
         self._session = aiohttp.ClientSession()
         self._pc = self._aiortc.RTCPeerConnection(self._rtc_configuration())
@@ -547,8 +553,23 @@ class WebRTCConnector(BaseVoiceConnector):
         state = getattr(self._pc, "connectionState", None)
         if state == "connected" and self._connected is not None:
             self._connected.set()
-        if state in ("failed", "closed") and self._inbound is not None:
-            self._inbound.put_nowait(AgentEvent(turn_complete=True))
+        if state in ("failed", "closed"):
+            self._end_call()
+
+    def _end_call(self) -> None:
+        if self._call_ended:
+            return
+        self._call_ended = True
+        if self._uplink is not None:
+            self._uplink.cancel.set()
+        if self._inbound is not None:
+            self._inbound.put_nowait(
+                AgentEvent(
+                    turn_complete=True,
+                    call_ended=True,
+                    received_at=time.perf_counter(),
+                )
+            )
 
     def send_text(self, text: str) -> None:
         if self._channel is None or self._channel.readyState != "open":

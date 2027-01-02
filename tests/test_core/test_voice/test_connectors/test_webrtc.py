@@ -414,6 +414,33 @@ async def test_send_text_needs_an_open_channel(fake_stack):
     await connector.disconnect()
 
 
+async def test_a_failed_or_closed_peer_connection_ends_the_call(fake_stack):
+    FakePeerConnection.agent_frames = []
+    connector = WebRTCConnector(OFFER_URL, connect_timeout_s=1)
+    await connector.connect()
+    assert connector.call_ended is False
+
+    pc = FakePeerConnection.instances[-1]
+    for state in ("failed", "closed"):
+        pc.connectionState = state
+        pc.handlers["connectionstatechange"]()
+
+    assert connector.call_ended is True
+    assert connector._uplink.cancel.is_set()
+
+    async def collect():
+        return [event async for event in connector.iter_agent_events()]
+
+    await asyncio.wait_for(collect(), timeout=1)
+
+    # The iterator puts the end-of-call event back for later readers.
+    leftover = []
+    while not connector._inbound.empty():
+        leftover.append(connector._inbound.get_nowait())
+    assert sum(event.call_ended for event in leftover) == 1
+    await connector.disconnect()
+
+
 class FakeWebSocket:
     def __init__(self, messages):
         self._messages = list(messages)
