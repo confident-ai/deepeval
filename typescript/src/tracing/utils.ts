@@ -27,7 +27,7 @@ export function validateEnvironment(environment: Environment): void {
 }
 
 export function validateSamplingRate(samplingRate: number): void {
-  if (samplingRate < 0 || samplingRate > 1) {
+  if (!Number.isFinite(samplingRate) || samplingRate < 0 || samplingRate > 1) {
     throw new Error(
       `Invalid sampling rate: ${samplingRate}. Please use a value between 0 and 1`,
     );
