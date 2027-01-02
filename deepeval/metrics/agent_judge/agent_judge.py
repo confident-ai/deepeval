@@ -28,6 +28,7 @@ import types
 import typing
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import (
     Any,
@@ -2059,13 +2060,16 @@ def _get(row: Any, key: Optional[str]) -> Any:
     return value
 
 
-def _number(value: Any) -> Optional[float]:
-    if isinstance(value, bool):
+def _number(value: Any) -> Optional[Decimal]:
+    # Query operands can be integer IDs or their string representation.
+    # A float would collapse adjacent IDs above 2**53.
+    if not isinstance(value, (int, float, str)) or isinstance(value, bool):
         return None
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        number = Decimal(str(value))
+    except InvalidOperation:
         return None
+    return number if number.is_finite() else None
 
 
 def _holds(actual: Any, op: str, expected: Any) -> bool:

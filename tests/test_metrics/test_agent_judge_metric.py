@@ -1014,3 +1014,33 @@ def test_default_decision_models_can_be_turned_off(monkeypatch):
     assert without.decision_model is None
     assert without.audio_decision_model is None
     assert "jev_eval" not in without.available_evaluators
+
+
+def test_query_span_distinguishes_adjacent_large_record_ids():
+    first = 2**53
+    rows = [{"id": first + 1}, {"id": first}]
+    traced = LLMTestCase(
+        input="Find the earliest record", actual_output=str(first)
+    )
+    traced._trace_dict = {
+        "type": "tool",
+        "name": "lookup",
+        "output": json.dumps(rows),
+        "children": [],
+    }
+    metric, model = judge(
+        [
+            call(
+                "query_span",
+                id="0",
+                field="output",
+                where=[{"key": "id", "op": "=", "value": str(first)}],
+            ),
+            call("query_span", id="0", field="output", sort_by="id", limit=1),
+            verdict(1.0),
+        ]
+    )
+    metric.measure(traced, _show_indicator=False)
+    filtered, ordered = (json.loads(s["result"]) for s in _steps(model))
+    assert filtered["items"] == [{"id": first}]
+    assert ordered["items"] == [{"id": first}]
