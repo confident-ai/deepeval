@@ -9,7 +9,7 @@ clear "too large for Jev" error instead of an opaque 400/422.
 import json
 from typing import Any, Dict, Optional
 
-from deepeval.errors import DeepEvalError
+from deepeval.errors import ContextWindowExceededError
 from deepeval.models.system_one.constants import (
     JEV_MAX_REQUEST_TOKENS,
     JEV_MAX_STATE_TOKENS,
@@ -21,11 +21,14 @@ from deepeval.models.system_one.constants import (
 _CHARS_PER_TOKEN = 3
 
 
-class SystemOneContextLimitError(DeepEvalError):
-    """The state and questions would not fit in the model's context window."""
+class SystemOneContextLimitError(ContextWindowExceededError):
 
     def __init__(
-        self, message: str, *, estimated_tokens: int, limit_tokens: int
+        self,
+        message: str,
+        *,
+        estimated_tokens: int,
+        limit_tokens: Optional[int],
     ):
         super().__init__(message)
         self.estimated_tokens = estimated_tokens
@@ -46,22 +49,40 @@ def estimate_tokens(value: Any) -> int:
     return -(-len(text) // _CHARS_PER_TOKEN)  # ceil division
 
 
+def context_limits(model: Any) -> Dict[str, Optional[int]]:
+    """The context budget a System One model declares, Jev's when it declares
+    none. A limit of ``None`` skips that check."""
+    return {
+        "max_state_tokens": getattr(
+            model, "max_state_tokens", JEV_MAX_STATE_TOKENS
+        ),
+        "max_request_tokens": getattr(
+            model, "max_request_tokens", JEV_MAX_REQUEST_TOKENS
+        ),
+    }
+
+
 def check_context_budget(
     state: Any,
     questions: Dict[str, Any],
     *,
-    max_state_tokens: int = JEV_MAX_STATE_TOKENS,
-    max_request_tokens: int = JEV_MAX_REQUEST_TOKENS,
+    max_state_tokens: Optional[int] = JEV_MAX_STATE_TOKENS,
+    max_request_tokens: Optional[int] = JEV_MAX_REQUEST_TOKENS,
 ) -> None:
     """Raise ``SystemOneContextLimitError`` if the request is likely to exceed
     the model's context budget. ``questions`` are the SDK-shaped dicts or the
     pydantic question models; either serialises."""
+    if max_state_tokens is None and max_request_tokens is None:
+        return
     state_tokens = estimate_tokens(state)
     question_tokens = [
         estimate_tokens(_dumpable(q)) for q in questions.values()
     ]
     longest = max(question_tokens) if question_tokens else 0
-    if state_tokens + longest > max_state_tokens:
+    if (
+        max_state_tokens is not None
+        and state_tokens + longest > max_state_tokens
+    ):
         raise SystemOneContextLimitError(
             f"System One state ({state_tokens} est. tokens) plus the longest "
             f"question ({longest}) exceeds the {max_state_tokens}-token state "
@@ -70,7 +91,7 @@ def check_context_budget(
             limit_tokens=max_state_tokens,
         )
     total = state_tokens + sum(question_tokens)
-    if total > max_request_tokens:
+    if max_request_tokens is not None and total > max_request_tokens:
         raise SystemOneContextLimitError(
             f"System One request ({total} est. tokens across "
             f"{len(question_tokens)} questions) exceeds the "

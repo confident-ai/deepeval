@@ -1,5 +1,7 @@
 """A provider that accepts `schema` must not have it silently dropped on retry."""
 
+import asyncio
+
 import pytest
 
 from deepeval.models.base_model import DeepEvalBaseLLM
@@ -61,3 +63,18 @@ def test_provider_without_schema_support_still_falls_back():
     model = _NoSchemaSupport()
 
     assert model.generate_with_schema("prompt", schema=dict) == "plain:prompt"
+
+
+def test_async_internal_type_error_is_not_treated_as_missing_schema_support():
+    model = _AcceptsSchemaButFails()
+
+    with pytest.raises(TypeError):
+        asyncio.run(model.a_generate_with_schema("prompt", schema=dict))
+
+    assert model.calls == [["schema"]]
+
+
+def test_async_provider_without_schema_support_still_falls_back():
+    model = _NoSchemaSupport()
+
+    assert asyncio.run(model.a_generate_with_schema("prompt", schema=dict)) == "plain:prompt"

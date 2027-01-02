@@ -17,38 +17,10 @@ from deepeval.synthesizer.schema import (
     SQLData,
     SyntheticData,
 )
-
-# ---------------------------------------------------------------------------
-# Helpers – lightweight stand-ins so we never hit real LLMs
-# ---------------------------------------------------------------------------
-
-_INIT_MODEL_PATHS = [
-    "deepeval.synthesizer.synthesizer.initialize_model",
-    "deepeval.synthesizer.config.initialize_model",
-]
-
-
-def _make_synthesizer(**overrides):
-    """Build a Synthesizer with a fake model, no real LLM calls."""
-    from deepeval.synthesizer.synthesizer import Synthesizer
-
-    fake_model = MagicMock()
-    fake_model.get_model_name.return_value = "fake-model"
-    fake_model.generate.return_value = ("fake", 0.0)
-    fake_model.a_generate = AsyncMock(return_value=("fake", 0.0))
-
-    defaults = dict(
-        model=fake_model,
-        async_mode=False,
-    )
-    defaults.update(overrides)
-
-    # Patch initialize_model everywhere it is imported
-    with patch(_INIT_MODEL_PATHS[0], return_value=(fake_model, True)), patch(
-        _INIT_MODEL_PATHS[1], return_value=(fake_model, True)
-    ):
-        synth = Synthesizer(**defaults)
-    return synth
+from tests.test_core.test_synthesizer.helpers import (
+    INIT_MODEL_PATHS,
+    make_synthesizer,
+)
 
 
 # ===================================================================
@@ -63,7 +35,7 @@ class TestTextToSqlNoneExpectedOutput:
 
     @pytest.mark.asyncio
     async def test_no_crash_when_expected_output_disabled(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         # Mock _a_generate_inputs to control what synthetic inputs come back
         synthetic_inputs = [SyntheticData(input="show all users")]
@@ -85,7 +57,7 @@ class TestTextToSqlNoneExpectedOutput:
 
     @pytest.mark.asyncio
     async def test_expected_output_populated_when_enabled(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         sql_data = SQLData(sql="SELECT * FROM users")
         synth._a_generate_schema = AsyncMock(return_value=sql_data)
@@ -118,7 +90,7 @@ class TestFromScratchEvolutionsMetadata:
     last iteration's."""
 
     def test_each_golden_has_own_evolutions(self):
-        synth = _make_synthesizer(
+        synth = make_synthesizer(
             styling_config=StylingConfig(
                 scenario="test scenario",
                 task="test task",
@@ -187,10 +159,10 @@ class TestRewriteInputsZeroRetries:
     raising UnboundLocalError."""
 
     def test_sync_no_crash_with_zero_retries(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         with patch(
-            _INIT_MODEL_PATHS[1],
+            INIT_MODEL_PATHS[1],
             return_value=(MagicMock(), True),
         ):
             synth.filtration_config = FiltrationConfig(max_quality_retries=0)
@@ -213,10 +185,10 @@ class TestRewriteInputsZeroRetries:
 
     @pytest.mark.asyncio
     async def test_async_no_crash_with_zero_retries(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         with patch(
-            _INIT_MODEL_PATHS[1],
+            INIT_MODEL_PATHS[1],
             return_value=(MagicMock(), True),
         ):
             synth.filtration_config = FiltrationConfig(max_quality_retries=0)
@@ -238,7 +210,7 @@ class TestRewriteInputsZeroRetries:
 
 class TestCrossFileSourceLabeling:
     def test_format_context_with_sources_labels_each_chunk(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         context = ["chunk A text", "chunk B text"]
         chunk_source_files = ["file_a.txt", "file_b.txt"]
@@ -255,7 +227,7 @@ class TestCrossFileSourceLabeling:
 
     def test_format_context_single_file_is_not_labeled(self):
         """Single-file contexts (the default path) must be left untouched."""
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         context = ["chunk A text", "chunk B text"]
         chunk_source_files = ["file_a.txt", "file_a.txt"]
@@ -268,7 +240,7 @@ class TestCrossFileSourceLabeling:
         assert formatted == context
 
     def test_format_context_no_sources_returns_context(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         context = ["only chunk"]
 
         assert synth._format_context_with_sources(context, None) == context
@@ -280,7 +252,7 @@ class TestCrossFileSourceLabeling:
 
 class TestBuildContextsWithSources:
     def test_build_contexts_attaches_source_per_chunk(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         contexts = [["c1", "c2"], ["c3"]]
         source_files = ["doc1.txt", "doc2.txt"]
@@ -299,7 +271,7 @@ class TestBuildContextsWithSources:
         assert built[1].chunk_source_files == ["doc2.txt"]
 
     def test_build_contexts_handles_missing_sources_and_scores(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
 
         built = synth._build_contexts_with_sources(
             contexts=[["c1"]],
@@ -331,7 +303,7 @@ class TestMergeCrossFileContexts:
         )
 
     def test_merge_partitions_without_duplicating_contexts(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(synth, ["a.txt", "b.txt", "c.txt", "d.txt"])
 
         merged = synth._merge_cross_file_contexts(
@@ -348,7 +320,7 @@ class TestMergeCrossFileContexts:
         assert all(len(m.source_files) == 2 for m in merged)
 
     def test_merge_keeps_chunk_labels_aligned(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(synth, ["a.txt", "b.txt"])
 
         merged = synth._merge_cross_file_contexts(
@@ -361,7 +333,7 @@ class TestMergeCrossFileContexts:
         assert set(group.chunk_source_files) == {"a.txt", "b.txt"}
 
     def test_merge_respects_max_files_per_context(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(
             synth, ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"]
         )
@@ -376,7 +348,7 @@ class TestMergeCrossFileContexts:
         assert all(len(m.source_files) <= 2 for m in merged)
 
     def test_merge_rejects_target_below_two(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(synth, ["a.txt", "b.txt"])
 
         with pytest.raises(ValueError):
@@ -385,7 +357,7 @@ class TestMergeCrossFileContexts:
             )
 
     def test_merge_rejects_max_files_below_two(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(synth, ["a.txt", "b.txt"])
 
         with pytest.raises(ValueError):
@@ -394,7 +366,7 @@ class TestMergeCrossFileContexts:
             )
 
     def test_merge_noop_for_single_context(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(synth, ["a.txt"])
 
         merged = synth._merge_cross_file_contexts(built, self._fake_embedder())
@@ -403,7 +375,7 @@ class TestMergeCrossFileContexts:
 
     def test_merge_skips_embedding_when_one_distinct_file(self):
         """Multiple same-file contexts -> nothing to merge, no embed cost."""
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = synth._build_contexts_with_sources(
             contexts=[["c1"], ["c2"], ["c3"]],
             source_files=["a.txt", "a.txt", "a.txt"],
@@ -418,7 +390,7 @@ class TestMergeCrossFileContexts:
 
     def test_merge_passes_through_unlabeled_contexts(self):
         """A source-less context must not corrupt chunk-label alignment."""
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = synth._build_contexts_with_sources(
             contexts=[["a chunk"], ["b chunk"], ["unlabeled chunk"]],
             source_files=["a.txt", "b.txt"],  # 3rd context has no source
@@ -442,7 +414,7 @@ class TestMergeCrossFileContexts:
 
     @pytest.mark.asyncio
     async def test_async_merge_uses_async_embedder(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         built = self._build(synth, ["a.txt", "b.txt"])
 
         embedder = MagicMock()
@@ -461,15 +433,15 @@ class TestMergeCrossFileContexts:
 
 class TestCosineSimilarity:
     def test_identical_vectors(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         assert synth._cosine_similarity([1.0, 0.0], [1.0, 0.0]) == 1.0
 
     def test_orthogonal_vectors(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         assert synth._cosine_similarity([1.0, 0.0], [0.0, 1.0]) == 0.0
 
     def test_zero_vector_is_safe(self):
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         assert synth._cosine_similarity([0.0, 0.0], [1.0, 1.0]) == 0.0
 
 
@@ -553,7 +525,7 @@ class TestRewriteScenariosPreservesSources:
     def test_sync_rewrite_keeps_used_source_files(self):
         from deepeval.synthesizer.schema import ConversationalScenario
 
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         synth._generate_schema = MagicMock(
             return_value=self._passing_feedback()
         )
@@ -573,7 +545,7 @@ class TestRewriteScenariosPreservesSources:
     async def test_async_rewrite_keeps_used_source_files(self):
         from deepeval.synthesizer.schema import ConversationalScenario
 
-        synth = _make_synthesizer()
+        synth = make_synthesizer()
         synth._a_generate_schema = AsyncMock(
             return_value=self._passing_feedback()
         )
