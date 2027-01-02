@@ -54,8 +54,8 @@ class LocalModel(DeepEvalBaseLLM):
             temperature = float(temperature)
         elif settings.TEMPERATURE is not None:
             temperature = settings.TEMPERATURE
-        else:
-            temperature = 0.0
+        # otherwise leave as None so `temperature` is only sent to the server
+        # when explicitly configured; some models reject it.
 
         # validation
         model = require_param(
@@ -65,7 +65,7 @@ class LocalModel(DeepEvalBaseLLM):
             param_hint="model",
         )
 
-        if temperature < 0:
+        if temperature is not None and temperature < 0:
             raise DeepEvalError("Temperature must be >= 0.")
         self.temperature = temperature
 
@@ -96,12 +96,15 @@ class LocalModel(DeepEvalBaseLLM):
             inline_remote_images=True,
         )
 
+        params = dict(self.generation_kwargs)
+        if self.temperature is not None:
+            params["temperature"] = self.temperature
+
         client = self.load_model(async_mode=False)
         response: ChatCompletion = client.chat.completions.create(
             model=self.name,
             messages=[{"role": "user", "content": content}],
-            temperature=self.temperature,
-            **self.generation_kwargs,
+            **params,
         )
         res_content = response.choices[0].message.content
 
@@ -126,12 +129,15 @@ class LocalModel(DeepEvalBaseLLM):
             inline_remote_images=True,
         )
 
+        params = dict(self.generation_kwargs)
+        if self.temperature is not None:
+            params["temperature"] = self.temperature
+
         client = self.load_model(async_mode=True)
         response: ChatCompletion = await client.chat.completions.create(
             model=self.name,
             messages=[{"role": "user", "content": content}],
-            temperature=self.temperature,
-            **self.generation_kwargs,
+            **params,
         )
         res_content = response.choices[0].message.content
 
