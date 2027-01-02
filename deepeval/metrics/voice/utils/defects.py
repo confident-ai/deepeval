@@ -344,5 +344,5 @@ class DefectShare:
         if self.timing_source == TURN_TIMESTAMPS:
             reason += TURN_TIMESTAMPS_NOTE
         reason += dismissed_note(self.dismissed)
-        score = 1.0 - len(defective_turns) / len(self.eligible_turns)
-        return score, reason, breakdown
+        total = len(self.eligible_turns)
+        return (total - len(defective_turns)) / total, reason, breakdown
