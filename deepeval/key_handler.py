@@ -61,6 +61,8 @@ class KeyValues(Enum):
 
     # How voice metrics decide (`deepeval set-voice-eval-mode`)
     DEEPEVAL_VOICE_EVAL_MODE = "voice_eval_mode"
+    # System One provider (`deepeval set-typesafe` / `deepeval set-nace`)
+    DEEPEVAL_DECISION_PROVIDER = "decision_provider"
 
     # Cache
     LAST_TEST_RUN_LINK = "last_test_run_link"
@@ -181,6 +183,11 @@ class ModelKeyValues(Enum):
     TYPESAFE_API_KEY = "TYPESAFE_API_KEY"
     TYPESAFE_MODEL_NAME = "TYPESAFE_MODEL_NAME"
     TYPESAFE_COST_PER_INPUT_TOKEN = "TYPESAFE_COST_PER_INPUT_TOKEN"
+
+    # Nace (System One)
+    NACE_API_KEY = "NACE_API_KEY"
+    NACE_MODEL_NAME = "NACE_MODEL_NAME"
+    NACE_COST_PER_INPUT_TOKEN = "NACE_COST_PER_INPUT_TOKEN"
 
 
 class EmbeddingKeyValues(Enum):

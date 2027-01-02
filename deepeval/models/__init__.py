@@ -47,6 +47,7 @@ from deepeval.models.stt import (
 from deepeval.models.system_one import (
     HumeDecisionModel,
     OpenAIAudioDecisionModel,
+    NaceModel,
     OpenAIDecisionModel,
     TypeSafeModel,
 )
@@ -65,6 +66,7 @@ __all__ = [
     "OpenAIDecisionModel",
     "HumeDecisionModel",
     "OpenAIAudioDecisionModel",
+    "NaceModel",
     "OpenAIModel",
     "AzureOpenAIModel",
     "LocalModel",
