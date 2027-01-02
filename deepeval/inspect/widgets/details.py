@@ -304,7 +304,8 @@ def _metric_block(metric: MetricData) -> List[Any]:
     if metric.score is not None:
         score_style = "bold green" if metric.success else "bold red"
         headline.append(f"  {metric.score:.2f}", style=score_style)
-    headline.append(f" / {metric.threshold:.2f}", style="dim")
+    if metric.threshold is not None:
+        headline.append(f" / {metric.threshold:.2f}", style="dim")
     if metric.evaluation_model:
         headline.append(f"  ({metric.evaluation_model})", style="dim italic")
     out: List[Any] = [Static(headline)]
