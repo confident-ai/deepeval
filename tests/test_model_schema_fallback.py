@@ -77,4 +77,7 @@ def test_async_internal_type_error_is_not_treated_as_missing_schema_support():
 def test_async_provider_without_schema_support_still_falls_back():
     model = _NoSchemaSupport()
 
-    assert asyncio.run(model.a_generate_with_schema("prompt", schema=dict)) == "plain:prompt"
+    assert (
+        asyncio.run(model.a_generate_with_schema("prompt", schema=dict))
+        == "plain:prompt"
+    )
