@@ -211,11 +211,14 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
         "My answers are factually correct but faithfulness is low — how do I debug it?",
       answer: (
         <>
-          By default, only claims that contradict the{" "}
+          Under the default <code>llm</code>{" "}
+          <a href="/docs/evaluation-eval-modes">eval mode</a>, only claims that contradict the{" "}
           <Term py="retrieval_context" ts="retrievalContext"/> lower the score. If you set{" "}
           <Term py="penalize_ambiguous_claims" ts="penalizeAmbiguousClaims"/> to <Term py="True" ts="true"/>, correct-but-unretrieved
           facts lower it too. Inspect per-claim verdicts with{" "}
-          <Term py="verbose_mode" ts="verboseMode"/> to see which claims were marked down.
+          <Term py="verbose_mode" ts="verboseMode"/> to see which claims were marked down. Under{" "}
+          <code>system_one</code>, Jev scores how grounded the whole conversation is, so unretrieved facts can
+          lower the score whatever that setting is.
         </>
       ),
     },
