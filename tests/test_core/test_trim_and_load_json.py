@@ -65,3 +65,23 @@ def test_invalid_json_still_raises(trim):
 def test_models_copy_invalid_json_raises():
     with pytest.raises(DeepEvalError):
         trim_models("not json at all {[")
+
+@pytest.mark.parametrize("trim", ALL_TRIM_FNS)
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        # Escaped quote, then ", }" / ", ]" inside the string, plus a real
+        # trailing comma outside it so cleanup actually runs.
+        (r'{"reason": "say \"hi, }\" ok",}', {"reason": 'say "hi, }" ok'}),
+        (r'{"reason": "say \"hi, ]\" ok",}', {"reason": 'say "hi, ]" ok'}),
+        # Even backslash runs before the closing quote: the string ends
+        # there and the following comma is the trailing one.
+        (r'{"path": "c:\\",}', {"path": "c:\\"}),
+        (r'{"path": "c:\\\\",}', {"path": "c:\\\\"}),
+        # Odd backslash run: the quote is escaped, so the string continues
+        # across ", }" and only the final comma is trailing.
+        (r'{"path": "c:\\\", } end",}', {"path": 'c:\\", } end'}),
+    ],
+)
+def test_trailing_comma_cleanup_preserves_escaped_strings(trim, raw, expected):
+    assert trim(raw) == expected
