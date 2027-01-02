@@ -22,7 +22,12 @@ from deepeval.metrics import (
 )
 from deepeval.metrics.utils import get_unit_interactions, split_user_turns
 from deepeval.models.base_model import DeepEvalBaseLLM
-from deepeval.test_case import ConversationalTestCase, ToolCall, Turn
+from deepeval.test_case import (
+    ConversationalTestCase,
+    MCPToolCall,
+    ToolCall,
+    Turn,
+)
 
 
 class _StubLLM(DeepEvalBaseLLM):
@@ -177,3 +182,29 @@ def test_goal_accuracy_a_measure_sends_user_request_to_judge():
         )
     )
     assert any(REQUEST.content in prompt for prompt in judge.prompts)
+
+
+@pytest.mark.parametrize(
+    "metric_class", [MCPTaskCompletionMetric, MultiTurnMCPUseMetric]
+)
+@pytest.mark.parametrize("reply_text", ["There are seven seats.", ""])
+def test_mcp_turn_preserves_both_evidence_and_reply(metric_class, reply_text):
+    mcp = pytest.importorskip("mcp.types")
+    metric = metric_class(model=_StubLLM(), eval_mode="llm")
+    result = mcp.CallToolResult(
+        content=[mcp.TextContent(type="text", text="seats=7")]
+    )
+    reply = Turn(
+        role="assistant",
+        content=reply_text,
+        mcp_tools_called=[
+            MCPToolCall(name="availability", args={}, result=result)
+        ],
+    )
+    progress = Turn(role="assistant", content="Checking availability.")
+    (task,) = metric._get_tasks(_units([REQUEST, progress, reply]))
+    assert "availability" in task.steps_taken[1]
+    assert "seats=7" in task.steps_taken[1]
+    assert task.steps_taken[2:] == (
+        [f"Agent's response to user: \n{reply_text}"] if reply_text else []
+    )

@@ -344,10 +344,11 @@ class MCPTaskCompletionMetric(BaseConversationalMetric):
             for turn in later_turns:
                 if turn._mcp_interaction:
                     new_task.steps_taken.append(turn_mcp_interaction_text(turn))
-                else:
-                    new_task.steps_taken.append(
-                        "Agent's response to user: \n" + turn.content
-                    )
+                    if not turn.content:
+                        continue
+                new_task.steps_taken.append(
+                    "Agent's response to user: \n" + turn.content
+                )
             tasks.append(new_task)
         return tasks
 
