@@ -52,6 +52,41 @@ def test_simba_sample_minibatch_respects_size() -> None:
     assert len(mb) == 2
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_simba_skips_unusable_buckets_before_candidate_limit(
+    use_async: bool,
+) -> None:
+    runner = SIMBA(
+        iterations=1, num_candidates=1, num_samples=2, random_state=0
+    )
+    # All scores are flat. Only the last two examples have a reference
+    # answer to contrast against the model's output.
+    goldens = [Golden(input="unlabeled"), *_goldens(2)]
+    trace = SimbaTraceRecord(output="wrong", score=0.0, feedback="incorrect")
+    runner._execute_trace = MagicMock(return_value=trace)
+    runner._a_execute_trace = AsyncMock(return_value=trace)
+    runner._init_components = MagicMock()
+    runner.proposer = MagicMock()
+    runner.proposer.append_a_demo.return_value = Prompt(text_template="child")
+    runner.random_state.choice = MagicMock(return_value="demo")
+    runner.scorer = MagicMock()
+    runner.scorer.score_minibatch.return_value = 1.0
+    runner.scorer.score_pareto.return_value = [1.0] * len(goldens)
+    runner.scorer.a_score_minibatch = AsyncMock(return_value=1.0)
+    runner.scorer.a_score_pareto = AsyncMock(return_value=[1.0] * len(goldens))
+
+    root = Prompt(text_template="root")
+    if use_async:
+        await runner.a_execute(root, goldens)
+    else:
+        runner.execute(root, goldens)
+
+    runner.proposer.append_a_demo.assert_called_once_with(
+        original_prompt=root, inputs="q0", outputs="a0"
+    )
+
+
 def test_simba_generate_summary_table_renders_iteration_log() -> None:
     runner = SIMBA(random_state=0)
     runner._iteration_log = [

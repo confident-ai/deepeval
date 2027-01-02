@@ -98,6 +98,25 @@ class SIMBA(BaseAlgorithm):
             return golden.expected_output
         return golden.expected_outcome
 
+    def _select_buckets(
+        self, buckets: List[SimbaVarianceBucket]
+    ) -> List[SimbaVarianceBucket]:
+        # Flat scores need a reference answer for contrast. Filter before
+        # truncating so an unusable example cannot consume a candidate slot.
+        eligible = [
+            bucket
+            for bucket in buckets
+            if bucket.max_to_avg_gap > 0
+            or (
+                bucket.max_score < 0.99
+                and self._golden_expected_text(bucket.golden)
+            )
+        ]
+        eligible.sort(
+            key=lambda b: (b.max_to_avg_gap, -b.max_score), reverse=True
+        )
+        return eligible[: self.num_candidates]
+
     def _extract_inputs(
         self, golden: Union[Golden, ConversationalGolden]
     ) -> str:
@@ -208,16 +227,12 @@ class SIMBA(BaseAlgorithm):
                     )
                 )
 
-            buckets.sort(
-                key=lambda b: (b.max_to_avg_gap, -b.max_score), reverse=True
-            )
-
             self._update_step(
                 f"Iter {trial_idx + 1}/{self.iterations}: Introspecting hard examples..."
             )
             candidate_configs = []
 
-            for bucket in buckets[: self.num_candidates]:
+            for bucket in self._select_buckets(buckets):
                 golden = bucket.golden
                 inputs = self._extract_inputs(golden)
 
@@ -238,13 +253,7 @@ class SIMBA(BaseAlgorithm):
                         else:
                             force_rule_strategy = True
                 else:
-                    if bucket.max_score >= 0.99:
-                        continue
-
                     expected = self._golden_expected_text(golden)
-                    if not expected:
-                        continue
-
                     bad_trace = bucket.traces[0]
                     good_trace = SimbaTraceRecord(
                         output=str(expected),
@@ -451,10 +460,6 @@ class SIMBA(BaseAlgorithm):
                     )
                 )
 
-            buckets.sort(
-                key=lambda b: (b.max_to_avg_gap, -b.max_score), reverse=True
-            )
-
             self._update_step(
                 f"Iter {trial_idx + 1}/{self.iterations}: Introspecting hard examples..."
             )
@@ -483,13 +488,7 @@ class SIMBA(BaseAlgorithm):
                         else:
                             force_rule_strategy = True
                 else:
-                    if bucket.max_score >= 0.99:
-                        return None
-
                     expected = self._golden_expected_text(golden)
-                    if not expected:
-                        return None
-
                     bad_trace = bucket.traces[0]
                     good_trace = SimbaTraceRecord(
                         output=str(expected),
@@ -536,7 +535,7 @@ class SIMBA(BaseAlgorithm):
                     return None
 
             pb_tasks = [
-                process_bucket(b) for b in buckets[: self.num_candidates]
+                process_bucket(b) for b in self._select_buckets(buckets)
             ]
             results = await asyncio.gather(*pb_tasks)
 
