@@ -8,6 +8,8 @@ TurnContextualRelevancyMetric joined or split the items as plain strings and
 crashed with ``TypeError`` before calling the judge. In multimodal mode,
 ContextualRecallMetric, TurnContextualRecallMetric and
 TurnContextualPrecisionMetric crashed the same way while numbering the nodes.
+Outside multimodal mode, the two turn metrics put the item's repr into the
+judge prompt instead of the ``source: context`` text.
 These run offline with a canned judge.
 """
 
@@ -158,3 +160,32 @@ def test_turn_multimodal_metrics_accept_retrieved_context_data(
 
     assert metric.score == 1.0
     assert any(RENDERED in str(p) for p in llm.prompts)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "metric_cls", [TurnContextualRecallMetric, TurnContextualPrecisionMetric]
+)
+def test_turn_retrieval_metrics_render_retrieved_context_data_in_prompt(
+    metric_cls, async_mode
+):
+    llm = CannedLLM(CANNED_REPLY)
+    metric = metric_cls(model=llm, eval_mode="llm", async_mode=async_mode)
+    test_case = ConversationalTestCase(
+        turns=[
+            Turn(role="user", content="What is the capital of France?"),
+            Turn(
+                role="assistant",
+                content="Paris.",
+                retrieval_context=_structured_context(),
+            ),
+        ],
+        expected_outcome=FACT,
+    )
+    assert not test_case.multimodal
+
+    metric.measure(test_case)
+
+    assert metric.score == 1.0
+    assert any(RENDERED in str(p) for p in llm.prompts)
+    assert not any("RetrievedContextData(" in str(p) for p in llm.prompts)
