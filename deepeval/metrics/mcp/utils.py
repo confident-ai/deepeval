@@ -106,11 +106,12 @@ def _mcp_tool_result_text(result: object) -> str:
     if structured is None:
         # mcp<2 exposed the field as `structuredContent`.
         structured = getattr(result, "structuredContent", None)
-    if isinstance(structured, dict):
-        if "result" in structured:
+    is_error = getattr(result, "is_error", None)
+    if is_error is None:
+        is_error = getattr(result, "isError", False)
+    if not is_error and structured is not None:
+        if isinstance(structured, dict) and "result" in structured:
             return str(structured["result"])
-        return str(structured)
-    if structured is not None:
         return str(structured)
 
     content = getattr(result, "content", None) or []
@@ -121,6 +122,13 @@ def _mcp_tool_result_text(result: object) -> str:
             text = item.get("text")
         if text is not None:
             texts.append(str(text))
+    if is_error:
+        # A failed call can carry the same structured value as a successful
+        # one. Keep the status and diagnostics visible to the judge.
+        details = ["MCP tool error"]
+        if structured is not None:
+            details.append(str(structured))
+        return "\n".join(details + texts)
     if texts:
         return "\n".join(texts)
 
