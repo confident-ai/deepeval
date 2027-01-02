@@ -66,6 +66,7 @@ def test_models_copy_invalid_json_raises():
     with pytest.raises(DeepEvalError):
         trim_models("not json at all {[")
 
+
 @pytest.mark.parametrize("trim", ALL_TRIM_FNS)
 @pytest.mark.parametrize(
     "raw,expected",
