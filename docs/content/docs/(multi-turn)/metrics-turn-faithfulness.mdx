@@ -105,7 +105,7 @@ There are **NINE** optional parameters when creating a `TurnFaithfulnessMetric`:
   </Only>
 - [Optional] <Term py="verbose_mode" ts="verboseMode"/>: a boolean which when set to <Term py="True" ts="true"/>, prints the intermediate steps used to calculate said metric to the console, as outlined in the [How Is It Calculated](#how-is-it-calculated) section. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="truths_extraction_limit" ts="truthsExtractionLimit"/>: an optional integer to limit the number of truths extracted from retrieval context per document. Defaulted to <Term py="None" ts="null"/>.
-- [Optional] <Term py="penalize_ambiguous_claims" ts="penalizeAmbiguousClaims"/>: a boolean which when set to <Term py="True" ts="true"/>, penalizes claims that cannot be verified as true or false. Defaulted to <Term py="False" ts="false"/>.
+- [Optional] <Term py="penalize_ambiguous_claims" ts="penalizeAmbiguousClaims"/>: a boolean which when set to <Term py="True" ts="true"/>, penalizes claims that the <Term py="retrieval_context" ts="retrievalContext"/> neither supports nor contradicts, including claims it never mentions. Defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="window_size" ts="windowSize"/>: an integer which defines the size of the sliding window of turns used during evaluation. Defaulted to `10`.
 - [Optional] `flaky`: a boolean which when set to <Term py="True" ts="true"/>, [marks the metric as flaky](/docs/metrics-introduction#flaky-metrics). Defaulted to <Term py="False" ts="false"/>.
 - [Optional] <Term py="system_one_model" ts="systemOneModel"/>: the Jev model to use, as a string or a `DeepEvalBaseSystemOneModel`. Only used under `hybrid` or `system_one` <Term py="eval_mode" ts="evalMode"/>. Defaulted to <DefaultSystemOneModel />.
@@ -211,11 +211,11 @@ Under the `system_one` [eval mode](/docs/evaluation-eval-modes), Jev judges the 
         "My answers are factually correct but faithfulness is low — how do I debug it?",
       answer: (
         <>
-          Faithfulness rewards claims grounded in the{" "}
-          <Term py="retrieval_context" ts="retrievalContext"/>, not claims that merely happen to be
-          true — correct-but-unretrieved facts count as unfaithful. Inspect
-          per-claim verdicts with <Term py="verbose_mode" ts="verboseMode"/>, and try{" "}
-          <Term py="penalize_ambiguous_claims" ts="penalizeAmbiguousClaims"/> for vague claims.
+          By default, only claims that contradict the{" "}
+          <Term py="retrieval_context" ts="retrievalContext"/> lower the score. If you set{" "}
+          <Term py="penalize_ambiguous_claims" ts="penalizeAmbiguousClaims"/> to <Term py="True" ts="true"/>, correct-but-unretrieved
+          facts lower it too. Inspect per-claim verdicts with{" "}
+          <Term py="verbose_mode" ts="verboseMode"/> to see which claims were marked down.
         </>
       ),
     },
