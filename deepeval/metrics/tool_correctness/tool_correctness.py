@@ -616,6 +616,12 @@ class ToolCorrectnessMetric(BaseMetric):
 
     # Consider ordering score
     def _compute_weighted_lcs(self) -> Tuple[List[ToolCall], float]:
+        pairs, total_score = self._weighted_lcs_pairs()
+        return [self.expected_tools[i] for i, _ in pairs], total_score
+
+    def _weighted_lcs_pairs(self) -> Tuple[List[Tuple[int, int]], float]:
+        """The (expected index, called index) pairs the weighted LCS
+        credits, in order, and their total score."""
         m, n = len(self.expected_tools), len(self.tools_called)
         dp = [[0.0] * (n + 1) for _ in range(m + 1)]
         for i in range(1, m + 1):
@@ -631,17 +637,17 @@ class ToolCorrectnessMetric(BaseMetric):
                     dp[i - 1][j - 1] + score if score > 0 else 0,
                 )
         i, j, total_score = m, n, 0.0
-        lcs = []
+        pairs = []
         while i > 0 and j > 0:
             if dp[i][j] == dp[i - 1][j]:
                 i -= 1
             elif dp[i][j] == dp[i][j - 1]:
                 j -= 1
             else:
-                lcs.append(self.expected_tools[i - 1])
+                pairs.append((i - 1, j - 1))
                 total_score += dp[i][j] - dp[i - 1][j - 1]
                 i, j = i - 1, j - 1
-        return lcs[::-1], total_score
+        return pairs[::-1], total_score
 
     # For matching input parameters
     def _compare_dicts(self, dict1: Dict, dict2: Dict):
