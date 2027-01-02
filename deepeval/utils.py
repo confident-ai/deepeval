@@ -221,8 +221,10 @@ def strip_trailing_commas(json_str: str) -> str:
             in_string = True
             result.append(ch)
         elif ch == ",":
-            rest = json_str[i + 1 :].lstrip()
-            if rest[:1] in ("]", "}"):
+            j = i + 1
+            while j < len(json_str) and json_str[j].isspace():
+                j += 1
+            if j < len(json_str) and json_str[j] in "]}":
                 continue  # trailing comma: drop it
             result.append(ch)
         else:
