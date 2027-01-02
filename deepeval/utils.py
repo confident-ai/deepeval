@@ -197,6 +197,41 @@ def serialize_dict_with_sorting(obj):
         return obj
 
 
+def strip_trailing_commas(json_str: str) -> str:
+    """Remove commas that directly precede a closing ``]`` or ``}``.
+
+    String-aware: commas inside JSON string values (e.g. ``"a, } b"``) are
+    left untouched, unlike a regex over the raw text. Escaped quotes inside
+    strings do not end the string.
+    """
+    result = []
+    in_string = False
+    escaped = False
+    for i, ch in enumerate(json_str):
+        if in_string:
+            result.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+            result.append(ch)
+        elif ch == ",":
+            j = i + 1
+            while j < len(json_str) and json_str[j].isspace():
+                j += 1
+            if j < len(json_str) and json_str[j] in "]}":
+                continue  # trailing comma: drop it
+            result.append(ch)
+        else:
+            result.append(ch)
+    return "".join(result)
+
+
 def serialize(obj) -> Union[str, None]:
     return json.dumps(serialize_dict_with_sorting(obj), sort_keys=True)
 
