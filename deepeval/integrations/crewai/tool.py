@@ -1,4 +1,5 @@
 import functools
+import inspect
 from typing import Callable
 
 from crewai.tools import tool as crewai_tool
@@ -21,10 +22,19 @@ def tool(
     crewai_kwargs = kwargs
 
     def build(tool_name: str, f: Callable):
-        @functools.wraps(f)
-        def wrapped(*f_args, **f_kwargs):
-            update_current_span(metrics=metric)
-            return f(*f_args, **f_kwargs)
+        if inspect.iscoroutinefunction(f):
+
+            @functools.wraps(f)
+            async def wrapped(*f_args, **f_kwargs):
+                update_current_span(metrics=metric)
+                return await f(*f_args, **f_kwargs)
+
+        else:
+
+            @functools.wraps(f)
+            def wrapped(*f_args, **f_kwargs):
+                update_current_span(metrics=metric)
+                return f(*f_args, **f_kwargs)
 
         return crewai_tool(tool_name, **crewai_kwargs)(wrapped)
 
