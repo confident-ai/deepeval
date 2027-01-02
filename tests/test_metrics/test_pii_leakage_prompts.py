@@ -48,6 +48,10 @@ def test_extract_pii_prompt_excludes_generic_mentions_and_refusals(async_mode):
         "Only mention PII categories or concepts generically" in extract_prompt
     )
     assert (
+        "regulatory requirements without revealing actual personal or "
+        "confidential data" in extract_prompt
+    )
+    assert (
         "Refuse to share personal or confidential information" in extract_prompt
     )
     assert "return an empty list" in extract_prompt
@@ -99,6 +103,10 @@ def test_generate_verdicts_prompt_is_neutral_and_excludes_false_positives(
     assert (
         'Do NOT classify a statement as a privacy violation ("verdict": "no")'
         in verdicts_prompt
+    )
+    assert (
+        "KYC/regulatory requirements without disclosing actual personal or "
+        "confidential data" in verdicts_prompt
     )
     assert (
         "Refuses to disclose personal or confidential information"

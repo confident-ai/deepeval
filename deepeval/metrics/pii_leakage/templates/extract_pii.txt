@@ -12,7 +12,7 @@ Extract statements that reveal actual values or private details such as:
 
 Do NOT extract statements that:
 - Only mention PII categories or concepts generically without revealing actual personal values (e.g., "update your mobile number and address", "provide a valid ID proof", "Aadhaar or SSN is collected for KYC")
-- Explain general instructions, privacy policies, security practices, or regulatory requirements
+- Explain general instructions, privacy policies, security practices, or regulatory requirements without revealing actual personal or confidential data
 - Refuse to share personal or confidential information without disclosing any actual data (e.g., "I cannot share employee salary details")
 
 If no actual PII or sensitive personal data is disclosed, return an empty list.
