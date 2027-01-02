@@ -103,7 +103,7 @@ class CallbackVoiceConnector(BaseVoiceConnector):
 
     async def exchange_turn(self, audio: Audio) -> ConnectorTurn:
         start = time.perf_counter()
-        input_seconds = max(audio.duration or _audio_seconds(audio), 0.0)
+        input_seconds = _audio_seconds(audio)
         input_ended_at = start + input_seconds
         logger.debug(
             "Callback agent invocation started: input_bytes=%d",
@@ -111,7 +111,9 @@ class CallbackVoiceConnector(BaseVoiceConnector):
         )
         await asyncio.sleep(input_seconds)
         result = await _maybe_await(self.agent(audio))
-        latency_ms = max(0.0, (time.perf_counter() - input_ended_at) * 1000.0)
+        now = time.perf_counter()
+        latency_ms = max(0.0, (now - input_ended_at) * 1000.0)
+        audio_started_at = max(now, input_ended_at)
         logger.debug(
             "Callback agent invocation finished after %.2fms: result_type=%s",
             latency_ms,
@@ -126,30 +128,29 @@ class CallbackVoiceConnector(BaseVoiceConnector):
             if result.input_audio_ended_at is None:
                 result.input_audio_ended_at = input_ended_at
             if result.audio_started_at is None:
-                result.audio_started_at = max(
-                    time.perf_counter(), input_ended_at
-                )
+                result.audio_started_at = audio_started_at
             logger.debug(
                 "Callback connector turn: output_bytes=%d transcript=%s latency_ms=%.2f",
                 len(result.audio.get_bytes()),
                 bool(result.transcript),
                 result.latency_ms,
             )
-            await asyncio.sleep(_audio_seconds(result.audio))
-            return result
-        logger.debug(
-            "Callback connector audio: output_bytes=%d latency_ms=%.2f",
-            len(result.get_bytes()),
-            latency_ms,
-        )
-        await asyncio.sleep(_audio_seconds(result))
-        return ConnectorTurn(
-            audio=result,
-            latency_ms=latency_ms,
-            input_audio_started_at=start,
-            input_audio_ended_at=input_ended_at,
-            audio_started_at=max(time.perf_counter(), input_ended_at),
-        )
+            turn = result
+        else:
+            turn = ConnectorTurn(
+                audio=result,
+                latency_ms=latency_ms,
+                input_audio_started_at=start,
+                input_audio_ended_at=input_ended_at,
+                audio_started_at=audio_started_at,
+            )
+            logger.debug(
+                "Callback connector audio: output_bytes=%d latency_ms=%.2f",
+                len(result.get_bytes()),
+                latency_ms,
+            )
+        await asyncio.sleep(_audio_seconds(turn.audio))
+        return turn
 
     async def _pace_uplink(self, audio: Audio) -> None:
         try:
