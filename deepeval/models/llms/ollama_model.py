@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING, Optional, Tuple, Union, Dict, List
 from pydantic import BaseModel
 import base64
+import inspect
 
 from deepeval.errors import DeepEvalError
 from deepeval.config.settings import get_settings
@@ -82,19 +83,21 @@ class OllamaModel(DeepEvalBaseLLM):
         schema: Optional[BaseModel] = None,
         audio: Optional[List[Audio]] = None,
     ) -> Tuple[Union[str, BaseModel], float]:
-        chat_model = self.load_model()
-
         messages = self._prompt_messages(prompt, audio)
 
-        response: ChatResponse = chat_model.chat(
-            model=self.name,
-            messages=messages,
-            format=schema.model_json_schema() if schema else None,
-            options={
-                **{"temperature": self.temperature},
-                **self.generation_kwargs,
-            },
-        )
+        chat_model = self.load_model()
+        try:
+            response: ChatResponse = chat_model.chat(
+                model=self.name,
+                messages=messages,
+                format=schema.model_json_schema() if schema else None,
+                options={
+                    **{"temperature": self.temperature},
+                    **self.generation_kwargs,
+                },
+            )
+        finally:
+            self._close_client(chat_model)
         return (
             (
                 schema.model_validate_json(response.message.content)
@@ -111,19 +114,21 @@ class OllamaModel(DeepEvalBaseLLM):
         schema: Optional[BaseModel] = None,
         audio: Optional[List[Audio]] = None,
     ) -> Tuple[Union[str, BaseModel], float]:
-        chat_model = self.load_model(async_mode=True)
-
         messages = self._prompt_messages(prompt, audio)
 
-        response: ChatResponse = await chat_model.chat(
-            model=self.name,
-            messages=messages,
-            format=schema.model_json_schema() if schema else None,
-            options={
-                **{"temperature": self.temperature},
-                **self.generation_kwargs,
-            },
-        )
+        chat_model = self.load_model(async_mode=True)
+        try:
+            response: ChatResponse = await chat_model.chat(
+                model=self.name,
+                messages=messages,
+                format=schema.model_json_schema() if schema else None,
+                options={
+                    **{"temperature": self.temperature},
+                    **self.generation_kwargs,
+                },
+            )
+        finally:
+            await self._a_close_client(chat_model)
         return (
             (
                 schema.model_validate_json(response.message.content)
@@ -233,6 +238,41 @@ class OllamaModel(DeepEvalBaseLLM):
             **self._client_kwargs(),
         )
         return cls(**kw)
+
+    def _owns_transport(self) -> bool:
+        # A user-supplied httpx transport, passed as transport= or through
+        # mounts=, may be shared across calls; closing the client would close
+        # it too, so leave those clients open. transport=None and mounts that
+        # map only to None leave httpx to build (and own) its transports.
+        kwargs = self._client_kwargs()
+        mounts = kwargs.get("mounts") or {}
+        return kwargs.get("transport") is None and not any(mounts.values())
+
+    @staticmethod
+    def _closer(client):
+        # Newer ollama clients have close(); older ones (e.g. 0.6.1) don't, so
+        # fall back to the httpx client they wrap.
+        close = getattr(client, "close", None)
+        if close is not None:
+            return close
+        http_client = getattr(client, "_client", None)
+        if http_client is None:
+            return None
+        return getattr(http_client, "aclose", None) or http_client.close
+
+    def _close_client(self, client) -> None:
+        """Close a client built for a single generate() call."""
+        close = self._closer(client)
+        if close is not None and self._owns_transport():
+            close()
+
+    async def _a_close_client(self, client) -> None:
+        """Close a client built for a single a_generate() call, in its own loop."""
+        close = self._closer(client)
+        if close is not None and self._owns_transport():
+            result = close()
+            if inspect.isawaitable(result):
+                await result
 
     def get_model_name(self):
         return f"{self.name} (Ollama)"
